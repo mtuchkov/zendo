@@ -129,8 +129,9 @@ pub fn read_plan(app: &App, pass: Pass, area: Rect) -> ReadPlan {
 
 /// The window of read mode of `note` in the column `col`, and the rows of the whole note when the
 /// window is cut from them. A note whose rows the model holds colors only the rows of the window
-/// (DOC-10, MODEL-7, BUDGET-1); the result is in the cache of the view under the rows of the model, the
-/// theme, the scroll, the height and the word limit (VIEW-6).
+/// and renders no block (DOC-10, MODEL-7, BUDGET-1); the window cut from the rows of the whole note
+/// is in the cache of the view under the rows, the theme, the scroll, the height and the word
+/// limit (VIEW-6).
 fn read_shown(app: &App, pass: Pass, note: &Note, col: Rect, word_limit: usize) -> (std::rc::Rc<ReadShown>, Option<std::rc::Rc<ReadRows>>) {
     let t = crate::core::app::info::theme(app);
     let width = usize::from(col.width);
@@ -139,16 +140,9 @@ fn read_shown(app: &App, pass: Pass, note: &Note, col: Rect, word_limit: usize) 
     let weight = |shown: &ReadShown| shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
     let model = app.docs.writer().seen(pass).document().filter(|d| d.key() == key);
     if let Some(d) = model {
-        let kept = d.kept();
-        let stamp = memo::stamp((key, d.generation(), d.renders(), kept.block_count(), kept.stale(), t, scroll, height, word_limit));
-        let shown = memo::memo_weighed("read-window", stamp, || {
-            let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
-            let of = ReadOf { kept, head: &head, scroll, height, word_limit };
-            let shown = window(&of, t);
-            let n = weight(&shown);
-            (shown, n)
-        });
-        return (shown, None);
+        let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
+        let of = ReadOf { kept: d.kept(), head: &head, scroll, height, word_limit };
+        return (std::rc::Rc::new(window(&of, t)), None);
     }
     let whole = read_rows_of(app, pass, note, (width, key), t);
     let stamp = memo::stamp((key, &note.path, t, scroll, height, word_limit));

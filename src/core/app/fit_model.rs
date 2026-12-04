@@ -99,25 +99,30 @@ fn send_read(app: &mut App, cmds: &mut Commands, pass: Pass, (key, head): (u64, 
     let same = app.docs.writer().seen(pass).document().is_some_and(|d| d.key() == key && d.path() == note.path);
     let lines = |app| crate::core::ui::doc_lines(app, pass, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
     let src = if same { Vec::new() } else { lines(app) };
-    let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width: usize::from(read.width), head, limit: Some(rows) };
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(change)));
+    let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width: usize::from(read.width), head, limit: Some(rows), live: None };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(Box::new(change))));
 }
 
-/// Write mode of the note pane: the model keeps the rows of the text of the editor, keyed by its
-/// version and the width, and only the blocks that changed render again, up to the screen and the
-/// margin (DOC-2, DOC-7, DOC-10).
-/// The view of write mode styles the blocks of its window from them (DOC-10).
+/// Write mode of the note pane and of the float: the model keeps the rows of the text of the
+/// editor, keyed by its version and the width, and only the blocks that changed render again, up to
+/// the screen and the margin (DOC-2, DOC-7, DOC-10); and the block of the cursor line with that
+/// line as source, which follows the cursor (MODEL-7). The view of write mode colors the rows of
+/// its window from them (DOC-10).
 pub(super) fn fit_written(app: &mut App, cmds: &mut Commands, pass: Pass) {
-    if app.docs.writer().seen(pass).float().is_some() || !app.sized {
+    if !app.sized {
         return;
     }
     let col = written_column(app, pass);
     let key = crate::core::ui::write_key(app, pass, usize::from(col.width));
-    if app.docs.writer().seen(pass).document().is_some_and(|d| d.key() == key) {
-        return;
+    let at = crate::core::ui::live_at(app, pass);
+    match app.docs.writer().seen(pass).written_document().filter(|d| d.key() == key) {
+        Some(d) if d.live().is_some_and(|l| (l.cursor, l.raw) == at) => {}
+        Some(_) => editor_msg(app, cmds, pass, crate::core::editor::Msg::Live(at)),
+        None => {
+            let rows = window_of(app, pass, usize::from(col.height));
+            send(app, cmds, pass, (key, col), rows);
+        }
     }
-    let rows = window_of(app, pass, usize::from(col.height));
-    send(app, cmds, pass, (key, col), rows);
 }
 
 /// The view of write mode follows the cursor to rows whose blocks are not current: when the screen
@@ -133,12 +138,12 @@ pub(super) fn fit_window(app: &mut App, cmds: &mut Commands, pass: Pass) -> bool
 /// the blocks of the rows `rows` of the view current (DOC-25). The rows of the model are the rows of
 /// the view under the head (D22-1). True when it did.
 pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, pass: Pass, check: Range<usize>, rows: Range<usize>) -> bool {
-    if app.docs.writer().seen(pass).float().is_some() || !app.sized {
+    if !app.sized {
         return false;
     }
     let col = written_column(app, pass);
     let key = crate::core::ui::write_key(app, pass, usize::from(col.width));
-    let Some(kept) = app.docs.writer().seen(pass).document().filter(|d| d.key() == key).map(|d| d.kept()) else { return false };
+    let Some(kept) = app.docs.writer().seen(pass).written_document().filter(|d| d.key() == key).map(|d| d.kept()) else { return false };
     // The head is shorter than a screen: rows that are current wherever it ends ask for no plan
     // (BUDGET-1).
     if kept.current_in(check.start.saturating_sub(usize::from(col.height))..check.end) {
@@ -154,7 +159,7 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, pass: Pas
     send(app, cmds, pass, (key, col), body(rows));
     // The text on the screen stays where it was: the scroll moves by the rows that the blocks
     // above the cursor, or above the screen, gained or lost (D22-1).
-    let now = top.and_then(|(row, place)| Some((row, app.docs.writer().seen(pass).document()?.kept().row_of_place(place)?)));
+    let now = top.and_then(|(row, place)| Some((row, app.docs.writer().seen(pass).written_document()?.kept().row_of_place(place)?)));
     if let Some((row, now)) = now {
         let v = app.docs.writer().seen(pass).view();
         let scroll = v.scroll().saturating_add(now).saturating_sub(row);
@@ -169,7 +174,7 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, pass: Pas
 /// screen as the view put it, else the top row of the screen; none while the screen starts in the
 /// head (D22-1).
 fn written_anchor(app: &App, pass: Pass, head: usize, (vrow, height): (usize, usize)) -> Option<(usize, (usize, isize))> {
-    let (kept, scroll) = (app.docs.writer().seen(pass).document()?.kept(), app.docs.writer().seen(pass).view().scroll());
+    let (kept, scroll) = (app.docs.writer().seen(pass).written_document()?.kept(), app.docs.writer().seen(pass).view().scroll());
     if (scroll..scroll + height).contains(&vrow) {
         let place = (app.docs.writer().seen(pass).editor().row, 0);
         return Some((kept.row_of_place(place)?, place));
@@ -183,10 +188,15 @@ fn written_anchor(app: &App, pass: Pass, head: usize, (vrow, height): (usize, us
 /// key, makes the blocks of the rows current; no line is copied into the message (DOC-7).
 fn send(app: &mut App, cmds: &mut Commands, pass: Pass, (key, col): (u64, Rect), rows: Range<usize>) {
     let path = app.docs.writer().seen(pass).path().cloned().unwrap_or_default();
-    let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), width: usize::from(col.width), head: vec![], limit: Some(rows) };
-    // The text is the one of the editor of the pass: of the note pane behind a float (FLOAT-8).
-    let written = crate::core::editor::Msg::Written(change);
-    let msg = if pass == Pass::Screen { crate::core::editor::Msg::Screen(Box::new(written)) } else { written };
+    let live = Some(crate::core::ui::live_at(app, pass));
+    let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), width: usize::from(col.width), head: vec![], limit: Some(rows), live };
+    editor_msg(app, cmds, pass, crate::core::editor::Msg::Written(Box::new(change)));
+}
+
+/// The message `msg` for the editor of the pass: of the note pane behind a float (FLOAT-8), else
+/// the one in front, the float while one is open.
+fn editor_msg(app: &mut App, cmds: &mut Commands, pass: Pass, msg: crate::core::editor::Msg) {
+    let msg = if pass == Pass::Screen { crate::core::editor::Msg::Screen(Box::new(msg)) } else { msg };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(msg));
 }
 

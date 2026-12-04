@@ -167,7 +167,7 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::
 /// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
 fn draw_preview(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let find = app.docs.files().find();
-    let (Some(note), Some((kept, around))) = (find.preview(), find.preview_rows()) else { return };
+    let (Some(note), Some((kept, _))) = (find.preview(), find.preview_rows()) else { return };
     let (inner, width) = (preview_column(app, area), kept.width());
     let height = usize::from(inner.height);
     let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
@@ -175,13 +175,7 @@ fn draw_preview(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let row = line.filter(|l| *l < kept.line_count()).map(|l| head.len() + kept.row_of_line(l));
     // The match near the top, when it is not on the screen from the top of the file.
     let top = row.filter(|r| r + 3 > height).map_or(0, |r| r.saturating_sub(2));
-    let stamp = memo::stamp((head.iter().map(plain_of).collect::<Vec<_>>(), &note.path, note.text_hash(), (width, around), t, (top, height)));
-    let shown = memo::memo_weighed("find-preview", stamp, || {
-        let of = ReadOf { kept, head: &head, scroll: top, height, word_limit: 0 };
-        let shown = read_window::window(&of, t);
-        let weight = shown.text.iter().map(|row| row.len() + 1).sum::<usize>();
-        (shown, weight)
-    });
+    let shown = read_window::window(&ReadOf { kept, head: &head, scroll: top, height, word_limit: 0 }, t);
     let mut lines: Vec<Line<'static>> = shown.lines.iter().skip(top.saturating_sub(shown.first)).take(height).cloned().collect();
     if let Some(r) = row.and_then(|r| r.checked_sub(top)).filter(|r| *r < lines.len()) {
         let mark = delta::mix(t.bg, t.acc2, 0.42);

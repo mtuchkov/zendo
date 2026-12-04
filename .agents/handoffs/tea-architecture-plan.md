@@ -736,7 +736,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   Made permanent by the user's word (2026-12-03): `[profile.dev] debug = 0` in `Cargo.toml` and a
   rule in AGENTS.md, "Tests"; the environment variables are no longer needed.
 
-- [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
+- [x] W5 (done 2026-12-04 at 765cde15; reviews `tea-w5-part1..4` completed; W5.5 measured: every step under BUDGET-1 except a stream into a message of 110 KB, 10.7 ms a cycle (14.5-15.7 ms before W5), a cost that grows with the message: open, for stage 8) The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like
   what ranges are bold"; "yes" to: a plan item before 6.4, right after the second part of S13b).
   The document has this already (`Kept`: the blocks with their wrapped rows in the model, rows
@@ -1125,6 +1125,23 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   fallbacks leave the view, C5 (`fit::reach` for Top/Bottom makes the first/last screen current
   first); (6.4.6) annotations (DOC-19..24) as rows with no source in the geometry, with a fake
   source in tests. About 1,500-2,000 lines.
+  Open question for the user (review part 23, D23-1, D23-2; the default holds until the user
+  answers): `document.md` names "the colors of inline styles" decoration, and DOC-3 puts the
+  decoration in the cache of the view; since 6.4.1 the model keeps the inks of inline styles and
+  the code kinds in the rows of its blocks, as the user asked for the transcript ("keep
+  formatting metadata outside like what ranges are bold") and as MODEL-7 says for threads only.
+  Proposed: (1) MODEL-7 for documents too: "The model of a document shall hold the wrapped rows
+  of each block and the ranges of their kinds, and the view shall draw the rows of its window
+  from them and shall change none."; (2) DOC-3 and the text of `document.md` keep only the
+  highlight of code and the theme as decoration. Default: the code stays as in 6.4.1; the tests
+  name MODEL-7 for documents with this note; the texts wait for the user.
+  6.4.2 done (under review): the live block of write mode is rendered by the model
+  (`Kept::live`, `kept_live.rs`; `editor::Msg::Live` when only the cursor line changed); the
+  float takes the same fit; `BlockStore`, `BLOCKS`, `themed::cached` and the memo kinds of the
+  windows are gone; the draw colors only the rows it shows. 816 screens equal; a key with its
+  draw unchanged. A new note with no file was taken for a code file (found and fixed). Concern
+  for its critic: `Document::with_live(self)` returns a changed document by value, which the
+  counter of changers does not see.
   6.4.1 done (under review): `Block.text` holds theme-free `Row`s; the read and write windows
   color the model's rows for current blocks; `BlockStore` is left for the live block and the
   whole-text fallback. 468 screens equal to before; time unchanged. Concern: the memory of the

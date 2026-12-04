@@ -14,40 +14,17 @@ impl Inked {
     }
 }
 
-/// Render with a cache: each frame draws the same text again, and a fast scroll draws many frames.
-/// The key holds every color of the theme: the float and its theme differ in colors, not in name.
+/// The render of `src` at `width` in the colors of the theme `t`: the rows of the layout, which
+/// reads no theme (MODEL-7), styled.
 pub fn render(src: &[(String, Mark)], width: usize, t: &Theme, skip_title: bool) -> Rendered {
-    cached((src, width, *t, skip_title), || inked(src, width, skip_title).themed(t))
+    inked(src, width, skip_title).themed(t)
 }
 
 /// Write mode: the same look and wrap as read mode, with the start of each row in the source. The
 /// line `raw` (the cursor line) shows as source where read mode shows nothing of it, and in a
 /// table. The title is not in it: the head of the note shows it.
 pub fn render_live(src: &[(String, Mark)], width: usize, t: &Theme, raw: Option<usize>) -> Rendered {
-    cached((src, width, *t, raw, "live"), || inked_live(src, width, raw).themed(t))
-}
-
-/// The render of a text from the cache, or a new one.
-fn cached(key: impl std::hash::Hash, make: impl FnOnce() -> Rendered) -> Rendered {
-    use std::hash::Hasher;
-    thread_local! {
-        static CACHE: std::cell::RefCell<std::collections::HashMap<u64, Rendered>> = Default::default();
-    }
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    key.hash(&mut h);
-    let key = h.finish();
-    if let Some(r) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
-        return r;
-    }
-    let r = make();
-    CACHE.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.len() >= 512 {
-            c.clear();
-        }
-        c.insert(key, r.clone());
-    });
-    r
+    inked_live(src, width, raw).themed(t)
 }
 
 /// The render of a text with no cache: a test compares it with the render of its blocks.

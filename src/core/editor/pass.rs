@@ -96,6 +96,12 @@ impl<'a> Seen<'a> {
         self.writer.document()
     }
 
+    /// The document of write mode of the editor: the one of the float in front, else the one of
+    /// the note pane (DOC-7).
+    pub fn written_document(&self) -> Option<&'a Document> {
+        self.float().map_or(self.writer.document(), |float| float.document.as_ref())
+    }
+
     pub fn held(&self) -> Option<(&'a Path, &'a Editor)> {
         self.writer.held()
     }

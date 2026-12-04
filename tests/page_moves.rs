@@ -213,7 +213,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let (key, head) = zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, &note, width);
         let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(&a, zendo::core::editor::Pass::Front, &note).join("\n"));
         let rows = stale + 3 * k..stale + 3 * (k + 1);
-        a.editor(zendo::core::editor::Msg::Document(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows) }));
+        a.editor(zendo::core::editor::Msg::Document(Box::new(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows), live: None })));
         draw(&mut a, 100, 40);
         assert_eq!(a.docs.writer().view().cursor(), before, "the cursor keeps its place");
     }
@@ -228,7 +228,7 @@ fn render_rows(a: &mut zendo::runtime::Driver, rows: std::ops::Range<usize>) {
     let width = usize::from(zendo::core::ui::read_area(a, area).1.width);
     let (key, head) = zendo::core::ui::read_key(a, zendo::core::editor::Pass::Front, &note, width);
     let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(a, zendo::core::editor::Pass::Front, &note).join("\n"));
-    a.editor(zendo::core::editor::Msg::Document(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows) }));
+    a.editor(zendo::core::editor::Msg::Document(Box::new(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows), live: None })));
 }
 
 // DOC-25, VIEW-6: a render of a window under the same key that finds its blocks in the spare store,

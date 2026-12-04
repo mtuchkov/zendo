@@ -34,7 +34,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         let rect = crate::core::ui::float_rect(app, &crate::core::ui::layout(app, Pass::Screen));
         app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::FloatRect(rect)));
-        fit_editor(app, Pass::Front, &crate::core::ui::layout(app, Pass::Front));
+        fit_write(app, cmds, Pass::Front, &crate::core::ui::layout(app, Pass::Front));
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a
     // float open (REKEY-30).
@@ -201,16 +201,23 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
     // The model takes the text of the editor first: the view of write mode draws from it. The
     // blocks of the window that the view follows to are current before the draw (DOC-25).
     if app.docs.writer().seen(pass).mode() == Mode::Write {
-        model::fit_written(app, cmds, pass);
-        fit_editor(app, pass, &lay);
-        for _ in 0..FITS {
-            if !model::fit_window(app, cmds, pass) {
-                break;
-            }
-            fit_editor(app, pass, &lay);
-        }
+        fit_write(app, cmds, pass, &lay);
     }
     fit_panes(app, pass, &lay);
+}
+
+/// Write mode of the editor of the pass, the note pane or the float: the model takes the text of
+/// the editor first, with the live block of the cursor line; the view of write mode draws from
+/// it. The blocks of the window that the view follows to are current before the draw (DOC-25).
+fn fit_write(app: &mut App, cmds: &mut Commands, pass: Pass, lay: &crate::core::ui::ScreenLayout) {
+    model::fit_written(app, cmds, pass);
+    fit_editor(app, pass, lay);
+    for _ in 0..FITS {
+        if !model::fit_window(app, cmds, pass) {
+            break;
+        }
+        fit_editor(app, pass, lay);
+    }
 }
 
 /// The tree keeps its selection in its rows and in its view, the delta keeps its scroll in

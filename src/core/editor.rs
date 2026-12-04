@@ -51,10 +51,12 @@ pub enum Msg {
     Touch(std::time::Instant),
     /// The text, the head or the width of the read view changed: the blocks that changed render
     /// again (DOC-2, DOC-7).
-    Document(geometry::Change),
+    Document(Box<geometry::Change>),
     /// Write mode: the document of the read view takes the lines of the editor, with the key, the
     /// width and the limit of the change; its `src` is empty (DOC-7).
-    Written(geometry::Change),
+    Written(Box<geometry::Change>),
+    /// Write mode: the live block follows the cursor line, which shows as source or not (DOC-7).
+    Live((usize, bool)),
     /// No document shows: the model keeps no rows (DOC-2).
     NoDocument,
     /// The blocks of the document `path` that its open made (DOC-9): the rows of the model take
@@ -218,8 +220,9 @@ fn life(writer: &mut Writer, msg: Msg) {
     match msg {
         Msg::Mode(mode) => writer.set_mode(mode),
         Msg::Touch(now) => writer.touch(now),
-        Msg::Document(change) => writer.change_document(change),
-        Msg::Written(change) => writer.write_document(change),
+        Msg::Document(change) => writer.change_document(*change),
+        Msg::Written(change) => writer.write_document(*change),
+        Msg::Live(at) => writer.live_document(at),
         Msg::NoDocument => writer.drop_document(),
         Msg::Blocks { path, kept } => writer.take_blocks(path, *kept),
         Msg::Hold { path, text } => writer.hold(&text, path),

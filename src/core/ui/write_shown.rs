@@ -1,9 +1,10 @@
-//! The rows of write mode: the head of the note as in read mode, then the text. The note pane takes
-//! the rows of the window from the blocks of the model, also of a code file (DOC-8, DOC-10,
-//! BUDGET-1); the float, and a model that does not hold the text of the editor yet, render the
-//! whole text.
+//! The rows of write mode: the head of the note as in read mode, then the text. The note pane and
+//! the float take the rows of the window from the blocks of the model, also of a code file (DOC-8,
+//! DOC-10, BUDGET-1); a model that does not hold the text of the editor yet, before the first fit,
+//! takes the blocks of the whole text from the cache of the view.
 use super::write_window::{Window, WindowOf, window};
 use super::*;
+use crate::text::markdown::{Kept, Live};
 use crate::core::app::write_rows::{self, RowSpan};
 
 /// Write mode of the document of the editor at a width: its rows, and the spans of the source
@@ -14,7 +15,7 @@ pub struct WriteRows {
     /// The row of the view of the first row of `body`, the rows of the text that it has, and the
     /// rows of the view in all.
     pub first: usize,
-    pub body: Vec<Line<'static>>,
+    pub body: Vec<crate::text::ink::Row>,
     pub total: usize,
     /// The first source line of `body`, and the row of the view of each source line from it.
     pub line0: usize,
@@ -27,6 +28,8 @@ pub struct WriteRows {
     pub over_limit: Option<usize>,
     /// The last place of the cursor that was asked for, and its span.
     cursor: std::cell::Cell<Option<((usize, usize), usize)>>,
+    /// The theme that the draw colors the rows of the text in (MODEL-7).
+    theme: Theme,
 }
 
 impl WriteRows {
@@ -41,12 +44,13 @@ impl WriteRows {
         k
     }
 
-    /// The row `i` of the view: of the head or of the text; empty outside the rows that it has.
+    /// The row `i` of the view: of the head or of the text, colored by the theme; empty outside
+    /// the rows that it has.
     pub fn row(&self, i: usize) -> Line<'static> {
         if let Some(line) = self.head.get(i) {
             return line.clone();
         }
-        i.checked_sub(self.first).and_then(|k| self.body.get(k)).cloned().unwrap_or_default()
+        i.checked_sub(self.first).and_then(|k| self.body.get(k)).map(|row| row.line(&self.theme)).unwrap_or_default()
     }
 
     /// The row of the view of the source line `line`, none outside the rows that it has.
@@ -55,62 +59,46 @@ impl WriteRows {
     }
 }
 
-/// The rows of write mode in the column `col`. The result is in the cache of the view under the
-/// editor (the app, and the note pane or the float by its number) and the version of its text, the
-/// path, the head, the row of its cursor, whose source shows, and the word limit (VIEW-6); the
-/// window of the note pane also under its scroll and the blocks of the model. A found result reads
-/// no line of the text. The versions of the note pane go on from editor to editor
-/// (`Editor::after`), so a version names one text of the pane; each float starts its own versions
-/// under its own number.
+/// The rows of write mode in the column `col`: the window of the blocks of the model of the editor,
+/// the note pane or the float, with the live block of the cursor line, colored by the theme; the
+/// view renders no block (MODEL-7, VIEW-4). Only the lines of the window are read.
 pub(super) fn write_shown(app: &App, pass: Pass, t: &Theme, col: Rect, word_limit: usize) -> std::rc::Rc<WriteRows> {
     let (w, editor) = (col.width as usize, app.docs.writer().seen(pass).editor());
-    let lang = app.docs.writer().seen(pass).file().filter(|p| code::is_code(p)).map(code::lang_of);
     let (head, title) = write_head(app, pass, t, w);
-    let model = app.docs.writer().seen(pass).document().filter(|d| app.docs.writer().seen(pass).float().is_none() && d.key() == write_key(app, pass, w));
-    let (scroll, height) = (app.docs.writer().seen(pass).view().scroll(), usize::from(col.height));
-    let blocks = model.map(|d| (d.key(), d.generation(), d.kept().block_count(), d.kept().stale(), scroll, height));
-    let key = memo::stamp((crate::core::app::info::identity(app), app.docs.writer().seen(pass).float_number(), app.docs.writer().seen(pass).path(), editor.version(), &head, title, editor.row, &lang, w, t, word_limit, blocks));
-    memo::memo_weighed("write-rows", key, || {
-        let of = model.map(|d| WindowOf { kept: d.kept(), cursor: editor.row, title, head: head.len(), scroll, height, width: w, word_limit });
-        let float = usize::from(app.docs.writer().seen(pass).float().is_some());
-        let shown = of.and_then(|of| {
-            BLOCKS.with_borrow_mut(|stores| {
-                stores[0].start();
-                let found = window(&of, &mut stores[0], t);
-                stores[0].trim();
-                found
-            })
-        });
-        let shown = shown.unwrap_or_else(|| whole(app, pass, t, (w, float), word_limit, (head.len(), title), lang.as_deref()));
-        let n = shown.line_rows.len().min(editor.lines.len().saturating_sub(shown.line0));
-        LINES_READ.set(LINES_READ.get() + n);
-        let lines = &editor.lines[shown.line0..shown.line0 + n];
-        let weight = lines.iter().map(|line| line.len() + 1).sum::<usize>() + shown.body.len();
-        let spans = spans_of(lines, &shown, title, editor.row, w);
-        let Window { first, body, total, line0, line_rows, words: word_count, over_limit, .. } = shown;
-        (WriteRows { head, first, body, total, line0, line_rows, title, spans, word_count, over_limit, cursor: Default::default() }, weight)
-    })
-}
-
-/// The rows of the whole text of the editor: a code file highlighted, else block by block from the
-/// store of the note pane or of the float, `store` (DOC-7).
-fn whole(app: &App, pass: Pass, t: &Theme, (w, store): (usize, usize), word_limit: usize, (head, title): (usize, Option<usize>), lang: Option<&str>) -> Window {
-    let editor = app.docs.writer().seen(pass).editor();
-    let r = match lang {
-        Some(lang) => code::render(&editor.lines, lang, w, t),
+    let at = super::live_at(app, pass);
+    let model = app.docs.writer().seen(pass).written_document().filter(|d| d.key() == write_key(app, pass, w));
+    let fallback;
+    let found = match model.and_then(|d| Some((d.kept(), d.live().filter(|l| (l.cursor, l.raw) == at)?))) {
+        Some(found) => Some(found),
         None => {
-            let src: Vec<(String, Mark)> = editor.lines.iter().map(|l| (l.clone(), Mark::None)).collect();
-            // Block by block from the cache: a move to another line renders two blocks (DOC-7).
-            let raw = (title != Some(editor.row)).then_some(editor.row);
-            BLOCKS.with_borrow_mut(|stores| stores[store].render(&src, raw, w, t))
+            fallback = whole(app, pass, w, at);
+            fallback.as_ref().as_ref().map(|(kept, live)| (kept, live))
         }
     };
-    let starts = r.starts.iter().enumerate().filter_map(|(k, start)| start.map(|(l, c)| (k, l, c)));
-    let indent = |k: usize| r.lines[k].spans.iter().flat_map(|s| s.content.chars()).take_while(|c| *c == ' ').count();
-    let starts = starts.map(|(k, l, c)| (head + k, (l, c), if c > 0 && lang.is_none() { indent(k) } else { 0 })).collect();
-    let line_rows = (0..editor.lines.len()).map(|l| head + r.rows.get(l).copied().unwrap_or(0)).collect();
-    let (words, over_limit) = (r.words.iter().sum(), over_limit(&r.words, word_limit).map(|row| row + head));
-    Window { first: head, total: head + r.lines.len(), body: r.lines, line0: 0, line_rows, starts, words, over_limit }
+    let (scroll, height) = (app.docs.writer().seen(pass).view().scroll(), usize::from(col.height));
+    let shown = found.and_then(|(kept, live)| window(&WindowOf { kept, live, head: head.len(), scroll, height, word_limit }));
+    let shown = shown.unwrap_or_else(|| Window { first: head.len(), total: head.len(), ..Window::default() });
+    let n = shown.line_rows.len().min(editor.lines.len().saturating_sub(shown.line0));
+    let lines = &editor.lines[shown.line0..shown.line0 + n];
+    let spans = spans_of(lines, &shown, title, editor.row, w);
+    let Window { first, body, total, line0, line_rows, words: word_count, over_limit, .. } = shown;
+    std::rc::Rc::new(WriteRows { head, first, body, total, line0, line_rows, title, spans, word_count, over_limit, cursor: Default::default(), theme: *t })
+}
+
+/// The blocks of the whole text of the editor at the width `w`, with the live block of the cursor
+/// line `at`: a model that does not hold the text of the editor yet, before the first fit. The
+/// result is in the cache of the view under the editor and its version, the cursor line and the
+/// width, with no theme (VIEW-6).
+fn whole(app: &App, pass: Pass, w: usize, at: (usize, bool)) -> std::rc::Rc<Option<(Kept, Live)>> {
+    let seen = app.docs.writer().seen(pass);
+    let (editor, lang) = (seen.editor(), seen.file().filter(|p| code::is_code(p)).map(code::lang_of));
+    let key = memo::stamp((crate::core::app::info::identity(app), seen.float_number(), seen.path(), editor.version(), at, &lang, w));
+    memo::memo("write-whole", key, editor.lines.iter().map(|l| l.len() + 1).sum(), || {
+        let mut kept = lang.as_deref().map_or_else(|| Kept::new(true), Kept::code);
+        kept.update_lines(&editor.lines, None, w, None);
+        let live = kept.live(at.0, at.1)?;
+        Some((kept, live))
+    })
 }
 
 /// The rows on the screen as spans of the source `lines`, which start at the first line of the

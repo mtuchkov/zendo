@@ -5,8 +5,8 @@ use super::*;
 fn writer_of(lines: &[&str]) -> Writer {
     let mut w = Writer::default();
     let src = lines.iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key: 1, path: "/r/a.md".into(), src, width: 40, head: vec![], limit: None };
-    crate::core::editor::update(&mut w, crate::core::editor::Msg::Document(change));
+    let change = crate::core::editor::DocumentChange { key: 1, path: "/r/a.md".into(), src, width: 40, head: vec![], limit: None, live: None };
+    crate::core::editor::update(&mut w, crate::core::editor::Msg::Document(Box::new(change)));
     w
 }
 

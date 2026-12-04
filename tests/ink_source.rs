@@ -28,8 +28,7 @@ const STYLED: &str = "src/text/markdown/themed.rs";
 
 /// The files that hold a layout and its styled form, and their styled functions: each other
 /// function and item of the file names no color.
-const MIXED: [(&str, &[&str]); 3] = [
-    ("src/text/markdown/store.rs", &["render", "block"]),
+const MIXED: [(&str, &[&str]); 2] = [
     ("src/text/code.rs", &["render"]),
     ("src/core/ui/thread_chips.rs", &["chip_styles", "chip_spans_at"]),
 ];

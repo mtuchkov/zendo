@@ -1,7 +1,7 @@
 //! The two editors of the writer: the note pane and the float. The active one takes the keys;
 //! a change of a document from outside reaches each editor that holds it.
 use super::{Draft, Writer};
-use crate::core::editor::{Mode, Pass, Reader};
+use crate::core::editor::{Document, Mode, Pass, Reader};
 use std::path::{Path, PathBuf};
 
 impl Writer {
@@ -43,6 +43,39 @@ impl Writer {
             Some(float) => &mut float.view,
             None => &mut self.view,
         }
+    }
+
+    /// The document of write mode of the active editor: the one of the float while one is open,
+    /// else the one of the note pane (DOC-7).
+    fn written_mut(&mut self) -> &mut Option<Document> {
+        match &mut self.float {
+            Some(float) => &mut float.document,
+            None => &mut self.document,
+        }
+    }
+
+    /// Write mode: the document of the active editor takes the lines of the editor (DOC-7).
+    pub(in crate::core::editor) fn write_document(&mut self, change: crate::core::editor::DocumentChange) {
+        let before = self.written_mut().take();
+        let document = Document::written(before, change, &self.active().editor);
+        *self.written_mut() = Some(document);
+    }
+
+    /// Write mode: the live block of the document of the active editor follows the cursor line
+    /// `at`, with that line as source or not (DOC-7, MODEL-7).
+    pub(in crate::core::editor) fn live_document(&mut self, at: (usize, bool)) {
+        let moved = |d: &Document| d.live().map(|l| (l.cursor, l.raw)) != Some(at);
+        if self.written_mut().as_ref().is_some_and(moved) {
+            let document = self.written_mut().take().map(|d| d.with_live(at));
+            *self.written_mut() = document;
+        }
+    }
+
+    /// The live blocks that the documents of write mode rendered so far: a test counts the work of
+    /// a key (DOC-7).
+    pub fn live_renders(&self) -> usize {
+        let float = self.float.as_ref().and_then(|float| float.document.as_ref());
+        self.document.iter().chain(float).map(Document::live_renders).sum()
     }
 
     /// The float stands over `rect` of the screen (FLOAT-8).

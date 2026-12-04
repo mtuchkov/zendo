@@ -13,6 +13,7 @@ use sums::{Pass, Sums};
 use tags::BlockTags;
 use walk::Stop;
 use words::Light;
+pub use live::Live;
 pub use view::{BlockState, BlockView};
 
 #[path = "kept_walk.rs"]
@@ -41,6 +42,9 @@ mod skim;
 
 #[path = "kept_lines.rs"]
 mod lines;
+
+#[path = "kept_live.rs"]
+mod live;
 
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]

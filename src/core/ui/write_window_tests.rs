@@ -2,6 +2,8 @@
 //! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
 use super::super::write_shown::spans_of;
 use super::*;
+use super::super::*;
+use super::{WindowOf, window};
 use crate::core::app::write_rows::{self, RowSpan};
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown::{Mark, render_block, render_live_blocks};
@@ -107,7 +109,7 @@ fn current_run(kept: &Kept, i: usize, head: usize, gain: isize) -> std::ops::Ran
 /// The window of `lines` after `before` in the model, with its rows of the whole: the rows that
 /// the view draws in the run of current blocks around the cursor, which the fit keeps over the
 /// screen and half of the margin; the words, the cursor and the spans in each case.
-fn check(store: &mut BlockStore, (before, lines, at, scroll, height, width, head, word_limit, limit): Case) -> Result<(), TestCaseError> {
+fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Case) -> Result<(), TestCaseError> {
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let mut kept = Kept::new(true);
     kept.update(&before.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
@@ -117,10 +119,9 @@ fn check(store: &mut BlockStore, (before, lines, at, scroll, height, width, head
     let title = super::super::write_shown::title_line(&lines);
     // The head has the rows of the title, as the head of a note has.
     let head = title.map_or(head, |i| head.max(crate::text::editor::wrap_line(&lines[i], width).len()));
-    let of = WindowOf { kept: &kept, cursor, title, head, scroll, height, width, word_limit };
-    store.start();
-    let w = window(&of, store, &THEMES[0]).expect("a window");
-    store.trim();
+    let live = kept.live(cursor, title != Some(cursor)).expect("a live block");
+    let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit };
+    let w = window(&of).expect("a window");
     let all = whole(&lines, cursor, (head, title), width, word_limit);
     // The rows of the view that are current: the run of current blocks around the block of the
     // cursor, whose end moves by its gain. Above it are the blocks that a jump skimmed, below it
@@ -139,7 +140,7 @@ fn check(store: &mut BlockStore, (before, lines, at, scroll, height, width, head
     let moved = |row: usize| row.saturating_add_signed(shift);
     let (lo, end) = (run.start.max(w.first), (w.first + w.body.len()).min(run.end));
     for row in lo..end {
-        prop_assert_eq!(&w.body[row - w.first], &all.lines[row.saturating_add_signed(-shift) - head], "the row {} of the window", row);
+        prop_assert_eq!(&w.body[row - w.first].line(&THEMES[0]), &all.lines[row.saturating_add_signed(-shift) - head], "the row {} of the window", row);
     }
     let n = w.line_rows.len();
     for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| (lo..end).contains(*row)) {
@@ -183,9 +184,8 @@ proptest! {
     // half of the margin (DOC-17).
     #[test]
     fn the_window_is_write_mode_of_the_whole(cases in prop::collection::vec(case(), 1..4)) {
-        let mut store = BlockStore::default();
         for c in cases {
-            check(&mut store, c)?;
+            check(c)?;
         }
     }
 }
@@ -208,11 +208,12 @@ proptest! {
         let at = (row, cursor.index(lines[row].chars().count() + 1));
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
-        let of = WindowOf { kept: &kept, cursor: row, title: None, head, scroll, height, width, word_limit: 0 };
-        let w = window(&of, &mut BlockStore::default(), &THEMES[0]).expect("a window");
+        let live = kept.live(row, true).expect("a live block");
+        let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit: 0 };
+        let w = window(&of).expect("a window");
         let all = crate::text::code::render(&lines, lang, width, &THEMES[0]);
         prop_assert_eq!(w.total, head + all.lines.len());
-        prop_assert_eq!(&w.body[..], &all.lines[w.first - head..w.first - head + w.body.len()], "the rows and their colors");
+        prop_assert_eq!(&crate::core::ui::ink::lines(&w.body, &THEMES[0])[..], &all.lines[w.first - head..w.first - head + w.body.len()], "the rows and their colors");
         let line_rows: Vec<usize> = all.rows[w.line0..w.line0 + w.line_rows.len()].iter().map(|r| head + r).collect();
         prop_assert_eq!(&w.line_rows, &line_rows, "the row of each line");
         let starts: Vec<(usize, (usize, usize), usize)> = all.starts.iter().enumerate().filter_map(|(k, s)| s.map(|s| (head + k, s, 0))).collect();
@@ -231,27 +232,28 @@ fn the_rows_after_the_cursor_block_move_by_its_gain() {
     let lines: Vec<String> = ["# T", "", "one two three four five six seven eight nine ten eleven twelve", "", "and more words here"].map(str::to_string).to_vec();
     let (all, model) = (whole(&lines, 1, (2, Some(0)), 12, 1), whole(&lines, 0, (2, Some(0)), 12, 1));
     assert_eq!(all.lines.len(), model.lines.len() + 1, "the blank line shows");
-    let mut store = BlockStore::default();
     for limit in 0..all.words + 1 {
-        check(&mut store, (Vec::new(), lines.clone(), (1, 0), 0, 6, 12, 2, limit, None)).map_err(|e| format!("the limit {limit}: {e}")).expect("the rows of the whole");
+        check((Vec::new(), lines.clone(), (1, 0), 0, 6, 12, 2, limit, None)).map_err(|e| format!("the limit {limit}: {e}")).expect("the rows of the whole");
     }
 }
 
-// DOC-10, BUDGET-1: the window of a long note has the screen and a screen above and below it, and
-// styles only the blocks of those rows; the cursor far from the screen takes the rows around it.
+// DOC-10, BUDGET-1, MODEL-7: the window of a long note has the screen and a screen above and below
+// it, and colors only the rows of the model there, rendering no block; the cursor far from the
+// screen takes the rows around it.
 #[test]
-fn the_window_styles_only_the_blocks_of_the_screen_and_the_margin() {
+fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
     let lines: Vec<String> = (0..10_000).map(|k| if k % 2 == 0 { format!("paragraph {k}") } else { String::new() }).collect();
     let src: Vec<(String, Mark)> = lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
-    let mut store = BlockStore::default();
-    let of = WindowOf { kept: &kept, cursor: 1_000, title: None, head: 2, scroll: 990, height: 20, width: 40, word_limit: 100 };
-    let w = window(&of, &mut store, &THEMES[0]).expect("a window");
-    assert!(w.first <= 970 && w.first + w.body.len() >= 1030, "a screen above and below: {}..{}", w.first, w.first + w.body.len());
-    assert!(store.made() <= 32, "the blocks of three screens, two rows each: {}", store.made());
+    let (live, far_live) = (kept.live(1_000, true).expect("a live block"), kept.live(9_000, true).expect("a live block"));
+    let renders = kept.renders();
+    let of = WindowOf { kept: &kept, live: &live, head: 2, scroll: 990, height: 20, word_limit: 100 };
+    let w = window(&of).expect("a window");
+    assert!(w.first <= 970 && w.first + w.body.len() >= 1030 && w.body.len() <= 61, "a screen above and below: {}..{}", w.first, w.first + w.body.len());
     assert_eq!(w.total, 2 + 10_000);
-    let far = window(&WindowOf { cursor: 9_000, ..of }, &mut store, &THEMES[0]).expect("a window");
+    let far = window(&WindowOf { live: &far_live, ..of }).expect("a window");
+    assert_eq!(kept.renders(), renders, "the window renders no block: it reads the model");
     assert!(far.first <= 9_002 && far.first + far.body.len() > 9_002 && far.body.len() <= 60, "the rows around the cursor: {}", far.first);
 }
 
@@ -270,10 +272,11 @@ fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
     assert!(kept.stale().is_some_and(|s| s < 200), "the lines past the margin are stale: {:?}", kept.stale());
     let (scroll, height, cursor) = (200, 30, 215);
     fit(&mut kept, cursor, scroll, height);
-    let of = WindowOf { kept: &kept, cursor, title: None, head: 0, scroll, height, width: 60, word_limit: 0 };
-    let w = window(&of, &mut BlockStore::default(), &THEMES[0]).expect("a window");
+    let live = kept.live(cursor, true).expect("a live block");
+    let of = WindowOf { kept: &kept, live: &live, head: 0, scroll, height, word_limit: 0 };
+    let w = window(&of).expect("a window");
     let all = crate::text::code::render(&lines, "rs", 60, &THEMES[0]);
     for row in scroll..scroll + height {
-        assert_eq!(w.body[row - w.first], all.lines[row], "the row {row} with its colors");
+        assert_eq!(w.body[row - w.first].line(&THEMES[0]), all.lines[row], "the row {row} with its colors");
     }
 }

@@ -16,6 +16,8 @@ pub struct Float {
     /// The text of the new note, and its view.
     pub(crate) draft: Draft,
     pub(crate) view: Reader,
+    /// The blocks of its text in write mode, with the live block (DOC-7).
+    pub(crate) document: Option<super::Document>,
 }
 
 impl Float {
@@ -23,6 +25,6 @@ impl Float {
     /// line of the body (FLOAT-17).
     pub(crate) fn new(opened: chrono::DateTime<Local>, error: Option<String>) -> Self {
         let (draft, view) = (Draft::new_note(), Reader::default());
-        Self { opened, rect: Rect::default(), error, draft, view }
+        Self { opened, rect: Rect::default(), error, draft, view, document: None }
     }
 }

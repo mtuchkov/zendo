@@ -45,30 +45,6 @@ proptest! {
         prop_assert_eq!(&parts.code, &whole.code);
     }
 
-    // DOC-7, NOTE-31, D11-4, DOC-26: through one store, a run of edits, moves of the cursor line,
-    // widths and themes gives each time the write mode of the whole: the styled rows, their words,
-    // the row of each source line, the starts and the marks of code; the store keeps the blocks of
-    // the last render and, of earlier renders, at most `SPARE_ROWS` rows.
-    #[test]
-    fn a_store_of_blocks_follows_edits_moves_widths_and_themes(steps in prop::collection::vec((prop::collection::vec(line(), 1..20), any::<prop::sample::Index>(), 12usize..40, 0usize..2), 1..6)) {
-        let mut store = BlockStore::default();
-        for (lines, raw, width, theme) in steps {
-            let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-            let t = &THEMES[theme];
-            let raw = Some(raw.index(src.len()));
-            let whole = render_text(&src, width, t, true, raw, true);
-            let parts = store.render(&src, raw, width, t);
-            prop_assert_eq!(&parts.lines, &whole.lines);
-            prop_assert_eq!(&parts.words, &whole.words);
-            prop_assert_eq!(&parts.rows, &whole.rows);
-            prop_assert_eq!(&parts.starts, &whole.starts);
-            prop_assert_eq!(&parts.code, &whole.code);
-            let (rows, used) = store.rows();
-            prop_assert!(used <= parts.lines.len() + blocks(&src).len(), "a block of the last render counts its rows, one at least");
-            prop_assert!(rows <= used + super::super::store::SPARE_ROWS, "the store keeps at most the spare rows of earlier renders");
-        }
-    }
-
     // DOC-7, NOTE-31: write mode block by block, each from the state at its start and with the
     // cursor line as source in its block, is write mode of the whole document: the same rows, the
     // same row of each source line, the same starts and marks of code.
@@ -106,65 +82,6 @@ proptest! {
 fn a_block_starts_after_a_blank_line() {
     let src = plain("---\nkey: v\n\nk: w\n---\n# T\n\nprose\nmore\n\n```\na\n\n\nb\n```\n\n- item\n");
     assert_eq!(blocks(&src), [0..5, 5..7, 7..10, 10..14, 14..17, 17..18]);
-}
-
-// DOC-7: a move of the cursor within one block renders that block again, as write mode of the
-// whole shows it; a render of the same text and cursor renders nothing.
-#[test]
-fn a_store_renders_only_the_blocks_that_change() {
-    let t = &THEMES[0];
-    let src: Vec<(String, Mark)> = ["#tagone", "#tagtwo", "", "- one **a**", "- two **b**", "", "after"].iter().map(|l| (l.to_string(), Mark::None)).collect();
-    let mut store = BlockStore::default();
-    let first = store.render(&src, Some(0), 40, t);
-    assert_eq!(text(&first), text(&render_text(&src, 40, t, true, Some(0), true)));
-    let made = store.made();
-    let same = store.render(&src, Some(0), 40, t);
-    assert_eq!(store.made(), made, "the same render makes no block");
-    assert_eq!(text(&same), text(&first));
-    for raw in [1, 4, 3] {
-        let before = store.made();
-        let moved = store.render(&src, Some(raw), 40, t);
-        assert!(store.made() > before, "a move to line {raw} makes a block");
-        assert_eq!(text(&moved), text(&render_text(&src, 40, t, true, Some(raw), true)), "line {raw}");
-    }
-}
-
-// DOC-26: the store keeps the blocks of earlier texts: a fence opened and closed again finds the
-// blocks after it with no render; past the limit of rows, the blocks used longest ago go first,
-// and the blocks of the last render stay.
-#[test]
-fn a_store_keeps_the_blocks_of_earlier_texts_within_a_limit() {
-    let t = &THEMES[0];
-    let src = |lines: &[String]| -> Vec<(String, Mark)> { lines.iter().map(|l| (l.clone(), Mark::None)).collect() };
-    let mut lines: Vec<String> = (0..40).map(|k| if k % 2 == 0 { format!("paragraph {k}") } else { String::new() }).collect();
-    let mut store = BlockStore::default();
-    store.render(&src(&lines), Some(1), 40, t);
-    lines[1] = "```".into();
-    store.render(&src(&lines), Some(1), 40, t);
-    lines[1] = String::new();
-    let before = store.made();
-    store.render(&src(&lines), Some(1), 40, t);
-    assert!(store.made() - before <= 1, "only the block of the cursor line renders: {}", store.made() - before);
-    let big: Vec<String> = (0..super::super::store::SPARE_ROWS * 2).map(|k| if k % 2 == 0 { format!("other {k}") } else { String::new() }).collect();
-    store.render(&src(&big), None, 40, t);
-    let (rows, used) = store.rows();
-    assert!(used >= super::super::store::SPARE_ROWS, "the last render keeps its blocks: {used}");
-    assert!(rows <= used + super::super::store::SPARE_ROWS, "{rows} rows, {used} of the last render");
-    let before = store.made();
-    store.render(&src(&big), None, 40, t);
-    assert_eq!(store.made(), before, "the blocks of the last render stay");
-}
-
-// DOC-7, DOC-16: a block is the same only with the same state of the parse and the same theme: the
-// title and a later heading of the same text, and a new theme, render as the whole does.
-#[test]
-fn a_store_keys_its_blocks_by_state_and_theme() {
-    let src: Vec<(String, Mark)> = ["# A", "", "# A", "", "text"].iter().map(|l| (l.to_string(), Mark::None)).collect();
-    let mut store = BlockStore::default();
-    for t in [&THEMES[0], &THEMES[1], &THEMES[0]] {
-        let parts = store.render(&src, Some(4), 40, t);
-        assert_eq!(parts.lines, render_text(&src, 40, t, true, Some(4), true).lines);
-    }
 }
 
 // DOC-7, BUDGET-1: a list with no blank line is a block for each item, so a move of the cursor in
@@ -326,11 +243,10 @@ proptest! {
     })]
 
     // DOC-7, DOC-15, DOC-16: long fences are runs of blocks, and the blocks put together render as
-    // the whole note, with the colors of the code; in write mode through one store too.
+    // the whole note, with the colors of the code; in write mode too.
     #[test]
     fn the_pieces_of_long_fences_render_as_the_whole(steps in prop::collection::vec((prop::collection::vec(fence_line(), 1..120), any::<prop::sample::Index>(), 12usize..60), 1..4)) {
         let t = &THEMES[0];
-        let mut store = BlockStore::default();
         for (lines, raw, width) in steps {
             let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
             let whole = render_text(&src, width, t, false, None, false);
@@ -341,7 +257,7 @@ proptest! {
             prop_assert_eq!(&parts.code, &whole.code);
             let raw = Some(raw.index(src.len()));
             let live = render_text(&src, width, t, true, raw, true);
-            let stored = store.render(&src, raw, width, t);
+            let stored = render_live_blocks(&src, raw, |part, at, raw| std::rc::Rc::new(render_block(part, width, t, at, raw)));
             prop_assert_eq!(&stored.lines, &live.lines);
             prop_assert_eq!(&stored.rows, &live.rows);
             prop_assert_eq!(&stored.words, &live.words);

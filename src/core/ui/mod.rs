@@ -67,7 +67,8 @@ use review::*;
 use status::*;
 #[cfg(test)]
 pub(crate) use thread::*;
-pub use write::{WritePlan, WriteRows, write_blocks_made, write_columns, write_lines_read, write_plan};
+pub(crate) use write::live_at;
+pub use write::{WritePlan, WriteRows, write_columns, write_plan};
 pub(crate) use write::write_key;
 pub use tree::*;
 use write::*;
@@ -77,7 +78,7 @@ pub use crate::core::editor::Pass;
 use crate::docs::delta;
 use crate::text::select::Region;
 use crate::text::code;
-use crate::text::markdown::{self, Mark};
+use crate::text::markdown;
 use crate::docs::notes::Note;
 use crate::core::ui::theme::{THEMES, Theme};
 use chrono::Local;

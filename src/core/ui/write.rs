@@ -114,26 +114,13 @@ pub(crate) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
     stamp((&path, app.docs.writer().seen(pass).editor().version(), width))
 }
 
-thread_local! {
-    /// The blocks of write mode of the note pane and of the float: each holds the blocks of its
-    /// document as it shows now, and of its earlier texts within a limit (DOC-7, DOC-26).
-    pub(super) static BLOCKS: std::cell::RefCell<[markdown::BlockStore; 2]> = Default::default();
-}
-
-/// The blocks that write mode rendered so far: a test counts the work of a message (DOC-7).
-pub fn write_blocks_made() -> usize {
-    BLOCKS.with_borrow(|stores| stores.iter().map(markdown::BlockStore::made).sum())
-}
-
-thread_local! {
-    /// The lines of the editors that write mode read for its rows on this thread.
-    pub(super) static LINES_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// The lines of the editors that write mode read for its rows: a test sees that rows found in the
-/// cache of the view cost no work in the size of the note (BUDGET-1).
-pub fn write_lines_read() -> usize {
-    LINES_READ.get()
+/// The cursor line of write mode of the pass, and whether it shows as source: not on the title,
+/// which the head shows; a code file has no title. The model renders its block live (DOC-7).
+pub(crate) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
+    let editor = app.docs.writer().seen(pass).editor();
+    let code = app.docs.writer().seen(pass).file().is_some_and(code::is_code);
+    let title = if code { None } else { write_shown::title_line(&editor.lines) };
+    (editor.row, title != Some(editor.row))
 }
 
 /// The selected rows: `(row, from, to)` in columns. The cursor row is exact; the others are whole.

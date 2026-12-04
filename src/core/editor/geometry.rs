@@ -3,7 +3,7 @@
 //! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8); the
 //! rows of the whole document are put together only for a reader that asks.
 use crate::text::editor::Editor;
-use crate::text::markdown::{Kept, Mark};
+use crate::text::markdown::{Kept, Live, Mark};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
@@ -46,6 +46,10 @@ pub struct Document {
     base: RefCell<Option<Rc<Geometry>>>,
     /// The geometries made so far: a test counts the work of a change.
     made: Cell<usize>,
+    /// Write mode: the block of the cursor line with that line as source (DOC-7, MODEL-7), and the
+    /// live blocks rendered so far, which a test counts.
+    live: Option<Live>,
+    lives: usize,
 }
 
 impl Document {
@@ -54,8 +58,8 @@ impl Document {
     /// rows that must be current, and the same key makes each block of those rows current (DOC-10,
     /// DOC-25).
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
-        let Change { key, path, src, width, head, limit } = change;
-        Self::changed(before, Text::Lines(&src), Change { key, path, src: Vec::new(), width, head, limit })
+        let Change { key, path, src, width, head, limit, live } = change;
+        Self::changed(before, Text::Lines(&src), Change { key, path, src: Vec::new(), width, head, limit, live })
     }
 
     /// The document `path` with the lines of the editor `editor` at `width`, as `update`: when the
@@ -66,9 +70,11 @@ impl Document {
     }
 
     fn changed(before: Option<Document>, text: Text, change: Change) -> Document {
-        let Change { key, path, width, head, limit, .. } = change;
-        let fresh = || if crate::text::code::is_code(&path) { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
-        let made = before.as_ref().map_or(0, Document::geometries);
+        let Change { key, path, width, head, limit, live, .. } = change;
+        // A new note, with no file yet, is a note (FLOAT-17).
+        let code = !path.as_os_str().is_empty() && crate::text::code::is_code(&path);
+        let fresh = || if code { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) };
+        let (made, lives) = before.as_ref().map_or((0, 0), |d| (d.geometries(), d.lives));
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut before = before.filter(|d| d.path == path);
         let since = before.as_ref().and_then(|d| d.version);
@@ -95,14 +101,40 @@ impl Document {
             Text::Lines(_) => None,
             Text::Editor(e) => Some(e.version()),
         };
-        Document { path, kept, key, version, head, extended, geometry: OnceCell::new(), base: RefCell::new(base), made: Cell::new(made) }
+        let mut d = Document { path, kept, key, version, head, extended, geometry: OnceCell::new(), base: RefCell::new(base), made: Cell::new(made), live: None, lives };
+        d.relive(live);
+        d
+    }
+
+    /// Write mode: the document with the live block of the cursor line `cursor`, with that line as
+    /// source when `raw` (DOC-7, MODEL-7).
+    pub(crate) fn with_live(mut self, at: (usize, bool)) -> Document {
+        self.relive(Some(at));
+        self
+    }
+
+    /// Write mode: the live block of the cursor line `cursor`, with that line as source when `raw`,
+    /// rendered again from the blocks as they are now; none in read mode (DOC-7, MODEL-7).
+    fn relive(&mut self, at: Option<(usize, bool)>) {
+        self.live = at.and_then(|(cursor, raw)| self.kept.live(cursor, raw));
+        self.lives += usize::from(self.live.is_some());
+    }
+
+    /// The live block of write mode, with the cursor line as source.
+    pub fn live(&self) -> Option<&Live> {
+        self.live.as_ref()
+    }
+
+    /// The live blocks rendered so far: a test counts the work of a key (DOC-7).
+    pub fn live_renders(&self) -> usize {
+        self.lives
     }
 
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
         let geometry = OnceCell::from(Rc::new(Geometry::default()));
-        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry, base: RefCell::default(), made: Cell::new(0) }
+        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry, base: RefCell::default(), made: Cell::new(0), live: None, lives: 0 }
     }
 
     /// The file of the document.
@@ -224,4 +256,7 @@ pub struct Change {
     /// The rows from the top that must be current: the screen and the margin, a screen above it
     /// too; an edit renders up to their end; none for all of them (DOC-10, DOC-25).
     pub limit: Option<std::ops::Range<usize>>,
+    /// Write mode: the source line of the cursor, and whether it shows as source; the model renders
+    /// its block live (DOC-7). None in read mode.
+    pub live: Option<(usize, bool)>,
 }

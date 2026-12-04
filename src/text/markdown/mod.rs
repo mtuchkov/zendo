@@ -11,16 +11,14 @@ mod kept;
 mod spare;
 mod split;
 mod starts;
-mod store;
 mod table;
 mod themed;
 mod wrap;
 
 use blocks::*;
 pub use change::lines_read;
-pub use kept::{BlockState, BlockView, Kept};
+pub use kept::{BlockState, BlockView, Kept, Live};
 pub use split::{Parse, blocks, count_rows, inked_blocks, render_live_blocks};
-pub use store::BlockStore;
 pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;
 use fence::*;

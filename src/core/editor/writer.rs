@@ -150,12 +150,6 @@ impl Writer {
         self.document = Some(super::Document::update(self.document.take(), change));
     }
 
-    /// Write mode: the document of the read view takes the lines of the editor (DOC-7).
-    pub(in crate::core::editor) fn write_document(&mut self, change: super::DocumentChange) {
-        let before = self.document.take();
-        self.document = Some(super::Document::written(before, change, self.editor()));
-    }
-
     /// The blocks that the document of the model rendered so far: a test counts the work of a
     /// change (DOC-7).
     pub fn renders(&self) -> usize {
