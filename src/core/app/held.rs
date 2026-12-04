@@ -15,6 +15,10 @@ pub struct Held {
     since: Option<Instant>,
     /// The keys, pastes and mouse events that came since, with their times.
     input: Vec<(Msg, At)>,
+    /// The search of a link that the input waits for: only its latest answer counts (TICKET-1).
+    link: Latest<()>,
+    /// One of the answers is the open of a document.
+    open: bool,
 }
 
 /// A message of the input that waits.
@@ -26,6 +30,13 @@ pub enum Ask {
     Input(Box<Msg>, At),
     /// One answer came.
     Answered,
+    /// The model asked for the target of a link: the input waits for the answer of its ticket.
+    Link(Instant),
+    /// The answer of the search of a link with this ticket came.
+    LinkAnswer(Ticket),
+    /// The answer opens a document: the input waits until it shows; the document shows.
+    ForOpen(Instant),
+    Opened,
     /// The time is `now`: an answer that did not come in time is waited for no longer.
     Late(At),
     /// The input that waited plays now: the model gives it.
@@ -45,6 +56,10 @@ pub enum Told {
     Play,
     /// The input that waited, in its order.
     Input(Vec<(Msg, At)>),
+    /// The ticket of the search of a link.
+    Ticket(Ticket),
+    /// The answer is of a search that the input waits for no longer: it changes nothing.
+    Stale,
 }
 
 impl Held {
@@ -64,8 +79,26 @@ impl Held {
                 self.waits = self.waits.saturating_sub(1);
                 if self.waits == 0 { Told::Play } else { Told::Nothing }
             }
+            Ask::Link(now) => {
+                self.since.get_or_insert(now);
+                let (ticket, older) = self.link.start();
+                // The answer of an older search counts no more: its wait is the wait of this one.
+                self.waits += usize::from(older.is_none());
+                Told::Ticket(ticket)
+            }
+            Ask::LinkAnswer(ticket) if self.link.resolve(ticket, ()) => self.update(Ask::Answered),
+            Ask::LinkAnswer(_) => Told::Stale,
+            Ask::ForOpen(now) if !self.open => {
+                self.open = true;
+                self.update(Ask::Hold(now))
+            }
+            Ask::Opened if std::mem::take(&mut self.open) => self.update(Ask::Answered),
+            Ask::ForOpen(_) | Ask::Opened => Told::Nothing,
             Ask::Late(now) if self.since.is_some_and(|since| now.since(since) >= LIMIT) => {
-                self.waits = 0;
+                (self.waits, self.open) = (0, false);
+                // A search that still runs is old now: its answer opens nothing (LINK-8).
+                let (ticket, _) = self.link.start();
+                self.link.resolve(ticket, ());
                 Told::Play
             }
             Ask::Late(_) => Told::Nothing,
@@ -89,6 +122,24 @@ impl Held {
 
     fn waits(&self) -> bool {
         self.waits > 0
+    }
+}
+
+/// An answer came and told `told`. While the document that the answer shows still opens, the
+/// input waits for it too: the keys play on the document of the answer, not on the one that
+/// the user left (TABS-11, LINK-8, DOC-12).
+pub(crate) fn play_when_open(app: &mut App, cmds: &mut Commands, told: Told) {
+    if app.docs.files().opening().is_some() {
+        app.held.update(Ask::ForOpen(app.now.instant));
+    } else if matches!(told, Told::Play) {
+        play_held(app, cmds);
+    }
+}
+
+/// The document that opened shows: the input that waited for it plays.
+pub(crate) fn opened(app: &mut App, cmds: &mut Commands) {
+    if matches!(app.held.update(Ask::Opened), Told::Play) {
+        play_held(app, cmds);
     }
 }
 

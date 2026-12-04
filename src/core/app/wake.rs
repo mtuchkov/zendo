@@ -46,6 +46,7 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     }
     (app.wakes.settled, app.wakes.unsettled) = (Some(now), false);
     if matches!(app.held.update(held::Ask::Late(app.now)), held::Told::Play) {
+        crate::core::app::note_tabs::write_is_late(app, cmds);
         crate::core::app::held::play_held(app, cmds);
     }
     crate::core::app::files::settle(app, cmds);

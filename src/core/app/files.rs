@@ -20,36 +20,7 @@ pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, n
 /// file from outside the notes is read first (DOC-9).
 pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
     crate::core::app::files_open::when_open(app, cmds, place);
-    place_when_open(app, cmds);
-}
-
-pub(super) fn place_when_open(app: &mut App, cmds: &mut Commands) {
-    // The place is in the open document: it waits while the float has the view, and while the
-    // document opens (DOC-12).
-    if crate::core::app::info::note(app).is_none() || app.docs.writer().float().is_some() || app.docs.files().opening().is_some() {
-        return;
-    }
-    let place = files(app, cmds, crate::core::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
-    match place {
-        None => {}
-        Some(Place::Row(row)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row))),
-        Some(Place::Line(line)) => {
-            // A line past the end of the file opens at the last line, and says so (INTER-15).
-            let shown = crate::core::app::fit::shown(app);
-            if line >= shown.rows.len() {
-                crate::core::app::info::flash(app, format!("the file has no line {} anymore: ¯\\_(ツ)_/¯", line + 1));
-            }
-            let row = shown.rows.get(line).or(shown.rows.last()).copied().unwrap_or(0);
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row)));
-        }
-        Some(Place::At { scroll, row, col, text }) => {
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SetPlace { scroll, row, col }));
-            // The key of the rows is a hash, almost never 0: the first rows of a known width put the
-            // cursor on its place in the text.
-            let place = text.zip(crate::core::app::info::note(app)).map(|(cursor, note)| crate::core::editor::TextPlace::at(note.path.clone(), 0, cursor));
-            place.into_iter().for_each(|at| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at))));
-        }
-    }
+    crate::core::app::files_open::place_when_open(app, cmds);
 }
 
 pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
@@ -144,10 +115,11 @@ pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, re
             }
         }
         Err(error) => {
-            writes(app, cmds, crate::core::app::WritesMsg::Failed(path.clone()));
+            let dropped = writes(app, cmds, crate::core::app::WritesMsg::Failed(path.clone()));
             crate::core::app::info::flash(app, format!("not saved: {error}"));
             // WRITE-3: the text stays in the editor, marked as not saved.
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
+            crate::core::app::note_tabs::write_failed(app, cmds, dropped);
         }
     }
 }

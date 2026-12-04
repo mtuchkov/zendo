@@ -694,6 +694,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   - M5 `key-hints.md`, `side-panels.md`, `tabs.md`: the `prev`/`next` chain of the front matter
     was changed to keep one chain (a reference edit).
   - M6 `/data0` is at 94% (61 GB free); 459 GB of it is `.worktrees/1` of another session.
+  - M7 The fixes of the review of the port (MRG-1..12): the tabs and the jumps are a component
+    now (`src/core/tabs.rs`, a `Tabs` per session in `Docs`). New behavior with no requirement,
+    for the user: at the 2 s limit of a tab change in write mode the change is dropped and the
+    flash says "the document is not saved yet: the tab stays"; held keys also wait until the
+    target document has opened (at most 2 s); "is not here" is said when the open answers with
+    no text; a tab whose file the last look found missing reloads the notes folder. Default: as
+    committed.
 
 - [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like

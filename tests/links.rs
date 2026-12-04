@@ -83,7 +83,7 @@ async fn a_ctrl_click_opens_the_file_at_its_line() {
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"));
     assert_eq!(line(&a), 30, "the transcript link has the line too");
-    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(&a).unwrap().docs.iter().map(|d| d.path.clone()).collect();
+    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(&a).unwrap().docs().iter().map(|d| d.path.clone()).collect();
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -161,7 +161,7 @@ async fn a_line_past_the_end_opens_at_the_last_line() {
     let at = spot(&mut a, "src/a.rs:99", 3);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert_eq!(line(&a), 50);
-    assert!(flash(&a).contains("no line 99"), "{}", flash(&a));
+    assert!(flash(&a).contains("the file has no line 99: it opens at its last line"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
 

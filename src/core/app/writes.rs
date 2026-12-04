@@ -100,8 +100,16 @@ impl Writes {
     }
 
     /// The write of `path` failed: its requests are gone, and so are the steps after them.
-    fn failed(&mut self, path: &Path) {
-        self.waiting.remove(path);
+    fn failed(&mut self, path: &Path) -> Vec<AfterWrite> {
+        self.waiting.remove(path).map(|waiting| waiting.after).unwrap_or_default()
+    }
+
+    /// The changes of the tabs wait for no write any more: the answer did not come in time.
+    fn drop_tabs(&mut self) -> Vec<AfterWrite> {
+        let is_tab = |step: &AfterWrite| matches!(step, AfterWrite::Tab(_));
+        let dropped = self.waiting.values().flat_map(|waiting| waiting.after.iter().filter(|step| is_tab(step)).cloned()).collect();
+        self.waiting.values_mut().for_each(|waiting| waiting.after.retain(|step| !is_tab(step)));
+        dropped
     }
 
     /// The paths whose writes wait.

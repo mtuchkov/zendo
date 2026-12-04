@@ -53,7 +53,7 @@ pub(crate) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) 
         AfterWrite::Undo if app.docs.writer().editor().external_next() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::AsksExternal(true))),
         AfterWrite::Undo => undone(app, cmds, "undo"),
         AfterWrite::Redo => undone(app, cmds, "redo"),
-        AfterWrite::Tab(change) => crate::core::app::note_tabs::after_write(app, cmds, change),
+        AfterWrite::Tab(change) => crate::core::app::note_tabs::written(app, cmds, Some(change)),
     }
 }
 
@@ -100,7 +100,7 @@ pub(crate) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
 
 /// `step` goes on when the save before it is on disk: the save can meet a change of another
 /// writer, and the step must see it (UNDO-12).
-pub(super) fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
+fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     let waits = app.docs.writer().path().cloned().is_some_and(|path| super::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::Then { path, step: step.clone() }).iter().any(|o| matches!(o, crate::core::app::WritesOut::Waits)));
     if !waits {
         after_write(app, cmds, step);

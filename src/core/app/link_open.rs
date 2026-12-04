@@ -47,13 +47,19 @@ fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: 
     let mut dirs: Vec<PathBuf> = doc.and_then(Path::parent).map(Path::to_path_buf).into_iter().collect();
     dirs.push(session_root(app));
     let notes = crate::core::app::version::session_path(app, &app.docs.files().store().dir);
-    app.held.update(held::Ask::Hold(app.now.instant));
-    cmds.push(Cmd::FindLink { or, ask: Box::new(LinkAsk { found, dirs, notes, doc: doc.map(Path::to_path_buf) }) });
+    let held::Told::Ticket(ticket) = app.held.update(held::Ask::Link(app.now.instant)) else { return false };
+    cmds.push(Cmd::FindLink { ticket, or, ask: Box::new(LinkAsk { found, dirs, notes, doc: doc.map(Path::to_path_buf) }) });
     true
 }
 
-/// The answer of the runtime: what the link opens, or none where no target is there.
-pub(crate) fn link_found(app: &mut App, cmds: &mut Commands, or: NoLink, opening: Option<Opening>) {
+/// The answer of the runtime: what the link opens, or none where no target is there. An answer
+/// that the input waits for no longer, after the limit of the wait, changes nothing (LINK-8,
+/// TICKET-1).
+pub(crate) fn link_found(app: &mut App, cmds: &mut Commands, ticket: Ticket, or: NoLink, opening: Option<Opening>) {
+    let told = app.held.update(held::Ask::LinkAnswer(ticket));
+    if matches!(told, held::Told::Stale) {
+        return;
+    }
     match opening {
         Some(Opening::File(p, Some(line))) if crate::core::app::jumps::shows(app, &p) => crate::core::app::note_tabs::when_saved(app, cmds, TabChange::Jump(line)),
         // The open document itself: it shows already; the keys go to it.
@@ -63,9 +69,7 @@ pub(crate) fn link_found(app: &mut App, cmds: &mut Commands, or: NoLink, opening
         Some(Opening::Missing(target)) => crate::core::app::info::flash(app, format!("{target} is not found")),
         None => no_link(app, cmds, or),
     }
-    if matches!(app.held.update(held::Ask::Answered), held::Told::Play) {
-        crate::core::app::held::play_held(app, cmds);
-    }
+    crate::core::app::held::play_when_open(app, cmds, told);
 }
 
 fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {

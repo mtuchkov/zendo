@@ -20,6 +20,8 @@ pub enum Msg {
     /// The runtime wrote `path`, which has `disk` now; the write failed.
     Written { path: PathBuf, disk: String },
     Failed(PathBuf),
+    /// The changes of the tabs that wait for a write wait no longer (TABS-15).
+    DropTabs,
     /// `path` changed outside to `disk` while a write waits.
     Outside { path: PathBuf, disk: String },
 }
@@ -33,6 +35,8 @@ pub enum Out {
     Waits,
     /// The steps that waited for the writes go on now.
     Go(Vec<AfterWrite>),
+    /// The steps that waited for a write and do not go on.
+    Dropped(Vec<AfterWrite>),
     /// The text of the model merged with the change outside.
     Merged(String),
 }
@@ -47,10 +51,8 @@ impl Writes {
             }
             Msg::Then { path, step } => self.then(&path, step).then_some(Out::Waits),
             Msg::Written { path, disk } => Some(Out::Go(self.written(&path, &disk))),
-            Msg::Failed(path) => {
-                self.failed(&path);
-                None
-            }
+            Msg::Failed(path) => Some(Out::Dropped(self.failed(&path))),
+            Msg::DropTabs => Some(Out::Dropped(self.drop_tabs())),
             Msg::Outside { path, disk } => self.outside(&path, &disk).map(Out::Merged),
         };
         out.into_iter().collect()

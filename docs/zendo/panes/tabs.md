@@ -74,5 +74,5 @@ The tests are in `tests/doc_tabs.rs`.
 | TABS-19 | Unwanted   | If the document of the active tab is missing in the checkout of the session and the main checkout has it, then the system shall keep that tab and put the document on the screen into a tab of its own. | Design; FILES-51 |
 | TABS-20 | Event      | When the user clicks the `×` of a tab, the system shall close that tab, unless it is the last tab of the session, and keep the document on the screen when the tab is not active. | User, 2026-12-03 |
 
-Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `src/core/ui/theme_tests.rs`,
-`src/core/ui/tab_row_tests.rs` and `src/setup/doc_tabs_tests.rs`; each test names its requirements.
+Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `tests/tab_waits.rs`, `src/core/ui/theme_tests.rs`,
+`src/core/ui/tab_row_tests.rs` and `src/core/tabs_tests.rs`; each test names its requirements.

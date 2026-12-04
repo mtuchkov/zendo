@@ -17,7 +17,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
             crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
             crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: app.docs.logs().text() }),
             // The callers of the writes and of the fields read them (`writes`, `field_key`).
-            crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) => {}
+            crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Tabs(_) => {}
             crate::core::docs::Out::Write { path, body, base } => cmds.push(Cmd::WriteNote { path, body, base, new: false }),
             crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
         }
@@ -81,7 +81,7 @@ pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: 
 /// document goes on.
 fn notes_came(app: &mut App, cmds: &mut Commands) {
     // The editors took the changes in the docs group (`Docs::loaded`).
-    crate::core::app::files::place_when_open(app, cmds);
+    crate::core::app::files_open::place_when_open(app, cmds);
     crate::core::app::new::start_has_notes(app, cmds);
 }
 

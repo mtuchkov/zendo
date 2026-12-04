@@ -75,8 +75,9 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
 /// in it too. The state file changes with a new document; the place goes to it with the next
 /// save (FILES-50, FILES-52, FILES-54).
 pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
-    // A document without a file is the last document of no session.
-    if app.docs.files().body_of(p).is_none() {
+    // A document without a file is the last document of no session; the document of the session
+    // that the user left is not the one of this session before the screen follows (TABS-3).
+    if app.docs.files().body_of(p).is_none() || app.docs.files().follows() {
         return;
     }
     let (doc, read) = (doc_key(app, p), app.docs.writer().mode() == Mode::Read);
@@ -101,7 +102,8 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
 pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
     let (old, new) = (doc_key(app, old), doc_key(app, new));
     app.state.session_docs.values_mut().filter(|d| d.path == old).for_each(|d| d.path = new.clone());
-    app.state.session_tabs.values_mut().for_each(|t| t.rename(&old, &new));
+    app.docs.update(crate::core::docs::Msg::TabsRenamed { old, new });
+    crate::core::app::note_tabs::keep_tabs(app);
 }
 
 /// A message of the held key; the ticket of the read that it starts.
@@ -177,7 +179,7 @@ pub(crate) fn peek_tick(app: &mut App, cmds: &mut Commands) {
 /// The last document of the active session in its checkout, while it exists there (FILES-51).
 fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
     // The active tab holds what the note pane showed last (TABS-3, TABS-4).
-    let tab = app.state.session_tabs.get(&app.state.session).and_then(|t| t.active());
+    let tab = crate::core::app::note_tabs::tabs(app).and_then(|t| t.active());
     let last = tab.or_else(|| app.state.session_docs.get(&app.state.session))?;
     let p = session_path(app, &app.cfg.root.join(&last.path));
     app.docs.files().is_there(&p).then(|| (p, last.clone()))

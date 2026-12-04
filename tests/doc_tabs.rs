@@ -41,6 +41,14 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
     a.tick();
 }
 
+/// The key of agent session `n`, `F6` to `F10`, as the user presses it after a pause: the model
+/// settles in the step of the key, before the screen follows the session at the answer of the
+/// look (TABS-3).
+fn session_key(a: &mut App, n: u8) {
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    key(a, KeyCode::F(6 + n));
+}
+
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
     a.tick();
@@ -48,7 +56,7 @@ fn alt(a: &mut App, c: char) {
 
 fn tabs(a: &App) -> (Vec<String>, usize) {
     let t = zendo::core::app::note_tabs::tabs(a).cloned().unwrap_or_default();
-    (t.docs.iter().map(|d| d.path.clone()).collect(), t.active)
+    (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
 }
 
 fn current(a: &App) -> String {
@@ -88,18 +96,18 @@ async fn each_session_has_its_own_tabs() {
     git(&["commit", "-q", "-m", "docs"]);
     git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
     let mut a = on_a(&root);
-    a.switch_session(1);
+    session_key(&mut a, 1);
     a.look();
     a.tick();
     assert!(current(&a).contains(".worktrees/1/docs/a.md"), "{}", current(&a));
     ctrl_click(&mut a, "docs/b.md", 2);
     assert!(current(&a).contains(".worktrees/1/docs/b.md"), "the version of the session: {}", current(&a));
     assert_eq!(tabs(&a).0.len(), 2);
-    a.switch_session(2);
+    session_key(&mut a, 2);
     a.look();
     a.tick();
     assert_eq!(tabs(&a).0, ["docs/b.md"], "session 2 has the open document only");
-    a.switch_session(1);
+    session_key(&mut a, 1);
     a.look();
     a.tick();
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
@@ -361,9 +369,9 @@ async fn a_session_comes_back_to_its_active_tab() {
     a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
-    a.switch_session(2);
+    session_key(&mut a, 2);
     a.tick();
-    a.switch_session(0);
+    session_key(&mut a, 0);
     a.tick();
     assert!(current(&a).ends_with("docs/c.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&d);
@@ -454,14 +462,14 @@ async fn a_tab_of_a_document_missing_in_the_session_stays() {
     git(&["commit", "-q", "-m", "docs"]);
     git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
     let mut a = on_a(&root);
-    a.switch_session(1);
+    session_key(&mut a, 1);
     a.look();
     a.tick();
     a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
     std::fs::remove_file(root.join(".worktrees/1/docs/b.md")).unwrap();
-    a.switch_session(2);
+    session_key(&mut a, 2);
     a.tick();
-    a.switch_session(1);
+    session_key(&mut a, 1);
     a.look();
     a.tick();
     assert!(tabs(&a).0.contains(&"docs/b.md".to_string()), "{:?}", tabs(&a).0);
@@ -670,5 +678,29 @@ async fn a_click_on_the_float_closes_no_tab() {
     }
     assert!(a.docs.writer().float().is_some(), "the float stays");
     assert_eq!(tabs(&a).0.len(), 3, "no tab closed");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-14, FILES-53: a rename in zendo changes the path of the tab that had the file; the tab
+// stays where it was, and the state file keeps the new path.
+#[tokio::test]
+async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
+    let d = scratch("rename");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.open_in_tab(root.join("docs/c.md"), None);
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()], 2));
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/b.md".into()), 'r'), works: false });
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "z.md");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(root.join("docs/z.md").is_file(), "the file has its new name");
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/z.md".into(), "docs/c.md".into()], 2));
+    drop(a);
+    assert_eq!(tabs(&app(&root)).0, ["docs/a.md", "docs/z.md", "docs/c.md"], "the state file has the new path");
     let _ = std::fs::remove_dir_all(&d);
 }

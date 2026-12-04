@@ -30,8 +30,8 @@ pub(crate) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize
 /// document on the screen, also before the tick writes it (TABS-4).
 fn tab_paths(app: &App) -> (Vec<String>, usize) {
     let tabs = crate::core::app::note_tabs::tabs(app);
-    let mut paths: Vec<String> = tabs.map(|t| t.docs.iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
-    let active = tabs.map_or(0, |t| t.active.min(paths.len().saturating_sub(1)));
+    let mut paths: Vec<String> = tabs.map(|t| t.docs().iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
+    let active = tabs.map_or(0, |t| t.index().min(paths.len().saturating_sub(1)));
     match (crate::core::app::note_tabs::shown_tab(app), paths.get_mut(active)) {
         (Some(live), Some(p)) => *p = live,
         (Some(live), None) => paths.push(live),

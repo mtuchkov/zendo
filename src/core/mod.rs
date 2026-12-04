@@ -22,6 +22,7 @@ pub mod recaps;
 pub mod reviews;
 pub mod side;
 pub mod status;
+pub mod tabs;
 pub mod terms_io;
 pub mod tips;
 pub mod transcript;

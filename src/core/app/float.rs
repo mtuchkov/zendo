@@ -22,7 +22,7 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
     // PROFILE-16: with the notes off, the float saves no note.
     if notes_off(app) {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
-        return crate::core::app::files::place_when_open(app, cmds);
+        return crate::core::app::files_open::place_when_open(app, cmds);
     }
     crate::core::app::files::save(app, cmds);
     let made = app.docs.writer().path().cloned();
@@ -34,7 +34,7 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
     }
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::CloseFloat));
     // A place to open that came while the float had the view (FLOAT-3).
-    crate::core::app::files::place_when_open(app, cmds);
+    crate::core::app::files_open::place_when_open(app, cmds);
     // The new note is a recent file (FIND-6).
     if let Some(p) = made {
         crate::core::app::find::add_recent(app, cmds, &p);

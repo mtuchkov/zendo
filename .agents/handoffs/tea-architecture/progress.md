@@ -2251,3 +2251,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
   no `impl App`, `Cmd::FindLink`/`Msg::LinkFound`, `Cmd::OpenOutside`, `AfterWrite::Tab`, targets
   `Tab`, `TabClose`, `JumpBack`, the link search in `src/docs/link_find.rs`; 2,059 tests; the
   ratchets unchanged. Concerns M1..M6 in the plan.
+- 2026-12-03 review of the merge 5223610b (`2026-12-03-tea-merge-tabs`): MRG-1 high (the session
+  key: the old session's document goes into the new session's active tab), MRG-2 (a tab change in
+  write mode does not hold the input), MRG-3 (`LinkFound` has no ticket), MRG-6, MRG-7 (the tabs
+  as a component), MRG-4, 5, 9, 11, 12 low; MRG-10 accepted. Given to the implementer of the port.
+- 2026-12-03 fixes of the merge review: the tabs and the jumps are a component (`src/core/tabs.rs`);
+  the session key keeps the tabs of each session (MRG-1); a tab change in write mode holds the
+  input, with a limit (MRG-2); `FindLink`/`LinkFound` carry a ticket (MRG-3); the way back of a
+  jump is a text place (MRG-5); tests in `tests/tab_waits.rs`; 2,074 tests. Concern M7.

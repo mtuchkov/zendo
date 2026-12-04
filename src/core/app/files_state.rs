@@ -16,6 +16,8 @@ pub enum Place {
     Row(usize),
     /// A line of the source.
     Line(usize),
+    /// A line of the source that a link names (LINK-10).
+    LinkLine(usize),
     /// A place of the screen, and the place of the cursor in the text (DOC-4): the first rows of
     /// a known width put the cursor on it.
     At { scroll: usize, row: usize, col: usize, text: Option<(usize, usize)> },

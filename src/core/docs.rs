@@ -19,6 +19,8 @@ pub struct Docs {
     logs: crate::setup::logs::Logs,
     /// The delta and the visit that counts.
     work: Work,
+    /// The tabs of the note pane of each agent session (TABS-3).
+    tabs: std::collections::BTreeMap<usize, crate::core::tabs::Tabs>,
 }
 
 /// A message of the docs group: the message of one child (COMP-5).
@@ -32,6 +34,12 @@ pub enum Msg {
     Work(crate::core::app::WorkMsg),
     Writes(crate::core::app::WritesMsg),
     Logs(crate::core::app::LogsMsg),
+    /// A message of the tabs of agent session `session`.
+    Tabs { session: usize, msg: crate::core::tabs::Msg },
+    /// The tabs of the saved state came, at the start (TABS-13).
+    TabsLoaded(std::collections::BTreeMap<usize, crate::setup::doc_tabs::Tabs>),
+    /// A rename or a move in zendo: the tabs of each session follow it (TABS-14).
+    TabsRenamed { old: String, new: String },
     /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
     Field { at: FieldAt, msg: FieldMsg },
     /// Write `body` to the document `path` at `at`: the library has the text at once, and the
@@ -60,6 +68,7 @@ pub enum Out {
     Tree(crate::core::app::TreeOut),
     Work(crate::core::app::WorkOut),
     Writes(crate::core::app::WritesOut),
+    Tabs(crate::core::tabs::Out),
     /// The undo history changed: the history file is written again.
     Logs,
     /// What a key did in a field.
@@ -116,6 +125,16 @@ impl Docs {
     /// The delta and the visit that counts.
     pub fn work(&self) -> &Work {
         &self.work
+    }
+
+    /// The tabs of the note pane of agent session `session`, when it has some.
+    pub fn tabs(&self, session: usize) -> Option<&crate::core::tabs::Tabs> {
+        self.tabs.get(&session)
+    }
+
+    /// The tabs of each agent session.
+    pub fn all_tabs(&self) -> impl Iterator<Item = (usize, &crate::core::tabs::Tabs)> {
+        self.tabs.iter().map(|(session, tabs)| (*session, tabs))
     }
 
     /// The newest load came: each editor that writes a document takes its change, the float and
@@ -206,6 +225,16 @@ impl Docs {
             Msg::Files(msg) => {
                 let effects = self.files.update(msg);
                 effects.into_iter().map(|e| self.moved(e)).map(files_said).collect()
+            }
+            Msg::Tabs { session, msg } => vec![Out::Tabs(self.tabs.entry(session).or_default().update(msg))],
+            Msg::TabsLoaded(saved) => {
+                self.tabs = saved.iter().map(|(session, tabs)| (*session, tabs.into())).collect();
+                vec![]
+            }
+            Msg::TabsRenamed { old, new } => {
+                let rename = |tabs: &mut crate::core::tabs::Tabs| drop(tabs.update(crate::core::tabs::Msg::Rename { old: old.clone(), new: new.clone() }));
+                self.tabs.values_mut().for_each(rename);
+                vec![]
             }
             Msg::Writes(msg) => self.writes.update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),

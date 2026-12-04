@@ -34,7 +34,7 @@ fn visible_of(app: &App) -> crate::core::app::Visible {
     let height = usize::from(crate::core::ui::read_area(app, area).1.height);
     let lead = crate::core::editor::JUMP_LEAD;
     let (line, lead) = match app.docs.files().place() {
-        Some(Place::Line(line) | Place::Row(line)) => (line, lead),
+        Some(Place::Line(line) | Place::LinkLine(line) | Place::Row(line)) => (line, lead),
         Some(Place::At { scroll, row, text, .. }) => (text.map_or(row, |(line, _)| line), row.saturating_sub(scroll)),
         None => (0, 0),
     };
@@ -75,8 +75,10 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     if app.docs.files().current() != Some(&path) || app.docs.files().opening().is_some() {
         return;
     }
-    if let Some(kept) = kept {
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept }));
+    match kept {
+        Some(kept) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Blocks { path, kept })),
+        // The file of a tab could not be read: the open tells, no look before it (TABS-4).
+        None => crate::core::app::note_tabs::not_here(app, &path),
     }
     // The rows of the model come from the blocks before the place of the open needs them, at the
     // top of the view and with no render of a window: the screen at the place of the open is the
@@ -90,6 +92,7 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     if write {
         crate::core::app::files::start_write(app, cmds, false);
     }
+    crate::core::app::held::opened(app, cmds);
 }
 
 /// The document of the open shows: the tree follows it, the view and the work go to its top, the
@@ -100,5 +103,37 @@ pub(crate) fn after_open(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::ToTop));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Top));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
-    crate::core::app::files::place_when_open(app, cmds);
+    place_when_open(app, cmds);
+}
+
+/// The place of the open applies, when the document shows.
+pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
+    // The place is in the open document: it waits while the float has the view, and while the
+    // document opens (DOC-12).
+    if crate::core::app::info::note(app).is_none() || app.docs.writer().float().is_some() || app.docs.files().opening().is_some() {
+        return;
+    }
+    let place = crate::core::app::docs_calls::files(app, cmds, crate::core::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
+    match place {
+        None => {}
+        Some(Place::Row(row)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row))),
+        Some(place @ (Place::Line(line) | Place::LinkLine(line))) => {
+            // A line past the end of the file opens at the last line, and says so (INTER-15); a
+            // link names a line that the file never had (LINK-10).
+            let shown = crate::core::app::fit::shown(app);
+            let said = if matches!(place, Place::Line(_)) { " anymore: ¯\\_(ツ)_/¯" } else { ": it opens at its last line" };
+            if line >= shown.rows.len() {
+                crate::core::app::info::flash(app, format!("the file has no line {}{said}", line + 1));
+            }
+            let row = shown.rows.get(line).or(shown.rows.last()).copied().unwrap_or(0);
+            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row)));
+        }
+        Some(Place::At { scroll, row, col, text }) => {
+            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SetPlace { scroll, row, col }));
+            // The key of the rows is a hash, almost never 0: the first rows of a known width put the
+            // cursor on its place in the text.
+            let place = text.zip(crate::core::app::info::note(app)).map(|(cursor, note)| crate::core::editor::TextPlace::at(note.path.clone(), 0, cursor));
+            place.into_iter().for_each(|at| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at))));
+        }
+    }
 }

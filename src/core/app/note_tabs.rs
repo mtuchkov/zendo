@@ -3,27 +3,39 @@
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::writes::{AfterWrite, TabChange};
 use super::*;
-use crate::setup::doc_tabs::Tabs;
+use crate::core::tabs::{Msg as TabsMsg, Out as TabsOut, Tabs};
 use crate::setup::state::LastDoc;
 
 /// The tabs of the active agent session.
 pub fn tabs(app: &App) -> Option<&Tabs> {
-    app.state.session_tabs.get(&app.state.session)
+    app.docs.tabs(app.state.session)
 }
 
-pub(super) fn tabs_mut(app: &mut App) -> &mut Tabs {
-    app.state.session_tabs.entry(app.state.session).or_default()
+/// A message of the tabs of the active agent session: the state has the tabs as they are after
+/// it, for the next save (TABS-13).
+pub(super) fn tabs_msg(app: &mut App, cmds: &mut Commands, msg: TabsMsg) -> TabsOut {
+    let session = app.state.session;
+    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tabs { session, msg });
+    keep_tabs(app);
+    outs.into_iter().find_map(|out| if let crate::core::docs::Out::Tabs(out) = out { Some(out) } else { None }).unwrap_or(TabsOut::Same)
+}
+
+/// The state has the tabs of each session as the model has them.
+pub(super) fn keep_tabs(app: &mut App) {
+    app.state.session_tabs = app.docs.all_tabs().map(|(session, tabs)| (session, tabs.saved())).collect();
 }
 
 /// The active tab holds the document that the note pane shows, also a preview of the tree, with
 /// its place in read mode; not the float, a session on the full screen or another version
 /// (TABS-4).
-pub(crate) fn sync_active_tab(app: &mut App) {
-    let Some(path) = shown_tab(app) else { return };
+pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
+    // After the key of a session the screen follows at the answer of a look: until then it shows
+    // the document of the session that the user left, which is no tab of this one (TABS-3).
+    let Some(path) = shown_tab(app).filter(|_| !app.docs.files().follows()) else { return };
     // A tab whose document is missing only in the checkout of this session stays: the document
     // goes into a tab of its own (FILES-51, TABS-19). A deleted document leaves its tab.
     if tabs(app).and_then(Tabs::active).is_some_and(|d| d.path != path && missing_here(app, &d.path)) {
-        tabs_mut(app).open(&path);
+        tabs_msg(app, cmds, TabsMsg::Open(path.clone()));
     }
     let kept = tabs(app).and_then(Tabs::active).filter(|d| d.path == path).cloned();
     let mut doc = kept.unwrap_or(LastDoc { path, ..LastDoc::default() });
@@ -33,7 +45,7 @@ pub(crate) fn sync_active_tab(app: &mut App) {
         // The place in the text, as the last document of a session has it (DOC-4).
         doc.text = view.at().filter(|at| Some(&at.doc) == open && !at.in_head.0).map(|at| at.cursor);
     }
-    tabs_mut(app).sync(&doc);
+    tabs_msg(app, cmds, TabsMsg::Sync(doc));
 }
 
 /// A document opens: where another tab holds it, that tab becomes active, at its place. The
@@ -43,8 +55,8 @@ pub(crate) fn show_tab_of_open(app: &mut App, cmds: &mut Commands) {
     let files = app.docs.files();
     let Some(path) = files.opening().or(files.current()).map(|p| crate::core::app::version::doc_key(app, p)) else { return };
     let other = |t: &&Tabs| t.active().is_none_or(|d| d.path != path);
-    let Some((i, d)) = tabs(app).filter(other).and_then(|t| t.docs.iter().enumerate().find(|(_, d)| d.path == path)).map(|(i, d)| (i, d.clone())) else { return };
-    tabs_mut(app).show(i);
+    let Some((i, d)) = tabs(app).filter(other).and_then(|t| t.docs().iter().enumerate().find(|(_, d)| d.path == path)).map(|(i, d)| (i, d.clone())) else { return };
+    tabs_msg(app, cmds, TabsMsg::Show(i));
     crate::core::app::files::when_open(app, cmds, Place::At { scroll: d.scroll, row: d.row, col: d.col, text: d.text });
 }
 
@@ -57,11 +69,12 @@ fn missing_here(app: &App, path: &str) -> bool {
 }
 
 /// The key of the document that the note pane shows for the active tab (TABS-4). A document that
-/// opens is not on the screen yet: the tab takes it when it shows (DOC-12).
+/// opens is not on the screen yet: the tab takes it when it shows (DOC-12). The document is the
+/// one that the model holds as open, with its text: no fact of a look decides (TABS-4).
 pub fn shown_tab(app: &App) -> Option<String> {
     let files = app.docs.files();
     let shows = !app.picker.open() && app.docs.writer().float().is_none() && app.agent.cli().view().is_none() && files.peek().on().is_none() && files.opening().is_none();
-    let p = files.current().filter(|p| shows && files.is_there(p))?;
+    let p = files.current().filter(|p| shows && files.body_of(p).is_some())?;
     Some(crate::core::app::version::doc_key(app, p))
 }
 
@@ -94,7 +107,7 @@ pub(crate) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool
     match (close, show) {
         // `×` of another tab: the document on the screen stays (TABS-20).
         (Some(i), _) if !active(i) => {
-            tabs_mut(app).close_at(i);
+            tabs_msg(app, cmds, TabsMsg::CloseAt(i));
             crate::core::app::cmd::save_state(app, cmds);
         }
         (Some(_), _) => change_tab(app, cmds, TabChange::Close),
@@ -104,50 +117,72 @@ pub(crate) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool
     true
 }
 
-/// The change of the tabs: true when it changed one.
-fn apply(tabs: &mut Tabs, change: &TabChange) -> bool {
+/// The message of the tabs that a change of the tabs is.
+fn msg_of(app: &App, change: &TabChange) -> Option<TabsMsg> {
     match change {
-        TabChange::Step(by) => {
-            let many = tabs.docs.len() > 1;
-            if many {
-                tabs.step(*by);
-            }
-            many
-        }
-        TabChange::Close => tabs.close(),
-        TabChange::Show(i) => tabs.show(*i),
-        TabChange::Open { .. } | TabChange::Jump(_) => true,
+        TabChange::Step(by) => Some(TabsMsg::Step(*by)),
+        TabChange::Close => Some(TabsMsg::Close),
+        TabChange::Show(i) => Some(TabsMsg::Show(*i)),
+        TabChange::Open { path, .. } => Some(TabsMsg::Open(crate::core::app::version::doc_key(app, path))),
+        TabChange::Jump(_) => None,
     }
 }
 
 fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
     // Only a change of the tab saves and leaves write mode (TABS-11).
     let mut probe = tabs(app).cloned().unwrap_or_default();
-    if apply(&mut probe, &change) {
+    if msg_of(app, &change).is_some_and(|msg| probe.update(msg) == TabsOut::Changed) {
         when_saved(app, cmds, change);
     }
 }
 
 /// In write mode the document saves before the tabs change: the change waits for the answer of
-/// the write. A write that fails drops it: the tab and the text stay, and the flash line says
-/// that the document is not saved (TABS-11, TABS-15).
+/// the write, and so does the input that comes before it, which plays on the new tab. A write
+/// that fails drops the change: the tab and the text stay, and the flash line says that the
+/// document is not saved (TABS-11, TABS-15).
 pub(super) fn when_saved(app: &mut App, cmds: &mut Commands, change: TabChange) {
     if app.docs.writer().mode() != Mode::Write {
         return do_change(app, cmds, change);
     }
     crate::core::app::files::save(app, cmds);
-    crate::core::app::undo::when_written(app, cmds, AfterWrite::Tab(change));
+    let Some(path) = app.docs.writer().path().filter(|path| app.docs.writes().waits(path)).cloned() else { return after_write(app, cmds, change) };
+    app.held.update(held::Ask::Hold(app.now.instant));
+    crate::core::app::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::Then { path, step: AfterWrite::Tab(change) });
 }
 
-/// The write of the document ended, or a new note with no text had nothing to save: write mode
-/// ends as `done` ends it, and the tabs change. The tab keeps the place of the editor cursor, as
-/// read mode shows it (TABS-16).
-pub(super) fn after_write(app: &mut App, cmds: &mut Commands, change: TabChange) {
+/// The write that a change of the tabs waited for ended: the change is done, or with `failed`
+/// dropped, and the input that waited plays (TABS-11, TABS-15).
+pub(super) fn written(app: &mut App, cmds: &mut Commands, change: Option<TabChange>) {
+    if let Some(change) = change {
+        after_write(app, cmds, change);
+    }
+    let told = app.held.update(held::Ask::Answered);
+    crate::core::app::held::play_when_open(app, cmds, told);
+}
+
+/// The write failed: a change of the tabs that waited for it is dropped, and the input that
+/// waited plays (TABS-15).
+pub(super) fn write_failed(app: &mut App, cmds: &mut Commands, outs: Vec<crate::core::app::WritesOut>) {
+    let steps = outs.into_iter().filter_map(|out| if let crate::core::app::WritesOut::Dropped(steps) = out { Some(steps) } else { None }).flatten();
+    for _ in steps.filter(|step| matches!(step, AfterWrite::Tab(_))) {
+        written(app, cmds, None);
+    }
+}
+
+/// The answer of the write did not come in time: the changes of the tabs that wait for it are
+/// dropped, the tab and the text stay in write mode, and the flash line says so (TABS-15).
+pub(super) fn write_is_late(app: &mut App, cmds: &mut Commands) {
+    let dropped = crate::core::app::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::DropTabs);
+    if dropped.iter().any(|out| matches!(out, crate::core::app::WritesOut::Dropped(steps) if !steps.is_empty())) {
+        crate::core::app::info::flash(app, "the document is not saved yet: the tab stays");
+    }
+}
+
+/// The document is saved, or a new note with no text had nothing to save: write mode ends as
+/// `done` ends it, and the tabs change. The tab keeps the place of the editor cursor, as read
+/// mode shows it (TABS-16).
+fn after_write(app: &mut App, cmds: &mut Commands, change: TabChange) {
     if app.docs.writer().mode() == Mode::Write {
-        // A key that came since the save changed the text: it is saved too.
-        if app.docs.writer().editor().dirty && app.docs.writer().path().is_some() {
-            crate::core::app::files::save(app, cmds);
-        }
         crate::core::work::ask_for_meta(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
         crate::core::app::cursor_map::cursor_to_read(app, cmds);
@@ -162,21 +197,15 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
     }
     // The open document and its place go into the active tab before it changes (TABS-4, TABS-16).
     crate::core::app::find::track_recent(app, cmds);
-    let changed = match &change {
-        TabChange::Open { path, .. } => {
-            let key = crate::core::app::version::doc_key(app, path);
-            tabs_mut(app).open(&key);
-            true
-        }
-        other => apply(tabs_mut(app), other),
-    };
-    if !changed {
+    let Some(msg) = msg_of(app, &change) else { return };
+    let opens = matches!(change, TabChange::Open { .. });
+    if tabs_msg(app, cmds, msg) == TabsOut::Same && !opens {
         return;
     }
     show_active_tab(app, cmds);
     if let TabChange::Open { line, .. } = change {
         if let Some(line) = line {
-            crate::core::app::files::when_open(app, cmds, Place::Line(line.saturating_sub(1) as usize));
+            crate::core::app::files::when_open(app, cmds, Place::LinkLine(line.saturating_sub(1) as usize));
         }
         app.focus = Focus::Note;
     }
@@ -184,20 +213,31 @@ fn do_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
 }
 
 /// The document of the active tab at its place, in the version of the session; the state
-/// keeps the new tabs (TABS-8, TABS-13).
+/// keeps the new tabs (TABS-8, TABS-13). A file that is not there says so when its open answers.
 fn show_active_tab(app: &mut App, cmds: &mut Commands) {
     let Some(doc) = tabs(app).and_then(Tabs::active).cloned() else { return };
     let p = crate::core::app::version::session_path(app, &app.cfg.root.join(&doc.path));
-    if !app.docs.files().is_there(&p) {
-        crate::core::app::info::flash(app, format!("{} is not here", doc.path));
-    }
+    let missing = !app.docs.files().is_there(&p);
     if app.docs.files().current() != Some(&p) || app.docs.files().opening().is_some() {
         crate::core::app::files::open_file(app, cmds, p);
+    }
+    // A file that the last look found missing can be there again: the documents are read again,
+    // so the tab shows the file as it is at this moment (TABS-4).
+    if missing {
+        crate::core::app::files::reload(app, cmds);
     }
     if app.docs.writer().mode() == Mode::Read {
         crate::core::app::files::when_open(app, cmds, Place::At { scroll: doc.scroll, row: doc.row, col: doc.col, text: doc.text });
     }
     crate::core::app::cmd::save_state(app, cmds);
+}
+
+/// The open of the document of the active tab answered with no text: the file is not here.
+pub(super) fn not_here(app: &mut App, path: &Path) {
+    let key = crate::core::app::version::doc_key(app, path);
+    if tabs(app).and_then(Tabs::active).is_some_and(|doc| doc.path == key) {
+        crate::core::app::info::flash(app, format!("{key} is not here"));
+    }
 }
 
 /// A tab of a file outside the checkout of the session and outside the notes folder (TABS-6).

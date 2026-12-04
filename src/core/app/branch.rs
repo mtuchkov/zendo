@@ -45,7 +45,7 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
     let docs = app.state.session_docs.iter().map(|(n, last)| root.join(app.docs.files().worktree_of(*n).unwrap_or_default()).join(&last.path));
     // The documents of the tabs, in the checkout of their session (TABS-19).
     let tab = |n: usize, d: &crate::setup::state::LastDoc| root.join(app.docs.files().worktree_of(n).unwrap_or_default()).join(&d.path);
-    let tabs = app.state.session_tabs.iter().flat_map(|(n, tabs)| tabs.docs.iter().map(move |d| tab(*n, d)));
+    let tabs = app.docs.all_tabs().flat_map(|(n, tabs)| tabs.docs().iter().map(move |d| tab(n, d)));
     let mut paths: Vec<PathBuf> = chips.chain(recent).chain(docs).chain(tabs).collect();
     paths.sort();
     paths.dedup();

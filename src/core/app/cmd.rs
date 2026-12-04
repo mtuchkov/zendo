@@ -21,8 +21,8 @@ pub enum Cmd {
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
     /// Find the first candidate of a link whose target is there: a file, a note, a heading, a web
-    /// address (LINK-3, LINK-7). `or` goes back with the answer.
-    FindLink { or: NoLink, ask: Box<LinkAsk> },
+    /// address (LINK-3, LINK-7). `ticket` and `or` go back with the answer.
+    FindLink { ticket: Ticket, or: NoLink, ask: Box<LinkAsk> },
     /// Give a web address to the program of the system that opens it (LINK-4).
     OpenOutside(String),
     /// Open the document `path` (DOC-9): read it, or take `text` that the library has, and parse

@@ -105,6 +105,12 @@ impl Files {
         &self.absent
     }
 
+    /// The screen has not followed the active agent session yet: it waits for the answer of a
+    /// look (FILES-38, TABS-3).
+    pub fn follows(&self) -> bool {
+        self.follow.is_some()
+    }
+
     /// The active agent session is a different one: the answer of the next look makes the screen
     /// follow it, with the checkouts and the files as they are now (FILES-38, FILES-51).
     pub(super) fn follow_at_look(&mut self) {

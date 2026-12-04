@@ -97,20 +97,32 @@ fn a_drag_at_the_edge_scrolls_at_its_wakes() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// PANES-52, LINK-1: a drag that starts on the top row and goes straight up scrolls; a press that
-// does not move scrolls nothing.
+// PANES-52, LINK-1: a drag that starts on the top row and goes straight up scrolls up, a drag
+// below the bottom row scrolls down, and a press that does not move scrolls nothing.
 #[test]
-fn a_drag_up_from_the_top_row_scrolls_and_a_press_does_not() {
+fn a_drag_past_an_edge_scrolls_to_its_side_and_a_press_does_not() {
     let (root, mut a) = chat_with_rows("transcript-top-row", 50);
     draw(&mut a, 140, 30);
-    let edge = |a: &App| zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "edge").and_then(|(_, at)| at);
     let b = body(&a);
     let x = b.x + 4;
+    let top = |a: &mut App| first_number(&shown(&draw(a, 140, 30), b));
+    let scroll = |a: &mut App| (0..4).for_each(|_| a.edge_scroll());
+    let start = top(&mut a);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, b.y);
     assert!(a.pointer.rows(), "the press is in the transcript");
-    assert!(edge(&a).is_none(), "a press is no drag");
+    scroll(&mut a);
+    assert_eq!(top(&mut a), start, "a press is no drag: nothing scrolls");
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, b.y.saturating_sub(1));
-    assert!(edge(&a).is_some(), "the drag up scrolls");
+    scroll(&mut a);
+    let up = top(&mut a);
+    assert!(up < start, "the drag above the top row scrolls up: row {up} after row {start}");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x, b.y.saturating_sub(1));
+    // The other edge: a press in the pane, and a drag below its bottom row.
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, b.y + 2);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, b.bottom());
+    scroll(&mut a);
+    let down = top(&mut a);
+    assert!(down > up, "the drag below the bottom row scrolls down: row {down} after row {up}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

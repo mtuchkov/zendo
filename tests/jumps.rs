@@ -76,7 +76,7 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
     let mut a = on(&root, "docs/a.md");
     ctrl_click(&mut a, "the assignment", 3);
     assert!(a.docs.files().current().unwrap().ends_with("docs/a.md"));
-    assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs.len()), Some(1), "no new tab");
+    assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
     assert_eq!(cursor_row(&mut a), "Assignment");
     let (at, row) = button(&mut a).expect("the back button");
     assert!(row.contains("Assignment"), "at the line of the jump: {row}");

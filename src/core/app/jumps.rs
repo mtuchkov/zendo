@@ -1,8 +1,8 @@
 //! Jumps inside a document (docs/zendo/panes/jumps.md): a link to a place of the open document
 //! moves the cursor there in the same tab, and a back button at the line where it landed leads back.
-use super::note_tabs::{tabs, tabs_mut};
+use super::note_tabs::{tabs, tabs_msg};
 use super::*;
-use crate::setup::doc_tabs::Jump;
+use crate::core::tabs::{Jump, Msg as TabsMsg, Out as TabsOut};
 use crate::setup::state::LastDoc;
 
 /// The key of the document that the note pane shows.
@@ -19,13 +19,15 @@ pub(crate) fn shows(app: &App, p: &Path) -> bool {
 /// before is the way back (JUMP-1, JUMP-4).
 pub(super) fn jump_in_doc(app: &mut App, cmds: &mut Commands, line: u32) {
     let Some(path) = open_key(app) else { return };
-    let view = app.docs.writer().view();
-    let back = LastDoc { path, scroll: view.scroll(), row: view.row(), col: view.col(), text: None };
+    let (view, open) = (app.docs.writer().view(), app.docs.files().current());
+    // The way back is a place in the text: it leads to the same line at each width (DOC-4).
+    let text = view.at().filter(|at| Some(&at.doc) == open && !at.in_head.0).map(|at| at.cursor);
+    let back = LastDoc { path, scroll: view.scroll(), row: view.row(), col: view.col(), text };
     let lines = crate::core::app::fit::shown(app).rows.len().max(1) as u32;
-    crate::core::app::files::when_open(app, cmds, Place::Line(line.saturating_sub(1) as usize));
+    crate::core::app::files::when_open(app, cmds, Place::LinkLine(line.saturating_sub(1) as usize));
     app.focus = Focus::Note;
     // A line past the end jumped to the last line: the button stands there.
-    tabs_mut(app).push_jump(Jump { back, line: line.min(lines) });
+    tabs_msg(app, cmds, TabsMsg::Jump(Jump { back, line: line.min(lines) }));
 }
 
 /// The last jump inside the open document: its back button shows (JUMP-1).
@@ -36,9 +38,10 @@ pub fn last_jump(app: &App) -> Option<&Jump> {
 /// The action `read.jump_back` or a click on the back button: back to the place of the last
 /// jump (JUMP-2). False when the document has no jump.
 pub(crate) fn jump_back(app: &mut App, cmds: &mut Commands) -> bool {
-    let Some(jump) = open_key(app).and_then(|key| tabs_mut(app).pop_jump(&key)) else { return false };
-    let (scroll, row, col) = (jump.back.scroll, jump.back.row, jump.back.col);
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::SetPlace { scroll, row, col }));
+    let Some(key) = open_key(app) else { return false };
+    let TabsOut::Back(jump) = tabs_msg(app, cmds, TabsMsg::Back(key)) else { return false };
+    let back = jump.back;
+    crate::core::app::files::when_open(app, cmds, Place::At { scroll: back.scroll, row: back.row, col: back.col, text: back.text });
     true
 }
 

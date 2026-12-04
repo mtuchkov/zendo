@@ -1,0 +1,274 @@
+//! The tabs of the note pane of one agent session as a component (COMP-1, MODEL-3;
+//! docs/zendo/panes/tabs.md, ADR 0031): the documents with their places, the active one, and the
+//! jumps inside each document. The active tab is the last document of the session (FILES-50):
+//! each step writes the open document into it. The saved form is `setup::doc_tabs::Tabs`.
+use crate::setup::doc_tabs::Tabs as Saved;
+use crate::setup::state::LastDoc;
+use std::collections::BTreeMap;
+
+/// The most tabs of a session (TABS-17).
+pub const MAX_TABS: usize = 12;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Tabs {
+    docs: Vec<LastDoc>,
+    active: usize,
+    /// For each tab, the time it was last made active, on the clock of `clock` (TABS-17).
+    used: Vec<u64>,
+    clock: u64,
+    /// The jumps inside each document, the last at the end; they do not stay after zendo quits
+    /// (JUMP-4, JUMP-5).
+    jumps: BTreeMap<String, Vec<Jump>>,
+}
+
+/// A jump inside a document: the place to go back to, with its place in the text (DOC-4), and
+/// the line, from 1, where it landed (JUMP-1, JUMP-2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Jump {
+    pub back: LastDoc,
+    pub line: u32,
+}
+
+/// A message of the tabs.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Msg {
+    /// The open document and its place go into the active tab, or into the tab that holds it
+    /// already (TABS-2, TABS-4).
+    Sync(LastDoc),
+    /// A link opens the document: its tab is active, else a new tab right of the active one
+    /// (TABS-1, TABS-2, TABS-17).
+    Open(String),
+    /// The tab of this index is active (TABS-8, TABS-18).
+    Show(usize),
+    /// The next tab for 1, the previous for -1, around the ends (TABS-8).
+    Step(isize),
+    /// The active tab closes; the tab of this index closes (TABS-9, TABS-20).
+    Close,
+    CloseAt(usize),
+    /// A jump inside the document `back.path` (JUMP-1).
+    Jump(Jump),
+    /// Back from the last jump inside the document (JUMP-2, JUMP-4).
+    Back(String),
+    /// A rename or a move in zendo (TABS-14).
+    Rename { old: String, new: String },
+}
+
+/// What the tabs tell their parent.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Out {
+    /// No tab opened, closed or became active.
+    Same,
+    /// A tab opened, closed or became active.
+    Changed,
+    /// The jump that the way back takes.
+    Back(Jump),
+}
+
+impl From<&Saved> for Tabs {
+    fn from(saved: &Saved) -> Tabs {
+        Tabs { docs: saved.docs.clone(), active: saved.active, used: saved.used.clone(), clock: saved.clock, jumps: BTreeMap::new() }
+    }
+}
+
+impl Tabs {
+    pub fn update(&mut self, msg: Msg) -> Out {
+        let changed = match msg {
+            Msg::Sync(doc) => {
+                self.sync(&doc);
+                false
+            }
+            Msg::Open(path) => self.open(&path),
+            Msg::Show(i) => self.show(i),
+            Msg::Step(by) => self.docs.len() > 1 && self.step(by),
+            Msg::Close => self.close(),
+            Msg::CloseAt(i) => self.close_at(i),
+            Msg::Jump(jump) => {
+                self.push_jump(jump);
+                false
+            }
+            Msg::Back(path) => return self.pop_jump(&path).map_or(Out::Same, Out::Back),
+            Msg::Rename { old, new } => {
+                self.rename(&old, &new);
+                false
+            }
+        };
+        if changed { Out::Changed } else { Out::Same }
+    }
+
+    /// The tabs as the state file keeps them (TABS-13): the jumps do not stay (JUMP-5).
+    pub fn saved(&self) -> Saved {
+        Saved { docs: self.docs.clone(), active: self.active, used: self.used.clone(), clock: self.clock }
+    }
+
+    /// The documents of the tabs, with their places.
+    pub fn docs(&self) -> &[LastDoc] {
+        &self.docs
+    }
+
+    /// The active tab; an index past the end counts as the last tab.
+    pub fn active(&self) -> Option<&LastDoc> {
+        self.docs.get(self.index())
+    }
+
+    /// The index of the active tab, within the tabs.
+    pub fn index(&self) -> usize {
+        self.active.min(self.docs.len().saturating_sub(1))
+    }
+
+    /// The open document and its place go into the active tab, or into the tab that holds it
+    /// already: no two tabs hold the same document (TABS-2, TABS-4).
+    fn sync(&mut self, doc: &LastDoc) {
+        self.dedupe();
+        self.active = self.index();
+        if let Some(i) = self.docs.iter().position(|d| d.path == doc.path).filter(|i| *i != self.active) {
+            self.active = i;
+            self.touch();
+        }
+        match self.docs.get_mut(self.active) {
+            Some(d) => *d = doc.clone(),
+            None => {
+                self.docs.push(doc.clone());
+                self.touch();
+            }
+        }
+    }
+
+    /// One tab for each document: a state file of an older zendo can hold a document twice; the
+    /// first tab stays, and the active tab moves with its document.
+    fn dedupe(&mut self) {
+        self.used.resize(self.docs.len(), 0);
+        let active = self.docs.get(self.index()).map(|d| d.path.clone());
+        let mut seen = std::collections::BTreeSet::new();
+        let keep: Vec<bool> = self.docs.iter().map(|d| seen.insert(d.path.clone())).collect();
+        if keep.iter().all(|k| *k) {
+            return;
+        }
+        let mut k = keep.iter();
+        self.docs.retain(|_| *k.next().unwrap_or(&true));
+        let mut k = keep.iter();
+        self.used.retain(|_| *k.next().unwrap_or(&true));
+        self.active = active.and_then(|p| self.docs.iter().position(|d| d.path == p)).unwrap_or(0);
+    }
+
+    /// The active tab was made active now (TABS-17). A state file without use times gets them.
+    fn touch(&mut self) {
+        self.used.resize(self.docs.len(), 0);
+        self.clock += 1;
+        let i = self.index();
+        if let Some(u) = self.used.get_mut(i) {
+            *u = self.clock;
+        }
+    }
+
+    /// Make the tab `i` active. False when it is active already or does not exist (TABS-8).
+    fn show(&mut self, i: usize) -> bool {
+        if i >= self.docs.len() || i == self.index() {
+            return false;
+        }
+        self.active = i;
+        self.touch();
+        true
+    }
+
+    /// A link opens `path`: the tab that shows it becomes active (TABS-2), else a new tab right of
+    /// the active one (TABS-1). True for a new tab.
+    fn open(&mut self, path: &str) -> bool {
+        if let Some(i) = self.docs.iter().position(|d| d.path == path) {
+            self.active = i;
+            self.touch();
+            return false;
+        }
+        self.used.resize(self.docs.len(), 0);
+        let at = if self.docs.is_empty() { 0 } else { self.index() + 1 };
+        self.docs.insert(at, LastDoc { path: path.to_string(), ..LastDoc::default() });
+        self.used.insert(at, 0);
+        self.active = at;
+        self.touch();
+        // A state file of an older zendo can hold more tabs.
+        while self.docs.len() > MAX_TABS {
+            self.evict();
+        }
+        true
+    }
+
+    /// Close the tab that was active the longest time ago, never the active one (TABS-17).
+    fn evict(&mut self) {
+        let active = self.index();
+        let Some(i) = (0..self.docs.len()).filter(|i| *i != active).min_by_key(|i| self.used[*i]) else { return };
+        self.docs.remove(i);
+        self.used.remove(i);
+        if i < active {
+            self.active = active - 1;
+        }
+    }
+
+    /// The next tab for `by` 1, the previous for -1, around the ends (TABS-8).
+    fn step(&mut self, by: isize) -> bool {
+        let n = self.docs.len() as isize;
+        if n > 0 {
+            self.active = (self.index() as isize + by).rem_euclid(n) as usize;
+            self.touch();
+        }
+        n > 0
+    }
+
+    /// Close the active tab and show its right neighbour, else its left one; the last tab stays
+    /// (TABS-9). True when a tab closed.
+    fn close(&mut self) -> bool {
+        if self.docs.len() < 2 {
+            return false;
+        }
+        let i = self.index();
+        self.used.resize(self.docs.len(), 0);
+        self.docs.remove(i);
+        self.used.remove(i);
+        self.active = i.min(self.docs.len() - 1);
+        self.touch();
+        true
+    }
+
+    /// Close the tab `i`: the active tab as `close` does, another one with the active tab kept; the
+    /// last tab stays (TABS-20). True when a tab closed.
+    fn close_at(&mut self, i: usize) -> bool {
+        let active = self.index();
+        if i == active {
+            return self.close();
+        }
+        if i >= self.docs.len() || self.docs.len() < 2 {
+            return false;
+        }
+        self.used.resize(self.docs.len(), 0);
+        self.docs.remove(i);
+        self.used.remove(i);
+        self.active = if i < active { active - 1 } else { active };
+        true
+    }
+
+    /// A jump inside the document `back.path` (JUMP-1).
+    fn push_jump(&mut self, jump: Jump) {
+        self.jumps.entry(jump.back.path.clone()).or_default().push(jump);
+    }
+
+    /// The last jump inside `path`: its back button shows (JUMP-1).
+    pub fn last_jump(&self, path: &str) -> Option<&Jump> {
+        self.jumps.get(path)?.last()
+    }
+
+    /// Back from the last jump inside `path` (JUMP-2, JUMP-4).
+    fn pop_jump(&mut self, path: &str) -> Option<Jump> {
+        self.jumps.get_mut(path)?.pop()
+    }
+
+    /// A rename or a move in zendo (TABS-14).
+    fn rename(&mut self, old: &str, new: &str) {
+        self.docs.iter_mut().filter(|d| d.path == old).for_each(|d| d.path = new.to_string());
+        if let Some(mut js) = self.jumps.remove(old) {
+            js.iter_mut().for_each(|j| j.back.path = new.to_string());
+            self.jumps.insert(new.to_string(), js);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tabs_tests.rs"]
+mod tests;
