@@ -72,3 +72,27 @@ fn a_second_run_of_a_test_waits_for_the_first() {
     assert_eq!(got.1.recv_timeout(Duration::from_secs(30)), Ok(false), "the second run goes on after the first, in a clean folder");
     second.unwrap().join().unwrap();
 }
+
+// AGENTS.md, Tests (D27-8): the lock of a folder of a test is a file in one folder of the locks of
+// the checkout, not a file beside the folder in the temporary folder of the system.
+#[test]
+fn the_locks_of_a_checkout_are_in_one_folder() {
+    let (dir, lock) = std::thread::Builder::new()
+        .name("a test of the place of the locks".into())
+        .spawn(|| {
+            let dir = std::env::temp_dir().join(format!("zendo-test-lock-place-{:016x}", tag()));
+            // A lock beside the folder that an older run of the test left.
+            let _ = std::fs::remove_file(format!("{}.lock", dir.display()));
+            assert_eq!(temp("zendo-test-lock-place"), dir);
+            (dir.clone(), lock_of(&dir))
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    let mut beside = dir.into_os_string();
+    beside.push(".lock");
+    assert!(!PathBuf::from(beside).exists(), "no lock beside the folder");
+    assert!(lock.exists() && lock.parent() == Some(locks().as_path()), "the lock in the folder of the locks: {lock:?}");
+    assert_eq!(locks().parent(), Some(std::env::temp_dir().as_path()));
+    assert!(locks().file_name().is_some_and(|n| n.to_string_lossy().starts_with("zendo-test-locks-")));
+}

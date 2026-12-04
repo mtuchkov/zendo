@@ -151,8 +151,9 @@ fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<usize> {
 pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> usize {
     let Some(v) = kept.block_of_line(line).or(kept.block_count().checked_sub(1)).and_then(|i| kept.view(i)) else { return 0 };
     let src: Vec<&str> = v.src.iter().map(|(l, _)| l.as_str()).collect();
-    let text: Vec<String> = v.row_texts(0..v.rows).map(str::to_string).collect();
-    let (row, _) = crate::core::app::cursor_map::source_to_shown_in(&text, v.line_rows, v.code, &src, (line - v.line, col));
+    // The rows of its text, under the rows of its annotations (DOC-19).
+    let text: Vec<String> = v.row_texts(v.above..v.rows).map(str::to_string).collect();
+    let (row, _) = crate::core::app::cursor_map::source_to_shown_in(&text, v.line_rows, (v.code, &[]), &src, (line - v.line, col));
     head + v.row + v.above + row
 }
 

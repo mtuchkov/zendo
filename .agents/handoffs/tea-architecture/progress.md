@@ -2314,3 +2314,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 14:02 fix review of 967ee556: D27-1..6 accepted; new D27-7 (medium, keep_tail reset untested, wrong geometry reproduced) and D27-8 (low, lock files pile up in /tmp); queued after the snapshot work, with the 6.4.6 findings
 - 14:15 part28 (6.4.6) review: D28-1 high (deleting an annotated line breaks row sums), D28-2..7 medium (property test blind, write->read cursor, say_row, A6 copy, stale annotations kept, answer cost O(doc)), D28-8..11 low; queued after the snapshot work with D27-7/8
 - 14:38 highlight snapshot (no lines round trip) committed as 0.140.37 (checks green, 2213); next: s658-impl D28-1..11 + D27-7/8, s657-critic on the snapshot
+- 15:15 review of 030f65e6 (snapshot): D26-12/14/15 accepted, livelock gone by construction; begin 0.25-0.46 ms vs 4.2-10.5 ms at 291685e3; new low D26-16 (edit cost +2 ms on a first-line insert), D26-17 (stopped path untested), D26-18 (probe asserts nothing); queued to s658-impl
+- 15:17 D28-1..11, D27-7/8 committed as 0.140.38 (implementer's checks green, 2233); D26-16..18 in progress

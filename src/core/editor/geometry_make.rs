@@ -17,9 +17,10 @@ pub(super) fn geometry(base: Option<Rc<Geometry>>, kept: &Kept, head: &[String],
     let first = head.len();
     // The rows of before are of the blocks of the update before, under the same head.
     let base = base.filter(|b| b.blocks == Some(remade.number.wrapping_sub(1)) && b.head == first && b.text.get(..first) == Some(head));
-    let (text, rows, code, note) = match base {
-        Some(base) => patched(base, kept, first, remade),
-        None => whole(kept, head),
+    let (text, rows, code, note) = match (base, kept.noted()) {
+        (Some(base), Some(blocks)) => noted(base, kept, first, blocks),
+        (Some(base), None) => patched(base, kept, first, remade),
+        (None, _) => whole(kept, head),
     };
     let kept_rows = before.map(|k| (k, first + kept.changed()));
     Geometry { key, text, rows, head: first, code, note, kept: kept_rows, blocks: Some(remade.number) }
@@ -60,6 +61,77 @@ fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> Row
         g.rows[lines - tail_lines..].iter_mut().for_each(|r| *r = *r - old + now);
     }
     (g.text, g.rows, g.code, g.note)
+}
+
+/// The rows of `base` after a change of the annotations of the blocks `blocks` of `kept`, with the
+/// rows that each gained: the rows of those blocks are put in again, the other rows move over, and
+/// the row of each other source line moves by the rows gained above it (DOC-19, BUDGET-1).
+fn noted(base: Rc<Geometry>, kept: &Kept, first: usize, blocks: &[(usize, isize)]) -> Rows {
+    let g = Rc::try_unwrap(base).unwrap_or_else(|b| (*b).clone());
+    let n = blocks.len();
+    let (mut text, mut code, mut note) = (Column::of(g.text, n), Column::of(g.code, n), Column::of(g.note, n));
+    let (mut rows, mut moved, mut gained) = (g.rows, (0, 0), 0isize);
+    for &(i, by) in blocks {
+        let ((line, row), (end_line, end_row)) = (kept.start_of(i), kept.start_of(i + 1));
+        // The rows of before of the block: its rows now, less the rows gained above it and in it.
+        let start = (first + row).saturating_add_signed(-gained);
+        let len = (end_row - row).saturating_add_signed(-by);
+        text.replace(start - moved.0, len, kept.text_rows_in(i..i + 1).cloned());
+        code.replace(start - moved.0, len, kept.code_rows_in(i..i + 1));
+        note.replace(start - moved.0, len, kept.note_rows_in(i..i + 1));
+        rows[moved.1..line].iter_mut().for_each(|r| *r = r.saturating_add_signed(gained));
+        rows[line..end_line].iter_mut().zip(kept.rows_in(i..i + 1)).for_each(|(slot, r)| *slot = first + r);
+        (moved, gained) = ((start + len, end_line), gained + by);
+    }
+    rows[moved.1..].iter_mut().for_each(|r| *r = r.saturating_add_signed(gained));
+    (text.done(), rows, code.done(), note.done())
+}
+
+/// A count of changed blocks up to which their rows are put in place, each with a move of the
+/// rows after it; the rows of more blocks move once into new rows (BUDGET-1).
+const FEW: usize = 16;
+
+/// A column of the rows of before, changed in place, or moved into the rows now with no copy.
+enum Column<T> {
+    InPlace { rows: Vec<T>, at: usize },
+    Moved { old: std::vec::IntoIter<T>, new: Vec<T> },
+}
+
+impl<T> Column<T> {
+    /// The column `old` for a change of `blocks` blocks.
+    fn of(old: Vec<T>, blocks: usize) -> Self {
+        match blocks {
+            0..=FEW => Column::InPlace { rows: old, at: 0 },
+            _ => Column::Moved { new: Vec::with_capacity(old.len()), old: old.into_iter() },
+        }
+    }
+
+    /// The next `keep` rows of before stay, the `len` rows after them go, and `put` come.
+    fn replace(&mut self, keep: usize, len: usize, put: impl Iterator<Item = T>) {
+        match self {
+            Column::InPlace { rows, at } => {
+                let (from, before) = (*at + keep, rows.len());
+                rows.splice(from..from + len, put);
+                *at = (from + len + rows.len()) - before;
+            }
+            Column::Moved { old, new } => {
+                new.extend(old.by_ref().take(keep));
+                old.by_ref().take(len).for_each(drop);
+                new.extend(put);
+            }
+        }
+    }
+
+    /// The rows now, with the rest of the rows of before.
+    fn done(self) -> Vec<T> {
+        match self {
+            Column::InPlace { rows, .. } => rows,
+            Column::Moved { old, mut new } => {
+                new.extend(old);
+                new
+            }
+        }
+    }
 }
 
 /// The first block of `kept` from which each block has the rows, the code rows and the rows of its

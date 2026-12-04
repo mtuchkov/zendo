@@ -200,12 +200,13 @@ impl Reader {
         }
     }
 
-    /// The selected rows; without a selection, the paragraph under the cursor.
-    pub fn selection_rows(&self, text: &[String]) -> (usize, usize) {
+    /// The selected rows; without a selection, the paragraph under the cursor, which a blank row
+    /// or a row of an annotation (`note`, DOC-19) ends.
+    pub fn selection_rows(&self, text: &[String], note: &[bool]) -> (usize, usize) {
         if let Some(((a, _), (b, _))) = self.selection() {
             return (a, b);
         }
-        let blank = |i: usize| text.get(i).is_none_or(|l| l.trim().is_empty());
+        let blank = |i: usize| note.get(i) == Some(&true) || text.get(i).is_none_or(|l| l.trim().is_empty());
         let (mut a, mut b) = (self.row, self.row);
         while a > 0 && !blank(a - 1) {
             a -= 1;
@@ -230,16 +231,24 @@ impl Reader {
         Some((r1, lines.iter().enumerate().map(part).collect()))
     }
 
-    /// The text of the selection; without a selection, of the paragraph under the cursor.
-    pub fn selection_text(&self, text: &[String]) -> String {
+    /// Each selected row that is no row of an annotation (`note`), with its selected text: an
+    /// annotation is no text (DOC-19).
+    pub fn selected_text(&self, text: &[String], note: &[bool]) -> Option<Vec<(usize, String)>> {
+        let (r1, parts) = self.selected_rows(text)?;
+        Some(parts.into_iter().enumerate().map(|(i, p)| (r1 + i, p)).filter(|(r, _)| note.get(*r) != Some(&true)).collect())
+    }
+
+    /// The text of the selection; without a selection, of the paragraph under the cursor; no text
+    /// of an annotation (`note`).
+    pub fn selection_text(&self, text: &[String], note: &[bool]) -> String {
         if let Some(t) = self.table(text) {
             return t.text(text).trim().to_string();
         }
-        if let Some((_, parts)) = self.selected_rows(text) {
-            return parts.join("\n").trim().to_string();
+        if let Some(parts) = self.selected_text(text, note) {
+            return parts.into_iter().map(|(_, p)| p).collect::<Vec<_>>().join("\n").trim().to_string();
         }
         let last = text.len().saturating_sub(1);
-        let (a, b) = self.selection_rows(text);
+        let (a, b) = self.selection_rows(text, note);
         let rows: Vec<&str> = text.get(a..=b.min(last)).unwrap_or(&[]).iter().map(|s| s.trim_end()).collect();
         rows.join("\n").trim().to_string()
     }

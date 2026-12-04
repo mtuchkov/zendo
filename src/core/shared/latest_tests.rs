@@ -50,3 +50,17 @@ fn an_edit_changes_the_value_and_no_request() {
     assert!(field.resolve(latest, vec![3]));
     assert_eq!(field.value(), &vec![3]);
 }
+
+#[test]
+fn a_cancelled_request_takes_no_answer() {
+    // TICKET-1, TICKET-7: when the thing that a request asked for is gone, its answer is old, and
+    // the next request gets a ticket that no earlier request had.
+    let mut field = Latest::new(0);
+    let (first, _) = field.start();
+    assert_eq!(field.cancel(), Some(first));
+    assert!(!field.is_waiting() && !field.resolve(first, 1));
+    let (second, replaced) = field.start();
+    assert_eq!(replaced, None);
+    assert_ne!(first, second);
+    assert_eq!(*field.value(), 0);
+}

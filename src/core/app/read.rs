@@ -103,7 +103,10 @@ pub(crate) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -
     let shown = crate::core::app::fit::shown(app, Pass::Front);
     let Some(d) = app.docs.writer().document().filter(|_| shown.note.get(row) == Some(&true)) else { return false };
     let Some(click) = d.kept().annotation_at(row - shown.head).map(|a| a.click) else { return false };
-    cmds.push(Cmd::Annotation { path: d.path().to_path_buf(), click });
+    // A reserved place whose content did not come yet gives no message (DOC-23).
+    if let Some(click) = click {
+        cmds.push(Cmd::Annotation { path: d.path().to_path_buf(), click });
+    }
     app.pointer.update(PointerMsg::Clear);
     true
 }

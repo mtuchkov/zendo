@@ -380,7 +380,7 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
     a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 4 });
     a.reader(zendo::core::editor::read::Msg::Select);
     a.reader(zendo::core::editor::read::Msg::Place { row: first + 2, col: 6 });
-    let words = |a: &zendo::runtime::Driver| a.docs.writer().view().selection_text(&rows(a)).split_whitespace().collect::<Vec<_>>().join(" ");
+    let words = |a: &zendo::runtime::Driver| a.docs.writer().view().selection_text(&rows(a), &[]).split_whitespace().collect::<Vec<_>>().join(" ");
     let selected = words(&a);
     a.send(Msg::Resize { width: 60, height: 40 });
     assert_eq!(words(&a), selected, "the same text is selected");

@@ -104,7 +104,7 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
     if src.is_empty() || shown.rows.len() != src.len() {
         return false;
     }
-    let (line, col) = cursor_map::shown_to_source_in(&shown.text, &shown.rows, &shown.code, &src, app.docs.writer().view().cursor());
+    let (line, col) = cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src, app.docs.writer().view().cursor());
     let text = src.get(line).copied().unwrap_or_default().to_string();
     ask_link(app, cmds, &[(text, col)], Some(&path), or)
 }

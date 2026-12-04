@@ -45,6 +45,12 @@ impl<T> Latest<T> {
         (ticket, self.waiting.replace(ticket))
     }
 
+    /// The request that waits ends with no answer: the thing that it asked for is gone. Its
+    /// ticket, which the caller cancels; a late answer to it is old (TICKET-1, TICKET-7).
+    pub fn cancel(&mut self) -> Option<Ticket> {
+        self.waiting.take()
+    }
+
     /// Writes the answer only if it is for the latest request (TICKET-5). It is the only way in
     /// for an answer (TICKET-2); `edit` is for the events that change what an answer gave.
     pub fn resolve(&mut self, ticket: Ticket, value: T) -> bool {

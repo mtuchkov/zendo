@@ -26,7 +26,7 @@ width. So an annotation is a part of the geometry, and it is in the model
 - The cursor goes over an annotation, and a click on it gives its own message.
 - An annotation is not text, so the cursor cannot go into it.
 - An annotation comes with a ticket and a version, as the answer of a parse does
-  ([DOC-11](document-edits.md)).
+  ([DOC-24](#detailed-requirements)).
 
 ## The text does not jump
 

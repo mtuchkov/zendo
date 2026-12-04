@@ -9,11 +9,15 @@ pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
 
 /// The selected rows; without a selection, the paragraph under the cursor.
 pub fn selection_rows(app: &App) -> (usize, usize) {
-    app.docs.writer().view().selection_rows(&crate::core::app::fit::shown(app, Pass::Front).text)
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    app.docs.writer().view().selection_rows(&shown.text, &shown.note)
 }
 
+/// The text of the selection, or of the paragraph under the cursor, with no text of an
+/// annotation (DOC-19).
 pub(crate) fn selection_text(app: &App) -> String {
-    app.docs.writer().view().selection_text(&crate::core::app::fit::shown(app, Pass::Front).text)
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    app.docs.writer().view().selection_text(&shown.text, &shown.note)
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
@@ -204,10 +208,11 @@ pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: crate::key
 
 /// The selected rows of read mode: a new line before a row that starts a source line.
 fn read_seed(app: &App) -> String {
-    let Some((r1, parts)) = app.docs.writer().view().selected_rows(&crate::core::app::fit::shown(app, Pass::Front).text) else { return String::new() };
-    let starts: std::collections::HashSet<usize> = crate::core::app::fit::shown(app, Pass::Front).rows.iter().copied().collect();
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let Some(parts) = app.docs.writer().view().selected_text(&shown.text, &shown.note) else { return String::new() };
+    let starts: std::collections::HashSet<usize> = shown.rows.iter().copied().collect();
     let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
-    parts.iter().enumerate().fold(String::new(), |s, (i, p)| if i == 0 { p.clone() } else { s + sep(r1 + i) + p })
+    parts.into_iter().enumerate().fold(String::new(), |s, (i, (r, p))| if i == 0 { p } else { s + sep(r) + &p })
 }
 
 /// `text` from rows `a` to `b` of read mode, quoted with its file and source lines.

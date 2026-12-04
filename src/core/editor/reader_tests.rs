@@ -58,8 +58,8 @@ fn the_selection_runs_from_the_anchor_to_the_cursor() {
     r.place(2, 7);
     r.select();
     assert_eq!(r.selection(), Some(((2, 7), (3, 2))), "a second start does not move the anchor");
-    assert_eq!(r.selection_text(&t), "second paragraph\nits");
-    assert_eq!(r.selection_rows(&t), (2, 3));
+    assert_eq!(r.selection_text(&t, &[]), "second paragraph\nits");
+    assert_eq!(r.selection_rows(&t, &[]), (2, 3));
     r.toggle_select();
     assert_eq!(r.selection(), None);
 }
@@ -69,8 +69,8 @@ fn the_selection_runs_from_the_anchor_to_the_cursor() {
 fn without_a_selection_the_text_is_the_paragraph() {
     let (t, mut r) = (text(), Reader::default());
     r.place(3, 0);
-    assert_eq!(r.selection_rows(&t), (2, 3));
-    assert_eq!(r.selection_text(&t), "a long second paragraph\nits end");
+    assert_eq!(r.selection_rows(&t, &[]), (2, 3));
+    assert_eq!(r.selection_text(&t, &[]), "a long second paragraph\nits end");
 }
 
 // ADR 0008: the draw keeps the cursor in the text and the cursor in the view.

@@ -48,8 +48,6 @@ pub struct Document {
     /// live blocks rendered so far, which a test counts.
     live: Option<Live>,
     lives: usize,
-    /// The ask of annotations that waits (DOC-24).
-    asks: notes::Asks,
 }
 
 impl Document {
@@ -77,7 +75,6 @@ impl Document {
         let (made, lives) = before.as_ref().map_or((0, 0), |d| (d.geometries(), d.lives));
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut before = before.filter(|d| d.path == path);
-        let asks = before.as_mut().map(|d| std::mem::take(&mut d.asks)).unwrap_or_default();
         let since = before.as_ref().and_then(|d| d.version);
         let base = before.as_mut().map(|d| std::mem::take(&mut d.geometry));
         let mut kept = before.map_or_else(fresh, |d| d.kept);
@@ -110,7 +107,7 @@ impl Document {
             Text::Editor(_) => Rc::default(),
         };
         let made = made + usize::from(matches!(text, Text::Lines(_)));
-        let mut d = Document { path, kept, key, version, head, extended, geometry, made, live: None, lives, asks };
+        let mut d = Document { path, kept, key, version, head, extended, geometry, made, live: None, lives };
         d.relive(live);
         d
     }
@@ -142,7 +139,7 @@ impl Document {
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
-        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), made: 0, live: None, lives: 0, asks: Default::default() }
+        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), made: 0, live: None, lives: 0 }
     }
 
     /// The file of the document.

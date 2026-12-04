@@ -1,8 +1,9 @@
 //! The files of a test, for each test of zendo (AGENTS.md, Tests): a folder of its own that a
 //! later run can find. Its name holds no process id: it holds a number of the checkout, of the
 //! test program and of the test, so a second checkout and a second test have folders of their
-//! own, and the same test finds what its last run left. A lock beside the folder, held while the
-//! test runs, makes a second run of the same test, in another process, wait for the first.
+//! own, and the same test finds what its last run left. A lock of the folder, held while the test
+//! runs, makes a second run of the same test, in another process, wait for the first. The locks of
+//! a checkout are files in one folder of their own (`locks`), which a cleanup removes as a whole.
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
@@ -58,11 +59,23 @@ pub fn own(path: PathBuf) -> PathBuf {
     path
 }
 
-/// The lock of `path`, a file beside it, taken when no other run holds it. The file stays: a run
-/// that waits for it holds it open, and a new file would be a second lock.
+/// The folder of the locks of the tests of this checkout, in the temporary folder of the system
+/// (D27-8).
+pub fn locks() -> PathBuf {
+    let checkout = BuildHasherDefault::<DefaultHasher>::default().hash_one(env!("CARGO_MANIFEST_DIR"));
+    std::env::temp_dir().join(format!("zendo-test-locks-{checkout:016x}"))
+}
+
+/// The lock file of `path`, in the folder of the locks.
+fn lock_of(path: &Path) -> PathBuf {
+    locks().join(format!("{:016x}.lock", BuildHasherDefault::<DefaultHasher>::default().hash_one(path)))
+}
+
+/// The lock of `path`, taken when no other run holds it. The file stays: a run that waits for it
+/// holds it open, and a new file would be a second lock.
 fn lock(path: &Path) -> Option<File> {
-    let mut name = path.as_os_str().to_owned();
-    name.push(".lock");
+    let name = lock_of(path);
+    std::fs::create_dir_all(locks()).ok()?;
     let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(name).ok()?;
     file.lock().ok()?;
     Some(file)

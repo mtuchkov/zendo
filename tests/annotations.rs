@@ -38,14 +38,13 @@ fn ask(a: &mut zendo::runtime::Driver, reserve: &[(usize, usize)]) {
 
 /// The annotations of the source line, text and click message of each.
 fn annotations(of: &[(usize, &str, u64)]) -> Vec<Annotation> {
-    of.iter().map(|&(line, text, click)| Annotation { line, rows: vec![Row::whole(text, Ink::default())], click }).collect()
+    of.iter().map(|&(line, text, click)| Annotation::new(line, vec![Row::whole(text, Ink::default())], click)).collect()
 }
 
 /// The fake source: the answer to the ask that waits, with the ticket and the version of the ask.
 fn answer(a: &mut zendo::runtime::Driver, of: &[(usize, &str, u64)]) {
-    let d = a.docs.writer().document().expect("the document");
-    let (ticket, version) = d.annotations_asked().expect("the core asked");
-    let path = d.path().to_path_buf();
+    let (ticket, version) = a.docs.writer().annotations_asked().expect("the core asked");
+    let path = a.docs.writer().document().expect("the document").path().to_path_buf();
     a.send(Msg::Annotated(Box::new(Annotated { path, ticket, version, annotations: annotations(of) })));
 }
 
@@ -132,6 +131,11 @@ async fn an_annotation_above_the_screen_moves_nothing() {
     assert_eq!(on_screen(&after, 204), on_screen(&middle, 204), "a row above the annotation stays");
     assert_eq!(on_screen(&after, 205), on_screen(&middle, 205) + 1, "the rows under it move by one row");
     assert_eq!(before.rows[200] + 1, middle.rows[200], "the first annotation is a row of the geometry");
+    // D28-8: an annotation of the line of the top row comes above the screen: the top row keeps
+    // its text.
+    ask(&mut a, &[]);
+    answer(&mut a, &[(200, "over the top row", 3)]);
+    assert_eq!(top(&a), first, "an annotation of the top line moves the scroll with the text");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -185,6 +189,12 @@ async fn a_click_on_an_annotation_gives_its_message() {
     let text = shown(&a).rows[METHODS[1]];
     let cmds = a.commands_of(click_on(&a, text), zendo::runtime::clock::now());
     assert!(!cmds.iter().any(|c| matches!(c, Cmd::Annotation { .. })), "a click on text gives no message of an annotation");
+    // A2: a place that the structure reserved has no message before its answer.
+    ask(&mut a, &[(10, 1)]);
+    let place = shown(&a).rows[10] - 1;
+    let cmds = a.commands_of(click_on(&a, place), zendo::runtime::clock::now());
+    assert!(!cmds.iter().any(|c| matches!(c, Cmd::Annotation { .. })), "a reserved place with no answer gives no message");
+    assert!(!shown(&a).note[a.docs.writer().view().row()], "the cursor stays out of it");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -197,20 +207,28 @@ async fn an_answer_of_an_old_ask_or_text_is_dropped() {
     let rows = |a: &zendo::runtime::Driver| shown(a).text.len();
     let plain = rows(&a);
     ask(&mut a, &[]);
-    let old = a.docs.writer().document().and_then(|d| d.annotations_asked()).expect("the first ask");
+    let old = a.docs.writer().annotations_asked().expect("the first ask");
     ask(&mut a, &[]);
     let path = root.join(FILE);
     a.send(Msg::Annotated(Box::new(Annotated { path: path.clone(), ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
     assert_eq!(rows(&a), plain, "the answer of an older ask is dropped");
-    let (ticket, version) = a.docs.writer().document().and_then(|d| d.annotations_asked()).expect("the second ask");
+    let (ticket, version) = a.docs.writer().annotations_asked().expect("the second ask");
     a.editor(EditorMsg::Hold { path: path.clone(), text: format!("// a new first line\n{THREE}") });
     a.tick();
     let plain = rows(&a);
     a.send(Msg::Annotated(Box::new(Annotated { path: path.clone(), ticket, version, annotations: annotations(&AUTHORS) })));
     assert_eq!(rows(&a), plain, "the answer for an older text is dropped");
     ask(&mut a, &[]);
-    answer(&mut a, &AUTHORS);
+    let (ticket, version) = a.docs.writer().annotations_asked().expect("the third ask");
+    let other = root.join("src/other.rs");
+    a.send(Msg::Annotated(Box::new(Annotated { path: other, ticket, version, annotations: annotations(&AUTHORS) })));
+    assert_eq!(rows(&a), plain, "the answer for another file is dropped (D28-10)");
+    let latest = Annotated { path: path.clone(), ticket, version, annotations: annotations(&AUTHORS) };
+    a.send(Msg::Annotated(Box::new(latest.clone())));
     assert_eq!(rows(&a), plain + 3, "the answer of the latest ask for the text now applies");
+    a.send(Msg::Annotated(Box::new(Annotated { annotations: annotations(&[(2, "again", 4)]), ..latest })));
+    assert_eq!(rows(&a), plain + 3, "an answer applies once");
+    assert!(a.docs.writer().annotations_asked().is_none(), "no ask waits");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -247,3 +265,133 @@ async fn write_mode_shows_no_annotation() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+
+/// A second code file beside `FILE`.
+const OTHER: &str = "src/other.rs";
+
+// DOC-24, TICKET-1, TICKET-7 (D28-9): an answer to the ask of an earlier document of the same file
+// does not apply to the text of a later one: the ask ends with its document, and a new ask never
+// takes the ticket of an earlier one.
+#[tokio::test]
+async fn an_answer_to_an_earlier_document_of_the_file_is_dropped() {
+    let (root, mut a) = opened("annotations-earlier", THREE);
+    std::fs::write(root.join(OTHER), "fn other() {}\n").expect("the other file");
+    ask(&mut a, &[]);
+    let old = a.docs.writer().annotations_asked().expect("the ask of the first document");
+    a.open_file(root.join(OTHER));
+    a.tick();
+    std::fs::write(root.join(FILE), format!("// a new first line\n{THREE}")).expect("the new text");
+    a.open_file(root.join(FILE));
+    a.tick();
+    let rows = |a: &zendo::runtime::Driver| shown(a).text.len();
+    let plain = rows(&a);
+    let late = |a: &mut zendo::runtime::Driver| {
+        let path = root.join(FILE);
+        a.send(Msg::Annotated(Box::new(Annotated { path, ticket: old.0, version: old.1, annotations: annotations(&AUTHORS) })));
+    };
+    assert_eq!(a.docs.writer().document().map(|d| d.kept().edits()), Some(old.1), "the new text has the version of the old ask");
+    late(&mut a);
+    assert_eq!(rows(&a), plain, "the ask of the earlier document ended with it");
+    ask(&mut a, &[]);
+    assert_ne!(a.docs.writer().annotations_asked().map(|(t, _)| t), Some(old.0), "a new ticket");
+    late(&mut a);
+    assert_eq!(rows(&a), plain, "the answer of the old ticket is dropped");
+    answer(&mut a, &AUTHORS);
+    assert_eq!(rows(&a), plain + 3);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// NOTE-28, DOC-22 (D28-3): the cursor at the end of a line keeps its line across write mode and
+// read mode, also when the next line has an annotation: it does not go to the next line.
+#[tokio::test]
+async fn the_cursor_at_a_line_end_keeps_its_line_across_modes() {
+    let (root, mut a) = opened("annotations-line-end", THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    for (line, col) in [(0, 8), (3, 5), (6, 5), (3, 4)] {
+        key(&mut a, KeyCode::Char('i'));
+        a.editor(EditorMsg::Cursor { row: line, col });
+        key(&mut a, KeyCode::Esc);
+        let row = shown(&a).rows[line];
+        assert_eq!(a.docs.writer().view().row(), row, "the read cursor on line {line} after col {col}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The text that `y` copies in read mode.
+fn copied(a: &mut zendo::runtime::Driver) -> String {
+    let y = Msg::Key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+    let cmds = a.commands_of(y, zendo::runtime::clock::now());
+    cmds.into_iter().find_map(|c| if let Cmd::Copy(text) = c { Some(text) } else { None }).expect("a copy")
+}
+
+// DOC-19, DOC-22 (D28-5, A6): an annotation is no text: a selection over an author row, and the
+// paragraph under the cursor, copy no text of an annotation, and the find takes none.
+#[tokio::test]
+async fn a_selection_takes_no_annotation_text() {
+    let (root, mut a) = opened("annotations-selection", THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    let g = shown(&a);
+    let end_of = |row: usize| zendo::core::editor::read::Msg::Place { row, col: g.text[row].trim_end().chars().count() - 1 };
+    cursor_to(&mut a, g.rows[METHODS[1] - 1]);
+    key(&mut a, KeyCode::Char('v'));
+    a.reader(end_of(g.rows[METHODS[1]]));
+    assert_eq!(copied(&mut a), "}\n    fn two() {", "the selection over the author row");
+    cursor_to(&mut a, g.rows[METHODS[1]]);
+    assert_eq!(copied(&mut a), "fn two() {\n        2\n    }", "the paragraph under the cursor ends at an annotation");
+    cursor_to(&mut a, g.rows[METHODS[1] - 1]);
+    key(&mut a, KeyCode::Char('v'));
+    a.reader(end_of(g.rows[METHODS[1]]));
+    key(&mut a, KeyCode::Char('/'));
+    let seed = a.docs.files().find().query().text().to_string();
+    assert_eq!(seed, "}⏎    fn two() {", "the find takes no annotation");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-22 (D28-10): a move left from the first char of a row under an annotation goes up over it,
+// to the end of the row above.
+#[tokio::test]
+async fn a_move_left_goes_up_over_an_annotation() {
+    let (root, mut a) = opened("annotations-left", THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    let g = shown(&a);
+    cursor_to(&mut a, g.rows[METHODS[1]]);
+    assert_eq!(a.docs.writer().view().cursor().1, 0, "the first char of the row");
+    key(&mut a, KeyCode::Char('h'));
+    assert_eq!(a.docs.writer().view().row(), g.rows[METHODS[1] - 1], "up over the author row");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-21, DOC-4 (D28-10): new annotation rows above the cursor keep its place in the text, also
+// the column that a move up or down wants.
+#[tokio::test]
+async fn new_annotation_rows_keep_the_column_of_the_cursor() {
+    let (root, mut a) = opened("annotations-column", THREE);
+    let g = shown(&a);
+    cursor_to(&mut a, g.rows[7]);
+    a.reader(zendo::core::editor::read::Msg::Place { row: g.rows[7], col: 15 });
+    key(&mut a, KeyCode::Char('j'));
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS[..1]);
+    key(&mut a, KeyCode::Char('k'));
+    assert_eq!(a.docs.writer().view().cursor(), (shown(&a).rows[7], 15), "the column that the move wants");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-22 (D28-10): new rows that put the cursor on an annotation row move it off at the fit, also
+// when its place in the text stays the same: the cursor was on the row above the author row.
+#[tokio::test]
+async fn the_fit_moves_the_cursor_off_an_annotation() {
+    let (root, mut a) = opened("annotations-fit", THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    let g = shown(&a);
+    let author = g.rows[METHODS[1]] - 1;
+    cursor_to(&mut a, g.rows[METHODS[1] - 1]);
+    a.reader(zendo::core::editor::read::Msg::RowsMoved { scroll: 0, row: author, anchor: None });
+    a.tick();
+    assert!(!shown(&a).note[a.docs.writer().view().row()], "the cursor is on a row of text");
+    let _ = std::fs::remove_dir_all(&root);
+}

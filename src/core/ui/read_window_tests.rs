@@ -128,7 +128,7 @@ fn check((before, lines, limit, scroll, height, width, head, word_limit, confusi
     prop_assert_eq!(on_screen(near, &w, scroll, height), on_screen(far, &w, scroll, height), "the confusing rows on the screen");
     let say = (say.0.index(lines.len() + 2), say.1);
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    prop_assert_eq!(say_row(&kept, head.len(), say), source_to_shown_in(&all.text, &all.rows, &all.code, &refs, say).0, "the row of the say mark");
+    prop_assert_eq!(say_row(&kept, head.len(), say), source_to_shown_in(&all.text, &all.rows, (&all.code, &[]), &refs, say).0, "the row of the say mark");
     Ok(())
 }
 
@@ -201,4 +201,23 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
     assert!(n <= 60, "a scroll colors the rows of the window: {n}");
     assert!(w.first <= 990 && w.first + w.lines.len() >= 1050 && w.lines.len() <= 60, "a screen above and below: {}..{}", w.first, w.first + w.lines.len());
     assert_eq!(kept.renders(), renders, "no block renders again");
+}
+
+// NOTE-25, DOC-19 (D28-4, D28-10): the row of the say mark and the row of the word after the limit
+// are rows of the text, under the rows of an annotation of their block.
+#[test]
+fn the_say_mark_and_the_word_limit_go_under_an_annotation() {
+    use crate::text::ink::{Ink, Row};
+    use crate::text::markdown::Annotation;
+    let by_ann = |line: usize| Annotation::new(line, vec![Row::whole("by Ann", Ink::default())], 1);
+    let mut kept = Kept::code("rs");
+    kept.update(&(0..10).map(|i| (format!("line {i}"), Mark::None)).collect::<Vec<_>>(), 40, None);
+    kept.annotate(vec![by_ann(4)]);
+    let rows: Vec<usize> = (0..=6).map(|col| say_row(&kept, 2, (4, col))).collect();
+    assert_eq!(rows, [2 + kept.rows()[4]; 7], "each char of the line is on its row");
+    let mut kept = Kept::new(true);
+    kept.update(&crate::text::markdown::plain("one two\n\nthree four\n"), 40, None);
+    kept.annotate(vec![by_ann(2)]);
+    let w = window(&ReadOf { kept: &kept, head: &head_of(1), scroll: 0, height: 20, word_limit: 2, decor: crate::text::decor::Decor::none() }, &THEMES[0]);
+    assert_eq!(w.over_limit, Some(1 + kept.rows()[2]), "the third word, on the row of its line");
 }

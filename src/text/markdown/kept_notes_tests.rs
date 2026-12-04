@@ -14,7 +14,23 @@ fn lines(n: usize, first: &str) -> Vec<(String, Mark)> {
 }
 
 fn note(line: usize, texts: &[&str], click: u64) -> Annotation {
-    Annotation { line, rows: texts.iter().map(|t| Row::whole(t, Ink::default())).collect(), click }
+    Annotation::new(line, texts.iter().map(|t| Row::whole(t, Ink::default())).collect(), click)
+}
+
+/// A new document of the text `src` at `width`, of the kind of `k`, with the annotations of `k`
+/// put in at once: the oracle of the rows of `k` (D28-1, D28-2).
+fn fresh(k: &Kept, src: &[(String, Mark)], width: usize) -> Kept {
+    let mut f = if k.is_code() { Kept::code("rs") } else { Kept::new(true) };
+    f.update(src, width, None);
+    f.annotate(k.annotations().to_vec());
+    f
+}
+
+/// The rows, the text, the totals and the row of each line of `k` are the ones of `fresh`.
+fn same_as_fresh(k: &Kept, src: &[(String, Mark)], width: usize) -> Result<(), String> {
+    let f = fresh(k, src, width);
+    let (a, b) = ((k.rows(), k.text(), k.totals()), (f.rows(), f.text(), f.totals()));
+    if a == b { Ok(()) } else { Err(format!("{a:?}\n!= {b:?}")) }
 }
 
 // DOC-19: the rows of an annotation are the first rows of the block of its line: the totals, the
@@ -35,11 +51,12 @@ fn an_annotation_has_rows_of_its_block() {
     let v = k.view(4).expect("the block of line 4");
     assert_eq!((v.row, v.above, v.rows), (5, 2, 3));
     assert_eq!(v.row_texts(1..3).collect::<Vec<_>>(), ["2 days ago", "line 4"]);
-    assert_eq!(k.annotation_at(6).map(|a| a.click), Some(7));
+    assert_eq!(k.annotation_at(6).map(|a| a.click), Some(Some(7)));
     assert_eq!(k.annotation_at(7), None, "a row of text");
     assert_eq!(k.place_of_row(7), Some((4, 0)));
     assert_eq!(k.row_of_place((4, 0)), Some(7));
     assert_eq!(k.row_of_place((4, -2)), Some(5), "a place above the line, on its annotation");
+    assert_eq!(k.row_of_line(4), 7, "the row of a line is under its annotation (D28-10)");
 }
 
 // DOC-19: an edit moves the annotations with their lines, and counts as a new version of the text;
@@ -84,7 +101,7 @@ fn an_annotation_of_a_note_is_above_its_block() {
     assert!(k.text().contains(&"by Ann".to_string()));
     k.annotate(vec![note(2, &["by Bob"], 2), note(3, &["by Ann"], 1)]);
     let first = k.rows()[2] - 2;
-    let clicks: Vec<Option<u64>> = (first..first + 3).map(|row| k.annotation_at(row).map(|a| a.click)).collect();
+    let clicks: Vec<Option<u64>> = (first..first + 3).map(|row| k.annotation_at(row).and_then(|a| a.click)).collect();
     assert_eq!(clicks, [Some(2), Some(1), None], "two annotations of one block, in the order of their lines");
 }
 
@@ -101,4 +118,201 @@ fn an_edit_renders_up_to_the_rows_with_the_annotations() {
     k.update(&crate::text::markdown::plain(&format!("```\n{text}")), 40, Some(40));
     let rendered = k.renders() - before;
     assert!(rendered <= 8, "the blocks of 40 rows, ten rows each with their blank line: {rendered}");
+}
+
+// DOC-2, DOC-19 (D28-1, D28-6): a delete of the line of an annotation takes the annotation away
+// with the line: the rows of the lines after it are the rows of a new document of the text, in a
+// code file and in a note; an annotation of the last line goes with it too.
+#[test]
+fn a_delete_of_an_annotated_line_takes_its_annotation_away() {
+    let mut k = code(10);
+    k.annotate(vec![note(4, &["by Ann"], 7), note(9, &["by Bob"], 8)]);
+    let mut src = lines(10, "");
+    src.remove(4);
+    k.update(&src, 40, None);
+    assert_eq!(k.rows(), [0, 1, 2, 3, 4, 5, 6, 7, 9], "only the annotation of the last line stays");
+    assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+    src.pop();
+    k.update(&src, 40, None);
+    assert!(k.annotations().is_empty(), "the annotation of the last line went with it");
+    let mut k = Kept::new(true);
+    let note_src = |text: &str| crate::text::markdown::plain(text);
+    k.update(&note_src("a\n\nb\n\nc\n\nd\n"), 40, None);
+    k.annotate(vec![note(2, &["by Ann"], 1)]);
+    let src = note_src("a\n\nc\n\nd\n");
+    k.update(&src, 40, None);
+    assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+}
+
+// DOC-19 (D28-1): an edit of the line of an annotation keeps the annotation on the line, and the
+// rows after it are the rows of a new document.
+#[test]
+fn an_edit_of_an_annotated_line_keeps_its_annotation() {
+    let mut k = code(10);
+    k.annotate(vec![note(4, &["by Ann", "today"], 7)]);
+    let mut src = lines(10, "");
+    src[4].0 = "an edited line".into();
+    k.update(&src, 40, None);
+    assert_eq!(k.annotations().iter().map(|a| a.line).collect::<Vec<_>>(), [4]);
+    assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+}
+
+// DOC-19, DOC-21 (D28-6): an annotation that no place reserved takes the size of its latest
+// content, and an answer with no rows for it takes it away.
+#[test]
+fn an_annotation_that_was_not_reserved_takes_the_size_of_its_content() {
+    let mut k = code(10);
+    k.annotate(vec![note(4, &["by Ann"], 7)]);
+    let shifts = k.annotate(vec![note(4, &["by Ann", "and Bob"], 7)]);
+    assert_eq!(shifts, [(5, 1)], "the old first text row of the block, under the old annotation, and the row it gained (D28-8)");
+    assert_eq!(&k.text()[4..7], ["by Ann", "and Bob", "line 4"]);
+    let shifts = k.annotate(vec![note(4, &[], 7)]);
+    assert_eq!(shifts, [(6, -2)]);
+    assert!(k.annotations().is_empty(), "an answer with no rows takes it away");
+    assert_eq!(k.totals().0, 10);
+}
+
+// DOC-20, DOC-23 (D28-6, A2): a place that the structure reserved keeps its size: an answer fills
+// as many rows as it has, also an answer with no rows; until an answer comes it gives no message.
+#[test]
+fn a_reserved_place_keeps_its_size() {
+    let mut k = code(10);
+    assert_eq!(k.reserve(&[(4, 2), (6, 0)]), [(4, 2)], "a place of no rows reserves nothing");
+    assert_eq!(k.annotation_at(4).map(|a| a.click), Some(None), "no message before the answer");
+    assert!(k.reserve(&[(4, 3)]).is_empty(), "a place that is there keeps its size");
+    assert!(k.annotate(vec![note(4, &["a", "b", "c"], 1)]).is_empty(), "the answer moves no row");
+    assert_eq!(&k.text()[4..7], ["a", "b", "line 4"]);
+    assert_eq!(k.annotation_at(4).map(|a| a.click), Some(Some(1)));
+    assert!(k.annotate(vec![note(4, &[], 2)]).is_empty());
+    assert_eq!((k.totals().0, k.text()[4].as_str()), (12, ""), "the place stays, empty");
+}
+
+// DOC-19: an answer with two annotations of one line keeps the last one.
+#[test]
+fn an_answer_keeps_the_last_annotation_of_a_line() {
+    let mut k = code(10);
+    k.annotate(vec![note(4, &["one"], 1), note(4, &["two", "rows"], 2), note(40, &["after the end"], 3)]);
+    assert_eq!(k.annotations().len(), 1, "one annotation for each line, none after the end");
+    assert_eq!(&k.text()[4..6], ["two", "rows"]);
+}
+
+/// A step of the property test of the rows of `Kept`.
+#[derive(Clone, Debug)]
+enum Edit {
+    Delete(usize, usize),
+    Insert(usize, usize, usize),
+    Change(usize, usize),
+    Annotate(usize, usize),
+    Reserve(usize, usize),
+}
+
+/// A few kinds of lines, so that blocks of equal lines come often (D27-7).
+const KINDS: [&str; 6] = ["", "", "a", "b", "fn main() {}", "- an item"];
+
+fn edit() -> impl proptest::strategy::Strategy<Value = Edit> {
+    use proptest::prelude::*;
+    prop_oneof![
+        (any::<usize>(), 1usize..4).prop_map(|(i, n)| Edit::Delete(i, n)),
+        (any::<usize>(), 1usize..4, 0..KINDS.len()).prop_map(|(i, n, l)| Edit::Insert(i, n, l)),
+        (any::<usize>(), 0..KINDS.len()).prop_map(|(i, l)| Edit::Change(i, l)),
+        (any::<usize>(), 0usize..4).prop_map(|(i, n)| Edit::Annotate(i, n)),
+        (any::<usize>(), 0usize..3).prop_map(|(i, n)| Edit::Reserve(i, n)),
+    ]
+}
+
+/// The text `src` and the annotations of `k` after the step `e`; true for a change of the text.
+fn step(k: &mut Kept, src: &mut Vec<(String, Mark)>, e: &Edit) -> bool {
+    let at = |i: usize, n: usize| i % n.max(1);
+    let line = |l: usize| (KINDS[l].to_string(), Mark::None);
+    match *e {
+        Edit::Delete(i, n) => {
+            let i = at(i, src.len());
+            src.drain(i..(i + n).min(src.len()));
+        }
+        Edit::Insert(i, n, l) => {
+            let i = at(i, src.len() + 1);
+            src.splice(i..i, std::iter::repeat_n(line(l), n));
+        }
+        Edit::Change(i, l) if !src.is_empty() => {
+            let i = at(i, src.len());
+            src[i] = line(l);
+        }
+        Edit::Annotate(i, n) => {
+            let texts: Vec<String> = (0..n).map(|r| format!("note {r}")).collect();
+            k.annotate(vec![note(at(i, src.len()), &texts.iter().map(String::as_str).collect::<Vec<_>>(), 1)]);
+            return false;
+        }
+        Edit::Reserve(i, n) => {
+            k.reserve(&[(at(i, src.len()), n)]);
+            return false;
+        }
+        Edit::Change(..) => {}
+    }
+    true
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig {
+        cases: 400,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..proptest::prelude::ProptestConfig::default()
+    })]
+
+    // DOC-2, DOC-19, DOC-20 (D28-1, D28-2): after each delete, insert and edit of lines and each
+    // annotation, the rows of a document are the rows of a new document of its text with its
+    // annotations, in a note and in a code file.
+    #[test]
+    fn the_rows_with_annotations_are_the_rows_of_a_new_document(
+        first in proptest::collection::vec(0..KINDS.len(), 0..40),
+        edits in proptest::collection::vec(edit(), 1..10),
+        is_code in proptest::prelude::any::<bool>(),
+        width in 8usize..40,
+    ) {
+        let mut src: Vec<(String, Mark)> = first.iter().map(|&l| (KINDS[l].to_string(), Mark::None)).collect();
+        let mut k = if is_code { Kept::code("rs") } else { Kept::new(true) };
+        k.update(&src, width, None);
+        for e in &edits {
+            if step(&mut k, &mut src, e) {
+                k.update(&src, width, None);
+            }
+            proptest::prop_assert_eq!(same_as_fresh(&k, &src, width), Ok(()), "after {:?}", e);
+        }
+    }
+}
+
+/// A note of `n` paragraphs of one line, each a block with the blank line after it.
+fn paragraphs(n: usize) -> Vec<(String, Mark)> {
+    crate::text::markdown::plain(&(0..n).map(|i| format!("paragraph {i}\n\n")).collect::<String>())
+}
+
+// DOC-19, DOC-25 (D28-2): the render of a window after a new width counts the rows of the
+// annotations: it wraps again the blocks of the window, not as many blocks as they have rows.
+#[test]
+fn a_window_renders_up_to_the_rows_with_the_annotations() {
+    let src = paragraphs(200);
+    let mut k = Kept::new(false);
+    k.update(&src, 40, None);
+    k.annotate((0..200).map(|i| note(2 * i, &["a"; 8], 0)).collect());
+    k.update(&src, 30, Some(0));
+    let before = k.renders();
+    k.extend(0..40);
+    let rendered = k.renders() - before;
+    assert!(k.current_in(0..40), "the window is current");
+    assert!(rendered <= 6, "the blocks of 40 rows, ten rows each with their blank line: {rendered}");
+}
+
+// DOC-19, DOC-25, D16-8 (D28-2): the skim of the blocks above a window counts the rows of their
+// annotations: the whole window is current after it, also under an annotation of many rows just
+// above it.
+#[test]
+fn a_skim_above_a_window_counts_the_rows_of_the_annotations() {
+    let src = paragraphs(400);
+    let mut k = Kept::new(false);
+    k.update(&src, 40, Some(0));
+    k.annotate(vec![note(398, &["a"; 30], 0)]);
+    let top = k.start_of(k.block_of_line(400).expect("the block of line 400")).1;
+    k.extend(top..top + 40);
+    let top = k.start_of(k.block_of_line(400).expect("the block of line 400")).1;
+    assert!(k.current_in(top..top + 40), "the whole window is current");
 }

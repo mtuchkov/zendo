@@ -161,7 +161,7 @@ fn a_wrapped_code_row_keeps_its_spaces() {
     let shown: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let src: Vec<&str> = text.lines().collect();
     let bar = place_of(&shown, "│");
-    let (l, c) = shown_to_source_in(&shown, &r.rows, &r.code, &src, bar);
+    let (l, c) = shown_to_source_in(&shown, &r.rows, (&r.code, &[]), &src, bar);
     assert_eq!(src[l].chars().nth(c), Some('│'), "{shown:?}");
 }
 
@@ -187,14 +187,14 @@ fn code_rows_are_code_wherever_they_are() {
     let file = crate::text::code::render(std::slice::from_ref(&line), "rs", 20, t);
     let shown: Vec<String> = file.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     let bar = place_of(&shown, "│");
-    let (l, c) = shown_to_source_in(&shown, &file.rows, &file.code, &[line.as_str()], bar);
+    let (l, c) = shown_to_source_in(&shown, &file.rows, (&file.code, &[]), &[line.as_str()], bar);
     assert_eq!(line.chars().nth(c), Some('│'), "a code file: {l}, {c}");
     for text in [format!("  ```\n{line}\n  ```"), format!("---\nkey: ```\n---\n\n```\n{line}\n```")] {
         let r = crate::text::markdown::render_live(&crate::text::markdown::plain(&text), 20, t, None);
         let shown: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
         let src: Vec<&str> = text.lines().collect();
         let bar = place_of(&shown, "│");
-        let (l, c) = shown_to_source_in(&shown, &r.rows, &r.code, &src, bar);
+        let (l, c) = shown_to_source_in(&shown, &r.rows, (&r.code, &[]), &src, bar);
         assert_eq!(src[l].chars().nth(c), Some('│'), "{text:?}");
         let row = shown.iter().position(|r| r.contains('│')).unwrap();
         let (l, c) = r.starts[row].expect("a start");

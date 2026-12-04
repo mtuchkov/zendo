@@ -111,7 +111,7 @@ fn say_in_read(app: &App) -> Place {
     let lines = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let shown = crate::core::app::fit::shown(app, Pass::Front);
-    let to_src = |p| cursor_map::shown_to_source_in(&shown.text, &shown.rows, &shown.code, &refs, p);
+    let to_src = |p| cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &refs, p);
     let (start, end) = match crate::core::app::selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {

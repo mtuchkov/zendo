@@ -1,21 +1,52 @@
-//! The annotations of the document of the note pane (DOC-19 to DOC-24): the writer gives the ask
-//! and the answer to the document, and the read view holds to the text when the rows move.
+//! The annotations of the document of the note pane (DOC-19 to DOC-24): the writer asks for them,
+//! applies an answer only with the ticket of its latest ask, for the document and the version of
+//! the text of that ask, and the read view holds to the text when the rows move. The tickets come
+//! from one field for the life of the writer, so that a new document of the same file never takes
+//! a ticket again; an ask whose document goes away ends with it (D28-9).
 use super::Writer;
 use crate::core::editor::{Annotated, Moved};
+use crate::core::shared::{Latest, Ticket};
+
+/// The ask of annotations that waits, with the version of the text that it is for.
+#[derive(Debug, Default)]
+pub(in crate::core::editor) struct Asks {
+    latest: Latest<()>,
+    asked: Option<(Ticket, u64)>,
+}
 
 impl Writer {
+    /// The ask of annotations that waits: its ticket and the version of the text, which the
+    /// source gives back with its answer (DOC-24).
+    pub fn annotations_asked(&self) -> Option<(Ticket, u64)> {
+        self.asks.asked.filter(|_| self.asks.latest.is_waiting())
+    }
+
     /// The core asks for the annotations of the document of the note pane, with the places
-    /// `reserve` of the structure reserved at once (DOC-20).
+    /// `reserve` of the structure reserved at once (DOC-20). The ask that it replaces gets no
+    /// answer: no source runs a task for it that a command could cancel.
     pub(in crate::core::editor) fn ask_annotations(&mut self, reserve: &[(usize, usize)]) {
-        let Some(moved) = self.document.as_mut().map(|d| d.ask_annotations(reserve)) else { return };
+        let Some(d) = self.document.as_mut() else { return };
+        let (ticket, _replaced) = self.asks.latest.start();
+        self.asks.asked = Some((ticket, d.kept().edits()));
+        let moved = d.reserve(reserve);
         self.annotations_moved(&moved);
     }
 
-    /// The answer of a source of annotations, which the document applies only with the ticket of
-    /// the latest ask and the version of the text now (DOC-24).
+    /// The answer of a source of annotations, which applies only to the document of the note
+    /// pane, with the ticket of the latest ask and the version of the text now (DOC-24).
     pub(in crate::core::editor) fn annotated(&mut self, answer: Annotated) {
-        let Some(moved) = self.document.as_mut().and_then(|d| d.annotated(answer)) else { return };
+        let Some(d) = self.document.as_mut() else { return };
+        let current = answer.path == d.path() && answer.version == d.kept().edits();
+        if !current || !self.asks.latest.resolve(answer.ticket, ()) {
+            return;
+        }
+        let moved = d.annotate(answer.annotations);
         self.annotations_moved(&moved);
+    }
+
+    /// The document of the note pane goes, or is another one: the ask for it ends (TICKET-7).
+    pub(in crate::core::editor) fn end_asks(&mut self) {
+        self.asks.latest.cancel();
     }
 
     /// New annotations moved the rows: the scroll holds to the text of the top row of the screen,

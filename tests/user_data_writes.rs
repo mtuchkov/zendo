@@ -21,8 +21,8 @@ const OWN: [(&str, &str); 17] = [
     ("src/bin/", "the mock programs of the tests"),
     ("src/tea_demo/runtime/safe_file.rs", "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)"),
     ("src/tea_demo/runtime/telemetry.rs", "the telemetry lines of the tea demo"),
-    ("src/runtime/test_folder.rs", "the lock file beside the folder of a test, which a second run of the test waits for"),
-    ("src/tea_demo/runtime/test_folder.rs", "the lock file beside the folder of a test of the tea demo"),
+    ("src/runtime/test_folder.rs", "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for"),
+    ("src/tea_demo/runtime/test_folder.rs", "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout"),
 ];
 
 /// The calls that write a file.

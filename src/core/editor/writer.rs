@@ -65,11 +65,13 @@ pub struct Writer {
     document: Option<super::Document>,
     /// The floats opened so far: the number of the open one names its editor (VIEW-6).
     floats: u64,
+    /// The ask of annotations of the document that waits (DOC-24).
+    asks: notes::Asks,
 }
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0 }
+        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0, asks: Default::default() }
     }
 }
 
@@ -147,6 +149,9 @@ impl Writer {
     }
 
     pub(in crate::core::editor) fn change_document(&mut self, change: super::DocumentChange) {
+        if self.document.as_ref().is_some_and(|d| d.path() != change.path.as_path()) {
+            self.end_asks();
+        }
         self.document = Some(super::Document::update(self.document.take(), change));
     }
 
@@ -163,10 +168,12 @@ impl Writer {
     }
 
     pub(in crate::core::editor) fn take_blocks(&mut self, path: PathBuf, kept: crate::text::markdown::Kept) {
+        self.end_asks();
         self.document = Some(super::Document::of(path, kept));
     }
 
     pub(in crate::core::editor) fn drop_document(&mut self) {
+        self.end_asks();
         self.document = None;
     }
 

@@ -96,9 +96,11 @@ fn walk(path: &str, lines: Vec<String>, steps: Vec<(Step, Option<usize>)>) -> Re
         if let Step::Annotate(places) = &step {
             annotate(&mut doc, places);
             is_whole(&doc, head, &step, &None)?;
+            is_fresh(&doc, &src, width, &step)?;
         }
         doc = Document::update(Some(doc), change(&src, width, head, key, limit.clone()));
         is_whole(&doc, head, &step, &limit)?;
+        is_fresh(&doc, &src, width, &step)?;
     }
     Ok(())
 }
@@ -106,11 +108,9 @@ fn walk(path: &str, lines: Vec<String>, steps: Vec<(Step, Option<usize>)>) -> Re
 /// The core asks for annotations with the places `places` reserved, and the answer fills them and
 /// adds one more row above the line after each (DOC-19, DOC-20).
 fn annotate(doc: &mut Document, places: &[(usize, usize)]) {
-    doc.ask_annotations(places);
-    let (ticket, version) = doc.annotations_asked().expect("an ask");
-    let row = |line: usize| crate::text::markdown::Annotation { line, rows: vec![crate::text::ink::Row::whole(&format!("note {line}"), crate::text::ink::Ink::default())], click: line as u64 };
-    let annotations = places.iter().flat_map(|(line, _)| [row(*line), row(line + 1)]).collect();
-    doc.annotated(super::super::Annotated { path: doc.path().to_path_buf(), ticket, version, annotations });
+    doc.reserve(places);
+    let row = |line: usize| crate::text::markdown::Annotation::new(line, vec![crate::text::ink::Row::whole(&format!("note {line}"), crate::text::ink::Ink::default())], line as u64);
+    doc.annotate(places.iter().flat_map(|(line, _)| [row(*line), row(line + 1)]).collect());
 }
 
 /// The geometry of `doc` is the geometry of its whole document under `head` rows of the head.
@@ -122,6 +122,25 @@ fn is_whole(doc: &Document, head: usize, step: &Step, limit: &Option<std::ops::R
     prop_assert_eq!(&g.rows, &rows, "the row of each line after {:?} up to {:?}", step, limit);
     prop_assert_eq!(&g.code, &code, "the code rows after {:?} up to {:?}", step, limit);
     prop_assert_eq!(&g.note, &note, "the rows of annotations after {:?} up to {:?}", step, limit);
+    Ok(())
+}
+
+/// The rows of the blocks of `doc`, the text `src` at `width`, are the rows of a new document of
+/// that text with the annotations of `doc` put in at once, when each block of `doc` is current;
+/// else the sums of the rows of its blocks are the rows that its blocks have (D28-1, D28-2).
+fn is_fresh(doc: &Document, src: &[String], width: usize, step: &Step) -> Result<(), TestCaseError> {
+    let kept = doc.kept();
+    let sums: Vec<usize> = (0..=kept.block_count()).map(|i| kept.start_of(i).1).collect();
+    let rows = (0..kept.block_count()).map(|i| kept.text_rows_in(i..i + 1).count());
+    let made: Vec<usize> = std::iter::once(0).chain(rows.scan(0, |sum, n| Some(std::mem::replace(sum, *sum + n) + n))).collect();
+    prop_assert_eq!(&sums, &made, "the sums of the rows of the blocks after {:?}", step);
+    if !kept.current_in(0..kept.totals().0) {
+        return Ok(());
+    }
+    let mut fresh = if kept.is_code() { Kept::code("rs") } else { Kept::new(true) };
+    fresh.update(&src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect::<Vec<_>>(), width, None);
+    fresh.annotate(kept.annotations().to_vec());
+    prop_assert_eq!(whole(kept, &[]), whole(&fresh, &[]), "the rows of a new document after {:?}", step);
     Ok(())
 }
 
@@ -180,4 +199,39 @@ fn the_rows_of_an_older_update_are_made_again() {
     k.extend(0..10);
     let g = geometry(Some(before), &k, &head, 2, None);
     assert_eq!((g.text, g.rows, g.code, g.note), whole(&k, &head), "the rows of the whole document");
+}
+
+// DOC-2, DOC-7 (D27-7): a delete among blocks of equal lines takes an old block away under the
+// limit; the old blocks before it are then not at their distance of before from the end, and the
+// geometry takes no rows of before for them: it is the geometry of the whole document.
+#[test]
+fn a_block_taken_away_ends_the_blocks_of_before_at_the_end() {
+    let lines: Vec<String> = [vec![""; 26], vec!["b", "", "", "a", "", "", "a"], vec![""; 18]].concat().into_iter().map(str::to_string).collect();
+    let change = |src: &[String], key, limit| {
+        let src = src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect();
+        Change { key, path: "/r/src/a.rs".into(), src, width: 20, head: vec![], limit: Some(limit), live: None }
+    };
+    let doc = Document::update(None, change(&lines, 1, 0..10));
+    let mut after = lines.clone();
+    after.drain(27..30);
+    let doc = Document::update(Some(doc), change(&after, 2, 0..11));
+    is_whole(&doc, 0, &Step::Delete(27), &Some(0..11)).unwrap_or_else(|e| panic!("{e}"));
+}
+
+// DOC-19, BUDGET-1 (D28-7): an answer of many annotations, which moves the rows of before once
+// into new rows, gives the geometry of the whole document and of a new document: new places,
+// reserved places, a change of size and annotations that go.
+#[test]
+fn a_large_answer_gives_the_rows_of_the_whole() {
+    let src: Vec<String> = (0..300).map(|i| if i % 7 == 0 { String::new() } else { format!("line {i} of a paragraph that wraps at a narrow width") }).collect();
+    for path in ["/r/src/a.rs", "/r/docs/notes/2026-11-20-a.md"] {
+        let lines = src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect();
+        let mut doc = Document::update(None, Change { key: 1, path: path.into(), src: lines, width: 24, head: vec!["head 0".into()], limit: None, live: None });
+        let note = |line: usize, n: usize| crate::text::markdown::Annotation::new(line, vec![crate::text::ink::Row::whole(&format!("note {line}"), crate::text::ink::Ink::default()); n], 1);
+        doc.annotate((0..300).step_by(3).map(|line| note(line, 1 + line % 3)).collect());
+        doc.reserve(&(1..300).step_by(5).map(|line| (line, 2)).collect::<Vec<_>>());
+        doc.annotate((0..300).step_by(6).map(|line| note(line, line % 4)).collect());
+        is_whole(&doc, 1, &Step::Annotate(vec![]), &None).unwrap_or_else(|e| panic!("{e}"));
+        is_fresh(&doc, &src, 24, &Step::Annotate(vec![])).unwrap_or_else(|e| panic!("{e}"));
+    }
 }
