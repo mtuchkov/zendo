@@ -8,27 +8,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// What goes on when no write of a path waits any more.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AfterWrite {
     Undo,
     Redo,
-    /// The tabs of the note pane change: write mode ends first (TABS-11).
-    Tab(TabChange),
-}
-
-/// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TabChange {
-    /// The next tab for 1, the previous for -1, around the ends (TABS-8).
-    Step(isize),
-    /// The active tab closes (TABS-9).
-    Close,
-    /// The tab of this index is active (TABS-8, TABS-18).
-    Show(usize),
-    /// A link opens the file in its tab, or in a new one, at its line from 1 (TABS-1, TABS-2).
-    Open { path: PathBuf, line: Option<u32> },
-    /// A link to the line, from 1, of the open document: a jump inside it (JUMP-1).
-    Jump(u32),
 }
 
 #[derive(Debug)]
@@ -100,16 +83,8 @@ impl Writes {
     }
 
     /// The write of `path` failed: its requests are gone, and so are the steps after them.
-    fn failed(&mut self, path: &Path) -> Vec<AfterWrite> {
-        self.waiting.remove(path).map(|waiting| waiting.after).unwrap_or_default()
-    }
-
-    /// The changes of the tabs wait for no write any more: the answer did not come in time.
-    fn drop_tabs(&mut self) -> Vec<AfterWrite> {
-        let is_tab = |step: &AfterWrite| matches!(step, AfterWrite::Tab(_));
-        let dropped = self.waiting.values().flat_map(|waiting| waiting.after.iter().filter(|step| is_tab(step)).cloned()).collect();
-        self.waiting.values_mut().for_each(|waiting| waiting.after.retain(|step| !is_tab(step)));
-        dropped
+    fn failed(&mut self, path: &Path) {
+        self.waiting.remove(path);
     }
 
     /// The paths whose writes wait.

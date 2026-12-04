@@ -193,10 +193,11 @@ async fn the_tabs_stay_after_a_restart() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// TABS-15: a tab change that cannot save keeps the tab and the text in write mode.
+// TABS-11, TABS-15, FAIL-1, FAIL-2: a tab change whose save fails: the tab changes at once, the
+// flash line says that the document is not saved, and the file keeps what it had.
 #[cfg(unix)]
 #[tokio::test]
-async fn a_failed_save_keeps_the_tab() {
+async fn a_failed_save_at_a_tab_change_is_said() {
     use std::os::unix::fs::PermissionsExt;
     let d = scratch("save-fails");
     let root = d.join("repo");
@@ -213,10 +214,9 @@ async fn a_failed_save_keeps_the_tab() {
     }
     alt(&mut a, ',');
     std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "the text stays in write mode");
-    assert!(a.docs.writer().editor().text().contains("zz"));
-    assert_eq!(tabs(&a).1, 1, "the tab stays");
-    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("not saved")));
+    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("not saved")), "the failure is said");
+    assert_eq!(tabs(&a).1, 0, "the tab changed");
+    assert!(!std::fs::read_to_string(root.join("docs/b.md")).unwrap().contains("zz"), "the file keeps its text");
     let _ = std::fs::remove_dir_all(&d);
 }
 

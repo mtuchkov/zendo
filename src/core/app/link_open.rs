@@ -1,7 +1,7 @@
 //! Open a link of the note or of the transcript (docs/zendo/panes/links.md, ADR 0031): the parser
 //! gives the candidates at the cursor, the runtime tells the first whose target exists, and it
 //! opens: a file in a tab of the note pane, a web address in the program of the system.
-use super::writes::TabChange;
+use super::note_tabs::TabChange;
 use super::*;
 use crate::docs::link_find::Opening;
 use crate::text::link_ref::{Found, Target as Link, links_at};
@@ -28,14 +28,61 @@ pub struct LinkAsk {
     pub doc: Option<PathBuf>,
 }
 
+/// Where the user is: the agent session and the document on the screen.
+type Here = (usize, Option<PathBuf>);
+
+/// The search of a link that waits for its answer: only the answer of the latest search counts,
+/// and only while the user is where the search was asked (LINK-8, TICKET-1).
+#[derive(Debug, Default)]
+pub struct LinkWait {
+    latest: Latest<Option<Here>>,
+}
+
+/// A message of the search that waits.
+#[derive(Debug)]
+pub enum WaitMsg {
+    /// A search is asked for, here.
+    Ask(Here),
+    /// The answer of the search with this ticket came, and the user is here now.
+    Answer(Ticket, Here),
+}
+
+/// What the search that waits tells.
+#[derive(Debug, PartialEq, Eq)]
+pub enum WaitOut {
+    Ticket(Ticket),
+    /// The answer counts: it is of the latest search, and the user did not go elsewhere.
+    Counts(bool),
+}
+
+impl LinkWait {
+    pub fn update(&mut self, msg: WaitMsg) -> WaitOut {
+        match msg {
+            WaitMsg::Ask(here) => {
+                let (ticket, _) = self.latest.start();
+                *self.latest.edit() = Some(here);
+                WaitOut::Ticket(ticket)
+            }
+            WaitMsg::Answer(ticket, here) => {
+                let asked = self.latest.value().clone();
+                WaitOut::Counts(self.latest.resolve(ticket, None) && asked == Some(here))
+            }
+        }
+    }
+}
+
+/// The agent session and the document on the screen now.
+fn here(app: &App) -> Here {
+    (app.state.session, app.docs.files().opening().or(app.docs.files().current()).cloned())
+}
+
 /// The checkout of the active agent session: its worktree, or the main checkout.
 fn session_root(app: &App) -> PathBuf {
     app.docs.files().worktree_of(app.state.session).map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt))
 }
 
 /// Ask for the target of the link at the char of each text; `doc` is the document of the texts.
-/// False when no text has a candidate there: nothing is asked. The input that comes before the
-/// answer plays after it (LINK-1, LINK-8).
+/// False when no text has a candidate there: nothing is asked (LINK-1, LINK-8).
 fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: Option<&Path>, or: NoLink) -> bool {
     // A note link counts in markdown and in the transcript, not in code: `[[bin]]` of TOML.
     let notes_ok = doc.is_none_or(|d| d.extension().is_some_and(|e| e == "md"));
@@ -47,21 +94,20 @@ fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: 
     let mut dirs: Vec<PathBuf> = doc.and_then(Path::parent).map(Path::to_path_buf).into_iter().collect();
     dirs.push(session_root(app));
     let notes = crate::core::app::version::session_path(app, &app.docs.files().store().dir);
-    let held::Told::Ticket(ticket) = app.held.update(held::Ask::Link(app.now.instant)) else { return false };
+    let WaitOut::Ticket(ticket) = app.link_wait.update(WaitMsg::Ask(here(app))) else { return false };
     cmds.push(Cmd::FindLink { ticket, or, ask: Box::new(LinkAsk { found, dirs, notes, doc: doc.map(Path::to_path_buf) }) });
     true
 }
 
 /// The answer of the runtime: what the link opens, or none where no target is there. An answer
-/// that the input waits for no longer, after the limit of the wait, changes nothing (LINK-8,
-/// TICKET-1).
+/// of a search that is not the latest, or that comes when the user went elsewhere, to another
+/// document, tab or agent session, changes nothing (LINK-8, TICKET-1).
 pub(crate) fn link_found(app: &mut App, cmds: &mut Commands, ticket: Ticket, or: NoLink, opening: Option<Opening>) {
-    let told = app.held.update(held::Ask::LinkAnswer(ticket));
-    if matches!(told, held::Told::Stale) {
+    if app.link_wait.update(WaitMsg::Answer(ticket, here(app))) != WaitOut::Counts(true) {
         return;
     }
     match opening {
-        Some(Opening::File(p, Some(line))) if crate::core::app::jumps::shows(app, &p) => crate::core::app::note_tabs::when_saved(app, cmds, TabChange::Jump(line)),
+        Some(Opening::File(p, Some(line))) if crate::core::app::jumps::shows(app, &p) => crate::core::app::note_tabs::leave_and_change(app, cmds, TabChange::Jump(line)),
         // The open document itself: it shows already; the keys go to it.
         Some(Opening::File(p, None)) if crate::core::app::jumps::shows(app, &p) => app.focus = Focus::Note,
         Some(Opening::File(p, line)) => crate::core::app::note_tabs::open_in_tab(app, cmds, p, line),
@@ -69,7 +115,6 @@ pub(crate) fn link_found(app: &mut App, cmds: &mut Commands, ticket: Ticket, or:
         Some(Opening::Missing(target)) => crate::core::app::info::flash(app, format!("{target} is not found")),
         None => no_link(app, cmds, or),
     }
-    crate::core::app::held::play_when_open(app, cmds, told);
 }
 
 fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {

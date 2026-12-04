@@ -90,7 +90,6 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     if write {
         crate::core::app::files::start_write(app, cmds, false);
     }
-    crate::core::app::held::opened(app, cmds);
 }
 
 /// The document of the open shows: the tree follows it, the view and the work go to its top, the

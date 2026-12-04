@@ -701,6 +701,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     target document has opened (at most 2 s); "is not here" is said when the open answers with
     no text; a tab whose file the last look found missing reloads the notes folder. Default: as
     committed.
+  - M8 The user on M7 (2026-12-03): the wait of a tab change for the write, with its drop after
+    2 s, is "bizarre. just save it in background"; a write to a local disk does not fail in
+    practice; keys between `enter` on a link and the open are "not possible". So: a tab change
+    in write mode changes the tab at once and saves the document left by the ordinary background
+    write; no hold of input around a tab change or a link; the ticket of the link search stays.
+    Lesson for the next agents: do not build waits, limits and recovery for failures that the
+    user does not have; the failure default covers a failed write. TABS-15 cannot hold as
+    written ("keep the active tab and the text in write mode"): its new text waits for the user.
+    Proposed: "If the save of TABS-11 fails, then the system shall say that the document is not
+    saved."
 
 - [ ] W5 The layout of the transcript in the model (the user, 2026-12-03: "why rendering is not
   part of the core? at least formatting and wordwrapping. keep formatting metadata outside like

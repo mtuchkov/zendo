@@ -119,7 +119,6 @@ pub use jobs::*;
 pub use crate::core::help::KeyHelp;
 pub use crate::core::shared::{Latest, Ticket};
 pub use link_open::{LinkAsk, NoLink};
-pub use writes::TabChange;
 pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};
 pub use crate::core::version::Update;
 pub use crate::core::hold::{CONTINUE, HOLD_AGAIN, Hold};
@@ -287,6 +286,7 @@ pub struct App {
     wakes: wake::Wakes,
     /// The input that waits for an answer of the runtime.
     held: held::Held,
+    link_wait: link_open::LinkWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
 }

@@ -1,10 +1,24 @@
 //! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031): a link opens its document in a
 //! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
-use super::writes::{AfterWrite, TabChange};
 use super::*;
 use crate::core::tabs::{Msg as TabsMsg, Out as TabsOut, Tabs};
 use crate::setup::state::LastDoc;
+
+/// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TabChange {
+    /// The next tab for 1, the previous for -1, around the ends (TABS-8).
+    Step(isize),
+    /// The active tab closes (TABS-9).
+    Close,
+    /// The tab of this index is active (TABS-8, TABS-18).
+    Show(usize),
+    /// A link opens the file in its tab, or in a new one, at its line from 1 (TABS-1, TABS-2).
+    Open { path: PathBuf, line: Option<u32> },
+    /// A link to the line, from 1, of the open document: a jump inside it (JUMP-1).
+    Jump(u32),
+}
 
 /// The tabs of the active agent session.
 pub fn tabs(app: &App) -> Option<&Tabs> {
@@ -81,7 +95,7 @@ pub fn shown_tab(app: &App) -> Option<String> {
 /// A link opens a file: in its tab, or in a new tab right of the active one, then at the line
 /// of the link, from 1 (TABS-1, TABS-2, LINK-2).
 pub fn open_in_tab(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<u32>) {
-    when_saved(app, cmds, TabChange::Open { path, line });
+    leave_and_change(app, cmds, TabChange::Open { path, line });
 }
 
 /// `global.next_tab`, `global.prev_tab` and `global.close_tab` (TABS-8, TABS-9).
@@ -132,61 +146,17 @@ fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
     // Only a change of the tab saves and leaves write mode (TABS-11).
     let mut probe = tabs(app).cloned().unwrap_or_default();
     if msg_of(app, &change).is_some_and(|msg| probe.update(msg) == TabsOut::Changed) {
-        when_saved(app, cmds, change);
+        leave_and_change(app, cmds, change);
     }
 }
 
-/// In write mode the document saves before the tabs change: the change waits for the answer of
-/// the write, and so does the input that comes before it, which plays on the new tab. A write
-/// that fails drops the change: the tab and the text stay, and the flash line says that the
-/// document is not saved (TABS-11, TABS-15).
-pub(super) fn when_saved(app: &mut App, cmds: &mut Commands, change: TabChange) {
-    if app.docs.writer().mode() != Mode::Write {
-        return do_change(app, cmds, change);
-    }
-    crate::core::app::files::save(app, cmds);
-    let Some(path) = app.docs.writer().path().filter(|path| app.docs.writes().waits(path)).cloned() else { return after_write(app, cmds, change) };
-    app.held.update(held::Ask::Hold(app.now.instant));
-    crate::core::app::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::Then { path, step: AfterWrite::Tab(change) });
-}
-
-/// The write that a change of the tabs waited for ended: the change is done, or with `failed`
-/// dropped, and the input that waited plays (TABS-11, TABS-15).
-pub(super) fn written(app: &mut App, cmds: &mut Commands, change: Option<TabChange>) {
-    if let Some(change) = change {
-        after_write(app, cmds, change);
-    }
-    let told = app.held.update(held::Ask::Answered);
-    crate::core::app::held::play_when_open(app, cmds, told);
-}
-
-/// The write failed: a change of the tabs that waited for it is dropped, and the input that
-/// waited plays (TABS-15).
-pub(super) fn write_failed(app: &mut App, cmds: &mut Commands, outs: Vec<crate::core::app::WritesOut>) {
-    let steps = outs.into_iter().filter_map(|out| if let crate::core::app::WritesOut::Dropped(steps) = out { Some(steps) } else { None }).flatten();
-    for _ in steps.filter(|step| matches!(step, AfterWrite::Tab(_))) {
-        written(app, cmds, None);
-    }
-}
-
-/// The answer of the write did not come in time: the changes of the tabs that wait for it are
-/// dropped, the tab and the text stay in write mode, and the flash line says so (TABS-15).
-pub(super) fn write_is_late(app: &mut App, cmds: &mut Commands) {
-    let dropped = crate::core::app::docs_calls::writes(app, cmds, crate::core::app::WritesMsg::DropTabs);
-    if dropped.iter().any(|out| matches!(out, crate::core::app::WritesOut::Dropped(steps) if !steps.is_empty())) {
-        crate::core::app::info::flash(app, "the document is not saved yet: the tab stays");
-    }
-}
-
-/// The document is saved, or a new note with no text had nothing to save: write mode ends as
-/// `done` ends it, and the tabs change. The tab keeps the place of the editor cursor, as read
-/// mode shows it (TABS-16).
-fn after_write(app: &mut App, cmds: &mut Commands, change: TabChange) {
+/// The tabs change at once. In write mode the document that the user leaves is saved first, in
+/// the background as each save, and write mode ends as `done` ends it: the tab keeps the place
+/// of the editor cursor, as read mode shows it, and the keys after the change go to the
+/// document of the new tab (TABS-11, TABS-16).
+pub(super) fn leave_and_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
     if app.docs.writer().mode() == Mode::Write {
-        crate::core::work::ask_for_meta(app, cmds);
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
-        crate::core::app::cursor_map::cursor_to_read(app, cmds);
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::KeepScreenRow));
+        crate::core::app::files::finish_write(app, cmds);
     }
     do_change(app, cmds, change);
 }

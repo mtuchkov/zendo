@@ -86,21 +86,35 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// TABS-11: a key that comes after the tab key in write mode, while the write is not
-// answered yet, does not go into the text of the document that the user left.
+// TABS-11: the tab changes at once, and a key that comes after the tab key in write mode goes
+// into the document of the new tab; the document that the user left is saved with the text that
+// it had at the tab key.
 #[tokio::test]
-async fn a_key_after_the_tab_key_does_not_edit_the_document_left() {
+async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     let root = scratch("key-after-tab");
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().mode(), Mode::Write);
     typ(&mut a, "zz");
+    let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT)), clock::now());
+    assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Read, 0), "the tab changed in the step of the key");
+    let saved = cmds.iter().find_map(|c| if let Cmd::WriteNote { path, body, .. } = c { Some((path.clone(), body.clone())) } else { None }).expect("the tab key saves the document left");
+    assert!(saved.0.ends_with("docs/b.md") && saved.1.contains("zz"), "{saved:?}");
+    // The same keys with a runtime that does each command: `i` and `q` are for `a.md`.
+    drop(a);
+    let mut a = on_a(&root);
+    click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "zz");
     key_not_done_yet(&mut a, KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT));
-    key(&mut a, KeyCode::Char('q'));
     a.tick();
+    typ(&mut a, "iq");
+    a.tick();
+    assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
+    assert!(a.docs.writer().editor().text().contains('q'), "the key is in the text of the new tab");
     let b = std::fs::read_to_string(root.join("docs/b.md")).unwrap();
-    assert!(b.contains("zz") && !b.contains('q'), "the key after `alt-,` is in b.md: {b:?}");
+    assert!(b.contains("zz") && !b.contains('q'), "b.md has the text of the tab key: {b:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -110,8 +124,7 @@ fn enter_asks(a: &mut App, at: Instant) -> (Ticket, NoLink) {
     cmds.iter().find_map(|c| if let Cmd::FindLink { ticket, or, .. } = c { Some((*ticket, *or)) } else { None }).expect("enter asks for the link")
 }
 
-// LINK-8: the answer of a link that comes after the wait of 2 s ended, when the user
-// shows another document, opens nothing.
+// LINK-8: the answer of a link that comes when the user shows another document opens nothing.
 #[tokio::test]
 async fn a_late_answer_of_a_link_opens_nothing() {
     let root = scratch("late-link");
@@ -141,22 +154,6 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
     a.tick();
     a.send(Msg::LinkFound { ticket, or, opening: None });
     assert_eq!(a.docs.writer().mode(), Mode::Read, "the late answer started write mode on {}", current(&a));
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-// LINK-8: the keys that come before the answer of the search wait, and play after it in their
-// order.
-#[tokio::test]
-async fn the_keys_before_the_answer_play_after_it() {
-    let root = scratch("held-order");
-    let mut a = on_a(&root);
-    click(&mut a, "src/none.rs", 1, KeyModifiers::NONE);
-    let (ticket, or) = enter_asks(&mut a, Instant::now());
-    typ(&mut a, "xyz");
-    assert_eq!(a.docs.writer().mode(), Mode::Read, "the keys wait");
-    a.send(Msg::LinkFound { ticket, or, opening: None });
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
-    assert!(a.docs.writer().editor().text().contains("look at sxyzrc/none.rs too"), "{}", a.docs.writer().editor().text());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -241,23 +238,6 @@ async fn enter_on_plain_words_asks_for_nothing() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// LINK-8: the input waits for the answer of the search for 2 seconds at most; then the keys play
-// without it.
-#[tokio::test]
-async fn the_keys_play_when_the_answer_is_late() {
-    let root = scratch("limit");
-    let mut a = on_a(&root);
-    click(&mut a, "src/none.rs", 1, KeyModifiers::NONE);
-    let start = Instant::now();
-    enter_asks(&mut a, start);
-    a.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)), clock::at(start + Duration::from_millis(100)));
-    a.send_at(Msg::Tick, clock::at(start + Duration::from_millis(1900)));
-    assert_eq!(a.docs.writer().mode(), Mode::Read, "the key waits before the limit");
-    a.send_at(Msg::Tick, clock::at(start + Duration::from_millis(2100)));
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "the key played at the limit");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // LINK-4, LINK-12: the answer "a web address" asks the runtime to give it to the program of the
 // system, and the failure of the program is said.
 #[tokio::test]
@@ -274,62 +254,51 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Write mode on `b.md` in its tab, with `zz` typed, and the tab key `alt-,` whose write is not
-/// answered: its commands are dropped, and the test gives the answer.
-fn tab_key_waits(root: &Path, at: Instant) -> App {
-    let mut a = on_a(root);
+// TABS-11, FAIL-1: the write of the document that the user left fails after the tab changed:
+// the failure is said once, as for each write of a document, and the tab that shows stays.
+#[tokio::test]
+async fn a_failed_write_of_the_document_left_is_said() {
+    let root = scratch("write-fails");
+    let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "zz");
-    let cmds = a.commands_of(alt_key(','), clock::at(at));
-    assert!(cmds.iter().any(|c| matches!(c, Cmd::WriteNote { .. })), "the tab key saves: {cmds:?}");
-    assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Write, 1), "the change waits for the write");
-    a
-}
-
-// TABS-11, TABS-15: the write that a tab change waits for fails: the change is dropped, the tab
-// and the text stay in write mode, and the key that waited plays into the text.
-#[tokio::test]
-async fn a_failed_write_drops_the_tab_change_and_plays_the_keys() {
-    let root = scratch("write-fails");
-    let mut a = tab_key_waits(&root, Instant::now());
-    key(&mut a, KeyCode::Char('q'));
-    assert!(!a.docs.writer().editor().text().contains('q'), "the key waits for the write");
+    a.commands_of(alt_key(','), clock::now());
     a.send(Msg::NoteWritten { path: root.join("docs/b.md"), result: Err("disk full".into()) });
-    assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Write, 1), "the tab and write mode stay");
-    assert!(a.docs.writer().editor().text().contains('q'), "the key played into the text");
-    assert!(flash(&a).contains("not saved"), "{}", flash(&a));
+    assert!(flash(&a).contains("not saved: disk full"), "{}", flash(&a));
+    assert_eq!(tabs(&a).1, 0, "the new tab stays");
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// TABS-11: the answer of the write does the tab change, and the key that waited plays on the new
-// tab, in read mode.
+// LINK-8, TICKET-1: `enter` on a second link before the answer of the first: only the answer of
+// the newer search opens its target.
 #[tokio::test]
-async fn the_answer_of_the_write_changes_the_tab_and_plays_the_keys() {
-    let root = scratch("write-answers");
-    let mut a = tab_key_waits(&root, Instant::now());
-    key(&mut a, KeyCode::Char('i'));
-    let text = a.docs.writer().editor().text().trim_end().to_string();
-    a.send(Msg::NoteWritten { path: root.join("docs/b.md"), result: Ok(text) });
+async fn the_answer_of_an_older_search_opens_nothing() {
+    let root = scratch("older-search");
+    let mut a = on_a(&root);
+    click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
+    let (old, or) = enter_asks(&mut a, Instant::now());
+    let (new, _) = enter_asks(&mut a, Instant::now());
+    a.send(Msg::LinkFound { ticket: old, or, opening: Some(Opening::File(root.join("docs/c.md"), None)) });
+    assert!(current(&a).ends_with("docs/a.md"), "the older answer opened {}", current(&a));
+    a.send(Msg::LinkFound { ticket: new, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) });
+    assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-8, TABS-3: the answer of a search comes when the user chose another agent session: it
+// opens nothing there.
+#[tokio::test]
+async fn an_answer_in_another_session_opens_nothing() {
+    let root = scratch("other-session");
+    let mut a = on_a(&root);
+    click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
+    let (ticket, or) = enter_asks(&mut a, Instant::now());
+    key(&mut a, KeyCode::F(8));
+    a.tick();
+    a.send(Msg::LinkFound { ticket, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) });
     assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
-    assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Write, 0), "`i` played on the new tab");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-// TABS-15: the answer of the write does not come in 2 seconds: the tab and the text stay in
-// write mode, the flash line says that the document is not saved yet, and a late answer changes
-// no tab.
-#[tokio::test]
-async fn a_late_write_keeps_the_tab() {
-    let root = scratch("write-late");
-    let start = Instant::now();
-    let mut a = tab_key_waits(&root, start);
-    a.send_at(Msg::Tick, clock::at(start + Duration::from_millis(2100)));
-    assert!(flash(&a).contains("not saved yet"), "{}", flash(&a));
-    assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Write, 1));
-    let text = a.docs.writer().editor().text().trim_end().to_string();
-    a.send_at(Msg::NoteWritten { path: root.join("docs/b.md"), result: Ok(text) }, clock::at(start + Duration::from_millis(2200)));
-    assert_eq!((a.docs.writer().mode(), tabs(&a).1), (Mode::Write, 1), "the late answer changes no tab");
+    assert_eq!(tabs(&a).0, ["docs/a.md"], "no tab opened in session 2");
     let _ = std::fs::remove_dir_all(&root);
 }
 

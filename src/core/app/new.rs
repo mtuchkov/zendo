@@ -70,6 +70,7 @@ pub fn init(cfg: Config, user: &UserConfig, at: At, identity: u64, connect: bool
         pointer: Default::default(),
         wakes: Default::default(),
         held: Default::default(),
+        link_wait: Default::default(),
         write_failed: Vec::new(),
     };
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
