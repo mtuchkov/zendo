@@ -62,7 +62,7 @@ impl WriteRows {
 /// The rows of write mode in the column `col`: the window of the blocks of the model of the editor,
 /// the note pane or the float, with the live block of the cursor line, colored by the theme; the
 /// view renders no block (MODEL-7, VIEW-4). Only the lines of the window are read.
-pub(super) fn write_shown(app: &App, pass: Pass, t: &Theme, col: Rect, word_limit: usize) -> std::rc::Rc<WriteRows> {
+pub(super) fn write_shown(app: &App, pass: Pass, (t, decor): (&Theme, &crate::text::decor::Decor), col: Rect, word_limit: usize) -> std::rc::Rc<WriteRows> {
     let (w, editor) = (col.width as usize, app.docs.writer().seen(pass).editor());
     let (head, title) = write_head(app, pass, t, w);
     let at = super::live_at(app, pass);
@@ -76,7 +76,7 @@ pub(super) fn write_shown(app: &App, pass: Pass, t: &Theme, col: Rect, word_limi
         }
     };
     let (scroll, height) = (app.docs.writer().seen(pass).view().scroll(), usize::from(col.height));
-    let shown = found.and_then(|(kept, live)| window(&WindowOf { kept, live, head: head.len(), scroll, height, word_limit }));
+    let shown = found.and_then(|(kept, live)| window(&WindowOf { kept, live, head: head.len(), scroll, height, word_limit, decor }));
     let shown = shown.unwrap_or_else(|| Window { first: head.len(), total: head.len(), ..Window::default() });
     let n = shown.line_rows.len().min(editor.lines.len().saturating_sub(shown.line0));
     let lines = &editor.lines[shown.line0..shown.line0 + n];

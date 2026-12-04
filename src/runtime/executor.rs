@@ -59,10 +59,21 @@ impl Executor {
         if command.in_order() {
             return self.lane.push(command);
         }
+        // A highlight that the cache has, or that runs, needs no thread (DOC-3).
+        if let Cmd::Highlight(ask) = &command
+            && !self.context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(ask)
+        {
+            return;
+        }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
         let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
         std::thread::spawn(move || send(&out, guarded(perform, command, &cx)));
+    }
+
+    /// The cache of the view that the commands fill and the draw reads (DOC-3).
+    pub fn decor(&self) -> &std::sync::Mutex<crate::text::decor::Decor> {
+        &self.context.decor
     }
 
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).

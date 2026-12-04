@@ -102,7 +102,7 @@ pub(super) fn frame_draw(term: &mut ratatui::Terminal<ratatui::backend::TestBack
 }
 
 pub(super) fn draw(term: &mut ratatui::Terminal<ratatui::backend::TestBackend>, app: &App, at: At) {
-    term.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen))).expect("a draw");
+    term.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).expect("a draw");
 }
 
 fn key(app: &mut App, code: KeyCode, at: At) {

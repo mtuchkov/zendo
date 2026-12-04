@@ -77,16 +77,16 @@ fn a_resize_renders_each_block() {
 /// A note with a fence of rust in three pieces, and two blocks after it.
 const FENCE: &str = "```rust\nlet a = 1;\n\nlet b = 2;\n\nlet c = 3;\n```\n\nafter\n\nmore\n";
 
-// DOC-15, DOC-16: an edit of a line of a fence renders its piece and each later piece of the
-// fence again, and no block after the fence.
+// DOC-3, DOC-15, DOC-16: an edit of a line of a fence that opens a comment renders its piece only:
+// the later pieces of the fence start in the same state, since the model keeps no highlight.
 #[test]
-fn an_edit_in_a_fence_renders_the_rest_of_the_fence() {
+fn an_edit_in_a_fence_renders_its_piece_only() {
     let mut k = Kept::new(false);
     k.update(&src(FENCE), 40, None);
     assert_eq!(k.renders(), 5, "three pieces of the fence and two blocks");
     let edited = FENCE.replace("let a = 1;", "let a = /* 1;");
     k.update(&src(&edited), 40, None);
-    assert_eq!(k.renders() - 5, 3, "the pieces of the fence only");
+    assert_eq!(k.renders() - 5, 1, "the piece of the edit only");
     let r = render_text(&src(&edited), 40, &crate::core::ui::theme::THEMES[0], false, None, false);
     assert_eq!(k.text(), r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>()).collect::<Vec<_>>());
 }

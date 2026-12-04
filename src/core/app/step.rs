@@ -89,8 +89,11 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
     }
     match msg {
         Msg::Drawn => crate::core::app::count::drawn(app, cmds),
-        // `step` lays the window of the thread that shows.
-        Msg::Frame => {}
+        // `step` lays the window of the thread that shows; the code of the documents that show
+        // is asked for (DOC-3).
+        Msg::Frame => crate::core::app::decor_ask::ask(app, cmds, None),
+        Msg::Highlighted => {}
+        Msg::HighlightLines { prefix, at } => crate::core::app::decor_ask::ask(app, cmds, Some((prefix, at))),
         Msg::Key(key) => crate::core::app::undo::on_key(app, cmds, key),
         Msg::Paste(text) => crate::core::app::undo::on_paste(app, cmds, text),
         Msg::Pointer(pointed) => crate::core::app::undo::on_mouse(app, cmds, pointed),

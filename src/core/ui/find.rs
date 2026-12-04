@@ -60,7 +60,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
         (Rect { height: lh, ..body }, Rect { y: body.y + lh + 1, height: body.height.saturating_sub(lh + 1), ..body })
     };
     draw_list(f, app, t, list, fr.now());
-    draw_preview(f, app, pass, t, preview);
+    draw_preview(f, app, (pass, fr.decor()), t, preview);
 }
 
 /// `[.*]` at the right end of a query line: the accent color while on, the error color for an
@@ -165,7 +165,7 @@ fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
 /// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
-fn draw_preview(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
+fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &crate::text::decor::Decor), t: &Theme, area: Rect) {
     let find = app.docs.files().find();
     let (Some(note), Some((kept, _))) = (find.preview(), find.preview_rows()) else { return };
     let (inner, width) = (preview_column(app, area), kept.width());
@@ -175,7 +175,7 @@ fn draw_preview(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let row = line.filter(|l| *l < kept.line_count()).map(|l| head.len() + kept.row_of_line(l));
     // The match near the top, when it is not on the screen from the top of the file.
     let top = row.filter(|r| r + 3 > height).map_or(0, |r| r.saturating_sub(2));
-    let shown = read_window::window(&ReadOf { kept, head: &head, scroll: top, height, word_limit: 0 }, t);
+    let shown = read_window::window(&ReadOf { kept, head: &head, scroll: top, height, word_limit: 0, decor }, t);
     let mut lines: Vec<Line<'static>> = shown.lines.iter().skip(top.saturating_sub(shown.first)).take(height).cloned().collect();
     if let Some(r) = row.and_then(|r| r.checked_sub(top)).filter(|r| *r < lines.len()) {
         let mark = delta::mix(t.bg, t.acc2, 0.42);

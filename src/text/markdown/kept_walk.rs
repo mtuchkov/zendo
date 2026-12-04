@@ -33,7 +33,7 @@ struct Old {
 impl Block {
     /// The place of a block that a walk took away, until the blocks close over it.
     fn taken() -> Block {
-        let at = Parse::start(false);
+        let at = Parse::start(false).light();
         Block { src: Lines::At(0), at: at.clone(), end: at, fenced: false, fenced_end: false, raw: true, skimmed: false, width: 0, text: Vec::new(), rows: Vec::new(), words: Vec::new(), word_sum: 0, starts: Vec::new(), code: Vec::new(), light: None, tags: None }
     }
 }

@@ -4,7 +4,7 @@ use super::frame::Frame;
 use crate::core::app::Target;
 use ratatui::layout::Rect;
 
-impl Frame {
+impl Frame<'_> {
     /// The elements of the frame, the lower ones first.
     pub fn hits(&self) -> Vec<(Rect, Target)> {
         let mut out: Vec<(Rect, Target)> = Vec::new();

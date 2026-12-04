@@ -6,7 +6,7 @@ use write_shown::write_shown;
 
 pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
-    let plan = write_plan(app, pass, area);
+    let plan = write_plan_lit(app, pass, area, fr.decor());
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     let w = col.width as usize;
     fr.text_width = w;
@@ -94,12 +94,17 @@ pub fn write_columns(app: &App, pass: Pass, area: Rect) -> (Rect, Rect, bool) {
 }
 
 pub fn write_plan(app: &App, pass: Pass, area: Rect) -> WritePlan {
+    write_plan_lit(app, pass, area, crate::text::decor::Decor::none())
+}
+
+/// The write plan with the highlight of code from the cache of the view `decor` (DOC-3).
+pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &crate::text::decor::Decor) -> WritePlan {
     // The float has a background of its own, and its ink (FLOAT-16).
     let t = if app.docs.writer().seen(pass).float().is_some() { crate::core::app::info::theme(app).on_float() } else { *crate::core::app::info::theme(app) };
     let editor = app.docs.writer().seen(pass).editor();
     let (gut, col, code) = write_columns(app, pass, area);
     let word_limit = app.docs.writer().seen(pass).path().map_or(crate::core::app::DEFAULT_WORDS, |p| crate::core::app::info::word_limit_for(app, p));
-    let shown = write_shown(app, pass, &t, col, word_limit);
+    let shown = write_shown(app, pass, (&t, decor), col, word_limit);
     let at = (editor.row, editor.col);
     let cur = shown.cursor_span(at);
     let (vrow, vx) = shown.spans.get(cur).map_or((0, 0), |s| (s.row, s.x_of(at)));

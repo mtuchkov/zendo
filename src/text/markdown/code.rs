@@ -49,14 +49,9 @@ pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
     front.into_iter().zip(crate::text::highlight::pieces("yaml", &lines).into_iter().flatten()).collect()
 }
 
-/// The lines `src` of a code file from the state of the highlight at their start: their rows as in
-/// the render of the whole file, and the state at their end (DOC-8, DOC-16). The highlight of the
-/// lines comes from the cache of the pieces, which the threads share.
+/// The lines `src` of a code file: their rows as in the render of the whole file, with no
+/// highlight, which the view takes from its cache (DOC-3, DOC-8, DOC-16).
 pub(super) fn code_lines(src: &[(String, Mark)], width: usize, at: Parse) -> (Inked, Parse) {
     let lines: Vec<String> = src.iter().map(|(l, _)| l.clone()).collect();
-    let (rows, next) = at.fence.as_deref().map_or((None, None), |f| {
-        let (rows, next) = f.piece(&lines);
-        (rows, Some(Arc::new(next)))
-    });
-    (crate::text::code::rows(&lines, rows.as_ref(), width), Parse { fence: next, ..at })
+    (crate::text::code::rows(&lines, None, width), at)
 }

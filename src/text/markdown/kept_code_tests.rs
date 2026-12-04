@@ -1,6 +1,6 @@
-//! The lines of a code file that the model keeps, each with the state of the highlight at its
-//! start (DOC-8, DOC-15, DOC-16): they render as the whole file, and an edit renders again only
-//! the lines whose text or state at their start changed.
+//! The lines of a code file that the model keeps with no highlight (DOC-3, DOC-8, DOC-15, DOC-16):
+//! they render as the whole file, an edit renders again only the lines whose text changed, and
+//! with the highlight of the cache of the view they have the colors of the whole file.
 use super::*;
 use crate::core::ui::theme::THEMES;
 use proptest::prelude::*;
@@ -48,10 +48,11 @@ fn whole(lines: &[String], lang: &str, width: usize) -> Rendered {
     crate::text::code::render(lines, lang, width, &THEMES[0])
 }
 
-/// The rows of the blocks of `k` before the first block that is not current, each styled from the
-/// state at its start, as the views style them.
-fn styled(k: &Kept, width: usize) -> Vec<Line<'static>> {
-    (0..k.block_count()).map_while(|i| k.view(i).filter(|v| v.state == BlockState::Current)).flat_map(|v| render_block(v.src, width, &THEMES[0], v.at.clone(), None).0.lines).collect()
+/// The rows of the blocks of `k` before the first block that is not current, with the highlight
+/// that the runtime made of the whole file into the cache of the view, styled as the views style
+/// them (DOC-3).
+fn styled(k: &Kept) -> Vec<Line<'static>> {
+    crate::text::decor::painted(k, &crate::text::decor::filled(k)).iter().map(|row| row.line(&THEMES[0])).collect()
 }
 
 /// A file of `n` lines of rust in functions with comments and strings.
@@ -68,10 +69,10 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    // DOC-8, DOC-16: after each edit of a code file, with a limit of rows or none, the lines that
-    // the model keeps are the rows of the whole file up to the first block that is not current,
-    // and styled from the state at their start they have the colors of the whole file; with no
-    // limit, all of them.
+    // DOC-3, DOC-8, DOC-16: after each edit of a code file, with a limit of rows or none, the lines
+    // that the model keeps are the rows of the whole file up to the first block that is not
+    // current, and with the highlight of the cache of the view they have the colors of the whole
+    // file; with no limit, all of them.
     #[test]
     fn the_lines_of_code_render_as_the_whole_file((lang, texts) in file(), width in 12usize..60, limits in prop::collection::vec(prop::option::weighted(0.4, 0usize..30), 5)) {
         let mut k = Kept::code(lang);
@@ -79,7 +80,7 @@ proptest! {
             k.update(&src(lines), width, limit);
             let all = whole(lines, lang, width);
             let current = k.stale().unwrap_or(all.lines.len());
-            prop_assert_eq!(&styled(&k, width)[..], &all.lines[..current], "the rows and their colors");
+            prop_assert_eq!(&styled(&k)[..], &all.lines[..current], "the rows and their colors");
             let text: Vec<String> = all.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
             prop_assert_eq!(&k.text()[..current], &text[..current]);
             prop_assert_eq!(&k.starts()[..current], &all.starts[..current]);
@@ -87,13 +88,13 @@ proptest! {
         }
         let lines = texts.last().expect("a text");
         k.update(&src(lines), width, None);
-        prop_assert_eq!(styled(&k, width), whole(lines, lang, width).lines, "with no limit, all rows");
+        prop_assert_eq!(styled(&k), whole(lines, lang, width).lines, "with no limit, all rows");
         prop_assert_eq!(k.rows(), whole(lines, lang, width).rows);
     }
 }
 
-// DOC-15, DOC-16: a key in a rust file of 10,000 lines renders its line, and no other: the line
-// after it starts in the same state of the highlight.
+// DOC-3, DOC-15, DOC-16, ASYNC-4: a key in a rust file of 10,000 lines renders its line, and no
+// other, and highlights no line: the model keeps no highlight.
 #[test]
 fn a_key_in_a_long_rust_file_renders_only_its_line() {
     let mut lines = long_rust(10_000);
@@ -104,14 +105,14 @@ fn a_key_in_a_long_rust_file_renders_only_its_line() {
     lines[52].insert(4, 'x');
     k.update(&src(&lines), 80, Some(100));
     assert_eq!(k.renders() - renders, 1, "the changed line only");
-    assert!(crate::text::highlight::parsed() - parsed <= 1, "the highlight parses that line at most");
+    assert_eq!(crate::text::highlight::parsed(), parsed, "the model highlights no line");
     let all = whole(&lines[..100], "rs", 80);
-    assert_eq!(styled(&k, 80)[..90], all.lines[..90], "the colors of the whole file");
+    assert_eq!(styled(&k)[..90], all.lines[..90], "the colors of the whole file");
 }
 
-// DOC-10, DOC-17, DOC-18, DOC-26: a `/*` opened on a line of a long rust file renders the lines
-// after it up to the limit, and no line past it; closed again, it renders no line of the tail:
-// the lines after it find their blocks of before, and the tail is current again.
+// DOC-3, DOC-10, DOC-16, DOC-18: a `/*` opened on a line of a long rust file renders only that
+// line, since no state of the highlight goes on into the lines after it, which the cache of the
+// view then has in the colors of the comment; closed again, it renders that line only.
 #[test]
 fn a_comment_opened_and_closed_renders_no_line_of_the_tail() {
     let mut lines = long_rust(10_000);
@@ -121,32 +122,29 @@ fn a_comment_opened_and_closed_renders_no_line_of_the_tail() {
     let renders = k.renders();
     lines.insert(5, "/*".to_string());
     k.update(&src(&lines), 80, Some(100));
-    let opened = k.renders() - renders;
-    assert!((90..=110).contains(&opened), "the lines up to the limit: {opened}");
-    assert!(k.stale().is_some(), "the tail is not current");
-    let comment = render_block(k.view(50).expect("a line").src, 80, &THEMES[0], k.view(50).expect("a line").at.clone(), None).0;
-    assert!(comment.lines[0].spans.iter().all(|s| s.style.fg == Some(THEMES[0].dim)), "the lines after it are in the comment: {:?}", comment.lines[0]);
+    assert_eq!(k.renders() - renders, 1, "the opened line only");
+    assert_eq!(k.stale(), None, "the tail is current");
+    let comment = &styled(&k)[50];
+    assert!(comment.spans.iter().all(|s| s.style.fg == Some(THEMES[0].dim)), "the lines after it are in the comment: {comment:?}");
     let renders = k.renders();
-    let parsed = crate::text::highlight::parsed();
     lines[5] = "/* */".to_string();
     k.update(&src(&lines), 80, Some(100));
-    assert!(k.renders() - renders <= 1, "the closed line at most: {}", k.renders() - renders);
-    assert!(crate::text::highlight::parsed() - parsed <= 1, "no line of the tail is parsed");
-    assert_eq!(k.stale(), None, "the tail is current again");
+    assert_eq!(k.renders() - renders, 1, "the closed line only");
     assert_eq!(k.text()[..5], before[..5]);
     assert_eq!(k.text()[6..], before[5..], "the rows of before");
 }
 
-
-// DOC-8, DOC-9 (D16-8): the open of a code file renders the lines of its window, and gives each
-// other line the state of the highlight at its start, so that a jump to the end renders only its
-// window, in the colors of the whole file.
+// DOC-8, DOC-9, ASYNC-4 (D16-8, R2C-11): the open of a code file renders the lines of its window
+// and highlights no line; a jump to the end renders only its window, with the rows of the whole
+// file.
 #[test]
-fn an_open_of_code_gives_each_line_its_state() {
+fn an_open_of_code_renders_only_its_window() {
     let file: String = (0..600).map(|i| if i == 5 { "/* a comment that goes on\n".to_string() } else { format!("let x{i} = {i};\n") }).collect();
+    let parsed = crate::text::highlight::parsed();
     let mut k = Kept::code("rs");
     k.open(&plain(&file), 40, 0, (50, 60));
     assert!(k.renders() <= 60, "the lines of the window: {}", k.renders());
+    assert_eq!(crate::text::highlight::parsed(), parsed, "the open highlights no line");
     let base = k.renders();
     k.extend(550..650);
     assert!(k.renders() - base <= 60, "a jump renders its window: {}", k.renders() - base);
@@ -155,6 +153,6 @@ fn an_open_of_code_gives_each_line_its_state() {
     for i in k.blocks_in(550..600) {
         let v = k.view(i).expect("a view");
         let w = whole.view(i).expect("a view");
-        assert_eq!((v.at, v.text, v.state), (w.at, w.text, BlockState::Current), "the line {}", v.line);
+        assert_eq!((v.text, v.state), (w.text, BlockState::Current), "the line {}", v.line);
     }
 }

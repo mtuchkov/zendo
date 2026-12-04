@@ -3,18 +3,19 @@
 //! (LAYOUT-3).
 use super::*;
 
-/// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8).
+/// Draw the screen at the time `at`, which the runtime reads for each frame (VIEW-2, VIEW-8),
+/// with the cache of the view `decor`, which the runtime fills (DOC-3).
 /// The result names the elements of the frame for the mouse: the runtime keeps them, and
 /// the model holds no place of a frame (MOUSE-2). A frame of another size than the model
 /// has stays empty: the message with the new size is on its way (LAYOUT-4).
-pub fn draw(app: &App, f: &mut ratatui::Frame, at: At) -> Vec<(Rect, Target)> {
+pub fn draw(app: &App, f: &mut ratatui::Frame, at: At, decor: &crate::text::decor::Decor) -> Vec<(Rect, Target)> {
     if f.area().as_size() != app.screen {
         return Vec::new();
     }
     // The screen: its editor is the note pane. With a float open it is the screen behind the
     // float, without the float and its mouse selection, and the float is the pass in front. The
     // view changes nothing: each pass reads the editor that it draws (VIEW-1, FLOAT-8).
-    let screen = crate::core::ui::draw(f, app, at, Pass::Screen);
+    let screen = crate::core::ui::draw(f, app, at, Pass::Screen, decor);
     if app.docs.writer().float().is_none() {
         return screen.hits();
     }

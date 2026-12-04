@@ -2,6 +2,7 @@
 //! that it has (DOC-2, DOC-10, DOC-17, BUDGET-1).
 use super::*;
 use crate::core::app::cursor_map::source_to_shown_in;
+use crate::core::ui::ink::tests::styled_chars as cells;
 use crate::core::ui::theme::THEMES;
 use crate::text::markdown::Mark;
 use proptest::prelude::*;
@@ -66,7 +67,8 @@ fn check((before, lines, limit, scroll, height, width, head, word_limit, confusi
     kept.update(&before.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
     kept.update(&src, width, limit);
     let head = head_of(head);
-    let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit }, &THEMES[0]);
+    let decor = crate::text::decor::filled(&kept);
+    let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit, decor: &decor }, &THEMES[0]);
     let all = whole(&lines, &head, width);
     let model: Vec<String> = head.iter().map(plain_of).chain(kept.text()).collect();
     let end = w.first + w.lines.len();
@@ -78,7 +80,7 @@ fn check((before, lines, limit, scroll, height, width, head, word_limit, confusi
     // is not current (DOC-17), which show plainly.
     let current = kept.stale().map_or(usize::MAX, |s| head.len() + s);
     for row in (w.first..end).filter(|row| *row < current) {
-        prop_assert_eq!(&w.lines[row - w.first], &all.lines[row], "the row {}", row);
+        prop_assert_eq!(cells(&w.lines[row - w.first..=row - w.first]), cells(&all.lines[row..=row]), "the row {}", row);
     }
     if kept.stale().is_some() {
         return Ok(());
@@ -115,9 +117,9 @@ proptest! {
         }
     }
 
-    // DOC-8, DOC-16, FILES-22, BUDGET-1: the window of a code file from the lines of the model, each
-    // styled from the state of the highlight at its start, has the rows and the colors of the
-    // render of the whole file, its line numbers and the line of the cursor in the gutter, over
+    // DOC-3, DOC-8, FILES-22, BUDGET-1: the window of a code file from the lines of the model, with
+    // the highlight of the cache of the view, has the rows and the colors of the render of the
+    // whole file, its line numbers and the line of the cursor in the gutter, over
     // rust, python and toml with comments and strings that span lines, a language that zendo does
     // not know, long lines, scrolls and widths.
     #[test]
@@ -130,10 +132,11 @@ proptest! {
         let all = ReadRows { lines: all, text, rows, words, code };
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
-        let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit: 10 }, &THEMES[0]);
+        let decor = crate::text::decor::filled(&kept);
+        let w = window(&ReadOf { kept: &kept, head: &head, scroll, height, word_limit: 10, decor: &decor }, &THEMES[0]);
         let end = w.first + w.lines.len();
         prop_assert_eq!(w.total, all.lines.len());
-        prop_assert_eq!(&w.lines[..], &all.lines[w.first..end], "the rows and their colors");
+        prop_assert_eq!(cells(&w.lines), cells(&all.lines[w.first..end]), "the rows and their colors");
         prop_assert!(w.first <= scroll.saturating_sub(height).min(w.total) && end >= (scroll + 2 * height).min(w.total));
         let cursor = Some(scroll + cursor % height);
         let gutter = |rows: (usize, &[usize])| crate::core::ui::code_pane::gutter_rows(rows, scroll, height, cursor);
@@ -151,7 +154,7 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
     kept.update(&src, 40, None);
     let head = head_of(3);
     let (renders, colored) = (kept.renders(), crate::core::ui::rows_colored());
-    let of = ReadOf { kept: &kept, head: &head, scroll: 990, height: 20, word_limit: 100 };
+    let of = ReadOf { kept: &kept, head: &head, scroll: 990, height: 20, word_limit: 100 , decor: crate::text::decor::Decor::none()};
     let w = window(&of, &THEMES[0]);
     let n = crate::core::ui::rows_colored() - colored;
     assert!(n <= 60, "the rows of three screens are colored, not the 10,000 of the note: {n}");

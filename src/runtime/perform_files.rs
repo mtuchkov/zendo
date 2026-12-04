@@ -65,8 +65,9 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
 
 /// The read, the parse and the wrap of an open, away from the loop of the UI (DOC-9): the text
 /// that the library has, else the note of the file with its time. Only the blocks of the screen and
-/// the margin at the place of the open render; in a code file each line gets the state of its
-/// highlight too, so that a jump renders only its window.
+/// the margin at the place of the open render; in a code file each line gets its state too, so
+/// that a jump renders only its window. Nothing is highlighted: the view asks for the highlight of
+/// its window (DOC-3, R2C-11).
 pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::app::Wrap, crate::core::app::Visible)) -> Msg {
     let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
     let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
@@ -100,4 +101,16 @@ pub(super) fn find_link(ask: &crate::core::app::LinkAsk) -> Option<crate::docs::
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let bases = crate::docs::link_find::Bases { dirs: &ask.dirs, notes: &ask.notes, home: home.as_deref(), doc: ask.doc.as_deref() };
     ask.found.iter().find_map(|found| crate::docs::link_find::resolve(found, &bases))
+}
+
+/// The highlight of the code of a window into the cache of the view, away from the loop (DOC-3,
+/// ASYNC-4): a message asks for a draw when the cache got something new.
+pub(super) fn highlight(context: &Context, ask: &crate::text::decor::Ask) -> Vec<Msg> {
+    let filled = crate::text::decor::fill(&context.decor, ask);
+    context.decor.lock().unwrap_or_else(|e| e.into_inner()).end(ask);
+    match filled {
+        crate::text::decor::Filled::Nothing => Vec::new(),
+        crate::text::decor::Filled::New => vec![Msg::Highlighted],
+        crate::text::decor::Filled::Lines { prefix, at } => vec![Msg::HighlightLines { prefix, at }],
+    }
 }

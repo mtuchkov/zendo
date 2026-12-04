@@ -21,6 +21,12 @@ impl Driver {
         out
     }
 
+    /// Does the commands `commands`, which a test took from the core with `commands_of`, as
+    /// after a message.
+    pub fn perform_now(&mut self, commands: Vec<crate::core::app::Cmd>) {
+        self.perform(commands, clock::now());
+    }
+
     /// The commands of the steps of the core alone that wait for the next step of the driver.
     pub fn waiting(&self) -> &[crate::core::app::Cmd] {
         &self.waiting

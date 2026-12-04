@@ -175,7 +175,7 @@ fn the_first_frame_does_not_wait() {
     let frame = |core: &mut Core, at| {
         let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
         zendo::core::app::step::update(core, Msg::Resize { width: 140, height: 30 }, at);
-        term.draw(|f| drop(zendo::core::app::fit::draw(core, f, at))).unwrap();
+        term.draw(|f| drop(zendo::core::app::fit::draw(core, f, at, zendo::text::decor::Decor::none()))).unwrap();
         term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>()
     };
     let first_frame = frame(&mut core, at);
@@ -271,7 +271,7 @@ fn a_replayed_log_gives_the_same_state() {
         let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
         let end = scenario(&root, at, ticket).last().map(|(_, at)| *at).unwrap();
         zendo::core::app::step::update(core, Msg::Resize { width: 140, height: 40 }, end);
-        term.draw(|f| drop(zendo::core::app::fit::draw(core, f, end))).unwrap();
+        term.draw(|f| drop(zendo::core::app::fit::draw(core, f, end, zendo::text::decor::Decor::none()))).unwrap();
         (commands, term.backend().buffer().clone())
     };
     // The second core starts at the time of the first one: `init` took the time of its own start.

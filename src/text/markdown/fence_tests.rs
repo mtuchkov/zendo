@@ -6,7 +6,7 @@ use super::*;
 // state of the fence that made it.
 #[test]
 fn the_cache_of_pieces_stays_within_its_bytes() {
-    let fence = Fence::file("rs");
+    let fence = Fence::opened("```rs file");
     let (rows, next) = fence.piece(&["let s = 1;".to_string()]);
     assert!(rows.is_some(), "the line has colors");
     let row = vec![(crate::text::highlight::Kind::Plain, "x".repeat(10_000))];

@@ -78,9 +78,10 @@ impl Iterator for Splits<'_> {
 }
 
 /// The state of the parse at the start of a block (DOC-16): whether `---` opens the front matter
-/// here, whether the title is to skip, whether it is skipped already with the blank after it, and
-/// the code fence that is open here. In a code file, the state of the highlight is the fence of the
-/// whole file (DOC-8).
+/// here, whether the title is to skip, whether it is skipped already with the blank after it, the
+/// code fence that is open here, and whether the render highlights its code. A whole render
+/// highlights it; the blocks of the model do not: their geometry needs no highlight, which is
+/// decoration in the cache of the view (DOC-3), so a fence of a block holds no state of it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Parse {
     pub(super) front: bool,
@@ -90,22 +91,24 @@ pub struct Parse {
     pub(super) fence: Option<Arc<Fence>>,
     /// A code file: its lines have no markup.
     pub(super) code: bool,
+    pub(super) colors: bool,
 }
 
 impl Parse {
     /// The start of a document.
     pub fn start(skip_title: bool) -> Self {
-        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false, fence: None, code: false }
+        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false, fence: None, code: false, colors: true }
     }
 
-    /// The start of a code file in the language `lang` (DOC-8).
-    pub fn code_file(lang: &str) -> Self {
-        Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: Some(Arc::new(Fence::file(lang))), code: true }
+    /// The start of a code file, whose lines the model keeps with no highlight (DOC-3, DOC-8).
+    pub fn code_file() -> Self {
+        Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: None, code: true, colors: false }
     }
 
-    /// The state with no colors of code: what the words of a block depend on (DOC-17).
+    /// The state with no colors of code: what the words and the geometry of a block depend on
+    /// (DOC-3, DOC-17).
     pub(super) fn light(&self) -> Parse {
-        Parse { fence: self.fence.as_ref().map(|_| Arc::new(Fence::plain())), ..self.clone() }
+        Parse { fence: self.fence.as_ref().map(|_| Arc::new(Fence::plain())), colors: false, ..self.clone() }
     }
 
     /// Whether the block is of a code file, whose rows start in its source with no indent.
@@ -160,6 +163,11 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, at: Parse, raw_l
         return code_lines(src, width, at);
     }
     let logicals = join(src, at.front, at.fence.is_some());
+    if !at.colors {
+        // The front matter wraps by the pieces of its highlight: it keeps them (DOC-3).
+        let (r, end, open) = render_logicals(&logicals, src, width, &at, (raw_line, live), front_pieces(&logicals));
+        return (r, Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end });
+    }
     let (code, fence) = code_pieces(&logicals, at.fence.as_deref());
     let (r, end, _) = render_logicals(&logicals, src, width, &at, (raw_line, live), code);
     (r, Parse { fence, ..end })
@@ -187,36 +195,14 @@ pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
     render_logicals(&logicals, src, width, &at, (None, false), front).0.lines.len()
 }
 
-/// The words of `src` from the state `at`, as `render_from` counts them, and the state at its end,
-/// with no rows kept and no style (D16-8): `known` gives the words and the state with no colors at
-/// its end when a count under the same state gave them. The colors of a fence and of a code file go
-/// on through their lines, from the cache of the pieces.
+/// The words of `src` from the state `at` of the model, as `render_from` counts them, and the state
+/// at its end, with no rows kept and no style (D16-8): `known` gives the words and the state at its
+/// end when a count under the same state gave them. The model highlights no code (DOC-3).
 pub(super) fn skim_from(src: &[(String, Mark)], width: usize, at: &Parse, known: Option<(usize, Parse)>) -> (usize, Parse) {
     if at.code {
-        let lines: Vec<String> = src.iter().map(|(l, _)| l.clone()).collect();
-        let fence = at.fence.as_deref().map(|f| Arc::new(f.piece(&lines).1));
-        return (0, Parse { fence, ..at.clone() });
+        return (0, at.clone());
     }
-    let (words, end) = known.unwrap_or_else(|| words_from(src, width, &at.light()));
-    (words, Parse { fence: fence_after(src, at), ..end })
-}
-
-/// The fence that is open after `src` from the state `at`, with the state of its colors, as
-/// `render_from` gives it: only the lines of a fence that is still open at the end are highlighted.
-fn fence_after(src: &[(String, Mark)], at: &Parse) -> Option<Arc<Fence>> {
-    if at.front {
-        return code_pieces(&join(src, at.front, at.fence.is_some()), at.fence.as_deref()).1;
-    }
-    let is_fence = |l: &(String, Mark)| l.0.trim_start().starts_with("```");
-    let last = src.iter().rposition(is_fence);
-    let open = at.fence.is_some() != (src.iter().filter(|l| is_fence(l)).count() % 2 == 1);
-    let body = |from: usize| src[from..].iter().map(|(l, _)| l.clone()).collect::<Vec<_>>();
-    match (open, last, at.fence.as_deref()) {
-        (false, ..) => None,
-        (true, Some(k), _) => Some(Arc::new(Fence::opened(&src[k].0).go_on(&body(k + 1)).1)),
-        (true, None, Some(f)) if f.colored() => Some(Arc::new(f.go_on(&body(0)).1)),
-        (true, None, _) => at.fence.clone(),
-    }
+    known.unwrap_or_else(|| words_from(src, width, &at.light()))
 }
 
 /// The rows of the logical lines `logicals` of `src` from the state `at`, with the colors `code` of
@@ -277,7 +263,7 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, a
     starts.resize(out.len(), None);
     let mut code = vec![false; out.len()];
     r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
-    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence: None, code: false };
+    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence: None, code: false, colors: at.colors };
     (Rendered { lines: out, rows, words, starts, code }, end, r.fence)
 }
 

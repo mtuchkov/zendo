@@ -94,8 +94,8 @@ impl Kept {
         block
     }
 
-    /// Each block that is not current gets its state and its words with no render: a code file
-    /// highlights each line once, so that a jump renders only its window (DOC-8, D16-8).
+    /// Each block that is not current gets its state and its words with no render: in a code file
+    /// a jump then renders only its window (DOC-8, D16-8). Nothing is highlighted (DOC-3).
     pub fn skim_rest(&mut self) {
         let src = std::mem::take(&mut self.src);
         let mut out = std::mem::take(&mut self.blocks);
@@ -109,7 +109,7 @@ impl Kept {
     /// The document `src` at `width` as its open makes it (DOC-9): only the blocks of the rows
     /// `rows.0` above and `rows.1` below the row of the source line `line` render; the blocks above
     /// them are skimmed, and the other ones keep their source as rows, with the words of a new parse.
-    /// In a code file each line gets the state of its highlight.
+    /// In a code file each line gets its state, with no highlight (DOC-3).
     pub fn open(&mut self, src: &[(String, Mark)], width: usize, line: usize, (above, below): (usize, usize)) {
         self.update(src, width, Some(0));
         let row = self.row_of_line(line);

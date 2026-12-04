@@ -2,7 +2,8 @@
 //! again from the block that it changed, and stops at the first block that is the same as before
 //! (DOC-15, DOC-16, DOC-18), or at the end of the screen and the margin, after which the blocks
 //! are not current (DOC-10, DOC-17); a resize wraps each block again, up to the limit. In a code
-//! file a block is a line, with the state of the highlight at its start (DOC-8, DOC-16).
+//! file a block is a line (DOC-8). No block holds a highlight of code: the view takes it from its
+//! cache (DOC-3).
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
@@ -45,6 +46,9 @@ mod lines;
 
 #[path = "kept_live.rs"]
 mod live;
+
+#[path = "kept_code.rs"]
+mod code;
 
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]
@@ -120,8 +124,10 @@ impl Spared for Block {
 #[derive(Clone, Debug)]
 pub struct Kept {
     /// The state of the parse at the start of the document. In a code file, each line is a block,
-    /// wrapped with no markup, with the state of the highlight at its start (DOC-8).
+    /// wrapped with no markup (DOC-8).
     first: Parse,
+    /// The language of a code file, for the highlight that the view takes from its cache (DOC-3).
+    lang: String,
     width: usize,
     blocks: Vec<Block>,
     /// The lines of the document, once: a block in it keeps only their count (D21-2).
@@ -152,18 +158,8 @@ pub struct Kept {
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
-        Kept { first: Parse::start(skip_title), width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false }
-    }
-
-    /// The lines of a code file in the language `lang`, the extension of the file or its name
-    /// (DOC-8).
-    pub fn code(lang: &str) -> Self {
-        Kept { first: Parse::code_file(lang), ..Kept::new(false) }
-    }
-
-    /// Whether the document is a code file.
-    pub fn is_code(&self) -> bool {
-        self.first.is_code()
+        let first = Parse::start(skip_title).light();
+        Kept { first, lang: String::new(), width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first

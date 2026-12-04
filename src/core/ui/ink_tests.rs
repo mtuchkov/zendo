@@ -8,6 +8,13 @@ use ratatui::layout::Rect;
 use ratatui::widgets::{Paragraph, Widget};
 use unicode_width::UnicodeWidthStr;
 
+/// The chars of the lines `lines` with the style of each, the style of a line under the style of
+/// its span: lines with the same cells draw the same, whatever their spans.
+pub(crate) fn styled_chars(lines: &[ratatui::text::Line]) -> Vec<Vec<(char, ratatui::style::Style)>> {
+    let line = |l: &ratatui::text::Line| l.spans.iter().flat_map(|s| s.content.chars().map(move |c| (c, l.style.patch(s.style)))).collect();
+    lines.iter().map(line).collect()
+}
+
 /// The line of a row in the theme `t`, from its ranges alone: the chars of each range of an ink,
 /// with the kind of the code range that holds them.
 fn line_of_ranges(row: &Row, t: &Theme) -> Line<'static> {

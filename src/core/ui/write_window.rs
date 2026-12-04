@@ -1,11 +1,13 @@
 //! The rows of write mode of the note pane and of the float from the blocks of the model (DOC-10,
 //! DOC-17, DOC-26, BUDGET-1): only the blocks of the window, the screen with a margin of a screen
 //! above it and below it, are shown; the rows of a current block, which the model keeps with their
-//! inks, get the colors of the theme (MODEL-7, VIEW-4). The block of the cursor line, which the
+//! inks, get the colors of the theme (MODEL-7, VIEW-4), and their code the kinds that the cache of
+//! the view has, else none (DOC-3, DOC-6). The block of the cursor line, which the
 //! model renders live with that line as source, takes its place, and the rows after it move by the
 //! rows that it gains or loses. A block that is not current shows its rows of the model as plain
-//! text. The words come from the sums of the blocks. In a code file a block is a line, with the
-//! kinds of its code (DOC-8, DOC-16), and a wrapped row starts with no indent.
+//! text. The words come from the sums of the blocks. In a code file a block is a line (DOC-8), and
+//! a wrapped row starts with no indent.
+use crate::text::decor::Lit;
 use crate::text::ink::{Hue, Ink, Row, piece};
 use crate::text::markdown::{BlockState, BlockView, Kept, Live};
 use std::ops::Range;
@@ -21,6 +23,8 @@ pub(crate) struct WindowOf<'a> {
     pub scroll: usize,
     pub height: usize,
     pub word_limit: usize,
+    /// The cache of the view with the highlight of code (DOC-3).
+    pub decor: &'a crate::text::decor::Decor,
 }
 
 /// The rows of a window of write mode.
@@ -95,14 +99,19 @@ pub(crate) fn window(w: &WindowOf) -> Option<Window> {
     let (rows, words) = kept.totals();
     let mut out = Window { total: (w.head + rows).saturating_add_signed(live.gain()), ..Window::default() };
     let (mut started, code) = (false, kept.is_code());
+    let lit = (!w.decor.is_empty()).then(|| Lit::of(kept, w.decor, rows_of(kept, &blocks)));
+    let painted = |(rows, starts, code): crate::text::decor::BlockRows, line: usize| match &lit {
+        Some(lit) => lit.rows((rows, starts, code), 0..rows.len(), (line, &kept.source()[line..])),
+        None => rows.to_vec(),
+    };
     for (i, v) in blocks.filter_map(|i| Some((i, kept.view(i)?))) {
         for part in parts(&v, i == bc, live, &model) {
             if !std::mem::replace(&mut started, true) {
                 (out.first, out.line0) = part.start(&v, live, w.head);
             }
             match part {
-                Part::Live => push_rendered(&mut out, (&live.block.rows, &live.block.starts, &live.block.lines), live.line, code),
-                Part::Styled => push_rendered(&mut out, (v.line_rows, v.starts, v.text), v.line, code),
+                Part::Live => push_rendered(&mut out, (&live.block.rows, &live.block.starts, painted((&live.block.lines, &live.block.starts, &live.block.code), live.line)), live.line, code),
+                Part::Styled => push_rendered(&mut out, (v.line_rows, v.starts, painted((v.text, v.starts, v.code), v.line)), v.line, code),
                 Part::Plain(from, to) => push_plain(&mut out, &v, (from, to), code),
             }
         }
@@ -133,9 +142,15 @@ fn indent_of(row: &Row, code: bool) -> usize {
     row.text.chars().take_while(|c| *c == ' ').count()
 }
 
+/// The rows of the model of the blocks `blocks`.
+fn rows_of(kept: &Kept, blocks: &Range<usize>) -> Range<usize> {
+    let row = |i: usize| kept.view(i).map_or(kept.totals().0, |v| v.row);
+    row(blocks.start)..row(blocks.end)
+}
+
 /// The rows of a block: the row of each of its source lines, the start of each row in the source,
-/// and its rows with no theme.
-type BlockRows<'a> = (&'a [usize], &'a [Option<(usize, usize)>], &'a [Row]);
+/// and its rows with no theme, with the highlight of code that the cache has.
+type BlockRows<'a> = (&'a [usize], &'a [Option<(usize, usize)>], Vec<Row>);
 
 /// The rows of a block from the source line `line` at the end of the window.
 fn push_rendered(out: &mut Window, (rows, starts, lines): BlockRows, line: usize, code: bool) {
@@ -146,7 +161,7 @@ fn push_rendered(out: &mut Window, (rows, starts, lines): BlockRows, line: usize
         let indent = if c > 0 { indent_of(&lines[k], code) } else { 0 };
         out.starts.push((row0 + k, (line + l, c), indent));
     }
-    out.body.extend(lines.iter().cloned());
+    out.body.extend(lines);
 }
 
 /// The rows `from..to` of the block `v` of the model as plain text: the whole block, or the lines

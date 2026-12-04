@@ -119,10 +119,15 @@ pub fn read_geometry(app: &App, pass: Pass, area: Rect) -> Option<std::rc::Rc<cr
 }
 
 pub fn read_plan(app: &App, pass: Pass, area: Rect) -> ReadPlan {
+    read_plan_lit(app, pass, area, crate::text::decor::Decor::none())
+}
+
+/// The read plan with the highlight of code from the cache of the view `decor` (DOC-3).
+pub(crate) fn read_plan_lit(app: &App, pass: Pass, area: Rect, decor: &crate::text::decor::Decor) -> ReadPlan {
     let note = crate::core::app::info::note(app);
     let (gut, col, code) = read_area(app, area);
     let word_limit = note.map_or(crate::core::app::DEFAULT_WORDS, |n| crate::core::app::info::word_limit_for(app, &n.path));
-    let (shown, whole) = note.map(|n| read_shown(app, pass, n, col, word_limit)).unzip();
+    let (shown, whole) = note.map(|n| read_shown(app, pass, n, (col, word_limit), decor)).unzip();
     let (word_count, over_limit) = shown.as_ref().map_or((0, None), |shown| (shown.words, shown.over_limit));
     ReadPlan { gut, col, code, shown, whole: whole.flatten(), word_limit, word_count, over_limit }
 }
@@ -132,7 +137,7 @@ pub fn read_plan(app: &App, pass: Pass, area: Rect) -> ReadPlan {
 /// and renders no block (DOC-10, MODEL-7, BUDGET-1); the window cut from the rows of the whole note
 /// is in the cache of the view under the rows, the theme, the scroll, the height and the word
 /// limit (VIEW-6).
-fn read_shown(app: &App, pass: Pass, note: &Note, col: Rect, word_limit: usize) -> (std::rc::Rc<ReadShown>, Option<std::rc::Rc<ReadRows>>) {
+fn read_shown(app: &App, pass: Pass, note: &Note, (col, word_limit): (Rect, usize), decor: &crate::text::decor::Decor) -> (std::rc::Rc<ReadShown>, Option<std::rc::Rc<ReadRows>>) {
     let t = crate::core::app::info::theme(app);
     let width = usize::from(col.width);
     let (key, _) = read_key(app, pass, note, width);
@@ -141,7 +146,7 @@ fn read_shown(app: &App, pass: Pass, note: &Note, col: Rect, word_limit: usize) 
     let model = app.docs.writer().seen(pass).document().filter(|d| d.key() == key);
     if let Some(d) = model {
         let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
-        let of = ReadOf { kept: d.kept(), head: &head, scroll, height, word_limit };
+        let of = ReadOf { kept: d.kept(), head: &head, scroll, height, word_limit, decor };
         return (std::rc::Rc::new(window(&of, t)), None);
     }
     let whole = read_rows_of(app, pass, note, (width, key), t);

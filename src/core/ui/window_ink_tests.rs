@@ -68,10 +68,10 @@ fn check(kept: &mut Kept, (lines, code): (&[String], bool), cursor: usize, (scro
             prop_assert_eq!(cells(&ink::lines(v.text, &t)), cells(&old.0.lines), "the rows of the block {} in {}", i, t.name);
         }
         let heads: Vec<Line<'static>> = (0..head).map(|_| Line::styled("head", Style::new().fg(t.dim))).collect();
-        let read = read_window::window(&ReadOf { kept, head: &heads, scroll, height, word_limit: 0 }, &t);
+        let read = read_window::window(&ReadOf { kept, head: &heads, scroll, height, word_limit: 0 , decor: crate::text::decor::Decor::none()}, &t);
         let all: Vec<Line<'static>> = heads.iter().cloned().chain(old_rows(kept, &t, None)).collect();
         prop_assert_eq!(cells(&read.lines), cells(&all[read.first..read.first + read.lines.len()]), "read mode in {}", t.name);
-        let write = window(&WindowOf { kept, live: &live, head, scroll, height, word_limit: 0 }).expect("a window");
+        let write = window(&WindowOf { kept, live: &live, head, scroll, height, word_limit: 0 , decor: crate::text::decor::Decor::none()}).expect("a window");
         let bc = kept.block_of_line(cursor).expect("a block");
         let old_live = (title != Some(cursor)).then(|| (bc, cursor - kept.view(bc).expect("a view").line));
         let all = old_rows(kept, &t, old_live);
@@ -143,11 +143,11 @@ fn check_plain(kept: &mut Kept, (scroll, height): (usize, usize)) -> Result<(), 
     let kept = &*kept;
     let not_current = |row: usize| kept.view(kept.blocks_in(row..row + 1).start).filter(|v| v.state != BlockState::Current && (v.row..v.row + v.rows).contains(&row));
     for t in themes() {
-        let read = read_window::window(&ReadOf { kept, head: &[], scroll, height, word_limit: 0 }, &t);
+        let read = read_window::window(&ReadOf { kept, head: &[], scroll, height, word_limit: 0 , decor: crate::text::decor::Decor::none()}, &t);
         for (k, line) in read.lines.iter().enumerate().filter(|(k, _)| not_current(read.first + k).is_some()) {
             prop_assert_eq!(cells(std::slice::from_ref(line)), plain(&read.text[k], &t), "read mode, the row {} in {}", read.first + k, t.name);
         }
-        let write = window(&WindowOf { kept, live: &live, head: 0, scroll, height, word_limit: 0 }).expect("a window");
+        let write = window(&WindowOf { kept, live: &live, head: 0, scroll, height, word_limit: 0 , decor: crate::text::decor::Decor::none()}).expect("a window");
         let shown = live.block.lines.len();
         let model = |r: usize| if r < live.row { Some(r) } else { (r >= live.row + shown).then(|| r - shown + live.rows) };
         for (k, row) in write.body.iter().enumerate() {

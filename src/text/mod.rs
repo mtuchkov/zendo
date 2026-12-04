@@ -5,6 +5,7 @@ pub mod field;
 pub mod loglet;
 pub mod ot;
 pub mod code;
+pub mod decor;
 pub mod highlight;
 pub mod ink;
 pub mod markdown;

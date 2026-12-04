@@ -5,9 +5,12 @@ use crate::core::app::Focus;
 use crate::text::select::Region;
 use ratatui::layout::Rect;
 
-/// The places of one draw. Only `ui` writes and reads the fields.
+/// The places of one draw, and the cache of the view that it reads (VIEW-4). Only `ui` writes and
+/// reads the fields.
 #[derive(Default)]
-pub struct Frame {
+pub struct Frame<'d> {
+    /// The highlight of code that the runtime made (DOC-3): none in a draw of `update`.
+    pub(super) decor: Option<&'d crate::text::decor::Decor>,
     /// The time of the frame: the view takes it as a parameter, and the model keeps the time of
     /// its last message (VIEW-1, VIEW-8). None in a frame that no draw made.
     now: Option<crate::core::app::At>,
@@ -76,7 +79,12 @@ pub struct Frame {
     pub(super) float_buttons: Vec<(Rect, crate::core::app::rekey::FloatButton)>,
 }
 
-impl Frame {
+impl<'d> Frame<'d> {
+    /// The cache of the view that the draw reads (DOC-3).
+    pub(super) fn decor(&self) -> &'d crate::text::decor::Decor {
+        self.decor.unwrap_or(crate::text::decor::Decor::none())
+    }
+
     /// The frame before the first draw: the height of the view and the width of the text.
     pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: crate::core::app::At) -> Self {
         Self { now: Some(now), view_height, text_width, word_limit, input_width: 40, ..Self::default() }

@@ -844,7 +844,7 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     let at = a.now;
     let frame = |app: &zendo::core::app::App| {
         let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 40)).unwrap();
-        term.draw(|f| drop(zendo::core::app::fit::draw(app, f, at))).unwrap();
+        term.draw(|f| drop(zendo::core::app::fit::draw(app, f, at, zendo::text::decor::Decor::none()))).unwrap();
         term.backend().buffer().clone()
     };
     let plain = frame(&a);
@@ -862,7 +862,7 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     };
     let before = stamp(model);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 40)).unwrap();
-    term.draw(|f| drop(zendo::core::app::fit::draw(model, f, model.now))).unwrap();
+    term.draw(|f| drop(zendo::core::app::fit::draw(model, f, model.now, zendo::text::decor::Decor::none()))).unwrap();
     assert_eq!(stamp(model), before);
     let buf = term.backend().buffer().clone();
     let rows: Vec<String> = (0..40).map(|y| (0..160).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();

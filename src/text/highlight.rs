@@ -264,9 +264,9 @@ thread_local! {
     static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The lines that the highlight parsed on this thread so far.
-#[cfg(test)]
-pub(crate) fn parsed() -> usize {
+/// The lines that the highlight parsed on this thread so far: a test sees that the loop of the UI
+/// parses none (ASYNC-4).
+pub fn parsed() -> usize {
     PARSED.with(std::cell::Cell::get)
 }
 

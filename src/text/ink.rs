@@ -188,6 +188,26 @@ impl Row {
         self.inks.iter().map(cut).collect()
     }
 
+    /// The row with the kind `kinds[i]` on its char `i`, plain after them: the kinds of its code
+    /// from the cache of the view (DOC-3). Its pieces are cut where a kind changes.
+    pub fn with_kinds(mut self, kinds: &[Kind]) -> Row {
+        let kind = |i: usize| kinds.get(i).copied().unwrap_or_default();
+        let (mut inks, mut ranges) = (Vec::with_capacity(self.inks.len()), Vec::new());
+        for &(a, b, ink) in &self.inks {
+            let cuts = (a + 1..b).filter(|&i| kind(i) != kind(i - 1)).chain([b]);
+            let mut from = a;
+            for to in cuts {
+                inks.push((from, to, ink));
+                if kind(from) != Kind::Plain && from < to {
+                    ranges.push((from, to, kind(from)));
+                }
+                from = to;
+            }
+        }
+        (self.inks, self.kinds) = (inks, ranges);
+        self
+    }
+
     /// The cells of the row.
     pub fn width(&self) -> usize {
         self.text.width()

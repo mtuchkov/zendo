@@ -20,11 +20,14 @@ pub struct Context {
     /// moved: the name of the core, and the name of the file. The commands that wait in the queue
     /// still have the name of the core (NOTE-35, FILES-13).
     pub(super) placed: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<PathBuf, PathBuf>>>,
+    /// The cache of the view for the highlight of code: the commands fill it, the draw reads it
+    /// (DOC-3, TICKET-9).
+    pub decor: std::sync::Arc<std::sync::Mutex<crate::text::decor::Decor>>,
 }
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { root, opener: crate::text::clipboard::open_outside, placed: Default::default() }
+        Self { root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default() }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -96,6 +99,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(ticket, path, text, (wrap, visible))],
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
         Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(ticket, &path, line, (width, height))],
+        Cmd::Highlight(ask) => files::highlight(context, &ask),
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt } => {
             let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);

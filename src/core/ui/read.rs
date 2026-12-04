@@ -108,7 +108,7 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
 
 pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
-    let plan = read_plan(app, pass, area);
+    let plan = read_plan_lit(app, pass, area, fr.decor());
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;
     let (Some(shown), Some(note)) = (plan.shown.clone(), crate::core::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };

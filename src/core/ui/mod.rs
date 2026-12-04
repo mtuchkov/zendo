@@ -93,11 +93,12 @@ use unicode_width::UnicodeWidthStr;
 /// The width of the text column when the config sets none.
 pub const COLUMN: u16 = 76;
 
-/// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model, changes nothing,
-/// and builds the whole frame. The result names the elements of the frame for the mouse.
-pub fn draw(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass) -> Cache {
+/// Draw the screen of the model (VIEW-1, VIEW-3): the view reads the model and the cache of the
+/// view `decor`, changes nothing, and builds the whole frame. The result names the elements of
+/// the frame for the mouse.
+pub fn draw<'d>(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass, decor: &'d crate::text::decor::Decor) -> Cache<'d> {
     let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::core::app::DEFAULT_WORDS, now);
-    fr.pass = pass;
+    (fr.pass, fr.decor) = (pass, Some(decor));
     draw_into(f, app, &mut fr);
     fr
 }
@@ -110,7 +111,7 @@ pub(crate) fn selection(app: &App, pass: Pass) -> Option<crate::text::select::Se
 
 /// The float with a new note, over the screen behind it that `draw` drew. The overlays of the
 /// stack come over the float too, with their buttons (VIEW-12).
-pub fn draw_over(f: &mut Frame, app: &App, behind: Cache) -> Cache {
+pub fn draw_over<'d>(f: &mut Frame, app: &App, behind: Cache<'d>) -> Cache<'d> {
     let mut fr = behind;
     fr.pass = Pass::Front;
     draw_float(f, app, &mut fr);

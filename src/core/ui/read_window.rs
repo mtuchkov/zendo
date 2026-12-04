@@ -1,10 +1,12 @@
 //! The rows of read mode of the note pane from the blocks of the model (DOC-2, DOC-10, DOC-17,
 //! DOC-26, BUDGET-1): only the rows of the window, the screen with a margin of a screen above it
 //! and below it, are copied, and the rows of each current block of the window, which the model
-//! keeps with their inks, get the colors of the theme (MODEL-7, VIEW-4). A block that is not
-//! current shows its rows of the model as plain text. The words come from the sums of the blocks.
-//! In a code file a block is a line, with the kinds of its code (DOC-8, DOC-16).
+//! keeps with their inks, get the colors of the theme (MODEL-7, VIEW-4), and their code the kinds
+//! that the cache of the view has, else none (DOC-3, DOC-6). A block that is not current shows its
+//! rows of the model as plain text. The words come from the sums of the blocks. In a code file a
+//! block is a line (DOC-8).
 use super::*;
+use crate::text::decor::Lit;
 use crate::text::markdown::{BlockState, BlockView, Kept};
 use std::ops::Range;
 
@@ -50,6 +52,8 @@ pub(crate) struct ReadOf<'a> {
     pub scroll: usize,
     pub height: usize,
     pub word_limit: usize,
+    /// The cache of the view with the highlight of code (DOC-3).
+    pub decor: &'a crate::text::decor::Decor,
 }
 
 /// A row as plain text.
@@ -80,11 +84,12 @@ pub(crate) fn window(of: &ReadOf, t: &Theme) -> ReadShown {
     let lines = blocks.start.saturating_sub(1)..blocks.end;
     out.line0 = kept.view(lines.start).map_or(0, |v| v.line);
     out.end = head + kept.view(lines.end).map_or(rows, |v| v.row);
+    let lit = (!of.decor.is_empty()).then(|| Lit::of(kept, of.decor, body.clone()));
     for v in lines.filter_map(|i| kept.view(i)) {
         out.line_rows.extend(v.line_rows.iter().map(|r| head + v.row + r));
         let part = part_of(&v, &body);
         if !part.is_empty() {
-            push_rows(&mut out, &v, part, t);
+            push_rows(&mut out, &v, part, (t, lit.as_ref()));
         }
     }
     out
@@ -109,10 +114,14 @@ pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Ve
 }
 
 /// The rows `part` of the block `v`: the rows of the model in the colors of the theme when the
-/// block is current, else as plain text (DOC-17).
-fn push_rows(out: &mut ReadShown, v: &BlockView, part: Range<usize>, t: &Theme) {
+/// block is current, with the highlight of code that the cache has (DOC-3, DOC-6), else as plain
+/// text (DOC-17).
+fn push_rows(out: &mut ReadShown, v: &BlockView, part: Range<usize>, (t, lit): (&Theme, Option<&Lit>)) {
     match v.state {
-        BlockState::Current => out.lines.extend(super::ink::lines(&v.text[part.clone()], t)),
+        BlockState::Current => match lit {
+            Some(lit) => out.lines.extend(super::ink::lines(&lit.rows((v.text, v.starts, v.code), part.clone(), (v.line, v.src)), t)),
+            None => out.lines.extend(super::ink::lines(&v.text[part.clone()], t)),
+        },
         _ => out.lines.extend(v.row_texts(part.clone()).map(|text| Line::styled(text.to_string(), Style::new().fg(t.fg)))),
     }
     out.text.extend(v.row_texts(part).map(str::to_string));

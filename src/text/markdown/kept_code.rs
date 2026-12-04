@@ -1,0 +1,68 @@
+//! The code of a document as the decoration finds it (DOC-3, DOC-8): a code file, and the runs of
+//! code of the fences of a note, with their language. The blocks hold no highlight: the view takes
+//! it from its cache.
+use super::*;
+use crate::text::decor::Run;
+use std::ops::Range;
+
+impl Kept {
+    /// The lines of a code file in the language `lang`, the extension of the file or its name
+    /// (DOC-8).
+    pub fn code(lang: &str) -> Self {
+        Kept { first: Parse::code_file(), lang: lang.to_string(), ..Kept::new(false) }
+    }
+
+    /// Whether the document is a code file.
+    pub fn is_code(&self) -> bool {
+        self.first.is_code()
+    }
+
+    /// The lines of the document.
+    pub fn source(&self) -> &[(String, Mark)] {
+        &self.src
+    }
+
+    /// The runs of code whose lines meet the blocks of the rows `rows`, with the lines of each that
+    /// they meet: the code file, or each fence with a language (DOC-3).
+    pub fn code_runs(&self, rows: Range<usize>) -> Vec<Run> {
+        let blocks = self.blocks_in(rows);
+        let (Some(a), Some(b)) = (self.view(blocks.start), blocks.end.checked_sub(1).and_then(|i| self.view(i))) else { return Vec::new() };
+        let lines = a.line..b.line + b.lines;
+        if self.is_code() {
+            return (!lines.is_empty()).then(|| Run { lang: self.lang.clone(), every: true, first: 0, len: self.src.len(), want: lines }).into_iter().collect();
+        }
+        let front = self.front_end();
+        let is_fence = |i: &usize| *i >= front && self.src[*i].0.trim_start().starts_with("```");
+        // A fence is open at the first block after an odd number of fence lines: the last one opens it.
+        let (above, last) = (front..lines.start).filter(is_fence).fold((0, None), |(n, _), i| (n + 1, Some(i)));
+        let mut heads: Vec<usize> = last.filter(|_| above % 2 == 1).into_iter().collect();
+        let mut at = heads.last().map_or(lines.start, |h| self.fence_end(*h) + 1);
+        while let Some(head) = (at..lines.end).find(is_fence) {
+            heads.push(head);
+            at = self.fence_end(head) + 1;
+        }
+        heads.into_iter().filter_map(|head| self.run_of(head, &lines)).collect()
+    }
+
+    /// The run of the fence that the line `head` opens, with the lines of `lines` that it has; none
+    /// with no language or no such line.
+    fn run_of(&self, head: usize, lines: &Range<usize>) -> Option<Run> {
+        let (lang, every) = fence_info(&self.src[head].0);
+        let (first, end) = (head + 1, self.fence_end(head));
+        let want = lines.start.max(first) - first..lines.end.min(end).saturating_sub(first);
+        (!lang.is_empty() && !want.is_empty()).then_some(Run { lang, every, first, len: end - first, want })
+    }
+
+    /// The line that closes the fence that the line `head` opens, or the end of the document.
+    fn fence_end(&self, head: usize) -> usize {
+        (head + 1..self.src.len()).find(|i| self.src[*i].0.trim_start().starts_with("```")).unwrap_or(self.src.len())
+    }
+
+    /// The first line after the front matter, where a fence can start.
+    fn front_end(&self) -> usize {
+        if !self.first.front || self.src.first().is_none_or(|l| l.0.trim() != "---") {
+            return 0;
+        }
+        (1..self.src.len()).find(|i| self.src[*i].0.trim() == "---").map_or(self.src.len(), |i| i + 1)
+    }
+}

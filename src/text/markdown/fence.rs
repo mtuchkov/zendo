@@ -17,10 +17,11 @@ pub(super) const CACHE_BYTES: usize = 32 << 20;
 /// scopes.
 const STATE_BYTES: usize = 1024;
 
-/// A code fence that is open at the start of a block: its language, and the state of its
-/// highlight there. Two fences are the same with the same language and the same state (DOC-16):
-/// then the same lines render the same in both. A fence with no colors has no state, so a change of
-/// its lines changes nothing after them.
+/// A code fence that is open at the start of a part of a whole render: its language, and the state
+/// of its highlight there. Two fences are the same with the same language and the same state
+/// (DOC-16): then the same lines render the same in both. A fence with no colors has no state, so a
+/// change of its lines changes nothing after them: the fences of the blocks of the model have none
+/// (DOC-3).
 #[derive(Clone, Debug)]
 pub struct Fence {
     lang: String,
@@ -48,6 +49,14 @@ impl std::hash::Hash for Fence {
     }
 }
 
+/// The language of the fence that the line `head` opens, and whether it is the fence of a whole
+/// file (`FILE_FENCE`), where every language is on.
+pub(super) fn fence_info(head: &str) -> (String, bool) {
+    let mut info = head.trim_start().trim_start_matches('`').split_whitespace();
+    let lang = info.next().unwrap_or("").to_string();
+    (lang, info.next() == Some(super::FILE_FENCE))
+}
+
 /// The pieces of some lines from a fence, and the fence after them.
 type Piece = (Fence, Rows, Fence);
 type Cache = HashMap<(u64, u64), Piece>;
@@ -62,9 +71,7 @@ impl Fence {
 
     /// The fence that the line `head` opens, before its first line of code.
     pub(super) fn opened(head: &str) -> Fence {
-        let mut info = head.trim_start().trim_start_matches('`').split_whitespace();
-        let lang = info.next().unwrap_or("").to_string();
-        let file = info.next() == Some(super::FILE_FENCE);
+        let (lang, file) = fence_info(head);
         let carry = if lang.is_empty() { None } else { crate::text::highlight::start(&lang, file) };
         Fence::new(lang, file, carry)
     }
@@ -90,24 +97,14 @@ impl Fence {
         )
     }
 
-    /// Whether its lines have colors: then the state at their end depends on them.
-    pub(super) fn colored(&self) -> bool {
-        self.carry.is_some()
-    }
-
     /// A fence with no colors: the state of a fence for the words, which code has none of.
     pub(super) fn plain() -> Fence {
         Fence::new(String::new(), false, None)
     }
 
-    /// The fence of a whole code file in the language `lang`, where every language is on (DOC-8).
-    pub(super) fn file(lang: &str) -> Fence {
-        Fence::new(lang.to_string(), true, crate::text::highlight::start(lang, true))
-    }
-
     /// The pieces of the lines `body` of one block of this fence, and the fence after them: from
     /// the cache when the same lines came from the same state before.
-    pub(super) fn piece(&self, body: &[String]) -> (Option<Rows>, Fence) {
+    fn piece(&self, body: &[String]) -> (Option<Rows>, Fence) {
         let Some(carry) = &self.carry else { return (None, self.clone()) };
         let key = (self.hash, crate::core::ui::stamp(body));
         let cache = CACHE.get_or_init(|| Mutex::new((HashMap::new(), 0)));

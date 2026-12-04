@@ -2,6 +2,7 @@
 //! rows that it has (DOC-7, DOC-10, DOC-17, NOTE-31, BUDGET-1).
 use super::super::write_shown::spans_of;
 use super::*;
+use crate::core::ui::ink::tests::styled_chars as cells;
 use super::super::*;
 use super::{WindowOf, window};
 use crate::core::app::write_rows::{self, RowSpan};
@@ -120,7 +121,8 @@ fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Ca
     // The head has the rows of the title, as the head of a note has.
     let head = title.map_or(head, |i| head.max(crate::text::editor::wrap_line(&lines[i], width).len()));
     let live = kept.live(cursor, title != Some(cursor)).expect("a live block");
-    let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit };
+    let decor = crate::text::decor::filled(&kept);
+    let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit, decor: &decor };
     let w = window(&of).expect("a window");
     let all = whole(&lines, cursor, (head, title), width, word_limit);
     // The rows of the view that are current: the run of current blocks around the block of the
@@ -140,7 +142,8 @@ fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Ca
     let moved = |row: usize| row.saturating_add_signed(shift);
     let (lo, end) = (run.start.max(w.first), (w.first + w.body.len()).min(run.end));
     for row in lo..end {
-        prop_assert_eq!(&w.body[row - w.first].line(&THEMES[0]), &all.lines[row.saturating_add_signed(-shift) - head], "the row {} of the window", row);
+        let at = row.saturating_add_signed(-shift) - head;
+        prop_assert_eq!(cells(&[w.body[row - w.first].line(&THEMES[0])]), cells(&all.lines[at..=at]), "the row {} of the window", row);
     }
     let n = w.line_rows.len();
     for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| (lo..end).contains(*row)) {
@@ -198,9 +201,9 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    // DOC-8, DOC-16, NOTE-31, BUDGET-1: the window of write mode of a code file from the lines of
-    // the model, each styled from the state of the highlight at its start, has the rows and the
-    // colors of the render of the whole file, the row of each line, and the row and the column of
+    // DOC-3, DOC-8, NOTE-31, BUDGET-1: the window of write mode of a code file from the lines of
+    // the model, with the highlight of the cache of the view, has the rows and the colors of the
+    // render of the whole file, the row of each line, and the row and the column of
     // the cursor, over random files, cursor places, scrolls and widths.
     #[test]
     fn the_window_of_a_code_file_is_the_whole_file((lang, lines) in crate::core::ui::read_window::tests::code_file(), cursor in any::<prop::sample::Index>(), scroll in 0usize..80, height in 1usize..16, width in 12usize..50, head in 0usize..4) {
@@ -209,11 +212,12 @@ proptest! {
         let mut kept = Kept::code(lang);
         kept.update(&lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>(), width, None);
         let live = kept.live(row, true).expect("a live block");
-        let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit: 0 };
+        let decor = crate::text::decor::filled(&kept);
+        let of = WindowOf { kept: &kept, live: &live, head, scroll, height, word_limit: 0, decor: &decor };
         let w = window(&of).expect("a window");
         let all = crate::text::code::render(&lines, lang, width, &THEMES[0]);
         prop_assert_eq!(w.total, head + all.lines.len());
-        prop_assert_eq!(&crate::core::ui::ink::lines(&w.body, &THEMES[0])[..], &all.lines[w.first - head..w.first - head + w.body.len()], "the rows and their colors");
+        prop_assert_eq!(cells(&crate::core::ui::ink::lines(&w.body, &THEMES[0])), cells(&all.lines[w.first - head..w.first - head + w.body.len()]), "the rows and their colors");
         let line_rows: Vec<usize> = all.rows[w.line0..w.line0 + w.line_rows.len()].iter().map(|r| head + r).collect();
         prop_assert_eq!(&w.line_rows, &line_rows, "the row of each line");
         let starts: Vec<(usize, (usize, usize), usize)> = all.starts.iter().enumerate().filter_map(|(k, s)| s.map(|s| (head + k, s, 0))).collect();
@@ -248,7 +252,7 @@ fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
     kept.update(&src, 40, None);
     let (live, far_live) = (kept.live(1_000, true).expect("a live block"), kept.live(9_000, true).expect("a live block"));
     let (renders, colored) = (kept.renders(), crate::core::ui::rows_colored());
-    let of = WindowOf { kept: &kept, live: &live, head: 2, scroll: 990, height: 20, word_limit: 100 };
+    let of = WindowOf { kept: &kept, live: &live, head: 2, scroll: 990, height: 20, word_limit: 100 , decor: crate::text::decor::Decor::none()};
     let w = window(&of).expect("a window");
     assert!(w.first <= 970 && w.first + w.body.len() >= 1030 && w.body.len() <= 61, "a screen above and below: {}..{}", w.first, w.first + w.body.len());
     assert_eq!(w.total, 2 + 10_000);
@@ -258,9 +262,10 @@ fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
     assert!(far.first <= 9_002 && far.first + far.body.len() > 9_002 && far.body.len() <= 60, "the rows around the cursor: {}", far.first);
 }
 
-// DOC-8, DOC-17, DOC-25 (D20-3): a comment opened at the top of a long rust file leaves the lines
-// past the margin stale; a scroll to them renders them before the draw: the rows of the window
-// have the colors of the comment, as the whole file has them, also on the line of the cursor.
+// DOC-3, DOC-8, DOC-16 (D20-3): a comment opened at the top of a long rust file renders its line
+// only, since the rows of the model hold no state of the highlight; the window far below it has
+// the colors of the comment from the cache of the view, as the whole file has them, also on the
+// line of the cursor.
 #[test]
 fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
     let function = |i: usize| [format!("fn f{i}() -> u8 {{"), "    let s = \"a string\"; // a note".to_string(), "    1".to_string(), "}".to_string()];
@@ -268,16 +273,17 @@ fn a_scroll_after_an_opened_comment_shows_the_colors_of_the_whole() {
     let src = |lines: &[String]| lines.iter().map(|l| (l.clone(), Mark::None)).collect::<Vec<_>>();
     let mut kept = Kept::code("rs");
     kept.update(&src(&lines), 60, None);
+    let renders = kept.renders();
     lines[2] = format!("/* {}", lines[2]);
     kept.update(&src(&lines), 60, Some(60));
-    assert!(kept.stale().is_some_and(|s| s < 200), "the lines past the margin are stale: {:?}", kept.stale());
+    assert_eq!((kept.renders() - renders, kept.stale()), (1, None), "the line of the comment only");
     let (scroll, height, cursor) = (200, 30, 215);
-    fit(&mut kept, cursor, scroll, height);
     let live = kept.live(cursor, true).expect("a live block");
-    let of = WindowOf { kept: &kept, live: &live, head: 0, scroll, height, word_limit: 0 };
+    let decor = crate::text::decor::filled(&kept);
+    let of = WindowOf { kept: &kept, live: &live, head: 0, scroll, height, word_limit: 0, decor: &decor };
     let w = window(&of).expect("a window");
     let all = crate::text::code::render(&lines, "rs", 60, &THEMES[0]);
     for row in scroll..scroll + height {
-        assert_eq!(w.body[row - w.first].line(&THEMES[0]), all.lines[row], "the row {row} with its colors");
+        assert_eq!(cells(&[w.body[row - w.first].line(&THEMES[0])]), cells(&all.lines[row..=row]), "the row {row} with its colors");
     }
 }

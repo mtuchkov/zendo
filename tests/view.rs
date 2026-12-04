@@ -35,7 +35,7 @@ fn long_document(name: &str) -> (std::path::PathBuf, zendo::runtime::Driver) {
 
 /// One frame of the view of `app` on `terminal`.
 fn frame(terminal: &mut Terminal<TestBackend>, app: &zendo::core::app::App) -> Vec<String> {
-    terminal.draw(|f| drop(zendo::core::ui::draw(f, app, app.now, zendo::core::editor::Pass::Screen))).unwrap();
+    terminal.draw(|f| drop(zendo::core::ui::draw(f, app, app.now, zendo::core::editor::Pass::Screen, zendo::text::decor::Decor::none()))).unwrap();
     let buffer = terminal.backend().buffer();
     let width = usize::from(buffer.area.width);
     buffer.content().chunks(width).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect()

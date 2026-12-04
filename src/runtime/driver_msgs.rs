@@ -49,7 +49,12 @@ impl Driver {
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
     /// elements of the frame go to the caller.
     pub fn draw_alone(&self, frame: &mut ratatui::Frame, at: crate::core::app::At) -> Vec<(ratatui::layout::Rect, crate::core::app::Target)> {
-        crate::core::app::fit::draw(self, frame, at)
+        crate::core::app::fit::draw(self, frame, at, &self.context.decor.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    }
+
+    /// The cache of the view that the highlight commands of the driver fill (DOC-3).
+    pub fn decor(&self) -> &std::sync::Mutex<crate::text::decor::Decor> {
+        &self.context.decor
     }
 
     /// The commands that the end of a step with no change asks for, which the driver does not do.

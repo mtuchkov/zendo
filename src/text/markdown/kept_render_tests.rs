@@ -6,8 +6,13 @@ use crate::core::transcript::lay::look_tests::{assert_look, looks};
 use crate::text::ink::Row;
 
 /// The rows of all blocks of the model, in order.
+/// The rows of the blocks of `kept` as the views draw them: with the highlight of code that the
+/// runtime makes into the cache of the view; the model itself keeps no kind of code (DOC-3).
 fn model_rows(kept: &Kept) -> Vec<Row> {
-    (0..kept.block_count()).filter_map(|i| kept.view(i)).flat_map(|v| v.text.iter().cloned()).collect()
+    let rows: Vec<Row> = (0..kept.block_count()).filter_map(|i| kept.view(i)).flat_map(|v| v.text.iter().cloned()).collect();
+    let code: Vec<bool> = kept.code_rows();
+    assert!(rows.iter().zip(&code).all(|(row, code)| !code || row.kinds.is_empty()), "the model keeps no kind of code");
+    crate::text::decor::painted(kept, &crate::text::decor::filled(kept))
 }
 
 const NOTE: &str = "---\ntitle: A note\ntags: [one, two]\n---\n# One\n## Two\nA *walk* and **run** with `code`, a [link](http://a.b/c), #tag and 漢字の文字.\n\n- an item that wraps at the narrow width\n  - [x] a done task\n> a quote with ~~crossed~~ words\n\n| a | b |\n| - | -: |\n| a cell that wraps in the table | 22 |\n\n```rust\nlet x = \"s\"; // one\n```\n```\nno language\n```\n---\n";
@@ -93,8 +98,8 @@ fn the_model_keeps_the_inks_of_the_rows_of_a_note() {
     assert_look(&looks(&model_rows(&kept)), NOTE_LOOK);
 }
 
-// MODEL-7, DOC-1, DOC-8, VIEW-4: the lines of a code file in the model keep their rows with the
-// kinds of their pieces of code.
+// MODEL-7, DOC-1, DOC-3, DOC-8, VIEW-4: the lines of a code file in the model keep their rows, and
+// the view gives them the kinds of their pieces of code from its cache.
 #[test]
 fn the_model_keeps_the_inks_of_the_rows_of_a_code_file() {
     let mut kept = Kept::code("rs");

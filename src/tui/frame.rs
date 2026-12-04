@@ -52,7 +52,8 @@ where
         send(app, executor, Msg::Frame);
     }
     let mut hits = Vec::new();
-    let frame = term.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now()))?.buffer.clone();
+    let decor = executor.decor().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let frame = term.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
     Ok((frame, hits))
 }
 

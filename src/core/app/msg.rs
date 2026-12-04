@@ -29,6 +29,11 @@ pub enum Msg {
     FindPreview { ticket: Ticket, note: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>> },
     /// The short timer of a drag at the edge of the transcript.
     Pulse,
+    /// The cache of the view has new highlight of code: the screen draws it (DOC-6).
+    Highlighted,
+    /// The highlight of a run of code needs the lines from its chunk `at` on: the run whose first
+    /// chunks have the hash `prefix` (DOC-3).
+    HighlightLines { prefix: u64, at: usize },
     /// The draw of the screen ended at the time of this message (RESP-1).
     Drawn,
     /// The runtime draws the screen after messages: the thread that the chat shows lays the items
@@ -162,6 +167,8 @@ impl Msg {
             Msg::FindMeta(_) => "FindMeta",
             Msg::FindPreview { .. } => "FindPreview",
             Msg::Pulse => "Pulse",
+            Msg::Highlighted => "Highlighted",
+            Msg::HighlightLines { .. } => "HighlightLines",
             Msg::Drawn => "Drawn",
             Msg::Frame => "Frame",
             Msg::Wrote { .. } => "Wrote",

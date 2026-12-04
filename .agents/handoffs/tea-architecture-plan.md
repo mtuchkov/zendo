@@ -1135,6 +1135,18 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   from them and shall change none."; (2) DOC-3 and the text of `document.md` keep only the
   highlight of code and the theme as decoration. Default: the code stays as in 6.4.1; the tests
   name MODEL-7 for documents with this note; the texts wait for the user.
+  6.4.3 done (under review): the geometry carries no syntect state (`Parse.colors`, light
+  fences; a code file keeps its language); on `Msg::Frame` the core asks `Cmd::Highlight` per run
+  of code in the window (chunks of 64 lines, a hash per chunk); the runtime fills `Decor`
+  (`src/text/decor.rs`, owned by the runtime, passed to the draw by reference; no ticket,
+  TICKET-9) from the nearest checkpoint; the view puts the kinds on the code rows, plain until
+  the answer (DOC-6). Release: the open of a 5,000-line file 0.96 s → 6 ms, of 100,000 lines
+  10.8 s → 148 ms; `{` in 300 KB rust 5.6 → 0.17 ms in `update`. 64 screens equal after the
+  answers. Left: front matter keeps its highlight on the loop (its wrap needs the pieces); the
+  transcript still highlights in `update`; the first jump into a big file parses from the top
+  off the loop (20 s on 100,000 lines, plain meanwhile). Concern: a key shows the edited chunk
+  and the code below it plain for about 10 ms until the answer — a flash on each key; VIEW-7
+  allows "the old result": to the fix round (keep the old kinds of a chunk until the new come).
   6.4.2 done (under review): the live block of write mode is rendered by the model
   (`Kept::live`, `kept_live.rs`; `editor::Msg::Live` when only the cursor line changed); the
   float takes the same fit; `BlockStore`, `BLOCKS`, `themed::cached` and the memo kinds of the

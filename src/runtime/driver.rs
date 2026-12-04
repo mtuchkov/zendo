@@ -14,7 +14,7 @@ use crate::core::app::{App, At, Cmd, Config, Msg};
 
 pub struct Driver {
     app: App,
-    context: Context,
+    pub(super) context: Context,
     services: super::services::Services,
     /// The messages of the services and of the commands that take long: the events of the
     /// agent, the answers of the light model.
@@ -155,7 +155,9 @@ impl Driver {
             self.send_at(Msg::Frame, at);
             self.sent = false;
         }
-        let hits = crate::core::app::fit::draw(&self.app, frame, at);
+        let decor = self.context.decor.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let hits = crate::core::app::fit::draw(&self.app, frame, at, &decor);
+        drop(decor);
         self.terminal.mouse.show(hits);
         self.terminal.frame = Some(frame.buffer_mut().clone());
     }

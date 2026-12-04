@@ -279,7 +279,7 @@ fn the_chips_of_a_question_are_where_the_screen_shows_them() {
     event_and_frame(&mut app, crate::agent::Event::Replay { key: k, user: true, text: "see ⟦src/main.rs⟧ there".into() }, at);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     let mut hits = Vec::new();
-    term.draw(|f| hits = crate::core::app::fit::draw(&app, f, at)).expect("a draw");
+    term.draw(|f| hits = crate::core::app::fit::draw(&app, f, at, crate::text::decor::Decor::none())).expect("a draw");
     let mut chips: Vec<Rect> = hits.iter().filter(|(_, t)| matches!(t, crate::core::app::Target::MessageChip(_))).map(|(r, _)| *r).collect();
     chips.sort_by_key(|r| (r.y, r.x));
     let shown: String = chips.iter().map(|r| cells(&term, *r)).collect();
