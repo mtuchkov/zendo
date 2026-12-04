@@ -63,8 +63,7 @@ pub fn fill(place: Place, now: Option<Instant>, key: impl Fn(&str) -> Option<Str
 /// and the time since the last news when it is long (ACT-1, ACT-2).
 pub(crate) fn status(th: &Thread) -> Option<Row> {
     let start = th.busy?;
-    let asks = th.items.last_question().is_some_and(|i| matches!(&th.items[i], Item::Question(a) if !a.done));
-    let step = if asks { "waits for your answer".to_string() } else { running_step(th).map_or_else(|| "thinking".to_string(), step_label) };
+    let step = if th.asking().is_some() { "waits for your answer".to_string() } else { running_step(th).map_or_else(|| "thinking".to_string(), step_label) };
     let text = |s: String| Part::Text(piece(s, Ink::default()));
     let parts = vec![Part::At(Place::Spin(start)), text(format!(" {step} · ")), Part::At(Place::Secs(start)), text(" s".into()), Part::At(Place::Quiet(th.news.unwrap_or(start)))];
     Some(row_of(parts).filled(Ink::of(Hue::Dim)))

@@ -1,6 +1,6 @@
 //! A chat thread and its items.
 use super::laid::Laid;
-use crate::core::shared::{Item, Items, Outgoing};
+use crate::core::shared::{Ask, Item, Items, Outgoing};
 use std::time::Instant;
 
 /// The key of the first chat thread.
@@ -80,6 +80,12 @@ impl Thread {
 }
 
 impl Thread {
+    /// The question of the agent that waits for the user in this thread.
+    pub fn asking(&self) -> Option<&Ask> {
+        let at = self.items.last_question()?;
+        if let Item::Question(a) = &self.items[at] { Some(a.as_ref()).filter(|a| !a.done) } else { None }
+    }
+
     /// The laid rows of the items (MODEL-7).
     pub fn laid(&self) -> &Laid {
         &self.laid

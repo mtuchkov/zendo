@@ -10,11 +10,17 @@ use proptest::prelude::*;
 /// The rows of a thread as a full render of each item makes them: each item rendered,
 /// with the places in it moved to its first row.
 pub(super) fn reference(app: &App, t: &Theme, w: usize, now: At) -> Rows {
+    reference_from(app, t, w, now, 0)
+}
+
+/// The same from the item `from` on: each item renders alone, so these rows are the end of the
+/// whole render, with the places in rows from the first row of the item `from`.
+pub(super) fn reference_from(app: &App, t: &Theme, w: usize, now: At, from: usize) -> Rows {
     let key = crate::core::app::info::key(app);
     let dim = Style::new().fg(t.dim);
     let th = app.agent.threads().get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()).expect("a thread");
     let mut out = Rows::default();
-    for (i, it) in th.items.iter().enumerate() {
+    for (i, it) in th.items.iter().enumerate().skip(from) {
         let base = out.lines.len();
         match it {
             Item::User(s) => {

@@ -4,15 +4,6 @@
 use super::*;
 use crate::agent::Question;
 
-impl Thread {
-    /// The question of the agent that waits for the user in this thread.
-    pub fn asking(&self) -> Option<&Ask> {
-        let at = self.items.last_question()?;
-        if let Item::Question(a) = &self.items[at] { Some(a.as_ref()).filter(|a| !a.done) } else { None }
-    }
-
-}
-
 /// The agent asks: the question goes into its thread, and the user who does not see the
 /// session hears the bell and sees the blink (ACT-4, ACT-11).
 pub(crate) fn on_question(app: &mut App, cmds: &mut Commands, key: String, request: u64, questions: Vec<Question>) {

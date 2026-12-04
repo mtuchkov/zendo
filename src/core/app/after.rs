@@ -63,3 +63,7 @@ fn short_agent(cmd: &str) -> String {
     let last = cmd.split_whitespace().find(|p| !p.starts_with('-') && *p != "npx").unwrap_or(cmd);
     last.rsplit('/').next().unwrap_or(last).split('@').next().unwrap_or(last).to_string()
 }
+
+#[cfg(test)]
+#[path = "after_tests.rs"]
+mod tests;

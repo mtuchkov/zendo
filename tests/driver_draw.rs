@@ -90,6 +90,31 @@ fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
     assert!(diffs.is_empty(), "{} of 60 frames differ:\n{}", diffs.len(), diffs.iter().take(4).cloned().collect::<Vec<_>>().join("\n"));
 }
 
+// LAYOUT-3 (review W53X-9): a step of the core alone, here the open of a file with no message,
+// gets the corrections of `update` before the next draw of the driver: the frame shows the file,
+// and it is the frame of the full fit, as after the message that would open it.
+#[test]
+fn a_step_alone_gets_the_full_fit_before_the_draw() {
+    let (w, h) = (140u16, 40u16);
+    let open = |name: &str| {
+        let root = repo(name, &[("docs/notes/2026-11-18-n.md", "# N\n\nthe first note\n"), ("docs/b.md", "# B\n\nthe text of the other file\n")]);
+        let mut a = app(&root);
+        a.send(Msg::Resize { width: w, height: h });
+        (root, a)
+    };
+    let ((root_a, mut a), (root_b, mut b)) = (open("driver-draw-alone"), open("driver-draw-alone-fitted"));
+    let start = zendo::runtime::clock::now();
+    let _ = (loop_draw(&mut a, start, w, h), fitted_draw(&mut b, start, w, h));
+    for (root, app) in [(&root_a, &mut a), (&root_b, &mut b)] {
+        app.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("docs/b.md")));
+    }
+    let at = after(start, 100);
+    let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
+    let _ = (std::fs::remove_dir_all(&root_a), std::fs::remove_dir_all(&root_b));
+    assert!(sb.join("\n").contains("the text of the other file"), "the file opens: {sb:#?}");
+    assert_eq!(sa, sb, "the frame after a step alone");
+}
+
 #[derive(Clone)]
 enum Do {
     Text(&'static str),

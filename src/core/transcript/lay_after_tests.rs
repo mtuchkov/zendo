@@ -19,8 +19,10 @@ fn a_place_shows_its_phase_at_the_time_of_the_draw() {
     let spin = |ms| fill(Place::Spin(t0), at(t0, ms), no_key);
     assert_eq!([spin(0), spin(299), spin(300), spin(600), spin(900), spin(1200)], ["·  ", "·  ", "·· ", "···", " ··", "·  "]);
     assert_eq!(fill(Place::Secs(t0), at(t0, 61_999), no_key), "61");
-    assert_eq!(fill(Place::Quiet(t0), at(t0, 59_999), no_key), "", "no news for less than a minute says nothing");
-    assert_eq!(fill(Place::Quiet(t0), at(t0, 125_000), no_key), " · no news for 2 min");
+    // ACT-2: from 60 s on, in whole minutes that have passed.
+    let quiet = |ms| fill(Place::Quiet(t0), at(t0, ms), no_key);
+    assert_eq!(quiet(59_999), "", "no news for less than a minute says nothing");
+    assert_eq!([quiet(60_000), quiet(119_999), quiet(125_000)], [" · no news for 1 min", " · no news for 1 min", " · no news for 2 min"]);
     assert_eq!(fill(Place::Secs(t0 + Duration::from_secs(5)), Some(t0), no_key), "0", "a start after the draw is now");
     assert_eq!(fill(Place::Spin(t0), None, no_key), "·  ", "no time: the start");
 }

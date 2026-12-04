@@ -3,7 +3,7 @@
 //! full render of each item at the width of the pane, row by row, with the places of the shell
 //! blocks, the steps and the chips, and the same count of rows. The draw changes nothing.
 use super::probe::{chat_app, long_app};
-use super::tests::{Op, assert_same, message, op, reference};
+use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::*;
 use crate::core::app::{At, Rows, Shown, Thread};
 use crate::core::transcript::{Msg, update};
@@ -130,7 +130,8 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
         let n = laid.rows();
         let window = laid.items_in(n.saturating_sub(h)..n);
         assert!(window.len() > 10 && window.clone().all(|i| laid.rows_of(i).is_some()), "the items of the screen are laid");
-        let want = reference(&app, &t, w, at);
+        // Each item renders alone: the render of the items of the window is the end of the whole.
+        let want = reference_from(&app, &t, w, at, window.start);
         let end = want.lines.len() - thread_after(&app, crate::core::editor::Pass::Front, &t, w, at).len();
         assert_same(&from_row(model_window(th, n - h..n, &t, at), n - h), &from_row(part(&want, end - h..end), end - h), "the screen");
         let before = laid.work();
@@ -303,6 +304,33 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
     super::probe::draw(&mut term, &app, at);
     let screen = screen_text(&term);
     assert!(["message 39", "message 36", "late 0", "late 1", "late 2"].iter().all(|m| screen.contains(m)), "the last items:\n{screen}");
+}
+
+// HANDOFF-1, MSG-8 (review W54X-1): in the session view that waits, the frame after an event of the
+// agent that skips the fit lays the rows after the items again: the row of the status of the turn
+// names the step that runs.
+#[test]
+fn the_session_view_that_waits_shows_the_status_of_the_turn() {
+    let (mut app, at) = chat_app();
+    let k = crate::core::app::info::key(&app);
+    let th = app.agent.threads_mut().entry(&k);
+    (0..5).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
+    th.busy = Some(at.instant);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    let start = crate::core::hold::Msg::Start { n: app.state.session, at: at.instant };
+    crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, crate::core::agent::Msg::Hold(start)));
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    super::probe::draw(&mut term, &app, at);
+    assert!(screen_text(&term).contains(" thinking · "), "the turn runs:\n{}", screen_text(&term));
+    // A step that starts leaves the layout as it was: it skips the fit.
+    let tool = crate::agent::Event::Tool { key: k.clone(), id: "x".into(), title: "make".into(), kind: "execute".into(), state: crate::agent::ToolState::Running, info: Default::default() };
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Agent(tool), at);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Frame, at);
+    assert!(crate::core::ui::layout(&app, crate::core::editor::Pass::Front).base == crate::core::ui::Base::Hold, "the session view waits");
+    super::probe::draw(&mut term, &app, at);
+    let screen = screen_text(&term);
+    assert!(screen.contains(" running make · ") && !screen.contains(" thinking · "), "the step runs:\n{screen}");
 }
 
 // PANES-58, VIEW-4 (review W53X-7): a view away from the end keeps its text when an item comes
