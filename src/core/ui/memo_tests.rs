@@ -87,3 +87,18 @@ fn a_large_document_does_not_push_the_messages_out() {
         assert_eq!(again, 0, "the later frames made {again} messages again");
     }
 }
+
+// BUDGET-1, TICKET-9 (D26-16): the hash of a long text, four words a step, counts its bytes as
+// each hash of the cache does, and a change of any one byte, in each of the four words of a step
+// and in the rest after the last step, gives another hash.
+#[test]
+fn the_hash_of_a_text_sees_each_byte() {
+    let text: String = (0..101).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+    let before = bytes_hashed();
+    let hash = stamp_text(&text);
+    assert_eq!(bytes_hashed() - before, text.len(), "the bytes that it read");
+    let changed: Vec<u64> = (0..text.len()).map(|i| stamp_text(&format!("{}#{}", &text[..i], &text[i + 1..]))).collect();
+    assert!(changed.iter().all(|h| *h != hash), "a change of one byte changes the hash");
+    assert_ne!(stamp_text("ab"), stamp_text("ab\0"), "the length is in the hash");
+    assert_eq!(stamp_text(&text), hash, "the same text, the same hash");
+}

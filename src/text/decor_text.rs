@@ -6,12 +6,12 @@ use super::*;
 
 /// The text of a run as chunks of `CHUNK` lines, a snapshot that the model and its asks share
 /// (DOC-3, ASYNC-4): the hash of the lines of each chunk, and the lines themselves, each chunk in one
-/// shared string with a line feed after each line. An edit makes again only the chunks that it
+/// shared string with a line feed after each line, which is also what the hash reads. An edit makes again only the chunks that it
 /// changed; an ask clones the `Arc` of the whole.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Chunks {
     pub(super) hashes: Vec<u64>,
-    pub(super) lines: Vec<Arc<str>>,
+    pub(super) lines: Vec<Arc<String>>,
 }
 
 /// The text of a run that an ask carries, shared.
@@ -21,6 +21,21 @@ impl std::fmt::Debug for Chunks {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Chunks({})", self.hashes.len())
     }
+}
+
+/// The text of the lines `lines`, each with a line feed after it.
+pub(super) fn joined(lines: &[(String, Mark)]) -> String {
+    let mut text = String::with_capacity(lines.iter().map(|(l, _)| l.len() + 1).sum());
+    lines.iter().for_each(|(l, _)| {
+        text.push_str(l);
+        text.push('\n');
+    });
+    text
+}
+
+/// The hash of the text of a chunk (`chunk_hash`).
+pub(super) fn joined_hash(text: &str) -> u64 {
+    crate::core::ui::stamp_text(text)
 }
 
 impl Chunks {
@@ -37,16 +52,12 @@ impl Chunks {
     pub fn redo(&mut self, lines: &[(String, Mark)], again: Range<usize>) {
         let n = lines.len().div_ceil(CHUNK);
         self.hashes.resize(n, 0);
-        self.lines.resize(n, Arc::from(""));
+        self.lines.resize(n, Arc::default());
         for c in again.start.min(n)..again.end.min(n) {
-            let chunk = &lines[c * CHUNK..((c + 1) * CHUNK).min(lines.len())];
-            self.hashes[c] = chunk_hash(chunk);
-            let mut text = String::with_capacity(chunk.iter().map(|(l, _)| l.len() + 1).sum());
-            chunk.iter().for_each(|(l, _)| {
-                text.push_str(l);
-                text.push('\n');
-            });
-            self.lines[c] = Arc::from(text);
+            // One copy of the lines, which the hash reads and the `Arc` keeps (D26-16).
+            let text = joined(&lines[c * CHUNK..((c + 1) * CHUNK).min(lines.len())]);
+            self.hashes[c] = joined_hash(&text);
+            self.lines[c] = Arc::new(text);
         }
     }
 

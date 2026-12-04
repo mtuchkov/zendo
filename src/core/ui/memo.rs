@@ -148,6 +148,26 @@ pub(crate) fn stamp(input: impl Hash) -> u64 {
     hasher.finish()
 }
 
+/// The hash of a long text, as `stamp` counts it: four words of eight bytes in a step, mixed side
+/// by side, so that the hash of the text of a large file on an edit costs less than its copy
+/// (D26-16, BUDGET-1).
+pub(crate) fn stamp_text(text: &str) -> u64 {
+    let bytes = text.as_bytes();
+    BYTES_HASHED.set(BYTES_HASHED.get() + bytes.len());
+    let (steps, rest) = bytes.as_chunks::<32>();
+    let mut lanes = [MIX, MIX.rotate_left(16), MIX.rotate_left(32), MIX.rotate_left(48)];
+    for step in steps {
+        for (lane, word) in lanes.iter_mut().zip(step.as_chunks::<8>().0) {
+            *lane = (lane.rotate_left(23) ^ u64::from_le_bytes(*word)).wrapping_mul(MIX);
+        }
+    }
+    let mut hasher = Fast::default();
+    lanes.into_iter().for_each(|lane| hasher.word(lane));
+    hasher.write(rest);
+    hasher.word(bytes.len() as u64);
+    hasher.finish()
+}
+
 /// A hasher that takes eight bytes in a step: the input is the text of a document, and the
 /// hash runs after each message. It counts the bytes of text that it took.
 #[derive(Default)]

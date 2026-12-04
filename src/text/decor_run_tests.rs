@@ -117,3 +117,28 @@ fn k_text(k: &Kept) -> Text {
     let run = k.code_runs(0..1).pop().expect("the run of the file");
     k.run_text(&run, 0)
 }
+
+// TICKET-10, DOC-3 (D26-17): a parse that stopped because no window wanted its run goes on when a
+// frame wants the run again before the parse ends: the window gets its colors with no other
+// message. The first fill here sees a frame with no window before its check, stops, and a frame of
+// the window comes before it returns.
+#[test]
+fn a_parse_that_stopped_goes_on_when_a_frame_wants_it_again() {
+    let decor = Mutex::new(Decor::default());
+    let k = kept(&rust(3 * CHUNK));
+    let window = ask_at(&k, 2 * CHUNK);
+    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![window.clone()])).pop().expect("a parse");
+    let fills = Cell::new(0);
+    let filled = run_with(&decor, id, ask, |d, a, wanted| {
+        fills.set(fills.get() + 1);
+        if fills.get() > 1 {
+            return fill_while(d, a, wanted);
+        }
+        assert!(d.lock().unwrap().begin(&Highlight::Frame(Vec::new())).is_empty(), "a frame with no window");
+        assert!(!wanted(), "no window wants the run: the parse stops");
+        assert!(d.lock().unwrap().begin(&Highlight::Frame(vec![window.clone()])).is_empty(), "the window joins the run");
+        Filled::Nothing
+    });
+    assert_eq!((filled, fills.get()), (Filled::New, 2), "the parse went on and answers New");
+    assert!(decor.lock().unwrap().covers(&window), "the window has its colors");
+}

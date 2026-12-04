@@ -231,9 +231,9 @@ fn run_id(ask: &Ask) -> u64 {
     crate::core::ui::stamp((&ask.lang, ask.every, ask.text.hashes.first()))
 }
 
-/// The hash of the lines of a chunk.
+/// The hash of the lines of a chunk: of its text, each line with a line feed after it.
 pub fn chunk_hash(lines: &[(String, Mark)]) -> u64 {
-    crate::core::ui::stamp(lines.iter().map(|(l, _)| l.as_str()).collect::<Vec<_>>())
+    text::joined_hash(&text::joined(lines))
 }
 
 /// The hash of the lines of each chunk of the lines `lines` of a run, up to the chunk of the line

@@ -675,6 +675,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     still write `app.machine` directly, and `main.rs` sends two messages after `init` outside a
     step. (C27) A root function in the same file as a model can reach its private fields; the
     counter does not see that.
+    (C29, 2026-12-04, D28-7) An answer or a reserve of 10,000 annotations on 100,000 lines
+    takes 8-11 ms (release), over the 8 ms of BUDGET-1: the geometry moves its 110,000 rows. A
+    single answer is 0.2-0.5 ms. Default: accept until a real source sends that many (git
+    blame of a large file); then send answers in slices or keep the geometry in pieces.
+    (C30) About 6,000 old test lock files lie loose in /tmp from before D27-8; runs of other
+    worktrees may hold them, so they stay; the user may delete `/tmp/*.lock` when no test runs.
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).

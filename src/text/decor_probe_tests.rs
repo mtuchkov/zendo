@@ -1,20 +1,17 @@
-//! A timing probe of the highlight in the order of the loop of the UI (TICKET-10, BUDGET-1,
-//! ASYNC-4): a thread for each parse as the executor starts them, a frame a short gap after each
-//! ask and after each answer, and a frame each 16 ms while the parses run. It reports the time to
-//! color, the parses and frames, and the longest `begin` on the loop. Run it in a release build:
-//! `cargo test --release --lib decor_probe -- --ignored --nocapture`.
+//! A timing probe of the highlight in the order of the loop of the UI (TICKET-10, BUDGET-1): a
+//! thread for each parse as the executor starts them, a frame a short gap after each ask and after
+//! each answer, and a frame each 16 ms while the parses run, on a fixed generated rust file. It
+//! checks that each case gets its colors with no livelock, in at most two parses, and that no
+//! `begin` on the loop takes more than a bound with slack for a loaded machine; it prints the
+//! times. Run it in a release build: `cargo test --release --lib decor_probe -- --ignored --nocapture`.
 use super::*;
+use crate::text::decor::tests::rust;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
-/// A rust file of `n` lines, made of the sources of zendo.
-fn source(n: usize) -> Vec<(String, Mark)> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/text");
-    let mut files: Vec<_> = std::fs::read_dir(root).expect("src/text").filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "rs")).collect();
-    files.sort();
-    let lines: Vec<String> = files.iter().flat_map(|p| std::fs::read_to_string(p).unwrap_or_default().lines().map(str::to_string).collect::<Vec<_>>()).collect();
-    lines.iter().cycle().take(n).map(|l| (l.clone(), Mark::None)).collect()
-}
+/// The longest `begin` on the loop that the probe allows: about twenty times the time that it
+/// takes on 99,840 lines, far below the time of a livelock (D26-12).
+const BEGIN: Duration = Duration::from_millis(10);
 
 /// The rows of the windows of the frame `i` of a case.
 type Rows = dyn Fn(usize) -> Vec<usize>;
@@ -72,13 +69,15 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
     p
 }
 
-// TICKET-10, BUDGET-1, ASYNC-4: the probe of D26-10, D26-12 and D26-14 (release, by hand).
+// TICKET-10, BUDGET-1 (D26-18): the probe of D26-10, D26-12 and D26-14 (release, by hand): each
+// case of windows and gaps gets its colors, in at most two parses of the run, and no `begin` on the
+// loop takes long.
 #[test]
 #[ignore = "a timing probe: run it by hand in a release build"]
 fn decor_probe() {
     for n in [12_800, 99_840] {
         let mut k = Kept::code("rs");
-        k.update(&source(n), 80, None);
+        k.update(&rust(n), 80, None);
         let (end, mid) = (n - 60, n / 2);
         let alone = timed(|| asks(&k, end - 100..end + 100).iter().map(|a| fill(&std::sync::Mutex::new(Decor::default()), a)).collect::<Vec<_>>());
         println!("{n} lines: a fill alone to the end, with no frame, {alone:?}");
@@ -88,13 +87,11 @@ fn decor_probe() {
             for gap in [Duration::ZERO, Duration::from_micros(100), Duration::from_millis(1)] {
                 let p = probe(&k, rows, gap);
                 println!("{n} lines, {name}, gap {gap:?}: colored {:?}, parses {}, frames {}, max begin {:?}, max asks {:?}", p.colored, p.parses, p.frames, p.begin, p.asks);
+                assert!(p.colored.is_some(), "{n} lines, {name}, gap {gap:?}: the windows get their colors");
+                assert!(p.parses <= 2, "{n} lines, {name}, gap {gap:?}: no livelock, {} parses", p.parses);
+                assert!(p.begin <= BEGIN, "{n} lines, {name}, gap {gap:?}: begin took {:?}", p.begin);
             }
         }
-        let mut src = k.source().to_vec();
-        src.insert(0, ("// a new first line".into(), Mark::None));
-        let t = Instant::now();
-        k.update(&src, 80, None);
-        println!("{n} lines: an update that inserts a first line {:?}, the hashes alone {:?}", t.elapsed(), timed(|| hashes(&src, src.len())));
     }
 }
 
@@ -103,21 +100,4 @@ fn timed<T>(f: impl FnOnce() -> T) -> Duration {
     let t = Instant::now();
     std::hint::black_box(f());
     t.elapsed()
-}
-
-// BUDGET-1: the cost of the text of the model on an edit that moves each line of a code file.
-#[test]
-#[ignore = "a timing probe: run it by hand in a release build"]
-fn decor_probe_edit() {
-    for n in [12_800, 99_840] {
-        let mut k = Kept::code("rs");
-        let mut src = source(n);
-        k.update(&src, 80, None);
-        src.insert(0, ("// a new first line".into(), Mark::None));
-        let update = timed(|| k.update(&src, 80, None));
-        let mut typed = src.clone();
-        typed[0].0.push('x');
-        let typing = timed(|| k.update(&typed, 80, None));
-        println!("{n} lines: insert a first line {update:?}, type in it {typing:?}, the text of the chunks {:?}, the hashes {:?}", timed(|| Chunks::of(&src, n)), timed(|| hashes(&src, n)));
-    }
 }
