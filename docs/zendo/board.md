@@ -57,6 +57,7 @@ the next delivery. A response is short; `accepted` is a full response. A task go
 only, so two sessions never take the same work. As a fuse against a chain of initiations, zendo
 holds delivery after a fixed number of turns in a row that the board starts without a question of
 the user, and shows `!` on the buttons of the sessions; the next question of the user goes on.
+Between a parent and its forks the limit differs ([Forks: parent and talk](forks-talk.md), FORK-4).
 
 A message from a session does not carry the approval of the user, for example of a merge into
 `main` (SESSIONS-21).
