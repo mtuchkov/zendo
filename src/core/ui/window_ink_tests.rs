@@ -8,7 +8,7 @@ use super::{WindowOf, window};
 use crate::core::ui::ink;
 use crate::core::ui::read_window::{self, ReadOf};
 use crate::core::ui::theme::THEMES;
-use crate::text::markdown::Mark;
+use crate::text::markdown::{BlockState, Mark};
 use proptest::prelude::*;
 
 /// The lines of a note: each kind of block, inline styles, links, tags and wide chars.
@@ -128,6 +128,37 @@ fn check_case(((lang, mut lines), width, scroll, height, (line, at), edit): Case
     Ok(())
 }
 
+/// The plain look of a row that is not current: its text in the color of the text (DOC-17).
+fn plain(text: &str, t: &Theme) -> Vec<(Vec<(String, Style)>, Style)> {
+    cells(&[Line::styled(text.to_string(), Style::new().fg(t.fg))])
+}
+
+/// The rows of the model that are not current in the windows of read mode and of write mode of
+/// `kept`, with the cursor on the screen, have the plain look in each theme: stale blocks and lines
+/// that are not rendered (DOC-17).
+fn check_plain(kept: &mut Kept, (scroll, height): (usize, usize)) -> Result<(), TestCaseError> {
+    let scroll = scroll.min(kept.totals().0.saturating_sub(1));
+    let cursor = kept.view(kept.blocks_in(scroll..scroll + 1).start).map_or(0, |v| v.line);
+    let live = kept.live(cursor, true).expect("a live block");
+    let kept = &*kept;
+    let not_current = |row: usize| kept.view(kept.blocks_in(row..row + 1).start).filter(|v| v.state != BlockState::Current && (v.row..v.row + v.rows).contains(&row));
+    for t in themes() {
+        let read = read_window::window(&ReadOf { kept, head: &[], scroll, height, word_limit: 0 }, &t);
+        for (k, line) in read.lines.iter().enumerate().filter(|(k, _)| not_current(read.first + k).is_some()) {
+            prop_assert_eq!(cells(std::slice::from_ref(line)), plain(&read.text[k], &t), "read mode, the row {} in {}", read.first + k, t.name);
+        }
+        let write = window(&WindowOf { kept, live: &live, head: 0, scroll, height, word_limit: 0 }).expect("a window");
+        let shown = live.block.lines.len();
+        let model = |r: usize| if r < live.row { Some(r) } else { (r >= live.row + shown).then(|| r - shown + live.rows) };
+        for (k, row) in write.body.iter().enumerate() {
+            let Some((m, v)) = model(write.first + k).and_then(|m| Some((m, not_current(m)?))) else { continue };
+            let text = v.row_texts(m - v.row..m - v.row + 1).next().expect("the text of the row");
+            prop_assert_eq!(cells(&[row.line(&t)]), plain(text, &t), "write mode, the row {} in {}", write.first + k, t.name);
+        }
+    }
+    Ok(())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig {
         cases: 96,
@@ -146,5 +177,18 @@ proptest! {
     #[test]
     fn the_windows_color_the_rows_of_the_model(case in (text(), 12usize..110, 0usize..120, 1usize..20, (any::<prop::sample::Index>(), 0usize..3), 0usize..2)) {
         check_case(case)?;
+    }
+
+    // DOC-17, MODEL-7: after an earlier text at another width, with a limit of rows in the model,
+    // the blocks that are not current, stale or not rendered, show plainly in read mode and in
+    // write mode, in each theme: their text in the color of the text, not the inks of their old
+    // render.
+    #[test]
+    fn the_rows_that_are_not_current_are_plain(before in note(), lines in note(), width in 12usize..80, limit in 0usize..40, scroll in 0usize..80, height in 1usize..20, same in any::<bool>()) {
+        let src = |lines: &[String]| -> Vec<(String, Mark)> { lines.iter().map(|l| (l.clone(), Mark::None)).collect() };
+        let mut kept = Kept::new(true);
+        kept.update(&src(if same { &lines } else { &before }), width + 7, None);
+        kept.update(&src(&lines), width, Some(limit));
+        check_plain(&mut kept, (scroll, height))?;
     }
 }

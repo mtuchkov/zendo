@@ -155,7 +155,7 @@ fn push_plain(out: &mut Window, v: &BlockView, (from, to): (usize, usize), code:
     let row0 = out.first + out.body.len();
     let lines = if v.state == BlockState::Raw { from..to } else { 0..v.lines };
     out.line_rows.extend(lines.map(|l| (row0 + v.line_rows[l]).saturating_sub(from)));
-    let rows: Vec<Row> = v.text[from..to].iter().map(|row| Row::of(vec![piece(row.text.clone(), Ink::default())]).filled(Ink::of(Hue::Fg))).collect();
+    let rows: Vec<Row> = v.row_texts(from..to).map(|text| Row::of(vec![piece(text, Ink::default())]).filled(Ink::of(Hue::Fg))).collect();
     for (k, start) in v.starts[from..to].iter().enumerate() {
         let Some((l, c)) = *start else { continue };
         let indent = if c > 0 { indent_of(&rows[k], code) } else { 0 };

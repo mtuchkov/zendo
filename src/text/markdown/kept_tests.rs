@@ -330,8 +330,8 @@ fn sums(k: &Kept) -> Vec<(usize, usize, usize, usize, Parse, BlockState)> {
         } else {
             BlockState::Current
         };
-        out.push((line, b.src.len(), row, b.text.len(), b.at.clone(), state));
-        (line, row) = (line + b.src.len(), row + b.text.len());
+        out.push((line, b.src.len(), row, b.height(), b.at.clone(), state));
+        (line, row) = (line + b.src.len(), row + b.height());
     }
     out
 }

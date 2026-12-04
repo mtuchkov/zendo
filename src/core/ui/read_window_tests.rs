@@ -150,12 +150,17 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
     let head = head_of(3);
-    let renders = kept.renders();
+    let (renders, colored) = (kept.renders(), crate::core::ui::rows_colored());
     let of = ReadOf { kept: &kept, head: &head, scroll: 990, height: 20, word_limit: 100 };
     let w = window(&of, &THEMES[0]);
+    let n = crate::core::ui::rows_colored() - colored;
+    assert!(n <= 60, "the rows of three screens are colored, not the 10,000 of the note: {n}");
     assert!(w.first <= 970 && w.first + w.lines.len() >= 1030 && w.lines.len() <= 60, "a screen above and below: {}..{}", w.first, w.first + w.lines.len());
     assert_eq!(w.total, 3 + 10_000);
+    let colored = crate::core::ui::rows_colored();
     let w = window(&ReadOf { scroll: 1_010, ..of }, &THEMES[0]);
+    let n = crate::core::ui::rows_colored() - colored;
+    assert!(n <= 60, "a scroll colors the rows of the window: {n}");
     assert!(w.first <= 990 && w.first + w.lines.len() >= 1050 && w.lines.len() <= 60, "a screen above and below: {}..{}", w.first, w.first + w.lines.len());
     assert_eq!(kept.renders(), renders, "no block renders again");
 }

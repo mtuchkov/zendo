@@ -30,15 +30,25 @@ pub struct BlockView<'a> {
     /// The state of the parse at its start (DOC-16).
     pub at: &'a Parse,
     pub state: BlockState,
-    /// Its source lines, its rows with their inks and no theme (MODEL-7), the row of each source
-    /// line in the block, the words of each row, the source line in the block and the char where
-    /// each row starts, and whether each row is code (NOTE-28).
+    /// Its source lines, its rows with their inks and no theme (MODEL-7), none when it is not
+    /// rendered (`row_text`), the row of each source line in the block, the words of each row, the
+    /// source line in the block and the char where each row starts, and whether each row is code
+    /// (NOTE-28).
     pub src: &'a [(String, Mark)],
     pub text: &'a [Row],
     pub line_rows: &'a [usize],
     pub row_words: &'a [usize],
     pub starts: &'a [Option<(usize, usize)>],
     pub code: &'a [bool],
+}
+
+impl<'a> BlockView<'a> {
+    /// The rows `rows` of the block as plain text: a block that is not rendered shows its source
+    /// lines, which it keeps no copy of (DOC-17, DOC-26).
+    pub fn row_texts(&self, rows: Range<usize>) -> impl Iterator<Item = &'a str> + use<'a> {
+        let (text, src) = if self.state == BlockState::Raw { (&[][..], &self.src[rows]) } else { (&self.text[rows], &[][..]) };
+        text.iter().map(|row| row.text.as_str()).chain(src.iter().map(|(l, _)| l.as_str()))
+    }
 }
 
 impl Kept {
@@ -119,12 +129,16 @@ impl Kept {
 
     /// The rows as plain text, with no copy.
     pub fn text_rows(&self) -> impl DoubleEndedIterator<Item = &String> + Clone {
-        self.blocks.iter().flat_map(|b| b.text.iter().map(|row| &row.text))
+        let src = &self.src;
+        self.blocks.iter().zip(&self.offsets).flat_map(move |(b, (line, _, _))| {
+            let raw = if b.raw { b.lines(src, *line) } else { &[] };
+            b.text.iter().map(|row| &row.text).chain(raw.iter().map(|(l, _)| l))
+        })
     }
 
     /// The rows as plain text.
     pub fn text(&self) -> Vec<String> {
-        self.blocks.iter().flat_map(|b| b.text.iter().map(|row| row.text.clone())).collect()
+        self.text_rows().cloned().collect()
     }
 
     /// The row of each source line.
@@ -133,7 +147,7 @@ impl Kept {
         let mut out = Vec::new();
         for b in &self.blocks {
             out.extend(b.rows.iter().map(|r| r + first));
-            first += b.text.len();
+            first += b.height();
         }
         out
     }

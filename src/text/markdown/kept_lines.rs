@@ -24,6 +24,12 @@ impl Lines {
 }
 
 impl Block {
+    /// The rows of the block: a block that is not rendered has a row for each source line, and
+    /// keeps no row of its own (DOC-17, DOC-26).
+    pub(super) fn height(&self) -> usize {
+        if self.raw { self.src.len() } else { self.text.len() }
+    }
+
     /// Its source lines: its copy, else the lines of the source `src` from the line `line`, where
     /// the block is; none when the source has no such lines.
     pub(super) fn lines<'a>(&'a self, src: &'a [(String, Mark)], line: usize) -> &'a [(String, Mark)] {

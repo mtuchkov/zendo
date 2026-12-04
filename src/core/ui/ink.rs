@@ -36,9 +36,21 @@ impl Ink {
     }
 }
 
+thread_local! {
+    /// The rows that the view colored on this thread.
+    static COLORED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The rows that the view colored so far on this thread: a test sees that a draw colors the rows
+/// of its window, not of the whole text (DOC-10, BUDGET-1).
+pub fn rows_colored() -> usize {
+    COLORED.get()
+}
+
 impl Row {
     /// The row in the colors of the theme `t`: a span for each piece, a kind of code over its ink.
     pub fn line(&self, t: &Theme) -> Line<'static> {
+        COLORED.set(COLORED.get() + 1);
         let spans: Vec<Span<'static>> = self.pieces().into_iter().map(|(text, tone)| Span::styled(text, tone.kind.style(tone.ink.style(t), t))).collect();
         Line::from(spans).style(self.fill.style(t))
     }

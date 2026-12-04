@@ -1183,10 +1183,11 @@ async fn write_mode_renders_and_reads_only_the_window() {
 }
 
 // DOC-10, BUDGET-1: read mode of a note of 10,000 lines draws the window from the blocks of the
-// model: the first draw styles the blocks of about three screens, not the 5,000 of the note, puts no
-// render of the whole note together, and copies no row outside the window; a move of the cursor
-// with its draw styles no block and hashes no text in the size of the note, also with a recap in
-// the head (D19-3), and a page down styles only the blocks that come into the window.
+// model: the first draw renders the blocks of about three screens, not the 5,000 of the note, puts
+// no render of the whole note together, copies no row outside the window, and colors only the rows
+// of the window; a move of the cursor with its draw renders no block and hashes no text in the size
+// of the note, also with a recap in the head (D19-3), and a page down renders only the blocks that
+// come into the window.
 #[tokio::test]
 async fn read_mode_draws_only_the_window() {
     let (root, mut a) = long_note_with_recap("doc-text-read-window", true);
@@ -1202,6 +1203,10 @@ async fn read_mode_draws_only_the_window() {
     assert!(shown.lines.len() <= 3 * usize::from(plan.col.height), "the rows of the window: {}", shown.lines.len());
     read_view_is(&a, &kept(&a).text, "the window has the rows of the model");
     assert!(screen.contains("RECAP"), "the head has the recap: {screen}");
+    let colored = zendo::core::ui::rows_colored();
+    view_alone(&a, 80, 50);
+    let colored = zendo::core::ui::rows_colored() - colored;
+    assert!(colored <= 3 * 50, "a draw colors the rows of the window, not the 10,000 of the note: {colored}");
     let (made, bytes, size) = (blocks_made(&a), zendo::core::ui::bytes_hashed(), a.docs.writer().editor().text().len());
     key(&mut a, KeyCode::Down);
     draw(&mut a, 80, 50);
@@ -1259,9 +1264,11 @@ async fn a_draw_in_write_mode_renders_nothing() {
     let whole = zendo::core::ui::made("write-whole");
     for keys in [&[KeyCode::Char('x')][..], &[KeyCode::Down, KeyCode::Down], &[KeyCode::Enter], &[KeyCode::Char('`'), KeyCode::Char('`'), KeyCode::Char('`')]] {
         keys.iter().for_each(|k| key(&mut a, *k));
-        let made = blocks_made(&a);
+        let (made, colored) = (blocks_made(&a), zendo::core::ui::rows_colored());
         let screen = view_alone(&a, 80, 50);
         assert_eq!(blocks_made(&a), made, "the draw after {keys:?} renders no block");
+        let colored = zendo::core::ui::rows_colored() - colored;
+        assert!(colored <= 50, "the draw after {keys:?} colors the rows of the screen: {colored}");
         assert!(screen.iter().any(|row| row.contains("paragraph")), "the note shows: {screen:#?}");
     }
     a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('n'), ratatui::crossterm::event::KeyModifiers::ALT));

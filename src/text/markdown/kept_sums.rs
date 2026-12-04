@@ -46,7 +46,7 @@ impl Kept {
         }
         let v = self.pass.dirty.min(i);
         let (line, row, _) = self.offsets[v];
-        out[v..i].iter().fold((line, row), |(l, r), b| (l + b.src.len(), r + b.text.len()))
+        out[v..i].iter().fold((line, row), |(l, r), b| (l + b.src.len(), r + b.height()))
     }
 
     /// The block `i` changed, with no change of the place of the others.
@@ -101,7 +101,7 @@ impl Kept {
         let made: Vec<Sums> = (from..end)
             .map(|i| {
                 let b = &out[i];
-                at = (at.0 + b.src.len(), at.1 + b.text.len(), at.2 + if i < stale { b.word_sum } else { b.count() });
+                at = (at.0 + b.src.len(), at.1 + b.height(), at.2 + if i < stale { b.word_sum } else { b.count() });
                 at
             })
             .collect();

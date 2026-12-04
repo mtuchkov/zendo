@@ -247,13 +247,14 @@ fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
     let (live, far_live) = (kept.live(1_000, true).expect("a live block"), kept.live(9_000, true).expect("a live block"));
-    let renders = kept.renders();
+    let (renders, colored) = (kept.renders(), crate::core::ui::rows_colored());
     let of = WindowOf { kept: &kept, live: &live, head: 2, scroll: 990, height: 20, word_limit: 100 };
     let w = window(&of).expect("a window");
     assert!(w.first <= 970 && w.first + w.body.len() >= 1030 && w.body.len() <= 61, "a screen above and below: {}..{}", w.first, w.first + w.body.len());
     assert_eq!(w.total, 2 + 10_000);
     let far = window(&WindowOf { live: &far_live, ..of }).expect("a window");
     assert_eq!(kept.renders(), renders, "the window renders no block: it reads the model");
+    assert_eq!(crate::core::ui::rows_colored(), colored, "the window colors no row: the draw colors the rows that it shows");
     assert!(far.first <= 9_002 && far.first + far.body.len() > 9_002 && far.body.len() <= 60, "the rows around the cursor: {}", far.first);
 }
 

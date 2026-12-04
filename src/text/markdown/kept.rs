@@ -62,7 +62,7 @@ struct Block {
     skimmed: bool,
     width: usize,
     /// Its rows with the inks of their pieces and the kinds of their code, with no theme (MODEL-7);
-    /// a block that is not rendered has its source lines with no ink.
+    /// none in a block that is not rendered, whose rows are its source lines (`height`).
     text: Vec<Row>,
     rows: Vec<usize>,
     words: Vec<usize>,
@@ -92,17 +92,16 @@ impl Block {
         self.known() && self.lines(src, line) == part && self.at == *at && self.fenced == fenced
     }
 
-    /// The lines `src` not rendered: a row for each line, its text, with no ink, and the words of
-    /// its text (DOC-17).
+    /// The lines `src` not rendered: a row for each line, its text, which the source holds, with no
+    /// row kept, and the words of its text (DOC-17, DOC-26).
     fn raw(src: &[(String, Mark)], at: &Parse, width: usize) -> Block {
         let n = src.len();
-        let text = src.iter().map(|(l, _)| Row { text: l.clone(), ..Row::default() }).collect();
         let starts = (0..n).map(|i| Some((i, 0))).collect();
         // A code file has no words (DOC-8).
         let words: Vec<usize> = src.iter().map(|(l, _)| if at.is_code() { 0 } else { count_words(l) }).collect();
         let word_sum = words.iter().sum();
         let tags = BlockTags::of(src);
-        Block { src: Lines::At(n), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, skimmed: false, width, text, rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n], light: None, tags }
+        Block { src: Lines::At(n), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, skimmed: false, width, text: Vec::new(), rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n], light: None, tags }
     }
 
     /// The hash of its identity: its lines `lines`, its state at its start and its width (DOC-16).
@@ -113,7 +112,7 @@ impl Block {
 
 impl Spared for Block {
     fn rows(&self) -> usize {
-        self.text.len().max(1)
+        self.height().max(1)
     }
 }
 

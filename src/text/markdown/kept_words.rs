@@ -96,9 +96,9 @@ impl Kept {
         let mut carry = 0;
         for b in &self.blocks[stale..] {
             carry += b.count();
-            if !b.text.is_empty() {
+            if b.height() > 0 {
                 out.push(std::mem::take(&mut carry));
-                out.extend(std::iter::repeat_n(0, b.text.len() - 1));
+                out.extend(std::iter::repeat_n(0, b.height() - 1));
             }
         }
         if let Some(last) = out.last_mut() {

@@ -62,7 +62,7 @@ impl Kept {
                 self.touch(i);
             }
             let same = current || self.wrap(slot, (src, line));
-            (line, row) = (line + slot.src.len(), row + slot.text.len());
+            (line, row) = (line + slot.src.len(), row + slot.height());
             if !same {
                 self.stale = Some(i + 1);
                 break;

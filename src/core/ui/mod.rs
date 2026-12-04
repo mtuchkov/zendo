@@ -18,6 +18,7 @@ pub mod ink;
 mod layers;
 mod layout;
 mod memo;
+pub use ink::rows_colored;
 pub use memo::{asked, bytes_hashed, lines_hashed, made};
 pub(crate) use memo::{stamp, stamp_lines};
 mod overlays;

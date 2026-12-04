@@ -103,7 +103,7 @@ pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Ve
     let body = rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
     let mut out = head.get(rows.start..rows.end.min(head.len())).unwrap_or_default().to_vec();
     for v in kept.blocks_in(body.clone()).filter_map(|i| kept.view(i)) {
-        out.extend(v.text.get(part_of(&v, &body)).unwrap_or_default().iter().map(|row| row.text.clone()));
+        out.extend(v.row_texts(part_of(&v, &body)).map(str::to_string));
     }
     out
 }
@@ -111,12 +111,11 @@ pub(crate) fn model_text(head: &[String], kept: &Kept, rows: Range<usize>) -> Ve
 /// The rows `part` of the block `v`: the rows of the model in the colors of the theme when the
 /// block is current, else as plain text (DOC-17).
 fn push_rows(out: &mut ReadShown, v: &BlockView, part: Range<usize>, t: &Theme) {
-    let rows = &v.text[part];
     match v.state {
-        BlockState::Current => out.lines.extend(super::ink::lines(rows, t)),
-        _ => out.lines.extend(rows.iter().map(|row| Line::styled(row.text.clone(), Style::new().fg(t.fg)))),
+        BlockState::Current => out.lines.extend(super::ink::lines(&v.text[part.clone()], t)),
+        _ => out.lines.extend(v.row_texts(part.clone()).map(|text| Line::styled(text.to_string(), Style::new().fg(t.fg)))),
     }
-    out.text.extend(rows.iter().map(|row| row.text.clone()));
+    out.text.extend(v.row_texts(part).map(str::to_string));
 }
 
 /// The row of the view of the word after the first `limit` words, from the words of the blocks.
@@ -138,7 +137,7 @@ fn over_limit_row(kept: &Kept, head: usize, limit: usize) -> Option<usize> {
 pub(crate) fn say_row(kept: &Kept, head: usize, (line, col): (usize, usize)) -> usize {
     let Some(v) = kept.block_of_line(line).or(kept.block_count().checked_sub(1)).and_then(|i| kept.view(i)) else { return 0 };
     let src: Vec<&str> = v.src.iter().map(|(l, _)| l.as_str()).collect();
-    let text: Vec<String> = v.text.iter().map(|row| row.text.clone()).collect();
+    let text: Vec<String> = v.row_texts(0..v.rows).map(str::to_string).collect();
     let (row, _) = crate::core::app::cursor_map::source_to_shown_in(&text, v.line_rows, v.code, &src, (line - v.line, col));
     head + v.row + row
 }

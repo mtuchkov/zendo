@@ -90,7 +90,7 @@ impl Kept {
         };
         // The window starts after it: the rows of the gap may be fewer or more than before.
         self.pass.window = Some(place + 1);
-        self.pass.shift = (row + block.text.len()) as isize - self.pass.skim_row as isize;
+        self.pass.shift = (row + block.height()) as isize - self.pass.skim_row as isize;
         block
     }
 
