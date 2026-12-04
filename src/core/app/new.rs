@@ -20,8 +20,18 @@ impl std::fmt::Debug for Saved {
 pub(crate) const NOTES: u8 = 1;
 const DISK: u8 = 2;
 
+/// The facts of the machine that the model keeps as they came.
+#[derive(Default)]
+pub struct Facts {
+    /// The version line of the help; empty: the version of the package.
+    pub version: String,
+    /// The date format of the locale of the system.
+    pub dates: crate::text::editor::DateFormat,
+}
+
 /// What the runtime read from the machine at the start, and the core cannot read itself: the
-/// core reads no environment variable and no file (CORE-1). `init` takes it.
+/// core reads no environment variable and no file (CORE-1). `init` takes it: the model keeps
+/// `facts`, and the fonts and the board go to their components.
 #[derive(Default)]
 pub struct Machine {
     /// The version line of the help; empty: the version of the package.
@@ -48,6 +58,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
+    let Machine { version, dates, fonts, board } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
@@ -64,7 +75,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         music: crate::music::Music::from_config(user),
         agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
-        machine,
+        machine: Facts { version, dates },
         screen: ratatui::layout::Size::new(80, 24),
         sized: false,
         unfit: false,
@@ -103,17 +114,16 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     if connect {
         crate::core::app::chat::ensure_agent(&mut app, cmds);
     }
-    place(&mut app, cmds);
+    place(&mut app, cmds, fonts, board);
     let first = crate::core::app::step::finish(&mut app, std::mem::take(cmds));
     (app, first)
 }
 
 /// The fonts of the machine go to the font list, and the message board between the sessions
 /// opens (ADR 0021), with nothing to send.
-fn place(app: &mut App, cmds: &mut Commands) {
-    let (dirs, recipes, terminal) = std::mem::take(&mut app.machine.fonts);
+fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>) {
     app.font_tip.update(fonts::Msg::Place { dirs, recipes, terminal });
-    if let Some((dir, repo)) = app.machine.board.take() {
+    if let Some((dir, repo)) = board {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Open { dir, repo }));
     }
 }

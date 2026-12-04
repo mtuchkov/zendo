@@ -12,6 +12,15 @@ struct Doors {
     found: Vec<String>,
 }
 
+/// The doors of `parent` in the files of `dir`: its `impl` blocks can be in any file of its
+/// module tree (`agent/reads.rs` of `Agent`), so each file is read (S13C-1).
+pub fn of_the_files(dir: &std::path::Path, parent: &'static str) -> Vec<String> {
+    let mut files = Vec::new();
+    super::sources(dir, &mut files);
+    files.sort();
+    files.iter().flat_map(|file| of(&super::parse(file), parent).into_iter().map(move |what| format!("{}: {what}", file.display()))).collect()
+}
+
 /// The doors of `parent` in `file`.
 pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
     let mut doors = Doors { parent, in_the_parent: false, found: Vec::new() };
@@ -58,7 +67,6 @@ fn quote_mut(ty: &syn::Type) -> bool {
     found.0
 }
 
-
 #[test]
 fn a_function_of_a_parent_that_changes_a_child_is_a_door() {
     // COMP-11 (S13B-1): a function that takes `&mut self` and gives no `&mut` back changes a
@@ -74,4 +82,17 @@ fn a_function_of_a_parent_that_changes_a_child_is_a_door() {
         }
         impl Other { pub fn poke(&mut self) {} }";
     assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["field open", "fn m6_poke", "fn m6_crate", "fn writer_mut"]);
+}
+
+#[test]
+fn a_door_in_a_second_impl_of_a_parent_in_another_file_counts() {
+    // COMP-11 (S13C-1): the mutation of the review, `m6_door` in the `impl Agent` of
+    // `agent/reads.rs`.
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("doors-second-impl");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("agent")).unwrap();
+    std::fs::write(dir.join("agent.rs"), "pub struct Agent { hold: Option<u8> } impl Agent { pub fn update(&mut self, msg: Msg) {} }").unwrap();
+    std::fs::write(dir.join("agent/reads.rs"), "impl Agent { pub fn hold(&self) -> Option<u8> { self.hold } pub fn m6_door(&mut self) { self.hold = None; } }").unwrap();
+    std::fs::write(dir.join("jobs.rs"), "impl Jobs { pub fn poke(&mut self) {} }").unwrap();
+    assert_eq!(of_the_files(&dir, "Agent"), [format!("{}: fn m6_door", dir.join("agent/reads.rs").display())]);
 }

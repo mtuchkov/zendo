@@ -107,7 +107,7 @@ pub use crate::core::shared::{At, Programs};
 pub use msg::{KeysNow, Msg};
 pub use files_state::file_prompt::FilePrompt;
 pub use files_state::{Files, Place};
-pub use new::{Machine, Saved};
+pub use new::{Facts, Machine, Saved};
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
@@ -210,7 +210,7 @@ pub struct App {
     /// result of the cache of the view that names a text by its version has it (VIEW-6).
     identity: u64,
     pub cfg: Config,
-    pub machine: Machine,
+    pub machine: Facts,
     /// The size of the terminal, as its last message told (LAYOUT-4).
     pub screen: ratatui::layout::Size,
     /// A message told the size of the terminal: before it, `screen` is a size to start with,

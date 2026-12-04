@@ -48,9 +48,12 @@ model_changers = 10
 # test (plan S13a, step 3).
 parent_doors = 27
 
-# Fields, type aliases and statics of a thread of the core, outside the view (`src/core/ui`), that
-# hold a `Cell`, a `RefCell` or a `OnceCell`: they change through `&self`, where the counters of
-# `&mut` do not see it, also in a draw (MODEL-3, S13B-4). Counted since the second part of S13b.
+# Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
+# `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a
+# `RefCell`, a `OnceCell`, a `Mutex`, a `RwLock`, a `OnceLock`, a `LazyLock` or an atomic: they
+# change through `&self`, where the counters of `&mut` do not see it, also in a draw (MODEL-3,
+# S13B-4), and a lock or an atomic is a handle (MODEL-2). Counted since the second part of S13b;
+# the wider scan (S13C-3) found no lock, no atomic and no cell in a variant: the number stayed.
 # The row cache of the transcript, which goes with the layout of the transcript in the model (plan
 # W5): `Shown.laid`; `HeldRows.rows` and `HeldRows.used`; `Part.count`, `Part.sure` and
 # `Part.counted`; the statics `MEMORY`, `MADE`, `COPIED`, `COUNTED` and `FROZEN` of

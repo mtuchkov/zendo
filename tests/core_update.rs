@@ -83,6 +83,16 @@ fn model_name(ty: &syn::Type) -> Option<String> {
     inner.map_or_else(|| type_name(ty), model_name)
 }
 
+/// True if a parameter of the function is a message: its type is `Msg` or ends with `Msg`, with
+/// or without a reference.
+fn takes_a_message(signature: &syn::Signature) -> bool {
+    let name = |ty: &syn::Type| match ty {
+        syn::Type::Reference(reference) => type_name(&reference.elem),
+        other => type_name(other),
+    };
+    signature.inputs.iter().any(|input| matches!(input, syn::FnArg::Typed(typed) if name(&typed.ty).is_some_and(|name| name.ends_with("Msg"))))
+}
+
 /// The models of the files: each type that has a method `update`.
 #[derive(Default)]
 struct Models {
@@ -184,8 +194,9 @@ impl Changers<'_> {
     fn check(&mut self, visibility: &syn::Visibility, signature: &syn::Signature) {
         let reachable = self.in_a_trait || self.outside(visibility);
         // The `update` of a model, as a method or as a free function of its component: the name
-        // is the convention, and a function with any other name counts, whatever it takes.
-        let is_the_update = signature.ident == "update" && (self.in_a_model || !self.in_an_impl);
+        // is the convention, and a function with any other name counts, whatever it takes. A
+        // free `update` takes the message of the model as well (S13C-6).
+        let is_the_update = signature.ident == "update" && (self.in_a_model || (!self.in_an_impl && takes_a_message(signature)));
         if reachable && !is_the_update && self.changes_a_model(signature) {
             self.found.push(format!("fn {}", signature.ident));
         }
@@ -273,11 +284,9 @@ fn the_parents_open_no_door_into_their_children() {
     // child. The fields of a parent that are not private, and its functions that are not private
     // and give a `&mut` or take `&mut self`, other than `update`, are the baseline `parent_doors`
     // of tests/core-baseline.toml; it only goes down.
-    let parents = [("src/core/app/mod.rs", "App"), ("src/core/agent.rs", "Agent"), ("src/core/docs.rs", "Docs"), ("src/core/jobs.rs", "Jobs"), ("src/core/app/chat_pane.rs", "ChatPane")];
-    let mut found: Vec<String> = Vec::new();
-    for (file, parent) in parents {
-        found.extend(doors::of(&parse(Path::new(file)), parent).into_iter().map(|what| format!("{file}: {what}")));
-    }
+    // Each file of the core is read for each parent: an `impl` of a parent can be in any file of
+    // its module tree (S13C-1).
+    let found: Vec<String> = ["App", "Agent", "Docs", "Jobs", "ChatPane"].into_iter().flat_map(|parent| doors::of_the_files(Path::new("src/core"), parent)).collect();
     let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table["parent_doors"].as_integer().unwrap()).unwrap();
@@ -293,6 +302,17 @@ fn a_function_of_a_model_with_another_name_than_update_is_a_changer() {
     let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn m8_sneak", "fn tree_update"]);
+}
+
+#[test]
+fn a_free_update_with_no_message_is_a_changer() {
+    // MODEL-3 (S13C-6): the mutation of the review, a second `update` beside `Pointer::update`
+    // that takes the model and no message.
+    let code = "pub struct Pointer; impl Pointer { pub fn update(&mut self, _m: Msg) {} } pub fn update(p: &mut Pointer) {} pub mod tree { pub fn update(p: &mut super::Pointer, m: &TreeMsg) {} }";
+    let models = vec!["Pointer".to_string()];
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    changers.visit_file(&syn::parse_file(code).unwrap());
+    assert_eq!(changers.found, ["fn update"]);
 }
 
 #[test]

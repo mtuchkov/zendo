@@ -821,10 +821,11 @@ async fn a_second_float_shows_its_own_text() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// VIEW-1, FLOAT-2, FLOAT-8 (S13B-6): a draw with a float open changes nothing in the model. The
-// view takes the model by a shared reference and reads the editor of each pass: the screen behind
-// the float draws the note pane with no selection of the mouse, the float draws its own text, and
-// the float, both editors and the selection are after the draw what they were before it.
+// VIEW-1, FLOAT-2, FLOAT-8 (S13B-6, S13C-2): a draw with a float open changes nothing in the
+// model. The view takes the model by a shared reference and reads the editor of each pass: the
+// screen behind the float draws the note pane with no selection of the mouse (each cell outside
+// the float is the one of the frame before the selection), the float draws its own text, and the
+// float, both editors and the selection are after the draw what they were before it.
 #[tokio::test]
 async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
@@ -839,6 +840,14 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     let row = screen.iter().position(|r| r.contains("a float note")).expect("the text of the float");
     let x = screen[row].find("a float").unwrap() as u16;
     let mouse = |kind, column| MouseEvent { kind, column, row: row as u16, modifiers: KeyModifiers::NONE };
+    // The frame before the selection, at the time of the frame after it.
+    let at = a.now;
+    let frame = |app: &zendo::core::app::App| {
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 40)).unwrap();
+        term.draw(|f| drop(zendo::core::app::fit::draw(app, f, at))).unwrap();
+        term.backend().buffer().clone()
+    };
+    let plain = frame(&a);
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), x));
     a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), x + 6));
     draw(&mut a, 160, 40);
@@ -859,6 +868,47 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     let rows: Vec<String> = (0..40).map(|y| (0..160).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
     assert!(rows.iter().any(|r| r.contains("a float note with text")), "the float draws its text: {rows:#?}");
     assert!(rows[0].contains(DESIGN), "the screen behind draws the note pane, which the float covers, and names its file: {rows:#?}");
+    // The selection of the mouse is in the float: it shows there, and no cell of the screen
+    // behind, the status row with its hints too, differs from the frame before the selection.
+    let (float, selected) = (model.docs.writer().float().unwrap().rect, frame(model));
+    let differs = |inside: bool| selected.area.positions().filter(|at| float.contains(*at) == inside).filter(|at| selected[*at] != plain[*at]).count();
+    assert!(differs(true) > 0, "the float shows its selection");
+    assert_eq!(differs(false), 0, "the screen behind the float shows no selection of the mouse");
     a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FLOAT-8, LAYOUT-3 (S13C-2): with a float open, the fit corrects the screen behind it with the
+// note pane as its editor. After a new size of the terminal, the note pane behind the float has
+// the scroll and the cursor that the same size gives it with no float.
+#[tokio::test]
+async fn the_fit_corrects_the_note_pane_behind_a_float() {
+    use zendo::core::editor::Pass;
+    let root = repo("float-fit-behind", &files());
+    let scrolled = || {
+        let mut a = app(&root);
+        a.open_file(root.join(DESIGN));
+        draw(&mut a, 160, 40);
+        (0..25).for_each(|_| key(&mut a, KeyCode::Down));
+        draw(&mut a, 160, 40);
+        a
+    };
+    let (mut plain, mut a) = (scrolled(), scrolled());
+    alt(&mut a, 'n');
+    typ(&mut a, "a float");
+    draw(&mut a, 160, 40);
+    let pane = |app: &App| {
+        let view = app.docs.writer().seen(Pass::Screen).view();
+        (view.scroll(), view.cursor())
+    };
+    assert_eq!(pane(&a), pane(&plain), "the float changes no place of the note pane");
+    let before = pane(&a);
+    draw(&mut plain, 100, 12);
+    draw(&mut a, 100, 12);
+    assert!(a.docs.writer().float().is_some() && a.docs.writer().view().scroll() != pane(&a).0, "the float has a scroll of its own");
+    assert_ne!(pane(&plain), before, "the new size moves the note pane");
+    assert_eq!(pane(&a), pane(&plain), "the note pane behind the float follows the new size");
+    a.stop_all();
+    plain.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

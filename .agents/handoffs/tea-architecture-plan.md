@@ -755,6 +755,39 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (W5.3) the counting in parts, the places, the freeze and the row limit of memory work on the
   model's rows; W45-6: a part per item is made within the budget.
   (W5.4) the measurements of W4 again (the probe), on a quiet machine: none slower.
+  Design note (W5.0, the survey of 2026-12-03; facts with their places are in the journal entry):
+  - The document does less than MODEL-7 asks: a `Block` of `Kept` keeps the wrapped text and the
+    row count, no styles; the view styles each block of the window again (`BlockStore`). So the
+    ranges with kinds are new for both; done well here, 6.4 takes them for the document.
+  - The layout never depends on colors, with one exception to remove: `chip_places` finds the
+    chips of a user message by their colors.
+  - A kind is not one enum: inline styles nest. The range carries an `Ink { fg: Hue, bg: Hue,
+    mods }`, with `Hue` a slot of the theme (Fg, Dim, Line, Acc, Acc2, Add, Del, Bg, Panel, Sel,
+    Stripe); a row also has a fill ink (the pad of a user block, a code line on the panel).
+  - Code: syntect already gives a theme-free `highlight::Kind` per piece, and the wrap of a code
+    line does not depend on the pieces, so the highlight stays a decoration of the view over
+    rows that the model wrapped. Exception: front matter wraps by its pieces.
+  - The clock: the time of a running run is in a summary row that never wraps, so the row
+    carries a place for the clock that the draw fills; the rows after the items (status,
+    spinner, the handoff key) become rows with places for the spinner, the time and a key name.
+  - Decision taken (default; the user may say otherwise): the renderers (`markdown::render`,
+    `steps`, `questions`, the chips) give `Ink` ranges themselves, and one function turns an ink
+    into a style of the theme at the draw. The survey's shortcut, to render with a theme of
+    marker colors and map the colors back, is not taken: it keeps the theme in the layout.
+  - Shape: `Thread` owns `laid` (items with `stamp`, `count`, `sure`, `size`, `rows:
+    Option<Rc<ItemRows>>`; the sums; the fronts; a row limit with no cells); `ItemRows` has the
+    text of each row, its fill, the ink ranges, the code ranges, the blocks, the steps, the
+    chips, the clock place. `update` builds the changed items after each message and settles
+    the window; the counting in parts runs on a timer message while guesses remain (C10). A
+    freeze is a copy on write of the laid rows.
+  - What goes: the shared `Rc<RefCell<Laid>>`, the quiet draw, `Release`/`release_rows`, the
+    thread-local store keyed by the app, the `make` closures, the theme reset, the pad or cut
+    of `window` (C13); `model_changers` 10 → 3, `model_cells` 16 → 5.
+  - Order: (W5.1) `Ink`, the renderers give inks, a property test that inks with the theme give
+    today's cells; (W5.2) `Laid`, the counting and the row limit move into the model, built
+    beside the old path; (W5.3, the riskiest) the view draws from the model and the old path
+    goes; (W5.4) the rows after the items and the clock places; (W5.5) the measurements. About
+    1,000 lines change; about 600 lines of tests touch what goes.
   Requirement: C14 asked for one in the style of DOC-25; with W5 it is needed. Proposed text,
   waiting for the user: "The model of a thread shall hold the wrapped rows of each item and the
   ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its
