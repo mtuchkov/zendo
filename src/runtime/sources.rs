@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::core::app::{BoardWatch, Msg, Sub};
+use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
 use crate::docs::disk::{self, Look, Seen};
 use crate::docs::tree::{Scan, Scanned};
 
@@ -74,7 +74,8 @@ impl Sources {
     /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     pub fn look_now(&self, look: Look) {
         let (told, sink) = (Arc::clone(&self.told), self.sink.clone());
-        std::thread::spawn(move || tell_disk(&told, &sink, &look, true));
+        // A panic of the look comes to the core as the failure of its command (FAIL-1).
+        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::LookAtDisk(look.clone()), || tell_disk(&told, &sink, &look, true)));
     }
 
     /// A scan of the tree that the core asked for: its fact is in the sequence of the source of
@@ -82,7 +83,7 @@ impl Sources {
     /// thread of its own.
     pub fn scan_now(&self, scan: Scan) {
         let (told, sink) = (Arc::clone(&self.told_tree), self.sink.clone());
-        std::thread::spawn(move || tell_tree(&told, &sink, scan, true));
+        std::thread::spawn(move || super::guard::caught(&sink, &Cmd::ScanTree(scan.clone()), || tell_tree(&told, &sink, scan.clone(), true)));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.

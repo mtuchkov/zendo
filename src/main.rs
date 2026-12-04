@@ -179,7 +179,6 @@ async fn main() -> Result<()> {
     // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
     let restore = zendo::tui::Restore::arm();
     zendo::tui::terminal_on();
-    zendo::tui::panic_seam();
     // The terminal told its keyboard protocol when its modes went on.
     app.keys.legacy = !zendo::tui::kitty();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();

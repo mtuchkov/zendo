@@ -175,7 +175,7 @@ fn fit_screen(app: &mut App, cmds: &mut Commands) {
     }
     // A note pane that does not show keeps the rows of its window: no reader renders them whole.
     if lay.note_area().is_none() && app.sized && app.docs.writer.mode() != Mode::Write {
-        model::fit_document(app, cmds, lay.main());
+        model::fit_hidden(app, cmds, lay.main());
     }
     // The cursor of the reader stays in the text, and the view follows it, with a margin.
     // The blocks of the window that the view follows to are current before the draw (DOC-25).

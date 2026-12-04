@@ -2213,3 +2213,12 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 2026-12-03 round of small fixes: W45-8 (the transcript keeps the places of its cursor while its
   rows are not frozen), tests for R2A-10 and R2A-11, R2B-5 (the burst after the keys), R2B-9 (the
   name of `yes` from the keymap), `many_open_lists...` counts steps in place of time. Concern C22.
+- 2026-12-03 fix review of 8c582e07: R2B-5, R2B-9, R2A-10, R2A-11 accepted; W45-8 rejected for its
+  test (a key path exists: the key of the tree, then the terminal key). The reports of the core
+  (R2B) and of the 39 commits (R2A) completed.
+- 2026-12-03 round of the runtime: R2C-18 (the hook sets a flag, `Restore::drop` gives the
+  terminal back once), R2C-19 (no seam in the product; `src/bin/zendo-mock-panic`), R2C-20 (the
+  looks and scans under the guard; own failure answers for eleven commands), a new width under a
+  full-screen terminal renders a window (`fit_hidden`; a real defect), the preview counts the
+  rows of its command, the three slow tests take 2.5 s, the wake of the worktree recap, the
+  key-path test of W45-8. Concern C23.

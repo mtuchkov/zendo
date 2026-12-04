@@ -186,3 +186,49 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
     let _ = std::fs::remove_dir_all(&root);
     assert!(wrong.is_empty(), "{} of 6 drags:\n{}", wrong.len(), wrong.join("\n"));
 }
+
+// PANES-51 (W45-8), by keys alone: `tab` gives the keys to the transcript, a selection starts,
+// and the key of the file tree takes the focus away and leaves the transcript on. While the
+// counts of the rows of the thread arrive, the cursor and the selection keep their text.
+fn act(a: &mut App, pane: Pane, name: &str) {
+    let k = *a.keys.keys_of(pane, name).first().unwrap();
+    a.on_key(KeyEvent::new(k.code, rekey::mods(k)));
+}
+
+#[tokio::test]
+async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
+    let root = repo("transcript-frames-tree-key", &[("docs/notes/2026-11-18-n.md", "# N\n\ntext\n")]);
+    let mut a = app(&root);
+    a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Show));
+    a.focus_on(zendo::core::app::Focus::Claude);
+    draw(&mut a, 160, 40);
+    let key = zendo::core::app::info::key(&a);
+    let at = zendo::runtime::clock::now();
+    let text = |i: usize| (0..3 + i % 7).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n");
+    (0..1200).for_each(|i| a.send_at(Msg::Agent(Event::Replay { key: key.clone(), user: i % 2 == 0, text: if i % 2 == 0 { format!("question {i}") } else { text(i) } }), at));
+    draw(&mut a, 160, 40);
+    a.on_key(KeyEvent::new(ratatui::crossterm::event::KeyCode::Tab, KeyModifiers::NONE));
+    (0..8).for_each(|_| act(&mut a, Pane::Transcript, "page_up"));
+    act(&mut a, Pane::Transcript, "select");
+    (0..3).for_each(|_| act(&mut a, Pane::Transcript, "up"));
+    let cursor = |a: &App| { let t = a.agent.view.transcript(); format!("{}|{}", t.row_text(t.cursor().0), t.row_text(t.cursor().0 + 1)) };
+    let before = cursor(&a);
+    let len = a.agent.view.transcript().rows().len();
+    act(&mut a, Pane::Global, "toggle_tree");
+    assert!(a.agent.view.transcript().on() && a.focus == zendo::core::app::Focus::Tree);
+    let mut moved = Vec::new();
+    for cycle in 0..60 {
+        a.send_at(Msg::Tick, at);
+        if cycle % 10 == 5 {
+            a.send_at(Msg::Agent(Event::Text { key: key.clone(), text: " more".into() }), at);
+        }
+        draw(&mut a, 160, 40);
+        if cursor(&a) != before {
+            moved.push(format!("cycle {cycle}: {:?}", cursor(&a)));
+        }
+    }
+    let now = a.agent.view.transcript().rows().len();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(len != now, "the counts arrived: {len} rows, then {now}");
+    assert!(moved.is_empty(), "the cursor was on {before:?}\n{}", moved.iter().take(3).cloned().collect::<Vec<_>>().join("\n"));
+}

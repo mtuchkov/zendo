@@ -607,6 +607,17 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     R2C-19 (a way without the seam `ZENDO_TEST_PANIC`: a test program in `src/bin`), R2C-20 (the
     threads of `look_now` and `scan_now` have no guard; `LoadState` after a panic leaves the
     core waiting), two tests of 41 and 45 s, new lines of `fit_screen` with no test.
+  - C23 (2026-12-03, R2) From the round of R2C-18..20: (1) the seam `ZENDO_TEST_PANIC` is gone
+    from the product; the tests of FAIL-8 run a new program `src/bin/zendo-mock-panic`, beside
+    the two mock programs that were there. Like them it is built with the crate, so an install
+    of the crate gets it too: whether mock programs may ship is a question older than this
+    work, for the user. (2) A failed look of the disk sends only `CommandFailed` (a default
+    answer would be a false fact); `WorktreeDiff`, `LoadTips`, `LookAtFonts`, `Board` too.
+    (3) The test of a new width under a full-screen terminal found a real defect (the model
+    kept the rows of the old width), fixed with `fit_model::fit_hidden`. (4) Not done: the wakes
+    of hold, recap and name (they need a running turn of the agent), "enter sends" of the
+    question rows. (5) The disk fell to 107 GB free (89%) during this round; the critic clones
+    hold most of it and only the user can delete them.
 
 - [ ] R2 Review of the whole branch (the user, 2026-12-03: "yes" to "wait for the implementer of
   W4.5, then review the whole branch, not at stage 8"). Starts when W4.5 is committed; it takes

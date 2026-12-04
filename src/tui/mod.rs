@@ -9,7 +9,7 @@ mod panic;
 mod sound;
 
 pub use modes::{kitty, terminal_off, terminal_on};
-pub use panic::{Restore, seam as panic_seam};
+pub use panic::Restore;
 use effects::run as executor_run;
 use frame::{Redraw, draw, shown};
 

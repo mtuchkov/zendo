@@ -54,13 +54,13 @@ fn each_timer_has_a_test_of_its_wake() {
         ("drafts", "a_draft_of_the_chat_is_saved_at_a_wake"),
         ("peek", "holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up (tests/worktree.rs)"),
         ("tree", "a_tree_that_was_never_filled_is_scanned_at_a_wake"),
+        ("worktree recap", "the_worktree_recap_refreshes_every_10_minutes_when_it_changed (tests/worktree.rs)"),
         ("agent late", "an_agent_that_does_not_answer_is_late_at_a_wake"),
         ("held input", "the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer (tests/core_messages.rs)"),
         ("tree hint", "the_end_of_the_view_hint_is_a_wake (tests/tree_views.rs)"),
     ];
-    // These need a turn of the agent that runs, or a worktree with a recap: no test waits for
-    // their wake yet.
-    let open = ["hold", "worktree recap", "recap", "name"];
+    // These need a turn of the agent that runs: no test waits for their wake yet.
+    let open = ["hold", "recap", "name"];
     let root = repo("wakes-list", &[]);
     let a = app(&root);
     let mut names: Vec<&str> = timers(&a).iter().map(|(name, _)| *name).collect();

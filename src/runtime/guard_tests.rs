@@ -42,3 +42,44 @@ fn a_command_that_ends_gives_its_messages() {
     }
     assert!(matches!(&guarded(tells, Cmd::Ring, &Context::default())[..], [Msg::Tick]));
 }
+
+// COMMAND-2, FAIL-1 (R2C-20): each command whose answer the core waits for gives that answer
+// when it panics, so the wait of the core ends: the answer of "nothing found" with the failure
+// beside it, or the answer that holds the failure.
+#[test]
+fn each_command_with_an_answer_gives_it_when_it_panics() {
+    let told = |messages: &[Msg]| matches!(messages.last(), Some(Msg::CommandFailed { error, .. }) if error.contains("a defect in a command"));
+    let state = failed(Cmd::LoadState { root: "/r".into() });
+    assert!(matches!(&state[..], [Msg::StateLoaded(saved), _] if saved.state.show_recap) && told(&state), "the state of a first start: {state:?}");
+    let files = failed(Cmd::ListFiles { root: "/r".into(), session: 2 });
+    assert!(matches!(&files[..], [Msg::FilesListed { session: 2, files }, _] if files.is_empty()) && told(&files), "{files:?}");
+    let folders = failed(Cmd::ListFolders { root: "/r".into(), parent: "docs".into() });
+    assert!(matches!(&folders[..], [Msg::FoldersListed { parent, .. }, _] if parent == "docs") && told(&folders), "{folders:?}");
+    let recap = failed(Cmd::RecapInput { root: "/r".into(), candidates: Vec::new(), auto: true });
+    assert!(matches!(&recap[..], [Msg::RecapInput { auto: true, input: None }, _]) && told(&recap), "{recap:?}");
+    let dropped = failed(Cmd::DroppedFiles { text: "a.md".into() });
+    assert!(matches!(&dropped[..], [Msg::Dropped { text, files: None }, _] if text == "a.md") && told(&dropped), "{dropped:?}");
+    let more = [failed(Cmd::HashFiles { root: "/r".into(), known: Vec::new() }), failed(Cmd::FindMeta { paths: Vec::new() })];
+    assert!(matches!(&more[0][..], [Msg::FilesMarked(_), _]) && matches!(&more[1][..], [Msg::FindMeta(_), _]), "{more:?}");
+    let structure = failed(Cmd::LoadStructure { root: "/r".into() });
+    assert!(matches!(&structure[..], [Msg::StructureLoaded(now)] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))), "{structure:?}");
+}
+
+// COMMAND-2, FAIL-1, SUB-3 (R2C-20): a look and a scan that the core asked for run on threads of
+// the sources: a panic there sends the failure too, and the scan its answer, which the tree
+// waits for.
+#[test]
+fn a_look_and_a_scan_that_panic_send_their_failure() {
+    use crate::docs::tree::{Scan, Want};
+    let (sink, mut answers) = tokio::sync::mpsc::unbounded_channel();
+    caught(&sink, &Cmd::LookAtDisk(Default::default()), || panic!("a defect in a look"));
+    let look = answers.try_recv();
+    assert!(matches!(&look, Ok(Msg::CommandFailed { command, error }) if command == "LookAtDisk" && error.contains("a defect in a look")), "{look:?}");
+    let scan = Scan { root: "/r".into(), want: Want::Under { under: "docs".into(), text: false }, notes: None, named: Vec::new() };
+    caught(&sink, &Cmd::ScanTree(scan.clone()), || panic!("a defect in a scan"));
+    let (answer, failure) = (answers.try_recv(), answers.try_recv());
+    assert!(matches!(&answer, Ok(Msg::TreeScanned(found)) if found.scan == scan && matches!(&found.changes, Some(Err(error)) if error.contains("a defect in a scan"))), "{answer:?}");
+    assert!(matches!(failure, Ok(Msg::CommandFailed { .. })));
+    caught(&sink, &Cmd::Ring, || {});
+    assert!(answers.try_recv().is_err(), "a work that ends sends nothing");
+}

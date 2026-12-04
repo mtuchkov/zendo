@@ -220,7 +220,12 @@ impl State {
             .or_else(|_| fs::read_to_string(d.join("state.json")))
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or(State { focus_dim: true, show_recap: true, ..Default::default() })
+            .unwrap_or_else(State::unread)
+    }
+
+    /// The state when no file of it reads: the one of a first start.
+    pub fn unread() -> Self {
+        State { focus_dim: true, show_recap: true, ..Default::default() }
     }
 
     /// The state as the text of its file.

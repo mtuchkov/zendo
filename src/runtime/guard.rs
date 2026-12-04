@@ -19,6 +19,15 @@ pub(super) fn guarded(perform: Perform, command: Cmd, context: &Context) -> Vec<
     }
 }
 
+/// `work` of the command `command` on a thread of its own, such as a look or a scan of a
+/// source: a panic in it sends the failure of the command to `sink`.
+pub(super) fn caught(sink: &tokio::sync::mpsc::UnboundedSender<Msg>, command: &Cmd, work: impl FnOnce()) {
+    let (name, asked) = (name_of(command), Asked::of(command));
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
+        asked.failed(name, reason(panic.as_ref())).into_iter().for_each(|msg| drop(sink.send(msg)));
+    }
+}
+
 /// What the core waits for after a command, with the part of the command that its answer names.
 enum Asked {
     Write(Own),
@@ -33,7 +42,20 @@ enum Asked {
     Keys(String),
     Api(crate::agent::api::Question),
     Clipboard(PasteInto),
-    /// No answer, or an answer that the core does not wait for.
+    Chip(usize, Ticket, String),
+    State,
+    Structure,
+    Hashes,
+    Files(usize),
+    Folders(String),
+    Recap(bool),
+    Apis,
+    ApiCheck,
+    Dropped(String),
+    Titles,
+    Scan(crate::docs::tree::Scan),
+    /// No answer, an answer that the core does not wait for, or an answer that has no value
+    /// for "it failed": a look at the disk, whose next look comes in a second.
     Nothing,
 }
 
@@ -52,6 +74,18 @@ impl Asked {
             Cmd::WriteKeys { word, .. } => Asked::Keys(word.clone()),
             Cmd::AskApi { question, .. } => Asked::Api(question.clone()),
             Cmd::ReadClipboard { into } => Asked::Clipboard(*into),
+            Cmd::OpenChip { session, ticket, label, .. } => Asked::Chip(*session, *ticket, label.clone()),
+            Cmd::LoadState { .. } => Asked::State,
+            Cmd::LoadStructure { .. } => Asked::Structure,
+            Cmd::HashFiles { .. } => Asked::Hashes,
+            Cmd::ListFiles { session, .. } => Asked::Files(*session),
+            Cmd::ListFolders { parent, .. } => Asked::Folders(parent.clone()),
+            Cmd::RecapInput { auto, .. } => Asked::Recap(*auto),
+            Cmd::FindApi { .. } => Asked::Apis,
+            Cmd::CheckApi(_) => Asked::ApiCheck,
+            Cmd::DroppedFiles { text } => Asked::Dropped(text.clone()),
+            Cmd::FindMeta { .. } => Asked::Titles,
+            Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
             _ => Asked::Nothing,
         }
     }
@@ -60,22 +94,55 @@ impl Asked {
     /// the wait of the core, and for an answer that holds no failure, the failure beside it.
     fn failed(self, name: String, error: String) -> Vec<Msg> {
         let told = Msg::CommandFailed { command: name, error: error.clone() };
-        let (answer, tells) = match self {
-            Asked::Write(file) => (Msg::Wrote { file, failure: Some(error) }, true),
-            Asked::Note(path) => (Msg::NoteWritten { path, result: Err(error) }, true),
-            Asked::Notes(ticket) => (Msg::NotesFailed { ticket, error }, true),
-            Asked::Font(family, name) => (Msg::FontSet { family, name, result: Err(error) }, true),
-            Asked::File(op) => (Msg::FileDone { op, result: Err(Refusal::Failed(error)) }, true),
-            Asked::Config(setting) => (Msg::ConfigSet { setting, failure: Some(error) }, true),
-            Asked::Keys(word) => (Msg::KeysWritten { word, result: Err(error) }, true),
-            Asked::Api(question) => (Msg::ApiAnswer { question, result: Err(error) }, true),
-            Asked::Read(why) => (Msg::WasRead { why, text: None }, false),
-            Asked::Open(ticket, path) => (Msg::DocumentOpened { ticket, path, read: None, kept: None }, false),
-            Asked::Preview(ticket) => (Msg::FindPreview { ticket, note: None, kept: None }, false),
-            Asked::Clipboard(into) => (Msg::Clipboard { into, image: None, text: None, files: None }, false),
-            Asked::Nothing => return vec![told],
+        match self.told(error) {
+            (Some(answer), true) => vec![answer],
+            (answer, _) => answer.into_iter().chain([told]).collect(),
+        }
+    }
+
+    /// The answer of the command, and whether it holds the failure `error`: else it is the
+    /// answer of "nothing found", or none.
+    fn told(self, error: String) -> (Option<Msg>, bool) {
+        let answer = match self {
+            Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
+            Asked::Note(path) => Msg::NoteWritten { path, result: Err(error) },
+            Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
+            Asked::Font(family, name) => Msg::FontSet { family, name, result: Err(error) },
+            Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
+            Asked::Config(setting) => Msg::ConfigSet { setting, failure: Some(error) },
+            Asked::Keys(word) => Msg::KeysWritten { word, result: Err(error) },
+            Asked::Api(question) => Msg::ApiAnswer { question, result: Err(error) },
+            Asked::Chip(session, ticket, label) => Msg::ChipOpened { session, ticket, label, opened: crate::docs::disk::Opened::Failed(error) },
+            // The structure file with a reason why it does not read (FAIL-1).
+            Asked::Structure => Msg::StructureLoaded(Box::new(crate::docs::disk::StructureNow { structure: Some(Err(error)), ..Default::default() })),
+            other => return (other.empty(error), false),
         };
-        if tells { vec![answer] } else { vec![answer, told] }
+        (Some(answer), true)
+    }
+
+    /// The answer of a command that found nothing, which is what a failed read gives too.
+    fn empty(self, error: String) -> Option<Msg> {
+        use crate::docs::tree::Scanned;
+        Some(match self {
+            Asked::Read(why) => Msg::WasRead { why, text: None },
+            Asked::Open(ticket, path) => Msg::DocumentOpened { ticket, path, read: None, kept: None },
+            Asked::Preview(ticket) => Msg::FindPreview { ticket, note: None, kept: None },
+            Asked::Clipboard(into) => Msg::Clipboard { into, image: None, text: None, files: None },
+            // A state that does not read is the state of a first start, as `State::load` gives it.
+            Asked::State => Msg::StateLoaded(crate::core::app::Saved { state: Box::new(crate::setup::state::State::unread()), logs: Box::default() }),
+            Asked::Hashes => Msg::FilesMarked(Default::default()),
+            Asked::Files(session) => Msg::FilesListed { session, files: Vec::new() },
+            Asked::Folders(parent) => Msg::FoldersListed { parent, names: Vec::new() },
+            Asked::Recap(auto) => Msg::RecapInput { auto, input: None },
+            Asked::Apis => Msg::ApiFound { names: None, hints: None },
+            Asked::ApiCheck => Msg::ApiChecked(None),
+            Asked::Dropped(text) => Msg::Dropped { text, files: None },
+            Asked::Titles => Msg::FindMeta(Vec::new()),
+            // The tree waits for the answer of its scan: no rows, and the failure where the
+            // changes of a worktree show theirs.
+            Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)) })),
+            _ => return None,
+        })
     }
 }
 

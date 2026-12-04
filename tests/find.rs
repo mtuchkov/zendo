@@ -403,9 +403,12 @@ async fn esc_gives_the_focus_back() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A code file of 5,000 lines, which a whole render highlights in more than a second.
+/// The lines of the long files of these tests: some screens, so that a window is not the file.
+const LINES: usize = 240;
+
+/// A code file of `LINES` lines.
 fn large_code(root: &Path, rel: &str) {
-    let code: String = (0..5_000).map(|i| format!("    let value_{i} = compute(\"text {i}\", {i} + 1); // note {i}\n")).collect();
+    let code: String = (0..LINES).map(|i| format!("    let value_{i} = compute(\"text {i}\", {i} + 1); // note {i}\n")).collect();
     std::fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
     std::fs::write(root.join(rel), code).unwrap();
 }
@@ -413,6 +416,21 @@ fn large_code(root: &Path, rel: &str) {
 /// The whole renders of a document that the cache of the view made so far.
 fn whole_renders() -> [usize; 2] {
     ["read-rows", "read-geometry"].map(zendo::core::ui::made)
+}
+
+/// An app of `root` with the note `A` open, and a terminal on the full screen: the note pane
+/// does not show.
+fn under_a_terminal(root: &Path) -> App {
+    let mut a = App::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(root) }).unwrap();
+    open(&mut a, root, A);
+    draw(&mut a, 160, 40);
+    a.open_panel();
+    a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
+    draw(&mut a, 160, 40);
+    a.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
+    draw(&mut a, 160, 40);
+    assert!(zendo::core::ui::layout(&a).note_area().is_none(), "the note pane does not show");
+    a
 }
 
 // DOC-9, DOC-25, BUDGET-1: a document that opens while the note pane does not show (a terminal on
@@ -423,15 +441,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     use zendo::core::app::{Cmd, Msg};
     let root = repo("find-open-hidden", &files());
     large_code(&root, "src/large.rs");
-    let mut a = App::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
-    open(&mut a, &root, A);
-    draw(&mut a, 160, 40);
-    a.open_panel();
-    a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
-    draw(&mut a, 160, 40);
-    a.on_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
-    draw(&mut a, 160, 40);
-    let hidden = zendo::core::ui::layout(&a).note_area().is_none();
+    let mut a = under_a_terminal(&root);
     a.alone(|app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("src/large.rs")));
     let asked = a.waiting().iter().find_map(|c| match c {
         Cmd::OpenDocument { ticket, path, text, wrap, visible } => Some(Cmd::OpenDocument { ticket: *ticket, path: path.clone(), text: text.clone(), wrap: *wrap, visible: *visible }),
@@ -439,9 +449,8 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     });
     let answers = zendo::runtime::perform::perform(asked.expect("the open is a command"), &zendo::runtime::perform::Context::new(root.clone()));
     let answer = answers.into_iter().find(|m| matches!(m, Msg::DocumentOpened { .. })).expect("the answer of the open");
-    let (whole, at) = (whole_renders(), std::time::Instant::now());
+    let whole = whole_renders();
     a.commands_of(answer, zendo::runtime::clock::now());
-    let update = at.elapsed();
     let in_update = whole_renders();
     draw(&mut a, 160, 40);
     // The find panel takes the terminal from the full screen: the note pane shows under it.
@@ -451,15 +460,38 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let rendered = a.docs.writer.renders();
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
-    eprintln!("R2C-1: the `update` of the answer of an open under a hidden note pane took {update:?}");
-    assert!(hidden && shows, "the note pane does not show at the open ({hidden}) and shows after it ({shows})");
+    assert!(shows, "the note pane shows after the open");
     assert_eq!(in_update, whole, "the `update` of the answer renders no whole document");
     assert_eq!(after, whole, "no draw and no key after it renders the whole document");
-    assert!(rendered < 1_000, "the model rendered {rendered} of 5,000 lines");
+    assert!(rendered < LINES / 2, "the model rendered {rendered} of {LINES} lines");
 }
 
-// FIND-3, BUDGET-1: the preview of a large file renders the rows of its window only, and the
-// view renders no whole file; the preview shows the file as read mode shows it.
+// DOC-25, BUDGET-1: while the note pane does not show, the model keeps the rows of the open
+// document for the main area, up to a window: after a new width of the screen, a reader of the
+// rows, as the status bar with its words, finds them in the model and renders no whole document.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
+    use zendo::core::app::Msg;
+    let note: String = (0..LINES).map(|i| format!("Line {i} with **bold** text and words that wrap over the rows of a narrow pane.\n\n")).collect();
+    let mut all = files();
+    all[0] = (A, Box::leak(format!("# Alpha\n\n{note}").into_boxed_str()));
+    let root = repo("find-resize-hidden", &all);
+    let mut a = under_a_terminal(&root);
+    let (whole, wide) = (whole_renders(), zendo::core::app::fit::shown(&a).text.clone());
+    a.send(Msg::Resize { width: 44, height: 30 });
+    let narrow = zendo::core::app::fit::shown(&a).text.clone();
+    let (after, rendered) = (whole_renders(), a.docs.writer.renders());
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(wide.iter().take(30).any(|row| row.chars().count() > 44), "the rows of the wide screen: {:?}", &wide[..8]);
+    assert!(narrow.iter().take(30).all(|row| row.chars().count() <= 44), "the rows of the model have the new width: {:?}", &narrow[..8]);
+    assert_eq!(after, whole, "the rows of the new width come from the model, with no whole render");
+    assert!(rendered < LINES / 2, "the model rendered a window at the new width: {rendered} of {LINES} blocks");
+}
+
+// FIND-3, BUDGET-1: the preview of a large file renders the rows of its window only: the command
+// of the preview renders a window of the file, away from the loop, and the view renders no whole
+// file; the preview shows the file as read mode shows it.
 #[tokio::test]
 async fn the_preview_of_a_large_file_renders_its_window() {
     let (root, mut a) = find_app("find-preview-large");
@@ -468,14 +500,14 @@ async fn the_preview_of_a_large_file_renders_its_window() {
     draw(&mut a, 160, 40);
     alt(&mut a, '/');
     key(&mut a, KeyCode::Tab);
-    typ(&mut a, "large");
+    a.send(zendo::core::app::Msg::Paste("large".into()));
     a.settle_find();
     assert_eq!(a.docs.files.find().preview().map(|n| n.path.clone()), Some(root.join("src/large.py")), "the preview is the large file: {:?}", listed(&a, &root));
-    let (whole, at) = (whole_renders(), std::time::Instant::now());
+    let in_command = a.docs.files.find().preview_rows().map(|(kept, _)| (kept.renders(), kept.line_count()));
+    let whole = whole_renders();
     let screen = draw(&mut a, 160, 40);
-    let took = at.elapsed();
     let _ = std::fs::remove_dir_all(&root);
-    eprintln!("R2C-2: the first draw of the preview of a code file of 5,000 lines took {took:?}");
     assert_eq!(whole_renders(), whole, "the draw renders no whole file");
+    assert!(in_command.is_some_and(|(rendered, lines)| lines == LINES && rendered > 0 && rendered < LINES / 2), "the command renders a window of the file (rendered, lines): {in_command:?}");
     assert!(screen.iter().any(|l| l.contains("let value_0 = compute")), "the preview shows the top of the file:\n{}", screen.join("\n"));
 }

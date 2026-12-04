@@ -272,18 +272,23 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("RECAP ·") && screen.contains("The worktree changes"), "the recap is at the bottom of the tree: {screen}");
 
-    // A new change: no recap before 10 minutes, a new one after.
+    // A new change: no recap before 10 minutes, a new one after. VIEW-11: the model asks for a
+    // wake at the time of the next check, and the timer message of that wake starts the recap.
+    let due = |a: &App| zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "worktree recap").and_then(|(_, at)| at);
+    let tick = |a: &mut App, at: Instant| a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at));
     write(wt.join("n.txt"), "new\n");
-    a.arrange(|app| app.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(5 * 60)));
-    a.tick();
+    let next = due(&a).expect("the worktree view waits for its next check");
+    assert!(zendo::core::app::wake::next_wake(&a).is_some_and(|wake| wake <= next), "a wake at the check at the latest");
+    assert!(next > a.now.instant + Duration::from_secs(9 * 60), "ten minutes after the last check: {:?}", next.saturating_duration_since(a.now.instant));
+    tick(&mut a, next - Duration::from_secs(5 * 60));
     assert!(a.agent.jobs.free(), "no recap at 5 minutes");
-    a.arrange(|app| app.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(10 * 60)));
+    tick(&mut a, next);
     until(&mut a, |a| recap(a).is_some_and(|(_, h)| h != first)).await;
     assert!(recap(&a).unwrap().0.contains("2 files"), "{:?}", recap(&a));
 
     // No change: no recap.
-    a.arrange(|app| app.docs.files.worktree_mut().recap_check = Some(Instant::now() - Duration::from_secs(10 * 60)));
-    a.tick();
+    let next = due(&a).expect("the next check");
+    tick(&mut a, next);
     assert!(a.agent.jobs.free(), "no recap without a change");
     assert!(a.agent.threads.values().all(|t| t.items.is_empty()), "the chat has no recap");
 }

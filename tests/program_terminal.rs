@@ -54,7 +54,6 @@ fn start_with(dir: &Path, root: &Path, path: Option<String>) -> Program {
 
 /// As `start`, with one more variable of the environment.
 fn start_env(dir: &Path, root: &Path, variable: Option<(&str, String)>) -> Program {
-    let pair = native_pty_system().openpty(PtySize { rows: 40, cols: 120, pixel_width: 0, pixel_height: 0 }).unwrap();
     let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_zendo"));
     command.arg("--offline");
     command.cwd(root);
@@ -70,6 +69,12 @@ fn start_env(dir: &Path, root: &Path, variable: Option<(&str, String)>) -> Progr
     if let Some((name, value)) = variable {
         command.env(name, value);
     }
+    in_terminal(command)
+}
+
+/// `command` in a terminal of 120 by 40.
+fn in_terminal(command: CommandBuilder) -> Program {
+    let pair = native_pty_system().openpty(PtySize { rows: 40, cols: 120, pixel_width: 0, pixel_height: 0 }).unwrap();
     let child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
     let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
@@ -223,17 +228,29 @@ fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
 const LEAVE_SCREEN: &str = "\x1b[?1049l";
 const MODES_OFF: [&str; 3] = ["\x1b[?1000l", "\x1b[?2004l", "\x1b[?1004l"];
 
+/// The test program that holds the terminal as zendo does and panics: on the thread of the
+/// loop, or with `thread` on another thread.
+fn panics(mode: &str) -> Program {
+    let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_zendo-mock-panic"));
+    command.arg(mode);
+    command.env("TERM", "xterm-256color");
+    in_terminal(command)
+}
+
 // FAIL-8: a panic of the loop gives the terminal back as zendo got it, the modes of the mouse,
-// the paste and the focus too, before the failure is printed.
+// the paste and the focus too, before the failure is printed; and one time only: a second leave
+// of the alternate screen after the failure puts the cursor back above it, and the shell writes
+// over the failure.
 #[test]
 fn the_terminal_goes_back_after_a_panic_of_the_loop() {
-    let (dir, root) = place("panic-loop");
-    let Program { mut child, screen, wrote, .. } = start_env(&dir, &root, Some(("ZENDO_TEST_PANIC", "loop".into())));
+    let Program { mut child, screen, wrote, .. } = panics("loop");
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let said = "a panic of the loop for the test of the terminal";
     until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
-    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     assert!(!child.wait().unwrap().success(), "the panic did not end the program with a failure");
+    // The end of the program wrote what it writes after the failure.
+    std::thread::sleep(Duration::from_millis(300));
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     let entered = output.find("\x1b[?1049h").expect("the program took the alternate screen");
     let left = entered + output[entered..].find(LEAVE_SCREEN).expect("the program did not leave the alternate screen");
     let message = output.rfind(said).expect("the panic was not printed");
@@ -241,28 +258,40 @@ fn the_terminal_goes_back_after_a_panic_of_the_loop() {
     for off in MODES_OFF {
         assert!(output[entered..message].contains(off), "the mode {off:?} stayed on before the failure: {output:?}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!output[message..].contains(LEAVE_SCREEN), "the program left the alternate screen again after the failure: {output:?}");
+    let parser = screen.lock().unwrap();
+    let row = parser.screen().rows(0, 120).position(|row| row.contains(said));
+    let cursor = usize::from(parser.screen().cursor_position().0);
+    assert!(row.is_some_and(|row| cursor > row), "the cursor, where the shell prints next, is on the row {cursor}; the failure is on the row {row:?}");
 }
 
 // FAIL-8: a panic of another thread does not end the loop, so it leaves the screen to it: the
-// program stays on the alternate screen and draws, and the failure is printed after the quit,
+// program stays on the alternate screen and draws, and the failure is printed after its end,
 // on the screen of the shell.
 #[test]
 fn a_panic_of_another_thread_leaves_the_screen_to_the_loop() {
-    let (dir, root) = place("panic-thread");
-    let Program { mut child, mut keys, screen, wrote } = start_env(&dir, &root, Some(("ZENDO_TEST_PANIC", "thread".into())));
-    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
-    until("the note of the start shows", &screen, || shows("first line"));
-    let said = "a panic of a thread for the test of the terminal";
-    let drawn = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
-    assert!(!drawn.contains(LEAVE_SCREEN) && !drawn.contains(said), "the panic of the thread took the screen from the loop: {drawn:?}");
-    keys.write_all(b"\x11").unwrap();
-    keys.flush().unwrap();
+    let Program { mut child, screen, wrote, .. } = panics("thread");
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let said = "a panic of a thread for the test of the terminal";
     until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     assert!(child.wait().unwrap().success(), "the program ended with a failure: {output:?}");
+    let drawn = output.find("the loop draws on").expect("the loop drew after the panic of the thread");
+    assert!(!output[..drawn].contains(LEAVE_SCREEN) && !output[..drawn].contains(said), "the panic of the thread took the screen from the loop: {output:?}");
     let left = output.rfind(LEAVE_SCREEN).expect("the program left the alternate screen at its end");
     assert!(output.rfind(said).is_some_and(|message| message > left), "the failure of the thread is printed after the screen went back: {output:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// FAIL-8: zendo arms the guard of the terminal directly after it takes the terminal, before
+// the modes go on; the test program above holds the terminal in the same order.
+#[test]
+fn zendo_arms_the_guard_of_the_terminal() {
+    let order = ["ratatui::init();", "zendo::tui::Restore::arm();", "zendo::tui::terminal_on();"];
+    for (name, text) in [("src/main.rs", include_str!("../src/main.rs")), ("src/bin/zendo-mock-panic/main.rs", include_str!("../src/bin/zendo-mock-panic/main.rs"))] {
+        let code: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.starts_with("//") && !line.is_empty()).collect();
+        let at = code.iter().position(|line| line.ends_with(order[0])).unwrap_or_else(|| panic!("{name} takes the terminal"));
+        assert!(code[at + 1].ends_with(order[1]) && code[at + 2].ends_with(order[2]), "{name}: {:?}", &code[at..at + 3]);
+        assert!(!text.contains(concat!("ZENDO_TEST", "_PANIC")), "{name} reads a variable that makes it panic");
+    }
+    assert!(!include_str!("../src/tui/panic.rs").contains("env::var"), "the guard reads no variable of the environment");
 }

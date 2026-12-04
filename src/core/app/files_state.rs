@@ -151,10 +151,6 @@ impl Files {
         &self.worktree
     }
 
-    pub fn worktree_mut(&mut self) -> &mut WorktreeUi {
-        &mut self.worktree
-    }
-
     pub fn peek(&self) -> &Peek {
         &self.peek
     }

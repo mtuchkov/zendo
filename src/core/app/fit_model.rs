@@ -23,6 +23,14 @@ pub(super) fn fit_document(app: &mut App, cmds: &mut Commands, area: Rect) -> Op
     app.docs.writer.document().map(|d| std::rc::Rc::clone(d.geometry()))
 }
 
+/// A note pane that does not show: the model keeps the rows of the read view for `area`, the main
+/// area, with the blocks of its window current, as for a pane that shows (DOC-25, BUDGET-1).
+pub(super) fn fit_hidden(app: &mut App, cmds: &mut Commands, area: Rect) {
+    if fit_document(app, cmds, area).is_some() {
+        (0..FITS).any(|_| fit_read_window(app, cmds, area).is_none());
+    }
+}
+
 /// Read mode: when the rows of the screen and half of the margin, or of the screen above it, meet
 /// a block that is not current, the model makes the blocks of the screen and the margin current
 /// (DOC-25); its new rows, none when it did not.

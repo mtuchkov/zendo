@@ -9,6 +9,11 @@ use super::modes::terminal_off;
 /// What the threads beside the loop said when they panicked.
 static OTHERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// The hook of a panic of the loop gave the terminal back and printed the failure: a second
+/// leave of the alternate screen would put the cursor back above the failure, and the shell
+/// would write over it.
+static GAVE_BACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Gives the terminal back on each way out of the loop: its end, an error, and a panic.
 pub struct Restore;
 
@@ -20,6 +25,7 @@ impl Restore {
         let (of_loop, leave) = (std::thread::current().id(), std::panic::take_hook());
         std::panic::set_hook(Box::new(move |panic| {
             if std::thread::current().id() == of_loop {
+                GAVE_BACK.store(true, std::sync::atomic::Ordering::SeqCst);
                 terminal_off();
                 leave(panic);
             } else {
@@ -34,21 +40,13 @@ impl Restore {
 
 impl Drop for Restore {
     fn drop(&mut self) {
-        terminal_off();
-        ratatui::restore();
+        if !GAVE_BACK.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            terminal_off();
+            ratatui::restore();
+        }
         // The screen of the shell is back: the failures of the other threads show on it.
         for said in std::mem::take(&mut *OTHERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)) {
             eprintln!("zendo: {said}");
         }
-    }
-}
-
-/// A seam for the tests of FAIL-8: a panic of the loop, or of another thread, while zendo holds
-/// the terminal.
-pub fn seam() {
-    match std::env::var("ZENDO_TEST_PANIC").as_deref() {
-        Ok("loop") => panic!("a panic of the loop for the test of the terminal"),
-        Ok("thread") => drop(std::thread::spawn(|| panic!("a panic of a thread for the test of the terminal")).join()),
-        _ => {}
     }
 }
