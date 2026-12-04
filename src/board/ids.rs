@@ -4,7 +4,7 @@
 use crate::app::SESSIONS;
 
 /// The room for the numbers of the forks of one parent.
-const FORKS: usize = 100;
+pub const FORKS: usize = 100;
 
 /// The id of fork `n` of agent session `parent`.
 pub fn fork(parent: usize, n: usize) -> usize {

@@ -9,7 +9,8 @@ const CONFIRM: Duration = Duration::from_secs(5);
 /// checkout or git cannot say. A new file that git does not track does not count: a new thread or
 /// the close of a fork leaves it where it is.
 pub fn uncommitted(dir: &Path) -> bool {
-    if !dir.exists() {
+    // A folder that is not a checkout of its own would show the changes of the checkout above it.
+    if !dir.join(".git").exists() {
         return false;
     }
     std::process::Command::new("git")

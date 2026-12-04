@@ -186,10 +186,15 @@ impl App {
     /// goes to a new read-only fork of its own session, so that it keeps its history and can never
     /// edit (ASIDE-2). A first question that waited for its fork goes back into its input.
     pub(crate) fn reopen_sides(&mut self) {
-        let keys: Vec<String> = (0..SESSIONS).flat_map(|s| self.sides.of(s).iter().filter(|x| x.fork.is_none()).map(|x| x.key.clone()).collect::<Vec<_>>()).collect();
+        let keys: Vec<String> = (0..SESSIONS).flat_map(|s| self.sides.of(s).iter().map(|x| x.key.clone()).collect::<Vec<_>>()).collect();
         for key in keys {
+            // A first question that waited for its fork, of a side chat or a fork, goes back.
             if let Some(text) = self.unsend_side(&key) {
                 self.composer_of(&key).put_back(&text);
+            }
+            if let Some(side) = self.sides.get_mut(&key).filter(|s| s.fork.is_some()) {
+                side.waits = false;
+                continue;
             }
             let old = self.threads.get_mut(&key).and_then(|t| t.session.take());
             if let (Some(side), Some(old)) = (self.sides.get_mut(&key), old) {

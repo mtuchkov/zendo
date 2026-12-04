@@ -85,6 +85,10 @@ pub(crate) fn draw_pane_terminal(f: &mut Frame, app: &mut App, fr: &mut Cache, t
 pub(crate) fn name(app: &App, n: usize) -> String {
     use crate::keys::Pane;
     let f_keys = (0..crate::app::SESSIONS).all(|k| app.keys.has_default_key(Pane::Global, &format!("session_{k}")));
+    // The terminal of a fork is named by the id of the fork (FORK-20).
+    if n >= crate::app::SESSIONS + crate::session::TERMINALS {
+        return format!("fork {}", crate::board::ids::show(app.cli.zendo_id(n)));
+    }
     match n.checked_sub(crate::app::SESSIONS) {
         None if f_keys => app.keys.first(Pane::Global, &format!("session_{n}")).to_uppercase(),
         None => n.to_string(),
@@ -128,7 +132,7 @@ fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
 fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, n: usize, area: Rect) {
-    let badge = if n < crate::app::SESSIONS { " CLAUDE CODE " } else { " TERMINAL " };
+    let badge = if crate::session::agent(n) { " CLAUDE CODE " } else { " TERMINAL " };
     let mut spans = vec![Span::raw(" "), Span::styled(badge, Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
     for m in shown(app) {
         let key = titled(app, m);

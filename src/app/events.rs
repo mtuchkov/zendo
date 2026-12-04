@@ -56,7 +56,8 @@ impl App {
                 self.on_tool(key, ToolUse { id, title, kind, state, info, ..Default::default() })
             }
             // The agent edits without a question to the user (CLAUDE-33); the tool line shows it.
-            Event::Permission { key, request, title, diffs, choices, .. } if sides::fork_id(&key).is_some_and(|id| self.outside_worktree(id, &diffs)) => self.ask_fork_edit(key, request, title, choices),
+            // An edit that shows no file may go anywhere: a fork asks for it too (FORK-10).
+            Event::Permission { key, request, title, kind, diffs, choices } if sides::fork_id(&key).is_some_and(|id| self.outside_worktree(id, &diffs) || (diffs.is_empty() && matches!(kind.as_str(), "edit" | "delete" | "move"))) => self.ask_fork_edit(key, request, title, choices),
             Event::Permission { request, choices, .. } => {
                 let allow = choices.iter().find(|c| c.allow && !c.always).or_else(|| choices.iter().find(|c| c.allow));
                 self.link.send(Cmd::Answer { request, option: allow.map(|c| c.id.clone()) });
@@ -212,7 +213,7 @@ impl App {
         let follows = t.question_waits();
         let next = (!t.queue.is_empty()).then(|| t.queue.remove(0));
         self.chat_turn_ended(&key, &stop, follows);
-        if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
+        if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key).or_else(|| sides::fork_id(&key)) {
             self.board_turn_ended(n);
         }
         self.reload_after_agent();

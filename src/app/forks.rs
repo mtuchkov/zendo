@@ -26,8 +26,12 @@ impl App {
             self.keep_typed(&q.shown);
             return self.flash(why);
         }
+        let Some(n) = self.next_fork(s) else {
+            self.keep_typed(&q.shown);
+            return self.flash(format!("this agent session made {} forks: no number is left", ids::FORKS));
+        };
         let attach = self.composer_mut().take_attach();
-        let id = ids::fork(s, self.next_fork(s));
+        let id = ids::fork(s, n);
         self.sides.open_fork(s, id, true);
         self.composer_mut().give_attach(attach);
         self.threads.show();
@@ -46,15 +50,13 @@ impl App {
 
     /// The number of the next fork of session `s`: never one that an earlier fork had, nor one
     /// whose worktree is there (FORK-7).
-    fn next_fork(&mut self, s: usize) -> usize {
+    fn next_fork(&mut self, s: usize) -> Option<usize> {
         let key = format!("{}/{s}", self.cfg.threads_key());
-        let mut n = self.state.fork_numbers.get(&key).copied().unwrap_or(0);
-        while self.cfg.root.join(".worktrees").join(ids::show(ids::fork(s, n))).exists() {
-            n += 1;
-        }
+        let start = self.state.fork_numbers.get(&key).copied().unwrap_or(0);
+        let n = (start..ids::FORKS).find(|n| !self.cfg.root.join(".worktrees").join(ids::show(ids::fork(s, *n))).exists())?;
         self.state.fork_numbers.insert(key, n + 1);
         self.state.save(&self.cfg.root);
-        n
+        Some(n)
     }
 
     /// The forks that were open come back as tabs, without showing (FORK-5).
@@ -103,8 +105,8 @@ impl App {
 
     /// The edits of fork `id` stay in its worktree; true when one of `diffs` is outside it (FORK-10).
     pub(crate) fn outside_worktree(&self, id: usize, diffs: &[DiffView]) -> bool {
-        let tree = self.cfg.root.join(".worktrees").join(ids::show(id));
-        diffs.iter().any(|d| !self.cfg.root.join(&d.path).starts_with(&tree))
+        let tree = resolved(&self.cfg.root.join(".worktrees").join(ids::show(id)));
+        diffs.iter().any(|d| !resolved(&self.cfg.root.join(&d.path)).starts_with(&tree))
     }
 
     /// Ask the user for an edit of a fork outside its worktree, with the choices of the agent
@@ -135,6 +137,9 @@ impl App {
     /// (FORK-8, FORK-16).
     pub(crate) fn close_fork(&mut self, key: &str) {
         let Some(id) = fork_id(key) else { return };
+        if self.cli.running_fork(id).is_some() {
+            return self.flash("this fork runs in its terminal: end it there first");
+        }
         if !self.confirm_dirty(&format!("close {key}"), &self.checkout_of(id)) {
             return;
         }
@@ -155,6 +160,12 @@ impl App {
             }
             self.send_fork(&k);
         }
+    }
+
+    /// The slot of the terminal that runs zendo session `id` now: an agent session or a fork.
+    pub(crate) fn board_slot(&self, id: usize) -> Option<usize> {
+        let n = if id < SESSIONS { Some(id) } else { self.cli.running_fork(id) };
+        n.filter(|n| self.cli.running(*n))
     }
 
     /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
@@ -180,3 +191,24 @@ impl App {
         (0..SESSIONS).chain(self.sides.forks().filter_map(|(_, x)| x.fork)).collect()
     }
 }
+
+/// `path` as the file system resolves it: the deepest part that exists as the file system follows
+/// it, links and `..` in their order, and then `.` and `..` of the rest, which does not exist yet, so
+/// that a path cannot leave a worktree through them (FORK-10).
+pub fn resolved(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let base = path.ancestors().find(|a| a.exists() && a.canonicalize().is_ok()).unwrap_or(path);
+    let rest = path.strip_prefix(base).map(Path::to_path_buf).unwrap_or_default();
+    rest.components().fold(base.canonicalize().unwrap_or_else(|_| base.to_path_buf()), |mut p, c| {
+        match c {
+            Component::ParentDir => drop(p.pop()),
+            Component::CurDir => {}
+            c => p.push(c),
+        }
+        p
+    })
+}
+
+#[cfg(test)]
+#[path = "forks_tests.rs"]
+mod tests;

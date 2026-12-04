@@ -92,7 +92,8 @@ impl Sessions {
     /// taken (FORK-20).
     pub fn fork_slot(&mut self, zid: usize) -> Option<usize> {
         let first = SESSIONS + TERMINALS;
-        let k = self.forks.iter().position(|f| *f == Some(zid)).or_else(|| (0..self.forks.len()).find(|k| self.forks[*k].is_none() || self.slots[first + k].is_none()))?;
+        // A slot that never had a fork first; a slot of a fork whose terminal ended only when none is left.
+        let k = self.forks.iter().position(|f| *f == Some(zid)).or_else(|| self.forks.iter().position(Option::is_none)).or_else(|| (0..self.forks.len()).find(|k| self.slots[first + k].is_none()))?;
         self.forks[k] = Some(zid);
         Some(first + k)
     }

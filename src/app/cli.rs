@@ -139,7 +139,7 @@ impl App {
                 },
                 Message::Answer(a) => {
                     t.push(Item::Agent(a));
-                    self.board_turn_ended(n);
+                    self.board_turn_ended(self.cli.zendo_id(n));
                 }
                 Message::Text(a) => t.push(Item::Agent(a)),
                 // The tool calls between two texts are one item, as the tools of the agent (CLIMSG-9).
