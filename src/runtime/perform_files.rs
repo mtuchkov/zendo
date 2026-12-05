@@ -2,32 +2,57 @@
 use std::path::{Path, PathBuf};
 
 use super::perform::Context;
-use crate::core::app::{FileOp, Msg, Refusal};
+use crate::core::app::{BaseHash, FileOp, Msg, Refusal};
 use crate::docs::notes;
 
-/// WRITE-15: the file is read directly before the write. If it holds what the core knows, or
-/// there is no file, `body` is written; else nothing is written, and the core gets the file.
-/// A new note, for which the core knows no file, does not take a file that is there: it gets
-/// the next free name beside it, and the core hears of it (NOTE-35).
-pub(super) fn write_note(context: &Context, path: PathBuf, body: String, base: Option<String>, new: bool) -> Vec<Msg> {
-    let trim = |text: &str| text.trim_end_matches('\n').to_string();
+/// WRITE-15: the file is read directly before the write, under its lock (WRITE-17). If it has
+/// the hash that the core knows, or there is no file, `body` is written in place (WRITE-8); else
+/// nothing is written, and the core gets the file (WRITE-10). A new note, for which the core
+/// knows no file, does not take a file that is there: it gets the next free name beside it, and
+/// the core hears of it (NOTE-35).
+pub(super) fn write_note(context: &Context, path: PathBuf, body: String, base: Option<BaseHash>, new: bool) -> Vec<Msg> {
     let path = context.real(path);
-    let disk = std::fs::read_to_string(&path).ok().map(|text| trim(&text));
-    let written = |path: PathBuf| {
-        let result = notes::save(&path, &body).map(|()| trim(&body)).map_err(|error| error.to_string());
-        Msg::NoteWritten { path, result }
+    let written = |path: PathBuf, done: std::io::Result<Option<String>>| {
+        let result = match done {
+            Ok(None) => Ok(trim(&body)),
+            Ok(Some(_)) => Err("a file with this name is there".to_string()),
+            Err(error) => Err(error.to_string()),
+        };
+        Msg::NoteWritten { path: path.clone(), result: result.map_err(|error| format!("{}: {error}", name(&path))) }
     };
-    // The file holds what the core knows, or what the core writes: the write goes on.
-    let known = base.or_else(|| disk.clone().filter(|disk| *disk == trim(&body)));
-    match disk.filter(|disk| Some(disk) != known.as_ref()) {
-        Some(_) if new => {
+    match over(&path, &body, base) {
+        Ok(Some(_)) if new => {
             let free = free_beside(&path);
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
-            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free)]
+            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free.clone(), over(&free, &body, None))]
         }
-        Some(disk) => vec![Msg::NoteOutside { path, disk }],
-        None => vec![written(path)],
+        Ok(Some(disk)) => vec![Msg::NoteOutside { path, disk }],
+        done => vec![written(path, done)],
     }
+}
+
+/// Writes `body` over the file `path` if the file fits the base; else gives what the file holds.
+fn over(path: &Path, body: &str, base: Option<BaseHash>) -> std::io::Result<Option<String>> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let locked = crate::atomic::lock(path)?;
+    let old = locked.read()?;
+    // The file holds what the core knows, or what the core writes: the write goes on.
+    let disk = old.as_deref().map(|bytes| trim(&String::from_utf8_lossy(bytes)));
+    if let Some(disk) = disk.filter(|disk| Some(BaseHash::of(disk)) != base && *disk != trim(body)) {
+        return Ok(Some(disk));
+    }
+    locked.write(old.as_deref(), body.as_bytes()).map(|()| None)
+}
+
+fn trim(text: &str) -> String {
+    text.trim_end_matches('\n').to_string()
+}
+
+/// The name of a file for a message: the user knows the folder (FAIL-6).
+fn name(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 /// The first name beside `path` that no file has: `name-2.md`, `name-3.md`.
@@ -57,7 +82,7 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
         FileOp::Make { path, title, template } => {
             let template = template.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
             let body = title.as_ref().map(|title| crate::core::app::new_text(title, template.as_deref())).unwrap_or_default();
-            folder_of(path).and_then(|()| crate::atomic::write(path, &body)).map(|()| Some(body)).map_err(failed)
+            folder_of(path).and_then(|()| crate::atomic::in_place(path, &body)).map(|()| Some(body)).map_err(failed)
         }
         FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
     }

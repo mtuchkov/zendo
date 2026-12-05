@@ -2318,4 +2318,7 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 15:17 D28-1..11, D27-7/8 committed as 0.140.38 (implementer's checks green, 2233); D26-16..18 in progress
 - 15:31 D26-16..18 committed as 0.140.39 (checks green, 2235); concerns C29, C30 in the plan
 - 15:36 W2 started (s661-impl); the approved ACT-14 text gets the id ACT-16 (ACT-14/15 are in checklist.md)
-- 15:58 W2 committed as 0.140.41? no: 0.140.40 (checks: 2240/2241, the one failure a markdown timing test under load 103 that passes alone 3/3); defaults W2-1..3 in the plan
+- 15:58 W2 committed as 0.140.40 (checks: 2240/2241, the one failure a markdown timing test under load 103 that passes alone 3/3); defaults W2-1..3 in the plan
+- 16:12 fix review of 449af1d2: D26-16/17/18 accepted (edit ~10% over pre-snapshot, not 3%); new low D26-19 (two-byte hash collisions in stamp_text and the old stamp: folded 128-bit multiply), D26-20 (no test that view and ask hash a fence the same); queued after 7.1
+- 16:16 fix review of 54bacbd3: D28-1..5, 7..11, A2, D27-7/8 accepted; D28-6 rejected via D28-12 (medium: editor-named wide changes misplace annotations); new D28-13 (3 surviving guards), D28-14 (10,000 annotations 7-18 ms); C31 (esc to read 82-102 ms on 100k lines) in the plan
+- 16:19 7.1 committed as 0.140.41 (checks green, 2255); defaults S7-1..6 in the plan; next: s664-impl D28-12..14, D26-19/20; s665-critic on 7.1

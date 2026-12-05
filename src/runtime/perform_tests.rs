@@ -32,7 +32,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     let dir = folder("write-new");
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     let context = Context::default();
-    let write = |body: &str, base: Option<&str>, new| perform(Cmd::WriteNote { path: asked.clone(), body: body.into(), base: base.map(str::to_string), new }, &context);
+    let write = |body: &str, base: Option<&str>, new| perform(Cmd::WriteNote { path: asked.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), new }, &context);
     assert!(matches!(&write("mine\n", None, true)[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == asked), "no file is there: the name of the core");
     std::fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
@@ -51,11 +51,13 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
 }
 
 #[test]
-fn a_write_is_refused_when_the_file_changed() {
-    // WRITE-13, WRITE-15: the file is written only while it holds what the core knows.
+fn a_write_over_a_changed_file_does_not_happen() {
+    // WRITE-10, WRITE-13, WRITE-15: the file is written only while it has the hash of the text
+    // that the core knows; else the file keeps the content of the other program, and the
+    // conflict message comes with it.
     let dir = folder("write-base");
     let path = dir.join("a.md");
-    let write = |body: &str, base: Option<&str>| one(Cmd::WriteNote { path: path.clone(), body: body.into(), base: base.map(str::to_string), new: false });
+    let write = |body: &str, base: Option<&str>| one(Cmd::WriteNote { path: path.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), new: false });
     assert!(matches!(write("one\n", None), Msg::NoteWritten { result: Ok(text), .. } if text == "one"), "a new file");
     assert!(matches!(write("two\n", Some("one")), Msg::NoteWritten { result: Ok(text), .. } if text == "two"));
     std::fs::write(&path, "outside\n").unwrap();
@@ -64,6 +66,25 @@ fn a_write_is_refused_when_the_file_changed() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "outside\n", "a refused write changes nothing");
     std::fs::remove_file(&path).unwrap();
     assert!(matches!(write("back\n", Some("outside")), Msg::NoteWritten { result: Ok(_), .. }), "a file that is gone takes the write");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_write_of_a_document_keeps_the_file() {
+    // FAIL-2, WRITE-3, WRITE-6, WRITE-8: the backup cannot be made in a folder that is read
+    // only. The file keeps its content, no backup stays, and the answer is the failure, with the
+    // name of the file (FAIL-6).
+    use std::os::unix::fs::PermissionsExt;
+    let dir = folder("write-fails");
+    let path = dir.join("a.md");
+    std::fs::write(&path, "one\n").unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let answer = one(Cmd::WriteNote { path: path.clone(), body: "two\n".into(), base: Some(crate::core::app::BaseHash::of("one")), new: false });
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(matches!(&answer, Msg::NoteWritten { result: Err(error), .. } if error.starts_with("a.md: ")), "{answer:?}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\n");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no backup stays");
     std::fs::remove_dir_all(dir).unwrap();
 }
 

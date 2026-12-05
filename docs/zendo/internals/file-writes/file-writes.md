@@ -66,7 +66,7 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 
 ### Acceptance tests
 
-**`writes_to_one_path_run_one_at_a_time`** (scenario test with fake services, not written yet; verifies WRITE-1, WRITE-2)
+**`writes_to_one_path_run_one_at_a_time`** (unit test of the writer with a fake disk; verifies WRITE-1, WRITE-2)
 
 - Given a fake disk that holds the write A of a note.
 - When the core asks for the writes B and C of the same note, and the test lets the disk go.
@@ -79,13 +79,13 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 - Then the status bar shows the write while it runs and the failure after it, and the editor has
   the word, marked as not saved.
 
-**`a_write_keeps_the_identity_of_the_file`** (unit test, not written yet; verifies WRITE-5)
+**`a_write_keeps_the_identity_of_the_file`** (unit test; verifies WRITE-5)
 
 - Given a file with a second hard link and the permissions `0600`.
 - When zendo writes new content to the file.
 - Then the second link shows the new content, the permissions are `0600`, and no backup stays.
 
-**`a_failed_write_restores_the_file`** (unit test, not written yet; verifies WRITE-6)
+**`a_failed_write_restores_the_file`** (unit test; verifies WRITE-6)
 
 - Given a file, and a write that stops after half of the new content with an error.
 - When zendo writes the file.

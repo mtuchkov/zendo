@@ -83,4 +83,4 @@ reconcile at the recovery.
   leaves the old content and no backup.
 - A test for the reconcile of a backup that a stopped zendo left (WRITE-23).
 
-None is written yet.
+The first two are written (`src/atomic_tests.rs`); the test of the reconcile is not.

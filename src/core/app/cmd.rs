@@ -10,9 +10,9 @@ use crate::setup::config::UserConfig;
 pub enum Cmd {
     /// Write the text of a file of zendo itself in `.zendo`.
     Write { file: Own, text: String },
-    /// Write `body` to the document `path` if the file still holds `base` (none: no file); else
-    /// answer with what it holds, and write nothing (WRITE-13, WRITE-15).
-    WriteNote { path: PathBuf, body: String, base: Option<String>, new: bool },
+    /// Write `body` to the document `path` if the file still has the hash `base` (none: no file);
+    /// else answer with what it holds, and write nothing (WRITE-10, WRITE-13, WRITE-15).
+    WriteNote { path: PathBuf, body: String, base: Option<BaseHash>, new: bool },
     /// The core follows the file that a new note got: the commands from here on name it
     /// (NOTE-35).
     NoteFollowed { asked: PathBuf },

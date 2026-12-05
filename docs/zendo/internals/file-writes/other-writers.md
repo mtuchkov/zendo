@@ -53,7 +53,7 @@ for them, only the check of the hash remains.
 
 ### Acceptance tests
 
-**`a_write_over_a_changed_file_does_not_happen`** (unit test, not written yet; verifies WRITE-10)
+**`a_write_over_a_changed_file_does_not_happen`** (unit test; verifies WRITE-10)
 
 - Given a file, a write command with the hash of its content as the base, and a different program
   that changed the file after the read.

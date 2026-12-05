@@ -688,6 +688,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     blame of a large file); then send answers in slices or keep the geometry in pieces.
     (C30) About 6,000 old test lock files lie loose in /tmp from before D27-8; runs of other
     worktrees may hold them, so they stay; the user may delete `/tmp/*.lock` when no test runs.
+    (C31, 2026-12-04, fix review of 54bacbd3) On 100,000 lines (release, load 37-63) `esc` from
+    write mode to read mode takes 82-102 ms and the second and third page down 8-12 ms, with or
+    without annotations: over the 8 ms of BUDGET-1; to profile in stage 8 (8.2), or earlier if a
+    step touches that path.
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).
@@ -1205,6 +1209,15 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 
 - [ ] 7.1 The writer of the runtime: a queue for each path, the write in place with the backup,
   the base hash, the lock (copy of `src/tea_demo/runtime/safe_file.rs`, `saver.rs`).
+  7.1 done 2026-12-04 (under review): `atomic::lock` (flock on the file), `Locked::write` in place
+  with `name~` (WRITE-5, 6, 8, 17, 26, 30, FAIL-2, FAIL-7), `BaseHash` (SHA-256) checked under the
+  lock (WRITE-10, 13, 15), `runtime/writer.rs` a queue and a thread per path (WRITE-1, 2); other
+  ordered commands wait for the writer. Defaults (S7-1..6): (S7-1) the lock is on the file
+  itself, a new file is made empty for it; (S7-2) a `name~` that another program left (Emacs)
+  blocks the save with a message, as ADR 0029 names `name~` (user may choose another name);
+  (S7-3) config and setup still write by temp + rename; (S7-4) `name~` may show in the tree
+  during a write (7.2); (S7-5) a file that is not UTF-8 is a conflict, not overwritten; (S7-6) the
+  core hashes the base at each write (1-3 ms on 1.2 MB).
 - [ ] 7.1b COMMAND-7 (user, 2026-12-01): a question to the agent waits for the end of the write of
   the note that the same action saves. Today the executor sends the agent command at once on the
   loop thread, while the write goes to the ordered thread: the order of `Commands` only orders the

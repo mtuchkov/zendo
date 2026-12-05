@@ -9,6 +9,7 @@ use super::guard::guarded;
 use super::lane::Lane;
 use super::perform::{Context, perform};
 use super::services::Services;
+use super::writer::{Does, Writer};
 use crate::core::app::{Cmd, Msg};
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
@@ -23,6 +24,8 @@ pub struct Executor {
     results: UnboundedSender<Msg>,
     /// The commands whose order counts go to one thread, which does them one by one.
     lane: Lane,
+    /// The writes of documents: one queue for each path (WRITE-1, WRITE-2).
+    writer: Writer,
     /// The workers that live as long as the program; only the loop uses them.
     services: std::cell::RefCell<Services>,
     /// The sources of the subscriptions of the core.
@@ -38,12 +41,24 @@ impl Executor {
 
     pub(crate) fn start_with(perform: Perform, context: Context, results: UnboundedSender<Msg>) -> Self {
         let context = Arc::new(context);
-        let (cx, out) = (Arc::clone(&context), results.clone());
+        let cx = Arc::clone(&context);
         // A command that panics gives its failure, and the lane does the next one (FAIL-1).
-        let lane = Lane::start(move |command| send(&out, guarded(perform, command, &cx)));
+        let does: Does = Arc::new(move |command| guarded(perform, command, &cx));
+        let writer = Writer::start(Arc::clone(&does), results.clone());
+        let (to_writer, out) = (writer.clone(), results.clone());
+        // The lane gives each write of a document to the queue of its path, and does each other
+        // command when the writes asked before it are done: a move, a read or a look for a link
+        // sees the file as the writes left it (WRITE-1, FILES-13, JUMP-3).
+        let lane = Lane::start(move |command| match command {
+            note @ Cmd::WriteNote { .. } => to_writer.push(note),
+            other => {
+                to_writer.settle(None);
+                send(&out, does(other));
+            }
+        });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, lane, services, sources, finished: false }
+        Self { perform, context, results, lane, writer, services, sources, finished: false }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
@@ -127,15 +142,20 @@ impl Executor {
     /// the limit: when one still runs after it, its name comes back; the caller tells the user
     /// and calls `wait`.
     pub fn finish(&mut self, limit: Duration) -> Option<&'static str> {
+        let end = std::time::Instant::now() + limit;
         if !std::mem::replace(&mut self.finished, true) {
             self.services.borrow_mut().finish();
         }
-        self.lane.close(limit)
+        if let Some(change) = self.lane.close(limit) {
+            return Some(change);
+        }
+        (!self.writer.settle(Some(end))).then_some("the write of a document")
     }
 
     /// After `finish` named a command that still runs: wait for it with no limit.
     pub fn wait(&mut self) {
         self.lane.wait();
+        self.writer.settle(None);
     }
 }
 

@@ -88,6 +88,7 @@ pub use files_state::tree_msg::{Msg as TreeMsg, Out as TreeOut};
 pub use files_state::files_msg::Msg as FilesMsg;
 pub(crate) use files_state::{field as files_field, find_part as files_find, tree_msg as files_tree};
 pub(crate) use writes::Writes;
+pub use writes::BaseHash;
 pub mod version;
 
 pub use at::{AT_ROWS, AtKey, AtPick};

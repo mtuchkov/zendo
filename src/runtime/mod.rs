@@ -13,6 +13,7 @@ mod perform_files;
 pub mod services;
 pub mod sources;
 pub mod test_folder;
+mod writer;
 
 pub use driver::Driver;
 pub use executor::{EXIT_LIMIT, Executor};

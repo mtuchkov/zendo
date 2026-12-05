@@ -145,14 +145,6 @@ impl Note {
     }
 }
 
-pub fn save(path: &Path, body: &str) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    crate::atomic::write(path, body)?;
-    Ok(())
-}
-
 pub fn title_of(body: &str) -> Option<String> {
     body.lines()
         .find(|l| !l.trim().is_empty())

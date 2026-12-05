@@ -271,3 +271,60 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
     assert_eq!(decor.lock().unwrap().parses(), 0, "no parse runs");
     executor.finish(LIMIT);
 }
+
+/// A write of a document that takes the milliseconds that its body names, and answers with its
+/// body; each other command as `slow`.
+fn slow_notes(command: Cmd, context: &Context) -> Vec<Msg> {
+    let Cmd::WriteNote { path, body, .. } = command else { return slow(command, context) };
+    std::thread::sleep(Duration::from_millis(body.parse().unwrap_or(0)));
+    vec![Msg::NoteWritten { path, result: Ok(body) }]
+}
+
+fn write_note(name: &str, millis: u64) -> Cmd {
+    Cmd::WriteNote { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: millis.to_string(), base: None, new: false }
+}
+
+/// The answers that are there now: the body of a write of a document, the text of another write.
+fn answers_now(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<String> {
+    std::iter::from_fn(|| answers.try_recv().ok())
+        .map(|msg| match msg {
+            Msg::NoteWritten { path, result: Ok(body) } => format!("{}:{body}", path.file_stem().unwrap_or_default().to_string_lossy()),
+            other => text(Some(other)),
+        })
+        .collect()
+}
+
+#[test]
+fn an_ordered_command_waits_for_the_writes_of_documents_before_it() {
+    // WRITE-1, FILES-13, JUMP-3: the writes of two documents run side by side; a command in
+    // order that the core asked for after them runs when both are done.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(slow_notes, Context::default(), results);
+    executor.run(write_note("a", 600));
+    executor.run(write_note("b", 0));
+    executor.run(write(0));
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(answers_now(&mut answers), ["b:0"], "the second document waited for the first, or the command in order did not wait");
+    assert_eq!(executor.finish(LIMIT), None);
+    assert_eq!(answers_now(&mut answers), ["a:600", "0"]);
+}
+
+#[test]
+fn the_exit_waits_for_the_writes_of_documents() {
+    // WRITE-7: the writes of documents run in queues of their own; `finish` waits for them, and
+    // names one that still runs after the limit; `wait` waits for it.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(slow_notes, Context::default(), results);
+    executor.run(write_note("a", 200));
+    assert_eq!(executor.finish(LIMIT), None);
+    assert_eq!(answers_now(&mut answers), ["a:200"]);
+
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(slow_notes, Context::default(), results);
+    executor.run(write_note("a", 900));
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(executor.finish(Duration::from_millis(100)), Some("the write of a document"));
+    assert!(answers_now(&mut answers).is_empty(), "the write still runs");
+    executor.wait();
+    assert_eq!(answers_now(&mut answers), ["a:900"]);
+}

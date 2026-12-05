@@ -7,6 +7,19 @@ use crate::text::ot::Op;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+/// The base of a write (WRITE-13): the hash of the text of the file as the model knows it,
+/// without the new lines at its end. The runtime writes only over a file with this hash
+/// (WRITE-10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BaseHash([u8; 32]);
+
+impl BaseHash {
+    pub fn of(text: &str) -> Self {
+        use sha2::Digest;
+        Self(sha2::Sha256::digest(text.trim_end_matches('\n').as_bytes()).into())
+    }
+}
+
 /// What goes on when no write of a path waits any more.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AfterWrite {
