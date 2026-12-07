@@ -55,23 +55,6 @@ impl Change {
         Change { same: at(inner.same), old_end: at(inner.old_end), new_end: at(inner.new_end) }
     }
 
-    /// The place of an old line of the narrowed change in its new lines (D28-15): `anchors` are
-    /// the lines that the old lines `old` and the new lines `new` of the change have once each, in
-    /// order; an anchor goes to its new line, and another old line to the line at its place
-    /// between the same two anchors, an edited line. None when the new lines there are fewer:
-    /// its line went.
-    pub(super) fn follow(anchors: &[(usize, usize)], old: usize, new: usize, line: usize) -> Option<usize> {
-        let k = anchors.partition_point(|&(i, _)| i < line);
-        if let Some(&(_, j)) = anchors.get(k).filter(|(i, _)| *i == line) {
-            return Some(j);
-        }
-        let (from_old, from_new) = k.checked_sub(1).map_or((0, 0), |k| (anchors[k].0 + 1, anchors[k].1 + 1));
-        let to_new = anchors.get(k).map_or(new, |a| a.1);
-        debug_assert!(line < old);
-        let at = line - from_old;
-        (at < to_new - from_new).then_some(from_new + at)
-    }
-
     /// No change: each line is the old line.
     pub(super) fn none() -> Change {
         Change { same: 0, old_end: 0, new_end: 0 }
@@ -104,27 +87,76 @@ impl Change {
     }
 }
 
-/// The lines that the old lines `old` and the new lines `new` have once each, the same but for the
-/// spaces at their ends: pairs of the old line and the new line, the longest run whose lines are
-/// in the order of both (D28-15).
-pub(super) fn anchors(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<(usize, usize)> {
+/// The new line of each old line of a narrowed change, from its old lines `old` to its new lines
+/// `new` (D28-15, D28-16). A line whose text, but for the spaces at its ends, the old and the new
+/// lines have once goes to its new line, also when it moved. The longest run of such lines in the
+/// order of both cuts the change into parts; in each part the other old lines take the other new
+/// lines: first the lines of the same text at the ends of the part, then each line the line at its
+/// place, an edited line. None for a line that went.
+pub(super) fn follow_all(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<Option<usize>> {
     read(old.len() + new.len());
-    let (olds, news) = (once(old), once(new));
-    let found = |text: &str, map: &Once| map.get(text).copied().flatten();
-    let pairs = old.iter().enumerate().filter_map(|(i, (l, _))| found(l.trim(), &olds).and(found(l.trim(), &news)).map(|j| (i, j)));
-    increasing(pairs.collect())
+    let pairs = pairs(old, new);
+    let (mut to, mut taken) = (vec![None; old.len()], vec![false; new.len()]);
+    for &(i, j) in &pairs {
+        (to[i], taken[j]) = (Some(j), true);
+    }
+    let run = increasing(pairs);
+    let starts = std::iter::once((0, 0)).chain(run.iter().map(|&(i, j)| (i + 1, j + 1)));
+    let (mut olds, mut news) = (Vec::new(), Vec::new());
+    for ((old_from, new_from), (old_to, new_to)) in starts.zip(run.iter().copied().chain(std::iter::once((old.len(), new.len())))) {
+        olds.clear();
+        olds.extend((old_from..old_to).filter(|&i| to[i].is_none()));
+        news.clear();
+        news.extend((new_from..new_to).filter(|&j| !taken[j]));
+        place(&mut to, (old, &olds), (new, &news));
+    }
+    to
 }
 
-/// The line of each text, the same but for the spaces at its ends: none for a text of two lines.
-type Once<'a> = std::collections::HashMap<&'a str, Option<usize>>;
-
-fn once(lines: &[(String, Mark)]) -> Once<'_> {
-    let mut seen = Once::new();
-    for (i, (l, _)) in lines.iter().enumerate() {
-        // A text of a second line has no line.
-        seen.entry(l.trim()).and_modify(|at| *at = None).or_insert(Some(i));
+/// The old lines `olds` of a part take its new lines `news`: the lines of the same text at the
+/// start and at the end of the part each other, the others the line at their place.
+fn place(to: &mut [Option<usize>], (old, olds): (&[(String, Mark)], &[usize]), (new, news): (&[(String, Mark)], &[usize])) {
+    let same = |(a, b): (&usize, &usize)| old[*a].0.trim() == new[*b].0.trim();
+    let head = olds.iter().zip(news).take_while(|&p| same(p)).count();
+    let tail = olds[head..].iter().rev().zip(news[head..].iter().rev()).take_while(|&p| same(p)).count();
+    let (olds_mid, news_mid) = (&olds[head..olds.len() - tail], &news[head..news.len() - tail]);
+    let ends = olds[..head].iter().zip(&news[..head]).chain(olds[olds.len() - tail..].iter().zip(&news[news.len() - tail..]));
+    for (&i, &j) in ends.chain(olds_mid.iter().zip(news_mid)) {
+        to[i] = Some(j);
     }
-    seen
+}
+
+/// How often a side has a text, and its line when it has it once.
+#[derive(Clone, Copy)]
+enum Seen {
+    No,
+    Once(usize),
+    More,
+}
+
+impl Seen {
+    fn and(self, line: usize) -> Seen {
+        if let Seen::No = self { Seen::Once(line) } else { Seen::More }
+    }
+}
+
+/// The lines whose text, but for the spaces at its ends, the old lines `old` and the new lines
+/// `new` have once each: pairs of the old line and the new line, by the old line. One map with the
+/// fast hash of the project: a change of a large file counts each line (D28-17).
+fn pairs(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<(usize, usize)> {
+    let mut seen = std::collections::HashMap::<&str, (Seen, Seen), std::hash::BuildHasherDefault<crate::core::ui::Fast>>::with_capacity_and_hasher(old.len(), Default::default());
+    for (i, (l, _)) in old.iter().enumerate() {
+        let at = seen.entry(l.trim()).or_insert((Seen::No, Seen::No));
+        at.0 = at.0.and(i);
+    }
+    for (j, (l, _)) in new.iter().enumerate() {
+        if let Some(at) = seen.get_mut(l.trim()) {
+            at.1 = at.1.and(j);
+        }
+    }
+    let mut pairs: Vec<(usize, usize)> = seen.into_values().filter_map(|at| if let (Seen::Once(i), Seen::Once(j)) = at { Some((i, j)) } else { None }).collect();
+    pairs.sort_unstable();
+    pairs
 }
 
 /// The longest run of `pairs`, in their order, whose second lines grow too.

@@ -53,12 +53,19 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
     agent_msg(app, cmds, crate::core::agent::Msg::Transcript(msg));
 }
 
-/// The question of the thread `key` did not go to the agent: the write of the note that its
-/// action saved failed, and the failure of the write shows. The thread says so and ends its turn,
-/// as after an error of the agent (COMMAND-7, FAIL-2).
-pub(crate) fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String) {
-    on_agent(app, cmds, Event::Error { key: Some(key.clone()), text: "the question did not go: the note was not saved".into() });
-    on_agent(app, cmds, Event::TurnEnd { key, stop: "not sent".into() });
+/// The question of the thread `key` did not go to the agent: the write of a note that it reads
+/// failed for the reason `why`. The thread says so with the step for the user and ends its turn,
+/// as after an error of the agent, and the question goes back into the input to be sent again
+/// (COMMAND-7, FAIL-6; the default C7-1 until the user decides).
+pub(crate) fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str) {
+    let text = format!("the question did not go, as the note was not saved ({why}): save the note, then send the question again");
+    on_agent(app, cmds, Event::Error { key: Some(key.clone()), text });
+    let question = app.agent.threads().get(&key).and_then(|t| t.items.iter().rev().find_map(|i| if let Item::User(q) = i { Some(q.clone()) } else { None }));
+    on_agent(app, cmds, Event::TurnEnd { key: key.clone(), stop: "not sent".into() });
+    let session = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(app.state.session);
+    if let Some(question) = question {
+        agent_msg(app, cmds, crate::core::agent::Msg::Input { session, msg: crate::core::app::ComposerMsg::PutBack(question) });
+    }
 }
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).

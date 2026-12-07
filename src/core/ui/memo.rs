@@ -171,7 +171,7 @@ pub(crate) fn stamp_text(text: &str) -> u64 {
 /// A hasher that takes eight bytes in a step: the input is the text of a document, and the
 /// hash runs after each message. It counts the bytes of text that it took.
 #[derive(Default)]
-struct Fast(u64, usize);
+pub(crate) struct Fast(u64, usize);
 
 const MIX: u64 = 0x9E37_79B9_7F4A_7C15;
 

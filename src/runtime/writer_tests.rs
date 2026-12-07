@@ -40,7 +40,8 @@ impl Disk {
             drop(self.changed.wait_timeout_while(open, LONG, |open| !*open).unwrap());
         }
         self.running.lock().unwrap().retain(|p| *p != path);
-        vec![Msg::NoteWritten { path, result: Ok(body) }]
+        let result = if body.starts_with("fail") { Err(format!("{body}: no room")) } else { Ok(body) };
+        vec![Msg::NoteWritten { path, result }]
     }
 
     fn let_go(&self) {
@@ -179,4 +180,32 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
     let started = disk.started(2);
     let c = started.iter().position(|(_, body, _)| body == "C").expect("C ran");
     assert!(disk.new.lock().unwrap()[c], "the write of C lost the new flag of B");
+}
+
+/// `wait_for` on a thread, with the answer within `LONG`: none when it still waits.
+fn waited(w: &Writer, path: &Path, number: u64) -> Option<Result<(), String>> {
+    let (w, path, (tx, rx)) = (w.clone(), path.to_path_buf(), std::sync::mpsc::channel());
+    std::thread::spawn(move || drop(tx.send(w.wait_for(&path, number))));
+    rx.recv_timeout(Duration::from_secs(2)).ok()
+}
+
+#[test]
+fn a_replacing_request_ends_the_ones_that_it_replaced() {
+    // WRITE-2, COMMAND-7 (S72-7, m1, m2): the requests of a path have numbers; a request that took
+    // the place of others ends them too, with its outcome: a failed write fails each of them, and
+    // the one before them stays written.
+    let (disk, w, _answers) = writer();
+    let path = Path::new("/w/numbers.md");
+    let numbers: Vec<u64> = (0..3).map(|_| w.expect(path)).collect();
+    assert_eq!(numbers, [1, 2, 3]);
+    w.push(write(path, "held one", None));
+    disk.started(1);
+    w.push(write(path, "fail two", None));
+    w.push(write(path, "fail three", None));
+    assert_eq!(w.pending(path), Some(3));
+    disk.let_go();
+    assert_eq!(waited(&w, path, 3), Some(Err("fail three: no room".into())), "the last request ended");
+    assert_eq!(waited(&w, path, 2), Some(Err("fail three: no room".into())), "the replaced request failed with it");
+    assert_eq!(waited(&w, path, 1), Some(Ok(())));
+    assert_eq!(w.pending(path), None);
 }

@@ -608,8 +608,9 @@ fn each_event_of_the_terminal_becomes_a_message() {
     assert!(matches!(message(Event::Mouse(click)), Msg::Pointer(p) if p.kind == click.kind));
 }
 
-// COMMAND-7, FAIL-2: a question whose note was not written did not go to the agent: its thread
-// says so and ends its turn, as at the end of an answer.
+// COMMAND-7 (C7-1, S72-6): a question whose note was not written did not go to the agent: its
+// thread says so with the failure and the step for the user, ends its turn, and the question goes
+// back into the input.
 #[tokio::test]
 async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
     let root = repo("messages-not-sent", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
@@ -620,10 +621,11 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
     key(&mut app, KeyCode::Enter);
     let key = zendo::core::app::info::key(&app);
     assert!(app.agent.threads()[key.as_str()].busy.is_some(), "the question is on its way");
-    app.send(Msg::QuestionNotSent { key: key.clone() });
+    app.send(Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() });
     let thread = &app.agent.threads()[key.as_str()];
     assert!(thread.busy.is_none(), "the turn ended");
-    let last = thread.items.iter().last().map(|i| format!("{i:?}")).unwrap_or_default();
-    assert!(last.contains("Error") && last.contains("the question did not go: the note was not saved"), "{last}");
+    let error = thread.items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
+    assert!(error.contains("2026-11-18-a.md: no room") && error.contains("send the question again"), "{error}");
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "a question", "the question is back in the input");
     let _ = std::fs::remove_dir_all(root);
 }

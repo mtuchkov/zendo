@@ -106,7 +106,7 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
         Msg::Keyboard { legacy } => app.keys.legacy = legacy,
         Msg::Agent(event) => crate::core::app::events::on_agent(app, cmds, event),
-        Msg::QuestionNotSent { key } => crate::core::app::events::question_not_sent(app, cmds, key),
+        Msg::QuestionNotSent { key, why } => crate::core::app::events::question_not_sent(app, cmds, key, &why),
         // A timer message: `after` runs what the time changes.
         Msg::Tick => {}
         Msg::Pulse => crate::core::app::transcript_mouse::edge_scroll(app, cmds),

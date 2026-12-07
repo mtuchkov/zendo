@@ -1,81 +1,115 @@
-//! The commands for the agent, in the order of the core: a question that follows the write of a
-//! note in one step goes when that write ends, and the commands for the agent after it wait
-//! behind it (COMMAND-7).
-use std::collections::VecDeque;
-use std::path::PathBuf;
+//! The commands for the agent, in the order of the core for each thread: a question goes when the
+//! last write of each note that it reads ended, and the commands of its thread after it wait
+//! behind it (COMMAND-7). A command of another thread, and an answer to a request of the agent, do
+//! not wait (S72-4).
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, OnceLock};
 
 use tokio::sync::Notify;
 
 use super::writer::Writer;
+use crate::agent::{Attachment, Cmd as AgentCmd};
 use crate::core::app::Cmd;
 
-/// True when the writes that a question waits for wrote their files; a thread sets it when they
-/// end.
-type Outcome = Arc<OnceLock<bool>>;
+/// The end of the writes that a question waits for: the failure of the first one that failed. A
+/// thread sets it when they end.
+type Outcome = Arc<OnceLock<Result<(), String>>>;
+
+/// What the executor does with a command for the agent.
+#[derive(Debug)]
+pub(super) enum Release {
+    /// The command goes to the agent now.
+    Send(Cmd),
+    /// The question of the thread did not go: the write of a note that it reads failed.
+    NotSent { key: String, why: String },
+    /// The question of the thread did not go: the user stopped it while it waited (S72-3).
+    Stopped(String),
+}
 
 #[derive(Default)]
 pub(super) struct AgentGate {
-    /// The writes of documents that this step asked for: the path and the number of each.
-    step: Vec<(PathBuf, u64)>,
-    /// The commands for the agent that wait, in order; a question with the outcome of its writes.
-    held: VecDeque<(Option<Outcome>, Cmd)>,
+    /// The commands of each thread that wait, in order; a question with the end of its writes.
+    held: HashMap<String, VecDeque<(Option<Outcome>, Cmd)>>,
 }
 
 impl AgentGate {
-    /// This step asked for the write `number` of `path`.
-    pub fn wrote(&mut self, path: PathBuf, number: u64) {
-        self.step.push((path, number));
-    }
-
-    /// The next commands are of another step.
-    pub fn end_step(&mut self) {
-        self.step.clear();
-    }
-
-    /// A command for the agent: it goes now, or it waits, and the loop wakes by `wake` when the
-    /// writes that it waits for end.
-    pub fn hold(&mut self, command: Cmd, writer: &Writer, wake: Arc<Notify>) -> Option<Cmd> {
-        let outcome = match &command {
-            Cmd::Agent(crate::agent::Cmd::Prompt { .. }) if !self.step.is_empty() => Some(self.watch(writer, wake)),
-            _ if self.held.is_empty() => return Some(command),
-            _ => None,
-        };
-        self.held.push_back((outcome, command));
-        None
-    }
-
-    /// The commands from the front whose writes ended, in order: Ok to send, Err with the thread
-    /// of a question whose note was not written, which does not go.
-    pub fn ready(&mut self) -> Vec<Result<Cmd, String>> {
-        let mut out = Vec::new();
-        while let Some(wrote) = self.held.front().and_then(|(outcome, _)| outcome.as_ref().map_or(Some(true), |o| o.get().copied())) {
-            let (_, command) = self.held.pop_front().expect("the front of the commands");
-            out.push(match command {
-                Cmd::Agent(crate::agent::Cmd::Prompt { key, .. }) if !wrote => Err(key),
-                command => Ok(command),
-            });
+    /// A command for the agent: what goes now. A question waits for the writes of the notes that
+    /// it reads, and the loop wakes by `wake` when they end.
+    pub fn hold(&mut self, command: Cmd, writer: &Writer, wake: Arc<Notify>) -> Vec<Release> {
+        let Some(key) = key_of(&command).map(str::to_string) else { return vec![Release::Send(command)] };
+        let stopped = self.stop(&key, &command);
+        if !stopped.is_empty() && matches!(command, Cmd::Agent(AgentCmd::Cancel { .. })) {
+            return stopped;
         }
+        let waits = reads(&command).filter_map(|path| Some((path.to_path_buf(), writer.pending(path)?))).collect::<Vec<_>>();
+        let queue = self.held.entry(key).or_default();
+        let outcome = (!waits.is_empty()).then(|| watch(waits, writer, wake));
+        if outcome.is_none() && queue.is_empty() {
+            return stopped.into_iter().chain([Release::Send(command)]).collect();
+        }
+        queue.push_back((outcome, command));
+        stopped
+    }
+
+    /// The commands from the front of each thread whose writes ended, in order.
+    pub fn ready(&mut self) -> Vec<Release> {
+        let mut out = Vec::new();
+        for queue in self.held.values_mut() {
+            while let Some(end) = queue.front().and_then(|(outcome, _)| outcome.as_ref().map_or(Some(Ok(())), |o| o.get().cloned())) {
+                let (_, command) = queue.pop_front().expect("the front of the commands");
+                out.push(match (end, command) {
+                    (Err(why), Cmd::Agent(AgentCmd::Prompt { key, .. })) => Release::NotSent { key, why },
+                    (_, command) => Release::Send(command),
+                });
+            }
+        }
+        self.held.retain(|_, queue| !queue.is_empty());
         out
     }
 
-    /// A thread waits for the writes of this step and sets the outcome; without a thread, the
-    /// caller waits: the question is late, not lost.
-    fn watch(&self, writer: &Writer, wake: Arc<Notify>) -> Outcome {
-        let (outcome, writes, writer) = (Outcome::default(), self.step.clone(), writer.clone());
-        let set = Arc::clone(&outcome);
-        let wait = move || {
-            let wrote = writes.iter().all(|(path, number)| writer.wait_for(path, *number));
-            let _ = set.set(wrote);
-            wake.notify_one();
-        };
-        let job = Arc::new(std::sync::Mutex::new(Some(wait)));
-        let theirs = Arc::clone(&job);
-        let take = |job: &std::sync::Mutex<Option<_>>| job.lock().unwrap_or_else(|e| e.into_inner()).take();
-        let thread = std::thread::Builder::new().name("zendo-ask".into());
-        if thread.spawn(move || take(&theirs).into_iter().for_each(|wait| wait())).is_err() {
-            take(&job).into_iter().for_each(|wait| wait());
-        }
-        outcome
+    /// A Cancel or a Forget of the thread `key` drops the questions of the thread that wait: the
+    /// agent never gets them (S72-3).
+    fn stop(&mut self, key: &str, command: &Cmd) -> Vec<Release> {
+        let Some(queue) = self.held.get_mut(key).filter(|_| matches!(command, Cmd::Agent(AgentCmd::Cancel { .. } | AgentCmd::Forget { .. }))) else { return Vec::new() };
+        let before = queue.len();
+        queue.retain(|(_, c)| !matches!(c, Cmd::Agent(AgentCmd::Prompt { .. })));
+        (0..before - queue.len()).map(|_| Release::Stopped(key.to_string())).collect()
     }
+}
+
+/// The thread of a command for the agent; none for a command that goes at once: an answer to a
+/// request of the agent names no thread.
+fn key_of(command: &Cmd) -> Option<&str> {
+    match command {
+        Cmd::Agent(AgentCmd::Prompt { key, .. } | AgentCmd::Cancel { key } | AgentCmd::Forget { key } | AgentCmd::Model { key, .. } | AgentCmd::Open { key, .. }) => Some(key),
+        _ => None,
+    }
+}
+
+/// The notes that a question reads: the files that go with it, which the core names.
+fn reads(command: &Cmd) -> impl Iterator<Item = &std::path::Path> {
+    let attach = match command {
+        Cmd::Agent(AgentCmd::Prompt { attach, .. }) => attach.as_slice(),
+        _ => &[],
+    };
+    attach.iter().filter_map(|a| if let Attachment::File(path) = a { Some(path.as_path()) } else { None })
+}
+
+/// A thread waits for the writes `waits` and sets the outcome; without a thread, the caller waits:
+/// the question is late, not lost.
+fn watch(waits: Vec<(std::path::PathBuf, u64)>, writer: &Writer, wake: Arc<Notify>) -> Outcome {
+    let (outcome, writer) = (Outcome::default(), writer.clone());
+    let set = Arc::clone(&outcome);
+    let wait = move || {
+        let _ = set.set(waits.iter().try_for_each(|(path, number)| writer.wait_for(path, *number)));
+        wake.notify_one();
+    };
+    let job = Arc::new(std::sync::Mutex::new(Some(wait)));
+    let theirs = Arc::clone(&job);
+    let take = |job: &std::sync::Mutex<Option<_>>| job.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let thread = std::thread::Builder::new().name("zendo-ask".into());
+    if thread.spawn(move || take(&theirs).into_iter().for_each(|wait| wait())).is_err() {
+        take(&job).into_iter().for_each(|wait| wait());
+    }
+    outcome
 }

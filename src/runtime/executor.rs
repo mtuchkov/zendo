@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use super::agent_gate::AgentGate;
+use super::agent_gate::{AgentGate, Release};
 use super::guard::guarded;
 use super::lane::Lane;
 use super::perform::{Context, perform};
@@ -92,31 +92,36 @@ impl Executor {
         std::thread::spawn(move || send(&out, guarded(perform, command, &cx)));
     }
 
-    /// The commands of one step of the core were all given to `run`.
-    pub fn end_step(&self) {
-        self.gate.borrow_mut().end_step();
-    }
-
     /// A write of a document gets its number; a command for the agent goes, or waits for the
-    /// writes of its step (COMMAND-7).
+    /// last writes of the notes that its question reads (COMMAND-7).
     fn gated(&self, command: Cmd) -> Option<Cmd> {
         self.release();
         match &command {
-            Cmd::WriteNote { path, .. } => self.gate.borrow_mut().wrote(path.clone(), self.writer.expect(path)),
-            Cmd::Agent(_) | Cmd::StartAgent { .. } => return self.gate.borrow_mut().hold(command, &self.writer, self.wake()),
+            Cmd::WriteNote { path, .. } => drop(self.writer.expect(path)),
+            Cmd::Agent(_) => {
+                let releases = self.gate.borrow_mut().hold(command, &self.writer, self.wake());
+                self.apply(releases);
+                return None;
+            }
             _ => {}
         }
         Some(command)
     }
 
-    /// The commands for the agent whose writes ended go to it; a question whose note was not
-    /// written does not go, and the core hears of it (COMMAND-7).
+    /// The commands for the agent whose writes ended go to it (COMMAND-7).
     fn release(&self) {
         let ready = self.gate.borrow_mut().ready();
-        for command in ready {
-            match command {
-                Ok(command) => drop(self.services.borrow_mut().take(command)),
-                Err(key) => self.tell(Msg::QuestionNotSent { key }),
+        self.apply(ready);
+    }
+
+    /// A command goes to the agent; a question that did not go is told to the core: a note that
+    /// it reads was not written, or the user stopped it, as the agent tells a stopped turn (S72-3).
+    fn apply(&self, releases: Vec<Release>) {
+        for release in releases {
+            match release {
+                Release::Send(command) => drop(self.services.borrow_mut().take(command)),
+                Release::NotSent { key, why } => self.tell(Msg::QuestionNotSent { key, why }),
+                Release::Stopped(key) => self.tell(Msg::Agent(crate::agent::Event::TurnEnd { key, stop: "cancelled".into() })),
             }
         }
     }

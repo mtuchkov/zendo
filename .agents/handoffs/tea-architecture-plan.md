@@ -703,6 +703,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C32, 2026-12-07, found in the D28-12 fix) Enter at column 0 of an indented code line
     doubles the indent: "    fn two() {" becomes "" and "        fn two() {" (`src/text/editor/
     fence.rs`). An editor defect outside this branch's scope; to fix with a test after stage 7.
+    (C33, 2026-12-07, W2R-15) The first wrap of a 1 MB line of emoji with skin tones and combining
+    marks in the chip window takes about 12 ms, once per line and width (cached after); over the
+    8 ms of BUDGET-1; a rework of the cluster path; to look at with 8.2.
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).

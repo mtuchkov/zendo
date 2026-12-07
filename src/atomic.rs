@@ -12,6 +12,7 @@ mod in_place;
 mod lock;
 
 pub use in_place::{Locked, in_place};
+pub(crate) use in_place::backup_of;
 pub use lock::{lock, read, user_locks};
 
 /// Write `contents` to `path`: the whole content, or nothing.

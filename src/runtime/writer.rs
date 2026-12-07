@@ -1,7 +1,7 @@
 //! The writer of the runtime (chapter 14 of the zendo book): one queue for each path. One write
 //! of a path runs at one time (WRITE-1); of the requests that wait for it, only the last one stays
 //! (WRITE-2). The writes of two paths do not wait for each other. Each request of a path has a
-//! number, so that a question can wait for the write that its action asked for (COMMAND-7).
+//! number, so that a question can wait for the last write of the notes that it reads (COMMAND-7).
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
@@ -24,8 +24,8 @@ struct Queue {
     waiting: Option<(Cmd, u64)>,
     /// The requests of the path that ended, counted from the first one.
     done: u64,
-    /// The numbers of the last requests that failed.
-    failed: Vec<RangeInclusive<u64>>,
+    /// The numbers of the last requests that failed, with the failure.
+    failed: Vec<(RangeInclusive<u64>, String)>,
 }
 
 /// The failed requests that a path remembers: a question waits for the write of its own step.
@@ -62,12 +62,19 @@ impl Writer {
         *n
     }
 
-    /// Waits until the request `number` of `path` ended, or a request that took its place; true
-    /// when it wrote the file.
-    pub fn wait_for(&self, path: &std::path::Path, number: u64) -> bool {
+    /// The number of the last request of `path`, while it has not ended.
+    pub fn pending(&self, path: &std::path::Path) -> Option<u64> {
+        let last = *self.shared.asked.lock().unwrap_or_else(|e| e.into_inner()).get(path)?;
+        let done = self.shared.lock().get(path).map_or(0, |q| q.done);
+        (done < last).then_some(last)
+    }
+
+    /// Waits until the request `number` of `path` ended, or a request that took its place: the
+    /// failure, when it did not write the file.
+    pub fn wait_for(&self, path: &std::path::Path, number: u64) -> Result<(), String> {
         let paths = self.shared.lock();
         let paths = self.shared.ended.wait_while(paths, |paths| paths.get(path).is_none_or(|q| q.done < number)).unwrap_or_else(|e| e.into_inner());
-        !paths[path].failed.iter().any(|r| r.contains(&number))
+        paths[path].failed.iter().find(|(r, _)| r.contains(&number)).map_or(Ok(()), |(_, why)| Err(why.clone()))
     }
 
     /// A write of a document; returns at once. While a write of its path runs, it waits, in the
@@ -126,20 +133,20 @@ impl Shared {
         let mut next = Some((first, 1));
         while let Some((command, stands)) = next {
             let answers = (self.does)(command);
-            let wrote = answers.iter().any(|msg| matches!(msg, Msg::NoteWritten { result: Ok(_), .. }));
+            let failed = failure(&path, &answers);
             self.answer(answers);
-            next = self.next(&path, stands, wrote);
+            next = self.next(&path, stands, failed);
         }
     }
 
     /// A write of `path` that stood for `stands` requests ended; the request that waits, or the
     /// end of the queue.
-    fn next(&self, path: &std::path::Path, stands: u64, wrote: bool) -> Option<(Cmd, u64)> {
+    fn next(&self, path: &std::path::Path, stands: u64, failed: Option<String>) -> Option<(Cmd, u64)> {
         let mut paths = self.lock();
         let queue = paths.entry(path.to_path_buf()).or_default();
         queue.done += stands;
-        if !wrote {
-            queue.failed.push(queue.done + 1 - stands..=queue.done);
+        if let Some(why) = failed {
+            queue.failed.push((queue.done + 1 - stands..=queue.done, why));
             let old = queue.failed.len().saturating_sub(FAILURES);
             queue.failed.drain(..old);
         }
@@ -147,6 +154,16 @@ impl Shared {
         queue.busy = next.is_some();
         self.ended.notify_all();
         next
+    }
+}
+
+/// Why the write of `path` with the answers `answers` did not write the file; none when it did.
+fn failure(path: &std::path::Path, answers: &[Msg]) -> Option<String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    match answers.iter().find_map(|msg| if let Msg::NoteWritten { result, .. } = msg { Some(result) } else { None }) {
+        Some(Ok(_)) => None,
+        Some(Err(why)) => Some(why.clone()),
+        None => Some(format!("{name}: the file changed outside zendo")),
     }
 }
 

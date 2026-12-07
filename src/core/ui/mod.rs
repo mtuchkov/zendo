@@ -20,7 +20,7 @@ mod layout;
 mod memo;
 pub use ink::rows_colored;
 pub use memo::{asked, bytes_hashed, lines_hashed, made};
-pub(crate) use memo::{stamp, stamp_lines, stamp_text};
+pub(crate) use memo::{Fast, stamp, stamp_lines, stamp_text};
 mod overlays;
 mod paint;
 mod read;

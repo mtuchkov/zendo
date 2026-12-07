@@ -34,7 +34,9 @@ pub struct Seen {
     pub repo: bool,
     /// When the structure file changed last; none: no file.
     pub structure: Option<SystemTime>,
-    /// The number of the notes, and the newest change of a note or of the open document.
+    /// The number of the notes and of the backups `name~` of the notes and of the open document,
+    /// and the newest change of a note or of the open document. A backup that goes ends a write of
+    /// a second zendo, whose change the read of a load may have missed (S71-27).
     pub notes: (usize, Option<SystemTime>),
     /// The open document of the look, and whether its file is there.
     pub open: Option<(PathBuf, bool)>,
@@ -54,14 +56,15 @@ pub struct Seen {
 
 pub fn look(look: &Look) -> Seen {
     let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
-    let notes: Vec<Option<SystemTime>> = std::fs::read_dir(&look.notes)
-        .map(|dir| dir.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| e.metadata().and_then(|m| m.modified()).ok()).collect())
-        .unwrap_or_default();
+    let entries: Vec<std::fs::DirEntry> = std::fs::read_dir(&look.notes).map(|dir| dir.flatten().collect()).unwrap_or_default();
+    let notes: Vec<Option<SystemTime>> = entries.iter().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| e.metadata().and_then(|m| m.modified()).ok()).collect();
+    let backups = entries.iter().filter(|e| e.file_name().to_string_lossy().ends_with(".md~")).count();
+    let open_backup = look.open.as_deref().is_some_and(|p| !p.starts_with(&look.notes) && std::fs::symlink_metadata(crate::atomic::backup_of(p)).is_ok());
     let open = look.open.as_deref().and_then(modified);
     Seen {
         repo: crate::repo::is_repo(&look.root),
         structure: modified(&look.root.join(structure::FILE)),
-        notes: (notes.len(), notes.iter().copied().chain([open]).max().flatten()),
+        notes: (notes.len() + backups + usize::from(open_backup), notes.iter().copied().chain([open]).max().flatten()),
         open: look.open.clone().map(|path| (path.clone(), path.exists())),
         branches: look.branches.iter().map(|path| (path.clone(), git_branch(path))).collect(),
         worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),

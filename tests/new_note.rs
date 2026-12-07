@@ -291,3 +291,60 @@ async fn an_open_of_a_refused_file_that_went_has_no_old_reason() {
     assert!(a.docs.files().refused().is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FAIL-4, WRITE-17 (S71-27): a note whose read was busy is read again when the write of the second
+// zendo ends: the look of the disk sees its backup go.
+#[tokio::test]
+async fn a_busy_note_is_read_again_after_the_write() {
+    let root = repo("new-note-busy-again", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.tick();
+    let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join(A)).unwrap();
+    let backup = root.join(format!("{A}~"));
+    std::fs::write(&backup, "# A\n\nfirst\n").unwrap();
+    std::fs::write(root.join(A), "# A\n\nsecond\n").unwrap();
+    a.look();
+    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A\n\nfirst\n"), "the busy read keeps the text");
+    std::fs::remove_file(&backup).unwrap();
+    drop(held);
+    a.look();
+    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A\n\nsecond\n"), "read again after the write");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-3, WRITE-17 (S71-29): a file outside the notes folder whose read is busy during a load keeps
+// its text: a save in write mode is built on it, with no merge that doubles it.
+#[tokio::test]
+async fn a_busy_file_outside_the_notes_keeps_its_text() {
+    let root = repo("new-note-busy-outside", &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n\nfirst\n")]);
+    let plan = root.join("docs/plan.md");
+    let mut a = app(&root);
+    a.open_file(plan.clone());
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 0 });
+    typ(&mut a, "XYZ");
+    let held = zendo::atomic::lock(&root.join(".zendo/locks"), &plan).unwrap();
+    std::fs::write(root.join("docs/plan.md~"), "# Plan\n\nfirst\n").unwrap();
+    a.reload();
+    std::fs::remove_file(root.join("docs/plan.md~")).unwrap();
+    drop(held);
+    a.save();
+    assert_eq!(std::fs::read_to_string(&plan).unwrap(), "XYZ# Plan\n\nfirst\n");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-6 (S71-28): the message of a refused open names the file also when its name is a word of
+// the reason.
+#[tokio::test]
+async fn a_refused_file_is_named_whatever_its_name() {
+    let root = repo("new-note-refused-name", &[(A, "# A\n\nfirst\n")]);
+    std::fs::write(root.join("docs/text"), b"\x7fELF\xff\xfe").unwrap();
+    let mut a = app(&root);
+    a.open_file(root.join("docs/text"));
+    a.tick();
+    assert!(said(&a).starts_with("text: the file is not UTF-8 text"), "{}", said(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}

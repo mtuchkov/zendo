@@ -113,8 +113,12 @@ pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text:
     Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept, refused }
 }
 
-/// Why a file does not open: the words of the refused write for a file that is not UTF-8 text.
+/// Why a file does not open, without its name, which the core puts in front (S71-28): the words of
+/// the refused write for a file that is not UTF-8 text.
 fn unreadable(error: &anyhow::Error) -> String {
+    if notes::is_busy(error) {
+        return "a second zendo writes it now: open it again later".to_string();
+    }
     match error.downcast_ref::<std::string::FromUtf8Error>() {
         Some(_) => NOT_UTF8.to_string(),
         None => error.to_string(),

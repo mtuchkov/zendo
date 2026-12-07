@@ -41,6 +41,14 @@ fn a_row_holds_whole_clusters() {
         assert_eq!(rows.iter().flat_map(|r| clusters(r)).collect::<Vec<_>>(), whole, "no row starts inside a cluster at {width}");
     }
     assert_eq!(shown(&view(&["a\u{200D}\tb"]), 1, 10), ["a\u{200D}\t", "b"], "the a draws in a cell");
+    assert_eq!(shown(&view(&[&"ｶﾞ".repeat(5)]), 10, 10), ["ｶﾞｶﾞｶﾞ", "ｶﾞｶﾞ"], "a halfwidth sound mark takes a cell (W2R-16)");
+    for text in ["ｶﾞﾊﾟﾞ日本🇩🇪👍🏽", "e\u{301}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}x"] {
+        for width in 2..8 {
+            let cells = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).map(|g| usize::from(ratatui::buffer::CellWidth::cell_width(g))).sum::<usize>();
+            let one = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).count() == 1;
+            assert!(shown(&view(&[text]), width, 20).iter().all(|r| cells(r) <= width || one(r)), "{text} at {width}: the cells that ratatui draws");
+        }
+    }
 }
 
 // CLAUDE-48 (W2R-14): a mark wider than the row goes into a row of its own; control chars take no
@@ -165,8 +173,8 @@ fn a_move_up_does_not_wrap_its_line_again() {
     assert!(v.at < at && v.starts.made == made + 1, "a new width wraps the line again");
 }
 
-// CLAUDE-48 (W2R-13): the rows of text of whole chars, such as Cyrillic or CJK, are the rows that
-// their clusters give.
+// CLAUDE-48 (W2R-13, W2R-15): the rows of mixed text, where simple chars go with no work of the
+// clusters, are the rows that its clusters give.
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig {
         cases: 512,
@@ -176,12 +184,37 @@ proptest::proptest! {
     })]
 
     #[test]
-    fn the_rows_of_whole_chars_end_where_the_marks_end(line in "[ a~яЖé日本ア한\u{a0}\u{301}\u{483}\u{11a8}\u{1F3FD}\u{93e}\t]{0,60}", width in 1usize..12) {
+    fn the_rows_of_mixed_text_end_where_the_clusters_end(line in "[ a~яЖé日本ア한ｶﾞ\u{a0}\u{301}\u{483}\u{11a8}\u{1F3FD}\u{1F44D}\u{1F1E9}\u{200D}\u{93e}\u{915}\t\r\n\u{7f}]{0,60}", width in 1usize..12) {
         let starts = std::iter::successors(Some(0), |&s| (s < line.len()).then(|| marks_row_end(&line, s, width)));
         for from in starts.filter(|s| *s < line.len()) {
+            proptest::prop_assert_eq!(mixed_row_end(&line, from, width), marks_row_end(&line, from, width), "from {}", from);
             if let Some(end) = simple_row_end(&line, from, width) {
-                proptest::prop_assert_eq!(end, marks_row_end(&line, from, width), "from {}", from);
+                proptest::prop_assert_eq!(end, marks_row_end(&line, from, width), "simple from {}", from);
             }
         }
     }
+}
+
+// BUDGET-1, CLAUDE-50 (W2R-15): a move up at the first row of a line does not wrap that line, and
+// the window keeps the row starts of the line above too: up and down at the edge of two long
+// lines wrap the line above once.
+#[test]
+fn a_move_up_at_the_edge_of_two_lines_wraps_once() {
+    let line = "слово ".repeat(5_000);
+    let mut v = view(&[&line, &line]);
+    (v.scroll, v.at) = (1, 0);
+    let made = v.starts.made;
+    v.scroll_rows(ChipMove::Rows(-1), 40);
+    assert_eq!((v.scroll, v.starts.made), (0, made + 1), "only the line above is wrapped");
+    v.scroll_rows(ChipMove::Rows(1), 40);
+    v.scroll_rows(ChipMove::Rows(-1), 40);
+    v.scroll_rows(ChipMove::Rows(1), 40);
+    v.scroll_rows(ChipMove::Rows(-2), 40);
+    assert_eq!(v.starts.made, made + 1, "the row starts of the line above stay");
+    v.scroll_rows(ChipMove::Rows(12), 40);
+    v.scroll_rows(ChipMove::Rows(-1), 40);
+    v.scroll_rows(ChipMove::Rows(-20), 40);
+    v.scroll_rows(ChipMove::Rows(20), 40);
+    v.scroll_rows(ChipMove::Rows(-1), 40);
+    assert_eq!(v.starts.made, made + 2, "the line of the scroll and the line above stay wrapped");
 }

@@ -329,42 +329,56 @@ fn the_exit_waits_for_the_writes_of_documents() {
     assert_eq!(answers_now(&mut answers), ["a:900"]);
 }
 
-/// The paths whose writes the fake disk holds until the test lets them go, and the paths whose
-/// writes started: the hooks of the tests of COMMAND-7. Each test has paths of its own.
-static HELD: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
-static STARTED: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+/// The fake disk of the tests of COMMAND-7: the paths whose writes it holds until the test lets
+/// them go, and the paths whose writes started. One mutex and one condition variable (S72-8);
+/// each test has paths of its own.
+#[derive(Default)]
+struct Held {
+    held: Vec<std::path::PathBuf>,
+    started: Vec<std::path::PathBuf>,
+}
+
+static DISK: std::sync::Mutex<Held> = std::sync::Mutex::new(Held { held: Vec::new(), started: Vec::new() });
 static CHANGED: std::sync::Condvar = std::sync::Condvar::new();
 
 /// A write of a document that waits while its path is held, and fails when its body is "fails".
 fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
     let Cmd::WriteNote { path, body, .. } = command else { return slow(command, context) };
-    STARTED.lock().unwrap().push(path.clone());
+    DISK.lock().unwrap().started.push(path.clone());
     CHANGED.notify_all();
-    drop(CHANGED.wait_timeout_while(HELD.lock().unwrap(), Duration::from_secs(10), |held| held.contains(&path)).unwrap());
-    let result = if body == "fails" { Err(format!("{}: no room", path.display())) } else { Ok(body) };
+    drop(CHANGED.wait_timeout_while(DISK.lock().unwrap(), Duration::from_secs(10), |disk| disk.held.contains(&path)).unwrap());
+    let result = if body == "fails" { Err(format!("{}: no room", path.file_name().unwrap().to_string_lossy())) } else { Ok(body) };
     vec![Msg::NoteWritten { path, result }]
+}
+
+fn note_path(name: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("/command-7/{name}.md"))
 }
 
 /// A write of the note `name` that waits until the test lets it go.
 fn held_note(name: &str, body: &str) -> Cmd {
-    let path = std::path::PathBuf::from(format!("/command-7/{name}.md"));
-    HELD.lock().unwrap().push(path.clone());
-    Cmd::WriteNote { path, body: body.into(), base: None, queued: false, new: false }
+    DISK.lock().unwrap().held.push(note_path(name));
+    Cmd::WriteNote { path: note_path(name), body: body.into(), base: None, queued: false, new: false }
 }
 
 fn let_go(name: &str) {
-    HELD.lock().unwrap().retain(|p| !p.ends_with(format!("{name}.md")));
+    DISK.lock().unwrap().held.retain(|p| *p != note_path(name));
     CHANGED.notify_all();
 }
 
 /// Waits until the write of the note `name` started.
 fn started(name: &str) {
-    let started = STARTED.lock().unwrap();
-    drop(CHANGED.wait_timeout_while(started, Duration::from_secs(10), |s| !s.iter().any(|p| p.ends_with(format!("{name}.md")))).unwrap());
+    drop(CHANGED.wait_timeout_while(DISK.lock().unwrap(), Duration::from_secs(10), |disk| !disk.started.contains(&note_path(name))).unwrap());
 }
 
-fn prompt(key: &str) -> Cmd {
-    Cmd::Agent(crate::agent::Cmd::Prompt { key: key.into(), known: None, text: "a question".into(), attach: vec![] })
+/// A question of the thread `key` that reads the notes `reads`, which the core names.
+fn prompt(key: &str, reads: &[&str]) -> Cmd {
+    let attach = reads.iter().map(|name| crate::agent::Attachment::File(note_path(name))).collect();
+    Cmd::Agent(crate::agent::Cmd::Prompt { key: key.into(), known: None, text: "a question".into(), attach })
+}
+
+fn cancel(key: &str) -> Cmd {
+    Cmd::Agent(crate::agent::Cmd::Cancel { key: key.into() })
 }
 
 /// The executor with the fake disk and a fake agent, whose commands come to the second value.
@@ -376,56 +390,89 @@ fn with_agent() -> (Executor, tokio::sync::mpsc::UnboundedReceiver<crate::agent:
     (executor, asked, answers)
 }
 
-/// The commands that the agent got after the loop woke, within `wait`.
-async fn sent_after_wake(executor: &Executor, asked: &mut tokio::sync::mpsc::UnboundedReceiver<crate::agent::Cmd>, wait: Duration) -> Vec<String> {
-    let _ = tokio::time::timeout(wait, executor.wake().notified()).await;
+/// The commands that the agent got by now: their kinds and threads.
+fn sent(asked: &mut tokio::sync::mpsc::UnboundedReceiver<crate::agent::Cmd>) -> Vec<String> {
+    std::iter::from_fn(|| asked.try_recv().ok()).map(|c| format!("{c:?}").split([',', '}']).next().unwrap_or_default().replace(" {", "").trim().to_string()).collect()
+}
+
+/// The loop wakes within a second when the writes of a question end, and the questions go (S72-7).
+async fn woken(executor: &Executor) {
+    assert!(tokio::time::timeout(Duration::from_secs(1), executor.wake().notified()).await.is_ok(), "the loop did not wake");
     executor.service_messages();
-    std::iter::from_fn(|| asked.try_recv().ok()).map(|c| format!("{c:?}").split([' ', '{']).next().unwrap_or_default().to_string()).collect()
 }
 
 #[tokio::test]
 async fn a_question_goes_after_the_write_of_its_note() {
-    // COMMAND-7: one step saves the note and asks; the question goes to the agent when the write
-    // ends, not before; a command for the agent after it keeps its place behind it.
+    // COMMAND-7 (S72-1, S72-4): a question waits for the last write of the note that it reads,
+    // also of an earlier step; the commands of its thread wait behind it; the commands of another
+    // thread and the answers to the agent go at once.
     let (mut executor, mut asked, _answers) = with_agent();
     executor.run(held_note("asks", "saved"));
-    executor.run(prompt("k"));
-    executor.end_step();
-    executor.run(Cmd::Agent(crate::agent::Cmd::Cancel { key: "k".into() }));
     started("asks");
-    assert!(sent_after_wake(&executor, &mut asked, Duration::from_millis(50)).await.is_empty(), "the question went before the write ended");
+    executor.run(prompt("k", &["asks"]));
+    executor.run(Cmd::Agent(crate::agent::Cmd::Model { key: "k".into(), model: "m".into() }));
+    executor.run(cancel("other"));
+    executor.run(Cmd::Agent(crate::agent::Cmd::Answer { request: 1, option: None }));
+    assert_eq!(sent(&mut asked), ["Cancel key: \"other\"", "Answer request: 1"], "the question went before the write ended");
     let_go("asks");
-    assert_eq!(sent_after_wake(&executor, &mut asked, Duration::from_secs(10)).await, ["Prompt", "Cancel"]);
+    woken(&executor).await;
+    assert_eq!(sent(&mut asked), ["Prompt key: \"k\"", "Model key: \"k\""]);
     executor.finish(LIMIT);
 }
 
 #[tokio::test]
-async fn a_question_waits_only_for_the_write_of_its_step() {
-    // COMMAND-7: a write that an earlier step asked for does not hold the question of a step that
-    // saves nothing.
+async fn a_question_waits_only_for_the_notes_that_it_reads() {
+    // COMMAND-7 (S72-1, S72-2): a write of another note does not hold the question, and the
+    // failure of that write does not stop it.
     let (mut executor, mut asked, _answers) = with_agent();
-    executor.run(held_note("earlier", "saved"));
-    executor.end_step();
-    started("earlier");
-    executor.run(prompt("k"));
-    executor.end_step();
-    assert_eq!(std::iter::from_fn(|| asked.try_recv().ok()).count(), 1, "the question waited for a write of another step");
-    let_go("earlier");
+    executor.run(held_note("another", "fails"));
+    started("another");
+    executor.run(prompt("k", &["read"]));
+    assert_eq!(sent(&mut asked), ["Prompt key: \"k\""]);
+    let_go("another");
     executor.finish(LIMIT);
 }
 
 #[tokio::test]
 async fn a_question_whose_note_was_not_saved_does_not_go() {
-    // COMMAND-7, FAIL-2: the write of the note fails: the question does not go, the core hears it
-    // with the failure of the write, and the commands for the agent after it go.
+    // COMMAND-7 (C7-1, S72-3): a Forget of the thread drops the question that waits, and the
+    // commands of the thread after it go; the write of the note fails: the question does not go,
+    // and the core hears it with the failure, which names the note.
     let (mut executor, mut asked, mut answers) = with_agent();
     executor.run(held_note("fails", "fails"));
-    executor.run(prompt("k"));
-    executor.end_step();
+    executor.run(prompt("k", &["fails"]));
     executor.run(Cmd::Agent(crate::agent::Cmd::Forget { key: "k".into() }));
+    executor.run(Cmd::Agent(crate::agent::Cmd::Open { key: "k".into(), known: None }));
     let_go("fails");
-    assert_eq!(sent_after_wake(&executor, &mut asked, Duration::from_secs(10)).await, ["Forget"]);
-    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| m.kind().to_string()).collect();
-    assert_eq!(told, ["NoteWritten", "QuestionNotSent"]);
+    woken(&executor).await;
+    assert_eq!(sent(&mut asked), ["Forget key: \"k\"", "Open key: \"k\""], "a Forget drops the question that waits");
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
+    assert!(told.iter().any(|m| m.contains("TurnEnd") && m.contains("cancelled")), "{told:?}");
     executor.finish(LIMIT);
+
+    let (mut executor, mut asked, mut answers) = with_agent();
+    executor.run(held_note("fails-2", "fails"));
+    executor.run(prompt("k", &["fails-2"]));
+    let_go("fails-2");
+    woken(&executor).await;
+    assert!(sent(&mut asked).is_empty());
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
+    assert!(told.iter().any(|m| m.contains("QuestionNotSent") && m.contains("fails-2.md: no room")), "{told:?}");
+    executor.finish(LIMIT);
+}
+
+#[tokio::test]
+async fn a_cancel_drops_a_question_that_waits() {
+    // COMMAND-7 (S72-3): `esc` while the question waits for its write: the agent gets nothing, and
+    // the core hears the end of the turn as after a stop.
+    let (mut executor, mut asked, mut answers) = with_agent();
+    executor.run(held_note("stopped", "saved"));
+    executor.run(prompt("k", &["stopped"]));
+    executor.run(cancel("k"));
+    let_go("stopped");
+    executor.finish(LIMIT);
+    executor.service_messages();
+    assert!(sent(&mut asked).is_empty());
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
+    assert!(told.iter().any(|m| m.contains("TurnEnd") && m.contains("cancelled")), "{told:?}");
 }

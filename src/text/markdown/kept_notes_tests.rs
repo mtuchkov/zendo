@@ -276,18 +276,42 @@ fn only_a_line_that_is_there_once_takes_its_annotation_along() {
     assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
 }
 
-// DOC-19 (D28-15): the lines that take their annotations along keep their order: of a line that
-// moved over others, the longest run in order stays, and an annotation of a line out of it goes
-// or stays at its place, so the annotations stay sorted by their lines.
+// DOC-19 (D28-16): a line that moved over others takes its annotation along, out of the run of
+// lines in order too, and the annotations stay sorted by their lines.
 #[test]
-fn the_lines_that_take_their_annotations_keep_their_order() {
+fn the_lines_that_move_take_their_annotations() {
     let mut k = Kept::code("rs");
     k.update(&text_lines(&["a", "b", "c", "d", "e", "f"]), 40, None);
     k.annotate(vec![note(1, &["on b"], 1), note(3, &["on d"], 3)]);
     let src = text_lines(&["Z", "c", "d", "b", "e", "Y"]);
     k.update(&src, 40, None);
-    assert_eq!(noted_lines(&k, &src), [("d".to_string(), Some(3))]);
+    assert_eq!(noted_lines(&k, &src), [("d".to_string(), Some(3)), ("b".to_string(), Some(1))]);
     assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+}
+
+// DOC-19 (D28-16): a swap of two methods keeps each author row over its method.
+#[test]
+fn a_swap_keeps_each_annotation_over_its_line() {
+    let mut k = Kept::code("rs");
+    k.update(&text_lines(&["a", "fn b() {", "c", "d", "e", "fn f() {", "g"]), 40, None);
+    k.annotate(vec![note(1, &["Ann"], 1), note(5, &["Bob"], 5)]);
+    let src = text_lines(&["a", "fn f() {", "c", "d", "e", "fn b() {", "g"]);
+    k.update(&src, 40, None);
+    assert_eq!(noted_lines(&k, &src), [("fn f() {".to_string(), Some(5)), ("fn b() {".to_string(), Some(1))]);
+}
+
+// DOC-19 (D28-18): an editor names a change wider than the lines that changed: the new lines of
+// the narrowed change are read from its start, also with two changed places.
+#[test]
+fn a_named_change_reads_its_new_lines_at_the_narrowed_start() {
+    let mut k = Kept::code("rs");
+    let old: Vec<String> = ["a", "b", "c", "d", "e", "f", "g", "h"].map(String::from).to_vec();
+    k.update_lines(&old, None, 40, None);
+    k.annotate(vec![note(3, &["on d"], 3), note(5, &["on f"], 5)]);
+    let new: Vec<String> = ["a", "b", "c", "X", "d", "e", "f", "Y", "g", "h"].map(String::from).to_vec();
+    k.update_lines(&new, Some((0, 0)), 40, None);
+    let src: Vec<(String, Mark)> = new.iter().map(|l| (l.clone(), Mark::None)).collect();
+    assert_eq!(noted_lines(&k, &src), [("d".to_string(), Some(3)), ("f".to_string(), Some(5))]);
 }
 
 /// A step of the property test of the rows of `Kept`.
@@ -412,17 +436,47 @@ fn a_skim_above_a_window_counts_the_rows_of_the_annotations() {
 }
 
 /// A change of one place of the text in the property test of the lines of the annotations: the
-/// lines `at..at + gone` go, and `new` new lines come there.
+/// lines `at..at + gone` go, and `new` new lines come there; or lines move (D28-16).
 #[derive(Clone, Debug)]
-struct Place {
-    at: usize,
-    gone: usize,
-    new: usize,
+enum Place {
+    Splice { at: usize, gone: usize, new: usize },
+    /// The lines `at..at + len` move to the place `to` of the lines without them.
+    Move { at: usize, len: usize, to: usize },
+    Swap(usize, usize),
+    Reverse { at: usize, len: usize },
 }
 
 fn place() -> impl proptest::strategy::Strategy<Value = Place> {
     use proptest::prelude::*;
-    (any::<usize>(), 0usize..3, 0usize..3).prop_map(|(at, gone, new)| Place { at, gone, new })
+    prop_oneof![
+        (any::<usize>(), 0usize..3, 0usize..3).prop_map(|(at, gone, new)| Place::Splice { at, gone, new }),
+        (any::<usize>(), 1usize..4, any::<usize>()).prop_map(|(at, len, to)| Place::Move { at, len, to }),
+        (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Place::Swap(a, b)),
+        (any::<usize>(), 2usize..5).prop_map(|(at, len)| Place::Reverse { at, len }),
+    ]
+}
+
+/// The lines `src` after the change `p`; `fresh` counts the new lines.
+fn change_at(src: &mut Vec<(String, Mark)>, p: &Place, fresh: &mut usize) {
+    let n = src.len();
+    match *p {
+        Place::Splice { at, gone, new } => {
+            let at = at % (n + 1);
+            src.splice(at..(at + gone).min(n), (0..new).map(|_| { *fresh += 1; (format!("new {fresh}"), Mark::None) }));
+        }
+        Place::Move { at, len, to } if n > 0 => {
+            let at = at % n;
+            let moved: Vec<_> = src.drain(at..(at + len).min(n)).collect();
+            let to = to % (src.len() + 1);
+            src.splice(to..to, moved);
+        }
+        Place::Swap(a, b) if n > 0 => src.swap(a % n, b % n),
+        Place::Reverse { at, len } if n > 0 => {
+            let at = at % n;
+            src[at..(at + len).min(n)].reverse();
+        }
+        _ => {}
+    }
 }
 
 proptest::proptest! {
@@ -433,9 +487,10 @@ proptest::proptest! {
         ..proptest::prelude::ProptestConfig::default()
     })]
 
-    // DOC-19 (D28-15): one update that changes the text in several places keeps each annotation of
-    // a line that stays on that line, and puts no annotation over a line that stays from another
-    // line; the rows are the rows of a new document.
+    // DOC-19 (D28-15, D28-16): one update that changes the text in several places, with moves,
+    // swaps and reversed blocks, keeps each annotation of a line that stays on that line, and puts
+    // no annotation over a line that stays from another line; the rows are the rows of a new
+    // document.
     #[test]
     fn the_annotations_stay_with_their_lines_through_changes_in_several_places(
         count in 4usize..40,
@@ -447,11 +502,7 @@ proptest::proptest! {
         k.update(&src, 40, None);
         k.annotate(noted.iter().map(|i| i.index(count)).collect::<std::collections::BTreeSet<_>>().into_iter().map(|l| note(l, &["by"], l as u64)).collect());
         let mut fresh_line = 0;
-        for p in &places {
-            let at = p.at % (src.len() + 1);
-            let end = (at + p.gone).min(src.len());
-            src.splice(at..end, (0..p.new).map(|_| { fresh_line += 1; (format!("new {fresh_line}"), Mark::None) }));
-        }
+        places.iter().for_each(|p| change_at(&mut src, p, &mut fresh_line));
         k.update(&src, 40, None);
         let old_line = |text: &str| text.strip_prefix("line ").and_then(|n| n.parse::<u64>().ok());
         for (text, click) in noted_lines(&k, &src) {

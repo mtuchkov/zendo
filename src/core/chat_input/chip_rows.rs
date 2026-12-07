@@ -3,19 +3,21 @@
 //! a long line (CLAUDE-48, CLAUDE-50, W2R-8, W2R-9).
 use super::ChipView;
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthChar;
 
-/// The row starts of one line at one width, which the moves up use again (W2R-13). A copy of the
-/// state, not a part of it: two windows are equal without it.
+/// The row starts of the last lines that the moves up wrapped, each at its width, which they use
+/// again (W2R-13, W2R-15): the line of the scroll and the line above it. A copy of the state, not a
+/// part of it: two windows are equal without it.
 #[derive(Clone, Debug, Default)]
 pub struct RowStarts {
-    line: usize,
-    width: usize,
-    starts: Vec<usize>,
+    kept: std::collections::VecDeque<(usize, usize, Vec<usize>)>,
     /// The lines that the window wrapped for its moves up: a test sees that a move up does not
     /// wrap its line again.
     made: usize,
 }
+
+/// The lines whose row starts the window keeps.
+const KEPT_LINES: usize = 2;
 
 impl PartialEq for RowStarts {
     fn eq(&self, _: &Self) -> bool {
@@ -33,19 +35,23 @@ pub enum ChipMove {
 }
 
 /// The marks of `line` from the byte `from`: its extended grapheme clusters, which the screen draws
-/// in one place each (W2R-12). Each mark: its first byte, its end, its cells as ratatui draws
-/// them, and true for white space. A mark with a control char takes no cell: the screen draws none.
+/// in one place each (W2R-12): the oracle of the tests of `row_end`. Each mark: its first byte,
+/// its end, its cells, and true for white space.
+#[cfg(test)]
 fn marks(line: &str, from: usize) -> impl Iterator<Item = (usize, usize, usize, bool)> + '_ {
-    line[from..].grapheme_indices(true).map(move |(i, mark)| {
-        let cells = if mark.contains(char::is_control) { 0 } else { mark.width() };
-        (from + i, from + i + mark.len(), cells, mark.starts_with(char::is_whitespace))
-    })
+    line[from..].grapheme_indices(true).map(move |(i, mark)| (from + i, from + i + mark.len(), cells(mark), mark.starts_with(char::is_whitespace)))
+}
+
+/// The cells of a cluster as ratatui draws it (`cell_width`, also for a halfwidth sound mark,
+/// W2R-16); none for a cluster with a control char: the screen draws none.
+fn cells(mark: &str) -> usize {
+    if mark.contains(char::is_control) { 0 } else { usize::from(ratatui::buffer::CellWidth::cell_width(mark)) }
 }
 
 /// The end of the row of `line` that starts at the byte `from`, in `width` cells: the row breaks
 /// after its last white space, or in a word that is longer than the row.
 fn row_end(line: &str, from: usize, width: usize) -> usize {
-    ascii_row_end(line.as_bytes(), from, width).or_else(|| simple_row_end(line, from, width)).unwrap_or_else(|| marks_row_end(line, from, width))
+    ascii_row_end(line.as_bytes(), from, width).or_else(|| simple_row_end(line, from, width)).unwrap_or_else(|| mixed_row_end(line, from, width))
 }
 
 /// A char that is a cluster of its own and that joins no char before it: a letter of Latin,
@@ -55,8 +61,7 @@ fn simple(c: char) -> bool {
 }
 
 /// The end of the row that `row_end` finds, where the row and the two chars after it are simple
-/// chars, each a cluster: without the work of the clusters (BUDGET-1, W2R-13). None for other
-/// text.
+/// chars, each a cluster: with no look ahead at each char (BUDGET-1, W2R-13). None for other text.
 fn simple_row_end(line: &str, from: usize, width: usize) -> Option<usize> {
     let (mut cells, mut space) = (0, None);
     let mut chars = line[from..].char_indices().map(|(i, c)| (from + i, c));
@@ -75,7 +80,31 @@ fn simple_row_end(line: &str, from: usize, width: usize) -> Option<usize> {
     Some(line.len())
 }
 
-/// The end of the row that `row_end` finds, from the marks of the line.
+/// The end of the row that `row_end` finds, mark by mark. A simple char before another one is a
+/// cluster of its own and takes no work of the clusters (BUDGET-1, W2R-13, W2R-15).
+fn mixed_row_end(line: &str, from: usize, width: usize) -> usize {
+    let (mut cells_used, mut space) = (0, None);
+    let mut chars = line[from..].char_indices().map(|(i, c)| (from + i, c)).peekable();
+    while let Some((at, c)) = chars.next() {
+        let (end, w, white) = match simple(c) && chars.peek().is_none_or(|(_, next)| simple(*next)) {
+            true => (at + c.len_utf8(), c.width().unwrap_or(0), c.is_whitespace()),
+            false => {
+                let mark = line[at..].graphemes(true).next().unwrap_or_default();
+                while chars.next_if(|(i, _)| *i < at + mark.len()).is_some() {}
+                (at + mark.len(), cells(mark), mark.starts_with(char::is_whitespace))
+            }
+        };
+        if cells_used + w > width && cells_used > 0 {
+            return if white { end } else { space.unwrap_or(at) };
+        }
+        cells_used += w;
+        space = if white { Some(end) } else { space };
+    }
+    line.len()
+}
+
+/// The end of the row that `row_end` finds, from the clusters of the line: the oracle of the tests.
+#[cfg(test)]
 fn marks_row_end(line: &str, from: usize, width: usize) -> usize {
     let (mut cells, mut space) = (0, None);
     for (start, end, w, white) in marks(line, from) {
@@ -145,10 +174,10 @@ impl ChipView {
     fn back(&mut self, mut n: usize, width: usize) -> (usize, usize) {
         let (mut line, mut at) = (self.scroll.min(self.lines.len() - 1), self.at);
         loop {
-            let starts = self.starts_of(line, width);
-            let before = starts.partition_point(|&s| s < at);
+            // At the first byte of a line no row of it is above: the line is not wrapped (W2R-15).
+            let before = if at == 0 { 0 } else { self.starts_of(line, width).partition_point(|&s| s < at) };
             if n <= before {
-                return (line, starts[before - n]);
+                return (line, self.starts_of(line, width)[before - n]);
             }
             if line == 0 {
                 return (0, 0);
@@ -157,14 +186,21 @@ impl ChipView {
         }
     }
 
-    /// The row starts of the line `line` at `width`, kept for the next move (W2R-13).
+    /// The row starts of the line `line` at `width`, kept for the next moves (W2R-13, W2R-15).
     fn starts_of(&mut self, line: usize, width: usize) -> &[usize] {
-        let kept = &self.starts;
-        if kept.starts.is_empty() || kept.line != line || kept.width != width {
-            let made = self.starts.made + 1;
-            self.starts = RowStarts { line, width, starts: rows_of(&self.lines[line].0, 0, width).map(|(s, _)| s).collect(), made };
-        }
-        &self.starts.starts
+        let kept = &mut self.starts.kept;
+        let at = match kept.iter().position(|(l, w, _)| (*l, *w) == (line, width)) {
+            Some(at) => at,
+            None => {
+                if kept.len() == KEPT_LINES {
+                    kept.pop_front();
+                }
+                kept.push_back((line, width, rows_of(&self.lines[line].0, 0, width).map(|(s, _)| s).collect()));
+                self.starts.made += 1;
+                kept.len() - 1
+            }
+        };
+        &self.starts.kept[at].2
     }
 }
 

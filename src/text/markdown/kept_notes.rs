@@ -242,10 +242,9 @@ impl Kept {
 
     /// The source line of each annotation after the change `change` of the lines, whose new lines
     /// are `lines`: shifted with its line. The lines that changed are the ones of `change` but for
-    /// the same lines at its ends, which an editor can name too (D28-12). In them, a line that the
-    /// old and the new lines have once goes to its new place, as an update can change several
-    /// places (D28-15); another one stays on the line at its place among the new lines between
-    /// the same such lines, and goes when the change took that line away (DOC-19). Only the
+    /// the same lines at its ends, which an editor can name too (D28-12). In them, each annotation
+    /// follows its line as `change::follow_all` finds it, also through several places and moves
+    /// (D28-15, D28-16), and goes when the change took that line away (DOC-19). Only the
     /// annotations from the change on move.
     pub(super) fn shift_notes(&mut self, change: &Change, lines: &[(String, Mark)]) {
         if change.same() == change.old_end && change.same() == change.new_end {
@@ -264,12 +263,14 @@ impl Kept {
             true => Vec::new(),
             false => {
                 let (old, new) = (&self.src[same..old_end], &lines[same - change.same()..new_end - change.same()]);
-                let anchors = super::change::anchors(old, new);
+                let to = super::change::follow_all(old, new);
                 let follow = |mut n: Annotation| {
-                    n.line = same + Change::follow(&anchors, old.len(), new.len(), n.line - same)?;
+                    n.line = same + to[n.line - same]?;
                     Some(n)
                 };
-                all.drain(inside).filter_map(follow).collect()
+                let mut moved: Vec<Annotation> = all.drain(inside).filter_map(follow).collect();
+                moved.sort_by_key(|n| n.line);
+                moved
             }
         };
         all[from..].iter_mut().for_each(|n| n.line = n.line - old_end + new_end);

@@ -51,9 +51,9 @@ pub enum Msg {
     CommandFailed { command: String, error: String },
     /// The write of a document ended: the text that the file holds now, or the failure.
     NoteWritten { path: PathBuf, result: Result<String, String> },
-    /// The question of the thread `key` did not go to the agent: the write of the note that its
-    /// action saved failed (COMMAND-7).
-    QuestionNotSent { key: String },
+    /// The question of the thread `key` did not go to the agent: the write of a note that it
+    /// reads failed, for the reason `why`, which names the note (COMMAND-7).
+    QuestionNotSent { key: String, why: String },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
     NoteOutside { path: PathBuf, disk: String },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
@@ -71,7 +71,8 @@ pub enum Msg {
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
-    /// the blocks of its body; no blocks: it could not be read (DOC-9).
+    /// the blocks of its body; no blocks: it could not be read (DOC-9). `refused`: why a file that
+    /// is there could not be read, without its name (S71-21, S71-28).
     DocumentOpened { ticket: u64, path: PathBuf, read: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>>, refused: Option<String> },
     /// The answer of a source of annotations of a document (DOC-19, DOC-24).
     Annotated(Box<crate::core::editor::Annotated>),
