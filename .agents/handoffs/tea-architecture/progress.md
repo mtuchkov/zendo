@@ -2361,3 +2361,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 14:55 fix review of a42a9cc2: all accepted, new S73-12 low; 7.3 review (part6): S76-1 medium (quit from the float loses its text on a failed write), S76-2..8 low; E73-1 for the user, E73-2 message to stderr; queued after S75
 - 12-07 15:02 S75-1..7 committed as 0.140.62 (my own full check green); next: S76 batch
 - 12-07 15:18 S76-1..8, S73-12 committed as 0.140.63 (my own full check green)
+- 12-07 15:20 fix review of a05a6de2: S75-1..7 accepted (git checkout of 3,000 notes: 1 look, 1 load; saves 20 ms median); new low S75-8..11 (renamed folder keeps its watch, two extra loads, 3 gaps, a minimum time between looks: add ~1 s); queued after 7.2d
+- 12-07 15:24 fix review of ac02922d: S74-14, 17, 18 accepted; S74-15 rejected (count check misses a line added elsewhere), S74-16 rejected (cursor moves with 2-3 outside changes), S74-19 rejected for accuracy; new S74-20 medium (quit loses zendo's text while a foreign-backup question waits), S74-21..23 low; decision: merge3 -> standard diff3 like git merge-file; quit stays open once
+- 12-07 15:30 7.2d committed as 0.140.64 (my own full check green); W20-1 for the user

@@ -105,8 +105,10 @@ struct Waiting {
     chosen: Option<Side>,
     /// The user put the question off: it comes again at the next write of the file (WRITE-26).
     later: bool,
-    /// The lines of the backup that the file does not have, the first ones, and their number.
-    lost: (Vec<String>, usize),
+    /// The changes of the backup that the file loses (WRITE-20), and the first row of their list
+    /// that shows.
+    lost: Vec<Lost>,
+    scroll: usize,
     /// The keep of the text of zendo failed: the text is only in the editor (S74-1).
     failed: bool,
     /// The hash of the text of zendo that the keep put into the backup (S74-14).
@@ -140,6 +142,8 @@ pub enum Msg {
     Again { path: PathBuf, text: String },
     /// A change of the file `path` waits for the choice: the question comes again (S74-7).
     Show(PathBuf),
+    /// The list of the changes of the question that shows moves by rows (WRITE-20).
+    Scroll(isize),
 }
 
 /// What the backups tell their parent.
@@ -159,9 +163,6 @@ pub enum Out {
     Unsaved(PathBuf),
 }
 
-/// The lines of the backup that the question shows at most.
-const LOST: usize = 3;
-
 impl Conflicts {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
@@ -173,6 +174,7 @@ impl Conflicts {
             Msg::Found { path, found } => self.found(path, found),
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),
+            Msg::Scroll(by) => self.scroll(by),
             Msg::Show(path) => {
                 self.waiting.get_mut(&path).into_iter().for_each(|waiting| waiting.later = false);
                 Vec::new()
@@ -212,7 +214,7 @@ impl Conflicts {
         let waiting = self.waiting.entry(path.clone()).or_default();
         waiting.later &= waiting.chosen.is_none();
         waiting.chosen = None;
-        waiting.lost = lost(versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or(""));
+        (waiting.lost, waiting.scroll) = (lost(versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or("")), 0);
         let mut outs = vec![Out::Hold(path.clone())];
         // A keep that met a backup that was there: that backup is no text of zendo (S74-14).
         if waiting.ours && waiting.kept.is_some_and(|kept| versions.backup.hash() != Some(kept)) {
@@ -276,14 +278,6 @@ impl Conflicts {
         vec![Out::Ask(Reconcile::Choose { path, keep, file: versions.file.hash(), backup: versions.backup.hash() })]
     }
 
-    /// The file whose question shows, and the words of the question: none while no backup waits
-    /// for a choice of the user.
-    pub fn shown(&self) -> Option<(&Path, String)> {
-        let asks = |w: &&Waiting| !w.later && w.chosen.is_none() && w.versions.as_ref().is_some_and(|v| v.file.text().is_some() || v.backup.text().is_some());
-        let (path, waiting) = self.waiting.iter().find(|(_, waiting)| asks(waiting))?;
-        Some((path, question(&name(path), waiting)))
-    }
-
     /// A backup of `path` waits.
     pub fn holds(&self, path: &Path) -> bool {
         self.waiting.contains_key(path)
@@ -294,6 +288,10 @@ impl Conflicts {
 mod text;
 pub use text::meet;
 use text::{lost, name, no_text_failure, question};
+pub use text::{Lost, Row, rows};
+
+#[path = "conflicts_view.rs"]
+mod view;
 
 #[cfg(test)]
 #[path = "conflicts_tests.rs"]

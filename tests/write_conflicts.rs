@@ -56,7 +56,7 @@ async fn a_conflict_keeps_both_versions() {
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"), "the file keeps the version from outside");
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the backup has the text of zendo");
     let shown = screen(&mut a);
-    assert!(shown.contains("two versions") && shown.contains("«# A mine»") && shown.contains("keep the file"), "{shown}");
+    assert!(shown.contains("two versions") && shown.contains("− # A mine") && shown.contains("keep the file"), "{shown}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -140,7 +140,7 @@ async fn the_backup_of_a_stopped_write_is_reconciled_at_the_start() {
     let mut a = app(&root);
     a.tick();
     let shown = screen(&mut a);
-    assert!(shown.contains("second") && shown.contains("«second»"), "{shown}");
+    assert!(shown.contains("second") && shown.contains("− second"), "{shown}");
     let path = root.join(A);
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A\n\nfirst\nsecond\n"));
@@ -397,12 +397,13 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
     let path = root.join(A);
     std::fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
     outside_changes_first_line(&mut a, &root);
-    let shown = screen(&mut a);
-    assert!(shown.contains("second version") && shown.contains("keeps it apart") && !shown.contains("keeps the text of zendo"), "{shown}");
+    let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
+    assert!(asked.contains("a second version") && asked.contains("keeps it apart") && !asked.contains("keeps the text of zendo"), "{asked}");
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A older\n\nfirst\n"), "the version that the user chose");
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo, kept apart");
-    assert!(screen(&mut a).contains("keeps the text of zendo"), "the question of the text of zendo");
+    let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
+    assert!(asked.contains("keeps the text of zendo"), "the question of the text of zendo: {asked}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -484,5 +485,33 @@ async fn a_refused_move_onto_an_orphan_backup_brings_its_question() {
     a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Move { old: root.join(b), target: root.join(A), done: Some("renamed") })]);
     assert!(root.join(b).exists() && !root.join(A).exists());
     assert!(screen(&mut a).contains("two versions"), "the question of the target comes back");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-20, OVERLAY-2: the question shows each change of `name~~` that the version from outside
+// loses; on a screen of 80 by 24 the list scrolls, and the answers stay on the screen.
+#[tokio::test]
+async fn the_question_shows_every_lost_change() {
+    let paragraph = |n: usize, who: &str| format!("paragraph {n} {who}");
+    let base: String = (0..12).map(|n| format!("{}\n\n", paragraph(n, "base"))).collect();
+    let root = repo("conflict-all-changes", &[(A, &format!("# A\n\n{base}"))]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    let mine: String = (0..12).map(|n| format!("{}\n\n", paragraph(n, "mine"))).collect();
+    a.editor(zendo::core::editor::Msg::Retitle(format!("# A\n\n{}", mine.trim_end())));
+    let theirs: String = (0..12).map(|n| format!("{}\n\n", paragraph(n, "theirs"))).collect();
+    std::fs::write(root.join(A), format!("# A\n\n{theirs}")).unwrap();
+    a.reload();
+    let shown = draw(&mut a, 80, 24).join("\n");
+    assert!(shown.contains("− paragraph 0 mine") && shown.contains("keep the file"), "{shown}");
+    assert!(!shown.contains("− paragraph 11 mine"), "the list scrolls: {shown}");
+    for _ in 0..40 {
+        key(&mut a, KeyCode::Down);
+    }
+    let shown = draw(&mut a, 80, 24).join("\n");
+    assert!(shown.contains("− paragraph 11 mine") && shown.contains("+ paragraph 11 theirs") && shown.contains("keep the file"), "{shown}");
     let _ = std::fs::remove_dir_all(&root);
 }

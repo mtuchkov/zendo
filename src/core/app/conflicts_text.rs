@@ -1,6 +1,6 @@
-//! The words of the question of a backup that waits, and whether two changes meet (WRITE-18,
-//! WRITE-20 in part: the lines of the backup that the file does not have).
-use super::{BTreeSet, LOST, Version, Waiting};
+//! The words of the question of a backup that waits, the changes of the backup that the file
+//! loses (WRITE-20), and whether two changes meet (WRITE-18).
+use super::{Version, Waiting};
 
 /// The words of the question of the backup of `name`.
 pub(super) fn question(name: &str, waiting: &Waiting) -> String {
@@ -14,32 +14,52 @@ pub(super) fn question(name: &str, waiting: &Waiting) -> String {
         Some(Version::Bytes(_)) => format!(" {name} is not text."),
         _ => String::new(),
     };
-    let (lines, all) = &waiting.lost;
-    let more = match all.saturating_sub(lines.len()) {
-        0 => String::new(),
-        more => format!(" and {more} more"),
-    };
-    let lost = match lines.is_empty() {
-        true => format!(" The file has each line of {name}~~."),
-        false => format!(" Lines of {name}~~ that the file does not have: {}{more}.", lines.iter().map(|l| format!("«{l}»")).collect::<Vec<_>>().join(" ")),
+    let lost = match waiting.lost.len() {
+        0 => format!(" The file has each line of {name}~~."),
+        1 => format!(" 1 change of {name}~~ is lost with the version from outside:"),
+        n => format!(" {n} changes of {name}~~ are lost with the version from outside:"),
     };
     let apart = if waiting.apart { " The text of zendo is in neither: zendo keeps it apart and asks about it next." } else { "" };
-    format!("{what}{file}{lost}{apart} Which version stays? esc decides later.")
+    format!("{what}{file}{apart} Which version stays? esc decides later.{lost}")
 }
 
-/// The chars of a lost line that the question shows at most: a paragraph is one line (S74-9).
-const LINE: usize = 60;
+/// A change of the backup that the file loses (WRITE-20): the lines of the backup from its line
+/// `at`, from 1, and the lines of the file in their place.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Lost {
+    pub at: usize,
+    pub backup: Vec<String>,
+    pub file: Vec<String>,
+}
 
-/// The lines of `backup` with text that `file` does not have: the first ones, cut, and their
-/// number.
-pub(super) fn lost(file: &str, backup: &str) -> (Vec<String>, usize) {
-    let has: BTreeSet<&str> = file.lines().collect();
-    let lost: Vec<&str> = backup.lines().filter(|line| !line.trim().is_empty() && !has.contains(line)).collect();
-    let cut = |line: &&str| match line.char_indices().nth(LINE) {
-        Some((at, _)) => format!("{}…", &line[..at]),
-        None => line.to_string(),
-    };
-    (lost.iter().take(LOST).map(cut).collect(), lost.len())
+/// The changes of `backup` that `file` does not have: each run of lines of the backup that the
+/// file has not, with the lines of the file in its place.
+pub(super) fn lost(file: &str, backup: &str) -> Vec<Lost> {
+    let (f, b): (Vec<&str>, Vec<&str>) = (file.lines().collect(), backup.lines().collect());
+    let ops = similar::capture_diff_slices(similar::Algorithm::Patience, &f, &b);
+    let owned = |lines: &[&str]| lines.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+    let changes = ops.into_iter().filter(|op| !matches!(op, similar::DiffOp::Equal { .. }) && !op.new_range().is_empty());
+    changes.map(|op| Lost { at: op.new_range().start + 1, backup: owned(&b[op.new_range()]), file: owned(&f[op.old_range()]) }).collect()
+}
+
+/// One row of the list of the changes: the line of a change, a line that is lost, a line of the
+/// file in its place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Row {
+    At,
+    Lost,
+    File,
+}
+
+/// The rows of the list of the changes `lost`.
+pub fn rows(lost: &[Lost]) -> Vec<(Row, String)> {
+    let mut out = Vec::new();
+    for l in lost {
+        out.push((Row::At, format!("line {}", l.at)));
+        out.extend(l.backup.iter().map(|line| (Row::Lost, format!("− {line}"))));
+        out.extend(l.file.iter().map(|line| (Row::File, format!("+ {line}"))));
+    }
+    out
 }
 
 /// The text of zendo `mine` and the text from outside `theirs` meet: no merge by lines keeps

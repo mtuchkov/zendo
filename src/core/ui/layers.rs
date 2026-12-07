@@ -30,7 +30,7 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::KeyFloat => super::rekey::key_float_rect(app, &t, screen),
         Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlays::music_question(app)),
         Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &crate::core::app::external_question(app)),
-        Overlay::Conflict => super::overlays::question_rect(&t, screen, &crate::core::app::conflict::question(app).1),
+        Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
         Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
         Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
         Overlay::ChipView => chat_area(rows).and_then(|chat| super::chip_view::chip_view_rect(app, chat)).unwrap_or_default(),

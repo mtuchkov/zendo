@@ -52,7 +52,7 @@ fn a_conflict_keeps_the_text_of_zendo_and_asks() {
     c.update(Msg::Found { path: path(), found: both(text("zendo\noutside\n"), text("zendo\nmine\n")) });
     let (shown, question) = c.shown().expect("the question");
     assert_eq!(shown, path());
-    assert!(question.contains("a.md~~") && question.contains("mine") && !question.contains("zendo\n"), "{question}");
+    assert!(question.contains("a.md~~") && question.contains("1 change of a.md~~"), "{question}");
 }
 
 // WRITE-29: the answer goes with the hashes of what the question showed; the choice on the disk
@@ -77,8 +77,8 @@ fn a_changed_file_shows_the_conflict_again() {
     c.update(Msg::Answer(Some(Side::File)));
     let outs = c.update(Msg::Found { path: path(), found: both(text("zendo\nagain\n"), text("zendo\nmine\n")) });
     assert_eq!(outs, vec![Out::Hold(path())]);
-    let (_, question) = c.shown().expect("the question again");
-    assert!(question.contains("mine"), "{question}");
+    assert!(c.shown().is_some(), "the question again");
+    assert!(c.lost_rows().unwrap().iter().any(|(_, row)| row == "− mine"));
     let outs = c.update(Msg::Answer(Some(Side::File)));
     assert!(matches!(&outs[..], [Out::Ask(Reconcile::Choose { file, .. })] if *file == Some(BaseHash::of("zendo\nagain\n"))), "{outs:?}");
 }
@@ -193,14 +193,16 @@ fn a_held_write_with_no_valid_version_shows_the_failure_again() {
     assert!(matches!(&outs[..], [Out::Flash(f)] if f.contains("a.md~~")), "{outs:?}");
 }
 
-// WRITE-20 (S74-9): a long lost line is cut, so that the question and its answers fit a screen.
+// WRITE-20 (S74-9): a long lost line stays out of the words of the question: they and the
+// answers fit a screen; the list of the changes has the line.
 #[test]
-fn a_long_lost_line_is_cut() {
+fn a_long_lost_line_stays_out_of_the_question() {
     let mut c = Conflicts::default();
     let long = "word ".repeat(100);
     c.update(Msg::Found { path: path(), found: both(text("file\n"), text(&format!("{long}\n"))) });
     let (_, question) = c.shown().expect("the question");
-    assert!(question.contains('…') && question.len() < 400, "{question}");
+    assert!(!question.contains("word word") && question.len() < 400, "{question}");
+    assert!(c.lost_rows().unwrap().iter().any(|(_, row)| row.contains(long.trim_end())));
 }
 
 // WRITE-29 (S74-13, m2): a question put off comes again when a choice of zendo met other files.
@@ -212,4 +214,35 @@ fn a_choice_that_met_other_files_shows_the_question_put_off() {
     assert!(c.shown().is_none(), "two equal files go with no question");
     c.update(Msg::Found { path: path(), found: both(text("other\n"), text("same\n")) });
     assert!(c.shown().is_some());
+}
+
+// WRITE-20: the question shows each change of `name~~` that the version from outside loses: the
+// lines of `name~~`, and the lines of the file in their place.
+#[test]
+fn the_question_shows_each_lost_change() {
+    let mut c = Conflicts::default();
+    let backup = "# A\n\nfirst mine\n\nkept\n\nlast mine\n";
+    c.update(Msg::Found { path: path(), found: both(text("# A\n\nfirst\n\nkept\n\nnew from outside\n"), text(backup)) });
+    let (_, question) = c.shown().expect("the question");
+    assert!(question.contains("2 changes of a.md~~"), "{question}");
+    let rows: Vec<String> = c.lost_rows().expect("the changes").iter().map(|(_, row)| row.clone()).collect();
+    assert_eq!(rows, ["line 3", "− first mine", "+ first", "line 7", "− last mine", "+ new from outside"]);
+    assert!(lost("x\nnew from outside\n", "x\n").is_empty(), "a line that only the file has loses nothing of name~~");
+}
+
+// WRITE-20: the list of the changes scrolls within its rows; a new read of the files starts it at
+// the top.
+#[test]
+fn the_list_of_the_changes_scrolls() {
+    let mut c = kept();
+    assert_eq!(c.lost_scroll(), 0);
+    c.update(Msg::Scroll(1));
+    assert_eq!(c.lost_scroll(), 1);
+    c.update(Msg::Scroll(100));
+    assert_eq!(c.lost_scroll(), c.lost_rows().unwrap().len() - 1, "not past the last row");
+    c.update(Msg::Scroll(-100));
+    assert_eq!(c.lost_scroll(), 0);
+    c.update(Msg::Scroll(1));
+    c.update(Msg::Found { path: path(), found: both(text("zendo\nagain\n"), text("zendo\nmine\n")) });
+    assert_eq!(c.lost_scroll(), 0);
 }

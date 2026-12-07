@@ -1278,7 +1278,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   a_conflict_keeps_both_versions, no_write_while_a_backup_waits, a reconcile test of ADR 0029);
   7.2c watch + reload + merge (WRITE-11, 12, 16 folder watch, 25, 31; tests
   a_change_from_outside_reloads_a_saved_document, a_change_from_outside_merges_with_no_question);
-  7.2d WRITE-20. Defaults (W72-1..6): (1) the line of ADR 0029 "the tree, find and git status can
+  7.2d WRITE-20 (done 2026-12-07 without the explanation by Claude: the question lists every lost
+  change, scrolls, fits 80x24). Open for the user (W20-1): how Claude explains (which session,
+  when, what, where, with no agent); proposed default, not built: a key "explain" sends the lost
+  changes and both versions as a throwaway job off the loop with the ticket of the question, the
+  answer shows in the box, with no agent the box says so. Defaults (W72-1..6): (1) the line of ADR 0029 "the tree, find and git status can
   show name~~" is no longer true: a note waits for the user; (2) until 7.2b a leftover name~~
   shows only through the refused write; (3) every user file that ends in ~~ is hidden; (4) a busy
   file outside the notes reloads the notes at each look while it is busy; (5) the backup of a
@@ -1300,7 +1304,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   "If the user quits while a text of zendo waits for the choice of a version and `name~~` does
   not hold that text, then the system shall not quit at the first quit, shall name the file and
   the question in the status bar, and shall quit at a second quit; the exit shall not wait for a
-  write that waits for a choice." Default until then: today's behavior.
+  write that waits for a choice." Changed default (2026-12-07, fix review of ac02922d, S74-20):
+  the quit keeps zendo open once with a message whenever a text of zendo is in no file (a choice
+  waits, a foreign backup waits), as 6fc01c16 does for a failed write; the second quit leaves.
+  The requirement text still waits for the user. merge3 (S74-15 rejected again: 50,942 merges
+  where git asks, line loss when a side adds the same line elsewhere): rebuild it as the standard
+  diff3 of `git merge-file` (adjacent changes conflict), tested against git in the tests.
 - [ ] 7.3 The exit (WRITE-7). Done 2026-12-07 (under review): `runtime/exit.rs` waits for the writes
   with the limit (2 s) and draws "saving…"; a write that never ends ends the exit at the limit
   and names it; a failed write at the exit keeps zendo open once (the second quit leaves). Open

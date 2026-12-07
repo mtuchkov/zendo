@@ -23,9 +23,12 @@ pub(crate) fn backups_seen(app: &mut App, cmds: &mut Commands, backups: std::col
 /// `esc` decides later (WRITE-29, WRITE-26).
 pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::QuestionAct;
-    let answer = match app.keys.get::<QuestionAct>(&k) {
-        Some(QuestionAct::Yes) => Some(Side::Backup),
-        Some(QuestionAct::No) => Some(Side::File),
+    let answer = match (app.keys.get::<QuestionAct>(&k), app.keys.get::<crate::keys::ListAct>(&k)) {
+        (Some(QuestionAct::Yes), _) => Some(Side::Backup),
+        (Some(QuestionAct::No), _) => Some(Side::File),
+        // The list of the changes scrolls (WRITE-20).
+        (_, Some(crate::keys::ListAct::Down)) => return conflicts_msg(app, cmds, ConflictsMsg::Scroll(1)),
+        (_, Some(crate::keys::ListAct::Up)) => return conflicts_msg(app, cmds, ConflictsMsg::Scroll(-1)),
         _ if k.code == KeyCode::Esc => None,
         _ => return,
     };

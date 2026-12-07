@@ -6,6 +6,7 @@ mod chat;
 mod chat_plan;
 mod questions;
 mod chip_view;
+mod conflict;
 pub(crate) mod cli;
 mod code_pane;
 mod delta_pane;
