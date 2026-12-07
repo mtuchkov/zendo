@@ -1,6 +1,7 @@
 //! The chips of the chat input on the screen, the line of the open document above the input, and
 //! the chip window (CLAUDE-48 to CLAUDE-54).
 use super::*;
+use crate::core::app::ChipView;
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
 use ratatui::widgets::{Padding, Wrap};
 
@@ -48,10 +49,10 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
     let v = crate::core::app::info::composer(app).view()?;
     let rows = super::chat_places(app, chat).rows?;
     let (input, top) = (rows.input, rows.body.y);
-    let longest = v.lines.iter().map(|(l, _)| l.width()).max().unwrap_or(0).max(v.label.width() + CLOSE_BUTTON.width() + 3);
-    let inner = (longest as u16).min(crate::core::app::info::column_width(app)).min(input.right().saturating_sub(4)).max(1);
-    let lines: usize = v.lines.iter().map(|(l, _)| l.width().div_ceil(inner as usize).max(1)).sum();
-    let h = (lines as u16 + 2).min(input.y.saturating_sub(top));
+    let longest = v.widest.max(v.label.width() + CLOSE_BUTTON.width() + 3);
+    let inner = longest.min(usize::from(crate::core::app::info::column_width(app))).min(usize::from(input.right().saturating_sub(4))).max(1) as u16;
+    let room = input.y.saturating_sub(top);
+    let h = (wrapped_rows(v, usize::from(inner), usize::from(room)) + 2).min(usize::from(room)) as u16;
     let w = inner + 4;
     (h >= 3).then(|| Rect { x: input.right() - w, y: input.y - h, width: w, height: h })
 }
@@ -68,8 +69,37 @@ pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
         .padding(Padding::horizontal(1))
         .title_top(Line::from(Span::styled(format!(" {} ", v.label), Style::new().fg(t.bg).bg(color))))
         .title_top(Line::from(Span::styled(close, Style::new().fg(t.dim))).right_aligned());
-    let lines: Vec<Line> = v.lines.iter().map(|(l, dim)| Line::styled(l.clone(), Style::new().fg(if *dim { t.dim } else { t.fg }))).collect();
+    let (width, height) = (usize::from(r.width.saturating_sub(4)), usize::from(r.height.saturating_sub(2)));
+    let lines: Vec<Line> = shown_lines(v, width, height).map(|(l, dim)| Line::styled(l.to_string(), Style::new().fg(if dim { t.dim } else { t.fg }))).collect();
     f.render_widget(Clear, r);
-    f.render_widget(Paragraph::new(lines).block(block).wrap(Wrap { trim: false }).scroll((v.scroll as u16, 0)), r);
+    f.render_widget(Paragraph::new(lines).block(block).wrap(Wrap { trim: false }), r);
     fr.chip_view_rect = Some(r);
 }
+
+/// The rows of the lines of the window `v` at `width` cells, counted up to `most` (BUDGET-1).
+fn wrapped_rows(v: &ChipView, width: usize, most: usize) -> usize {
+    let mut rows = v.widths.iter().map(|w| w.div_ceil(width.max(1)).max(1));
+    rows.try_fold(0, |sum, r| if sum + r >= most { Err(sum + r) } else { Ok(sum + r) }).unwrap_or_else(|sum| sum)
+}
+
+/// The lines of the window `v` that show in `width` x `height` cells: from the line of the
+/// scroll, as many as fill the cells, each cut to the chars that the cells hold. A frame works in
+/// the size of the window, not of its text (BUDGET-1, CLAUDE-50, W2R-1).
+fn shown_lines(v: &ChipView, width: usize, height: usize) -> impl Iterator<Item = (&str, bool)> {
+    let (width, from) = (width.max(1), v.scroll.min(v.lines.len()));
+    let above = v.widths[from..].iter().scan(0, move |rows, w| {
+        let before = *rows;
+        *rows += w.div_ceil(width).max(1);
+        Some(before)
+    });
+    v.lines[from..].iter().zip(above).take_while(move |(_, before)| *before < height).map(move |((l, dim), _)| (cut(l, width * height), *dim))
+}
+
+/// The first `chars` chars of `line`.
+fn cut(line: &str, chars: usize) -> &str {
+    line.char_indices().nth(chars).map_or(line, |(i, _)| &line[..i])
+}
+
+#[cfg(test)]
+#[path = "chip_view_tests.rs"]
+mod tests;

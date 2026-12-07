@@ -89,6 +89,20 @@ fn an_output_of_500_lines_is_kept_whole() {
     }
 }
 
+// ACT-16 (W2R-5): of an output whose last whole lines fill 1 MB exactly, those lines are kept, and
+// no empty end of the line before them.
+#[test]
+fn whole_lines_of_exactly_1_mb_keep_no_part_of_the_line_before() {
+    const MB: usize = 1 << 20;
+    // A first kept line of 1,024 bytes and 1,023 lines of 1,023 bytes: 1 MB with the line breaks.
+    let whole: Vec<String> = std::iter::once("b".repeat(1024)).chain((0..1023).map(|n| format!("{:03}{}", n % 1000, "c".repeat(1020)))).collect();
+    assert_eq!(whole.join("\n").len(), MB);
+    let body = format!("a line before them\n{}", whole.join("\n"));
+    for out in outputs(&body) {
+        assert_eq!(out, whole, "the whole lines, and nothing of the line before");
+    }
+}
+
 // ACT-16: of an output over 1 MB, the last 1 MB is kept: the first kept line starts in the middle
 // of its line, at a char boundary.
 #[test]

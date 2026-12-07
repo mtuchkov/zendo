@@ -130,7 +130,7 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         Some(Place::Step { line, output }) => {
             let past = !to_line(app, cmds, line, GONE);
             if let Some(out) = output.filter(|_| past) {
-                let label = format!("{CHAT_MARK} {}", chips::text_label(&out.title));
+                let label = step_label(&out);
                 crate::core::app::chip_keys::chip_msg(app, cmds, app.state.session, crate::core::chat_input::window::Msg::Show { label, lines: out.lines });
             }
         }
@@ -141,6 +141,15 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             let place = text.zip(crate::core::app::info::note(app)).map(|(cursor, note)| crate::core::editor::TextPlace::at(note.path.clone(), 0, cursor));
             place.into_iter().for_each(|at| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Remember(at))));
         }
+    }
+}
+
+/// The label of the window that shows the output of a step: the chat mark, the whole title, and
+/// the lines of the output (INTER-15, W2R-7).
+fn step_label(out: &StepOutput) -> String {
+    match out.lines.len() {
+        1 => format!("{CHAT_MARK} {} · 1 line", out.title),
+        n => format!("{CHAT_MARK} {} · {n} lines", out.title),
     }
 }
 

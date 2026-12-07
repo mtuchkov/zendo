@@ -697,6 +697,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     write mode to read mode takes 82-102 ms and the second and third page down 8-12 ms, with or
     without annotations: over the 8 ms of BUDGET-1; to profile in stage 8 (8.2), or earlier if a
     step touches that path.
+    (C32, 2026-12-07, found in the D28-12 fix) Enter at column 0 of an indented code line
+    doubles the indent: "    fn two() {" becomes "" and "        fn two() {" (`src/text/editor/
+    fence.rs`). An editor defect outside this branch's scope; to fix with a test after stage 7.
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).

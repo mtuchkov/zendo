@@ -8,13 +8,27 @@ use std::time::{Duration, Instant};
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 
 /// The chip window: the label of the chip, its lines (the text, and true for a dim line), the
-/// scroll, and the style of the chip: 0 a text or a file, 1 text from the chat, 2 an error.
+/// scroll in lines, and the style of the chip: 0 a text or a file, 1 text from the chat, 2 an
+/// error.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChipView {
     pub label: String,
     pub lines: Vec<(String, bool)>,
+    /// The width of each line, and of the widest one, measured once when the text comes: a frame
+    /// does not measure a text of up to 1 MB again (BUDGET-1, W2R-1).
+    pub widths: Vec<usize>,
+    pub widest: usize,
     pub scroll: usize,
     pub style: usize,
+}
+
+impl ChipView {
+    /// The window of the chip `label` with the lines `lines` in the style `style`, at its top.
+    pub fn new(label: String, lines: Vec<(String, bool)>, style: usize) -> Self {
+        let widths: Vec<usize> = lines.iter().map(|(l, _)| unicode_width::UnicodeWidthStr::width(l.as_str())).collect();
+        let widest = widths.iter().copied().max().unwrap_or(0);
+        ChipView { label, lines, widths, widest, scroll: 0, style }
+    }
 }
 
 /// The lines of a context: the quoted text plain, without `> `; the line of its source dim.

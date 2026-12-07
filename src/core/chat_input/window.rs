@@ -60,7 +60,7 @@ impl Composer {
             Msg::ClickMessage { content, at } if self.double_click(&content, at) => return self.open_message_chip(&content),
             Msg::ClickChip { .. } | Msg::ClickMessage { .. } => {}
             Msg::Opened { ticket, label, opened } if self.view_opened(ticket) => {
-                let view = |lines, style| Some(ChipView { label: label.clone(), lines, scroll: 0, style });
+                let view = |lines, style| Some(ChipView::new(label.clone(), lines, style));
                 match opened {
                     Opened::Text(text) => self.view = view(text.lines().map(|l| (l.to_string(), false)).collect(), usize::from(label.starts_with(CHAT_MARK))),
                     Opened::Outside => return vec![Out::Flash(format!("{label} opens in the program of the system"))],
@@ -71,7 +71,7 @@ impl Composer {
             Msg::Show { label, lines } => {
                 // An open of a chip file that is still on its way does not replace this text.
                 self.open_view();
-                self.view = Some(ChipView { label, lines: lines.into_iter().map(|l| (l, false)).collect(), scroll: 0, style: 1 });
+                self.view = Some(ChipView::new(label, lines.into_iter().map(|l| (l, false)).collect(), 1));
             }
             Msg::Scroll(by) => self.scroll_view(by),
             Msg::Close => self.close_view(),
@@ -87,7 +87,7 @@ impl Composer {
         let name = chips::label_of(content);
         if chips::unknown(content) {
             let lines = vec![("zendo does not know what this chip brought".to_string(), true)];
-            self.view = Some(ChipView { label: name, lines, scroll: 0, style: 0 });
+            self.view = Some(ChipView::new(name, lines, 0));
             return Vec::new();
         }
         let body = chips::body_of(content);
@@ -108,7 +108,7 @@ impl Composer {
         }
         let style = usize::from(name.starts_with(CHAT_MARK));
         let lines = context.map(|ctx| context_lines(&chips::unescape(&ctx))).unwrap_or_default();
-        self.view = Some(ChipView { label: name, lines, scroll: 0, style });
+        self.view = Some(ChipView::new(name, lines, style));
         Vec::new()
     }
 }

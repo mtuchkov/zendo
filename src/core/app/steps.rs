@@ -41,8 +41,12 @@ pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, (place, line, output
     }
 }
 
-/// `a` on a step without a selection: its title, its input and its output go to the question
-/// as a chip (INTER-10). True when the cursor is on a step.
+/// The lines at the end of the output of a step that `a` puts into the question: a step keeps up
+/// to 1 MB (ACT-16), more than a question takes (INTER-10, W2R-4).
+const CHIP_LINES: usize = 200;
+
+/// `a` on a step without a selection: its title, its input and the end of its output go to the
+/// question as a chip (INTER-10). True when the cursor is on a step.
 pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
     if app.agent.view().transcript().selecting() {
         return false;
@@ -52,7 +56,8 @@ pub(crate) fn step_to_chat(app: &mut App, cmds: &mut Commands) -> bool {
     let mut ctx = format!("A step of the agent in this chat: {}\n", u.title);
     ctx.extend(u.info.input.iter().map(|i| format!("Input: {i}\n")));
     ctx.extend(u.info.exit.iter().map(|c| format!("Exit code: {c}\n")));
-    ctx.extend(u.info.output.iter().map(|l| format!("> {l}\n")));
+    let skip = u.info.output.len().saturating_sub(CHIP_LINES);
+    ctx.extend(u.info.output[skip..].iter().map(|l| format!("> {l}\n")));
     let base = format!("{CHAT_MARK} {}", chips::text_label(&u.title));
     let label = super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
     crate::core::app::info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));

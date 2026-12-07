@@ -25,9 +25,9 @@ the agent stops what it writes and reads them, and a command that runs goes on i
 `up` brings a waiting question back into the input (HISTORY-5), and takes it out of the waiting
 questions. Where the agent cannot steer, a question during a turn waits for the end of the turn.
 
-**Open a step.** In the transcript, a click on a step or `o` on it opens it under its line
-(INTER-2); for a command, the last three lines of its output (ACT-6). A click or `o` again closes
-it. A click on the file of a step opens the file at its line in the note pane. `a` adds the result
+**Open a step.** In the transcript, a click on a step or `o` on it shows its result under its
+line (INTER-2), and for a command the last three lines of its output (ACT-6). A click or `o` again
+closes it. A click on the file of a step opens the file at its line in the note pane. `a` adds the result
 of the step to the question as a chip (CLAUDE-29).
 
 **The next question.** When a turn ends and the agent suggests the next question, the empty chat

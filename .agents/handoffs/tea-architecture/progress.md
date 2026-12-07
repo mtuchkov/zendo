@@ -2325,3 +2325,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 08:57 W2 review done: 1 medium (W2R-1 chip window 25-54 ms with 1 MiB), 6 low; W2R-3/4 open with defaults; fixes queued to s664-impl
 - 12-07 09:05 7.1 review: 16 findings (S71-1 high, 4 medium); fixes after s664-impl finishes
 - 12-07 09:17 D28-12..14, D26-19/20 committed as 0.140.42 (implementer's nextest 2264 green); next: W2R by s664-impl, then 7.1 fixes
+- 12-07 09:30 W2R-1,2,4..7 committed as 0.140.43 (implementer's checks green, 2270); C32 (Enter doubles indent) in the plan; next: 7.1 fixes (s667-impl), W2R/D28 fix critics

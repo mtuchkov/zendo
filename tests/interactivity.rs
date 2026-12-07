@@ -88,13 +88,13 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Open the step `Read docs/a.md` and click its file.
+/// Open the step of `docs/a.md` and click its file.
 fn click_the_file(a: &mut App) {
     cursor_on(a, "read ·");
     key(a, KeyCode::Char('o'));
     let rows = draw(a, 400, 50);
-    let y = rows.iter().position(|r| r.contains("▾ Read docs/a.md")).unwrap();
-    let x = rows[y][..rows[y].find("Read docs/a.md").unwrap()].chars().count() + "Read ".len() + 2;
+    let y = rows.iter().position(|r| r.contains('▾') && r.contains("docs/a.md")).unwrap();
+    let x = rows[y][..rows[y].find("docs/a.md").unwrap()].chars().count() + 2;
     let (x, y) = (x as u16, y as u16);
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::NONE });
@@ -102,13 +102,29 @@ fn click_the_file(a: &mut App) {
 
 /// The chat with the done step `Read docs/a.md` at `line`, with `output`, after a click on its file.
 fn click_a_step_at(name: &str, line: u32, output: &[&str]) -> (std::path::PathBuf, App) {
-    let (root, mut a) = chat(name);
-    let output = output.iter().map(|l| l.to_string()).collect();
+    click_a_titled_step_at(name, "Read docs/a.md", line, output.iter().map(|l| l.to_string()).collect())
+}
+
+/// The chat with the done step `title` of `docs/a.md` at `line`, with `output`, after a click on
+/// its file.
+fn click_a_titled_step_at(name: &str, title: &str, line: u32, output: Vec<String>) -> (std::path::PathBuf, App) {
     let info = ToolInfo { place: Some("docs/a.md".into()), line: Some(line), output, ..Default::default() };
-    a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Done, info));
+    let step = zendo::core::app::ToolUse { id: "r1".into(), title: title.into(), kind: "read".into(), state: ToolState::Done, info: info.clone(), ..Default::default() };
+    let (root, mut a) = chat(name);
+    // No event of the agent makes a step with no title: the step comes as an item.
+    let item = zendo::core::app::Item::Tools { uses: vec![step], started: Instant::now(), took: None };
+    match title {
+        "" => a.transcript(zendo::core::transcript::Msg::Item { key: session_key(0), item, now: Instant::now() }),
+        _ => a.on_agent(tool("r1", title, "read", ToolState::Done, info)),
+    }
     click_the_file(&mut a);
     assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file opened");
     (root, a)
+}
+
+/// The label of the chip window, when it is open.
+fn window_label(a: &App) -> Option<String> {
+    zendo::core::app::info::composer(a).view().map(|v| v.label.clone())
 }
 
 /// The lines of the chip window, when it is open.
@@ -127,11 +143,36 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(window_lines(&a), Some(vec!["kept one".to_string(), "kept two".into()]), "the output of the step");
+    assert_eq!(window_label(&a).as_deref(), Some("↩ Read docs/a.md · 2 lines"), "the title of the step and the lines of its output (W2R-5, W2R-7)");
     let s = screen(&mut a);
     assert!(s.contains("kept one") && s.contains("Read docs/a.md"), "the window shows with the title of the step: {s}");
     key(&mut a, KeyCode::Esc);
     assert_eq!(window_lines(&a), None, "esc closes the window");
     assert_eq!(a.docs.files().current().map(|p| p.ends_with("docs/a.md")), Some(true), "the file stays");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// INTER-15 (W2R-5, W2R-7): the window of a step with no title is named by the file of the step,
+// with the lines of its output; a long title stays whole.
+#[tokio::test]
+async fn the_window_of_a_step_names_its_file_or_its_title() {
+    let (root, a) = click_a_titled_step_at("inter-past-end-untitled", "", 40, vec!["kept one".into()]);
+    assert_eq!(window_label(&a).as_deref(), Some("↩ docs/a.md · 1 line"));
+    let _ = std::fs::remove_dir_all(&root);
+    let (root, a) = click_a_titled_step_at("inter-past-end-long-title", "Read docs/a.md and more", 40, vec!["kept one".into(), "kept two".into(), "kept three".into()]);
+    assert_eq!(window_label(&a).as_deref(), Some("↩ Read docs/a.md and more · 3 lines"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CLAUDE-50, INTER-15 (W2R-2): `end` in the window of a step with more than 65,535 lines of output
+// shows its last line.
+#[tokio::test]
+async fn the_end_of_a_long_output_shows_in_the_window() {
+    let output: Vec<String> = (0..70_000).map(|i| format!("kept {i}")).collect();
+    let (root, mut a) = click_a_titled_step_at("inter-past-end-long", "Read docs/a.md", 40, output);
+    assert!(!screen(&mut a).contains("kept 69999"), "the window starts at the top");
+    key(&mut a, KeyCode::End);
+    assert!(screen(&mut a).contains("kept 69999"), "the last line shows");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -167,5 +208,22 @@ async fn a_step_goes_to_the_question() {
     key(&mut a, KeyCode::Char('a'));
     let ctx = zendo::core::app::info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
     assert!(ctx.contains("cargo test") && ctx.contains("Exit code: 0") && ctx.contains("> test result: ok"), "{ctx}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// INTER-10 (W2R-4): `a` on a step with a long output puts the last 200 lines of the output into
+// the question, as before ACT-16.
+#[tokio::test]
+async fn a_step_with_a_long_output_gives_its_last_200_lines_to_the_question() {
+    let (root, mut a) = chat("inter-chip-long");
+    let output = (0..300).map(|i| format!("out {i}")).collect();
+    a.on_agent(tool("b1", "cargo test", "execute", ToolState::Done, ToolInfo { input: Some("cargo test".into()), output, ..Default::default() }));
+    cursor_on(&mut a, "shell ·");
+    key(&mut a, KeyCode::Char('o'));
+    cursor_on(&mut a, "▾ cargo test");
+    key(&mut a, KeyCode::Char('a'));
+    let ctx = zendo::core::app::info::composer(&a).chips().iter().filter_map(|c| c.context.clone()).collect::<Vec<_>>().join("\n");
+    let outs: Vec<&str> = ctx.lines().filter(|l| l.starts_with("> ")).collect();
+    assert_eq!((outs.len(), outs.first().copied(), outs.last().copied()), (200, Some("> out 100"), Some("> out 299")), "{ctx}");
     let _ = std::fs::remove_dir_all(&root);
 }
