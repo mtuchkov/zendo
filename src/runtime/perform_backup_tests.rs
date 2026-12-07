@@ -152,3 +152,17 @@ fn a_keep_over_a_backup_tells_it() {
     assert_eq!(told, Found::Both(Versions { file: text("outside\n"), backup: text("older\n") }));
     assert_eq!(std::fs::read_to_string(backup(&path)).unwrap(), "older\n");
 }
+
+// WRITE-23, WRITE-26 (S73-9): a move onto the name of a file whose backup waits with no file is
+// refused as a new file of that name is: the moved note stays, and the question shows.
+#[test]
+fn a_move_onto_an_orphan_backup_waits_for_it() {
+    use crate::core::app::{FileOp, Refusal};
+    let (path, context) = file("move-onto-orphan");
+    let target = path.with_file_name("b.md");
+    std::fs::write(backup(&target), "before\n").unwrap();
+    let answers = file_op(&context, FileOp::Move { old: path.clone(), target: target.clone(), done: Some("renamed") });
+    let both = Found::Both(Versions { file: Version::Missing, backup: text("before\n") });
+    assert!(matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Backup { path: p, found }] if why.contains("b.md~~") && *p == target && *found == both), "{answers:?}");
+    assert!(path.exists() && !target.exists());
+}

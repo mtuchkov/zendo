@@ -81,9 +81,10 @@ fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) 
     if app.cfg.offline {
         return crate::core::app::info::say_offline(app);
     }
-    if app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty {
-        crate::core::app::files::save(app, cmds);
-    }
+    // The note that this action saves is a note that the question reads, also for a slash
+    // command and a question about all notes (COMMAND-7, S72-12).
+    let saved = (app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty).then(|| crate::core::app::files::save(app, cmds));
+    let saved = saved.and_then(|()| app.docs.writer().path().cloned());
     ensure_agent(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::UserAsked));
     let key = crate::core::app::info::key(app);
@@ -97,7 +98,7 @@ fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) 
     // The question waits for the writes of the notes that it reads: the files that go with it,
     // and the note that its text names, also when the note does not go again (COMMAND-7, S72-9).
     let files = attach.iter().filter_map(|a| if let Attachment::File(p) = a { Some(p.clone()) } else { None });
-    let mut reads: Vec<PathBuf> = named.into_iter().chain(files).collect();
+    let mut reads: Vec<PathBuf> = named.into_iter().chain(files).chain(saved).collect();
     reads.sort();
     reads.dedup();
     let sent = file.as_ref().map(|p| crate::core::app::info::rel(app, p));

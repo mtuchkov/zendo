@@ -59,10 +59,12 @@ pub fn commit(repo: &Path, dir: &Path, message: &str) -> Result<bool, String> {
     let rel = dir.strip_prefix(repo).unwrap_or(dir).to_string_lossy().into_owned();
     let rel = if rel.is_empty() { ".".to_string() } else { rel };
     let t = Duration::from_secs(10);
-    // `add` with an exclude takes no new folder: the backups leave the index after the add.
+    // `add` with an exclude takes no new folder: the backups leave the index after the add. A
+    // reset, not a removal from the index: a backup that an earlier commit has stays tracked with
+    // its change not staged, which the autostash of the pull keeps (S73-10).
     git(repo, &["add", "-A", "--", &rel], t)?;
     let backups = format!(":(glob){}**/*~~", if rel == "." { String::new() } else { format!("{rel}/") });
-    git(repo, &["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", &backups], t)?;
+    git(repo, &["reset", "-q", "--", &backups], t)?;
     let paths = ["--", rel.as_str(), ":(exclude,glob)**/*~~"];
     if git(repo, &[&["diff", "--cached", "--quiet"][..], &paths].concat(), t).is_ok() {
         return Ok(false);

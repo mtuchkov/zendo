@@ -46,6 +46,12 @@ pub fn question(app: &App) -> (String, String) {
     (format!("keep {name}~~"), text)
 }
 
+/// The question of the backup of `path` comes again, if it was put off: an open of the file or a
+/// refused change of it (S73-8).
+pub(crate) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+    conflicts_msg(app, cmds, ConflictsMsg::Show(path));
+}
+
 /// A move, a rename or a delete of a file whose backup waits does not go: the status bar says
 /// why, and the question shows again (WRITE-26, S74-7).
 pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {

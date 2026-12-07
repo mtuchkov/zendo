@@ -66,11 +66,13 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
 /// (WRITE-26, WRITE-23, S73-1). None when no backup waits.
 pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp) -> Option<Vec<Msg>> {
     use crate::core::app::{FileOp, Refusal};
-    let path = match op {
-        FileOp::Delete { path } | FileOp::Make { path, .. } | FileOp::Move { old: path, .. } => context.real(path.clone()),
+    let paths = match op {
+        FileOp::Delete { path } | FileOp::Make { path, .. } => vec![context.real(path.clone())],
+        // The name that a move takes can have a backup with no file too (S73-9).
+        FileOp::Move { old, target, .. } => vec![context.real(old.clone()), target.clone()],
         FileOp::MakeFolder { .. } => return None,
     };
-    let why = crate::atomic::backup_waits(&path)?;
+    let (path, why) = paths.into_iter().find_map(|path| crate::atomic::backup_waits(&path).map(|why| (path, why)))?;
     let mut answers = vec![Msg::FileDone { op: op.clone(), result: Err(Refusal::Failed(why.to_string())) }];
     answers.extend(reconcile(context, Reconcile::Look { path }));
     Some(answers)

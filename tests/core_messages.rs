@@ -702,3 +702,24 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
     assert_eq!(zendo::core::app::info::composer(&app).input().text(), "", "the input of session 0");
     let _ = std::fs::remove_dir_all(root);
 }
+
+// COMMAND-7 (S72-12): a slash command saves the note in write mode and names it in the notes that
+// it reads, so that it waits for the write.
+#[tokio::test]
+async fn a_slash_command_names_the_note_that_it_saves() {
+    let root = repo("messages-slash-reads", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let note = root.join("docs/notes/2026-11-18-a.md");
+    let mut app = app(&root);
+    app.open_file(note.clone());
+    app.tick();
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Note);
+    key(&mut app, KeyCode::Char('i'));
+    typ(&mut app, "x");
+    app.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut app, "/compact");
+    let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::now());
+    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the command saves the note");
+    assert_eq!(reads_of(&cmds), std::slice::from_ref(&note));
+    let _ = std::fs::remove_dir_all(root);
+}

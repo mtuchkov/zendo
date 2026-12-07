@@ -90,6 +90,34 @@ fn the_sync_commits_no_backup_of_zendo() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+// NOTESREP-2, WRITE-24 (S73-10): a backup that an earlier zendo committed and that is still on the
+// disk does not stop the sync: the pull with a new commit of the remote passes, no commit takes the
+// backup again, and it keeps its text.
+#[test]
+fn a_committed_backup_does_not_stop_the_sync() {
+    let (base, a, b) = two_machines("committed-backup");
+    std::fs::create_dir_all(a.join("m")).unwrap();
+    std::fs::write(a.join("m/x.md"), "# x\n").unwrap();
+    std::fs::write(a.join("m/x.md~~"), "# old\n").unwrap();
+    sh(&a, &["add", "-A", "m"]);
+    sh(&a, &["commit", "-q", "-m", "an old commit with a backup"]);
+    assert_eq!(pull_push(&a), State::Synced);
+    assert_eq!(pull_push(&b), State::Synced);
+    std::fs::create_dir_all(b.join("n")).unwrap();
+    std::fs::write(b.join("n/y.md"), "# y\n").unwrap();
+    commit(&b, &b.join("n"), "notes").unwrap();
+    assert_eq!(pull_push(&b), State::Synced);
+    std::fs::write(a.join("m/x.md"), "# x more\n").unwrap();
+    std::fs::write(a.join("m/x.md~~"), "# newer\n").unwrap();
+    assert_eq!(commit(&a, &a.join("m"), "notes"), Ok(true));
+    assert_eq!(pull_push(&a), State::Synced, "the pull passes");
+    assert!(!a.join(".git/rebase-merge").exists());
+    assert_eq!(std::fs::read_to_string(a.join("m/x.md~~")).unwrap(), "# newer\n", "the backup keeps its text");
+    let shown = std::process::Command::new("git").args(["show", "HEAD:m/x.md~~"]).current_dir(&a).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&shown.stdout), "# old\n", "no commit took the new text of the backup");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 #[test]
 fn a_new_empty_notes_repo_is_in_sync() {
     let (base, a, _) = two_machines("empty");

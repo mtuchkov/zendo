@@ -92,3 +92,23 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\none".into(), at: chrono::Local::now() });
     assert!(matches!(&out[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "theirs\none"), "{out:?}");
 }
+
+// WRITE-24 (S73-6, S73-11 L12): a load that meets an own write that waits gives no busy read: the
+// end of that write, when its backup goes, is no change of the notes.
+#[test]
+fn an_own_write_is_no_busy_read() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let at = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(10));
+    let changed = |d: &mut Docs, backups: &[&PathBuf]| {
+        let seen = crate::docs::disk::Seen { notes: (1, at), backups: backups.iter().map(|p| ((*p).clone(), Default::default())).collect(), ..Default::default() };
+        let outs = d.update(Msg::Files(FilesMsg::Seen { seen: Box::new(seen), session: 0 }));
+        outs.iter().any(|o| matches!(o, Out::Files(Effect::Seen(c)) if c.notes))
+    };
+    assert!(!changed(&mut d, &[]), "the first look");
+    d.update(Msg::Write { path: path.clone(), body: "mine".into(), at: chrono::Local::now() });
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert!(!changed(&mut d, &[&path]), "the own write runs");
+    assert!(!changed(&mut d, &[]), "its backup went: no change");
+}

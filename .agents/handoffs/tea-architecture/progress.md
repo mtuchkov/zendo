@@ -2353,3 +2353,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 13:57 S74 fixes committed as 0.140.57 (my own full check green); S74-6 requirement proposed to the user
 - 12-07 14:00 fix review of d82fd8d5/e94560ac: 13 accepted, S73-3 rejected -> S73-10 medium (rm --cached of a committed backup stops the notes sync in rebase-merge; fix: git reset -- <glob>); new low S72-12, S72-13, S73-8, S73-9, S73-11; queued after 7.2c
 - 12-07 14:08 7.2c committed as 0.140.58 (my own full check green); next: s679-impl S73-10 batch, s684-critic 7.2c
+- 12-07 14:16 S73-8..11, S72-12/13 committed as 0.140.59 (my own full check green)

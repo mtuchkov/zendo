@@ -360,3 +360,24 @@ async fn the_question_fits_a_small_screen() {
     assert!(shown.contains("Which version") && shown.contains("keep the file"), "{shown}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FAIL-6, WRITE-26 (S73-8): after `esc`, a refused delete and the open of the file bring the
+// question back, also for a backup with no file.
+#[tokio::test]
+async fn a_refused_operation_and_an_open_bring_the_question_back() {
+    let root = repo("conflict-refused-again", &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\n")]);
+    let mut a = app(&root);
+    a.tick();
+    assert!(screen(&mut a).contains("two versions"));
+    key(&mut a, KeyCode::Esc);
+    let path = root.join(A);
+    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: path.clone() })]);
+    assert!(path.exists(), "the delete does not happen");
+    assert!(screen(&mut a).contains("two versions"), "the refusal brings the question back");
+    key(&mut a, KeyCode::Esc);
+    std::fs::remove_file(&path).unwrap();
+    a.open_file(path.clone());
+    a.tick();
+    assert!(screen(&mut a).contains("two versions"), "the open of the file brings the question back");
+    let _ = std::fs::remove_dir_all(&root);
+}

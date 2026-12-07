@@ -28,3 +28,19 @@ fn a_session_with_a_question_is_not_free() {
     crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Item { key: session_key(0), item: Item::Agent("an answer".into()), now });
     assert_eq!(free_session(&app), Some(1), "session 0 got a question");
 }
+
+// COMMAND-7 (S72-13): a question about a file names it in the notes that it reads, also when a
+// follow-up question does not attach it again.
+#[test]
+fn a_question_about_a_file_names_it_in_its_reads() {
+    let mut app = crate::core::app::new::tests::app();
+    let doc = app.cfg.root.join("docs/notes/a.md");
+    for question in ["first", "second"] {
+        let scope = crate::core::app::info::scope(&app, Pass::Front);
+        let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::chat::ask_about(app, cmds, question.into(), scope, doc.clone()));
+        let reads = cmds.iter().find_map(|c| if let Cmd::Agent(crate::agent::Cmd::Prompt { reads, .. }) = c { Some(reads.clone()) } else { None });
+        assert_eq!(reads.as_deref(), Some(std::slice::from_ref(&doc)), "{question}: {cmds:?}");
+        let key = crate::core::app::info::key(&app);
+        crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::events::on_agent(app, cmds, crate::agent::Event::TurnEnd { key, stop: "end_turn".into() }));
+    }
+}

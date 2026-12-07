@@ -59,3 +59,22 @@ fn the_git_status_shows_no_backup_of_zendo() {
     assert!(diffed.contains("docs/a.md") && !diffed.contains("old.md~~"), "S73-2: no hunk of a committed backup: {diffed}");
     let _ = std::fs::remove_dir_all(&wt);
 }
+
+// WRITE-24 (S73-11, L8): a committed backup that went is no source of a move: the note with its
+// text is a new file.
+#[test]
+fn a_committed_backup_is_no_source_of_a_move() {
+    let wt = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-git-backup-move-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&wt);
+    std::fs::create_dir_all(wt.join("docs")).unwrap();
+    git(&wt, &["init", "-q", "-b", "main"]);
+    let text = "# a note with enough text that git takes it for the same file\n\nline one\nline two\n";
+    std::fs::write(wt.join("docs/a.md~~"), text).unwrap();
+    git(&wt, &["add", "."]);
+    git(&wt, &["commit", "-q", "-m", "one"]);
+    std::fs::remove_file(wt.join("docs/a.md~~")).unwrap();
+    std::fs::write(wt.join("docs/b.md"), text).unwrap();
+    git(&wt, &["add", "docs/b.md"]);
+    assert_eq!(kinds(&changes(&wt).unwrap()), [("docs/b.md".into(), ChangeKind::Added)]);
+    let _ = std::fs::remove_dir_all(&wt);
+}

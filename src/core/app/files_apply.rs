@@ -150,6 +150,10 @@ fn keys_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 /// A file operation that the runtime did not do shows why (FAIL-1). A move that the model
 /// made by itself goes back to the old path.
 fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal) {
+    // A backup of the file that waits refused it: its question comes back (S73-8).
+    if let FileOp::Delete { path } | FileOp::Move { old: path, .. } | FileOp::Make { path, .. } = &op {
+        super::conflict::show(app, cmds, path.clone());
+    }
     let why = match refusal {
         Refusal::Exists => return undo_move(app, cmds, &op, "a file with that name exists".to_string()),
         Refusal::Failed(error) => error,
