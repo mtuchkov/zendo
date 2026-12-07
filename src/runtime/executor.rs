@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::agent_gate::AgentGate;
 use super::guard::guarded;
 use super::lane::Lane;
 use super::perform::{Context, perform};
@@ -28,6 +29,8 @@ pub struct Executor {
     writer: Writer,
     /// The workers that live as long as the program; only the loop uses them.
     services: std::cell::RefCell<Services>,
+    /// The commands for the agent that wait for the writes of their step (COMMAND-7).
+    gate: std::cell::RefCell<AgentGate>,
     /// The sources of the subscriptions of the core.
     sources: std::cell::RefCell<super::sources::Sources>,
     /// `finish` ended the services.
@@ -58,11 +61,12 @@ impl Executor {
         });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, lane, writer, services, sources, finished: false }
+        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, finished: false }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
     pub fn run(&self, command: Cmd) {
+        let Some(command) = self.gated(command) else { return };
         let Some(command) = self.services.borrow_mut().take(command) else { return };
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
         // So is a scan of the tree in the sequence of the source of the tree.
@@ -86,6 +90,41 @@ impl Executor {
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
         let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
         std::thread::spawn(move || send(&out, guarded(perform, command, &cx)));
+    }
+
+    /// The commands of one step of the core were all given to `run`.
+    pub fn end_step(&self) {
+        self.gate.borrow_mut().end_step();
+    }
+
+    /// A write of a document gets its number; a command for the agent goes, or waits for the
+    /// writes of its step (COMMAND-7).
+    fn gated(&self, command: Cmd) -> Option<Cmd> {
+        self.release();
+        match &command {
+            Cmd::WriteNote { path, .. } => self.gate.borrow_mut().wrote(path.clone(), self.writer.expect(path)),
+            Cmd::Agent(_) | Cmd::StartAgent { .. } => return self.gate.borrow_mut().hold(command, &self.writer, self.wake()),
+            _ => {}
+        }
+        Some(command)
+    }
+
+    /// The commands for the agent whose writes ended go to it; a question whose note was not
+    /// written does not go, and the core hears of it (COMMAND-7).
+    fn release(&self) {
+        let ready = self.gate.borrow_mut().ready();
+        for command in ready {
+            match command {
+                Ok(command) => drop(self.services.borrow_mut().take(command)),
+                Err(key) => self.tell(Msg::QuestionNotSent { key }),
+            }
+        }
+    }
+
+    /// The agent of a test: its commands go to the test.
+    #[cfg(test)]
+    pub(crate) fn adopt_agent(&self, handle: crate::agent::AgentHandle) {
+        self.services.borrow_mut().adopt_agent(handle, tokio::sync::mpsc::unbounded_channel().1);
     }
 
     /// The cache of the view that the commands fill and the draw reads (DOC-3).
@@ -134,6 +173,7 @@ impl Executor {
 
     /// The messages that the services have now.
     pub fn service_messages(&self) -> Vec<Msg> {
+        self.release();
         self.services.borrow_mut().poll()
     }
 

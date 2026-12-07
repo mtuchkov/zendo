@@ -2330,3 +2330,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 10:00 S71 fixes committed as 0.140.44 (checks green, 2287); next: s670-critic on them, s669-impl W2R-8..11 then 7.1b
 - 12-07 10:05 fix review of cb2deed2: D28-12, 13, 6 (again), D26-19, 20 accepted; D28-14 rejected -> skipped under C29; new D28-15 (medium: changes in two places misplace annotations; undo/redo, a change on disk), D26-21 (low: commit message claim); queued to s669-impl after 7.1b
 - 12-07 10:15 W2R-8..11 committed as 0.140.45 (implementer's checks green, 2298); 7.1b in progress
+- 12-07 10:18 fix review of 3a17a028: S71-1..16 accepted; new low S71-17..22 (link + target two backups, lock folder failure, per-user lock folder, 1 s fallback, non-UTF-8 opens empty, 5 test gaps); queued to s669-impl as part 4
+- 12-07 10:25 7.1b committed as 0.140.46 (implementer's checks green, 2302); default C7-1 in the plan; part 3 (D28-15) in progress

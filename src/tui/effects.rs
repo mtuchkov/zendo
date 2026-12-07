@@ -36,6 +36,8 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
             other => executor.run(other),
         }
     }
+    // A question waits for the writes of the notes of its own step only (COMMAND-7).
+    executor.end_step();
 }
 
 #[cfg(test)]

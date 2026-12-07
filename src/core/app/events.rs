@@ -53,6 +53,14 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
     agent_msg(app, cmds, crate::core::agent::Msg::Transcript(msg));
 }
 
+/// The question of the thread `key` did not go to the agent: the write of the note that its
+/// action saved failed, and the failure of the write shows. The thread says so and ends its turn,
+/// as after an error of the agent (COMMAND-7, FAIL-2).
+pub(crate) fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String) {
+    on_agent(app, cmds, Event::Error { key: Some(key.clone()), text: "the question did not go: the note was not saved".into() });
+    on_agent(app, cmds, Event::TurnEnd { key, stop: "not sent".into() });
+}
+
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
 pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::agent::Msg) {
     agent_step(app, cmds, msg);

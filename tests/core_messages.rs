@@ -607,3 +607,23 @@ fn each_event_of_the_terminal_becomes_a_message() {
     let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 3, row: 4, modifiers: KeyModifiers::NONE };
     assert!(matches!(message(Event::Mouse(click)), Msg::Pointer(p) if p.kind == click.kind));
 }
+
+// COMMAND-7, FAIL-2: a question whose note was not written did not go to the agent: its thread
+// says so and ends its turn, as at the end of an answer.
+#[tokio::test]
+async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
+    let root = repo("messages-not-sent", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let mut app = app(&root);
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut app, "a question");
+    key(&mut app, KeyCode::Enter);
+    let key = zendo::core::app::info::key(&app);
+    assert!(app.agent.threads()[key.as_str()].busy.is_some(), "the question is on its way");
+    app.send(Msg::QuestionNotSent { key: key.clone() });
+    let thread = &app.agent.threads()[key.as_str()];
+    assert!(thread.busy.is_none(), "the turn ended");
+    let last = thread.items.iter().last().map(|i| format!("{i:?}")).unwrap_or_default();
+    assert!(last.contains("Error") && last.contains("the question did not go: the note was not saved"), "{last}");
+    let _ = std::fs::remove_dir_all(root);
+}

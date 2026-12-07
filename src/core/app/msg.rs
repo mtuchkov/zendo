@@ -51,6 +51,9 @@ pub enum Msg {
     CommandFailed { command: String, error: String },
     /// The write of a document ended: the text that the file holds now, or the failure.
     NoteWritten { path: PathBuf, result: Result<String, String> },
+    /// The question of the thread `key` did not go to the agent: the write of the note that its
+    /// action saved failed (COMMAND-7).
+    QuestionNotSent { key: String },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
     NoteOutside { path: PathBuf, disk: String },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
@@ -182,6 +185,7 @@ impl Msg {
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
+            Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::NotesFailed { .. } => "NotesFailed",

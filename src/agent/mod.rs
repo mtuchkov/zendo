@@ -202,6 +202,13 @@ impl AgentHandle {
     pub fn send(&self, cmd: Cmd) {
         let _ = self.tx.send(cmd);
     }
+
+    /// A handle whose commands go to the test that holds the receiver.
+    #[cfg(test)]
+    pub(crate) fn fake() -> (Self, tokio::sync::mpsc::UnboundedReceiver<Cmd>) {
+        let (tx, rx) = unbounded_channel();
+        (AgentHandle { tx }, rx)
+    }
 }
 
 type Answer = Box<dyn FnOnce(Option<String>) + Send>;

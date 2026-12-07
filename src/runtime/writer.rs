@@ -1,7 +1,9 @@
 //! The writer of the runtime (chapter 14 of the zendo book): one queue for each path. One write
 //! of a path runs at one time (WRITE-1); of the requests that wait for it, only the last one stays
-//! (WRITE-2). The writes of two paths do not wait for each other.
+//! (WRITE-2). The writes of two paths do not wait for each other. Each request of a path has a
+//! number, so that a question can wait for the write that its action asked for (COMMAND-7).
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Instant;
@@ -13,13 +15,30 @@ use crate::core::app::{Cmd, Msg};
 /// Does one write and gives its answers.
 pub(super) type Does = Arc<dyn Fn(Cmd) -> Vec<Msg> + Send + Sync>;
 
-/// The paths whose write runs, each with the request that waits for it.
-type Paths = HashMap<PathBuf, Option<Cmd>>;
+/// The queue of one path.
+#[derive(Default)]
+struct Queue {
+    /// A write of the path runs.
+    busy: bool,
+    /// The request that waits, and the number of requests that it stands for (WRITE-2).
+    waiting: Option<(Cmd, u64)>,
+    /// The requests of the path that ended, counted from the first one.
+    done: u64,
+    /// The numbers of the last requests that failed.
+    failed: Vec<RangeInclusive<u64>>,
+}
+
+/// The failed requests that a path remembers: a question waits for the write of its own step.
+const FAILURES: usize = 16;
+
+type Paths = HashMap<PathBuf, Queue>;
 
 struct Shared {
     paths: Mutex<Paths>,
-    /// A path has no write any more.
+    /// A write ended.
     ended: Condvar,
+    /// The number of the last request of each path that `expect` gave.
+    asked: Mutex<HashMap<PathBuf, u64>>,
     does: Does,
     results: UnboundedSender<Msg>,
 }
@@ -31,7 +50,24 @@ pub(super) struct Writer {
 
 impl Writer {
     pub fn start(does: Does, results: UnboundedSender<Msg>) -> Self {
-        Self { shared: Arc::new(Shared { paths: Mutex::default(), ended: Condvar::new(), does, results }) }
+        Self { shared: Arc::new(Shared { paths: Mutex::default(), ended: Condvar::new(), asked: Mutex::default(), does, results }) }
+    }
+
+    /// The number of the next request of `path`, which the caller pushes after each request that
+    /// it numbered before: the requests of a path come in the order of their numbers.
+    pub fn expect(&self, path: &std::path::Path) -> u64 {
+        let mut asked = self.shared.asked.lock().unwrap_or_else(|e| e.into_inner());
+        let n = asked.entry(path.to_path_buf()).or_default();
+        *n += 1;
+        *n
+    }
+
+    /// Waits until the request `number` of `path` ended, or a request that took its place; true
+    /// when it wrote the file.
+    pub fn wait_for(&self, path: &std::path::Path, number: u64) -> bool {
+        let paths = self.shared.lock();
+        let paths = self.shared.ended.wait_while(paths, |paths| paths.get(path).is_none_or(|q| q.done < number)).unwrap_or_else(|e| e.into_inner());
+        !paths[path].failed.iter().any(|r| r.contains(&number))
     }
 
     /// A write of a document; returns at once. While a write of its path runs, it waits, in the
@@ -39,14 +75,15 @@ impl Writer {
     pub fn push(&self, command: Cmd) {
         let Cmd::WriteNote { path, .. } = &command else { return self.shared.answer((self.shared.does)(command)) };
         let mut paths = self.shared.lock();
-        if let Some(waiting) = paths.get_mut(path) {
-            *waiting = Some(match waiting.take() {
-                Some(old) => replace(old, command),
-                None => command,
+        let queue = paths.entry(path.clone()).or_default();
+        if queue.busy {
+            queue.waiting = Some(match queue.waiting.take() {
+                Some((old, stands)) => (replace(old, command), stands + 1),
+                None => (command, 1),
             });
             return;
         }
-        paths.insert(path.clone(), None);
+        queue.busy = true;
         drop(paths);
         // Without a thread of its own, the caller does the write: it is late, not lost.
         let job = Arc::new(Mutex::new(Some(command)));
@@ -61,7 +98,7 @@ impl Writer {
     /// Waits until no write runs or waits, until `until`; true when none does.
     pub fn settle(&self, until: Option<Instant>) -> bool {
         let mut paths = self.shared.lock();
-        while !paths.is_empty() {
+        while paths.values().any(|q| q.busy) {
             paths = match until {
                 None => self.shared.ended.wait(paths).unwrap_or_else(|e| e.into_inner()),
                 Some(end) if Instant::now() < end => self.shared.ended.wait_timeout(paths, end - Instant::now()).unwrap_or_else(|e| e.into_inner()).0,
@@ -82,25 +119,33 @@ impl Shared {
     }
 
     /// The writes of one path, one after the other, until none waits. The answers of a write go
-    /// before the queue ends, so that a caller of `settle` finds them.
+    /// before the write counts as ended, so that a caller of `settle` or `wait_for` finds them.
     fn run(&self, first: Cmd) {
         let Cmd::WriteNote { path, .. } = &first else { return };
         let path = path.clone();
-        let mut next = Some(first);
-        while let Some(command) = next {
-            self.answer((self.does)(command));
-            next = self.next(&path);
+        let mut next = Some((first, 1));
+        while let Some((command, stands)) = next {
+            let answers = (self.does)(command);
+            let wrote = answers.iter().any(|msg| matches!(msg, Msg::NoteWritten { result: Ok(_), .. }));
+            self.answer(answers);
+            next = self.next(&path, stands, wrote);
         }
     }
 
-    /// The request that waits for `path`, or the end of its queue.
-    fn next(&self, path: &PathBuf) -> Option<Cmd> {
+    /// A write of `path` that stood for `stands` requests ended; the request that waits, or the
+    /// end of the queue.
+    fn next(&self, path: &std::path::Path, stands: u64, wrote: bool) -> Option<(Cmd, u64)> {
         let mut paths = self.lock();
-        let next = paths.get_mut(path).and_then(Option::take);
-        if next.is_none() {
-            paths.remove(path);
-            self.ended.notify_all();
+        let queue = paths.entry(path.to_path_buf()).or_default();
+        queue.done += stands;
+        if !wrote {
+            queue.failed.push(queue.done + 1 - stands..=queue.done);
+            let old = queue.failed.len().saturating_sub(FAILURES);
+            queue.failed.drain(..old);
         }
+        let next = queue.waiting.take();
+        queue.busy = next.is_some();
+        self.ended.notify_all();
         next
     }
 }

@@ -1244,6 +1244,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   the note that the same action saves. Today the executor sends the agent command at once on the
   loop thread, while the write goes to the ordered thread: the order of `Commands` only orders the
   queue. Test with a slow fake writer: the prompt goes after the write ends.
+  Done 2026-12-07 (under review): the writer numbers each request of a path and answers
+  `wait_for(path, n)`; `runtime/agent_gate.rs` holds a `Prompt` of a step that asked for note
+  writes until they end (later agent commands queue behind it). Default (C7-1): when the write
+  fails, the question does not go; `Msg::QuestionNotSent` ends the turn with "the question did
+  not go: the note was not saved".
 - [ ] 7.2 The watch and the reload; the conflict as an overlay; the merge (WRITE-12, WRITE-20 to
   WRITE-22); the recovery at the start (WRITE-23, WRITE-27, WRITE-28, WRITE-33).
 - [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
