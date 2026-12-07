@@ -44,6 +44,7 @@ mod write;
 use chat::*;
 pub use chat_plan::*;
 pub use chip_view::CHIP_DIM;
+pub(crate) use chip_view::chip_view_cells;
 use chip_view::*;
 pub(crate) use cli::blink;
 use cli::*;

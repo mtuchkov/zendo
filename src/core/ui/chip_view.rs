@@ -3,7 +3,7 @@
 use super::*;
 use crate::core::app::ChipView;
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
-use ratatui::widgets::{Padding, Wrap};
+use ratatui::widgets::Padding;
 
 /// How much of the color of the chip the background of the chip window takes (CLAUDE-49).
 pub const CHIP_DIM: f32 = 0.3;
@@ -41,6 +41,9 @@ pub(crate) fn draw_doc_line(f: &mut Frame, app: &App, pass: Pass, t: &Theme, are
 }
 
 const CLOSE_BUTTON: &str = " [ esc close ] ";
+/// The cells of the top line that the label does not take: the corners, the close button, the
+/// spaces around the label, and one cell between the label and the button.
+const LABEL_GAP: usize = 2 + CLOSE_BUTTON.len() + 2 + 1;
 
 /// The area of the chip window in the chat pane `chat`: its bottom right corner at the top right
 /// corner of the chat input, as wide as its longest line up to the text column, as high as its
@@ -49,7 +52,7 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
     let v = crate::core::app::info::composer(app).view()?;
     let rows = super::chat_places(app, chat).rows?;
     let (input, top) = (rows.input, rows.body.y);
-    let longest = v.widest.max(v.label.width() + CLOSE_BUTTON.width() + 3);
+    let longest = v.widest.max(fit_label(&v.label, usize::MAX).width() + CLOSE_BUTTON.width() + 3);
     let inner = longest.min(usize::from(crate::core::app::info::column_width(app))).min(usize::from(input.right().saturating_sub(4))).max(1) as u16;
     let room = input.y.saturating_sub(top);
     let h = (wrapped_rows(v, usize::from(inner), usize::from(room)) + 2).min(usize::from(room)) as u16;
@@ -67,37 +70,48 @@ pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
         .border_style(Style::new().fg(color))
         .style(Style::new().bg(bg).fg(t.fg))
         .padding(Padding::horizontal(1))
-        .title_top(Line::from(Span::styled(format!(" {} ", v.label), Style::new().fg(t.bg).bg(color))))
+        .title_top(Line::from(Span::styled(format!(" {} ", fit_label(&v.label, usize::from(r.width).saturating_sub(LABEL_GAP))), Style::new().fg(t.bg).bg(color))))
         .title_top(Line::from(Span::styled(close, Style::new().fg(t.dim))).right_aligned());
     let (width, height) = (usize::from(r.width.saturating_sub(4)), usize::from(r.height.saturating_sub(2)));
-    let lines: Vec<Line> = shown_lines(v, width, height).map(|(l, dim)| Line::styled(l.to_string(), Style::new().fg(if dim { t.dim } else { t.fg }))).collect();
+    // The rows of the window come wrapped from the scroll: a frame works in the size of the window,
+    // not of its text (BUDGET-1, CLAUDE-50, W2R-1).
+    let lines: Vec<Line> = v.shown(width, height).map(|(l, dim)| Line::styled(l.to_string(), Style::new().fg(if dim { t.dim } else { t.fg }))).collect();
     f.render_widget(Clear, r);
-    f.render_widget(Paragraph::new(lines).block(block).wrap(Wrap { trim: false }), r);
+    f.render_widget(Paragraph::new(lines).block(block), r);
     fr.chip_view_rect = Some(r);
 }
 
-/// The rows of the lines of the window `v` at `width` cells, counted up to `most` (BUDGET-1).
+/// The label of the chip window in `cells` cells: its white space and its control chars show as
+/// one space, and a label that is too long is cut with `…` in front of its count of lines, so that
+/// the count shows (INTER-15, W2R-10).
+fn fit_label(label: &str, cells: usize) -> String {
+    let label = label.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    if label.width() <= cells {
+        return label;
+    }
+    let (head, tail) = match label.rfind(" · ") {
+        Some(i) if label[i..].width() < cells => label.split_at(i),
+        _ => (label.as_str(), ""),
+    };
+    let (room, mut used) = (cells.saturating_sub(tail.width() + 1), 0);
+    let cut: String = head.chars().take_while(|c| {
+        used += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+        used <= room
+    }).collect();
+    format!("{cut}…{tail}")
+}
+
+/// The rows of the text of the window `v` at `width` cells, counted up to `most` (BUDGET-1).
 fn wrapped_rows(v: &ChipView, width: usize, most: usize) -> usize {
-    let mut rows = v.widths.iter().map(|w| w.div_ceil(width.max(1)).max(1));
-    rows.try_fold(0, |sum, r| if sum + r >= most { Err(sum + r) } else { Ok(sum + r) }).unwrap_or_else(|sum| sum)
+    v.rows_at(0, 0, width).take(most).count()
 }
 
-/// The lines of the window `v` that show in `width` x `height` cells: from the line of the
-/// scroll, as many as fill the cells, each cut to the chars that the cells hold. A frame works in
-/// the size of the window, not of its text (BUDGET-1, CLAUDE-50, W2R-1).
-fn shown_lines(v: &ChipView, width: usize, height: usize) -> impl Iterator<Item = (&str, bool)> {
-    let (width, from) = (width.max(1), v.scroll.min(v.lines.len()));
-    let above = v.widths[from..].iter().scan(0, move |rows, w| {
-        let before = *rows;
-        *rows += w.div_ceil(width).max(1);
-        Some(before)
-    });
-    v.lines[from..].iter().zip(above).take_while(move |(_, before)| *before < height).map(move |((l, dim), _)| (cut(l, width * height), *dim))
-}
-
-/// The first `chars` chars of `line`.
-fn cut(line: &str, chars: usize) -> &str {
-    line.char_indices().nth(chars).map_or(line, |(i, _)| &line[..i])
+/// The cells of the text of the chip window on the screen: its width and its height; None when
+/// it has no place (CLAUDE-50).
+pub(crate) fn chip_view_cells(app: &App) -> Option<(usize, usize)> {
+    let lay = super::layout(app, Pass::Front);
+    let r = lay.layers.iter().find(|l| l.overlay == crate::core::app::overlays::Overlay::ChipView)?.area;
+    (!r.is_empty()).then(|| (usize::from(r.width.saturating_sub(4)), usize::from(r.height.saturating_sub(2))))
 }
 
 #[cfg(test)]

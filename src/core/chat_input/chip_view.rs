@@ -8,26 +8,25 @@ use std::time::{Duration, Instant};
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 
 /// The chip window: the label of the chip, its lines (the text, and true for a dim line), the
-/// scroll in lines, and the style of the chip: 0 a text or a file, 1 text from the chat, 2 an
-/// error.
+/// scroll, and the style of the chip: 0 a text or a file, 1 text from the chat, 2 an error.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChipView {
     pub label: String,
     pub lines: Vec<(String, bool)>,
-    /// The width of each line, and of the widest one, measured once when the text comes: a frame
-    /// does not measure a text of up to 1 MB again (BUDGET-1, W2R-1).
-    pub widths: Vec<usize>,
+    /// The width of the widest line, measured once when the text comes: a frame does not measure
+    /// a text of up to 1 MB again (BUDGET-1, W2R-1).
     pub widest: usize,
+    /// The scroll: the line of the top row, and the first byte of that row in the line.
     pub scroll: usize,
+    pub at: usize,
     pub style: usize,
 }
 
 impl ChipView {
     /// The window of the chip `label` with the lines `lines` in the style `style`, at its top.
     pub fn new(label: String, lines: Vec<(String, bool)>, style: usize) -> Self {
-        let widths: Vec<usize> = lines.iter().map(|(l, _)| unicode_width::UnicodeWidthStr::width(l.as_str())).collect();
-        let widest = widths.iter().copied().max().unwrap_or(0);
-        ChipView { label, lines, widths, widest, scroll: 0, style }
+        let widest = lines.iter().map(|(l, _)| unicode_width::UnicodeWidthStr::width(l.as_str())).max().unwrap_or(0);
+        ChipView { label, lines, widest, scroll: 0, at: 0, style }
     }
 }
 
@@ -67,10 +66,10 @@ impl Composer {
         self.opening.resolve(ticket, ())
     }
 
-    /// Scroll the text of the chip window by `by` lines.
-    pub(in crate::core::chat_input) fn scroll_view(&mut self, by: isize) {
+    /// Move the scroll of the chip window, in rows of `width` cells.
+    pub(in crate::core::chat_input) fn scroll_view(&mut self, by: ChipMove, width: usize) {
         if let Some(v) = &mut self.view {
-            v.scroll = v.scroll.saturating_add_signed(by).min(v.lines.len().saturating_sub(1));
+            v.scroll_rows(by, width);
         }
     }
 
@@ -98,6 +97,10 @@ impl Composer {
         }
     }
 }
+
+#[path = "chip_rows.rs"]
+mod chip_rows;
+pub use chip_rows::ChipMove;
 
 #[cfg(test)]
 #[path = "chip_view_tests.rs"]

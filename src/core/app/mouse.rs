@@ -25,8 +25,8 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
             Overlay::Float if off => return crate::core::app::float::close_float(app, cmds),
             // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
             Overlay::ChipView => {
-                let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => 0 };
-                return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Scroll(by) });
+                let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => return };
+                return crate::core::app::chip_keys::scroll_chip_view(app, cmds, crate::core::app::ChipMove::Rows(by));
             }
             Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
             _ if !down => return,

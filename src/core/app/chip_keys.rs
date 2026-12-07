@@ -31,23 +31,37 @@ pub(crate) fn doc_msg(app: &mut App, cmds: &mut crate::core::app::Commands, togg
     }
 }
 
-/// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing
-/// (CLAUDE-50, CLAUDE-51).
+/// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing. A
+/// page is the rows of the window (CLAUDE-50, CLAUDE-51).
 pub(crate) fn key_chip_view(app: &mut App, cmds: &mut crate::core::app::Commands, k: KeyEvent) {
     use crate::core::chat_input::window::Msg;
     use crate::keys::ChipAct;
-    let page = 10;
-    let msg = match app.keys.get::<ChipAct>(&k) {
-        _ if k.code == KeyCode::Esc => Msg::Close,
-        Some(ChipAct::Up) => Msg::Scroll(-1),
-        Some(ChipAct::Down) => Msg::Scroll(1),
-        Some(ChipAct::PageUp) => Msg::Scroll(-page),
-        Some(ChipAct::PageDown) => Msg::Scroll(page),
-        Some(ChipAct::Top) => Msg::Scroll(isize::MIN / 2),
-        Some(ChipAct::Bottom) => Msg::Scroll(isize::MAX / 2),
+    use crate::core::app::ChipMove;
+    let page = chip_view_cells(app).1.max(1) as isize;
+    let by = match app.keys.get::<ChipAct>(&k) {
+        _ if k.code == KeyCode::Esc => return chip_msg(app, cmds, app.state.session, Msg::Close),
+        Some(ChipAct::Up) => ChipMove::Rows(-1),
+        Some(ChipAct::Down) => ChipMove::Rows(1),
+        Some(ChipAct::PageUp) => ChipMove::Rows(-page),
+        Some(ChipAct::PageDown) => ChipMove::Rows(page),
+        Some(ChipAct::Top) => ChipMove::Top,
+        Some(ChipAct::Bottom) => ChipMove::Bottom,
         _ => return,
     };
-    chip_msg(app, cmds, app.state.session, msg);
+    scroll_chip_view(app, cmds, by);
+}
+
+/// Move the scroll of the chip window, in rows of the width that it has on the screen
+/// (CLAUDE-50).
+pub(crate) fn scroll_chip_view(app: &mut App, cmds: &mut crate::core::app::Commands, by: crate::core::app::ChipMove) {
+    let width = chip_view_cells(app).0;
+    chip_msg(app, cmds, app.state.session, crate::core::chat_input::window::Msg::Scroll { by, width });
+}
+
+/// The cells of the text of the chip window on the screen: its width and its height; the width of
+/// the text column and 10 rows while it has no place.
+fn chip_view_cells(app: &App) -> (usize, usize) {
+    crate::core::ui::chip_view_cells(app).unwrap_or((usize::from(crate::core::app::info::column_width(app)), 10))
 }
 
 /// The open document of the question and the stamp of its text; None when the line of the

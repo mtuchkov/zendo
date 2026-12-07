@@ -53,8 +53,6 @@ pub enum Msg {
     TakeMessage,
     TakeContext,
     TakeAttach,
-    /// The view of a long input scrolls.
-    Scroll(isize),
     /// The edits of the input become one step of its history.
     Commit,
     /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
@@ -134,7 +132,6 @@ impl Composer {
             Msg::Commands(list) => self.set_commands(list),
             Msg::Load(draft) => *self = Composer::from_draft(&draft),
             Msg::RenameChip { old, base } => self.rename_chip(&old, &base),
-            Msg::Scroll(by) => self.scroll_view(by),
             Msg::Commit => self.input_mut().commit(),
             _ => {}
         }

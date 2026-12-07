@@ -176,6 +176,38 @@ async fn the_end_of_a_long_output_shows_in_the_window() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// CLAUDE-50, INTER-15 (W2R-9): the keys reach each row of an output of one long line: `end`
+// shows its end, and a page moves by the rows that the window shows, so no row is skipped.
+#[tokio::test]
+async fn the_keys_reach_each_row_of_a_long_line() {
+    let words: Vec<String> = (0..20_000).map(|i| format!("w{i:05}")).collect();
+    let (root, mut a) = click_a_titled_step_at("inter-past-end-one-line", "Read docs/a.md", 40, vec![words.join(" ")]);
+    assert!(!screen(&mut a).contains("w19999"), "the window starts at the top");
+    key(&mut a, KeyCode::End);
+    assert!(screen(&mut a).contains("w19999"), "the end of the line shows");
+    key(&mut a, KeyCode::Home);
+    let s = screen(&mut a);
+    let first = words.iter().filter(|w| s.contains(w.as_str())).count();
+    key(&mut a, KeyCode::PageDown);
+    let s = screen(&mut a);
+    let last_before = words[first - 1].as_str();
+    let next = words[first].as_str();
+    assert!(s.contains(next) && !s.contains(last_before), "the page starts with the row after the last one that showed: {next}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// INTER-15, CLAUDE-49 (W2R-10): a long title is cut with `…` so that the count of the lines shows,
+// and the tabs and line breaks of a title show as spaces.
+#[tokio::test]
+async fn a_long_title_keeps_the_count_of_lines_in_sight() {
+    let title = format!("Read\tdocs/a.md\n{}", "very long title ".repeat(30));
+    let (root, mut a) = click_a_titled_step_at("inter-past-end-cut-title", &title, 40, vec!["kept one".into()]);
+    let s = screen(&mut a);
+    let top = s.lines().find(|r| r.contains("[ esc close ]")).expect("the top line of the window");
+    assert!(top.contains("↩ Read docs/a.md very long") && top.contains("… · 1 line"), "{top}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // INTER-9, INTER-15: a step at a line of its file opens no chip window, also with an output.
 #[tokio::test]
 async fn a_step_at_a_line_of_its_file_opens_no_window() {

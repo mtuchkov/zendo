@@ -691,6 +691,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     takes 8-11 ms (release), over the 8 ms of BUDGET-1: the geometry moves its 110,000 rows. A
     single answer is 0.2-0.5 ms. Default: accept until a real source sends that many (git
     blame of a large file); then send answers in slices or keep the geometry in pieces.
+    The fix review of cb2deed2 rejected D28-14 on this ground (first answer after an open 8.2-8.7
+    ms, first ask 9.3-9.9 ms, after a 25-35 % gain). Decision: outcome `skipped` for D28-14 under
+    C29; to revisit with 8.2 (BUDGET-1) or with the first real source.
     (C30) About 6,000 old test lock files lie loose in /tmp from before D27-8; runs of other
     worktrees may hold them, so they stay; the user may delete `/tmp/*.lock` when no test runs.
     (C31, 2026-12-04, fix review of 54bacbd3) On 100,000 lines (release, load 37-63) `esc` from
