@@ -205,7 +205,7 @@ async fn a_long_title_keeps_the_count_of_lines_in_sight() {
     let s = screen(&mut a);
     let top = s.lines().find(|r| r.contains("[ esc close ]")).expect("the top line of the window");
     assert!(top.contains("↩ Read docs/a.md very long") && top.contains("… · 1 line"), "{top}");
-    assert!(top.contains("… · 1 line   [ esc close ]"), "a cell between the label and the close button (W2R-14): {top}");
+    assert!(top.contains("… · 1 line ─ [ esc close ]"), "a cell between the label and the close button (W2R-14): {top}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

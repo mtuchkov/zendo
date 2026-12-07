@@ -45,3 +45,14 @@ fn a_long_label_keeps_its_count() {
     assert_eq!(fit_label("label without count", 10), "label wit…");
     assert_eq!(fit_label("ab · 12345 lines", 8), "ab · 12…", "a count wider than the room is cut too");
 }
+
+// INTER-15 (W2R-14): a count exactly as wide as the room does not fit with its `…`: the label is
+// cut as a whole, and is never wider than its cells.
+#[test]
+fn a_count_as_wide_as_the_room_is_cut_too() {
+    for cells in 8..12 {
+        let fit = fit_label("ab · 1 line", cells);
+        assert!(fit.width() <= cells, "{fit} at {cells}");
+    }
+    assert_eq!(fit_label("ab · 1 line", 9), "ab · 1 l…");
+}
