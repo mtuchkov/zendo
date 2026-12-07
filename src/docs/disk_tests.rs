@@ -131,17 +131,39 @@ fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
     }
 }
 
-// WRITE-17 (S71-27): the look counts the backups `name~~` of the notes, which a write of zendo
-// makes and removes, and not the `name~` of another editor.
+// WRITE-24, WRITE-17 (S71-27): the look counts no backup `name~~` as a note: it names the files
+// whose backup is there, of the notes and of the open document, so that the core tells the end of
+// a write of a second zendo; the `name~` of another editor is neither.
 #[test]
-fn the_look_counts_the_backups_of_zendo() {
+fn the_look_tells_the_backups_apart_from_the_notes() {
     let root = repo("look-backups");
     std::fs::create_dir_all(root.join("docs/notes")).unwrap();
     std::fs::write(root.join("docs/notes/a.md"), "# a\n").unwrap();
-    let count = |root: &Path| look(&Look { root: root.to_path_buf(), notes: root.join("docs/notes"), ..Look::default() }).notes.0;
+    std::fs::write(root.join("docs/plan.md"), "# plan\n").unwrap();
+    let open = Some(root.join("docs/plan.md"));
+    let seen = |root: &Path| look(&Look { root: root.to_path_buf(), notes: root.join("docs/notes"), open: open.clone(), ..Look::default() });
+    let before = seen(&root);
+    assert!(before.backups.is_empty());
     std::fs::write(root.join("docs/notes/a.md~"), "emacs").unwrap();
-    assert_eq!(count(&root), 1, "the file of another editor");
     std::fs::write(root.join("docs/notes/a.md~~"), "# a\n").unwrap();
-    assert_eq!(count(&root), 2, "the backup of a write of zendo");
+    std::fs::write(root.join("docs/notes/gone.md~~"), "# gone\n").unwrap();
+    std::fs::write(root.join("docs/plan.md~~"), "# plan\n").unwrap();
+    let during = seen(&root);
+    assert_eq!(during.notes, before.notes, "no backup is a note");
+    let files: Vec<PathBuf> = ["docs/notes/a.md", "docs/notes/gone.md", "docs/plan.md"].iter().map(|f| root.join(f)).collect();
+    assert_eq!(during.backups.into_iter().collect::<Vec<_>>(), files);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-24: the files of the repository that a message can name have no backup `name~~` of zendo.
+#[test]
+fn the_files_of_the_repository_have_no_backup_of_zendo() {
+    let root = repo("files-backups");
+    for f in ["docs/a.md", "docs/a.md~~", "docs/b.md~"] {
+        std::fs::write(root.join(f), "# a\n").unwrap();
+    }
+    let mut files = repo_files(&root);
+    files.sort();
+    assert_eq!(files, [PathBuf::from("docs/a.md"), PathBuf::from("docs/b.md~")]);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -34,10 +34,12 @@ pub struct Seen {
     pub repo: bool,
     /// When the structure file changed last; none: no file.
     pub structure: Option<SystemTime>,
-    /// The number of the notes and of the backups `name~~` of the notes and of the open document,
-    /// and the newest change of a note or of the open document. A backup that goes ends a write of
-    /// a second zendo, whose change the read of a load may have missed (S71-27).
+    /// The number of the notes, and the newest change of a note or of the open document.
     pub notes: (usize, Option<SystemTime>),
+    /// The notes and the open document whose backup `name~~` is there: no change from outside
+    /// (WRITE-24), but its end ends the write of a second zendo, whose change the read of a load
+    /// may have missed (S71-27).
+    pub backups: BTreeSet<PathBuf>,
     /// The open document of the look, and whether its file is there.
     pub open: Option<(PathBuf, bool)>,
     /// The branch of the checkout of each path that the look named.
@@ -58,13 +60,12 @@ pub fn look(look: &Look) -> Seen {
     let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
     let entries: Vec<std::fs::DirEntry> = std::fs::read_dir(&look.notes).map(|dir| dir.flatten().collect()).unwrap_or_default();
     let notes: Vec<Option<SystemTime>> = entries.iter().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| e.metadata().and_then(|m| m.modified()).ok()).collect();
-    let backups = entries.iter().filter(|e| e.file_name().to_string_lossy().ends_with(".md~~")).count();
-    let open_backup = look.open.as_deref().is_some_and(|p| !p.starts_with(&look.notes) && std::fs::symlink_metadata(crate::atomic::backup_of(p)).is_ok());
     let open = look.open.as_deref().and_then(modified);
     Seen {
         repo: crate::repo::is_repo(&look.root),
         structure: modified(&look.root.join(structure::FILE)),
-        notes: (notes.len() + backups + usize::from(open_backup), notes.iter().copied().chain([open]).max().flatten()),
+        notes: (notes.len(), notes.iter().copied().chain([open]).max().flatten()),
+        backups: backups(&entries, look.open.as_deref()),
         open: look.open.clone().map(|path| (path.clone(), path.exists())),
         branches: look.branches.iter().map(|path| (path.clone(), git_branch(path))).collect(),
         worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),
@@ -73,6 +74,16 @@ pub fn look(look: &Look) -> Seen {
         git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
         number: look.number,
     }
+}
+
+/// The files whose backup `name~~` is there: of the entries of the notes folder, and of the open
+/// document `open` (WRITE-24, S71-27).
+fn backups(entries: &[std::fs::DirEntry], open: Option<&Path>) -> BTreeSet<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let file_of = |backup: PathBuf| backup.as_os_str().as_bytes().strip_suffix(b"~~").map(|file| PathBuf::from(std::ffi::OsStr::from_bytes(file)));
+    let notes = entries.iter().map(std::fs::DirEntry::path).filter(|p| crate::atomic::is_backup(p)).filter_map(file_of);
+    let open = open.filter(|p| std::fs::symlink_metadata(crate::atomic::backup_of(p)).is_ok()).map(Path::to_path_buf);
+    notes.chain(open).collect()
 }
 
 /// The structure file of `root` as it is now.
@@ -184,11 +195,12 @@ pub fn recap_input(root: &Path, locks: &Path, candidates: &[(String, Option<Stri
     Some(RecapInput { rel, text, head, commit })
 }
 
-/// The files of the repository, from its root; what git ignores is left out.
+/// The files of the repository, from its root; what git ignores and the backups `name~~` of zendo
+/// are left out (WRITE-24).
 pub fn repo_files(root: &Path) -> Vec<PathBuf> {
     let walk = ignore::WalkBuilder::new(root).hidden(true).git_ignore(true).require_git(false).build();
     walk.flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !crate::atomic::is_backup(e.path()))
         .filter_map(|e| e.path().strip_prefix(root).ok().map(Path::to_path_buf))
         .take(20_000)
         .collect()

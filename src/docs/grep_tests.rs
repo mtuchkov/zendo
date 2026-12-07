@@ -110,3 +110,15 @@ fn the_worker_answers_the_last_query_only() {
     assert_eq!(hits, vec![(2, 1)], "only the last query");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// WRITE-24, FIND-37: find walks no backup `name~~` of zendo, so its text gives no hit; the `name~`
+// of another editor is a file of the user.
+#[test]
+fn find_shows_no_backup_of_zendo() {
+    let root = dir("backups", &[("docs/a.md", "# A\n\nzebra\n"), ("docs/a.md~~", "# A\n\nzebra\n"), ("docs/b.md~", "# B\n")]);
+    let walked: Vec<String> = walk(std::slice::from_ref(&root)).iter().map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect();
+    assert_eq!(walked, ["docs/a.md", "docs/b.md~"]);
+    let hits = run(&root, &Ask::Text { query: "zebra".into(), regex: false });
+    assert_eq!(paths(&hits, &root), ["docs/a.md"]);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -66,7 +66,7 @@ fn walk_under(root: &Path, under: &Path, text: bool) -> (Vec<PathBuf>, Vec<PathB
             dirs.push(rel.to_path_buf());
         }
         let md = p.extension().is_some_and(|e| e == "md");
-        if entry.file_type().is_some_and(|t| t.is_file()) && (md || text && is_text(p)) {
+        if entry.file_type().is_some_and(|t| t.is_file()) && (md || text && is_text(p)) && !crate::atomic::is_backup(p) {
             files.push(rel.to_path_buf());
         }
     }
@@ -86,7 +86,7 @@ fn walk(root: &Path, wt: Option<&Path>) -> (Vec<PathBuf>, Vec<PathBuf>) {
         }
         match e.file_type() {
             Some(t) if t.is_dir() && wt.is_none() => dirs.push(rel.to_path_buf()),
-            Some(t) if t.is_file() && is_text(e.path()) => files.push(rel.to_path_buf()),
+            Some(t) if t.is_file() && is_text(e.path()) && !crate::atomic::is_backup(rel) => files.push(rel.to_path_buf()),
             _ => {}
         }
     }

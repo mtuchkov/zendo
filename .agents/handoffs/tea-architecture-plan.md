@@ -1269,6 +1269,17 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   question back into the input."
 - [ ] 7.2 The watch and the reload; the conflict as an overlay; the merge (WRITE-12, WRITE-20 to
   WRITE-22); the recovery at the start (WRITE-23, WRITE-27, WRITE-28, WRITE-33).
+  7.2 split (survey of 2026-12-07): 7.2a WRITE-24 everywhere, WRITE-33 named (done, under review);
+  7.2b recovery + conflict overlay (WRITE-18, 19, 23, 26 waits for the choice, 27, 28, 29; tests
+  a_conflict_keeps_both_versions, no_write_while_a_backup_waits, a reconcile test of ADR 0029);
+  7.2c watch + reload + merge (WRITE-11, 12, 16 folder watch, 25, 31; tests
+  a_change_from_outside_reloads_a_saved_document, a_change_from_outside_merges_with_no_question);
+  7.2d WRITE-20. Defaults (W72-1..6): (1) the line of ADR 0029 "the tree, find and git status can
+  show name~~" is no longer true: a note waits for the user; (2) until 7.2b a leftover name~~
+  shows only through the refused write; (3) every user file that ends in ~~ is hidden; (4) a busy
+  file outside the notes reloads the notes at each look while it is busy; (5) the backup of a
+  linked open document is beside its target: the look misses it, fixed in 7.2b; (6) WRITE-21 and
+  22 (parked in the spec) stay out of 7.2.
 - [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
   the config and the setup still write by a temporary file and a rename (`atomic::write`); 7.3
   moves them to `Locked::write`, or the user excepts the config files in ADR 0029.

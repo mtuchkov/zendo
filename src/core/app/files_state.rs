@@ -93,8 +93,8 @@ pub struct Files {
     first_words: Option<String>,
     /// The paths that a look was asked about.
     asked: std::collections::BTreeSet<PathBuf>,
-    /// Notes folder fingerprint (count and newest change), checked every second.
-    disk: (usize, Option<SystemTime>),
+    /// What the looks told of the notes folder, and the files whose read was busy (WRITE-24).
+    disk: disk::Watch,
     /// The day of the message that `update` handles: the Notes view groups the notes by their
     /// age (FILES-69).
     today: chrono::NaiveDate,

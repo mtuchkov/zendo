@@ -56,11 +56,12 @@ fn base(wt: &Path) -> Result<String, String> {
     }
 }
 
-/// The files that git does not track and does not ignore, from the worktree.
+/// The files that git does not track and does not ignore, from the worktree, without the backups
+/// `name~~` of zendo (WRITE-24).
 fn untracked(wt: &Path) -> Result<Vec<String>, String> {
     // `-z`: each path as it is, also with a tab, a quote or a new line in it.
     let out = git(wt, &[PLAIN[0], PLAIN[1], "ls-files", "-z", "--others", "--exclude-standard"], LIMIT)?;
-    Ok(out.split('\0').filter(|l| !l.is_empty()).map(str::to_string).collect())
+    Ok(out.split('\0').filter(|l| !l.is_empty() && !crate::atomic::is_backup(Path::new(l))).map(str::to_string).collect())
 }
 
 /// The kind of the change of a file (FILES-83). A moved or renamed file has two places: the old
@@ -130,11 +131,12 @@ fn with_new(mut out: Vec<Change>, new: Vec<String>) -> Vec<Change> {
 }
 
 /// The files that differ from the base: changed, new (also not tracked), deleted and moved, in path
-/// order; or the error of git.
+/// order, without the backups `name~~` of zendo (WRITE-24); or the error of git.
 pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
     let base = base(wt)?;
     let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-z", "-M", &base], LIMIT)?;
     let mut out = with_new(parse(&tracked), untracked(wt)?);
+    out.retain(|c| !crate::atomic::is_backup(&c.rel));
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     out.dedup_by(|a, b| a.rel == b.rel);
     Ok(out)
@@ -176,7 +178,7 @@ pub(super) fn text_files(dir: &Path) -> Vec<PathBuf> {
     let walk = ignore::WalkBuilder::new(dir).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(false).build();
     let mut out: Vec<PathBuf> = walk
         .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && is_text(e.path()))
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && is_text(e.path()) && !crate::atomic::is_backup(e.path()))
         .filter_map(|e| e.path().strip_prefix(dir).ok().map(Path::to_path_buf))
         .collect();
     out.sort();

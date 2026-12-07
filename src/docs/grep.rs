@@ -77,12 +77,13 @@ impl Ask {
     }
 }
 
-/// Every file under the roots that git does not ignore, outside hidden folders, sorted.
+/// Every file under the roots that git does not ignore, outside hidden folders, sorted; no backup
+/// `name~~` of zendo (WRITE-24).
 pub fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = roots
         .iter()
         .flat_map(|r| ignore::WalkBuilder::new(r).hidden(true).git_ignore(true).require_git(false).build().flatten())
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !crate::atomic::is_backup(e.path()))
         .map(ignore::DirEntry::into_path)
         .take(MAX_FILES)
         .collect();

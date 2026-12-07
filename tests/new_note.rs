@@ -142,8 +142,8 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FAIL-6, FAIL-5 (S71-21): a file that is not UTF-8 text opens with no text and says why; `i`
-// says it again and starts no new note over it, and its bytes stay.
+// WRITE-33, FAIL-6, FAIL-5 (S71-21): a file that is not UTF-8 text opens with no text and says
+// why; `i` says it again and starts no new note over it, and its bytes stay.
 #[tokio::test]
 async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     let root = repo("new-note-latin1", &[(A, "# A\n\nfirst\n")]);
@@ -208,8 +208,9 @@ fn said(a: &zendo::runtime::Driver) -> String {
     a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
 }
 
-// FAIL-4, FAIL-6 (S71-24): a refused open ends: the pane says why while it shows; the open of the
-// file again reads it, and a load that brings its text ends the reason too, so `i` writes it.
+// WRITE-33, FAIL-4, FAIL-6 (S71-24): a refused open ends: the pane says why while it shows; the
+// open of the file again reads it, and a load that brings its text ends the reason too, so `i`
+// writes it.
 #[tokio::test]
 async fn a_refused_open_ends_when_the_file_reads() {
     let root = repo("new-note-refused-ends", &[(A, "# A\n\nfirst\n")]);

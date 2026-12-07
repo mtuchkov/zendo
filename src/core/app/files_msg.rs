@@ -88,7 +88,13 @@ impl Files {
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
             Msg::Done { op, result, at } => self.done(op, result, at),
-            Msg::Loaded { ticket, notes, gone, waiting } => self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path)).then_some(Effect::Loaded),
+            Msg::Loaded { ticket, notes, gone, waiting } => {
+                let taken = self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path));
+                if taken {
+                    self.disk.busy(waiting);
+                }
+                taken.then_some(Effect::Loaded)
+            }
             Msg::LoadFailed { ticket, error } => return self.load_failed(ticket, &error),
             Msg::NextLook => Some(Effect::Look(self.next_look())),
             Msg::Watch(paths) => self.watch(&paths).then_some(Effect::Watched),

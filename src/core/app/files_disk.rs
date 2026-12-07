@@ -4,7 +4,9 @@ use super::{Effect, Files};
 use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
 use crate::docs::tree::View;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 impl Files {
     /// The saved tree view, else the structure when the repo has one, else docs.
@@ -70,9 +72,7 @@ impl Files {
         let came = here.is_some_and(|(_, there)| there) && self.peek.on().is_none() && self.note().is_none();
         let structure = seen.structure != self.structure_seen;
         self.structure_seen = seen.structure;
-        let first = self.disk.1.is_none() && self.disk.0 == 0;
-        let notes = seen.notes != self.disk && !first;
-        self.disk = seen.notes;
+        let notes = self.disk.seen(seen.notes, &seen.backups);
         Changed { structure, notes, worktree, follow, absent, git, came }
     }
 
@@ -162,6 +162,33 @@ impl Files {
     /// The folder of the notes and the open document, for a look.
     pub(crate) fn look_at(&self) -> (PathBuf, Option<PathBuf>) {
         (self.store.dir.clone(), self.current.clone())
+    }
+}
+
+/// What the looks of the disk told of the notes and of the open document, and the files whose read
+/// a second zendo held at the last load (S71-23).
+#[derive(Debug, Default)]
+pub(crate) struct Watch {
+    /// The number of the notes, and the newest change of a note or of the open document.
+    notes: (usize, Option<SystemTime>),
+    busy: Vec<PathBuf>,
+}
+
+impl Watch {
+    /// The notes changed since the look before; the first look only takes their state. A backup
+    /// that comes or goes is no change (WRITE-24); a file whose read was busy and that has no
+    /// backup now is: the write of a second zendo ended, and the load missed it (S71-27).
+    fn seen(&mut self, notes: (usize, Option<SystemTime>), backups: &BTreeSet<PathBuf>) -> bool {
+        let first = self.notes.1.is_none() && self.notes.0 == 0;
+        let ended = self.busy.iter().any(|file| !backups.contains(file));
+        let changed = !first && (notes != self.notes || ended);
+        self.notes = notes;
+        changed
+    }
+
+    /// The files whose read was busy at the load that the core took last.
+    pub(super) fn busy(&mut self, busy: Vec<PathBuf>) {
+        self.busy = busy;
     }
 }
 

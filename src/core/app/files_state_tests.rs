@@ -613,3 +613,27 @@ fn a_width_that_comes_back_after_a_dropped_answer_asks_again() {
     assert_eq!((f.opening(), f.current()), (None, Some(&root.join("code.rs"))), "the open ends");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// WRITE-24, WRITE-17 (S71-27): a backup `name~~` that comes and goes with a write of zendo is no
+// change of the notes; the backup that goes of a file whose read was busy at the last load ends
+// the write of a second zendo: the notes are read again then.
+#[test]
+fn a_backup_is_no_change_of_the_notes() {
+    let (root, mut f) = repo("backup-seen");
+    let a = root.join("docs/a.md");
+    let at = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(10));
+    let seen = |backups: &[&PathBuf]| Box::new(Seen { notes: (2, at), backups: backups.iter().map(|p| (*p).clone()).collect(), ..Seen::default() });
+    let notes_changed = |f: &mut Files, backups: &[&PathBuf]| f.update(crate::core::app::FilesMsg::Seen { seen: seen(backups), session: 0 }).iter().any(|e| matches!(e, Effect::Seen(c) if c.notes));
+    assert!(!notes_changed(&mut f, &[]), "the first look");
+    assert!(!notes_changed(&mut f, &[&a]), "the backup of a write came");
+    assert!(!notes_changed(&mut f, &[]), "and went");
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()] });
+    assert!(!notes_changed(&mut f, &[&a]), "a second zendo writes a");
+    assert!(notes_changed(&mut f, &[]), "its write ended: a is read again");
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: Vec::new() });
+    assert!(!notes_changed(&mut f, &[&a]), "a write of zendo");
+    assert!(!notes_changed(&mut f, &[]), "a was read: its backup that goes is no change");
+    let _ = std::fs::remove_dir_all(&root);
+}

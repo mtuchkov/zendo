@@ -370,3 +370,33 @@ fn a_move_stays_fresh_until_an_answer_for_its_folder() {
     t.take_changes(wt, Ok(Vec::new()));
     assert!(t.own_moves().is_empty(), "the next one does not");
 }
+
+// WRITE-24: no view of the tree lists a backup `name~~` of zendo: not in the repository, not in a
+// worktree, not in the notes folder; the `name~` of another editor is a file of the user, and the
+// text view lists it.
+#[test]
+fn the_tree_shows_no_backup_of_zendo() {
+    let root = repo("backups");
+    for f in ["docs/notes/a.md~~", "svc/orders/src/main.rs~~", ".worktrees/1/docs/w.md", ".worktrees/1/docs/w.md~~"] {
+        std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
+        std::fs::write(root.join(f), "# x\n").unwrap();
+    }
+    std::fs::write(root.join("docs/notes/a.md~"), "# emacs\n").unwrap();
+    let wt = Some(PathBuf::from(".worktrees/1"));
+    let wants = [
+        Want::Under { under: root.clone(), text: true },
+        Want::Under { under: root.join("docs"), text: false },
+        Want::Text { worktree: None },
+        Want::Text { worktree: wt.clone() },
+        Want::Worktree { worktree: wt },
+    ];
+    for want in wants {
+        let found = perform(Scan { root: root.clone(), want: want.clone(), notes: Some(root.join("docs/notes")), named: Vec::new() });
+        let all: Vec<String> = found.files.iter().chain(&found.notes_files).map(|p| p.display().to_string()).collect();
+        assert!(!all.iter().any(|f| f.ends_with("~~")), "{want:?}: {all:?}");
+        assert!(!all.is_empty(), "{want:?} lists files");
+    }
+    let text = perform(Scan { root: root.clone(), want: Want::Text { worktree: None }, notes: None, named: Vec::new() });
+    assert!(text.files.contains(&PathBuf::from("docs/notes/a.md~")), "{:?}", text.files);
+    let _ = std::fs::remove_dir_all(&root);
+}

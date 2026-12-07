@@ -138,6 +138,13 @@ pub(crate) fn backup_of(path: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// `path` is a backup `name~~` of zendo: the file tree, find, the git status and the watch of the
+/// folder do not show it, and do not take it as a change from outside (WRITE-24). The `name~` of
+/// another editor is a file of the user.
+pub fn is_backup(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name.as_encoded_bytes().ends_with(b"~~") && name.len() > 2)
+}
+
 /// A backup that this write did not make waits for a choice, or for the recovery of a write
 /// that did not end: nothing writes over it or removes it (WRITE-26, WRITE-30).
 fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {

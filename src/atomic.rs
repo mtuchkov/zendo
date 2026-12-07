@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod in_place;
 mod lock;
 
-pub use in_place::{Locked, in_place};
+pub use in_place::{Locked, in_place, is_backup};
 pub(crate) use in_place::backup_of;
 pub use lock::{lock, read, user_locks};
 

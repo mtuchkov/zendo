@@ -30,3 +30,31 @@ fn a_new_file_at_the_old_place_of_a_move_is_new() {
     let found = with_new(parse("R100\0k.md\0k2.md\0"), vec!["k.md".into(), "x.md".into()]);
     assert_eq!(kinds(&found), [("k.md".into(), ChangeKind::Added), ("k2.md".into(), ChangeKind::Added), ("x.md".into(), ChangeKind::Added)]);
 }
+
+fn git(dir: &Path, args: &[&str]) {
+    let ok = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(dir).output().unwrap().status.success();
+    assert!(ok, "git {args:?}");
+}
+
+// WRITE-24: the changes of a checkout as git tells them have no backup `name~~` of zendo, new or
+// committed, and no new file of the recap's diff is one; a file of the user beside it shows.
+#[test]
+fn the_git_status_shows_no_backup_of_zendo() {
+    let wt = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-git-backups-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&wt);
+    std::fs::create_dir_all(wt.join("docs")).unwrap();
+    git(&wt, &["init", "-q", "-b", "main"]);
+    std::fs::write(wt.join("docs/a.md"), "# a\n").unwrap();
+    std::fs::write(wt.join("docs/old.md~~"), "# old\n").unwrap();
+    git(&wt, &["add", "."]);
+    git(&wt, &["commit", "-q", "-m", "one"]);
+    std::fs::write(wt.join("docs/a.md"), "# a\n\nmore\n").unwrap();
+    std::fs::write(wt.join("docs/old.md~~"), "# old\n\nchanged\n").unwrap();
+    std::fs::write(wt.join("docs/a.md~~"), "# a\n").unwrap();
+    std::fs::write(wt.join("docs/new.md"), "# new\n").unwrap();
+    let found = changes(&wt).unwrap();
+    assert_eq!(kinds(&found), [("docs/a.md".into(), ChangeKind::Modified), ("docs/new.md".into(), ChangeKind::Added)]);
+    let diffed = diff(&wt, 100_000);
+    assert!(diffed.contains("new file docs/new.md") && !diffed.contains("a.md~~"), "{diffed}");
+    let _ = std::fs::remove_dir_all(&wt);
+}
