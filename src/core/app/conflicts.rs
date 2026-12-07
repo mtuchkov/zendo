@@ -116,6 +116,13 @@ struct Waiting {
     /// The keep met a backup that was there: the text of zendo waits apart, for a new backup after
     /// the choice of this one (S74-14).
     apart: bool,
+    /// A read found the backup with the text of the keep: a later other text is a change by hand
+    /// (S74-22).
+    kept_seen: bool,
+    /// The backup of zendo changed since zendo wrote it (S74-22).
+    changed: bool,
+    /// The file holds the version that the user chose before (S74-22).
+    after_choice: bool,
 }
 
 #[derive(Debug, Default)]
@@ -132,7 +139,8 @@ pub struct Conflicts {
 #[derive(Debug)]
 pub enum Msg {
     /// The text of zendo `text` and a change of the file `path` from outside meet (WRITE-19).
-    Keep { path: PathBuf, text: String },
+    /// `chosen`: the file holds the version that the user chose before (S74-22).
+    Keep { path: PathBuf, text: String, chosen: bool },
     /// The backups that a look found (WRITE-23, WRITE-28).
     Seen(BTreeMap<PathBuf, Stamp>),
     Found { path: PathBuf, found: Found },
@@ -166,8 +174,8 @@ pub enum Out {
 impl Conflicts {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Keep { path, text } => {
-                self.waiting.insert(path.clone(), Waiting { ours: true, kept: Some(BaseHash::of(&text)), ..Waiting::default() });
+            Msg::Keep { path, text, chosen } => {
+                self.waiting.insert(path.clone(), Waiting { ours: true, kept: Some(BaseHash::of(&text)), after_choice: chosen, ..Waiting::default() });
                 vec![Out::Ask(Reconcile::Keep { path: path.clone(), text }), Out::Hold(path)]
             }
             Msg::Seen(seen) => self.seen(seen),
@@ -191,77 +199,6 @@ impl Conflicts {
         self.seen = seen;
         self.asked.extend(again.iter().cloned());
         again.into_iter().map(|path| Out::Ask(Reconcile::Look { path })).collect()
-    }
-
-    fn found(&mut self, path: PathBuf, found: Found) -> Vec<Out> {
-        if found != Found::Busy {
-            self.asked.remove(&path);
-        }
-        match found {
-            Found::Busy => Vec::new(),
-            Found::None => self.done(path, None),
-            Found::Chosen(side) => self.done(path, Some(side)),
-            Found::Failed(why) => self.failed(path, &why),
-            Found::Both(versions) => self.both(path, versions),
-        }
-    }
-
-    /// The two files as they are: the question shows, also again after a choice that met other
-    /// files (WRITE-29). With no text in either, a failure shows (WRITE-27); two equal files lose
-    /// nothing, and the backup goes with no question.
-    fn both(&mut self, path: PathBuf, versions: Versions) -> Vec<Out> {
-        let name = name(&path);
-        let waiting = self.waiting.entry(path.clone()).or_default();
-        waiting.later &= waiting.chosen.is_none();
-        waiting.chosen = None;
-        (waiting.lost, waiting.scroll) = (lost(versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or("")), 0);
-        let mut outs = vec![Out::Hold(path.clone())];
-        // A keep that met a backup that was there: that backup is no text of zendo (S74-14).
-        if waiting.ours && waiting.kept.is_some_and(|kept| versions.backup.hash() != Some(kept)) {
-            (waiting.ours, waiting.apart) = (false, true);
-            outs.push(Out::Flash(format!("{name}~~ was there before: zendo asks about it first; the text of zendo stays in the editor, not saved, and goes into a new {name}~~ after the choice")));
-            outs.push(Out::Unsaved(path.clone()));
-        }
-        if versions.file.text().is_none() && versions.backup.text().is_none() {
-            outs.push(Out::Flash(no_text_failure(&name)));
-        } else if versions.file == versions.backup {
-            waiting.chosen = Some(Side::File);
-            outs.push(Out::Ask(Reconcile::Choose { path, keep: Side::File, file: versions.file.hash(), backup: versions.backup.hash() }));
-        }
-        waiting.versions = Some(versions);
-        outs
-    }
-
-    /// No backup of `path` waits: the choice `side` is on the disk, or the backup went.
-    fn done(&mut self, path: PathBuf, side: Option<Side>) -> Vec<Out> {
-        let Some(waiting) = self.waiting.remove(&path) else { return Vec::new() };
-        vec![Out::Done { path, side, ours: waiting.ours, versions: waiting.versions, apart: waiting.apart }]
-    }
-
-    /// The runtime failed. A keep that failed leaves the text of zendo in the editor alone: it is
-    /// not saved, and the next write tries the keep again (S74-1). Else the question stays.
-    fn failed(&mut self, path: PathBuf, why: &str) -> Vec<Out> {
-        let name = name(&path);
-        let Some(waiting) = self.waiting.get_mut(&path) else { return vec![Out::Flash(format!("{name}: {why}"))] };
-        waiting.chosen = None;
-        if !(waiting.ours && waiting.versions.is_none()) {
-            return vec![Out::Flash(format!("{name}: {why}"))];
-        }
-        waiting.failed = true;
-        vec![Out::Flash(format!("{name}: zendo could not keep its text in {name}~~ ({why}): the text is only in the editor, not saved; the next save tries again")), Out::Unsaved(path)]
-    }
-
-    /// A write of `text` waits for the choice: the question comes again, and `name~~` keeps its
-    /// text (WRITE-26); a keep that failed goes again with `text` (S74-1); with no valid version,
-    /// the failure shows again (S74-10).
-    fn again(&mut self, path: PathBuf, text: String) -> Vec<Out> {
-        let Some(waiting) = self.waiting.get_mut(&path) else { return Vec::new() };
-        waiting.later = false;
-        if std::mem::take(&mut waiting.failed) {
-            return vec![Out::Ask(Reconcile::Keep { path, text })];
-        }
-        let no_text = waiting.versions.as_ref().is_some_and(|v| v.file.text().is_none() && v.backup.text().is_none());
-        if no_text { vec![Out::Flash(no_text_failure(&name(&path)))] } else { Vec::new() }
     }
 
     /// The answer of the user to the question that shows: the choice goes with the hashes of what
@@ -292,6 +229,8 @@ pub use text::{Lost, Row, rows};
 
 #[path = "conflicts_view.rs"]
 mod view;
+#[path = "conflicts_found.rs"]
+mod found;
 
 #[cfg(test)]
 #[path = "conflicts_tests.rs"]

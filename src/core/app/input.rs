@@ -21,10 +21,7 @@ pub(crate) fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
 
 /// The quit key: the text of write mode is saved, and the loop ends.
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer().mode() == Mode::Write {
-        crate::core::app::files::save(app, cmds);
-    }
-    app.quit = true;
+    crate::core::app::conflict::quit(app, cmds);
 }
 
 /// Tab: the next pane on screen.

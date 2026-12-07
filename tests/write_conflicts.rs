@@ -108,6 +108,7 @@ async fn the_choice_of_the_file_keeps_the_version_from_outside() {
     let path = root.join(A);
     key(&mut a, KeyCode::Char('n'));
     assert!(!a.docs.writer().editor().dirty, "the version that stays is saved");
+    assert!(!flash(&a).contains("edits since the question"), "S74-23 (m22): no edits, no word of them: {}", flash(&a));
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert!(!backup(&path).exists());
@@ -399,8 +400,10 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
     outside_changes_first_line(&mut a, &root);
     let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
     assert!(asked.contains("a second version") && asked.contains("keeps it apart") && !asked.contains("keeps the text of zendo"), "{asked}");
+    assert!(a.docs.writer().editor().dirty, "S74-23 (n2): the text of zendo is in no file: not saved");
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A older\n\nfirst\n"), "the version that the user chose");
+    assert_eq!(a.docs.files().body_of(&path), Some("# A older\n\nfirst\n"), "S74-23 (n4): the library has the version that the user chose");
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo, kept apart");
     let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
     assert!(asked.contains("keeps the text of zendo"), "the question of the text of zendo: {asked}");
@@ -513,5 +516,91 @@ async fn the_question_shows_every_lost_change() {
     }
     let shown = draw(&mut a, 80, 24).join("\n");
     assert!(shown.contains("− paragraph 11 mine") && shown.contains("+ paragraph 11 theirs") && shown.contains("keep the file"), "{shown}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-7, WRITE-18 (S74-20, S74-6): a quit while a text of zendo is in no file (it waits for the
+// choice of a version) keeps zendo open once and says so; the second quit leaves. A conflict whose
+// text of zendo is all in `name~~` does not stop the quit.
+#[tokio::test]
+async fn a_quit_while_a_text_is_in_no_file_stays_once() {
+    let root = repo("conflict-quit-apart", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    std::fs::write(backup(&root.join(A)), "# A older\n\nfirst\n").unwrap();
+    outside_changes_first_line(&mut a, &root);
+    key(&mut a, KeyCode::Esc);
+    a.quit();
+    assert!(!a.quit, "zendo stays open");
+    assert!(flash(&a).contains("in no file") && flash(&a).contains("quit again"), "{}", flash(&a));
+    a.quit();
+    assert!(a.quit, "the second quit leaves");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = repo("conflict-quit-edits", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    key(&mut a, KeyCode::Esc);
+    a.quit();
+    assert!(a.quit, "the text of zendo is in name~~: the quit goes");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = repo("conflict-quit-typed", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    typ(&mut a, " word");
+    a.quit();
+    assert!(!a.quit, "the words typed after the question are in no file");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18, WRITE-19 (S74-23, n10): a backup that was there and that differs from the file in
+// another line than the text of zendo: `y` keeps it in the file whole, and the text of zendo goes
+// into a new `name~~` with its question, with no merge.
+#[tokio::test]
+async fn the_choice_of_a_foreign_backup_keeps_the_text_of_zendo_apart() {
+    let root = repo("conflict-foreign-merges", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    let path = root.join(A);
+    std::fs::write(backup(&path), "# A theirs\n\nfirst older\n").unwrap();
+    outside_changes_first_line(&mut a, &root);
+    key(&mut a, KeyCode::Char('y'));
+    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst older\n"));
+    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-23, WRITE-3 (S74-23, n6): words typed and not saved on a recovered file stay at the choice
+// of the backup: in the file or in a new `name~~`.
+#[tokio::test]
+async fn words_typed_on_a_recovered_file_stay_at_a_choice() {
+    let root = repo("conflict-recovery-typed", &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\nsecond\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.tick();
+    key(&mut a, KeyCode::Esc);
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 3 });
+    typ(&mut a, " typed");
+    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: root.join(A) })]);
+    key(&mut a, KeyCode::Char('y'));
+    let path = root.join(A);
+    let kept = [read(&path), read(&backup(&path))].into_iter().flatten().any(|text| text.contains("typed"));
+    assert!(kept, "the typed words are in a file: {:?} {:?}", read(&path), read(&backup(&path)));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-3 (S74-23, n2): a save meets a change from outside and a `name~~` that was there: the
+// text of zendo is in no file, and the editor marks it not saved.
+#[tokio::test]
+async fn a_save_that_meets_a_foreign_backup_marks_the_text_not_saved() {
+    let root = repo("conflict-foreign-save", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    let path = root.join(A);
+    std::fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
+    std::fs::write(&path, "# A theirs\n\nfirst\n").unwrap();
+    a.save();
+    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
+    assert!(a.docs.writer().editor().dirty, "the text of zendo is not saved");
     let _ = std::fs::remove_dir_all(&root);
 }

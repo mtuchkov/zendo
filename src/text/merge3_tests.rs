@@ -58,41 +58,99 @@ fn changes_of_other_lines_merge() {
     let theirs = base.replace("line 2\n", "line 2 theirs\n").replace("line 48\n", "line 48 theirs\n");
     let merged = merge3(&base, &mine, &theirs).expect("no meet");
     assert!(merged.contains("line 25 mine\n") && merged.contains("line 2 theirs\n") && merged.contains("line 48 theirs\n"));
-    assert_eq!(merge3("- a\n- b\n- c\n", "- b\n- c\n", "- a\n- b x\n- c\n").as_deref(), Some("- b x\n- c\n"));
-    assert_eq!(merge3("a\n", "a\nmine\n", "a\ntheirs\n").as_deref(), Some("a\nmine\ntheirs\n"), "new lines at one place: both stay");
+    assert_eq!(merge3("- a\n- b\n- c\n- d\n", "- b\n- c\n- d\n", "- a\n- b\n- c\n- d x\n").as_deref(), Some("- b\n- c\n- d x\n"));
 }
 
-/// The number of the lines of `text` that are `line`.
-fn count(text: &str, line: &str) -> usize {
-    text.split('\n').filter(|l| *l == line).count()
+// WRITE-18 (S74-15, diff3): changes of lines next to each other, and new lines of both sides at
+// one place, meet, as in `git merge-file`.
+#[test]
+fn changes_next_to_each_other_meet() {
+    assert_eq!(merge3("a\nb\nc\n", "a\nB\nc\n", "a\nb\nC\n"), None);
+    assert_eq!(merge3("a\n", "a\nmine\n", "a\ntheirs\n"), None);
+    assert_eq!(merge3("- a\n- b\n- c\n", "- b\n- c\n", "- a\n- b x\n- c\n"), None);
+    assert_eq!(merge3("# A\n\nfirst\n", "# A\n\nfirst MINE\n", "# A theirs\n\nfirst\n\nmore\n"), None);
+    // Where the diffs from the start and from the end of the texts differ, git can align the
+    // other way: these ask, as git does.
+    assert_eq!(merge3("a\nb\ny\nd\n\n", "a\nb\nx\ny\n\n\n", "a\nb\ny\n\n"), None);
+    assert_eq!(merge3("a\n\nb\nd\n", "\nb\nd\n", "\ny\n\nb\nd\n"), None);
 }
 
-// WRITE-18, WRITE-12 (S74-15): with two equal lines next to each other the two sides can change
-// different copies; a merge that then loses a line that both sides kept is a meet.
+/// The texts of a small random edit of `base`, from the seed `seed`.
+fn edit(base: &[&str], seed: &mut u64) -> Vec<String> {
+    let mut next = || {
+        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (*seed >> 33) as usize
+    };
+    let pool = ["a", "b", "c", "", "x", "y"];
+    let mut lines: Vec<String> = base.iter().map(|l| l.to_string()).collect();
+    for _ in 0..1 + next() % 2 {
+        let at = next() % (lines.len() + 1);
+        let line = pool[next() % pool.len()].to_string();
+        match next() % 3 {
+            0 => lines.insert(at, line),
+            1 if at < lines.len() => drop(lines.remove(at)),
+            _ if at < lines.len() => lines[at] = line,
+            _ => lines.push(line),
+        }
+    }
+    lines
+}
+
+// WRITE-12, WRITE-18 (S74-15): over random small texts, wherever zendo merges, `git merge-file`
+// merges to the same text; zendo may ask where git merges, never merge where git asks.
+#[test]
+fn a_merge_is_one_that_git_makes() {
+    let dir = crate::runtime::test_folder::temp("zendo-merge3-git");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = |lines: &[String]| lines.iter().map(|l| format!("{l}\n")).collect::<String>();
+    let mut seed = 7u64;
+    let (mut merged, mut checked) = (0, 0);
+    for _ in 0..1000 {
+        let base_lines: Vec<String> = edit(&["a", "b", "c", "d"], &mut seed);
+        let base_ref: Vec<&str> = base_lines.iter().map(String::as_str).collect();
+        let (base, mine, theirs) = (text(&base_lines), text(&edit(&base_ref, &mut seed)), text(&edit(&base_ref, &mut seed)));
+        let Some(ours) = merge3(&base, &mine, &theirs) else { continue };
+        checked += 1;
+        for (name, body) in [("base", &base), ("mine", &mine), ("theirs", &theirs)] {
+            std::fs::write(dir.join(name), body).unwrap();
+        }
+        let git = std::process::Command::new("git").args(["merge-file", "-p", "mine", "base", "theirs"]).current_dir(&dir).output().unwrap();
+        assert!(git.status.success(), "git asks where zendo merges: {base:?} {mine:?} {theirs:?} → {ours:?}");
+        assert_eq!(String::from_utf8_lossy(&git.stdout), ours, "{base:?} {mine:?} {theirs:?}");
+        merged += 1;
+    }
+    assert!(checked > 50, "enough merges: {checked}");
+    let _ = (merged, std::fs::remove_dir_all(&dir));
+}
+
+
+
+// WRITE-18, WRITE-12 (S74-15): with two equal lines next to each other, a change of one copy and
+// the delete of the other touch: they meet, as in `git merge-file`.
 #[test]
 fn equal_lines_next_to_each_other_lose_no_line() {
     assert_eq!(merge3("x\nTODO\nTODO\ny\n", "x\nTODO done\nTODO\ny\n", "x\nTODO\ny\n"), None);
     assert_eq!(merge3("a\n\n\n", "a\n\n", "a\n\n"), Some("a\n\n".into()), "both delete one empty line: one goes");
 }
 
-// WRITE-18 (S74-15): over every pair of single edits of a base with repeated lines, a merge keeps
-// each line as often as the side that keeps it more often than the other, at least as often as
-// both sides keep it.
+
+// UNDO-13 (S74-16): the changes that a merge gives for `mine` make the merge from `mine`, with
+// and with no new line at the end of the texts.
 #[test]
-fn a_merge_keeps_each_line_that_both_sides_keep() {
-    for base in ["x\nT\nT\ny\n", "T\nT\nT\n", "a\n\n\nb\n", "T\nx\nT\n"] {
-        let lines: Vec<String> = base.lines().map(|l| format!("{l}\n")).collect();
-        let edits = |s: char| -> Vec<String> {
-            let with = |k: usize, new: &[String]| [&lines[..k], new, &lines[k + 1..]].concat().concat();
-            (0..lines.len()).flat_map(|k| [with(k, &[format!("{s}{k}\n")]), with(k, &[]), with(k, &[format!("{} {s}\n", lines[k].trim_end())]), with(k, &[format!("{s}\n"), lines[k].clone()])]).collect()
-        };
-        for m in edits('m') {
-            for t in edits('t') {
-                let Some(merged) = merge3(base, &m, &t) else { continue };
-                for line in base.split('\n').chain(m.split('\n')).chain(t.split('\n')) {
-                    assert!(count(&merged, line) >= count(&m, line).min(count(&t, line)), "{line:?} lost: {base:?} {m:?} {t:?} → {merged:?}");
-                }
+fn the_changes_for_mine_make_the_merge() {
+    let (mine, theirs) = (edits('m'), edits('t'));
+    let mut checked = 0;
+    for trim in [false, true] {
+        let cut = |t: &str| if trim { t.trim_end_matches('\n').to_string() } else { t.to_string() };
+        for m in &mine {
+            for t in &theirs {
+                let (b, m, t) = (cut(BASE), cut(m), cut(t));
+                let Some((merged, changes)) = merge3_edits(&b, &m, &t) else { continue };
+                assert_eq!(crate::text::ot::Op::of_line_edits(&m, &changes).apply(&m).as_deref(), Some(merged.as_str()), "{m:?} {t:?}");
+                checked += 1;
             }
         }
     }
+    assert!(checked > 100, "{checked}");
 }

@@ -17,7 +17,7 @@ fn both(file: Version, backup: Version) -> Found {
 /// The backups after a conflict of `a.md`: the file holds "outside", the backup the text of zendo.
 fn kept() -> Conflicts {
     let mut c = Conflicts::default();
-    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into() });
+    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into(), chosen: false });
     c.update(Msg::Found { path: path(), found: both(text("zendo\noutside\n"), text("zendo\nmine\n")) });
     c
 }
@@ -35,8 +35,8 @@ fn changes_of_one_line_meet() {
     assert!(!meet(base, "# A\n\nfirst mine\n\nlast\n", "# A\n\nfirst\n\nlast\n"));
     assert!(!meet(base, "# A\n\nfirst\n\nlast mine\n", "# A\n\nfirst theirs\n\nlast\n"));
     assert!(!meet(base, "# A\n\nfirst same\n\nlast\n", "# A\n\nfirst same\n\nlast\n"));
-    assert!(!meet(base, "# A\n\nfirst\n\nlast\nmine\n", "# A\n\nfirst\n\nlast\ntheirs\n"), "new lines at one place");
-    assert!(!meet("a", "a one two", "a\noutside"), "a new line after a changed line");
+    assert!(meet(base, "# A\n\nfirst\n\nlast\nmine\n", "# A\n\nfirst\n\nlast\ntheirs\n"), "new lines at one place, as git asks");
+    assert!(meet("a", "a one two", "a\noutside"), "a new line right after a changed line, as git asks");
     assert!(meet(base, "# A\n\n\nlast\n", "# A\n\nfirst theirs\n\nlast\n"), "a deleted line that changed");
 }
 
@@ -45,7 +45,7 @@ fn changes_of_one_line_meet() {
 #[test]
 fn a_conflict_keeps_the_text_of_zendo_and_asks() {
     let mut c = Conflicts::default();
-    let outs = c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into() });
+    let outs = c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into(), chosen: false });
     assert_eq!(outs, vec![Out::Ask(Reconcile::Keep { path: path(), text: "zendo\nmine\n".into() }), Out::Hold(path())]);
     assert!(c.holds(&path()));
     assert!(c.shown().is_none(), "no question before the backup is there");
@@ -169,7 +169,7 @@ fn a_failure_is_told_and_the_backup_waits() {
 #[test]
 fn a_failed_keep_is_told_and_tried_again() {
     let mut c = Conflicts::default();
-    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into() });
+    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into(), chosen: false });
     let outs = c.update(Msg::Found { path: path(), found: Found::Failed("Permission denied".into()) });
     assert!(matches!(&outs[..], [Out::Flash(f), Out::Unsaved(p)] if f.contains("only in the editor") && f.contains("Permission denied") && *p == path()), "{outs:?}");
     assert!(c.holds(&path()));
@@ -245,4 +245,38 @@ fn the_list_of_the_changes_scrolls() {
     c.update(Msg::Scroll(1));
     c.update(Msg::Found { path: path(), found: both(text("zendo\nagain\n"), text("zendo\nmine\n")) });
     assert_eq!(c.lost_scroll(), 0);
+}
+
+// WRITE-19 (S74-21): a keep that failed and goes again with a later text keeps that text as the
+// text of zendo: its backup is no backup that was there.
+#[test]
+fn a_keep_again_with_a_later_text_is_the_text_of_zendo() {
+    let mut c = Conflicts::default();
+    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into(), chosen: false });
+    c.update(Msg::Found { path: path(), found: Found::Failed("Permission denied".into()) });
+    c.update(Msg::Again { path: path(), text: "zendo\nmine more\n".into() });
+    let outs = c.update(Msg::Found { path: path(), found: both(text("zendo\noutside\n"), text("zendo\nmine more\n")) });
+    assert_eq!(outs, vec![Out::Hold(path())], "no word of a backup that was there");
+    assert!(c.shown().unwrap().1.contains("keeps the text of zendo"));
+}
+
+// FAIL-6 (S74-22): the words fit the case: a backup that was there and equal to the file goes
+// with no word of a question; a backup of zendo that changed since is told so; the question after
+// a choice says that the file keeps the version that the user chose.
+#[test]
+fn the_words_fit_the_case() {
+    let mut c = Conflicts::default();
+    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into(), chosen: false });
+    let outs = c.update(Msg::Found { path: path(), found: both(text("same\n"), text("same\n")) });
+    assert!(!outs.iter().any(|o| matches!(o, Out::Flash(f) if f.contains("asks about it first"))), "{outs:?}");
+
+    let mut c = kept();
+    let outs = c.update(Msg::Found { path: path(), found: both(text("zendo\noutside\n"), text("zendo\nmerged by hand\n")) });
+    assert!(outs.iter().any(|o| matches!(o, Out::Flash(f) if f.contains("changed since zendo wrote it"))), "{outs:?}");
+    assert!(c.shown().unwrap().1.contains("changed since zendo wrote it"));
+
+    let mut c = Conflicts::default();
+    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into(), chosen: true });
+    c.update(Msg::Found { path: path(), found: both(text("zendo\nchosen\n"), text("zendo\nmine\n")) });
+    assert!(c.shown().unwrap().1.contains("the version that you chose"), "{}", c.shown().unwrap().1);
 }

@@ -136,7 +136,7 @@ pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
 
 /// No write of a document waits for its answer: the program can end.
 pub fn writes_done(app: &App) -> bool {
-    app.docs.writes().is_empty()
+    app.docs.writes().none_runs()
 }
 
 /// True when zendo can quit now. While Claude Code sessions run, the first quit asks, and a

@@ -185,6 +185,22 @@ impl Writes {
         self.waiting.contains_key(path)
     }
 
+    /// The paths whose writes wait for the choice of a version (WRITE-26).
+    pub(crate) fn held_paths(&self) -> impl Iterator<Item = &PathBuf> {
+        self.held.iter()
+    }
+
+    /// The exit stopped once for the text of `path` that waits now (S74-20).
+    pub fn stopped_for(&self, path: &Path) -> bool {
+        self.exit_stopped.as_ref().is_some_and(|(stopped, text)| stopped == path && self.waiting.get(path).is_some_and(|w| w.latest == *text))
+    }
+
+    /// No write waits for an answer of the runtime: the writes that wait for the choice of a
+    /// version get none, and the exit does not wait for them (S74-20).
+    pub fn none_runs(&self) -> bool {
+        self.waiting.keys().all(|path| self.held.contains(path))
+    }
+
     /// A write failed during an exit, and zendo stayed open once.
     pub fn exit_stopped(&self) -> bool {
         self.exit_stopped.is_some()

@@ -49,8 +49,10 @@ fn a_change_outside_reaches_the_editor() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now() });
-    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\none".into(), at: chrono::Local::now() });
+    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
     assert!(matches!(&out[..], [Out::Write { .. }]), "{out:?}");
     assert!(d.writer.editor().text().contains("theirs"), "{}", d.writer.editor().text());
 }
@@ -86,11 +88,13 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now() });
     let waits = d.update(Msg::Write { path: path.clone(), body: "one\nmine two\n".into(), at: chrono::Local::now() });
     assert!(matches!(&waits[..], [Out::Write { queued: true, .. }]), "{waits:?}");
-    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\none".into(), at: chrono::Local::now() });
-    assert!(matches!(&out[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "theirs\none"), "{out:?}");
+    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
+    assert!(matches!(&out[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "theirs\n\none\n"), "{out:?}");
 }
 
 // WRITE-24 (S73-6, S73-11 L12): a load that meets an own write that waits gives no busy read: the

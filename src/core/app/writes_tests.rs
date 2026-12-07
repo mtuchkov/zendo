@@ -37,12 +37,12 @@ fn a_change_from_outside_is_merged_once() {
     // Two writes waited when the file changed: the runtime refuses both, and the second answer
     // tells nothing new. The merge has the text of the last request.
     let mut writes = Writes::default();
-    writes.ask(path(), "a one", Some("a"));
-    writes.ask(path(), "a one two", Some("a"));
-    let merged = writes.outside(path(), "a\noutside").expect("a text to write").expect("a merge");
-    assert_eq!(merged, "a one two\noutside");
-    assert_eq!(writes.outside(path(), "a\noutside"), None);
-    assert_eq!(writes.outside(path(), "a\noutside\nagain").and_then(Result::ok).as_deref(), Some("a one two\noutside\nagain"), "a second change is new");
+    writes.ask(path(), "a one\n\nb", Some("a\n\nb"));
+    writes.ask(path(), "a one two\n\nb", Some("a\n\nb"));
+    let merged = writes.outside(path(), "a\n\nb\noutside").expect("a text to write").expect("a merge");
+    assert_eq!(merged, "a one two\n\nb\noutside");
+    assert_eq!(writes.outside(path(), "a\n\nb\noutside"), None);
+    assert_eq!(writes.outside(path(), "a\n\nb\noutside\nagain").and_then(Result::ok).as_deref(), Some("a one two\n\nb\noutside\nagain"), "a second change is new");
 }
 
 #[test]
@@ -50,9 +50,9 @@ fn a_step_goes_on_after_the_last_write() {
     // UNDO-12: the undo waits for the save before it, also when the save met a change.
     let mut writes = Writes::default();
     assert!(!writes.then(path(), AfterWrite::Undo), "no write waits: the caller goes on at once");
-    writes.ask(path(), "mine", Some("base"));
+    writes.ask(path(), "mine\n\nend", Some("base\n\nend"));
     assert!(writes.then(path(), AfterWrite::Undo));
-    let merged = writes.outside(path(), "base\noutside").expect("a text to write").expect("a merge");
+    let merged = writes.outside(path(), "base\n\nend\noutside").expect("a text to write").expect("a merge");
     assert_eq!(writes.written(path(), &merged), vec![AfterWrite::Undo]);
     writes.ask(path(), "x", Some("y"));
     writes.then(path(), AfterWrite::Redo);
@@ -88,4 +88,16 @@ fn a_held_write_waits_for_the_choice() {
     writes.update(Msg::Hold { path: path().into(), text: None, disk: None });
     assert!(writes.update(Msg::Release { path: path().into(), disk: Some("theirs\n".into()), write: false, text: None }).is_empty());
     assert!(writes.is_empty(), "the choice of the file drops the text of zendo");
+}
+
+#[test]
+fn a_write_that_waits_for_a_choice_holds_no_exit() {
+    // WRITE-7 (S74-20): the exit waits for the writes that the runtime answers, not for one that
+    // waits for the choice of a version.
+    use super::writes_msg::Msg;
+    let mut writes = Writes::default();
+    writes.update(Msg::Hold { path: path().into(), text: Some("mine\n".into()), disk: Some("theirs\n".into()) });
+    assert!(writes.none_runs());
+    writes.ask(Path::new("/r/docs/b.md"), "b", None);
+    assert!(!writes.none_runs());
 }

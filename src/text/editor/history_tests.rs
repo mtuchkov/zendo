@@ -166,6 +166,20 @@ fn an_external_change_around_the_unsaved_text_merges_by_lines() {
     assert_eq!((e.row, e.col), (5, 11), "the cursor stays after the typed text");
 }
 
+// UNDO-13 (S74-16): two changes from outside around the line where the user types merge, and the
+// cursor stays after the typed text.
+#[test]
+fn the_cursor_stays_after_two_changes_from_outside() {
+    let base = "# A\n\nfirst\n\nsecond\n\nthird";
+    let mut e = document(base);
+    e.flush(base);
+    (e.row, e.col) = (2, 5);
+    type_keys(&mut e, " MINE");
+    assert!(e.external("# A\n\nfirst\n\nsecond\n\nthird theirs\n\nmore"));
+    assert_eq!(e.text(), "# A\n\nfirst MINE\n\nsecond\n\nthird theirs\n\nmore");
+    assert_eq!((e.row, e.col), (2, 10));
+}
+
 // UNDO-13 (S74-16): over bases of equal and empty lines and each single change from outside that
 // merges by lines, the cursor stays on the line where the user typed, after the typed text.
 #[test]

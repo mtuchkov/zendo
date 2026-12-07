@@ -136,6 +136,13 @@ impl Docs {
         self.load_before.get(path).is_some_and(|ticket| self.files.waiting_load() == Some(*ticket))
     }
 
+    /// A text of zendo that waits for the choice of a version and that no file holds: its path
+    /// (S74-20).
+    pub fn text_in_no_file(&self) -> Option<std::path::PathBuf> {
+        let lost = |path: &&std::path::PathBuf| self.writes.text_of(path).is_some_and(|(_, latest)| self.conflicts.text_of_zendo(path) != Some(latest));
+        self.writes.held_paths().find(lost).cloned()
+    }
+
     /// The loglets of the documents (UNDO-4).
     pub fn logs(&self) -> &crate::setup::logs::Logs {
         &self.logs

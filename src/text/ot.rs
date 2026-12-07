@@ -123,6 +123,29 @@ impl Op {
         op
     }
 
+    /// The operation of the changes `edits` of the lines of `text`, each `(first, end, lines)`: the
+    /// lines `first..end` become `lines`, in their order; a place in a line that no edit changes
+    /// maps to itself (UNDO-13, S74-16).
+    pub fn of_line_edits(text: &str, edits: &[(usize, usize, Vec<String>)]) -> Op {
+        let lines: Vec<&str> = text.split('\n').collect();
+        let start = |i: usize| lines[..i].iter().map(|l| l.chars().count() + 1).sum::<usize>();
+        let (mut op, mut at) = (Op::default(), 0);
+        for (first, end, new) in edits {
+            let (from, old, new) = match (*end < lines.len(), new.is_empty()) {
+                (true, _) => (start(*first), lines[*first..*end].iter().map(|l| format!("{l}\n")).collect(), new.iter().map(|l| format!("{l}\n")).collect()),
+                (false, false) if *first < lines.len() => (start(*first), lines[*first..].join("\n"), new.join("\n")),
+                (false, false) => (start(lines.len()) - 1, String::new(), format!("\n{}", new.join("\n"))),
+                (false, true) if *first > 0 => (start(*first) - 1, format!("\n{}", lines[*first..].join("\n")), String::new()),
+                (false, true) => (0, text.to_string(), String::new()),
+            };
+            op.retain(from - at);
+            Op::diff(&old, &new).0.iter().for_each(|part| op.push(part));
+            at = from + old.chars().count();
+        }
+        op.retain(text.chars().count().saturating_sub(at));
+        op
+    }
+
     /// The text after the operation; `None` when the operation does not fit the text (UNDO-11).
     pub fn apply(&self, s: &str) -> Option<String> {
         let mut out = String::with_capacity(s.len());

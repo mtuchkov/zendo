@@ -4,8 +4,12 @@ use super::{Version, Waiting};
 
 /// The words of the question of the backup of `name`.
 pub(super) fn question(name: &str, waiting: &Waiting) -> String {
-    let what = if waiting.ours {
+    let what = if waiting.ours && waiting.after_choice {
+        format!("The file {name} keeps the version that you chose; {name}~~ keeps the text of zendo, which that version does not have.")
+    } else if waiting.ours {
         format!("{name} changed outside zendo where zendo changed it too. The file keeps the version from outside; {name}~~ keeps the text of zendo.")
+    } else if waiting.changed {
+        format!("{name}~~ changed since zendo wrote it: it is a second version of {name}.")
     } else {
         format!("zendo found {name}~~ beside {name}: a second version of it, from before a write of zendo that did not end, or from a conflict of another zendo; either can hold a part.")
     };

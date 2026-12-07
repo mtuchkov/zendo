@@ -131,8 +131,9 @@ impl Editor {
         }
         let theirs = Op::diff(&self.history.logged, disk);
         // The changes merge by lines where they do not meet (S74-5); else OT moves the text.
-        let over = match crate::text::merge3::merge3(&self.history.logged, &self.text(), disk) {
-            Some(merged) => Op::by_lines(&self.text(), &merged),
+        // The editor applies the changes of the merge itself, with no second diff (S74-16).
+        let over = match crate::text::merge3::merge3_edits(&self.history.logged, &self.text(), disk) {
+            Some((merged, edits)) => Some(Op::of_line_edits(&self.text(), &edits)).filter(|op| op.apply(&self.text()).as_deref() == Some(merged.as_str())).unwrap_or_else(|| Op::by_lines(&self.text(), &merged)),
             None => Op::transform(&Op::diff(&self.history.logged, &self.text()), &theirs).1,
         };
         let Some(text) = over.apply(&self.text()) else { return false };

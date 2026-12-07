@@ -21,7 +21,7 @@ pub(super) fn loaded_into_editors(docs: &mut Docs) -> Vec<Out> {
 
 /// The text of zendo `own` meets the file `path` (WRITE-19).
 pub(super) fn keep_both(docs: &mut Docs, path: PathBuf, own: String) -> Vec<Out> {
-    docs.keep_both(path, own)
+    docs.keep_both(path, own, false)
 }
 
 impl Docs {
@@ -35,7 +35,11 @@ impl Docs {
         match out {
             ConflictsOut::Ask(r) => vec![Out::Cmd(Cmd::Reconcile(r))],
             ConflictsOut::Hold(path) => {
-                self.writes.update(WritesMsg::Hold { path, text: None, disk: None });
+                self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: None });
+                // A text of zendo that waits and that no file holds is not saved (WRITE-3, S74-20).
+                if self.writes.text_of(&path).is_some_and(|(_, latest)| self.conflicts.text_of_zendo(&path) != Some(latest)) {
+                    crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
+                }
                 Vec::new()
             }
             ConflictsOut::Flash(text) => vec![Out::Files(Effect::Flash(text))],
@@ -67,7 +71,7 @@ impl Docs {
         match latest.filter(|latest| Some(latest) != chosen.as_ref()) {
             Some(latest) => {
                 self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: chosen });
-                self.keep_both(path, latest)
+                self.keep_both(path, latest, true)
             }
             None => {
                 self.writes.update(WritesMsg::Release { path, disk: None, write: false, text: None });
@@ -121,7 +125,7 @@ impl Docs {
             }
             None => {
                 self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: Some(chosen) });
-                let mut said = self.keep_both(path, latest);
+                let mut said = self.keep_both(path, latest, true);
                 said.push(Out::Files(Effect::Flash(format!("{name}: the edits since the question meet the version that stays: zendo keeps them in {name}~~ and asks again"))));
                 said
             }
@@ -165,7 +169,7 @@ impl Docs {
         for (path, text) in changes {
             let meets = self.writer.unsaved_of(&path).filter(|(saved, own)| crate::core::app::conflicts::meet(saved, own, &text));
             match meets {
-                Some((_, own)) => said.extend(self.keep_both(path, format!("{}\n", own.trim_end()))),
+                Some((_, own)) => said.extend(self.keep_both(path, format!("{}\n", own.trim_end()), false)),
                 None => drop(crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path, text })),
             }
         }
@@ -173,11 +177,12 @@ impl Docs {
     }
 
     /// The text of zendo `own` meets the file `path`: it goes beside the file, and the writes of
-    /// the file wait for the choice (WRITE-19, WRITE-26).
-    fn keep_both(&mut self, path: PathBuf, own: String) -> Vec<Out> {
+    /// the file wait for the choice (WRITE-19, WRITE-26). `chosen`: the file holds the version
+    /// that the user chose (S74-22).
+    fn keep_both(&mut self, path: PathBuf, own: String, chosen: bool) -> Vec<Out> {
         let disk = self.files.body_of(&path).map(str::to_string);
         self.writes.update(WritesMsg::Hold { path: path.clone(), text: Some(own.clone()), disk });
-        let outs = self.conflicts.update(ConflictsMsg::Keep { path, text: own });
+        let outs = self.conflicts.update(ConflictsMsg::Keep { path, text: own, chosen });
         outs.into_iter().filter_map(|out| if let ConflictsOut::Ask(r) = out { Some(Out::Cmd(Cmd::Reconcile(r))) } else { None }).collect()
     }
 }

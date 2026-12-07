@@ -132,7 +132,7 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     let mut app = crate::core::app::new::tests::app();
     let mut cmds = crate::core::app::Commands::default();
     let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
-    let keep = crate::core::app::conflicts::Msg::Keep { path: path.clone(), text: "# A\n".into() };
+    let keep = crate::core::app::conflicts::Msg::Keep { path: path.clone(), text: "# A\n".into(), chosen: false };
     docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Conflicts(keep, app_time()));
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
     super::move_file(&mut app, &mut cmds, &path, Path::new("/r/docs/notes/2026-11-20-b.md"));

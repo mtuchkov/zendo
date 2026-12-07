@@ -17,6 +17,13 @@ impl Conflicts {
         Some((path, question(&name(path), waiting)))
     }
 
+    /// The text of zendo that the backup of `path` holds: none for a backup that is not of zendo
+    /// or not there yet (S74-20).
+    pub fn text_of_zendo(&self, path: &Path) -> Option<&str> {
+        let waiting = self.waiting.get(path).filter(|w| w.ours && !w.apart)?;
+        waiting.versions.as_ref()?.backup.text()
+    }
+
     /// The rows of the list of the changes of the question that shows (WRITE-20).
     pub fn lost_rows(&self) -> Option<Vec<(Row, String)>> {
         self.asking().map(|(_, waiting)| rows(&waiting.lost))
