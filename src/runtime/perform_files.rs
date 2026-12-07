@@ -14,17 +14,17 @@ pub(super) fn write_note(context: &Context, path: PathBuf, body: String, base: O
     let path = context.real(path);
     let written = |path: PathBuf, done: std::io::Result<Option<String>>| {
         let result = match done {
-            Ok(None) => Ok(trim(&body)),
+            Ok(None) => Ok(body.clone()),
             Ok(Some(_)) => Err("a file with this name is there".to_string()),
             Err(error) => Err(error.to_string()),
         };
         Msg::NoteWritten { path: path.clone(), result: result.map_err(|error| format!("{}: {error}", name(&path))) }
     };
-    match over(&path, &body, base) {
+    match over(&context.locks, &path, &body, base, new) {
         Ok(Some(_)) if new => {
             let free = free_beside(&path);
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
-            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free.clone(), over(&free, &body, None))]
+            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free.clone(), over(&context.locks, &free, &body, None, false))]
         }
         Ok(Some(disk)) => vec![Msg::NoteOutside { path, disk }],
         done => vec![written(path, done)],
@@ -32,22 +32,25 @@ pub(super) fn write_note(context: &Context, path: PathBuf, body: String, base: O
 }
 
 /// Writes `body` over the file `path` if the file fits the base; else gives what the file holds.
-fn over(path: &Path, body: &str, base: Option<BaseHash>) -> std::io::Result<Option<String>> {
+/// The base is the hash of the bytes of the file (WRITE-13). A file that is not UTF-8 is not
+/// written over: its text in zendo would not hold its bytes (FAIL-5); a new note goes beside it.
+fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> std::io::Result<Option<String>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    let locked = crate::atomic::lock(path)?;
+    let locked = crate::atomic::lock(locks, path)?;
+    // A backup that waits refuses the write before the file is read: a half file is no change
+    // from outside (WRITE-26).
     let old = locked.read()?;
     // The file holds what the core knows, or what the core writes: the write goes on.
-    let disk = old.as_deref().map(|bytes| trim(&String::from_utf8_lossy(bytes)));
-    if let Some(disk) = disk.filter(|disk| Some(BaseHash::of(disk)) != base && *disk != trim(body)) {
-        return Ok(Some(disk));
+    if let Some(bytes) = old.as_deref().filter(|bytes| Some(BaseHash::of_bytes(bytes)) != base && *bytes != body.as_bytes()) {
+        return match String::from_utf8(bytes.to_vec()) {
+            Ok(disk) => Ok(Some(disk)),
+            Err(_) if new => Ok(Some(String::new())),
+            Err(_) => Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "the file is not UTF-8 text, and zendo does not write over it: save it as UTF-8 in another editor")),
+        };
     }
     locked.write(old.as_deref(), body.as_bytes()).map(|()| None)
-}
-
-fn trim(text: &str) -> String {
-    text.trim_end_matches('\n').to_string()
 }
 
 /// The name of a file for a message: the user knows the folder (FAIL-6).
@@ -72,7 +75,7 @@ pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
     }
 }
 
-pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
+pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
     let failed = |error: std::io::Error| Refusal::Failed(error.to_string());
     let folder_of = |path: &Path| path.parent().map_or(Ok(()), std::fs::create_dir_all);
     match op {
@@ -82,7 +85,7 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
         FileOp::Make { path, title, template } => {
             let template = template.as_ref().and_then(|file| std::fs::read_to_string(file).ok());
             let body = title.as_ref().map(|title| crate::core::app::new_text(title, template.as_deref())).unwrap_or_default();
-            folder_of(path).and_then(|()| crate::atomic::in_place(path, &body)).map(|()| Some(body)).map_err(failed)
+            folder_of(path).and_then(|()| crate::atomic::in_place(locks, path, &body)).map(|()| Some(body)).map_err(failed)
         }
         FileOp::MakeFolder { path } => std::fs::create_dir_all(path).map(|()| None).map_err(failed),
     }
@@ -93,8 +96,8 @@ pub(super) fn file_op(op: &FileOp) -> Result<Option<String>, Refusal> {
 /// the margin at the place of the open render; in a code file each line gets its state too, so
 /// that a jump renders only its window. Nothing is highlighted: the view asks for the highlight of
 /// its window (DOC-3, R2C-11).
-pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::app::Wrap, crate::core::app::Visible)) -> Msg {
-    let read = text.is_none().then(|| notes::load(&path).ok()).flatten();
+pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::app::Wrap, crate::core::app::Visible)) -> Msg {
+    let read = text.is_none().then(|| notes::load_in(&context.locks, &path).ok()).flatten();
     let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
     let kept = body.map(|body| {
         let mut kept = (if wrap.code() { crate::text::markdown::Kept::code(&crate::text::code::lang_of(&path)) } else { crate::text::markdown::Kept::new(true) }).named(&path);
@@ -109,9 +112,9 @@ pub(super) fn open_document(ticket: u64, path: PathBuf, text: Option<String>, (w
 /// The read of the preview of the find panel, away from the loop of the UI: the file, and the
 /// blocks of its body at the width `size.0`, with only the rows of a screen of `size.1` rows
 /// around the source line `line` rendered (FIND-3, BUDGET-1).
-pub(super) fn find_preview(ticket: crate::core::app::Ticket, path: &Path, line: usize, (width, height): (usize, usize)) -> Msg {
+pub(super) fn find_preview(context: &Context, ticket: crate::core::app::Ticket, path: &Path, line: usize, (width, height): (usize, usize)) -> Msg {
     use crate::text::markdown::Kept;
-    let note = notes::load(path).ok();
+    let note = notes::load_in(&context.locks, path).ok();
     let kept = note.as_ref().map(|note| {
         let mut kept = (if crate::text::code::is_code(path) { Kept::code(&crate::text::code::lang_of(path)) } else { Kept::new(true) }).named(path);
         kept.open(&crate::text::markdown::plain(note.body()), width, line, (height, height));

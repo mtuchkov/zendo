@@ -7,17 +7,28 @@ use crate::text::ot::Op;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// The base of a write (WRITE-13): the hash of the text of the file as the model knows it,
-/// without the new lines at its end. The runtime writes only over a file with this hash
-/// (WRITE-10).
+/// The base of a write (WRITE-13): the hash of the bytes of the file as the model knows it, with
+/// the new lines at its end. The runtime writes only over a file with this hash (WRITE-10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BaseHash([u8; 32]);
 
 impl BaseHash {
     pub fn of(text: &str) -> Self {
-        use sha2::Digest;
-        Self(sha2::Sha256::digest(text.trim_end_matches('\n').as_bytes()).into())
+        Self::of_bytes(text.as_bytes())
     }
+
+    pub fn of_bytes(bytes: &[u8]) -> Self {
+        use sha2::Digest;
+        Self(sha2::Sha256::digest(bytes).into())
+    }
+}
+
+/// What a write is built on (WRITE-13, WRITE-2): the text of the file, none for no file; with
+/// `queued`, that text is the body of the write before it, which still waits or runs.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Base {
+    pub text: Option<String>,
+    pub queued: bool,
 }
 
 /// What goes on when no write of a path waits any more.
@@ -37,7 +48,7 @@ struct Waiting {
     after: Vec<AfterWrite>,
 }
 
-/// Texts are without the new lines at their end.
+/// Texts are the whole texts of the files, with the new lines at their end (WRITE-13).
 #[derive(Debug, Default)]
 pub struct Writes {
     waiting: HashMap<PathBuf, Waiting>,
@@ -47,12 +58,12 @@ impl Writes {
     /// The model asks for the write of `text` to `path`, and knows that the file holds `known`.
     /// Gives the base of the command: what the file holds when the command runs, if nothing
     /// changes it from outside. That is the text of the request before this one, while one waits.
-    fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Option<String> {
+    fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Base {
         match self.waiting.get_mut(path) {
-            Some(waiting) => Some(std::mem::replace(&mut waiting.latest, text.to_string())),
+            Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text.to_string())), queued: true },
             None => {
                 self.waiting.insert(path.to_path_buf(), Waiting { disk: known.map(str::to_string), latest: text.to_string(), after: Vec::new() });
-                known.map(str::to_string)
+                Base { text: known.map(str::to_string), queued: false }
             }
         }
     }

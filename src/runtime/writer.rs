@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::core::app::{BaseHash, Cmd, Msg};
+use crate::core::app::{Cmd, Msg};
 
 /// Does one write and gives its answers.
 pub(super) type Does = Arc<dyn Fn(Cmd) -> Vec<Msg> + Send + Sync>;
@@ -106,17 +106,18 @@ impl Shared {
 }
 
 /// The request `new` takes the place of `old`, which never runs (WRITE-2). When the core built
-/// `new` on the text of `old`, the file holds the base of `old` when `new` runs, so `new` takes
-/// that base. Else the core built `new` on the file that an answer told, a change from outside
-/// with `old` merged in, and its own base names that file (WRITE-10).
+/// `new` on the body of `old` (`queued`), the file holds the base of `old` when `new` runs, so
+/// `new` takes that base, and what `old` was built on. Else the core built `new` on the file that
+/// an answer told, a change from outside with `old` merged in, and its own base names that file
+/// (WRITE-10). The core says which, as no hash can tell it (S71-13).
 fn replace(old: Cmd, new: Cmd) -> Cmd {
-    let (Cmd::WriteNote { body: was, base: under, new: fresh, .. }, Cmd::WriteNote { path, body, base, new }) = (old, new) else {
+    let (Cmd::WriteNote { base: under, queued: was_queued, new: fresh, .. }, Cmd::WriteNote { path, body, base, queued, new }) = (old, new) else {
         unreachable!("the queue of a path holds writes of documents")
     };
-    if base == Some(BaseHash::of(&was)) {
-        return Cmd::WriteNote { path, body, base: under, new: fresh || new };
+    match queued {
+        true => Cmd::WriteNote { path, body, base: under, queued: was_queued, new: fresh || new },
+        false => Cmd::WriteNote { path, body, base, queued, new },
     }
-    Cmd::WriteNote { path, body, base, new }
 }
 
 #[cfg(test)]

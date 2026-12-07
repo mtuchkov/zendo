@@ -91,9 +91,10 @@ pub fn load_structure(root: &Path) -> StructureNow {
     StructureNow { structure, issues, seen: std::fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok() }
 }
 
-/// The files of `known`, relative to `root`, whose text has a different hash now.
-pub fn changed_files(root: &Path, known: &[(String, String)]) -> BTreeSet<PathBuf> {
-    let differs = |rel: &str, hash: &str| std::fs::read_to_string(root.join(rel)).is_ok_and(|text| crate::setup::state::hash(&text) != hash);
+/// The files of `known`, relative to `root`, whose text has a different hash now; read under the
+/// locks in `locks` (WRITE-17).
+pub fn changed_files(root: &Path, locks: &Path, known: &[(String, String)]) -> BTreeSet<PathBuf> {
+    let differs = |rel: &str, hash: &str| text_of(locks, &root.join(rel)).is_some_and(|text| crate::setup::state::hash(&text) != hash);
     known.iter().filter(|(rel, hash)| differs(rel, hash)).map(|(rel, _)| PathBuf::from(rel)).collect()
 }
 
@@ -110,14 +111,21 @@ pub enum Source {
     Main { root: PathBuf, doc: String },
 }
 
-/// The text of `source`; none when there is no such file or commit. Git runs as a process.
-pub fn read(source: &Source) -> Option<String> {
+/// The text of the file `path`, read under its lock in `locks`, so that a write of zendo is not
+/// halfway (WRITE-17); none when it cannot be read or is not UTF-8.
+fn text_of(locks: &Path, path: &Path) -> Option<String> {
+    String::from_utf8(crate::atomic::read(locks, path).ok()?).ok()
+}
+
+/// The text of `source`; none when there is no such file or commit. Git runs as a process; a file
+/// is read under its lock in `locks`.
+pub fn read(locks: &Path, source: &Source) -> Option<String> {
     let show = |dir: &Path, spec: String| {
         let out = std::process::Command::new("git").args(["show", &spec]).current_dir(dir).stderr(std::process::Stdio::null()).output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     };
     match source {
-        Source::File(path) => std::fs::read_to_string(path).ok(),
+        Source::File(path) => text_of(locks, path),
         Source::IsFile(path) => path.is_file().then(String::new),
         Source::Head { root, rel } => match worktree::split(rel) {
             Some((wt, rest)) => show(&root.join(wt), format!("HEAD:{rest}")),
@@ -162,13 +170,13 @@ pub struct RecapInput {
 /// The input for the recap of the first file of `candidates` that needs one. A candidate is a
 /// path from `root` and the hash of the text that its recap is of. With `auto`, a file without
 /// text and a file whose recap is of its text need none.
-pub fn recap_input(root: &Path, candidates: &[(String, Option<String>)], auto: bool, hash: impl Fn(&str) -> String) -> Option<RecapInput> {
+pub fn recap_input(root: &Path, locks: &Path, candidates: &[(String, Option<String>)], auto: bool, hash: impl Fn(&str) -> String) -> Option<RecapInput> {
     let needs = |text: &str, of: &Option<String>| !auto || (!text.trim().is_empty() && of.as_deref() != Some(hash(text).as_str()));
     let (rel, text) = candidates.iter().find_map(|(rel, of)| {
-        let text = std::fs::read_to_string(root.join(rel)).ok()?;
+        let text = text_of(locks, &root.join(rel))?;
         needs(&text, of).then(|| (rel.clone(), text))
     })?;
-    let head = read(&Source::Head { root: root.to_path_buf(), rel: rel.clone() });
+    let head = read(locks, &Source::Head { root: root.to_path_buf(), rel: rel.clone() });
     let commit = head.as_ref().and_then(|_| last_commit(root, &rel, COMMIT_MAX));
     Some(RecapInput { rel, text, head, commit })
 }

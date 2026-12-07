@@ -281,7 +281,7 @@ fn slow_notes(command: Cmd, context: &Context) -> Vec<Msg> {
 }
 
 fn write_note(name: &str, millis: u64) -> Cmd {
-    Cmd::WriteNote { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: millis.to_string(), base: None, new: false }
+    Cmd::WriteNote { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: millis.to_string(), base: None, queued: false, new: false }
 }
 
 /// The answers that are there now: the body of a write of a document, the text of another write.

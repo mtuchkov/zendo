@@ -2326,3 +2326,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 09:05 7.1 review: 16 findings (S71-1 high, 4 medium); fixes after s664-impl finishes
 - 12-07 09:17 D28-12..14, D26-19/20 committed as 0.140.42 (implementer's nextest 2264 green); next: W2R by s664-impl, then 7.1 fixes
 - 12-07 09:30 W2R-1,2,4..7 committed as 0.140.43 (implementer's checks green, 2270); C32 (Enter doubles indent) in the plan; next: 7.1 fixes (s667-impl), W2R/D28 fix critics
+- 12-07 09:50 fix review of 4d90ff49: W2R-1,2,4..7 accepted; new low W2R-8 (cut by chars not cells loses combining/ZWJ text), W2R-9 (part of a line longer than the window unreachable, CLAUDE-50), W2R-10 (long title hides the count), W2R-11 (2 test gaps); queued after the 7.1 fixes
+- 12-07 10:00 S71 fixes committed as 0.140.44 (checks green, 2287); next: s670-critic on them, s669-impl W2R-8..11 then 7.1b

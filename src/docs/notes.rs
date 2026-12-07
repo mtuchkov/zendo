@@ -87,8 +87,9 @@ impl Store {
         path.strip_prefix(&self.root).unwrap_or(path)
     }
 
-    /// The notes in the folder. A missing folder is no error: zendo creates it with the first note.
-    pub fn load_all(&self) -> Result<Vec<Note>> {
+    /// The notes in the folder, read under their locks in `locks` (WRITE-17). A missing folder is
+    /// no error: zendo creates it with the first note.
+    pub fn load_all(&self, locks: &Path) -> Result<Vec<Note>> {
         let mut notes = Vec::new();
         let dir = match fs::read_dir(&self.dir) {
             Ok(d) => d,
@@ -98,7 +99,7 @@ impl Store {
         for entry in dir {
             let path = entry?.path();
             if path.extension().is_some_and(|e| e == "md")
-                && let Ok(note) = load(&path) {
+                && let Ok(note) = load_in(locks, &path) {
                     notes.push(note);
                 }
         }
@@ -121,8 +122,18 @@ impl Store {
     }
 }
 
+/// The note of the file `path`, read as it is: for the hits of find, which only show.
 pub fn load(path: &Path) -> Result<Note> {
-    let body = fs::read_to_string(path)?;
+    note_of(path, fs::read_to_string(path)?)
+}
+
+/// The note of the file `path`, read under its lock in `locks`, so that a write of zendo is not
+/// halfway (WRITE-17).
+pub fn load_in(locks: &Path, path: &Path) -> Result<Note> {
+    note_of(path, String::from_utf8(crate::atomic::read(locks, path)?)?)
+}
+
+fn note_of(path: &Path, body: String) -> Result<Note> {
     let modified: DateTime<Local> = fs::metadata(path)
         .and_then(|m| m.modified())
         .unwrap_or(SystemTime::now())

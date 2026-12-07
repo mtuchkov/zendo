@@ -73,8 +73,9 @@ pub enum Out {
     Logs,
     /// What a key did in a field.
     Typed(crate::text::field::Typed),
-    /// Ask the runtime to write `body` to `path`; `base`: what the file has before.
-    Write { path: std::path::PathBuf, body: String, base: Option<String> },
+    /// Ask the runtime to write `body` to `path`; `base`: what the file has before; `queued`: the
+    /// base is the body of the write before it, which waits (WRITE-2).
+    Write { path: std::path::PathBuf, body: String, base: Option<String>, queued: bool },
     /// A command that the library asks for: a load of the documents, a scan of the tree. It goes
     /// to the runtime after the commands of the root.
     Cmd(crate::core::app::Cmd),
@@ -153,24 +154,26 @@ impl Docs {
     /// The write starts in the writes and in the library.
     fn write(&mut self, path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Out {
         use crate::core::app::{WritesMsg, WritesOut};
-        let (known, text) = (self.files.text_of(&path), body.trim_end_matches('\n').to_string());
-        let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text, known });
+        // The whole texts, with their new lines at the end: the base is the hash of the bytes of
+        // the file (WRITE-13).
+        let known = self.files.body_of(&path).map(str::to_string);
+        let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
         let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
         // The note pane in read mode that holds the document shows the new text (DOC-1).
         let text = body.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Rebase { path: path.clone(), text });
-        Out::Write { path, body, base }
+        Out::Write { path, body, base: base.text, queued: base.queued }
     }
 
     fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Out> {
         use crate::core::app::{WritesMsg, WritesOut};
         let outs = self.writes.update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
         let merged = outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?;
-        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text: merged.clone() });
-        let body = format!("{merged}\n");
-        self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
-        Some(Out::Write { path, body, base: Some(disk) })
+        let text = merged.trim_end_matches('\n').to_string();
+        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
+        self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
+        Some(Out::Write { path, body: merged, base: Some(disk), queued: false })
     }
 
     /// The history of the editor goes to the store of the histories.

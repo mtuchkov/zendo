@@ -18,7 +18,7 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
             crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: app.docs.logs().text() }),
             // The callers of the writes and of the fields read them (`writes`, `field_key`).
             crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Tabs(_) => {}
-            crate::core::docs::Out::Write { path, body, base } => cmds.push(Cmd::WriteNote { path, body, base: base.as_deref().map(BaseHash::of), new: false }),
+            crate::core::docs::Out::Write { path, body, base, queued } => cmds.push(Cmd::WriteNote { path, body, base: base.as_deref().map(BaseHash::of), queued, new: false }),
             crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
         }
     }

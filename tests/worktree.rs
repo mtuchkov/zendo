@@ -222,7 +222,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     assert!(title.trim_end().ends_with("worktree 1") && title.contains('a'), "at the right end of the title: {title}");
     // The delta compares with the HEAD of the worktree, not of the main checkout.
     let head = zendo::docs::disk::Source::Head { root: root.clone(), rel: ".worktrees/1/a.md".into() };
-    assert_eq!(zendo::docs::disk::read(&head).as_deref(), Some("# a\n"));
+    assert_eq!(zendo::docs::disk::read(&root.join(".locks"), &head).as_deref(), Some("# a\n"));
 }
 
 // FILES-37

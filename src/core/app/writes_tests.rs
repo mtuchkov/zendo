@@ -1,5 +1,5 @@
 //! The waiting writes alone (COMP-4).
-use super::{AfterWrite, Writes};
+use super::{AfterWrite, Base, Writes};
 use std::path::Path;
 
 const PATH: &str = "/r/docs/a.md";
@@ -13,12 +13,12 @@ fn a_write_holds_the_text_that_the_file_has() {
     // WRITE-13: the base of the first write is the file as the model knows it; the base of the
     // next one is the text before it, which the runtime writes first.
     let mut writes = Writes::default();
-    assert_eq!(writes.ask(path(), "one", Some("zero")), Some("zero".into()));
-    assert_eq!(writes.ask(path(), "two", Some("zero")), Some("one".into()));
+    assert_eq!(writes.ask(path(), "one", Some("zero")), Base { text: Some("zero".into()), queued: false });
+    assert_eq!(writes.ask(path(), "two", Some("zero")), Base { text: Some("one".into()), queued: true });
     assert_eq!(writes.written(path(), "one"), vec![], "one more write waits");
     assert_eq!(writes.written(path(), "two"), vec![]);
     assert!(writes.is_empty());
-    assert_eq!(writes.ask(Path::new("/r/new.md"), "text", None), None, "a new file has no base");
+    assert_eq!(writes.ask(Path::new("/r/new.md"), "text", None), Base { text: None, queued: false }, "a new file has no base");
 }
 
 #[test]

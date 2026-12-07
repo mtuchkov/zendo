@@ -63,3 +63,17 @@ fn the_date_of_today_reaches_the_library() {
     d.update(Msg::Files(FilesMsg::Today(day)));
     assert_eq!(d.files.today(), day);
 }
+
+// WRITE-13, WRITE-2 (S71-8, S71-13): the base of a write is the text of the file with its new
+// lines at the end; the next write is built on the one that waits, and says so.
+#[test]
+fn a_write_holds_the_whole_text_of_its_file() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "a\n\n")], gone: vec![], waiting: vec![] }));
+    let first = d.update(Msg::Write { path: path.clone(), body: "a b\n".into(), at: chrono::Local::now() });
+    assert!(matches!(&first[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "a\n\n"), "{first:?}");
+    let second = d.update(Msg::Write { path: path.clone(), body: "a b c\n".into(), at: chrono::Local::now() });
+    assert!(matches!(&second[..], [Out::Write { base: Some(base), queued: true, .. }] if base == "a b\n"), "{second:?}");
+}

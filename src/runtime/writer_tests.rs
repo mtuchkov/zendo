@@ -16,6 +16,8 @@ const LONG: Duration = Duration::from_secs(10);
 #[derive(Default)]
 struct Disk {
     started: Mutex<Vec<(PathBuf, String, Option<BaseHash>)>>,
+    /// The `new` flag of each write that started.
+    new: Mutex<Vec<bool>>,
     running: Mutex<Vec<PathBuf>>,
     /// Two writes of one path ran at one time.
     overlapped: Mutex<bool>,
@@ -25,7 +27,8 @@ struct Disk {
 
 impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
-        let Cmd::WriteNote { path, body, base, .. } = command else { panic!("not a write of a document: {command:?}") };
+        let Cmd::WriteNote { path, body, base, new, .. } = command else { panic!("not a write of a document: {command:?}") };
+        self.new.lock().unwrap().push(new);
         self.started.lock().unwrap().push((path.clone(), body.clone(), base));
         let mut running = self.running.lock().unwrap();
         *self.overlapped.lock().unwrap() |= running.contains(&path);
@@ -60,8 +63,14 @@ fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
     (disk, Writer::start(does, results), answers)
 }
 
+/// A write that the core built on the file with the text `base`.
 fn write(path: &Path, body: &str, base: Option<&str>) -> Cmd {
-    Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: base.map(BaseHash::of), new: false }
+    Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: base.map(BaseHash::of), queued: false, new: false }
+}
+
+/// A write that the core built on the body `before` of the write before it, which waits or runs.
+fn after(path: &Path, body: &str, before: &str) -> Cmd {
+    Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: Some(BaseHash::of(before)), queued: true, new: false }
 }
 
 /// The bodies of the answers that are there now.
@@ -82,9 +91,9 @@ fn writes_to_one_path_run_one_at_a_time() {
     let note = Path::new("/notes/a.md");
     writer.push(write(note, "held A", None));
     disk.started(1);
-    writer.push(write(note, "B", Some("held A")));
+    writer.push(after(note, "B", "held A"));
     std::thread::sleep(Duration::from_millis(50));
-    writer.push(write(note, "C", Some("B")));
+    writer.push(after(note, "C", "B"));
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(disk.started.lock().unwrap().len(), 1, "a second write of the note ran while A ran");
     disk.let_go();
@@ -124,7 +133,7 @@ fn a_write_built_on_a_change_from_outside_keeps_its_base() {
     let note = Path::new("/notes/a.md");
     writer.push(write(note, "held A", None));
     disk.started(1);
-    writer.push(write(note, "B", Some("held A")));
+    writer.push(after(note, "B", "held A"));
     std::thread::sleep(Duration::from_millis(50));
     writer.push(write(note, "M", Some("D")));
     std::thread::sleep(Duration::from_millis(100));
@@ -132,4 +141,42 @@ fn a_write_built_on_a_change_from_outside_keeps_its_base() {
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let started: Vec<(String, Option<BaseHash>)> = disk.started(2).into_iter().map(|(_, body, base)| (body, base)).collect();
     assert_eq!(started, [("held A".to_string(), None), ("M".to_string(), Some(BaseHash::of("D")))]);
+}
+
+#[test]
+fn a_merged_write_with_the_text_of_the_waiting_one_keeps_its_base() {
+    // WRITE-2, WRITE-10 (S71-13): another program wrote exactly the body B that waits, and the
+    // core asks for M over that file. M was built on the file, not on B: it keeps its own base,
+    // whatever the text of B is.
+    let (disk, writer, _answers) = writer();
+    let note = Path::new("/notes/a.md");
+    writer.push(write(note, "held A", None));
+    disk.started(1);
+    writer.push(after(note, "B", "held A"));
+    std::thread::sleep(Duration::from_millis(50));
+    writer.push(write(note, "M", Some("B")));
+    std::thread::sleep(Duration::from_millis(100));
+    disk.let_go();
+    assert!(writer.settle(Some(Instant::now() + LONG)));
+    let started: Vec<(String, Option<BaseHash>)> = disk.started(2).into_iter().map(|(_, body, base)| (body, base)).collect();
+    assert_eq!(started, [("held A".to_string(), None), ("M".to_string(), Some(BaseHash::of("B")))]);
+}
+
+#[test]
+fn a_new_note_stays_new_when_its_write_is_replaced() {
+    // NOTE-35, WRITE-2: the write of a new note waits and a later write takes its place; the
+    // write that runs still takes no file that is there.
+    let (disk, writer, _answers) = writer();
+    let note = Path::new("/notes/a.md");
+    writer.push(write(note, "held A", None));
+    disk.started(1);
+    writer.push(Cmd::WriteNote { path: note.to_path_buf(), body: "B".into(), base: None, queued: false, new: true });
+    std::thread::sleep(Duration::from_millis(50));
+    writer.push(after(note, "C", "B"));
+    std::thread::sleep(Duration::from_millis(100));
+    disk.let_go();
+    assert!(writer.settle(Some(Instant::now() + LONG)));
+    let started = disk.started(2);
+    let c = started.iter().position(|(_, body, _)| body == "C").expect("C ran");
+    assert!(disk.new.lock().unwrap()[c], "the write of C lost the new flag of B");
 }

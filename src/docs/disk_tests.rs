@@ -29,10 +29,10 @@ fn a_read_gives_the_text_of_its_source() {
     git(&root, &["commit", "-q", "-m", "start"]);
     std::fs::write(root.join("a.md"), "# a\n\nnew\n").unwrap();
     let (head, main) = (Source::Head { root: root.clone(), rel: "a.md".into() }, Source::Main { root: root.clone(), doc: "a.md".into() });
-    assert_eq!(read(&Source::File(root.join("a.md"))).as_deref(), Some("# a\n\nnew\n"));
-    assert_eq!((read(&head).as_deref(), read(&main).as_deref()), (Some("# a\n"), Some("# a\n")));
-    assert_eq!(read(&Source::File(root.join("no.md"))), None);
-    assert_eq!(read(&Source::Head { root: root.clone(), rel: "no.md".into() }), None);
+    assert_eq!(read(&root.join(".locks"), &Source::File(root.join("a.md"))).as_deref(), Some("# a\n\nnew\n"));
+    assert_eq!((read(&root.join(".locks"), &head).as_deref(), read(&root.join(".locks"), &main).as_deref()), (Some("# a\n"), Some("# a\n")));
+    assert_eq!(read(&root.join(".locks"), &Source::File(root.join("no.md"))), None);
+    assert_eq!(read(&root.join(".locks"), &Source::Head { root: root.clone(), rel: "no.md".into() }), None);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -54,11 +54,11 @@ fn the_input_of_a_recap_is_of_the_first_file_that_needs_one() {
         ("docs/fresh.md".to_string(), Some(hash("# Fresh\n"))),
         ("docs/old.md".to_string(), Some(hash("# Old\n"))),
     ];
-    let input = recap_input(&root, &candidates, true, hash).expect("the file that changed");
+    let input = recap_input(&root, &root.join(".locks"), &candidates, true, hash).expect("the file that changed");
     assert_eq!((input.rel.as_str(), input.text.as_str(), input.head.as_deref()), ("docs/old.md", "# Old\n\nmore text\n", Some("# Old\n\nmore\n")));
     assert!(input.commit.is_some_and(|c| c.contains("start of old")));
-    assert_eq!(recap_input(&root, &candidates[..3], true, hash), None, "no file needs a recap");
-    let asked = recap_input(&root, &candidates[1..], false, hash).expect("the user asked");
+    assert_eq!(recap_input(&root, &root.join(".locks"), &candidates[..3], true, hash), None, "no file needs a recap");
+    let asked = recap_input(&root, &root.join(".locks"), &candidates[1..], false, hash).expect("the user asked");
     assert_eq!((asked.rel.as_str(), asked.head, asked.commit), ("docs/empty.md", None, None), "not in git");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -100,4 +100,33 @@ fn the_look_sees_a_repository_as_git_does() {
     std::fs::create_dir_all(empty.join(".git")).unwrap();
     assert!(!seen(&empty), "an empty .git folder");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-17, WRITE-11 (S71-3): the reads of zendo of a document, the read of a file, the load of
+// the notes, the input of a recap and the hash of the changed files, wait for a write of zendo
+// that is halfway, and get the new text.
+#[test]
+fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
+    let root = crate::runtime::test_folder::temp("zendo-disk-read-locked");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("notes")).unwrap();
+    let (file, locks) = (root.join("notes/a.md"), root.join("locks"));
+    std::fs::write(&file, "# a\n").unwrap();
+    let reads: Vec<Box<dyn Fn() -> String + Send>> = vec![
+        Box::new({ let (file, locks) = (file.clone(), locks.clone()); move || read(&locks, &Source::File(file.clone())).unwrap() }),
+        Box::new({ let (root, locks) = (root.clone(), locks.clone()); move || crate::docs::notes::Store::new(root.clone(), root.join("notes")).load_all(&locks).unwrap()[0].body().to_string() }),
+        Box::new({ let (root, locks) = (root.clone(), locks.clone()); move || recap_input(&root, &locks, &[("notes/a.md".into(), None)], false, hash).unwrap().text }),
+        Box::new({ let (root, locks) = (root.clone(), locks.clone()); move || changed_files(&root, &locks, &[("notes/a.md".into(), hash("half"))]).len().to_string() }),
+    ];
+    for (n, read) in reads.into_iter().enumerate() {
+        let held = crate::atomic::lock(&locks, &file).unwrap();
+        std::fs::write(&file, "half").unwrap();
+        let reader = std::thread::spawn(read);
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert!(!reader.is_finished(), "the read {n} did not wait for the write");
+        std::fs::write(&file, "# a\n\nthe new text\n").unwrap();
+        drop(held);
+        let text = reader.join().unwrap();
+        assert!(text.contains("the new text") || text == "1", "the read {n}: {text}");
+    }
 }

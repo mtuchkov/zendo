@@ -193,7 +193,11 @@ fn started(app: &mut App) -> Vec<crate::core::app::Cmd> {
 /// The executor with its services, and what the start of the program hands over: the first
 /// commands of the core start, and the answer of the update check comes as a message.
 fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    let executor = Executor::start(Context::new(app.cfg.root.clone()), results.clone());
+    // The lock files of the documents are of the user: two zendo of two folders that write one
+    // file wait for each other (WRITE-17).
+    let mut context = Context::new(app.cfg.root.clone());
+    context.locks = crate::atomic::user_locks();
+    let executor = Executor::start(context, results.clone());
     if let Some(telemetry) = start.telemetry.take() {
         executor.set_telemetry(telemetry);
     }

@@ -13,7 +13,7 @@ fn failed(command: Cmd) -> Vec<Msg> {
 // the failure and keeps the text as not saved.
 #[test]
 fn a_write_that_panics_answers_with_its_failure() {
-    let note = failed(Cmd::WriteNote { path: "/r/a.md".into(), body: "text".into(), base: None, new: false });
+    let note = failed(Cmd::WriteNote { path: "/r/a.md".into(), body: "text".into(), base: None, queued: false, new: false });
     assert!(matches!(&note[..], [Msg::NoteWritten { path, result: Err(error) }] if path.ends_with("a.md") && error.contains("a defect in a command")), "{note:?}");
     let state = failed(Cmd::Write { file: Own::State, text: "{}".into() });
     assert!(matches!(&state[..], [Msg::Wrote { file: Own::State, failure: Some(error) }] if error.contains("a defect in zendo")), "{state:?}");

@@ -33,7 +33,7 @@ fn repo(name: &str) -> (PathBuf, Files) {
 /// and the files from outside it that are there.
 fn load(f: &mut Files, ask: Effect) {
     let Effect::Load { ticket, dir, extra } = ask else { panic!("no load asked") };
-    let mut notes = Store::new(PathBuf::new(), dir).load_all().unwrap();
+    let mut notes = Store::new(PathBuf::new(), dir.clone()).load_all(&dir.join(".locks")).unwrap();
     notes.extend(extra.iter().filter_map(|p| crate::docs::notes::load(p).ok()));
     let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
     assert!(f.loaded(ticket, notes, &gone, |_| false));
@@ -424,7 +424,7 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
     let Effect::Load { ticket: early, dir, .. } = f.reload() else { panic!("a load") };
     let ask = f.open(root.join("code.rs"), Instant::now());
     let late = answer(&mut f, ask);
-    let notes = Store::new(PathBuf::new(), dir).load_all().unwrap();
+    let notes = Store::new(PathBuf::new(), dir.clone()).load_all(&dir.join(".locks")).unwrap();
     let _ = f.loaded(early, notes, &[], |_| false);
     if let Some(ask) = late {
         load(&mut f, ask);

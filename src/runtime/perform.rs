@@ -14,6 +14,9 @@ use super::perform_files as files;
 pub struct Context {
     /// The root of the repository.
     pub root: PathBuf,
+    /// The folder of the lock files of the writes and reads of documents (WRITE-17): of the root
+    /// by default, of the user in the program (`atomic::user_locks`).
+    pub locks: PathBuf,
     /// Opens a file in the program of the system (CLAUDE-52); a test puts its own here.
     pub opener: fn(&std::path::Path) -> std::io::Result<()>,
     /// The new notes that got a different file name than the core asked for, and the files that
@@ -27,7 +30,7 @@ pub struct Context {
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default() }
+        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default() }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -55,13 +58,13 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let failure = write_own(&context.root, file, &text).err().map(|error| error.to_string());
             vec![Msg::Wrote { file, failure }]
         }
-        Cmd::WriteNote { path, body, base, new } => files::write_note(context, path, body, base, new),
+        Cmd::WriteNote { path, body, base, new, .. } => files::write_note(context, path, body, base, new),
         Cmd::NoteFollowed { asked } => {
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked);
             Vec::new()
         }
         Cmd::File(op) => {
-            let result = files::file_op(&files::in_place(context, op.clone()));
+            let result = files::file_op(&context.locks, &files::in_place(context, op.clone()));
             // The commands that wait in the queue still name the file as it was: they go to the
             // file under its new name until the core follows it (FILES-13).
             if let (FileOp::Move { old, target, .. }, Ok(_)) = (&op, &result) {
@@ -91,14 +94,14 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
             vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
-        Cmd::LoadNotes { ticket, dir, extra } => match load_notes(&dir, &extra) {
+        Cmd::LoadNotes { ticket, dir, extra } => match load_notes(&context.locks, &dir, &extra) {
             Ok((notes, gone)) => vec![Msg::NotesLoaded { ticket, notes, gone }],
             Err(error) => vec![Msg::NotesFailed { ticket, error }],
         },
-        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&source) }],
-        Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(ticket, path, text, (wrap, visible))],
-        Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(file_meta).collect())],
-        Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(ticket, &path, line, (width, height))],
+        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&context.locks, &source) }],
+        Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(context, ticket, path, text, (wrap, visible))],
+        Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect())],
+        Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(context, ticket, &path, line, (width, height))],
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Diff(ask) => files::diff(context, *ask),
         Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
@@ -122,14 +125,14 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::ChipOpened { session, ticket, label, opened }]
         }
         Cmd::RecapInput { root, candidates, auto } => {
-            let input = disk::recap_input(&root, &candidates, auto, crate::setup::state::hash);
+            let input = disk::recap_input(&root, &context.locks, &candidates, auto, crate::setup::state::hash);
             vec![Msg::RecapInput { auto, input: input.map(Box::new) }]
         }
         // The program gives a look and a scan to their sources (`Executor::run`); the driver of the
         // tests, which has no source thread, does them here.
         Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(disk::look(&look)))],
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
-        Cmd::HashFiles { root, known } => vec![Msg::FilesMarked(disk::changed_files(&root, &known))],
+        Cmd::HashFiles { root, known } => vec![Msg::FilesMarked(disk::changed_files(&root, &context.locks, &known))],
         Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(crate::docs::tree::perform(scan)))],
         other => return Err(Box::new(other)),
     })
@@ -205,10 +208,10 @@ fn keys_now(config: &Path, profile: Option<&str>, path: PathBuf) -> KeysNow {
 /// The notes of `dir` and the files `extra` that can be read, the newest first, and the files of
 /// `extra` that are there no more. A folder that cannot be read gives its reason, not an empty
 /// list (FAIL-1).
-fn load_notes(dir: &Path, extra: &[PathBuf]) -> Result<(Vec<Note>, Vec<PathBuf>), String> {
+fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<(Vec<Note>, Vec<PathBuf>), String> {
     let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
-    let mut all = store.load_all().map_err(|error| format!("{error:#}"))?;
-    let more: Vec<Note> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path)).filter_map(|path| notes::load(path).ok()).collect();
+    let mut all = store.load_all(locks).map_err(|error| format!("{error:#}"))?;
+    let more: Vec<Note> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path)).filter_map(|path| notes::load_in(locks, path).ok()).collect();
     all.extend(more);
     all.sort_by_key(|note| std::cmp::Reverse(note.modified));
     Ok((all, extra.iter().filter(|path| !path.exists()).cloned().collect()))
@@ -283,10 +286,10 @@ fn log_line(root: &std::path::Path, line: &str) {
 const DIFF_MAX: usize = 60_000;
 
 /// The title of a file for a row of the find panel, and whether the file is text.
-fn file_meta(path: PathBuf) -> (PathBuf, String, bool) {
+fn file_meta(locks: &Path, path: PathBuf) -> (PathBuf, String, bool) {
     let md = path.extension().is_some_and(|e| e == "md");
     let (title, text) = match md {
-        true => (crate::docs::notes::load(&path).map(|n| n.title).unwrap_or_default(), true),
+        true => (crate::docs::notes::load_in(locks, &path).map(|n| n.title).unwrap_or_default(), true),
         false => (path.file_name().unwrap_or_default().to_string_lossy().into_owned(), crate::docs::tree::is_text(&path)),
     };
     (path, title, text)

@@ -1232,13 +1232,20 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   low. Changed defaults: (S7-1) the lock goes to a lock file outside the user's folder (critic:
   `.zendo/locks/`), which also fixes S71-4, 6, 12; (S7-5, S7-6) the base is the hash of the bytes.
   S7-2 (`name~` vs Emacs/vim) stays the user's decision; default: as ADR 0029 says.
+  Fixes (S71-1..16 but S71-5, S71-15): the lock is a lock file `<sha256 of the path>.lock` in
+  `Context::locks` (`~/.zendo/locks` in the program, `<root>/.zendo/locks` by default, a folder
+  of its own in each test), open read-write; the readers of zendo read under its shared lock
+  (`atomic::read`); the base is the hash of the bytes; a file that is not UTF-8 is refused;
+  `Cmd::WriteNote.queued` tells the writer what a request was built on.
 - [ ] 7.1b COMMAND-7 (user, 2026-12-01): a question to the agent waits for the end of the write of
   the note that the same action saves. Today the executor sends the agent command at once on the
   loop thread, while the write goes to the ordered thread: the order of `Commands` only orders the
   queue. Test with a slow fake writer: the prompt goes after the write ends.
 - [ ] 7.2 The watch and the reload; the conflict as an overlay; the merge (WRITE-12, WRITE-20 to
   WRITE-22); the recovery at the start (WRITE-23, WRITE-27, WRITE-28, WRITE-33).
-- [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer.
+- [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
+  the config and the setup still write by a temporary file and a rename (`atomic::write`); 7.3
+  moves them to `Locked::write`, or the user excepts the config files in ADR 0029.
 
 ## Stage 8: the frame writer, the budget, the end (FRAME, BUDGET, FAIL-8)
 

@@ -5,8 +5,10 @@
 use std::path::{Path, PathBuf};
 
 /// The files of `src` that write files of zendo itself, with what they write.
-const OWN: [(&str, &str); 17] = [
-    ("src/atomic.rs", "the atomic write itself, and the write in place with a backup under a lock of the runtime (ADR 0029)"),
+const OWN: [(&str, &str); 19] = [
+    ("src/atomic.rs", "the atomic write itself, to a temporary file and a rename"),
+    ("src/atomic/in_place.rs", "the write in place with a backup, under a lock of the runtime (ADR 0029)"),
+    ("src/atomic/lock.rs", "the lock files of zendo itself in the folder of the locks (WRITE-17)"),
     ("src/telemetry/log.rs", "the telemetry log: whole lines appended to the files of this process (ADR 0025)"),
     ("src/agent/acp.rs", "the log of the agent"),
     ("src/session/pty.rs", "the hook settings and the MCP config of a session"),

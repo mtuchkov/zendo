@@ -6,12 +6,12 @@ fn a_missing_notes_folder_is_not_created_on_load() {
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     let store = Store::new(root.clone(), root.join("docs/notes"));
-    assert!(store.load_all().unwrap().is_empty());
+    assert!(store.load_all(&root.join(".locks")).unwrap().is_empty());
     assert!(!root.join("docs/notes").exists());
     let first = store.path_for("First", chrono::Local::now().date_naive());
     fs::create_dir_all(first.parent().unwrap()).unwrap();
     fs::write(&first, "# First\n").unwrap();
-    assert_eq!(store.load_all().unwrap().len(), 1);
+    assert_eq!(store.load_all(&root.join(".locks")).unwrap().len(), 1);
 }
 
 #[test]

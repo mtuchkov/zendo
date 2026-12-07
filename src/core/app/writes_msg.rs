@@ -27,8 +27,8 @@ pub enum Msg {
 /// What the writes tell their parent.
 #[derive(Debug)]
 pub enum Out {
-    /// The base text of the write that starts.
-    Base(Option<String>),
+    /// The base of the write that starts.
+    Base(super::Base),
     /// The step waits for the writes.
     Waits,
     /// The steps that waited for the writes go on now.
