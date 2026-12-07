@@ -23,7 +23,8 @@ pub(super) fn question(name: &str, waiting: &Waiting) -> String {
         true => format!(" The file has each line of {name}~~."),
         false => format!(" Lines of {name}~~ that the file does not have: {}{more}.", lines.iter().map(|l| format!("«{l}»")).collect::<Vec<_>>().join(" ")),
     };
-    format!("{what}{file}{lost} Which version stays? esc decides later.")
+    let apart = if waiting.apart { " The text of zendo is in neither: zendo keeps it apart and asks about it next." } else { "" };
+    format!("{what}{file}{lost}{apart} Which version stays? esc decides later.")
 }
 
 /// The chars of a lost line that the question shows at most: a paragraph is one line (S74-9).
@@ -45,4 +46,14 @@ pub(super) fn lost(file: &str, backup: &str) -> (Vec<String>, usize) {
 /// both (WRITE-18, `text::merge3`).
 pub fn meet(base: &str, mine: &str, theirs: &str) -> bool {
     crate::text::merge3::merge3(base, mine, theirs).is_none()
+}
+
+/// The failure of a file and its backup with no text (WRITE-27).
+pub(super) fn no_text_failure(name: &str) -> String {
+    format!("{name} and {name}~~ hold no text that zendo can read: compare them in another editor, keep the right one as {name}, then delete {name}~~")
+}
+
+/// The name of a file for a message (FAIL-6).
+pub(super) fn name(path: &std::path::Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }

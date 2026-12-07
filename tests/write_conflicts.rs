@@ -253,6 +253,11 @@ async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst word\n"));
     assert!(flash(&a).contains("edits since the question"), "{}", flash(&a));
     assert_eq!(a.docs.writer().editor().text(), "# A theirs\n\nfirst word");
+    // S74-18 (m17): the merged text was the write that ended: a change from outside reaches the
+    // editor again.
+    std::fs::write(&path, "# A theirs\n\nfirst word\n\nmore\n").unwrap();
+    a.look();
+    assert_eq!(a.docs.writer().editor().text(), "# A theirs\n\nfirst word\n\nmore");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -379,5 +384,89 @@ async fn a_refused_operation_and_an_open_bring_the_question_back() {
     a.open_file(path.clone());
     a.tick();
     assert!(screen(&mut a).contains("two versions"), "the open of the file brings the question back");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18, WRITE-19, WRITE-29 (S74-14): a conflict meets a `name~~` that was there (of a second
+// zendo, or a write that stopped): it is not the text of zendo. The question says so; `y` keeps
+// that version in the file, and the text of zendo goes into a new `name~~` with the question.
+#[tokio::test]
+async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
+    let root = repo("conflict-foreign", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    let path = root.join(A);
+    std::fs::write(backup(&path), "# A older\n\nfirst\n").unwrap();
+    outside_changes_first_line(&mut a, &root);
+    let shown = screen(&mut a);
+    assert!(shown.contains("second version") && shown.contains("keeps it apart") && !shown.contains("keeps the text of zendo"), "{shown}");
+    key(&mut a, KeyCode::Char('y'));
+    assert_eq!(read(&path).as_deref(), Some("# A older\n\nfirst\n"), "the version that the user chose");
+    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo, kept apart");
+    assert!(screen(&mut a).contains("keeps the text of zendo"), "the question of the text of zendo");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18, WRITE-3 (S74-17): words typed and not saved yet stay at a choice that comes with no
+// key: the file made equal to `name~~` outside takes them; so does the answer to a question that a
+// refused delete brought back.
+#[tokio::test]
+async fn words_not_saved_yet_stay_at_a_choice() {
+    let root = repo("conflict-unsaved", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    typ(&mut a, " word");
+    std::fs::copy(backup(&path), &path).unwrap();
+    a.look();
+    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"), "the words go into the file");
+
+    let root = repo("conflict-unsaved-y", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    typ(&mut a, " word");
+    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: path.clone() })]);
+    key(&mut a, KeyCode::Char('y'));
+    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18 (S74-18, m15): `n` when the edits since the question meet the version that stays: the
+// file keeps that version, and the text of zendo goes into a new `name~~` with the question.
+#[tokio::test]
+async fn edits_that_meet_the_version_that_stays_are_kept() {
+    let root = repo("conflict-n-meets", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 8 });
+    typ(&mut a, " too");
+    a.save();
+    key(&mut a, KeyCode::Char('n'));
+    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
+    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine too\n\nfirst\n"), "the text of zendo is kept");
+    assert!(flash(&a).contains("meet the version that stays"), "{}", flash(&a));
+    assert!(screen(&mut a).contains("two versions"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18, WRITE-3 (S74-18, m16): the version that stays has no text: the text of zendo stays in
+// the editor, not saved, and the status bar says so.
+#[tokio::test]
+async fn a_version_with_no_text_keeps_the_text_of_zendo_in_the_editor() {
+    let root = repo("conflict-no-text-chosen", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    typ(&mut a, " word");
+    a.save();
+    std::fs::remove_file(&path).unwrap();
+    a.look();
+    key(&mut a, KeyCode::Char('n'));
+    assert!(flash(&a).contains("only in the editor"), "{}", flash(&a));
+    assert!(a.docs.writer().editor().dirty);
     let _ = std::fs::remove_dir_all(&root);
 }

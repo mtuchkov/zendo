@@ -109,6 +109,11 @@ struct Waiting {
     lost: (Vec<String>, usize),
     /// The keep of the text of zendo failed: the text is only in the editor (S74-1).
     failed: bool,
+    /// The hash of the text of zendo that the keep put into the backup (S74-14).
+    kept: Option<BaseHash>,
+    /// The keep met a backup that was there: the text of zendo waits apart, for a new backup after
+    /// the choice of this one (S74-14).
+    apart: bool,
 }
 
 #[derive(Debug, Default)]
@@ -145,8 +150,9 @@ pub enum Out {
     Hold(PathBuf),
     /// No backup of `path` waits any more. `side`: the choice of zendo that the disk has; none:
     /// the backup went with no choice of this zendo. `ours`: the backup held the text of zendo.
-    /// `versions`: the two files at the last read.
-    Done { path: PathBuf, side: Option<Side>, ours: bool, versions: Option<Versions> },
+    /// `versions`: the two files at the last read. `apart`: the text of zendo waits for a backup of
+    /// its own (S74-14).
+    Done { path: PathBuf, side: Option<Side>, ours: bool, versions: Option<Versions>, apart: bool },
     /// A failure for the status bar (FAIL-6, WRITE-27).
     Flash(String),
     /// The text of zendo of `path` is in no file: the editor keeps it as not saved (WRITE-3).
@@ -160,7 +166,7 @@ impl Conflicts {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Keep { path, text } => {
-                self.waiting.insert(path.clone(), Waiting { ours: true, ..Waiting::default() });
+                self.waiting.insert(path.clone(), Waiting { ours: true, kept: Some(BaseHash::of(&text)), ..Waiting::default() });
                 vec![Out::Ask(Reconcile::Keep { path: path.clone(), text }), Out::Hold(path)]
             }
             Msg::Seen(seen) => self.seen(seen),
@@ -208,6 +214,12 @@ impl Conflicts {
         waiting.chosen = None;
         waiting.lost = lost(versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or(""));
         let mut outs = vec![Out::Hold(path.clone())];
+        // A keep that met a backup that was there: that backup is no text of zendo (S74-14).
+        if waiting.ours && waiting.kept.is_some_and(|kept| versions.backup.hash() != Some(kept)) {
+            (waiting.ours, waiting.apart) = (false, true);
+            outs.push(Out::Flash(format!("{name}~~ was there before: zendo asks about it first; the text of zendo stays in the editor, not saved, and goes into a new {name}~~ after the choice")));
+            outs.push(Out::Unsaved(path.clone()));
+        }
         if versions.file.text().is_none() && versions.backup.text().is_none() {
             outs.push(Out::Flash(no_text_failure(&name)));
         } else if versions.file == versions.backup {
@@ -221,7 +233,7 @@ impl Conflicts {
     /// No backup of `path` waits: the choice `side` is on the disk, or the backup went.
     fn done(&mut self, path: PathBuf, side: Option<Side>) -> Vec<Out> {
         let Some(waiting) = self.waiting.remove(&path) else { return Vec::new() };
-        vec![Out::Done { path, side, ours: waiting.ours, versions: waiting.versions }]
+        vec![Out::Done { path, side, ours: waiting.ours, versions: waiting.versions, apart: waiting.apart }]
     }
 
     /// The runtime failed. A keep that failed leaves the text of zendo in the editor alone: it is
@@ -278,20 +290,10 @@ impl Conflicts {
     }
 }
 
-/// The failure of a file and its backup with no text (WRITE-27).
-fn no_text_failure(name: &str) -> String {
-    format!("{name} and {name}~~ hold no text that zendo can read: compare them in another editor, keep the right one as {name}, then delete {name}~~")
-}
-
-/// The name of a file for a message (FAIL-6).
-fn name(path: &Path) -> String {
-    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
-}
-
 #[path = "conflicts_text.rs"]
 mod text;
 pub use text::meet;
-use text::{lost, question};
+use text::{lost, name, no_text_failure, question};
 
 #[cfg(test)]
 #[path = "conflicts_tests.rs"]

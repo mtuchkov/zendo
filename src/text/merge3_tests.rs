@@ -61,3 +61,38 @@ fn changes_of_other_lines_merge() {
     assert_eq!(merge3("- a\n- b\n- c\n", "- b\n- c\n", "- a\n- b x\n- c\n").as_deref(), Some("- b x\n- c\n"));
     assert_eq!(merge3("a\n", "a\nmine\n", "a\ntheirs\n").as_deref(), Some("a\nmine\ntheirs\n"), "new lines at one place: both stay");
 }
+
+/// The number of the lines of `text` that are `line`.
+fn count(text: &str, line: &str) -> usize {
+    text.split('\n').filter(|l| *l == line).count()
+}
+
+// WRITE-18, WRITE-12 (S74-15): with two equal lines next to each other the two sides can change
+// different copies; a merge that then loses a line that both sides kept is a meet.
+#[test]
+fn equal_lines_next_to_each_other_lose_no_line() {
+    assert_eq!(merge3("x\nTODO\nTODO\ny\n", "x\nTODO done\nTODO\ny\n", "x\nTODO\ny\n"), None);
+    assert_eq!(merge3("a\n\n\n", "a\n\n", "a\n\n"), Some("a\n\n".into()), "both delete one empty line: one goes");
+}
+
+// WRITE-18 (S74-15): over every pair of single edits of a base with repeated lines, a merge keeps
+// each line as often as the side that keeps it more often than the other, at least as often as
+// both sides keep it.
+#[test]
+fn a_merge_keeps_each_line_that_both_sides_keep() {
+    for base in ["x\nT\nT\ny\n", "T\nT\nT\n", "a\n\n\nb\n", "T\nx\nT\n"] {
+        let lines: Vec<String> = base.lines().map(|l| format!("{l}\n")).collect();
+        let edits = |s: char| -> Vec<String> {
+            let with = |k: usize, new: &[String]| [&lines[..k], new, &lines[k + 1..]].concat().concat();
+            (0..lines.len()).flat_map(|k| [with(k, &[format!("{s}{k}\n")]), with(k, &[]), with(k, &[format!("{} {s}\n", lines[k].trim_end())]), with(k, &[format!("{s}\n"), lines[k].clone()])]).collect()
+        };
+        for m in edits('m') {
+            for t in edits('t') {
+                let Some(merged) = merge3(base, &m, &t) else { continue };
+                for line in base.split('\n').chain(m.split('\n')).chain(t.split('\n')) {
+                    assert!(count(&merged, line) >= count(&m, line).min(count(&t, line)), "{line:?} lost: {base:?} {m:?} {t:?} → {merged:?}");
+                }
+            }
+        }
+    }
+}

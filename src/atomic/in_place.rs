@@ -32,6 +32,9 @@ pub(crate) enum Step<'a> {
     /// The names in the folder of the path on the disk: the backup is there before the file
     /// changes, and gone after a write that ended (FAIL-7, WRITE-26).
     Folder(&'a Path),
+    /// A second name, the second path, for the file of the first path; never a name that is there
+    /// (S74-8).
+    Link(&'a Path, &'a Path),
 }
 
 pub(crate) type Disk<'a> = &'a dyn Fn(Step) -> io::Result<()>;
@@ -42,6 +45,7 @@ pub(crate) fn disk(step: Step) -> io::Result<()> {
     match step {
         Step::Backup(path, content) => write(OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)?, content),
         Step::Put(path, content) => write(OpenOptions::new().write(true).create(true).truncate(true).open(path)?, content),
+        Step::Link(from, to) => fs::hard_link(from, to),
         Step::Folder(path) => match File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))).and_then(|f| f.sync_all()) {
             // A file system that cannot sync a folder orders its names itself.
             Err(e) if matches!(e.kind(), io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported) => Ok(()),

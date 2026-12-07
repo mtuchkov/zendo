@@ -29,7 +29,7 @@ fn read(path: &Path) -> String {
 /// The path of a step.
 fn path_of<'a>(step: &Step<'a>) -> &'a Path {
     match step {
-        Step::Backup(path, _) | Step::Put(path, _) | Step::Folder(path) => path,
+        Step::Backup(path, _) | Step::Put(path, _) | Step::Folder(path) | Step::Link(path, _) => path,
     }
 }
 
@@ -140,6 +140,7 @@ fn the_backup_is_on_the_disk_before_the_file_changes() {
             Step::Backup(..) => "backup",
             Step::Put(..) => "put",
             Step::Folder(_) => "folder",
+            Step::Link(..) => "link",
         };
         steps.lock().unwrap().push(name);
         disk(step)

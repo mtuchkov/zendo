@@ -38,7 +38,7 @@ fn stops_at(at: usize) -> impl Fn(Step) -> io::Result<()> {
         let _ = match step {
             Step::Backup(path, content) => disk(Step::Backup(path, &content[..content.len() / 2])),
             Step::Put(path, content) => disk(Step::Put(path, &content[..content.len() / 2])),
-            Step::Folder(_) => Ok(()),
+            Step::Folder(_) | Step::Link(..) => Ok(()),
         };
         panic!("zendo stops");
     }
@@ -200,4 +200,32 @@ fn the_backup_of_a_link_is_beside_its_target() {
     let link = away.join("link.md");
     std::os::unix::fs::symlink(&path, &link).unwrap();
     assert_eq!(crate::atomic::backup_for(&link), backup(&fs::canonicalize(&path).unwrap()));
+}
+
+// WRITE-19, WRITE-30 (S74-18, m11): a file system with no links gets the backup by a rename,
+// whole, while no backup is there; a backup that is there stays.
+#[test]
+fn with_no_links_the_backup_comes_by_a_rename() {
+    let (path, locks) = file("no-links");
+    let no_links = |step: Step| match step {
+        Step::Link(..) => Err(io::Error::new(io::ErrorKind::Unsupported, "no links")),
+        step => disk(step),
+    };
+    lock(&locks, &path).unwrap().keep_beside_with(b"zendo\n", &no_links).unwrap();
+    assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
+    assert!(lock(&locks, &path).unwrap().keep_beside_with(b"again\n", &no_links).is_err());
+    assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n", "the backup that is there stays");
+    let names: Vec<String> = fs::read_dir(path.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(names.len(), 2, "no new file stays: {names:?}");
+}
+
+// WRITE-17, WRITE-23 (S74-11, S74-18 m12): the look of a file that a second zendo writes does not
+// wait after its one try.
+#[test]
+fn the_look_of_a_busy_file_does_not_wait() {
+    let (path, locks) = file("try-fast");
+    let _held = lock(&locks, &path).unwrap();
+    let start = std::time::Instant::now();
+    assert!(try_lock(&locks, &path).unwrap().is_none());
+    assert!(start.elapsed() < std::time::Duration::from_millis(15), "{:?}", start.elapsed());
 }

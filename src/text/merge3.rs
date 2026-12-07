@@ -1,8 +1,10 @@
-//! A three-way merge by lines (WRITE-12, WRITE-18): the changes of two texts from one base, each a
-//! list of hunks of lines. Two hunks meet when they change a common line of the base, or when one
-//! puts new lines right above a line that the other changes (S74-4); new lines of both sides at
-//! one place both stay, the lines of `mine` first. Hunks that do not meet go into the base whole,
-//! so no line of either side breaks (S74-5).
+//! A three-way merge by lines (WRITE-12, WRITE-18, the draft ADR 0032): the changes of two texts
+//! from one base, each a list of hunks of lines. Two hunks meet when they change a common line of
+//! the base, or when one puts new lines right above a line that the other changes (S74-4); new
+//! lines of both sides at one place both stay, the lines of `mine` first. Hunks that do not meet go
+//! into the base whole, so no line of either side breaks (S74-5). A merge that keeps fewer copies
+//! of a line than both sides keep took equal lines next to each other for each other: it meets
+//! (S74-15).
 use similar::{Algorithm, DiffOp, capture_diff_slices};
 
 /// The lines of base `start..end` that a side puts `new` in the place of.
@@ -46,6 +48,20 @@ fn meets(a: &Hunk, b: &Hunk) -> bool {
     }
 }
 
+/// Each line keeps at least as many copies as the side that keeps fewer of it has: else the two
+/// diffs took equal lines for each other, and the merge would lose a line (S74-15).
+fn keeps_lines(merged: &[&str], mine: &[&str], theirs: &[&str]) -> bool {
+    let (got, m, t) = (count(merged), count(mine), count(theirs));
+    m.iter().all(|(line, n)| got.get(line).copied().unwrap_or(0) >= (*n).min(t.get(line).copied().unwrap_or(0)))
+}
+
+/// The number of each line of `lines`.
+fn count<'a>(lines: &[&'a str]) -> std::collections::HashMap<&'a str, usize> {
+    let mut n = std::collections::HashMap::new();
+    lines.iter().for_each(|l| *n.entry(*l).or_default() += 1);
+    n
+}
+
 /// `base` with the changes to `mine` and to `theirs`; none when two of them meet.
 pub fn merge3(base: &str, mine: &str, theirs: &str) -> Option<String> {
     let (b, m, t) = (lines(base), lines(mine), lines(theirs));
@@ -62,7 +78,7 @@ pub fn merge3(base: &str, mine: &str, theirs: &str) -> Option<String> {
         at = end;
     }
     out.extend(b[at..].iter().copied());
-    Some(out.join("\n"))
+    keeps_lines(&out, &m, &t).then(|| out.join("\n"))
 }
 
 #[cfg(test)]

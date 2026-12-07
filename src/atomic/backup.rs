@@ -31,7 +31,7 @@ impl Locked {
         let named = disk(Step::Backup(&temp, text))
             .and_then(|()| if self.path.exists() { same_access(&self.path, &temp) } else { Ok(()) })
             .and_then(|()| disk(Step::Folder(&temp)))
-            .and_then(|()| self.name_backup(&temp));
+            .and_then(|()| self.name_backup(&temp, disk));
         drop(fs::remove_file(&temp));
         named.and_then(|()| disk(Step::Folder(&self.backup)))
     }
@@ -39,9 +39,9 @@ impl Locked {
     /// The whole file `temp` gets the name of the backup, which no name that is there loses
     /// (WRITE-30): a link; where the file system has no links, a rename while no backup is there,
     /// under the lock of zendo.
-    fn name_backup(&self, temp: &std::path::Path) -> io::Result<()> {
+    fn name_backup(&self, temp: &std::path::Path, disk: Disk) -> io::Result<()> {
         let there = || fs::symlink_metadata(&self.backup).is_ok();
-        match fs::hard_link(temp, &self.backup) {
+        match disk(Step::Link(temp, &self.backup)) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists || there() => Err(waits(&self.shown(&self.backup))),
             Err(_) => fs::rename(temp, &self.backup),
             linked => linked,

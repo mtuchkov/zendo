@@ -124,3 +124,19 @@ fn a_refused_move_leaves_the_writes_of_the_target() {
     assert!(app.docs.writes().waits(&new) && app.docs.writes().waits(&old), "each write keeps its file");
     assert_eq!(app.docs.writer().path(), Some(&old));
 }
+
+#[test]
+fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
+    // WRITE-26 (S74-7, S74-18 m13, m14): the rename of a move and the delete of the file prompt of
+    // a file whose backup waits ask the runtime for nothing.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    let keep = crate::core::app::conflicts::Msg::Keep { path: path.clone(), text: "# A\n".into() };
+    docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Conflicts(keep, app_time()));
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    super::move_file(&mut app, &mut cmds, &path, Path::new("/r/docs/notes/2026-11-20-b.md"));
+    super::files_said(&mut app, &mut cmds, Effect::Do(FileOp::Delete { path: path.clone() }));
+    let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(!commands.iter().any(|c| matches!(c, Cmd::File(_))), "{commands:?}");
+}

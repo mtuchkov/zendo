@@ -43,11 +43,35 @@ impl Docs {
                 crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
                 Vec::new()
             }
+            ConflictsOut::Done { path, side, versions, apart: true, .. } => {
+                let chosen = side.and_then(|side| versions.as_ref()?.of(side).text().map(str::to_string));
+                self.apart(path, chosen, at)
+            }
             ConflictsOut::Done { path, side: None, .. } => self.went(path),
-            ConflictsOut::Done { path, side: Some(side), ours, versions } => {
+            ConflictsOut::Done { path, side: Some(side), ours, versions, .. } => {
                 let chosen = versions.as_ref().and_then(|v| v.of(side).text()).map(str::to_string);
                 let zendo = versions.as_ref().and_then(|v| v.backup.text()).filter(|_| ours).map(str::to_string);
                 self.chosen(path, chosen, zendo, at)
+            }
+        }
+    }
+
+    /// The choice of a backup that was there is on the disk (`chosen`: what the file holds); the
+    /// text of zendo, which waited apart, goes into a new backup now, with its question, unless
+    /// the file holds it (S74-14).
+    fn apart(&mut self, path: PathBuf, chosen: Option<String>, at: DateTime<Local>) -> Vec<Out> {
+        if let Some(chosen) = &chosen {
+            self.files.update(FilesMsg::HasText { path: path.clone(), body: chosen.clone(), at });
+        }
+        let latest = self.writes.text_of(&path).map(|(_, latest)| latest.to_string());
+        match latest.filter(|latest| Some(latest) != chosen.as_ref()) {
+            Some(latest) => {
+                self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: chosen });
+                self.keep_both(path, latest)
+            }
+            None => {
+                self.writes.update(WritesMsg::Release { path, disk: None, write: false, text: None });
+                Vec::new()
             }
         }
     }
@@ -69,6 +93,14 @@ impl Docs {
     /// text of zendo in the backup, which the text that waits was made on; else the file.
     fn chosen(&mut self, path: PathBuf, chosen: Option<String>, zendo: Option<String>, at: DateTime<Local>) -> Vec<Out> {
         let waits = self.writes.text_of(&path).map(|(disk, latest)| (disk.map(str::to_string), latest.to_string()));
+        // The words that the editor has and the autosave did not ask to write yet wait too (S74-17).
+        let body = |text: &str| format!("{}\n", text.trim_end());
+        let typed = self.writer.unsaved_of(&path).filter(|(saved, own)| saved != own).map(|(saved, own)| (body(&saved), body(&own)));
+        let waits = match (waits, typed) {
+            (Some((disk, latest)), Some((_, own))) if own != latest => Some((disk, own)),
+            (None, Some((saved, own))) => Some((Some(saved), own)),
+            (waits, _) => waits,
+        };
         let Some(chosen) = chosen else { return self.no_text_chosen(path, waits.is_some()) };
         let Some((disk, latest)) = waits else { return self.take(path, chosen, at) };
         let base = zendo.or(disk);

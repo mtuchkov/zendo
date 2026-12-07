@@ -66,7 +66,7 @@ fn the_answer_goes_with_what_the_question_showed() {
     assert!(c.shown().is_none(), "the question goes while the choice runs");
     let outs = c.update(Msg::Found { path: path(), found: Found::Chosen(Side::Backup) });
     let versions = Versions { file: text("zendo\noutside\n"), backup: text("zendo\nmine\n") };
-    assert_eq!(outs, vec![Out::Done { path: path(), side: Some(Side::Backup), ours: true, versions: Some(versions) }]);
+    assert_eq!(outs, vec![Out::Done { path: path(), side: Some(Side::Backup), ours: true, versions: Some(versions), apart: false }]);
     assert!(!c.holds(&path()));
 }
 

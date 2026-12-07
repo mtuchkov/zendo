@@ -166,6 +166,40 @@ fn an_external_change_around_the_unsaved_text_merges_by_lines() {
     assert_eq!((e.row, e.col), (5, 11), "the cursor stays after the typed text");
 }
 
+// UNDO-13 (S74-16): over bases of equal and empty lines and each single change from outside that
+// merges by lines, the cursor stays on the line where the user typed, after the typed text.
+#[test]
+fn the_cursor_stays_on_its_line_among_equal_lines() {
+    for n in 2..6usize {
+        for mask in 0..(1 << n) {
+            let lines: Vec<&str> = (0..n).map(|i| if (mask >> i) & 1 == 1 { "a" } else { "" }).collect();
+            let base = lines.join("\n");
+            for (r, k, change) in (0..n).flat_map(|r| (0..=n).flat_map(move |k| (0..5).map(move |c| (r, k, c)))) {
+                let mut theirs = lines.clone();
+                match change {
+                    0 => theirs.insert(k, ""),
+                    1 => theirs.insert(k, "T"),
+                    2 if k < n => drop(theirs.remove(k)),
+                    3 if k < n => theirs[k] = "T",
+                    4 => theirs.insert(k, "a"),
+                    _ => continue,
+                }
+                let theirs = theirs.join("\n");
+                let mut e = document(&base);
+                e.flush(&base);
+                (e.row, e.col) = (r, lines[r].chars().count());
+                type_keys(&mut e, " MINE");
+                let mine = e.text();
+                let Some(merged) = crate::text::merge3::merge3(&base, &mine, &theirs) else { continue };
+                e.external(&theirs);
+                assert_eq!(e.text(), merged);
+                let row = e.text().split('\n').nth(e.row).unwrap_or_default().to_string();
+                assert!(row.ends_with(" MINE") && e.col == row.chars().count(), "{base:?} {theirs:?}: ({}, {}) in {:?}", e.row, e.col, e.text());
+            }
+        }
+    }
+}
+
 // UNDO-6: the file of the last save is no external change.
 #[test]
 fn the_saved_file_is_no_external_change() {
