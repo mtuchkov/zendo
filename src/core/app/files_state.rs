@@ -42,6 +42,8 @@ pub struct Files {
     /// Where the reader goes when the text of the open document comes.
     place: Option<Place>,
     current: Option<PathBuf>,
+    /// The document that shows could not be read, and why (S71-21).
+    refused: Option<(PathBuf, String)>,
     /// The document that opens, with the ticket of its open: the current one stays until the
     /// answer comes (DOC-9, DOC-12).
     opening: Option<opening::Opening>,

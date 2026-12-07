@@ -77,3 +77,18 @@ fn a_write_holds_the_whole_text_of_its_file() {
     let second = d.update(Msg::Write { path: path.clone(), body: "a b c\n".into(), at: chrono::Local::now() });
     assert!(matches!(&second[..], [Out::Write { base: Some(base), queued: true, .. }] if base == "a b\n"), "{second:?}");
 }
+
+// WRITE-2, WRITE-10 (S71-13, S71-22, c10): the merge of a change from outside is built on the
+// file from outside, not on the write that waits: its write says so, also while a write waits.
+#[test]
+fn the_merge_of_a_change_from_outside_keeps_its_base() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
+    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now() });
+    let waits = d.update(Msg::Write { path: path.clone(), body: "one\nmine two\n".into(), at: chrono::Local::now() });
+    assert!(matches!(&waits[..], [Out::Write { queued: true, .. }]), "{waits:?}");
+    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\none".into(), at: chrono::Local::now() });
+    assert!(matches!(&out[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "theirs\none"), "{out:?}");
+}

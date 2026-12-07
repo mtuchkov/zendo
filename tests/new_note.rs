@@ -141,3 +141,24 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
     assert_eq!(names, [plan.clone(), plan.clone(), plan], "each new note has the free name");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FAIL-6, FAIL-5 (S71-21): a file that is not UTF-8 text opens with no text and says why; `i`
+// says it again and starts no new note over it, and its bytes stay.
+#[tokio::test]
+async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
+    let root = repo("new-note-latin1", &[(A, "# A\n\nfirst\n")]);
+    let latin = root.join("docs/notes/latin.md");
+    std::fs::write(&latin, b"caf\xE9\n").unwrap();
+    let mut a = app(&root);
+    a.open_file(latin.clone());
+    a.tick();
+    a.focus_on(Focus::Note);
+    let flash = |a: &zendo::runtime::Driver| a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    assert!(flash(&a).contains("latin.md: the file is not UTF-8 text"), "{}", flash(&a));
+    assert_eq!(a.docs.files().current(), Some(&latin));
+    key(&mut a, KeyCode::Char('i'));
+    assert_ne!(a.docs.writer().mode(), Mode::Write, "no new note over the file");
+    assert!(flash(&a).contains("not UTF-8"), "{}", flash(&a));
+    assert_eq!(std::fs::read(&latin).unwrap(), b"caf\xE9\n");
+    let _ = std::fs::remove_dir_all(&root);
+}

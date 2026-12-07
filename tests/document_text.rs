@@ -852,7 +852,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
     kept.update(&zendo::text::markdown::plain(&body), width / 2, None);
     kept.update(&zendo::text::markdown::plain(&body), width, None);
     let made = kept.renders();
-    a.send(Msg::DocumentOpened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)) });
+    a.send(Msg::DocumentOpened { ticket, path: root.join(B), read: None, kept: Some(Box::new(kept)), refused: None });
     assert_eq!(a.docs.files().current(), Some(&root.join(B)), "the answer opens B");
     assert_eq!(a.docs.writer().renders(), made, "no block is wrapped again");
     let _ = std::fs::remove_dir_all(&root);

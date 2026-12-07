@@ -1235,6 +1235,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   low. Changed defaults: (S7-1) the lock goes to a lock file outside the user's folder (critic:
   `.zendo/locks/`), which also fixes S71-4, 6, 12; (S7-5, S7-6) the base is the hash of the bytes.
   S7-2 (`name~` vs Emacs/vim) stays the user's decision; default: as ADR 0029 says.
+  Fix review of 3a17a028: S71-1..16 accepted; S71-17..22 fixed in 0.140.48. Limit (S71-19): the
+  lock folder is per user (`~/.zendo/locks`), so two users or two HOMEs on one shared folder do
+  not wait for each other; WRITE-17 holds for the processes of one user.
   Fixes (S71-1..16 but S71-5, S71-15): the lock is a lock file `<sha256 of the path>.lock` in
   `Context::locks` (`~/.zendo/locks` in the program, `<root>/.zendo/locks` by default, a folder
   of its own in each test), open read-write; the readers of zendo read under its shared lock
@@ -1249,6 +1252,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   writes until they end (later agent commands queue behind it). Default (C7-1): when the write
   fails, the question does not go; `Msg::QuestionNotSent` ends the turn with "the question did
   not go: the note was not saved".
+  Review (2026-12-07-tea-stage7-part2.md): S72-1 medium (a question waits only for the writes of
+  its own step; an autosave that runs is not waited for), S72-2..8 low. Fix (default): the core
+  names the paths the question reads; the runtime waits for the last request of each path,
+  whatever step asked for it. Open for the user (S72-5): C7-1 has no requirement; proposed text
+  for COMMAND (id assigned by the user): "If the write of a note that a question reads fails, then
+  the system shall not send the question, shall name the note and the failure, and shall put the
+  question back into the input."
 - [ ] 7.2 The watch and the reload; the conflict as an overlay; the merge (WRITE-12, WRITE-20 to
   WRITE-22); the recovery at the start (WRITE-23, WRITE-27, WRITE-28, WRITE-33).
 - [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):

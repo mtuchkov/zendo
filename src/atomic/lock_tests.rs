@@ -136,3 +136,80 @@ fn a_read_of_zendo_waits_for_a_write_of_zendo() {
     drop(held);
     assert_eq!(reader.join().unwrap(), b"the new text");
 }
+
+#[test]
+fn a_link_and_its_target_have_one_backup() {
+    // WRITE-26 (S71-17): the backup of a file is beside the file, also for a write through a link:
+    // a write through either name sees the backup that a write through the other name left.
+    let (d, locks) = dirs("link-backup");
+    let file = d.join("note.md");
+    fs::write(&file, "one").unwrap();
+    std::os::unix::fs::symlink("note.md", d.join("link.md")).unwrap();
+    in_place(&locks, &d.join("link.md"), "two").unwrap();
+    assert_eq!(names(&d), ["link.md", "note.md"], "no backup stays");
+    fs::write(d.join("note.md~"), "one").unwrap();
+    for name in ["link.md", "note.md"] {
+        let error = in_place(&locks, &d.join(name), "three").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists, "{name}: {error}");
+    }
+    assert_eq!(text(&file), "two");
+}
+
+#[test]
+fn a_lock_folder_that_does_not_work_says_so() {
+    // FAIL-6, FAIL-1 (S71-18): a lock folder that cannot be made stops the write, and the message
+    // names the folder and the step for the user; the file does not change.
+    let (d, locks) = dirs("lock-folder");
+    fs::write(&locks, "a file in the way").unwrap();
+    let error = in_place(&locks, &d.join("note.md"), "one").unwrap_err();
+    let said = error.to_string();
+    assert!(said.contains(&locks.display().to_string()) && said.contains("make it a folder that zendo can write"), "{said}");
+    assert!(!d.join("note.md").exists());
+}
+
+#[test]
+fn a_read_after_the_tries_does_not_take_a_write_halfway() {
+    // WRITE-17, FAIL-1 (S71-20): a read that does not get the lock in its tries reads the file as
+    // another program reads it, but not while the backup of a write is beside it: the write is
+    // halfway, and the read fails; the caller keeps the text that it knows.
+    let (d, locks) = dirs("read-halfway");
+    let file = d.join("note.md");
+    fs::write(&file, "whole").unwrap();
+    let held = lock(&locks, &file).unwrap();
+    fs::write(d.join("note.md~"), "whole").unwrap();
+    fs::write(&file, "ha").unwrap();
+    let error = read(&locks, &file).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::WouldBlock, "{error}");
+    fs::remove_file(d.join("note.md~")).unwrap();
+    assert_eq!(read(&locks, &file).unwrap(), b"ha", "with no backup the read goes on (FAIL-1)");
+    drop(held);
+}
+
+#[test]
+fn a_read_that_a_write_overtook_reads_again() {
+    // WRITE-17 (S71-22, c1): a file that zendo never wrote is read with no lock; when a write of
+    // zendo began during that read, the read waits for it and reads again.
+    let (d, locks) = dirs("read-again");
+    let file = d.join("note.md");
+    fs::write(&file, "old").unwrap();
+    let bytes = read_with(&locks, &file, &|| in_place(&locks, &file, "new").unwrap()).unwrap();
+    assert_eq!(bytes, b"new");
+}
+
+#[test]
+fn a_linked_folder_and_its_target_have_one_lock() {
+    // WRITE-17 (S71-22, c3, c4): the lock of a file is named by its path with the links of its
+    // folders resolved, for a file that is there and for one that a write makes.
+    let (d, locks) = dirs("linked-folder");
+    fs::create_dir_all(d.join("real")).unwrap();
+    std::os::unix::fs::symlink("real", d.join("linked")).unwrap();
+    fs::write(d.join("real/there.md"), "one").unwrap();
+    for name in ["there.md", "new.md"] {
+        let held = lock(&locks, &d.join("real").join(name)).unwrap();
+        let (path, folder) = (d.join("linked").join(name), locks.clone());
+        let writer = waits(move || in_place(&folder, &path, "two"));
+        drop(held);
+        writer.join().unwrap().unwrap();
+    }
+    assert_eq!(names(&locks).len(), 2);
+}

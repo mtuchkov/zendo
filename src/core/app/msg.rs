@@ -72,7 +72,7 @@ pub enum Msg {
     WasRead { why: Why, text: Option<String> },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
     /// the blocks of its body; no blocks: it could not be read (DOC-9).
-    DocumentOpened { ticket: u64, path: PathBuf, read: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>> },
+    DocumentOpened { ticket: u64, path: PathBuf, read: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>>, refused: Option<String> },
     /// The answer of a source of annotations of a document (DOC-19, DOC-24).
     Annotated(Box<crate::core::editor::Annotated>),
     /// The saved state of zendo and the undo history.

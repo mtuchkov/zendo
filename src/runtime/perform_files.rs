@@ -47,7 +47,7 @@ fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool
         return match String::from_utf8(bytes.to_vec()) {
             Ok(disk) => Ok(Some(disk)),
             Err(_) if new => Ok(Some(String::new())),
-            Err(_) => Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "the file is not UTF-8 text, and zendo does not write over it: save it as UTF-8 in another editor")),
+            Err(_) => Err(std::io::Error::new(std::io::ErrorKind::InvalidData, NOT_UTF8)),
         };
     }
     locked.write(old.as_deref(), body.as_bytes()).map(|()| None)
@@ -97,7 +97,11 @@ pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refus
 /// that a jump renders only its window. Nothing is highlighted: the view asks for the highlight of
 /// its window (DOC-3, R2C-11).
 pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::app::Wrap, crate::core::app::Visible)) -> Msg {
-    let read = text.is_none().then(|| notes::load_in(&context.locks, &path).ok()).flatten();
+    // A file that is there and that zendo cannot read opens with its reason, not as an empty
+    // note (FAIL-6, S71-21); a file that is not there is a new note.
+    let loaded = text.is_none().then(|| notes::load_in(&context.locks, &path));
+    let refused = loaded.as_ref().and_then(|l| l.as_ref().err()).filter(|_| path.exists()).map(unreadable);
+    let read = loaded.and_then(Result::ok);
     let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
     let kept = body.map(|body| {
         let mut kept = (if wrap.code() { crate::text::markdown::Kept::code(&crate::text::code::lang_of(&path)) } else { crate::text::markdown::Kept::new(true) }).named(&path);
@@ -106,8 +110,19 @@ pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text:
         kept.open(&crate::text::markdown::plain(body), wrap.width(body), visible.line, (height + lead, below));
         Box::new(kept)
     });
-    Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept }
+    Msg::DocumentOpened { ticket, path, read: read.map(Box::new), kept, refused }
 }
+
+/// Why a file does not open: the words of the refused write for a file that is not UTF-8 text.
+fn unreadable(error: &anyhow::Error) -> String {
+    match error.downcast_ref::<std::string::FromUtf8Error>() {
+        Some(_) => NOT_UTF8.to_string(),
+        None => error.to_string(),
+    }
+}
+
+/// A file that is not UTF-8 text keeps its bytes (FAIL-5).
+const NOT_UTF8: &str = "the file is not UTF-8 text, and zendo does not write over it: save it as UTF-8 in another editor";
 
 /// The read of the preview of the find panel, away from the loop of the UI: the file, and the
 /// blocks of its body at the width `size.0`, with only the rows of a screen of `size.1` rows

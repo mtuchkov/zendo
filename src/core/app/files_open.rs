@@ -92,6 +92,18 @@ pub(crate) fn document_opened(app: &mut App, cmds: &mut Commands, ticket: u64, p
     }
 }
 
+/// The open of `path` could not read its file, for the reason `why`: the file shows with no
+/// text, the reason shows, and `i` starts no new note over it (FAIL-6, S71-21).
+pub(crate) fn open_refused(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, why: String) {
+    if app.docs.files().opening() != Some(&path) {
+        return;
+    }
+    document_opened(app, cmds, ticket, path.clone(), None, None);
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Refused { path, why: why.clone() }));
+    crate::core::app::info::flash(app, format!("{name}: {why}"));
+}
+
 /// The document of the open shows: the tree follows it, the view and the work go to its top, the
 /// chat follows the document, and the place of the open applies.
 pub(crate) fn after_open(app: &mut App, cmds: &mut Commands) {

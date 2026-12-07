@@ -131,7 +131,7 @@ impl Asked {
         use crate::docs::tree::Scanned;
         Some(match self {
             Asked::Read(why) => Msg::WasRead { why, text: None },
-            Asked::Open(ticket, path) => Msg::DocumentOpened { ticket, path, read: None, kept: None },
+            Asked::Open(ticket, path) => Msg::DocumentOpened { ticket, path, read: None, kept: None, refused: None },
             Asked::Preview(ticket) => Msg::FindPreview { ticket, note: None, kept: None },
             Asked::Clipboard(into) => Msg::Clipboard { into, image: None, text: None, files: None },
             // A state that does not read is the state of a first start, as `State::load` gives it.

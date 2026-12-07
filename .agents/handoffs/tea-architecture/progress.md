@@ -2334,3 +2334,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 10:25 7.1b committed as 0.140.46 (implementer's checks green, 2302); default C7-1 in the plan; part 3 (D28-15) in progress
 - 12-07 10:33 fix review of 9b7647dc: W2R-8..11 accepted; new low W2R-12 (graphemes split: flags, skin tones, Indic), W2R-13 (up in a long non-ASCII line 6-8 ms), W2R-14 (9 surviving mutants); queued as part 5
 - 12-07 10:36 D28-15 committed as 0.140.47 (implementer's checks green, 2309); D26-21 no code change (stream slower); part 4 (S71-17..22) in progress
+- 12-07 10:40 7.1b review: S72-1 medium (autosave in flight not waited for), S72-2..8 low; proposed requirement for C7-1 in the plan for the user; fixes queued as part 6
+- 12-07 10:44 S71-17..22 committed as 0.140.48 (implementer's checks green, 2319); S71-19 limit in the plan; part 5 (W2R-12..14) in progress

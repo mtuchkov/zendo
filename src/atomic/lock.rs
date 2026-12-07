@@ -23,46 +23,76 @@ pub fn user_locks() -> PathBuf {
     crate::setup::config::config_dir().join("locks")
 }
 
-/// The lock file of `path` in `locks`: named by the hash of the path of the file that a write
-/// changes, with its links resolved, so that a link and its target have one lock.
-fn lock_file(locks: &Path, path: &Path) -> PathBuf {
+/// The lock file of `path` in `locks`, and the path of the file that a write changes, with its
+/// links resolved: the lock file is named by the hash of that path, so that a link and its target
+/// have one lock, and the backup is beside it, so that they have one backup (S71-17).
+fn lock_file(locks: &Path, path: &Path) -> (PathBuf, PathBuf) {
     use sha2::Digest;
     let file = target(path);
     let in_folder = || Some(fs::canonicalize(file.parent()?).ok()?.join(file.file_name()?));
     let real = fs::canonicalize(&file).ok().or_else(in_folder).unwrap_or(file);
-    locks.join(format!("{:x}.lock", sha2::Sha256::digest(real.as_os_str().as_bytes())))
+    (locks.join(format!("{:x}.lock", sha2::Sha256::digest(real.as_os_str().as_bytes()))), real)
 }
 
 /// Takes the lock of `path`, a lock file in the folder `locks`. A second zendo that holds it
 /// longer than a second gives an error, not a wait without end.
+/// A lock folder that does not work stops the write: with no lock, a write of a second zendo
+/// could meet this one halfway (FAIL-1). The message names the folder (FAIL-6, S71-18).
 pub fn lock(locks: &Path, path: &Path) -> io::Result<Locked> {
-    let name = lock_file(locks, path);
-    fs::create_dir_all(locks)?;
+    let (name, real) = lock_file(locks, path);
+    let folder = |error: io::Error| io::Error::new(error.kind(), format!("the lock folder {} does not work ({error}): make it a folder that zendo can write", locks.display()));
+    fs::create_dir_all(locks).map_err(folder)?;
     // Read and write: on NFS an exclusive `flock` needs a file open for writing (flock(2)).
-    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name)?;
+    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name).map_err(folder)?;
     take(&file, File::try_lock)?;
-    Ok(Locked::new(target(path), backup_of(path), file))
+    Ok(Locked::new(target(path), backup_of(&real), file))
 }
 
 /// The bytes of the file `path`, read under the shared lock of zendo in `locks`, so that a read
 /// of zendo never sees a write of zendo halfway. A file with no lock file was never written by
 /// zendo: it is read as it is, and again under the lock if a lock file came during the read.
-/// After the tries of the lock the file is read as another program reads it (FAIL-1).
+/// After the tries of the lock the file is read as another program reads it (FAIL-1), unless a
+/// write of zendo is halfway (S71-20).
 pub fn read(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
-    let name = lock_file(locks, path);
+    read_with(locks, path, &|| ())
+}
+
+/// As `read`; a test runs `between` after the read of a file with no lock file.
+pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn()) -> io::Result<Vec<u8>> {
+    let (name, real) = lock_file(locks, path);
     let open = || File::open(&name).ok();
     let shared = match open() {
         Some(file) => file,
         None => {
             let bytes = fs::read(path);
+            between();
             match open() {
                 None => return bytes,
                 Some(file) => file,
             }
         }
     };
-    let _ = take(&shared, File::try_lock_shared);
-    fs::read(path)
+    match take(&shared, File::try_lock_shared) {
+        Ok(()) => fs::read(path),
+        Err(_) => unlocked_read(path, &backup_of(&real)),
+    }
+}
+
+/// The read of a file whose lock a second zendo holds too long: the bytes count only when no
+/// backup is beside the file before and after the read, and a second read gives the same bytes. A
+/// write of zendo makes its backup before it changes the file and removes it after, so the read
+/// did not meet a write halfway; else it fails, and the caller keeps the text that it knows.
+fn unlocked_read(path: &Path, backup: &Path) -> io::Result<Vec<u8>> {
+    let halfway = || fs::symlink_metadata(backup).is_ok();
+    let busy = || io::Error::new(io::ErrorKind::WouldBlock, format!("{}: a second zendo writes it now: read it again later", super::name(path)));
+    if halfway() {
+        return Err(busy());
+    }
+    let first = fs::read(path)?;
+    if halfway() || fs::read(path)? != first {
+        return Err(busy());
+    }
+    Ok(first)
 }
 
 /// Takes a lock of `file` with `try_lock`, with the tries of WRITE-17.

@@ -59,6 +59,8 @@ pub enum Msg {
     /// The answer of the open `ticket` of `path`, with the note of its file when the open read it
     /// (DOC-9).
     Opened { ticket: u64, path: PathBuf, read: Option<Box<crate::docs::notes::Note>> },
+    /// The document `path` that opened could not be read, for the reason `why` (S71-21).
+    Refused { path: PathBuf, why: String },
     /// The document `path` stays as it is: it went to spec (SPEC-7).
     KeepAsIs(PathBuf),
     /// The label of the sync of the notes repository.
@@ -137,6 +139,7 @@ impl Files {
             Msg::Reload => return Some(self.reload()),
             Msg::Open { path, at } => return self.open(path, at),
             Msg::Opened { ticket, path, read } => return self.opened(ticket, path, read.map(|n| *n)),
+            Msg::Refused { path, why } => self.refused = (self.current.as_ref() == Some(&path)).then_some((path, why)),
             Msg::WrapOpen { wrap, at } => return self.wrap_open(wrap, at),
             Msg::Asked { ticket, wrap } => self.asked(ticket, wrap),
             Msg::WriteWhenOpen => self.write_when_open(),

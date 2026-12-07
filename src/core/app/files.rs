@@ -24,6 +24,11 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 }
 
 pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
+    // A file that zendo could not read is no new note: its bytes stay (S71-21, FAIL-5).
+    if let Some(why) = app.docs.files().refused().filter(|_| !new) {
+        let why = why.to_string();
+        return crate::core::app::info::flash(app, why);
+    }
     // Write mode is on the document that shows: a file that opens does not come (DOC-12).
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::DropOpen));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));

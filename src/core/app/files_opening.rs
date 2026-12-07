@@ -68,8 +68,13 @@ impl Files {
         if let Some(note) = read.filter(|_| unknown) {
             self.keep_note(note);
         }
-        self.current = Some(path);
+        (self.current, self.refused) = (Some(path), None);
         unknown.then(|| self.reload())
+    }
+
+    /// Why the document that shows could not be read: it is no new note (S71-21).
+    pub fn refused(&self) -> Option<&str> {
+        self.refused.as_ref().filter(|(path, _)| self.current.as_ref() == Some(path)).map(|(_, why)| why.as_str())
     }
 
     /// The document that opens, while its answer has not come.

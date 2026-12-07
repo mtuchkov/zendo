@@ -235,3 +235,52 @@ fn file_that_holds_the_body_takes_the_write() {
     let answer = write_over(&path, "same\n", Some("other\n"));
     assert!(matches!(&answer, Msg::NoteWritten { result: Ok(_), .. }), "{answer:?}");
 }
+
+/// The open of the file `path`: the answer of the runtime.
+fn open(dir: &std::path::Path, path: &std::path::Path) -> Msg {
+    let visible = crate::core::app::Visible { line: 0, lead: 0, height: 10 };
+    one(dir, Cmd::OpenDocument { ticket: 1, path: path.to_path_buf(), text: None, wrap: crate::core::app::Wrap::Prose(80), visible })
+}
+
+#[test]
+fn an_open_of_a_file_that_is_not_utf8_gives_its_reason() {
+    // FAIL-6, FAIL-5 (S71-21): the open of a file that is not UTF-8 text says why it shows no
+    // text, with the words of the refused write; a file that is not there is no failure.
+    let dir = folder("open-not-utf8");
+    let path = dir.join("a.md");
+    std::fs::write(&path, b"caf\xE9 latin1\n").unwrap();
+    let answer = open(&dir, &path);
+    assert!(matches!(&answer, Msg::DocumentOpened { read: None, kept: None, refused: Some(why), .. } if why.contains("not UTF-8")), "{answer:?}");
+    let answer = open(&dir, &dir.join("new.md"));
+    assert!(matches!(&answer, Msg::DocumentOpened { refused: None, .. }), "{answer:?}");
+}
+
+#[test]
+fn an_open_waits_for_a_write_of_zendo() {
+    // WRITE-17 (S71-22, c18): the open reads the file under the lock of zendo: it does not take
+    // the file halfway through a write.
+    let dir = folder("open-locked");
+    let path = dir.join("a.md");
+    std::fs::write(&path, "one\n").unwrap();
+    let held = crate::atomic::lock(&dir.with_file_name("locks"), &path).unwrap();
+    std::fs::write(&path, "ha").unwrap();
+    let (d, p) = (dir.clone(), path.clone());
+    let opener = std::thread::spawn(move || open(&d, &p));
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    std::fs::write(&path, "the whole text\n").unwrap();
+    drop(held);
+    let answer = opener.join().unwrap();
+    assert!(matches!(&answer, Msg::DocumentOpened { read: Some(note), .. } if note.body() == "the whole text\n"), "{answer:?}");
+}
+
+#[test]
+fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
+    // NOTE-35, FAIL-5 (S71-22, c8): a new note does not take a file that is not UTF-8: it gets
+    // the next free name, and the bytes of the file stay.
+    let dir = folder("new-over-latin1");
+    let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
+    std::fs::write(&asked, b"caf\xE9\n").unwrap();
+    let answers = perform(Cmd::WriteNote { path: asked.clone(), body: "mine\n".into(), base: None, queued: false, new: true }, &context(&dir));
+    assert!(matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::NoteWritten { path, result: Ok(_) }] if *at == free && *path == free), "{answers:?}");
+    assert_eq!(std::fs::read(&asked).unwrap(), b"caf\xE9\n");
+}
