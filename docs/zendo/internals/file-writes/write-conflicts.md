@@ -71,7 +71,7 @@ Until that step, each conflict gets the choice between the two versions.
 
 ### Acceptance tests
 
-**`a_change_from_outside_merges_with_no_question`** (scenario test with fake services, not written yet; verifies WRITE-12)
+**`a_change_from_outside_merges_with_no_question`** (scenario test, `tests/file_watch.rs`; verifies WRITE-12)
 
 - Given a note in write mode with an unsaved word in its last paragraph.
 - When the fake disk sends the event that the first paragraph changed.

@@ -233,7 +233,8 @@ fn undo_keys_are_in_the_keymap() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// UNDO-15: back in the terminal, write mode looks at the file at once.
+// UNDO-15, WRITE-25: back in the terminal, write mode looks at the file at once; the watch of the
+// folder does not take the place of this look.
 #[tokio::test]
 async fn the_focus_brings_the_external_change() {
     let root = repo("undo-focus", &files());

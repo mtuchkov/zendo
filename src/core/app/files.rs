@@ -112,6 +112,11 @@ pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body
 pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, result: Result<String, String>) {
     match result {
         Ok(disk) => {
+            // WRITE-31: a load that waits may have read the file before this write: it is old, and
+            // the documents are read again.
+            if app.docs.files().load_waits() {
+                reload(app, cmds);
+            }
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
             let steps = writes(app, cmds, crate::core::app::WritesMsg::Written { path, disk });
             for out in steps {

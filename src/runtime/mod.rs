@@ -8,6 +8,7 @@ mod driver_screen;
 mod executor;
 mod guard;
 mod lane;
+mod folder_watch;
 pub mod perform;
 pub mod pointer;
 mod perform_files;

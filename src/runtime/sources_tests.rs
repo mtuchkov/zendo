@@ -41,6 +41,26 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// WRITE-16, WRITE-25: the watch of the folder of the notes tells a change at once, long before the
+// interval of the look, which stays.
+#[test]
+fn the_watch_of_the_folder_tells_a_change_at_once() {
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-watch-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    sources.disk_every = Duration::from_secs(60);
+    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    assert!(matches!(next(&mut inbox, Duration::from_secs(5)), Some(Msg::DiskSeen(_))), "the first look tells what is there");
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::write(root.join("docs/a.md"), "# A\n").unwrap();
+    let Some(Msg::DiskSeen(seen)) = next(&mut inbox, Duration::from_secs(5)) else { panic!("the watch tells the new note") };
+    assert_eq!(seen.notes.0, 1);
+    sources.sync(&[], &mut Record::default());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // SUB-3: the source of the tree scans at its interval, and tells a result only when it is
 // different from the last one that it told.
 #[test]

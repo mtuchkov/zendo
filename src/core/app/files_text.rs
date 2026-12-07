@@ -5,6 +5,11 @@ use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 
 impl Files {
+    /// A load of the documents waits for its answer.
+    pub fn load_waits(&self) -> bool {
+        self.notes.is_waiting()
+    }
+
     /// The document `path` has the text `body` since `at`: zendo asked for its write. The open
     /// document stays. A note in a worktree is not in the notes of the store (FILES-49).
     pub(super) fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
