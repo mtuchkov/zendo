@@ -203,14 +203,15 @@ fn file_that_is_not_utf8_is_not_written_over() {
 
 #[test]
 fn write_after_a_failed_restore_is_refused() {
-    // WRITE-26, WRITE-18 (S71-2): a half file beside its backup is not a change from outside:
-    // the write is refused for any base, and the core gets no half file.
+    // WRITE-26, WRITE-23 (S71-2): a half file beside its backup is not a change from outside:
+    // the write waits for any base, and the core gets the two files as the two versions of the
+    // recovery, not the half file as a change.
     let dir = folder("after-restore");
     let path = dir.join("a.md");
     std::fs::write(&path, "one two t").unwrap();
     std::fs::write(dir.join("a.md~~"), "one two three\n").unwrap();
     let answer = write_over(&path, "one two three\nmore\n", Some("one two three\n"));
-    assert!(matches!(&answer, Msg::NoteWritten { result: Err(error), .. } if error.contains("a.md~~")), "{answer:?}");
+    assert!(matches!(&answer, Msg::Backup { found: crate::core::app::conflicts::Found::Both(_), .. }), "{answer:?}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "one two t");
 }
 

@@ -11,6 +11,7 @@ mod lane;
 pub mod perform;
 pub mod pointer;
 mod perform_files;
+mod perform_backup;
 pub mod services;
 pub mod sources;
 pub mod test_folder;

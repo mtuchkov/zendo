@@ -8,12 +8,14 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod backup;
 mod in_place;
 mod lock;
 
 pub use in_place::{Locked, in_place, is_backup};
+#[cfg(test)]
 pub(crate) use in_place::backup_of;
-pub use lock::{lock, read, user_locks};
+pub use lock::{backup_for, lock, read, try_lock, user_locks};
 
 /// Write `contents` to `path`: the whole content, or nothing.
 pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {

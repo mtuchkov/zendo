@@ -367,8 +367,8 @@ complete = ["tab"]  # complete the folder
 
 # zendo
 ok = ["enter"]  # do it
-yes = ["y", "Y"]  # yes: delete the file, keep the music, undo the change from outside
-no = ["n", "N"]  # no: turn the music off, keep the change from outside
+yes = ["y", "Y"]  # yes: delete the file, keep the music, undo the change from outside, keep name~~
+no = ["n", "N"]  # no: turn the music off, keep the change from outside, keep the file
 toggle = ["space"]  # a choice of a question of the agent with many answers
 
 [date]

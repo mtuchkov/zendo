@@ -21,32 +21,44 @@ pub(super) fn write_note(context: &Context, path: PathBuf, body: String, base: O
         Msg::NoteWritten { path: path.clone(), result: result.map_err(|error| format!("{}: {error}", name(&path))) }
     };
     match over(&context.locks, &path, &body, base, new) {
-        Ok(Some(_)) if new => {
+        Ok(Some(Over::Disk(_))) if new => {
             let free = free_beside(&path);
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
-            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free.clone(), over(&context.locks, &free, &body, None, false))]
+            let done = over(&context.locks, &free, &body, None, false).map(|over| over.map(|_| String::new()));
+            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free.clone(), done)]
         }
-        Ok(Some(disk)) => vec![Msg::NoteOutside { path, disk }],
-        done => vec![written(path, done)],
+        Ok(Some(Over::Disk(disk))) => vec![Msg::NoteOutside { path, disk }],
+        Ok(Some(Over::Waits(told))) => vec![told],
+        done => vec![written(path, done.map(|over| over.map(|_| String::new())))],
     }
+}
+
+/// What a write found in the place of the base: the file that a change from outside left, or a
+/// backup that waits for the choice of the user, with the two files (WRITE-26).
+enum Over {
+    Disk(String),
+    Waits(Msg),
 }
 
 /// Writes `body` over the file `path` if the file fits the base; else gives what the file holds.
 /// The base is the hash of the bytes of the file (WRITE-13). A file that is not UTF-8 is not
 /// written over: its text in zendo would not hold its bytes (FAIL-5); a new note goes beside it.
-fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> std::io::Result<Option<String>> {
+fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> std::io::Result<Option<Over>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
     let locked = crate::atomic::lock(locks, path)?;
-    // A backup that waits refuses the write before the file is read: a half file is no change
-    // from outside (WRITE-26).
+    // A backup that waits stops the write before the file is read: a half file is no change
+    // from outside, and the write waits for the choice of the user (WRITE-26).
+    if let Some(told) = super::perform_backup::waits(path, &locked) {
+        return Ok(Some(Over::Waits(told)));
+    }
     let old = locked.read()?;
     // The file holds what the core knows, or what the core writes: the write goes on.
     if let Some(bytes) = old.as_deref().filter(|bytes| Some(BaseHash::of_bytes(bytes)) != base && *bytes != body.as_bytes()) {
         return match String::from_utf8(bytes.to_vec()) {
-            Ok(disk) => Ok(Some(disk)),
-            Err(_) if new => Ok(Some(String::new())),
+            Ok(disk) => Ok(Some(Over::Disk(disk))),
+            Err(_) if new => Ok(Some(Over::Disk(String::new()))),
             Err(_) => Err(std::io::Error::new(std::io::ErrorKind::InvalidData, NOT_UTF8)),
         };
     }

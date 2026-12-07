@@ -83,6 +83,8 @@ file of another editor would stop each write of zendo (WRITE-26).
   and the permissions stay.
 - `a_failed_write_restores_the_file` (WRITE-6): a write that stops after half of the content
   leaves the old content and no backup.
-- A test for the reconcile of a backup that a stopped zendo left (WRITE-23).
+- `the_backup_of_a_stopped_write_is_reconciled_at_the_start` (WRITE-23): at the start, the backup
+  that a stopped zendo left shows as the two versions of a conflict, and the choice of the backup
+  puts the text from before the write back into the file.
 
-The first two are written (`src/atomic_tests.rs`); the test of the reconcile is not.
+The first two are in `src/atomic/in_place_tests.rs`, the third in `tests/write_conflicts.rs`.

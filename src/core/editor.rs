@@ -83,6 +83,8 @@ pub enum Msg {
     Moved { old: std::path::PathBuf, new: std::path::PathBuf },
     /// The document `path` changed outside: the editor that writes it takes the change.
     External { path: std::path::PathBuf, text: String },
+    /// The user chose the version `text` of the document `path` over the text of zendo (WRITE-29).
+    Take { path: std::path::PathBuf, text: String },
     /// The question before the undo of an external change opens or closes (UNDO-12).
     AsksExternal(bool),
     /// The external change stays (UNDO-12).
@@ -241,6 +243,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::Flush(text) => writer.editor_mut().flush(&text),
         Msg::Moved { old, new } => writer.moved(&old, &new),
         Msg::External { path, text } => writer.external(&path, &text),
+        Msg::Take { path, text } => writer.take(&path, &text),
         Msg::AsksExternal(on) => writer.set_asks_external(on),
         Msg::KeepExternal => writer.editor_mut().keep_external(),
         Msg::OpenFloat { at, error } => writer.open_float(Float::new(at, error)),

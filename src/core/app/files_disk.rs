@@ -4,7 +4,7 @@ use super::{Effect, Files};
 use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::structure;
 use crate::docs::tree::View;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -178,9 +178,9 @@ impl Watch {
     /// The notes changed since the look before; the first look only takes their state. A backup
     /// that comes or goes is no change (WRITE-24); a file whose read was busy and that has no
     /// backup now is: the write of a second zendo ended, and the load missed it (S71-27).
-    fn seen(&mut self, notes: (usize, Option<SystemTime>), backups: &BTreeSet<PathBuf>) -> bool {
+    fn seen(&mut self, notes: (usize, Option<SystemTime>), backups: &BTreeMap<PathBuf, crate::docs::disk::Stamp>) -> bool {
         let first = self.notes.1.is_none() && self.notes.0 == 0;
-        let ended = self.busy.iter().any(|file| !backups.contains(file));
+        let ended = self.busy.iter().any(|file| !backups.contains_key(file));
         let changed = !first && (notes != self.notes || ended);
         self.notes = notes;
         changed

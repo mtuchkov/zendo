@@ -23,6 +23,8 @@ pub enum Overlay {
     Float,
     /// The window with the text of a chip of the chat (CLAUDE-50).
     ChipView,
+    /// The question of a backup `name~~` that waits: which version stays (WRITE-18, WRITE-23).
+    Conflict,
     /// The question before a file action in a worktree while its agent answers (FILES-37).
     WorktreeConfirm,
     /// The question or the field of a file action in the status bar (FILES-30).
@@ -108,7 +110,7 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 8] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 9] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
@@ -118,6 +120,7 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 8] {
         (Overlay::Tips, app.tips.open()),
         (Overlay::KeyFloat, app.rekey.float().is_some()),
         (Overlay::ExternalQuestion, app.docs.writer().asks_external()),
+        (Overlay::Conflict, app.docs.conflicts().shown().is_some()),
     ]
 }
 

@@ -32,6 +32,8 @@ pub(super) fn caught(sink: &tokio::sync::mpsc::UnboundedSender<Msg>, command: &C
 enum Asked {
     Write(Own),
     Note(PathBuf),
+    /// A command of the backup of the file.
+    Backup(PathBuf),
     Notes(Ticket),
     Read(Why),
     Open(u64, PathBuf),
@@ -68,6 +70,7 @@ impl Asked {
         match command {
             Cmd::Write { file, .. } => Asked::Write(*file),
             Cmd::WriteNote { path, .. } => Asked::Note(path.clone()),
+            Cmd::Reconcile(r) => Asked::Backup(r.path().clone()),
             Cmd::LoadNotes { ticket, .. } => Asked::Notes(*ticket),
             Cmd::Read { why, .. } => Asked::Read(why.clone()),
             Cmd::OpenDocument { ticket, path, .. } => Asked::Open(*ticket, path.clone()),
@@ -112,6 +115,7 @@ impl Asked {
         let answer = match self {
             Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
             Asked::Note(path) => Msg::NoteWritten { path, result: Err(error) },
+            Asked::Backup(path) => Msg::Backup { path, found: crate::core::app::conflicts::Found::Failed(error) },
             Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
             Asked::Font(family, name) => Msg::FontSet { family, name, result: Err(error) },
             Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },

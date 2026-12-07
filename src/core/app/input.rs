@@ -85,11 +85,10 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
     }
 }
 
-/// A key for the top overlay, which takes every key (OVERLAY-2): the music question until it has
-/// an answer (LOFI-12), the tips (TIPS-3), the key float with the next key as the new key (REKEY-2,
-/// REKEY-14), the question before the undo of an external change (UNDO-12), the help (any key
-/// closes it), the float (FLOAT-10), the chip window (CLAUDE-50), and the find panel and the
-/// questions of a file action after a few global keys.
+/// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the
+/// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
+/// and of a backup (WRITE-29), the help (any key closes it), the float (FLOAT-10), the chip window
+/// (CLAUDE-50), and the find panel and the questions of a file action after a few global keys.
 fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     if global_over(app, cmds, top, &k) {
         return;
@@ -99,6 +98,7 @@ fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
         Overlay::Tips => super::tips::key_tips(app, cmds, &k),
         Overlay::KeyFloat => crate::core::app::rekey::key_key_float(app, cmds, k),
         Overlay::ExternalQuestion => crate::core::app::undo::key_external_question(app, cmds, k),
+        Overlay::Conflict => crate::core::app::conflict::key_conflict(app, cmds, k),
         Overlay::Help => app.overlays.update(overlays::Msg::Close(Overlay::Help)),
         Overlay::Float => crate::core::app::float::key_float(app, cmds, k),
         Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),

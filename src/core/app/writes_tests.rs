@@ -26,7 +26,7 @@ fn a_change_from_outside_is_merged_and_not_written_over() {
     // WRITE-10, WRITE-12: the file got a line from outside; the text to write has both changes.
     let mut writes = Writes::default();
     writes.ask(path(), "a\nb mine\nc", Some("a\nb\nc"));
-    let merged = writes.outside(path(), "a\nb\nc\nd outside").expect("a text to write");
+    let merged = writes.outside(path(), "a\nb\nc\nd outside").expect("a text to write").expect("a merge");
     assert_eq!(merged, "a\nb mine\nc\nd outside");
     assert_eq!(writes.written(path(), &merged), vec![]);
     assert!(writes.is_empty());
@@ -39,10 +39,10 @@ fn a_change_from_outside_is_merged_once() {
     let mut writes = Writes::default();
     writes.ask(path(), "a one", Some("a"));
     writes.ask(path(), "a one two", Some("a"));
-    let merged = writes.outside(path(), "a\noutside").expect("a text to write");
+    let merged = writes.outside(path(), "a\noutside").expect("a text to write").expect("a merge");
     assert_eq!(merged, "a one two\noutside");
     assert_eq!(writes.outside(path(), "a\noutside"), None);
-    assert_eq!(writes.outside(path(), "a\noutside\nagain").as_deref(), Some("a one two\noutside\nagain"), "a second change is new");
+    assert_eq!(writes.outside(path(), "a\noutside\nagain").and_then(Result::ok).as_deref(), Some("a one two\noutside\nagain"), "a second change is new");
 }
 
 #[test]
@@ -52,10 +52,40 @@ fn a_step_goes_on_after_the_last_write() {
     assert!(!writes.then(path(), AfterWrite::Undo), "no write waits: the caller goes on at once");
     writes.ask(path(), "mine", Some("base"));
     assert!(writes.then(path(), AfterWrite::Undo));
-    let merged = writes.outside(path(), "base\noutside").expect("a text to write");
+    let merged = writes.outside(path(), "base\noutside").expect("a text to write").expect("a merge");
     assert_eq!(writes.written(path(), &merged), vec![AfterWrite::Undo]);
     writes.ask(path(), "x", Some("y"));
     writes.then(path(), AfterWrite::Redo);
     writes.failed(path());
     assert!(writes.is_empty(), "a failed write drops its steps");
+}
+
+#[test]
+fn a_change_that_meets_the_text_that_waits_is_no_merge() {
+    // WRITE-18: the file changed the line that the text of zendo changed: no merge, and the text
+    // of zendo stays for the backup.
+    let mut writes = Writes::default();
+    writes.ask(path(), "a\nb mine\nc", Some("a\nb\nc"));
+    assert_eq!(writes.update(super::writes_msg::Msg::Outside { path: path().into(), disk: "a\nb theirs\nc".into() }), vec![super::writes_msg::Out::Meets("a\nb mine\nc".into())]);
+    assert!(writes.waits(path()), "the text of zendo still waits");
+}
+
+#[test]
+fn a_held_write_waits_for_the_choice() {
+    // WRITE-26: while a backup waits, a write asks nothing of the runtime; after the choice of
+    // the text of zendo, the last text goes on the chosen file; after the choice of the file, it
+    // goes.
+    use super::writes_msg::{Msg, Out};
+    let mut writes = Writes::default();
+    writes.update(Msg::Hold { path: path().into(), text: Some("mine\n".into()), disk: Some("theirs\n".into()) });
+    let outs = writes.update(Msg::Ask { path: path().into(), text: "mine more\n".into(), known: Some("theirs\n".into()) });
+    assert!(outs.contains(&Out::Held), "{outs:?}");
+    let outs = writes.update(Msg::Release { path: path().into(), disk: Some("mine\n".into()), write: true });
+    assert_eq!(outs, vec![Out::Again { body: "mine more\n".into(), base: Some("mine\n".into()) }]);
+    assert!(writes.waits(path()), "the write goes as a new request");
+    let outs = writes.update(Msg::Ask { path: path().into(), text: "next\n".into(), known: None });
+    assert!(!outs.contains(&Out::Held), "no backup waits any more");
+    writes.update(Msg::Hold { path: path().into(), text: None, disk: None });
+    assert!(writes.update(Msg::Release { path: path().into(), disk: Some("theirs\n".into()), write: false }).is_empty());
+    assert!(writes.is_empty(), "the choice of the file drops the text of zendo");
 }

@@ -28,10 +28,15 @@ pub fn user_locks() -> PathBuf {
 /// have one lock, and the backup is beside it, so that they have one backup (S71-17).
 fn lock_file(locks: &Path, path: &Path) -> (PathBuf, PathBuf) {
     use sha2::Digest;
+    let real = real_of(path);
+    (locks.join(format!("{:x}.lock", sha2::Sha256::digest(real.as_os_str().as_bytes()))), real)
+}
+
+/// The path of the file that a write of `path` changes, with its links resolved.
+fn real_of(path: &Path) -> PathBuf {
     let file = target(path);
     let in_folder = || Some(fs::canonicalize(file.parent()?).ok()?.join(file.file_name()?));
-    let real = fs::canonicalize(&file).ok().or_else(in_folder).unwrap_or(file);
-    (locks.join(format!("{:x}.lock", sha2::Sha256::digest(real.as_os_str().as_bytes()))), real)
+    fs::canonicalize(&file).ok().or_else(in_folder).unwrap_or(file)
 }
 
 /// Takes the lock of `path`, a lock file in the folder `locks`. A second zendo that holds it
@@ -39,12 +44,30 @@ fn lock_file(locks: &Path, path: &Path) -> (PathBuf, PathBuf) {
 /// A lock folder that does not work stops the write: with no lock, a write of a second zendo
 /// could meet this one halfway (FAIL-1). The message names the folder (FAIL-6, S71-18).
 pub fn lock(locks: &Path, path: &Path) -> io::Result<Locked> {
+    lock_tries(locks, path, LOCK_TRIES)
+}
+
+/// The lock of `path` when no zendo holds it now; none when one does: its write runs, and its
+/// backup is no backup that waits (WRITE-23).
+pub fn try_lock(locks: &Path, path: &Path) -> io::Result<Option<Locked>> {
+    match lock_tries(locks, path, 1) {
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(None),
+        locked => locked.map(Some),
+    }
+}
+
+/// The backup `name~~` of the file `path`: beside the file that a link names (W72-5).
+pub fn backup_for(path: &Path) -> PathBuf {
+    backup_of(&real_of(path))
+}
+
+fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
     let (name, real) = lock_file(locks, path);
     let folder = |error: io::Error| io::Error::new(error.kind(), format!("the lock folder {} does not work ({error}): make it a folder that zendo can write", locks.display()));
     fs::create_dir_all(locks).map_err(folder)?;
     // Read and write: on NFS an exclusive `flock` needs a file open for writing (flock(2)).
     let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name).map_err(folder)?;
-    take(&file, File::try_lock)?;
+    take(&file, File::try_lock, tries)?;
     let near = path.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
     Ok(Locked::new(target(path), backup_of(&real), near.as_deref() != real.parent(), file))
 }
@@ -81,7 +104,7 @@ pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn(ReadStep)) -
             }
         }
     };
-    match take(&shared, File::try_lock_shared) {
+    match take(&shared, File::try_lock_shared, LOCK_TRIES) {
         Ok(()) => fs::read(path),
         Err(_) => unlocked_read(path, &backup_of(&real), between),
     }
@@ -107,9 +130,9 @@ fn unlocked_read(path: &Path, backup: &Path, between: &dyn Fn(ReadStep)) -> io::
     Ok(first)
 }
 
-/// Takes a lock of `file` with `try_lock`, with the tries of WRITE-17.
-fn take(file: &File, try_lock: impl Fn(&File) -> Result<(), TryLockError>) -> io::Result<()> {
-    for _ in 0..LOCK_TRIES {
+/// Takes a lock of `file` with `try_lock`, with `tries` tries (WRITE-17).
+fn take(file: &File, try_lock: impl Fn(&File) -> Result<(), TryLockError>, tries: u32) -> io::Result<()> {
+    for _ in 0..tries {
         match try_lock(file) {
             Ok(()) => return Ok(()),
             Err(TryLockError::WouldBlock) => std::thread::sleep(LOCK_PAUSE),

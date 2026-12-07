@@ -77,14 +77,14 @@ Until that step, each conflict gets the choice between the two versions.
 - When the fake disk sends the event that the first paragraph changed.
 - Then the editor has both changes, and the screen shows no question.
 
-**`a_conflict_keeps_both_versions`** (scenario test with fake services, not written yet; verifies WRITE-18)
+**`a_conflict_keeps_both_versions`** (scenario test, `tests/write_conflicts.rs`; verifies WRITE-18)
 
 - Given a note in write mode with an unsaved change of its first line.
 - When the fake disk sends the event that the same line changed.
 - Then the file has the version from outside, `name~~` has the text of zendo, and the screen asks
   the user to choose a version and shows the changes of `name~~` that can be lost.
 
-**`no_write_while_a_backup_waits`** (scenario test with fake services, not written yet; verifies WRITE-26)
+**`no_write_while_a_backup_waits`** (scenario test, `tests/write_conflicts.rs`; verifies WRITE-26)
 
 - Given a note with a conflict: `name~~` holds the text of zendo, and the user did not decide.
 - When the user types a word, and the delay of the save goes by.

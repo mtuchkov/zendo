@@ -56,6 +56,8 @@ pub enum Msg {
     QuestionNotSent { key: String, why: String },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
     NoteOutside { path: PathBuf, disk: String },
+    /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
+    Backup { path: PathBuf, found: crate::core::app::conflicts::Found },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
     NotePlaced { asked: PathBuf, at: PathBuf },
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
@@ -186,6 +188,7 @@ impl Msg {
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
+            Msg::Backup { .. } => "Backup",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",

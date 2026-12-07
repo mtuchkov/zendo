@@ -1,0 +1,107 @@
+//! The commands of a backup that waits, on real files, each test in a folder of its own.
+use std::path::{Path, PathBuf};
+
+use crate::runtime::perform::{Context, perform};
+use crate::core::app::conflicts::{Found, Reconcile, Side, Version, Versions};
+use crate::core::app::{BaseHash, Cmd, Msg};
+
+/// The file `a.md` with "outside\n" in a clean folder of the test `name`, and the context of its
+/// commands, with its lock files beside the folder.
+fn file(name: &str) -> (PathBuf, Context) {
+    let top = crate::runtime::test_folder::temp(&format!("zendo-backup-cmd-{name}"));
+    let _ = std::fs::remove_dir_all(&top);
+    std::fs::create_dir_all(top.join("files")).unwrap();
+    let mut context = Context::new(top.join("files"));
+    context.locks = top.join("locks");
+    let path = top.join("files/a.md");
+    std::fs::write(&path, "outside\n").unwrap();
+    (path, context)
+}
+
+fn backup(path: &Path) -> PathBuf {
+    crate::atomic::backup_of(path)
+}
+
+fn found(context: &Context, r: Reconcile) -> Found {
+    let path = r.path().clone();
+    match &perform(Cmd::Reconcile(r), context)[..] {
+        [Msg::Backup { path: told, found }] if *told == path => found.clone(),
+        other => panic!("not the answer of a backup: {other:?}"),
+    }
+}
+
+fn text(t: &str) -> Version {
+    Version::Text(t.to_string())
+}
+
+// WRITE-19: the text of zendo goes into `name~~`, the file keeps the version from outside, and the
+// answer tells both.
+#[test]
+fn the_keep_tells_both_versions() {
+    let (path, context) = file("keep");
+    let told = found(&context, Reconcile::Keep { path: path.clone(), text: "zendo\n".into() });
+    assert_eq!(told, Found::Both(Versions { file: text("outside\n"), backup: text("zendo\n") }));
+    assert_eq!(std::fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
+}
+
+// WRITE-23: a look tells the two files, or that no backup is there.
+#[test]
+fn the_look_tells_the_versions() {
+    let (path, context) = file("look");
+    assert_eq!(found(&context, Reconcile::Look { path: path.clone() }), Found::None);
+    std::fs::write(backup(&path), b"\xff\xfe").unwrap();
+    let told = found(&context, Reconcile::Look { path: path.clone() });
+    assert_eq!(told, Found::Both(Versions { file: text("outside\n"), backup: Version::Bytes(BaseHash::of_bytes(b"\xff\xfe")) }));
+}
+
+// WRITE-23, WRITE-17: the backup of a write of a second zendo is not one that waits.
+#[test]
+fn the_look_of_a_file_that_a_second_zendo_writes_is_busy() {
+    let (path, context) = file("look-busy");
+    let _held = crate::atomic::lock(&context.locks, &path).unwrap();
+    std::fs::write(backup(&path), "before\n").unwrap();
+    assert_eq!(found(&context, Reconcile::Look { path }), Found::Busy);
+}
+
+// WRITE-29: the choice goes to the disk while the two files hold what the question showed.
+#[test]
+fn the_choice_of_each_side_goes_to_the_disk() {
+    let (path, context) = file("choose");
+    let choose = |keep| Reconcile::Choose { path: path.clone(), keep, file: Some(BaseHash::of("outside\n")), backup: Some(BaseHash::of("zendo\n")) };
+    std::fs::write(backup(&path), "zendo\n").unwrap();
+    assert_eq!(found(&context, choose(Side::Backup)), Found::Chosen(Side::Backup));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "zendo\n");
+    assert!(!backup(&path).exists());
+    std::fs::write(&path, "outside\n").unwrap();
+    std::fs::write(backup(&path), "zendo\n").unwrap();
+    assert_eq!(found(&context, choose(Side::File)), Found::Chosen(Side::File));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "outside\n");
+    assert!(!backup(&path).exists());
+}
+
+// WRITE-29: a file that changed after the question changes neither file, and the answer tells the
+// two files again.
+#[test]
+fn a_choice_over_a_changed_file_changes_nothing() {
+    let (path, context) = file("choose-changed");
+    std::fs::write(backup(&path), "zendo\n").unwrap();
+    std::fs::write(&path, "again\n").unwrap();
+    let choose = Reconcile::Choose { path: path.clone(), keep: Side::Backup, file: Some(BaseHash::of("outside\n")), backup: Some(BaseHash::of("zendo\n")) };
+    assert_eq!(found(&context, choose), Found::Both(Versions { file: text("again\n"), backup: text("zendo\n") }));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "again\n");
+    assert_eq!(std::fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
+}
+
+// WRITE-26: a write of a file whose backup waits writes nothing, and tells the two files: it does
+// not fail.
+#[test]
+fn a_write_over_a_backup_that_waits_tells_the_versions() {
+    let (path, context) = file("write-waits");
+    std::fs::write(backup(&path), "zendo\n").unwrap();
+    let write = Cmd::WriteNote { path: path.clone(), body: "new\n".into(), base: Some(BaseHash::of("outside\n")), queued: false, new: false };
+    let answers = perform(write, &context);
+    let both = Found::Both(Versions { file: text("outside\n"), backup: text("zendo\n") });
+    assert!(matches!(&answers[..], [Msg::Backup { found, .. }] if *found == both), "{answers:?}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "outside\n");
+    assert_eq!(std::fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
+}

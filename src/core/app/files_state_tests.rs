@@ -622,7 +622,7 @@ fn a_backup_is_no_change_of_the_notes() {
     let (root, mut f) = repo("backup-seen");
     let a = root.join("docs/a.md");
     let at = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(10));
-    let seen = |backups: &[&PathBuf]| Box::new(Seen { notes: (2, at), backups: backups.iter().map(|p| (*p).clone()).collect(), ..Seen::default() });
+    let seen = |backups: &[&PathBuf]| Box::new(Seen { notes: (2, at), backups: backups.iter().map(|p| ((*p).clone(), Default::default())).collect(), ..Seen::default() });
     let notes_changed = |f: &mut Files, backups: &[&PathBuf]| f.update(crate::core::app::FilesMsg::Seen { seen: seen(backups), session: 0 }).iter().any(|e| matches!(e, Effect::Seen(c) if c.notes));
     assert!(!notes_changed(&mut f, &[]), "the first look");
     assert!(!notes_changed(&mut f, &[&a]), "the backup of a write came");

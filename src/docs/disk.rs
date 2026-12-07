@@ -4,7 +4,7 @@
 use super::notes::{git_branch, git_moved};
 use super::structure::{self, Structure};
 use super::tree::worktree;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -27,6 +27,14 @@ pub struct Look {
     pub number: u64,
 }
 
+/// When the file and its backup `name~~` changed last, and how long they are: a look tells a
+/// change of either (WRITE-28).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stamp {
+    pub file: Option<(SystemTime, u64)>,
+    pub backup: Option<(SystemTime, u64)>,
+}
+
 /// What the look found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Seen {
@@ -39,7 +47,7 @@ pub struct Seen {
     /// The notes and the open document whose backup `name~~` is there: no change from outside
     /// (WRITE-24), but its end ends the write of a second zendo, whose change the read of a load
     /// may have missed (S71-27).
-    pub backups: BTreeSet<PathBuf>,
+    pub backups: BTreeMap<PathBuf, Stamp>,
     /// The open document of the look, and whether its file is there.
     pub open: Option<(PathBuf, bool)>,
     /// The branch of the checkout of each path that the look named.
@@ -76,14 +84,21 @@ pub fn look(look: &Look) -> Seen {
     }
 }
 
-/// The files whose backup `name~~` is there: of the entries of the notes folder, and of the open
-/// document `open` (WRITE-24, S71-27).
-fn backups(entries: &[std::fs::DirEntry], open: Option<&Path>) -> BTreeSet<PathBuf> {
+/// The files whose backup `name~~` is there, with their stamps: of the entries of the notes
+/// folder, and of the open document `open`, whose backup is beside the file that a link names
+/// (WRITE-24, WRITE-28, S71-27, W72-5).
+fn backups(entries: &[std::fs::DirEntry], open: Option<&Path>) -> BTreeMap<PathBuf, Stamp> {
     use std::os::unix::ffi::OsStrExt;
     let file_of = |backup: PathBuf| backup.as_os_str().as_bytes().strip_suffix(b"~~").map(|file| PathBuf::from(std::ffi::OsStr::from_bytes(file)));
     let notes = entries.iter().map(std::fs::DirEntry::path).filter(|p| crate::atomic::is_backup(p)).filter_map(file_of);
-    let open = open.filter(|p| std::fs::symlink_metadata(crate::atomic::backup_of(p)).is_ok()).map(Path::to_path_buf);
-    notes.chain(open).collect()
+    let open = open.filter(|p| std::fs::symlink_metadata(crate::atomic::backup_for(p)).is_ok()).map(Path::to_path_buf);
+    notes.chain(open).map(|file| (file.clone(), stamp(&file))).collect()
+}
+
+/// When `file` and its backup changed last, and how long they are.
+fn stamp(file: &Path) -> Stamp {
+    let of = |path: &Path| std::fs::metadata(path).ok().map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
+    Stamp { file: of(file), backup: of(&crate::atomic::backup_for(file)) }
 }
 
 /// The structure file of `root` as it is now.

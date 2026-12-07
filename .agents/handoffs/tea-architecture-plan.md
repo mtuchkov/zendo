@@ -706,6 +706,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C33, 2026-12-07, W2R-15) The first wrap of a 1 MB line of emoji with skin tones and combining
     marks in the chip window takes about 12 ms, once per line and width (cached after); over the
     8 ms of BUDGET-1; a rework of the cluster path; to look at with 8.2.
+    (C34, 2026-12-07, D28-17 rejected) A change of 100,000 lines with 10,000 annotations: `update`
+    28-40 ms (before D28-15: 18-21 ms; the base is over 8 ms already); `follow_all` 10-21 ms.
+    Decision: D28-17 outcome `skipped` under C34; to revisit with 8.2 (a bound on the matched range
+    or matching off the loop).
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).
@@ -1280,6 +1284,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   file outside the notes reloads the notes at each look while it is busy; (5) the backup of a
   linked open document is beside its target: the look misses it, fixed in 7.2b; (6) WRITE-21 and
   22 (parked in the spec) stay out of 7.2.
+  7.2b done 2026-12-07 (under review): a conflict when an outside change meets the unsaved text;
+  the file keeps the outside version, `name~~` gets zendo's text; the overlay " two versions "
+  (y keeps name~~, n keeps the file, esc later); writes wait while a backup waits; the look
+  reconciles backups (start and each change); WRITE-18, 19, 23, 26-29, W72-5; part of WRITE-20
+  (3 lost lines, no Claude). Defaults (C72-1..7): (1) a quit before the choice can lose the text
+  typed after the conflict (memory and undo only): 7.3 must keep it; (2) the backup of a file
+  outside the notes that is not open is found at its next write; (3) a change that does not meet
+  the waiting text merges by OT; (4) y after a stopped write replaces the editor text, the edits
+  of the wait stay in undo; (5) keys only, no clicks; (6) W72-1 open; (7) a failed backup step
+  flashes and the question stays.
 - [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
   the config and the setup still write by a temporary file and a rename (`atomic::write`); 7.3
   moves them to `Locked::write`, or the user excepts the config files in ADR 0029.

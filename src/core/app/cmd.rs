@@ -18,6 +18,8 @@ pub enum Cmd {
     /// The core follows the file that a new note got: the commands from here on name it
     /// (NOTE-35).
     NoteFollowed { asked: PathBuf },
+    /// A command of a backup `name~~` that waits, in the queue of the path of its file (WRITE-23).
+    Reconcile(crate::core::app::conflicts::Reconcile),
     /// Read the notes of the folder `dir` and the files `extra` from outside it.
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
@@ -268,7 +270,7 @@ impl Cmd {
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::FindLink { .. } => true,
             Cmd::OpenOutside(_) | Cmd::Annotation { .. } => false,
-            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
+            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) => false,

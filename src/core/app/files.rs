@@ -181,6 +181,7 @@ pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
 /// What a look at the disk found, and what follows from a change.
 pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::disk::Seen) {
     let session = app.state.session;
+    crate::core::app::conflict::backups_seen(app, cmds, seen.backups.clone());
     let seen = files(app, cmds, crate::core::app::FilesMsg::Seen { seen: Box::new(seen), session }).into_iter().find_map(|e| if let Effect::Seen(c) = e { Some(c) } else { None });
     let mut changed = seen.expect("the library tells what each look changed");
     // The facts of this look can name paths that no look was asked about, such as the last

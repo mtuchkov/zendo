@@ -143,6 +143,11 @@ impl Editor {
         true
     }
 
+    /// The text of the last save, as the loglet has it.
+    pub fn logged(&self) -> &str {
+        &self.history.logged
+    }
+
     /// The next undo takes back a change of another writer (UNDO-12).
     pub fn external_next(&self) -> bool {
         self.history.log.external_next()

@@ -118,6 +118,28 @@ impl Writer {
         }
     }
 
+    /// The user chose the version `text` of the document `path` over the text of zendo: each
+    /// editor that writes it takes the version as a change from outside after its own text, which
+    /// the undo brings back (WRITE-29, UNDO-12).
+    pub(in crate::core::editor) fn take(&mut self, path: &Path, text: &str) {
+        self.rebase(text, path);
+        for draft in self.holding(path) {
+            let own = draft.editor.text();
+            draft.editor.flush(&own);
+            draft.editor.external(text);
+            draft.editor.dirty = false;
+        }
+    }
+
+    /// The text of the last save and the text of the first editor that writes the document
+    /// `path`: what a change from outside meets (WRITE-18).
+    pub fn unsaved_of(&self, path: &Path) -> Option<(String, String)> {
+        let pane = (self.mode == Mode::Write).then_some(&self.draft);
+        let float = self.float.as_ref().map(|float| &float.draft);
+        let draft = pane.into_iter().chain(float).find(|draft| draft.path.as_deref() == Some(path))?;
+        Some((draft.editor.logged().to_string(), draft.editor.text()))
+    }
+
     /// The write of `path` failed: each editor that writes it keeps its text as not saved
     /// (WRITE-3).
     pub(in crate::core::editor) fn not_written(&mut self, path: &Path) {

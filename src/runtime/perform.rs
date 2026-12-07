@@ -58,6 +58,7 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::Wrote { file, failure }]
         }
         Cmd::WriteNote { path, body, base, new, .. } => files::write_note(context, path, body, base, new),
+        Cmd::Reconcile(r) => super::perform_backup::reconcile(context, r),
         Cmd::NoteFollowed { asked } => {
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked);
             Vec::new()

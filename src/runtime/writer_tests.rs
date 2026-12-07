@@ -27,7 +27,11 @@ struct Disk {
 
 impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
-        let Cmd::WriteNote { path, body, base, new, .. } = command else { panic!("not a write of a document: {command:?}") };
+        let (path, body, base, new) = match command {
+            Cmd::WriteNote { path, body, base, new, .. } => (path, body, base, new),
+            Cmd::Reconcile(r) => (r.path().clone(), "reconcile".to_string(), None, false),
+            command => panic!("not a write of a document: {command:?}"),
+        };
         self.new.lock().unwrap().push(new);
         self.started.lock().unwrap().push((path.clone(), body.clone(), base));
         let mut running = self.running.lock().unwrap();
@@ -208,4 +212,24 @@ fn a_replacing_request_ends_the_ones_that_it_replaced() {
     assert_eq!(waited(&w, path, 2), Some(Err("fail three: no room".into())), "the replaced request failed with it");
     assert_eq!(waited(&w, path, 1), Some(Ok(())));
     assert_eq!(w.pending(path), None);
+}
+
+// WRITE-1, WRITE-29: a command of a backup goes into the queue of its path: it waits for the write
+// that runs, a later write does not take its place, and it runs before that write.
+#[test]
+fn a_command_of_a_backup_waits_in_the_queue_of_its_path() {
+    let (disk, writer, _answers) = writer();
+    let path = Path::new("/r/a.md");
+    writer.push(write(path, "held one", None));
+    disk.started(1);
+    writer.push(Cmd::Reconcile(crate::core::app::conflicts::Reconcile::Look { path: path.into() }));
+    writer.push(write(path, "two", Some("held one")));
+    writer.push(write(path, "three", Some("two")));
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(disk.started(1).len(), 1, "the command of the backup waits for the write");
+    disk.let_go();
+    assert!(writer.settle(Some(Instant::now() + LONG)));
+    let bodies: Vec<String> = disk.started(3).into_iter().map(|(_, body, _)| body).collect();
+    assert_eq!(bodies, ["held one", "reconcile", "three"]);
+    assert!(!*disk.overlapped.lock().unwrap());
 }

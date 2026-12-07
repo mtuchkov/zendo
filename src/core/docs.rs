@@ -17,6 +17,8 @@ pub struct Docs {
     writes: crate::core::app::Writes,
     /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
     logs: crate::setup::logs::Logs,
+    /// The backups `name~~` that wait for the choice of the user (WRITE-23).
+    conflicts: crate::core::app::conflicts::Conflicts,
     /// The delta and the visit that counts.
     work: Work,
     /// The tabs of the note pane of each agent session (TABS-3).
@@ -48,6 +50,8 @@ pub enum Msg {
     /// The file `path` changed outside to `disk` while a write waits: the change merges into the
     /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
     Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
+    /// A message of the backups that wait, at `at` (WRITE-23).
+    Conflicts(crate::core::app::conflicts::Msg, chrono::DateTime<chrono::Local>),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
     KeepLog { rel: String, at: chrono::DateTime<chrono::Local> },
     /// The model takes the file `old` as `new` now: the library and the visit follow it, and
@@ -118,6 +122,11 @@ impl Docs {
         &self.writes
     }
 
+    /// The backups that wait for the choice of the user (WRITE-23).
+    pub fn conflicts(&self) -> &crate::core::app::conflicts::Conflicts {
+        &self.conflicts
+    }
+
     /// The loglets of the documents (UNDO-4).
     pub fn logs(&self) -> &crate::setup::logs::Logs {
         &self.logs
@@ -138,42 +147,38 @@ impl Docs {
         self.tabs.iter().map(|(session, tabs)| (*session, tabs))
     }
 
-    /// The newest load came: each editor that writes a document takes its change, the float and
-    /// the note pane behind it (WRITE-12), but where a write waits.
-    fn loaded(&mut self, effect: crate::core::app::Effect) -> crate::core::app::Effect {
-        if matches!(effect, crate::core::app::Effect::Loaded) {
-            let docs = self.writer.written_docs().into_iter().filter(|path| !self.writes.waits(path));
-            let changes: Vec<_> = docs.filter_map(|path| self.files.text_of(&path).map(|text| (path, text))).collect();
-            for (path, text) in changes {
-                crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path, text });
-            }
-        }
-        effect
-    }
-
     /// The write starts in the writes and in the library.
-    fn write(&mut self, path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Out {
+    fn write(&mut self, path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
         use crate::core::app::{WritesMsg, WritesOut};
         // The whole texts, with their new lines at the end: the base is the hash of the bytes of
         // the file (WRITE-13).
         let known = self.files.body_of(&path).map(str::to_string);
         let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
+        let held = outs.contains(&WritesOut::Held);
         let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
         // The note pane in read mode that holds the document shows the new text (DOC-1).
         let text = body.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Rebase { path: path.clone(), text });
-        Out::Write { path, body, base: base.text, queued: base.queued }
+        // A backup of the file waits: the write waits for the choice, and the question comes
+        // again (WRITE-26).
+        if held {
+            return backups::conflicts_msg(self, crate::core::app::conflicts::Msg::Again(path), at);
+        }
+        vec![Out::Write { path, body, base: base.text, queued: base.queued }]
     }
 
-    fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Out> {
+    fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
         use crate::core::app::{WritesMsg, WritesOut};
         let outs = self.writes.update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
+        if let Some(WritesOut::Meets(own)) = outs.first() {
+            return Some(backups::keep_both(self, path, own.clone()));
+        }
         let merged = outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?;
         let text = merged.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
-        Some(Out::Write { path, body: merged, base: Some(disk), queued: false })
+        Some(vec![Out::Write { path, body: merged, base: Some(disk), queued: false }])
     }
 
     /// The history of the editor goes to the store of the histories.
@@ -216,10 +221,12 @@ impl Docs {
                 let mut waiting = self.writes.waiting_paths();
                 waiting.extend(busy);
                 let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting });
-                effects.into_iter().map(|e| self.loaded(e)).map(files_said).collect()
+                let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
+                effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain([files_said(e)]).collect::<Vec<_>>()).collect()
             }
-            Msg::Write { path, body, at } => vec![self.write(path, body, at)],
-            Msg::Outside { path, disk, at } => self.outside(path, disk, at).into_iter().collect(),
+            Msg::Write { path, body, at } => self.write(path, body, at),
+            Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
+            Msg::Conflicts(msg, at) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, editors } => {
                 self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
                 self.follow(old, new, editors);
@@ -251,6 +258,8 @@ impl Docs {
         }
     }
 }
+
+mod backups;
 
 #[cfg(test)]
 #[path = "docs_tests.rs"]

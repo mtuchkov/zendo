@@ -80,6 +80,8 @@ pub(crate) mod worktree;
 mod write;
 pub mod write_rows;
 mod writes;
+pub(crate) mod conflicts;
+pub mod conflict;
 mod docs_calls;
 pub use crate::core::chat_input::{ComposerMsg, ComposerOut};
 pub use writes::writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};

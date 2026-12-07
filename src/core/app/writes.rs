@@ -52,6 +52,8 @@ struct Waiting {
 #[derive(Debug, Default)]
 pub struct Writes {
     waiting: HashMap<PathBuf, Waiting>,
+    /// The files whose backup waits for the choice of the user: their writes wait (WRITE-26).
+    held: std::collections::BTreeSet<PathBuf>,
 }
 
 impl Writes {
@@ -93,17 +95,49 @@ impl Writes {
     }
 
     /// The runtime did not write: the file holds `disk`, which no request of the model made.
-    /// Gives the text to write over it: the last request with the change from outside merged in.
+    /// Gives the text to write over it: the last request with the change from outside merged in;
+    /// or, when the change meets that request, the request, which no merge changes (WRITE-18).
     /// None when the model knows this change already, from the answer to an earlier request.
-    fn outside(&mut self, path: &Path, disk: &str) -> Option<String> {
+    fn outside(&mut self, path: &Path, disk: &str) -> Option<Result<String, String>> {
         let waiting = self.waiting.get_mut(path)?;
         if waiting.disk.as_deref() == Some(disk) {
             return None;
         }
+        if super::conflicts::meet(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk) {
+            waiting.disk = Some(disk.to_string());
+            return Some(Err(waiting.latest.clone()));
+        }
         let merged = merge(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk);
         waiting.disk = Some(disk.to_string());
         waiting.latest = merged.clone();
-        Some(merged)
+        Some(Ok(merged))
+    }
+
+    /// A backup of `path` waits: so do its writes, with `text` as the text that waits when none
+    /// does yet, on the file that holds `disk` (WRITE-26).
+    fn hold(&mut self, path: PathBuf, text: Option<String>, disk: Option<String>) {
+        if let Some(latest) = text.filter(|_| !self.waiting.contains_key(&path)) {
+            self.waiting.insert(path.clone(), Waiting { disk: disk.clone(), latest, after: Vec::new() });
+        }
+        if let (Some(waiting), Some(disk)) = (self.waiting.get_mut(&path), disk) {
+            waiting.disk = Some(disk);
+        }
+        self.held.insert(path);
+    }
+
+    /// No backup of `path` waits; the file holds `disk`, or what the model knew. With `write`, the
+    /// text that waits goes on that file, when it differs; else it goes, with its steps.
+    fn release(&mut self, path: &Path, disk: Option<String>, write: bool) -> Option<writes_msg::Out> {
+        self.held.remove(path);
+        let waiting = self.waiting.get_mut(path)?;
+        if let Some(disk) = disk {
+            waiting.disk = Some(disk);
+        }
+        if !write || waiting.disk.as_deref() == Some(waiting.latest.as_str()) {
+            self.waiting.remove(path);
+            return None;
+        }
+        Some(writes_msg::Out::Again { body: waiting.latest.clone(), base: waiting.disk.clone() })
     }
 
     /// The write of `path` failed: its requests are gone, and so are the steps after them.

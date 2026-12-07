@@ -11,9 +11,9 @@ use super::{found, name};
 /// backup (ADR 0029).
 pub struct Locked {
     /// The file that a write changes: for a link, the file that the link names.
-    path: PathBuf,
+    pub(super) path: PathBuf,
     /// `name~~` beside the file that a write changes (S71-17).
-    backup: PathBuf,
+    pub(super) backup: PathBuf,
     /// The backup is not in the folder of the name that the user gave: a message names it with
     /// its folder (S71-25).
     far: bool,
@@ -65,7 +65,7 @@ impl Locked {
 
     /// The name of `path` in a message: with its folder when the backup is far from the name
     /// that the user gave (FAIL-6, S71-25).
-    fn shown(&self, path: &Path) -> String {
+    pub(super) fn shown(&self, path: &Path) -> String {
         if self.far { path.display().to_string() } else { name(path) }
     }
 
@@ -156,13 +156,13 @@ fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
 
 /// A backup, named `name`, is there, of a write of zendo that did not end or of another editor
 /// (S7-2).
-fn waits(name: &str) -> io::Error {
+pub(super) fn waits(name: &str) -> io::Error {
     io::Error::new(io::ErrorKind::AlreadyExists, format!("{name} is there, from a write of zendo that did not end or from another editor: compare it with the file, then delete {name}"))
 }
 
 /// The backup takes the group of the file, where the user may give it, and the permissions of
 /// the file; with another group, the group gets no access (WRITE-5).
-fn same_access(path: &Path, backup: &Path) -> io::Result<()> {
+pub(super) fn same_access(path: &Path, backup: &Path) -> io::Result<()> {
     let meta = fs::metadata(path)?;
     let mut mode = meta.permissions().mode();
     if std::os::unix::fs::chown(backup, None, Some(meta.gid())).is_err() {

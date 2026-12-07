@@ -151,7 +151,38 @@ fn the_look_tells_the_backups_apart_from_the_notes() {
     let during = seen(&root);
     assert_eq!(during.notes, before.notes, "no backup is a note");
     let files: Vec<PathBuf> = ["docs/notes/a.md", "docs/notes/gone.md", "docs/plan.md"].iter().map(|f| root.join(f)).collect();
-    assert_eq!(during.backups.into_iter().collect::<Vec<_>>(), files);
+    assert_eq!(during.backups.into_keys().collect::<Vec<_>>(), files);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-28: the stamp of a backup changes when its file changes, so that a look tells it.
+#[test]
+fn the_stamp_of_a_backup_follows_its_file() {
+    let root = repo("look-stamps");
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join("docs/notes/a.md"), "# a\n").unwrap();
+    std::fs::write(root.join("docs/notes/a.md~~"), "# a\n").unwrap();
+    let seen = || look(&Look { root: root.clone(), notes: root.join("docs/notes"), ..Look::default() }).backups;
+    let before = seen();
+    assert_eq!(before.len(), 1);
+    std::fs::write(root.join("docs/notes/a.md"), "# a changed\n").unwrap();
+    assert_ne!(seen(), before, "a longer file has another stamp");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-23 (W72-5): the backup of an open document that is a link is beside the file that the
+// link names: the look finds it.
+#[test]
+fn the_look_finds_the_backup_of_a_linked_open_document() {
+    let root = repo("look-link-backup");
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::create_dir_all(root.join("away")).unwrap();
+    std::fs::write(root.join("away/plan.md"), "# plan\n").unwrap();
+    std::os::unix::fs::symlink(root.join("away/plan.md"), root.join("docs/plan.md")).unwrap();
+    std::fs::write(root.join("away/plan.md~~"), "# plan\n").unwrap();
+    let open = Some(root.join("docs/plan.md"));
+    let seen = look(&Look { root: root.clone(), notes: root.join("docs/notes"), open, ..Look::default() });
+    assert_eq!(seen.backups.into_keys().collect::<Vec<_>>(), [root.join("docs/plan.md")]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

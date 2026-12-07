@@ -22,10 +22,16 @@ pub enum Msg {
     Failed(PathBuf),
     /// `path` changed outside to `disk` while a write waits.
     Outside { path: PathBuf, disk: String },
+    /// A backup of `path` waits: its writes wait for the choice (WRITE-26). `text`: the text of
+    /// zendo that waits, when none waits yet; `disk`: what the file holds.
+    Hold { path: PathBuf, text: Option<String>, disk: Option<String> },
+    /// No backup of `path` waits: the file holds `disk` (none: as the model knew it). With `write`,
+    /// the text of zendo that waits goes on that file; else it goes.
+    Release { path: PathBuf, disk: Option<String>, write: bool },
 }
 
 /// What the writes tell their parent.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Out {
     /// The base of the write that starts.
     Base(super::Base),
@@ -35,12 +41,21 @@ pub enum Out {
     Go(Vec<AfterWrite>),
     /// The text of the model merged with the change outside.
     Merged(String),
+    /// The change outside meets the text of the model `0`, which stays for the backup (WRITE-18).
+    Meets(String),
+    /// The write waits for the choice of a version (WRITE-26).
+    Held,
+    /// Write `body` over the file that holds `base`: the text that waited for the choice.
+    Again { body: String, base: Option<String> },
 }
 
 impl Writes {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
-            Msg::Ask { path, text, known } => Some(Out::Base(self.ask(&path, &text, known.as_deref()))),
+            Msg::Ask { path, text, known } => {
+                let base = Out::Base(self.ask(&path, &text, known.as_deref()));
+                return [base].into_iter().chain(self.held.contains(&path).then_some(Out::Held)).collect();
+            }
             Msg::Renamed { old, new } => {
                 self.renamed(&old, &new);
                 None
@@ -51,7 +66,12 @@ impl Writes {
                 self.failed(&path);
                 None
             }
-            Msg::Outside { path, disk } => self.outside(&path, &disk).map(Out::Merged),
+            Msg::Outside { path, disk } => self.outside(&path, &disk).map(|merged| merged.map_or_else(Out::Meets, Out::Merged)),
+            Msg::Hold { path, text, disk } => {
+                self.hold(path, text, disk);
+                None
+            }
+            Msg::Release { path, disk, write } => self.release(&path, disk, write),
         };
         out.into_iter().collect()
     }

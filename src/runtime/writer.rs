@@ -1,8 +1,9 @@
 //! The writer of the runtime (chapter 14 of the zendo book): one queue for each path. One write
 //! of a path runs at one time (WRITE-1); of the requests that wait for it, only the last one stays
-//! (WRITE-2). The writes of two paths do not wait for each other. Each request of a path has a
+//! (WRITE-2). A command of a backup that waits (WRITE-23) has its place in the queue of its path,
+//! and no request takes it. The writes of two paths do not wait for each other. Each request of a path has a
 //! number, so that a question can wait for the last write of the notes that it reads (COMMAND-7).
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -20,8 +21,9 @@ pub(super) type Does = Arc<dyn Fn(Cmd) -> Vec<Msg> + Send + Sync>;
 struct Queue {
     /// A write of the path runs.
     busy: bool,
-    /// The request that waits, and the number of requests that it stands for (WRITE-2).
-    waiting: Option<(Cmd, u64)>,
+    /// The commands that wait, in their order, and the number of requests that each stands for:
+    /// of the writes after the last command of a backup, only the last one waits (WRITE-2).
+    waiting: VecDeque<(Cmd, u64)>,
     /// The requests of the path that ended, counted from the first one.
     done: u64,
     /// The numbers of the last requests that failed, with the failure.
@@ -80,14 +82,15 @@ impl Writer {
     /// A write of a document; returns at once. While a write of its path runs, it waits, in the
     /// place of the request that waited.
     pub fn push(&self, command: Cmd) {
-        let Cmd::WriteNote { path, .. } = &command else { return self.shared.answer((self.shared.does)(command)) };
+        let Some(path) = path_of(&command) else { return self.shared.answer((self.shared.does)(command)) };
         let mut paths = self.shared.lock();
         let queue = paths.entry(path.clone()).or_default();
         if queue.busy {
-            queue.waiting = Some(match queue.waiting.take() {
-                Some((old, stands)) => (replace(old, command), stands + 1),
-                None => (command, 1),
-            });
+            let stands = u64::from(matches!(command, Cmd::WriteNote { .. }));
+            match queue.waiting.pop_back() {
+                Some((old @ Cmd::WriteNote { .. }, before)) if stands == 1 => queue.waiting.push_back((replace(old, command), before + 1)),
+                last => queue.waiting.extend(last.into_iter().chain([(command, stands)])),
+            }
             return;
         }
         queue.busy = true;
@@ -128,12 +131,13 @@ impl Shared {
     /// The writes of one path, one after the other, until none waits. The answers of a write go
     /// before the write counts as ended, so that a caller of `settle` or `wait_for` finds them.
     fn run(&self, first: Cmd) {
-        let Cmd::WriteNote { path, .. } = &first else { return };
-        let path = path.clone();
-        let mut next = Some((first, 1));
+        let Some(path) = path_of(&first).cloned() else { return };
+        let stands = u64::from(matches!(first, Cmd::WriteNote { .. }));
+        let mut next = Some((first, stands));
         while let Some((command, stands)) = next {
+            let write = matches!(command, Cmd::WriteNote { .. });
             let answers = (self.does)(command);
-            let failed = failure(&path, &answers);
+            let failed = failure(&path, &answers).filter(|_| write);
             self.answer(answers);
             next = self.next(&path, stands, failed);
         }
@@ -150,10 +154,20 @@ impl Shared {
             let old = queue.failed.len().saturating_sub(FAILURES);
             queue.failed.drain(..old);
         }
-        let next = queue.waiting.take();
+        let next = queue.waiting.pop_front();
         queue.busy = next.is_some();
         self.ended.notify_all();
         next
+    }
+}
+
+/// The path of a command that goes into the queue of a path: a write of a document, or a command
+/// of its backup.
+fn path_of(command: &Cmd) -> Option<&PathBuf> {
+    match command {
+        Cmd::WriteNote { path, .. } => Some(path),
+        Cmd::Reconcile(r) => Some(r.path()),
+        _ => None,
     }
 }
 
@@ -163,6 +177,7 @@ fn failure(path: &std::path::Path, answers: &[Msg]) -> Option<String> {
     match answers.iter().find_map(|msg| if let Msg::NoteWritten { result, .. } = msg { Some(result) } else { None }) {
         Some(Ok(_)) => None,
         Some(Err(why)) => Some(why.clone()),
+        None if answers.iter().any(|msg| matches!(msg, Msg::Backup { .. })) => Some(format!("{name}: {name}~~ waits for a choice")),
         None => Some(format!("{name}: the file changed outside zendo")),
     }
 }
