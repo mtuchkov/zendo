@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 
 use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own};
-use crate::docs::notes::{self, Note};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
 
@@ -94,8 +93,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
             vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
-        Cmd::LoadNotes { ticket, dir, extra } => match load_notes(&context.locks, &dir, &extra) {
-            Ok((notes, gone)) => vec![Msg::NotesLoaded { ticket, notes, gone }],
+        Cmd::LoadNotes { ticket, dir, extra } => match files::load_notes(&context.locks, &dir, &extra) {
+            Ok((notes, gone, busy)) => vec![Msg::NotesLoaded { ticket, notes, gone, busy }],
             Err(error) => vec![Msg::NotesFailed { ticket, error }],
         },
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&context.locks, &source) }],
@@ -203,18 +202,6 @@ fn keys_now(config: &Path, profile: Option<&str>, path: PathBuf) -> KeysNow {
     let user = config::layers::load(config, profile).cfg;
     let (keys, problems) = user.keymap();
     KeysNow { path, keys, problems, file: user.keymap.clone() }
-}
-
-/// The notes of `dir` and the files `extra` that can be read, the newest first, and the files of
-/// `extra` that are there no more. A folder that cannot be read gives its reason, not an empty
-/// list (FAIL-1).
-fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<(Vec<Note>, Vec<PathBuf>), String> {
-    let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
-    let mut all = store.load_all(locks).map_err(|error| format!("{error:#}"))?;
-    let more: Vec<Note> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path)).filter_map(|path| notes::load_in(locks, path).ok()).collect();
-    all.extend(more);
-    all.sort_by_key(|note| std::cmp::Reverse(note.modified));
-    Ok((all, extra.iter().filter(|path| !path.exists()).cloned().collect()))
 }
 
 /// Do what the model asks of the journal of the message board, in its order, and read the

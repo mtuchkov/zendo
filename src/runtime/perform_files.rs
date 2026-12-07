@@ -174,3 +174,24 @@ pub(super) fn diff(context: &Context, ask: crate::text::decor::DiffAsk) -> Vec<M
     let kept = lock().keep_diff(ask.key, crate::text::decor::Diff { label: ask.label, added: d.added, removed: d.removed, rows });
     vec![Msg::Diffed(Box::new(answer), kept)]
 }
+
+/// The notes of `dir` and the files `extra` that can be read, the newest first; the files of
+/// `extra` that are there no more; and the files that a second zendo writes now, whose text the
+/// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
+pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<Loaded, String> {
+    let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
+    let (mut all, mut busy) = store.load_all_busy(locks).map_err(|error| format!("{error:#}"))?;
+    let more: Vec<&PathBuf> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path)).collect();
+    for path in more {
+        match notes::load_in(locks, path) {
+            Ok(note) => all.push(note),
+            Err(error) if notes::is_busy(&error) => busy.push(path.clone()),
+            Err(_) => {}
+        }
+    }
+    all.sort_by_key(|note| std::cmp::Reverse(note.modified));
+    Ok((all, extra.iter().filter(|path| !path.exists()).cloned().collect(), busy))
+}
+
+/// The notes of a load, the files that are gone, and the files whose read was busy.
+pub(super) type Loaded = (Vec<notes::Note>, Vec<PathBuf>, Vec<PathBuf>);

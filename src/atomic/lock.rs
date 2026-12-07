@@ -45,7 +45,8 @@ pub fn lock(locks: &Path, path: &Path) -> io::Result<Locked> {
     // Read and write: on NFS an exclusive `flock` needs a file open for writing (flock(2)).
     let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name).map_err(folder)?;
     take(&file, File::try_lock)?;
-    Ok(Locked::new(target(path), backup_of(&real), file))
+    let near = path.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
+    Ok(Locked::new(target(path), backup_of(&real), near.as_deref() != real.parent(), file))
 }
 
 /// The bytes of the file `path`, read under the shared lock of zendo in `locks`, so that a read
@@ -54,18 +55,26 @@ pub fn lock(locks: &Path, path: &Path) -> io::Result<Locked> {
 /// After the tries of the lock the file is read as another program reads it (FAIL-1), unless a
 /// write of zendo is halfway (S71-20).
 pub fn read(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
-    read_with(locks, path, &|| ())
+    read_with(locks, path, &|_| ())
 }
 
-/// As `read`; a test runs `between` after the read of a file with no lock file.
-pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn()) -> io::Result<Vec<u8>> {
+/// The place in a read where a test does what a second writer does (S71-26): after the read of
+/// a file with no lock file, and after the first read without the lock.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum ReadStep {
+    NoLockFile,
+    Unlocked,
+}
+
+/// As `read`; a test runs `between` at each `ReadStep`.
+pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn(ReadStep)) -> io::Result<Vec<u8>> {
     let (name, real) = lock_file(locks, path);
     let open = || File::open(&name).ok();
     let shared = match open() {
         Some(file) => file,
         None => {
             let bytes = fs::read(path);
-            between();
+            between(ReadStep::NoLockFile);
             match open() {
                 None => return bytes,
                 Some(file) => file,
@@ -74,22 +83,25 @@ pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn()) -> io::Re
     };
     match take(&shared, File::try_lock_shared) {
         Ok(()) => fs::read(path),
-        Err(_) => unlocked_read(path, &backup_of(&real)),
+        Err(_) => unlocked_read(path, &backup_of(&real), between),
     }
 }
 
 /// The read of a file whose lock a second zendo holds too long: the bytes count only when no
-/// backup is beside the file before and after the read, and a second read gives the same bytes. A
-/// write of zendo makes its backup before it changes the file and removes it after, so the read
-/// did not meet a write halfway; else it fails, and the caller keeps the text that it knows.
-fn unlocked_read(path: &Path, backup: &Path) -> io::Result<Vec<u8>> {
+/// backup is beside the file before and after the read, the file is not empty, and a second read
+/// gives the same bytes. A write of zendo makes its backup before it changes the file and removes
+/// it after, and a new file of a write is empty until its text comes, so the read did not meet a
+/// write halfway; else it fails, and the caller keeps the text that it knows (S71-23).
+fn unlocked_read(path: &Path, backup: &Path, between: &dyn Fn(ReadStep)) -> io::Result<Vec<u8>> {
     let halfway = || fs::symlink_metadata(backup).is_ok();
     let busy = || io::Error::new(io::ErrorKind::WouldBlock, format!("{}: a second zendo writes it now: read it again later", super::name(path)));
     if halfway() {
         return Err(busy());
     }
     let first = fs::read(path)?;
-    if halfway() || fs::read(path)? != first {
+    between(ReadStep::Unlocked);
+    // An empty file under a held lock is a new file that a write makes: it has no backup.
+    if first.is_empty() || halfway() || fs::read(path)? != first {
         return Err(busy());
     }
     Ok(first)

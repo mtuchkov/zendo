@@ -60,7 +60,7 @@ pub enum Msg {
     NotePlaced { asked: PathBuf, at: PathBuf },
     /// The documents as they are on the disk, the newest first; `gone` are the files from outside
     /// the notes folder that are there no more.
-    NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf> },
+    NotesLoaded { ticket: Ticket, notes: Vec<Note>, gone: Vec<PathBuf>, busy: Vec<PathBuf> },
     /// The load of the documents failed: the notes folder cannot be read (FAIL-1).
     NotesFailed { ticket: Ticket, error: String },
     /// What the link at a cursor opens; none: no target of it is there. `ticket` and `or` come

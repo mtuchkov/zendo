@@ -11,9 +11,10 @@ pub fn reload(app: &mut App, cmds: &mut Commands) {
 /// The documents came from the disk. In write mode the editor takes a change of its file
 /// from outside as one external operation of the loglet, merged with the text that is not
 /// saved yet (UNDO-6, UNDO-13); a file whose write waits has no news here. What waited for
-/// the text of the open document goes on.
-pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf]) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: vec![] }));
+/// the text of the open document goes on. A file that a second zendo writes now keeps the text
+/// that the library has, as a file whose write waits (S71-23).
+pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf], busy: Vec<PathBuf>) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: busy }));
 }
 
 /// Put the reader where `place` says, now or when the text of the open document comes: a

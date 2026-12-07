@@ -20,13 +20,15 @@ pub struct ChipView {
     pub scroll: usize,
     pub at: usize,
     pub style: usize,
+    /// The row starts of a line for the moves up (W2R-13).
+    starts: chip_rows::RowStarts,
 }
 
 impl ChipView {
     /// The window of the chip `label` with the lines `lines` in the style `style`, at its top.
     pub fn new(label: String, lines: Vec<(String, bool)>, style: usize) -> Self {
         let widest = lines.iter().map(|(l, _)| unicode_width::UnicodeWidthStr::width(l.as_str())).max().unwrap_or(0);
-        ChipView { label, lines, widest, scroll: 0, at: 0, style }
+        ChipView { label, lines, widest, scroll: 0, at: 0, style, starts: Default::default() }
     }
 }
 

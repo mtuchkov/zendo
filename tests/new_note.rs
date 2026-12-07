@@ -162,3 +162,132 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     assert_eq!(std::fs::read(&latin).unwrap(), b"caf\xE9\n");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+const B: &str = "docs/notes/2026-11-19-b.md";
+
+/// The app on the notes A and B with A open; a second zendo holds the lock of A, with `A~` beside
+/// it, while `during` runs.
+fn busy_a(root: &std::path::Path, during: impl FnOnce(&mut zendo::runtime::Driver)) -> zendo::runtime::Driver {
+    let mut a = app(root);
+    a.open_file(root.join(A));
+    a.tick();
+    let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join(A)).unwrap();
+    let backup = root.join(format!("{A}~"));
+    std::fs::write(&backup, "# A\n\nfirst\n").unwrap();
+    during(&mut a);
+    std::fs::remove_file(&backup).unwrap();
+    drop(held);
+    a
+}
+
+// FAIL-3, WRITE-17 (S71-23): a load while a second zendo writes the open note keeps the note that
+// zendo knows: the open note stays in read mode, and a save in write mode is built on its text,
+// with no merge that doubles it.
+#[tokio::test]
+async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
+    let root = repo("new-note-busy-read", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
+    let a = busy_a(&root, |a| a.reload());
+    assert_eq!(a.docs.files().current(), Some(&root.join(A)), "the open note stays");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = repo("new-note-busy-write", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
+    let mut a = busy_a(&root, |a| {
+        a.focus_on(Focus::Note);
+        key(a, KeyCode::Char('i'));
+        a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 0 });
+        typ(a, "XYZ");
+        a.reload();
+    });
+    a.save();
+    assert_eq!(std::fs::read_to_string(root.join(A)).unwrap(), "XYZ# A\n\nfirst\n");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The line of the status bar.
+fn said(a: &zendo::runtime::Driver) -> String {
+    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
+}
+
+// FAIL-4, FAIL-6 (S71-24): a refused open ends: the pane says why while it shows; the open of the
+// file again reads it, and a load that brings its text ends the reason too, so `i` writes it.
+#[tokio::test]
+async fn a_refused_open_ends_when_the_file_reads() {
+    let root = repo("new-note-refused-ends", &[(A, "# A\n\nfirst\n")]);
+    let latin = root.join("docs/notes/latin.md");
+    std::fs::write(&latin, b"caf\xE9\n").unwrap();
+    let mut a = app(&root);
+    a.open_file(latin.clone());
+    a.tick();
+    let screen = draw(&mut a, 120, 30).join("\n");
+    assert!(screen.contains("not UTF-8") && !screen.contains("No notes yet"), "{screen}");
+    std::fs::write(&latin, "café\n").unwrap();
+    a.open_file(latin.clone());
+    a.tick();
+    assert!(a.docs.files().refused().is_none(), "the open again read the file");
+    let other = root.join("docs/notes/other.md");
+    std::fs::write(&other, b"caf\xE9\n").unwrap();
+    a.open_file(other.clone());
+    a.tick();
+    assert!(a.docs.files().refused().is_some());
+    std::fs::write(&other, "café\n").unwrap();
+    a.reload();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "a load with the text of the file ends the reason: {}", said(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-4 (S71-26, f9): the reason of a refused file goes with an open of another file: after the
+// file is fixed, its open shows its text and `i` writes it.
+#[tokio::test]
+async fn an_open_of_a_fixed_file_has_no_old_reason() {
+    let root = repo("new-note-refused-fixed", &[(A, "# A\n\nfirst\n")]);
+    let latin = root.join("docs/notes/latin.md");
+    std::fs::write(&latin, b"caf\xE9\n").unwrap();
+    let mut a = app(&root);
+    a.open_file(latin.clone());
+    a.tick();
+    a.open_file(root.join(A));
+    a.tick();
+    std::fs::write(&latin, "café\n").unwrap();
+    a.open_file(latin.clone());
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "{}", said(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-6 (S71-24): the message of a busy open names the file once.
+#[tokio::test]
+async fn a_busy_open_names_its_file_once() {
+    let root = repo("new-note-busy-open", &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n")]);
+    let mut a = app(&root);
+    let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join("docs/plan.md")).unwrap();
+    std::fs::write(root.join("docs/plan.md~"), "# Plan\n").unwrap();
+    a.open_file(root.join("docs/plan.md"));
+    a.tick();
+    let name = "plan.md";
+    assert_eq!(said(&a).matches(name).count(), 1, "{}", said(&a));
+    drop(held);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-4 (S71-26, f9): the reason of a refused file goes with an open of another file: when the
+// file is gone and opens again, `i` starts its note.
+#[tokio::test]
+async fn an_open_of_a_refused_file_that_went_has_no_old_reason() {
+    let root = repo("new-note-refused-gone", &[(A, "# A\n\nfirst\n")]);
+    let latin = root.join("docs/notes/latin.md");
+    std::fs::write(&latin, b"caf\xE9\n").unwrap();
+    let mut a = app(&root);
+    a.open_file(latin.clone());
+    a.tick();
+    a.open_file(root.join(A));
+    a.tick();
+    std::fs::remove_file(&latin).unwrap();
+    a.open_file(latin.clone());
+    a.tick();
+    assert!(a.docs.files().refused().is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}

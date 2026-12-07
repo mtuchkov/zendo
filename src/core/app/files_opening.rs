@@ -34,7 +34,8 @@ impl Files {
     /// goes to no other document.
     pub(super) fn open(&mut self, path: PathBuf, at: Instant) -> Option<Effect> {
         self.as_is = self.as_is.take().filter(|p| *p == path);
-        if self.current.as_ref() == Some(&path) {
+        // A current document that could not be read is read again (S71-24).
+        if self.current.as_ref() == Some(&path) && self.refused().is_none() {
             self.drop_open();
             return None;
         }
@@ -72,9 +73,11 @@ impl Files {
         unknown.then(|| self.reload())
     }
 
-    /// Why the document that shows could not be read: it is no new note (S71-21).
+    /// Why the document that shows could not be read: it is no new note (S71-21). A load that
+    /// brings a text of the file ends it (S71-24).
     pub fn refused(&self) -> Option<&str> {
-        self.refused.as_ref().filter(|(path, _)| self.current.as_ref() == Some(path)).map(|(_, why)| why.as_str())
+        let shows = |path: &PathBuf| self.current.as_ref() == Some(path) && self.body_of(path).is_none();
+        self.refused.as_ref().filter(|(path, _)| shows(path)).map(|(_, why)| why.as_str())
     }
 
     /// The document that opens, while its answer has not come.

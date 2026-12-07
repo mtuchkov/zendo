@@ -2336,3 +2336,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 10:36 D28-15 committed as 0.140.47 (implementer's checks green, 2309); D26-21 no code change (stream slower); part 4 (S71-17..22) in progress
 - 12-07 10:40 7.1b review: S72-1 medium (autosave in flight not waited for), S72-2..8 low; proposed requirement for C7-1 in the plan for the user; fixes queued as part 6
 - 12-07 10:44 S71-17..22 committed as 0.140.48 (implementer's checks green, 2319); S71-19 limit in the plan; part 5 (W2R-12..14) in progress
+- 12-07 11:00 fix review of 85e6d4a4: S71-17, 18, 21, 22 accepted, S71-19 a limit for the user, S71-20 rejected; S71-23 medium (a busy read drops the open note; a save then writes the text twice), S71-24..26 low; S71-23 first for s669-impl
+- 12-07 11:04 fix review of 172d3ca3: D28-15 accepted (undo/redo 55 of 3,209 fail, all moves/swaps), D26-21 no change accepted; new D28-16 medium (swaps/moves: matched lines outside the run follow the place rule; critic's experiment 0 wrong), D28-17 low (anchors 28-45 ms on 100k lines), D28-18 low (mutant c8); queued as part 7
+- 12-07 11:13 S71-20 cases, S71-23..26 and W2R-12/13 committed as 0.140.49 (implementer's checks green, 2330); W2R-14 rest, part 6 (S72), part 7 (D28-16..18) next

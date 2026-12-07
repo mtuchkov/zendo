@@ -90,21 +90,30 @@ impl Store {
     /// The notes in the folder, read under their locks in `locks` (WRITE-17). A missing folder is
     /// no error: zendo creates it with the first note.
     pub fn load_all(&self, locks: &Path) -> Result<Vec<Note>> {
-        let mut notes = Vec::new();
+        self.load_all_busy(locks).map(|(notes, _)| notes)
+    }
+
+    /// The notes in the folder as `load_all` gives them, and the notes that a second zendo writes
+    /// now: their read is busy, and the caller keeps the text that it knows (S71-23).
+    pub fn load_all_busy(&self, locks: &Path) -> Result<(Vec<Note>, Vec<PathBuf>)> {
+        let (mut notes, mut busy) = (Vec::new(), Vec::new());
         let dir = match fs::read_dir(&self.dir) {
             Ok(d) => d,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(notes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((notes, busy)),
             Err(e) => return Err(e).with_context(|| format!("cannot read {}", self.dir.display())),
         };
         for entry in dir {
             let path = entry?.path();
-            if path.extension().is_some_and(|e| e == "md")
-                && let Ok(note) = load_in(locks, &path) {
-                    notes.push(note);
+            if path.extension().is_some_and(|e| e == "md") {
+                match load_in(locks, &path) {
+                    Ok(note) => notes.push(note),
+                    Err(error) if is_busy(&error) => busy.push(path),
+                    Err(_) => {}
                 }
+            }
         }
         notes.sort_by_key(|b| std::cmp::Reverse(b.modified));
-        Ok(notes)
+        Ok((notes, busy))
     }
 
     /// A free path for a new note: `<dir>/<date>-<slug>.md`.
@@ -131,6 +140,11 @@ pub fn load(path: &Path) -> Result<Note> {
 /// halfway (WRITE-17).
 pub fn load_in(locks: &Path, path: &Path) -> Result<Note> {
     note_of(path, String::from_utf8(crate::atomic::read(locks, path)?)?)
+}
+
+/// A read that a write of a second zendo kept from the file (S71-20).
+pub fn is_busy(error: &anyhow::Error) -> bool {
+    error.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::WouldBlock)
 }
 
 fn note_of(path: &Path, body: String) -> Result<Note> {

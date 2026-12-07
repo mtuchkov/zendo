@@ -207,6 +207,8 @@ fn no_notes_keys(app: &App) -> String {
 fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     let msg = match app.docs.files().peek().on() {
         Some(o) => format!("This document does not exist in {}.", o.name()),
+        // A file that zendo could not read says why, as long as it shows (S71-24).
+        None if let Some(why) = app.docs.files().refused() => why.to_string(),
         None if crate::core::app::version::doc_missing(app) => "This document does not exist in this session.".to_string(),
         None => return draw_no_notes(f, app, t, col),
     };

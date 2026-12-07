@@ -212,8 +212,9 @@ impl Docs {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
-            Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, .. }) => {
-                let waiting = self.writes.waiting_paths();
+            Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting: busy }) => {
+                let mut waiting = self.writes.waiting_paths();
+                waiting.extend(busy);
                 let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting });
                 effects.into_iter().map(|e| self.loaded(e)).map(files_said).collect()
             }

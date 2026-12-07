@@ -205,6 +205,32 @@ async fn a_long_title_keeps_the_count_of_lines_in_sight() {
     let s = screen(&mut a);
     let top = s.lines().find(|r| r.contains("[ esc close ]")).expect("the top line of the window");
     assert!(top.contains("↩ Read docs/a.md very long") && top.contains("… · 1 line"), "{top}");
+    assert!(top.contains("… · 1 line   [ esc close ]"), "a cell between the label and the close button (W2R-14): {top}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The place of the scroll of the chip window: the line and the byte of its top row.
+fn window_scroll(a: &App) -> (usize, usize) {
+    zendo::core::app::info::composer(a).view().map(|v| (v.scroll, v.at)).expect("the window")
+}
+
+// CLAUDE-50 (W2R-14): the wheel over the chip window scrolls its text a row down and a row up,
+// and the keys move by the rows of the width that the window has on the screen: a page down
+// starts at the row after the last row that showed.
+#[tokio::test]
+async fn the_wheel_and_the_keys_move_by_the_rows_on_the_screen() {
+    let (root, mut a) = click_a_titled_step_at("inter-past-end-wheel", "Read docs/a.md", 40, vec!["0123456789".repeat(5_000)]);
+    screen(&mut a);
+    let r = a.screen().chip_view_rect().expect("the window");
+    let (width, height) = (usize::from(r.width - 4), usize::from(r.height - 2));
+    let wheel = |a: &mut App, kind| a.on_mouse(MouseEvent { kind, column: r.x + 2, row: r.y + 2, modifiers: KeyModifiers::NONE });
+    (0..3).for_each(|_| wheel(&mut a, MouseEventKind::ScrollDown));
+    assert_eq!(window_scroll(&a), (0, 3 * width));
+    wheel(&mut a, MouseEventKind::ScrollUp);
+    assert_eq!(window_scroll(&a), (0, 2 * width));
+    key(&mut a, KeyCode::Home);
+    key(&mut a, KeyCode::PageDown);
+    assert_eq!(window_scroll(&a), (0, height * width), "{width} x {height}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

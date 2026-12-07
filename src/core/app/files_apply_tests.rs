@@ -20,7 +20,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let note = |path: &Path| Note::of(path, "# A\n".to_string(), app_time());
     crate::core::app::files::reload(&mut app, &mut cmds);
     let first = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
-    crate::core::app::files::notes_loaded(&mut app, &mut cmds, first, vec![note(&old)], &[]);
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, first, vec![note(&old)], &[], Vec::new());
     crate::core::app::files::reload(&mut app, &mut cmds);
     let flying = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load that runs");
     super::move_file(&mut app, &mut cmds, &old, &new);
@@ -28,7 +28,7 @@ fn a_load_from_before_a_move_does_not_bring_the_old_name_back() {
     let moved = commands.iter().position(|command| matches!(command, Cmd::File(FileOp::Move { .. }))).expect("the move");
     let load = commands.iter().position(|command| matches!(command, Cmd::LoadNotes { .. })).expect("a load after the move");
     assert!(moved < load, "the load runs after the move");
-    crate::core::app::files::notes_loaded(&mut app, &mut cmds, flying, vec![note(&old)], &[]);
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, flying, vec![note(&old)], &[], Vec::new());
     let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
     assert_eq!(paths, vec![&new], "the answer from before the move changes nothing");
 }
@@ -93,7 +93,7 @@ fn a_refused_move_goes_back() {
     let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-b.md"));
     crate::core::app::files::reload(&mut app, &mut cmds);
     let ticket = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
-    crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[]);
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[], Vec::new());
     super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::StartVisit(Some(old.clone()))));
     crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A\n\nmine\n".into());
     super::move_file(&mut app, &mut cmds, &old, &new);

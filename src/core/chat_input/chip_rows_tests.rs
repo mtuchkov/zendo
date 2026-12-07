@@ -27,6 +27,31 @@ fn a_row_holds_the_cells_of_the_window() {
     assert_eq!(shown(&wide, 5, 10), ["日本", "語の", "テキ", "スト"], "a wide char that does not fit goes to the next row");
 }
 
+// CLAUDE-48 (W2R-12): a row holds whole grapheme clusters, with the cells that the screen draws: a
+// flag, an emoji with a skin tone, an Indic cluster, and a char with a zero width joiner before a
+// control char.
+#[test]
+fn a_row_holds_whole_clusters() {
+    assert_eq!(shown(&view(&["🇩🇪🇫🇷🇯🇵"]), 3, 10), ["🇩🇪", "🇫🇷", "🇯🇵"]);
+    assert_eq!(shown(&view(&[&"👍🏽".repeat(6)]), 4, 10), ["👍🏽👍🏽"; 3], "a skin tone takes 2 cells with its emoji");
+    for width in 1..6 {
+        let rows = shown(&view(&["हिन्दी किताब"]), width, 20);
+        let clusters = |r: &str| unicode_segmentation::UnicodeSegmentation::graphemes(r, true).map(str::to_string).collect::<Vec<_>>();
+        let whole = clusters(&rows.concat());
+        assert_eq!(rows.iter().flat_map(|r| clusters(r)).collect::<Vec<_>>(), whole, "no row starts inside a cluster at {width}");
+    }
+    assert_eq!(shown(&view(&["a\u{200D}\tb"]), 1, 10), ["a\u{200D}\t", "b"], "the a draws in a cell");
+}
+
+// CLAUDE-48 (W2R-14): a mark wider than the row goes into a row of its own; control chars take no
+// cell, as on the screen.
+#[test]
+fn wide_marks_and_control_chars() {
+    assert_eq!(shown(&view(&["日本"]), 1, 10), ["日", "本"]);
+    assert_eq!(shown(&view(&["a\u{1b}b\u{7}c\u{7f}"]), 3, 10), ["a\u{1b}b\u{7}c\u{7f}"]);
+    assert_eq!(shown(&view(&["x\r\ny"]), 2, 10), ["x\r\ny"]);
+}
+
 // CLAUDE-48: a line wraps after its last white space that fits; a word longer than the row is
 // cut; an empty line is one row.
 #[test]
@@ -112,10 +137,49 @@ proptest::proptest! {
     // CLAUDE-48, BUDGET-1: the quick end of a row of printable ASCII is the end that the marks of
     // the line give, at each start and each width.
     #[test]
-    fn the_ascii_row_ends_where_the_marks_end(line in "[ a-c~\t\u{301}é]{0,60}", width in 1usize..12) {
+    fn the_ascii_row_ends_where_the_marks_end(line in "[ a-c~\t\u{7f}\u{301}\u{200D}\u{1F1E9}\u{1F3FD}é]{0,60}", width in 1usize..12) {
         let starts = std::iter::successors(Some(0), |&s| (s < line.len()).then(|| marks_row_end(&line, s, width)));
         for from in starts.filter(|s| *s < line.len()) {
             if let Some(end) = ascii_row_end(line.as_bytes(), from, width) {
+                proptest::prop_assert_eq!(end, marks_row_end(&line, from, width), "from {}", from);
+            }
+        }
+    }
+}
+
+// BUDGET-1, CLAUDE-50 (W2R-13): the moves up keep the row starts of the line of the scroll for
+// the width of the window: up, a page up and the end do not wrap that line again; a new width
+// does.
+#[test]
+fn a_move_up_does_not_wrap_its_line_again() {
+    let mut v = view(&[&"слово ".repeat(20_000)]);
+    v.scroll_rows(ChipMove::Bottom, 40);
+    let made = v.starts.made;
+    v.scroll_rows(ChipMove::Rows(-1), 40);
+    v.scroll_rows(ChipMove::Rows(-10), 40);
+    v.scroll_rows(ChipMove::Bottom, 40);
+    v.scroll_rows(ChipMove::Rows(-3), 40);
+    assert_eq!(v.starts.made, made, "the line was wrapped again");
+    let at = v.at;
+    v.scroll_rows(ChipMove::Rows(-1), 30);
+    assert!(v.at < at && v.starts.made == made + 1, "a new width wraps the line again");
+}
+
+// CLAUDE-48 (W2R-13): the rows of text of whole chars, such as Cyrillic or CJK, are the rows that
+// their clusters give.
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig {
+        cases: 512,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..proptest::prelude::ProptestConfig::default()
+    })]
+
+    #[test]
+    fn the_rows_of_whole_chars_end_where_the_marks_end(line in "[ a~яЖé日本ア한\u{a0}\u{301}\u{483}\u{11a8}\u{1F3FD}\u{93e}\t]{0,60}", width in 1usize..12) {
+        let starts = std::iter::successors(Some(0), |&s| (s < line.len()).then(|| marks_row_end(&line, s, width)));
+        for from in starts.filter(|s| *s < line.len()) {
+            if let Some(end) = simple_row_end(&line, from, width) {
                 proptest::prop_assert_eq!(end, marks_row_end(&line, from, width), "from {}", from);
             }
         }

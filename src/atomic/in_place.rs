@@ -12,8 +12,11 @@ use super::{found, name};
 pub struct Locked {
     /// The file that a write changes: for a link, the file that the link names.
     path: PathBuf,
-    /// `name~` beside the name that the user gave.
+    /// `name~` beside the file that a write changes (S71-17).
     backup: PathBuf,
+    /// The backup is not in the folder of the name that the user gave: a message names it with
+    /// its folder (S71-25).
+    far: bool,
     _lock: File,
 }
 
@@ -56,14 +59,20 @@ pub fn in_place(locks: &Path, path: &Path, contents: impl AsRef<[u8]>) -> io::Re
 }
 
 impl Locked {
-    pub(super) fn new(path: PathBuf, backup: PathBuf, lock: File) -> Self {
-        Self { path, backup, _lock: lock }
+    pub(super) fn new(path: PathBuf, backup: PathBuf, far: bool, lock: File) -> Self {
+        Self { path, backup, far, _lock: lock }
+    }
+
+    /// The name of `path` in a message: with its folder when the backup is far from the name
+    /// that the user gave (FAIL-6, S71-25).
+    fn shown(&self, path: &Path) -> String {
+        if self.far { path.display().to_string() } else { name(path) }
     }
 
     /// The bytes of the file; none when there is no file. A backup that waits is an error: the
     /// file may be half written, and only the recovery may read it as a version (WRITE-26).
     pub fn read(&self) -> io::Result<Option<Vec<u8>>> {
-        no_backup(&self.backup)?;
+        no_backup(&self.backup, &self.shown(&self.backup))?;
         found(fs::read(&self.path))
     }
 
@@ -75,7 +84,7 @@ impl Locked {
     }
 
     pub(crate) fn write_with(&self, old: Option<&[u8]>, contents: &[u8], disk: Disk) -> io::Result<()> {
-        no_backup(&self.backup)?;
+        no_backup(&self.backup, &self.shown(&self.backup))?;
         if let Some(old) = old {
             self.back_up(old, disk)?;
         }
@@ -96,7 +105,7 @@ impl Locked {
     /// (WRITE-30). A part of a backup is no version: it goes.
     fn back_up(&self, old: &[u8], disk: Disk) -> io::Result<()> {
         match disk(Step::Backup(&self.backup, old)) {
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(waits(&self.backup)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(waits(&self.shown(&self.backup))),
             made => made,
         }
         .and_then(|()| same_access(&self.path, &self.backup))
@@ -116,7 +125,7 @@ impl Locked {
     /// The write and the restore failed: the message says what the two files hold and the step
     /// for the user (FAIL-6, FAIL-7).
     fn half_written(&self, error: &io::Error, failed: &io::Error) -> io::Error {
-        let (file, backup) = (name(&self.path), name(&self.backup));
+        let (file, backup) = (self.shown(&self.path), self.shown(&self.backup));
         io::Error::new(error.kind(), format!("half written ({error}; the restore: {failed}): {backup} holds the content from before the write; copy it over {file}, then delete {backup}"))
     }
 }
@@ -130,16 +139,16 @@ pub(crate) fn backup_of(path: &Path) -> PathBuf {
 
 /// A backup that this write did not make waits for a choice, or for the recovery of a write
 /// that did not end: nothing writes over it or removes it (WRITE-26, WRITE-30).
-fn no_backup(backup: &Path) -> io::Result<()> {
+fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
     match found(fs::symlink_metadata(backup))? {
-        Some(_) => Err(waits(backup)),
+        Some(_) => Err(waits(shown)),
         None => Ok(()),
     }
 }
 
-/// A backup is there, of a write of zendo that did not end or of another editor (S7-2).
-fn waits(backup: &Path) -> io::Error {
-    let name = name(backup);
+/// A backup, named `name`, is there, of a write of zendo that did not end or of another editor
+/// (S7-2).
+fn waits(name: &str) -> io::Error {
     io::Error::new(io::ErrorKind::AlreadyExists, format!("{name} is there, from a write of zendo that did not end or from another editor: compare it with the file, then delete {name}"))
 }
 

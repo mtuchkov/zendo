@@ -192,7 +192,7 @@ fn a_read_that_a_write_overtook_reads_again() {
     let (d, locks) = dirs("read-again");
     let file = d.join("note.md");
     fs::write(&file, "old").unwrap();
-    let bytes = read_with(&locks, &file, &|| in_place(&locks, &file, "new").unwrap()).unwrap();
+    let bytes = read_with(&locks, &file, &|step| if step == ReadStep::NoLockFile { in_place(&locks, &file, "new").unwrap() }).unwrap();
     assert_eq!(bytes, b"new");
 }
 
@@ -212,4 +212,52 @@ fn a_linked_folder_and_its_target_have_one_lock() {
         writer.join().unwrap().unwrap();
     }
     assert_eq!(names(&locks).len(), 2);
+}
+
+/// A read of the file `note.md` of `d` while a second zendo holds its lock, with `between` after
+/// the first read without the lock.
+fn read_past_the_tries(d: &Path, locks: &Path, between: impl Fn(&Path)) -> io::Result<Vec<u8>> {
+    let file = d.join("note.md");
+    let held = lock(locks, &file).unwrap();
+    let result = read_with(locks, &file, &|step| if step == ReadStep::Unlocked { between(d) });
+    drop(held);
+    result
+}
+
+#[test]
+fn a_read_past_the_tries_checks_each_step() {
+    // WRITE-17, FAIL-1 (S71-26, f3a, f3b, f3c): a read without the lock does not count when the
+    // backup of a write was there before it, came during it, or when the file changed between the
+    // two reads; an empty new file of a write is no text (S71-20).
+    let (d, locks) = dirs("read-steps");
+    let file = d.join("note.md");
+    let busy = |r: io::Result<Vec<u8>>| r.is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock);
+    fs::write(&file, "half").unwrap();
+    fs::write(d.join("note.md~"), "whole").unwrap();
+    assert!(busy(read_past_the_tries(&d, &locks, |d| drop(fs::remove_file(d.join("note.md~"))))), "a backup before the read");
+    let _ = fs::remove_file(d.join("note.md~"));
+    assert!(busy(read_past_the_tries(&d, &locks, |d| fs::write(d.join("note.md~"), "whole").unwrap())), "a backup that came during the read");
+    fs::remove_file(d.join("note.md~")).unwrap();
+    assert!(busy(read_past_the_tries(&d, &locks, |d| fs::write(d.join("note.md"), "a whole write").unwrap())), "a write between the two reads");
+    fs::write(&file, "").unwrap();
+    assert!(busy(read_past_the_tries(&d, &locks, |_| ())), "an empty new file of a write");
+    fs::write(&file, "whole").unwrap();
+    assert_eq!(read_past_the_tries(&d, &locks, |_| ()).unwrap(), b"whole");
+}
+
+#[test]
+fn a_backup_in_another_folder_is_named_with_its_folder() {
+    // FAIL-6, WRITE-26 (S71-25): the backup of a write through a link in another folder is beside
+    // the file that the link names: the message names it with its folder.
+    let (d, locks) = dirs("backup-far");
+    fs::create_dir_all(d.join("real")).unwrap();
+    fs::create_dir_all(d.join("other")).unwrap();
+    fs::write(d.join("real/note.md"), "one").unwrap();
+    std::os::unix::fs::symlink(d.join("real/note.md"), d.join("other/link.md")).unwrap();
+    fs::write(d.join("real/note.md~"), "one").unwrap();
+    let error = in_place(&locks, &d.join("other/link.md"), "two").unwrap_err();
+    let backup = fs::canonicalize(d.join("real")).unwrap().join("note.md~");
+    assert!(error.to_string().contains(&backup.display().to_string()), "{error}");
+    let error = in_place(&locks, &d.join("real/note.md"), "two").unwrap_err();
+    assert!(error.to_string().starts_with("note.md~ is there"), "beside the name of the write: {error}");
 }

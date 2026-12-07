@@ -101,7 +101,7 @@ pub(crate) fn open_refused(app: &mut App, cmds: &mut Commands, ticket: u64, path
     document_opened(app, cmds, ticket, path.clone(), None, None);
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Refused { path, why: why.clone() }));
-    crate::core::app::info::flash(app, format!("{name}: {why}"));
+    crate::core::app::info::flash(app, if why.contains(&name) { why } else { format!("{name}: {why}") });
 }
 
 /// The document of the open shows: the tree follows it, the view and the work go to its top, the

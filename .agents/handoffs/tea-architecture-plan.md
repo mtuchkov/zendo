@@ -1238,6 +1238,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   Fix review of 3a17a028: S71-1..16 accepted; S71-17..22 fixed in 0.140.48. Limit (S71-19): the
   lock folder is per user (`~/.zendo/locks`), so two users or two HOMEs on one shared folder do
   not wait for each other; WRITE-17 holds for the processes of one user.
+  For the user (fix review of 85e6d4a4): this narrows the approved WRITE-17, and the plan is not
+  kept on `main`: before the merge the limit needs a lasting place (ADR 0029 or other-writers.md)
+  with the user's approval. S71-18 "no fallback to a write with no lock" is also the user's call.
   Fixes (S71-1..16 but S71-5, S71-15): the lock is a lock file `<sha256 of the path>.lock` in
   `Context::locks` (`~/.zendo/locks` in the program, `<root>/.zendo/locks` by default, a folder
   of its own in each test), open read-write; the readers of zendo read under its shared lock
