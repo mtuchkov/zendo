@@ -101,7 +101,23 @@ pub fn draw<'d>(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass,
     let mut fr = Cache::sized(f.area().height.saturating_sub(4) as usize, 70, crate::core::app::DEFAULT_WORDS, now);
     (fr.pass, fr.decor) = (pass, Some(decor));
     draw_into(f, app, &mut fr);
+    draw_saving(f, app);
     fr
+}
+
+/// While the exit waits for the writes, "saving…" stands at the right of the bottom row, over each
+/// screen: the status bar with a message, the full-screen terminal, the hold screen (WRITE-7,
+/// S76-4).
+fn draw_saving(f: &mut Frame, app: &App) {
+    let area = f.area();
+    if !app.quit || app.docs.writes().is_empty() || area.height == 0 {
+        return;
+    }
+    let t = crate::core::app::info::theme(app);
+    let text = " saving… ";
+    let width = (text.chars().count() as u16).min(area.width);
+    let at = Rect { x: area.right() - width, y: area.bottom() - 1, width, height: 1 };
+    f.render_widget(Paragraph::new(text).style(Style::new().fg(t.fg).bg(t.panel)), at);
 }
 
 /// The selection of the mouse that the pass shows: the one of the float is not on the screen
@@ -117,6 +133,7 @@ pub fn draw_over<'d>(f: &mut Frame, app: &App, behind: Cache<'d>) -> Cache<'d> {
     fr.pass = Pass::Front;
     draw_float(f, app, &mut fr);
     overlays::draw_overlays(f, app, &mut fr, &layout(app, Pass::Front), Pass::Front);
+    draw_saving(f, app);
     fr
 }
 

@@ -125,7 +125,7 @@ impl Lane {
         match state.running.flatten() {
             _ if state.ended => {}
             Some(change) if !self.gone() => return Some(change),
-            _ => return self.take(state),
+            _ => return self.take_until(state, end),
         }
         drop(state);
         if let Some(worker) = self.worker.take() {
@@ -144,6 +144,24 @@ impl Lane {
         self.take(state);
     }
 
+    /// The commands that the thread of the lane left, in their order, on a thread of their own
+    /// that the exit waits for until `end` (S76-2): the name of the change that still runs then.
+    fn take_until(&mut self, mut state: MutexGuard<'_, State>, end: Instant) -> Option<&'static str> {
+        state.taken = true;
+        let rest: Vec<Cmd> = state.queue.drain(..).filter(|command| change_of(command).is_some()).collect();
+        drop(state);
+        self.shared.changed.notify_all();
+        self.worker = None;
+        let first = rest.first().and_then(change_of)?;
+        let (done, ended) = std::sync::mpsc::channel();
+        let work = Arc::clone(&self.work);
+        std::thread::spawn(move || {
+            rest.into_iter().for_each(|command| work(command));
+            let _ = done.send(());
+        });
+        ended.recv_timeout(end.saturating_duration_since(Instant::now())).is_err().then_some(first)
+    }
+
     /// This thread does the commands that the thread of the lane left, in their order.
     fn take(&mut self, mut state: MutexGuard<'_, State>) -> Option<&'static str> {
         state.taken = true;
@@ -156,3 +174,7 @@ impl Lane {
         None
     }
 }
+
+#[cfg(test)]
+#[path = "lane_tests.rs"]
+mod tests;

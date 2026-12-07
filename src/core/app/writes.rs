@@ -56,9 +56,10 @@ pub struct Writes {
     waiting: HashMap<PathBuf, Waiting>,
     /// The files whose backup waits for the choice of the user: their writes wait (WRITE-26).
     held: std::collections::BTreeSet<PathBuf>,
-    /// A write failed during an exit, and zendo stayed open: the next exit does not stop for a
-    /// failure (WRITE-7).
-    exit_stopped: bool,
+    /// A write of this path with this text failed during an exit, and zendo stayed open: the next
+    /// exit does not stop for it. A new text of the path or a write that ends clears it (WRITE-7,
+    /// S76-3).
+    exit_stopped: Option<(PathBuf, String)>,
 }
 
 impl Writes {
@@ -66,6 +67,9 @@ impl Writes {
     /// Gives the base of the command: what the file holds when the command runs, if nothing
     /// changes it from outside. That is the text of the request before this one, while one waits.
     fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Base {
+        if self.exit_stopped.as_ref().is_some_and(|(stopped, was)| stopped == path && was != text) {
+            self.exit_stopped = None;
+        }
         match self.waiting.get_mut(path) {
             Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text.to_string())), queued: true },
             None => {
@@ -91,6 +95,7 @@ impl Writes {
     /// The runtime wrote: the file holds `disk`. Gives the steps that go on now, when that was
     /// the last request for the path.
     fn written(&mut self, path: &Path, disk: &str) -> Vec<AfterWrite> {
+        self.exit_stopped = None;
         let Some(waiting) = self.waiting.get_mut(path) else { return Vec::new() };
         waiting.disk = Some(disk.to_string());
         if waiting.latest != disk {
@@ -182,7 +187,13 @@ impl Writes {
 
     /// A write failed during an exit, and zendo stayed open once.
     pub fn exit_stopped(&self) -> bool {
-        self.exit_stopped
+        self.exit_stopped.is_some()
+    }
+
+    /// A write of `path` failed during an exit, which stopped for it (S76-3).
+    fn stop_exit(&mut self, path: PathBuf) {
+        let text = self.waiting.get(&path).map(|w| w.latest.clone()).unwrap_or_default();
+        self.exit_stopped = Some((path, text));
     }
 
     pub fn is_empty(&self) -> bool {

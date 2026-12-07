@@ -154,6 +154,10 @@ fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal
     if let FileOp::Delete { path } | FileOp::Move { old: path, .. } | FileOp::Make { path, .. } = &op {
         super::conflict::show(app, cmds, path.clone());
     }
+    // The name that a move takes can have a backup with no file too (S73-12).
+    if let FileOp::Move { target, .. } = &op {
+        super::conflict::show(app, cmds, target.clone());
+    }
     let why = match refusal {
         Refusal::Exists => return undo_move(app, cmds, &op, "a file with that name exists".to_string()),
         Refusal::Failed(error) => error,

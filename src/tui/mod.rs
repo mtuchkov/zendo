@@ -57,6 +57,9 @@ pub struct Start {
     pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
     /// The log of the actions of the user, when the config has it on (TELEM-12).
     pub telemetry: Option<crate::telemetry::Telemetry>,
+    /// What the exit gave up, for the terminal after it; the last sync of the notes does not run
+    /// then, so that it commits no file halfway through a write (S76-5, S76-7).
+    pub given_up: Option<String>,
     /// The sync of the notes repository; it stays here for its last run after the loop.
     pub syncer: Option<crate::setup::sync::Syncer>,
 }
@@ -97,7 +100,7 @@ pub async fn run(
             draw(term, app, &executor, why)?;
             frame_at = crate::core::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
-        if leaves(term, app, &mut executor, &mut results).await {
+        if leaves(term, app, &mut executor, &mut results, &mut start.given_up).await {
             return Ok(());
         }
         if dirty {
@@ -241,28 +244,28 @@ fn send(app: &mut App, executor: &Executor, msg: Msg) {
 /// The most results that the loop takes before it draws again.
 const RESULTS_AT_ONCE: usize = 256;
 
-/// The commands that the steps of the loop outside `update` left go to the executor. At the
-/// exit, the loop takes the answers of the writes of documents until none waits, within the
-/// limit, and draws while it waits; then the commands in order get the rest of the limit
-/// (WRITE-7). A write that fails during the exit keeps zendo open.
-async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
+/// The commands that the steps of the loop outside `update` left go to the executor. At a quit,
+/// the exit of `runtime::exit` in its order: the writes of documents within the limit while the
+/// screen draws, then the steps of the quit, then the rest of the commands in order (WRITE-7). A
+/// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
+/// gave up, for the terminal after it (S76-5).
+async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, given_up: &mut Option<String>) -> bool {
     executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
     if !app.quit {
         return false;
     }
-    let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
-    executor_run(executor, commands);
-    if !quits {
-        return false;
+    let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
+    let settle = |app: &mut App, executor: &Executor| {
+        let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
+        executor_run(executor, commands);
+        quits
+    };
+    let paint = |app: &mut App, executor: &Executor| drop(draw(term, app, executor, Redraw::Messages));
+    match crate::runtime::exit::exit(app, executor, results, EXIT_LIMIT, (step, settle), paint).await {
+        crate::runtime::exit::Exit::Stays => false,
+        crate::runtime::exit::Exit::Ends(why) => {
+            *given_up = why;
+            true
+        }
     }
-    let started = std::time::Instant::now();
-    let paint = |term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor| drop(draw(term, app, executor, Redraw::Messages));
-    let step = |app: &mut App, msg: Msg| send(app, executor, msg);
-    let left = crate::runtime::exit::leave(app, results, EXIT_LIMIT, step, |app: &mut App| paint(term, app, executor)).await;
-    if left == crate::runtime::exit::Left::Stays {
-        return false;
-    }
-    let rest = EXIT_LIMIT.saturating_sub(started.elapsed());
-    crate::runtime::exit::end(app, executor, rest, |app: &mut App, executor: &Executor| paint(term, app, executor));
-    true
 }

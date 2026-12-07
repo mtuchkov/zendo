@@ -77,10 +77,9 @@ pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (Some(WriteAct::Done), _) => close_float(app, cmds),
         (Some(a), _) if inert(&a) => {}
         (Some(_), _) | (None, None) => crate::core::app::write::key_write(app, cmds, k, local),
-        (None, Some(GlobalAct::Quit)) => {
-            close_float(app, cmds);
-            crate::core::app::input::global_key(app, cmds, GlobalAct::Quit, Pane::Write);
-        }
+        // The quit saves the note of the float and keeps the float open until the exit ends: a
+        // write that fails at the exit leaves its text in the float (WRITE-7, S76-1).
+        (None, Some(GlobalAct::Quit)) => drop(crate::core::app::input::global_key(app, cmds, GlobalAct::Quit, Pane::Write)),
         // The global keys that open no pane and move no focus work (KEYMAP-3, FLOAT-10).
         (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower | GlobalAct::Music))) => {
             crate::core::app::input::global_key(app, cmds, a, Pane::Write);

@@ -19,6 +19,29 @@ pub enum Left {
     Stays,
 }
 
+/// What the whole exit did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Exit {
+    Stays,
+    /// The program ends; the message of what the exit gave up, for the terminal after it.
+    Ends(Option<String>),
+}
+
+/// The exit in its order (WRITE-7): the writes of documents end first, within `limit`, while the
+/// screen draws; a write that fails keeps zendo open before the steps of the quit stop anything
+/// (S76-6); then `settle`, the steps of the quit, which can keep zendo open too; then the commands
+/// in order get the rest of the one limit (S76-2). `step` gives a message to the core and does its
+/// commands.
+pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, limit: Duration, (mut step, mut settle): (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), mut draw: impl FnMut(&mut App, &Executor)) -> Exit {
+    let started = std::time::Instant::now();
+    let shared: &Executor = executor;
+    let left = leave(app, results, limit, |app: &mut App, msg: Msg| step(app, shared, msg), |app: &mut App| draw(app, shared)).await;
+    if left == Left::Stays || !settle(app, executor) {
+        return Exit::Stays;
+    }
+    Exit::Ends(end(app, executor, limit.saturating_sub(started.elapsed()), draw))
+}
+
 /// Waits for the writes of the exit, with the limit `limit`: `step` gives a message to the core
 /// and does its commands, `draw` draws the screen, which shows "saving…".
 pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: Duration, mut step: impl FnMut(&mut App, Msg), mut draw: impl FnMut(&mut App)) -> Left {
@@ -39,13 +62,19 @@ pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: D
 }
 
 /// The end of the executor, with the limit `limit`: a command in order that still runs then is
-/// named on the screen and given up.
-pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: impl FnMut(&mut App, &Executor)) {
-    let Some(change) = executor.finish(limit) else { return };
+/// given up. The message names the documents whose writes did not end, for the screen and for the
+/// terminal after the exit (FAIL-6, S76-5).
+pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
+    let change = executor.finish(limit)?;
+    let mut names: Vec<String> = app.docs.writes().waiting_paths().iter().map(|p| p.display().to_string()).collect();
+    names.sort();
+    let what = if names.is_empty() { change.to_string() } else { format!("the write of {}", names.join(", ")) };
+    let why = format!("zendo ended before {what} ended: a file written in place keeps its backup name~~ for the next start");
     // The commands of this step have no executor to go to: it ends.
-    let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, format!("zendo ends before {change} ended")));
+    let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, why.clone()));
     draw(app, executor);
     executor.give_up();
+    Some(why)
 }
 
 #[cfg(test)]

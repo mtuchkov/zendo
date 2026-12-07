@@ -202,10 +202,6 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
 /// The right side without a message: the sync, the agent, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     let pass = fr.pass;
-    // WRITE-7: the exit waits for the writes, and says so.
-    if app.quit && !app.docs.writes().is_empty() {
-        return "saving…".into();
-    }
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
     if crate::core::app::info::agent_late(app) {
         return format!("{} does not answer · zendo doctor", crate::core::app::info::agent_label(app));

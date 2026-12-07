@@ -126,7 +126,8 @@ fn answered(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<Stri
 #[test]
 fn the_exit_has_a_time_limit_and_loses_no_write() {
     // WRITE-7: a command that only gives an answer hangs in front of two writes. The exit ends
-    // within its limit, and the writes are done.
+    // within its limit and names the write that did not end in it (S76-2); the writes are done,
+    // in their order, on a thread of their own.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::default(), results);
     executor.run(read_clipboard());
@@ -134,8 +135,9 @@ fn the_exit_has_a_time_limit_and_loses_no_write() {
     executor.run(write(0));
     std::thread::sleep(Duration::from_millis(100));
     let asked = Instant::now();
-    assert_eq!(executor.finish(Duration::from_millis(300)), None);
-    assert!(asked.elapsed() < Duration::from_secs(3), "the exit waited {:?} for a read", asked.elapsed());
+    assert_eq!(executor.finish(Duration::from_millis(300)), Some("the write of the state of zendo"));
+    assert!(asked.elapsed() < Duration::from_millis(1000), "the exit waited {:?} for a read", asked.elapsed());
+    std::thread::sleep(Duration::from_millis(300));
     assert_eq!(answered(&mut answers), ["50", "0"], "the writes behind the read are done, in their order");
 }
 

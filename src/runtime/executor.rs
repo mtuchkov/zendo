@@ -212,12 +212,15 @@ impl Executor {
     }
 }
 
-/// Each way out of the loop ends the executor: also an error of the draw and a panic leave no
-/// write undone and no event of the log unwritten (WRITE-7, TELEM-9).
+/// Each way out of the loop ends the executor: also an error of the draw and a panic do the
+/// writes and the events of the log that end within the time limit (WRITE-7, TELEM-9).
 impl Drop for Executor {
     fn drop(&mut self) {
-        if self.finish(EXIT_LIMIT).is_some() && !self.given_up {
-            self.wait();
+        // The exit gave up already, and a way out with no exit (an error of the draw, a panic)
+        // waits only to the time limit too: a write in place that stops keeps its backup, which
+        // the next start reconciles (WRITE-7, FAIL-7, S76-2).
+        if !self.given_up {
+            let _ = self.finish(EXIT_LIMIT);
         }
     }
 }

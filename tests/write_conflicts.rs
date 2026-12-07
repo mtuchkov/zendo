@@ -470,3 +470,19 @@ async fn a_version_with_no_text_keeps_the_text_of_zendo_in_the_editor() {
     assert!(a.docs.writer().editor().dirty);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FAIL-6, WRITE-26 (S73-12): a refused move onto the name of a backup with no file brings the
+// question of that name back.
+#[tokio::test]
+async fn a_refused_move_onto_an_orphan_backup_brings_its_question() {
+    let b = "docs/notes/2026-11-21-b.md";
+    let root = repo("conflict-move-orphan", &[(&format!("{A}~~"), "# A\n\nbefore\n"), (b, "# B\n")]);
+    let mut a = app(&root);
+    a.tick();
+    assert!(screen(&mut a).contains("two versions"));
+    key(&mut a, KeyCode::Esc);
+    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Move { old: root.join(b), target: root.join(A), done: Some("renamed") })]);
+    assert!(root.join(b).exists() && !root.join(A).exists());
+    assert!(screen(&mut a).contains("two versions"), "the question of the target comes back");
+    let _ = std::fs::remove_dir_all(&root);
+}

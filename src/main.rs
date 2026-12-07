@@ -181,7 +181,11 @@ async fn main() -> Result<()> {
     let result = zendo::tui::run(&mut term, &mut app, &mut keys, &mut start).await;
 
     drop(restore);
-    if let Some(s) = start.syncer.take()
+    // A write that the exit gave up may still run: the last sync of the notes waits for the next
+    // start, which reconciles the backup first (WRITE-7, S76-5, S76-7).
+    if let Some(why) = &start.given_up {
+        eprintln!("zendo: {why}; the notes sync at the next start");
+    } else if let Some(s) = start.syncer.take()
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");
         }
@@ -239,7 +243,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let off: Vec<String> = app.cfg.agent_env.off.values().cloned().collect();
     zendo::core::app::info::flash_red(&mut app, off);
     zendo::core::app::info::flash_each(&mut app, said);
-    Ok((app, zendo::tui::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer }))
+    Ok((app, zendo::tui::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent
