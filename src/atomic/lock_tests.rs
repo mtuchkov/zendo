@@ -147,7 +147,7 @@ fn a_link_and_its_target_have_one_backup() {
     std::os::unix::fs::symlink("note.md", d.join("link.md")).unwrap();
     in_place(&locks, &d.join("link.md"), "two").unwrap();
     assert_eq!(names(&d), ["link.md", "note.md"], "no backup stays");
-    fs::write(d.join("note.md~"), "one").unwrap();
+    fs::write(d.join("note.md~~"), "one").unwrap();
     for name in ["link.md", "note.md"] {
         let error = in_place(&locks, &d.join(name), "three").unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::AlreadyExists, "{name}: {error}");
@@ -176,11 +176,11 @@ fn a_read_after_the_tries_does_not_take_a_write_halfway() {
     let file = d.join("note.md");
     fs::write(&file, "whole").unwrap();
     let held = lock(&locks, &file).unwrap();
-    fs::write(d.join("note.md~"), "whole").unwrap();
+    fs::write(d.join("note.md~~"), "whole").unwrap();
     fs::write(&file, "ha").unwrap();
     let error = read(&locks, &file).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::WouldBlock, "{error}");
-    fs::remove_file(d.join("note.md~")).unwrap();
+    fs::remove_file(d.join("note.md~~")).unwrap();
     assert_eq!(read(&locks, &file).unwrap(), b"ha", "with no backup the read goes on (FAIL-1)");
     drop(held);
 }
@@ -233,11 +233,11 @@ fn a_read_past_the_tries_checks_each_step() {
     let file = d.join("note.md");
     let busy = |r: io::Result<Vec<u8>>| r.is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock);
     fs::write(&file, "half").unwrap();
-    fs::write(d.join("note.md~"), "whole").unwrap();
-    assert!(busy(read_past_the_tries(&d, &locks, |d| drop(fs::remove_file(d.join("note.md~"))))), "a backup before the read");
-    let _ = fs::remove_file(d.join("note.md~"));
-    assert!(busy(read_past_the_tries(&d, &locks, |d| fs::write(d.join("note.md~"), "whole").unwrap())), "a backup that came during the read");
-    fs::remove_file(d.join("note.md~")).unwrap();
+    fs::write(d.join("note.md~~"), "whole").unwrap();
+    assert!(busy(read_past_the_tries(&d, &locks, |d| drop(fs::remove_file(d.join("note.md~~"))))), "a backup before the read");
+    let _ = fs::remove_file(d.join("note.md~~"));
+    assert!(busy(read_past_the_tries(&d, &locks, |d| fs::write(d.join("note.md~~"), "whole").unwrap())), "a backup that came during the read");
+    fs::remove_file(d.join("note.md~~")).unwrap();
     assert!(busy(read_past_the_tries(&d, &locks, |d| fs::write(d.join("note.md"), "a whole write").unwrap())), "a write between the two reads");
     fs::write(&file, "").unwrap();
     assert!(busy(read_past_the_tries(&d, &locks, |_| ())), "an empty new file of a write");
@@ -254,10 +254,21 @@ fn a_backup_in_another_folder_is_named_with_its_folder() {
     fs::create_dir_all(d.join("other")).unwrap();
     fs::write(d.join("real/note.md"), "one").unwrap();
     std::os::unix::fs::symlink(d.join("real/note.md"), d.join("other/link.md")).unwrap();
-    fs::write(d.join("real/note.md~"), "one").unwrap();
+    fs::write(d.join("real/note.md~~"), "one").unwrap();
     let error = in_place(&locks, &d.join("other/link.md"), "two").unwrap_err();
-    let backup = fs::canonicalize(d.join("real")).unwrap().join("note.md~");
+    let backup = fs::canonicalize(d.join("real")).unwrap().join("note.md~~");
     assert!(error.to_string().contains(&backup.display().to_string()), "{error}");
     let error = in_place(&locks, &d.join("real/note.md"), "two").unwrap_err();
-    assert!(error.to_string().starts_with("note.md~ is there"), "beside the name of the write: {error}");
+    assert!(error.to_string().starts_with("note.md~~ is there"), "beside the name of the write: {error}");
+}
+
+#[test]
+fn the_backup_of_another_editor_is_no_write_halfway() {
+    // WRITE-17, FAIL-1 (S71-20): only `name~~` beside the file is the backup of a write of zendo;
+    // the `name~` of another editor does not make a read past the tries busy.
+    let (d, locks) = dirs("read-other-editor");
+    fs::write(d.join("note.md"), "whole").unwrap();
+    fs::write(d.join("note.md~"), "emacs").unwrap();
+    assert_eq!(read_past_the_tries(&d, &locks, |_| ()).unwrap(), b"whole");
+    assert_eq!(fs::read_to_string(d.join("note.md~")).unwrap(), "emacs");
 }

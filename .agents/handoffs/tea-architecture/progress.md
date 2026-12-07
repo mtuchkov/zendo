@@ -2342,3 +2342,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 11:16 W2R-14 committed as 0.140.50 (implementer's checks green, 2332); part 6 (S72) next
 - 12-07 11:36 fix review of 05dc54bb (+5e778a2a): S71-20 (again), S71-23..26, W2R-12..14 accepted; new low S71-27 (busy note stays stale after the write), S71-28 (flash name by text match), S71-29 (test gap), W2R-15 (up from a line top 18-36 ms on mixed text), W2R-16 (halfwidth dakuten), W2R-17 (05dc54bb had a failing test, fixed by 5e778a2a); queued as part 8
 - 12-07 11:50 parts 6-8 (S72-1..8, D28-16..18, S71-27..29, W2R-15/16) committed as 0.140.51 (my own full check green, 2340); C33 in the plan; next: backup name name~~ (user, 2026-12-07)
+- 12-07 11:55 backup name~~ committed as 0.140.52 (my own full check green); the book (ch. 14) and the tea demo wait for the user

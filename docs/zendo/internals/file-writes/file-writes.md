@@ -10,7 +10,7 @@ children:
   - "other-writers.md"
   - "write-conflicts.md"
 level: "the write of user data by the runtime: the queue of a path, the write itself, a failure, the saved state, the exit"
-note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2."
+note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it."
 ---
 
 # File writes
@@ -35,7 +35,7 @@ the runtime writes C and skips B.
 
 ## How a file is written
 
-1. The executor copies the file to a backup, `name~`.
+1. The executor copies the file to a backup, `name~~`.
 2. It truncates the file and writes the new content in place. The write is synchronous: when it
    ends, the data is on the disk.
 3. After a success, the executor deletes the backup. After a failure, it restores the file from
@@ -102,9 +102,9 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| WRITE-8 | Event | When the executor writes a file, it shall copy the file to the backup `name~`, write the new content in place and to the disk, and then delete the backup. | User, 2026-11-20 |
+| WRITE-8 | Event | When the executor writes a file, it shall copy the file to the backup `name~~`, write the new content in place and to the disk, and then delete the backup. | User, 2026-11-20 |
 | WRITE-30 | Ubiquitous | A write shall remove only the backup that it made. | User, 2026-11-28 |
 | WRITE-9 | Ubiquitous | The saved part of the model shall have a version; when the version changes, the runtime shall write the file after a debounce, and no component shall start the save. | User, 2026-11-20 |
 | WRITE-32 | Ubiquitous | A change that only fits loaded data to the screen shall not count as a change of the saved part of the model. | User, 2026-11-28 |
-| WRITE-23 | Event | When zendo finds the backup `name~` of a write that did not end, the system shall reconcile the file and the backup as the two versions of a conflict (WRITE-18 to WRITE-20). | User, 2026-11-21 |
-| WRITE-24 | Ubiquitous | The file tree, find, the git status and the watch of the folder shall not show a backup `name~`, and shall not take it as a change from outside. | User, 2026-11-21 |
+| WRITE-23 | Event | When zendo finds the backup `name~~` of a write that did not end, the system shall reconcile the file and the backup as the two versions of a conflict (WRITE-18 to WRITE-20). | User, 2026-11-21 |
+| WRITE-24 | Ubiquitous | The file tree, find, the git status and the watch of the folder shall not show a backup `name~~`, and shall not take it as a change from outside. | User, 2026-11-21 |

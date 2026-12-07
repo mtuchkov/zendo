@@ -165,14 +165,14 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
 
 const B: &str = "docs/notes/2026-11-19-b.md";
 
-/// The app on the notes A and B with A open; a second zendo holds the lock of A, with `A~` beside
+/// The app on the notes A and B with A open; a second zendo holds the lock of A, with `A~~` beside
 /// it, while `during` runs.
 fn busy_a(root: &std::path::Path, during: impl FnOnce(&mut zendo::runtime::Driver)) -> zendo::runtime::Driver {
     let mut a = app(root);
     a.open_file(root.join(A));
     a.tick();
     let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join(A)).unwrap();
-    let backup = root.join(format!("{A}~"));
+    let backup = root.join(format!("{A}~~"));
     std::fs::write(&backup, "# A\n\nfirst\n").unwrap();
     during(&mut a);
     std::fs::remove_file(&backup).unwrap();
@@ -264,7 +264,7 @@ async fn a_busy_open_names_its_file_once() {
     let root = repo("new-note-busy-open", &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n")]);
     let mut a = app(&root);
     let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join("docs/plan.md")).unwrap();
-    std::fs::write(root.join("docs/plan.md~"), "# Plan\n").unwrap();
+    std::fs::write(root.join("docs/plan.md~~"), "# Plan\n").unwrap();
     a.open_file(root.join("docs/plan.md"));
     a.tick();
     let name = "plan.md";
@@ -301,7 +301,7 @@ async fn a_busy_note_is_read_again_after_the_write() {
     a.open_file(root.join(A));
     a.tick();
     let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join(A)).unwrap();
-    let backup = root.join(format!("{A}~"));
+    let backup = root.join(format!("{A}~~"));
     std::fs::write(&backup, "# A\n\nfirst\n").unwrap();
     std::fs::write(root.join(A), "# A\n\nsecond\n").unwrap();
     a.look();
@@ -327,9 +327,9 @@ async fn a_busy_file_outside_the_notes_keeps_its_text() {
     a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 0 });
     typ(&mut a, "XYZ");
     let held = zendo::atomic::lock(&root.join(".zendo/locks"), &plan).unwrap();
-    std::fs::write(root.join("docs/plan.md~"), "# Plan\n\nfirst\n").unwrap();
+    std::fs::write(root.join("docs/plan.md~~"), "# Plan\n\nfirst\n").unwrap();
     a.reload();
-    std::fs::remove_file(root.join("docs/plan.md~")).unwrap();
+    std::fs::remove_file(root.join("docs/plan.md~~")).unwrap();
     drop(held);
     a.save();
     assert_eq!(std::fs::read_to_string(&plan).unwrap(), "XYZ# Plan\n\nfirst\n");

@@ -130,3 +130,18 @@ fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
         assert!(text.contains("the new text") || text == "1", "the read {n}: {text}");
     }
 }
+
+// WRITE-17 (S71-27): the look counts the backups `name~~` of the notes, which a write of zendo
+// makes and removes, and not the `name~` of another editor.
+#[test]
+fn the_look_counts_the_backups_of_zendo() {
+    let root = repo("look-backups");
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join("docs/notes/a.md"), "# a\n").unwrap();
+    let count = |root: &Path| look(&Look { root: root.to_path_buf(), notes: root.join("docs/notes"), ..Look::default() }).notes.0;
+    std::fs::write(root.join("docs/notes/a.md~"), "emacs").unwrap();
+    assert_eq!(count(&root), 1, "the file of another editor");
+    std::fs::write(root.join("docs/notes/a.md~~"), "# a\n").unwrap();
+    assert_eq!(count(&root), 2, "the backup of a write of zendo");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -208,9 +208,9 @@ fn write_after_a_failed_restore_is_refused() {
     let dir = folder("after-restore");
     let path = dir.join("a.md");
     std::fs::write(&path, "one two t").unwrap();
-    std::fs::write(dir.join("a.md~"), "one two three\n").unwrap();
+    std::fs::write(dir.join("a.md~~"), "one two three\n").unwrap();
     let answer = write_over(&path, "one two three\nmore\n", Some("one two three\n"));
-    assert!(matches!(&answer, Msg::NoteWritten { result: Err(error), .. } if error.contains("a.md~")), "{answer:?}");
+    assert!(matches!(&answer, Msg::NoteWritten { result: Err(error), .. } if error.contains("a.md~~")), "{answer:?}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "one two t");
 }
 

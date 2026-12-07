@@ -1237,7 +1237,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   lock; flock on a read-only fd fails on NFS/SMB; `name~` collides with Emacs and vim), S71-6..16
   low. Changed defaults: (S7-1) the lock goes to a lock file outside the user's folder (critic:
   `.zendo/locks/`), which also fixes S71-4, 6, 12; (S7-5, S7-6) the base is the hash of the bytes.
-  S7-2 (`name~` vs Emacs/vim) stays the user's decision; default: as ADR 0029 says.
+  S7-2 decided by the user (2026-12-07, "do ~~"): the backup is `name~~`, so it does not collide
+  with Emacs and vim; ADR 0029 and WRITE-8, 20, 23, 24, 26, 27 and FAIL-2 change with it; the book
+  (docs/book/14-file-writes.md) waits for the user's permission.
   Fix review of 3a17a028: S71-1..16 accepted; S71-17..22 fixed in 0.140.48. Limit (S71-19): the
   lock folder is per user (`~/.zendo/locks`), so two users or two HOMEs on one shared folder do
   not wait for each other; WRITE-17 holds for the processes of one user.

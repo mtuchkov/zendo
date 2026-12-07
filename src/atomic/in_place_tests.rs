@@ -173,10 +173,10 @@ fn a_file_that_cannot_be_put_back_keeps_its_backup() {
     let (d, locks) = dirs("keep-backup");
     let file = d.join("note.md");
     let error = write_on_a_full_disk(&locks, &file, &file, 2).unwrap_err().to_string();
-    assert!(error.contains("half written") && error.contains("note.md~ holds") && error.contains("copy it over note.md"), "{error}");
+    assert!(error.contains("half written") && error.contains("note.md~~ holds") && error.contains("copy it over note.md"), "{error}");
     assert_eq!(read(&backup_of(&file)), "one");
     let error = in_place(&locks, &file, "three").unwrap_err().to_string();
-    assert!(error.contains("note.md~"), "FAIL-6, the failure names the backup: {error}");
+    assert!(error.contains("note.md~~"), "FAIL-6, the failure names the backup: {error}");
     assert_eq!(read(&backup_of(&file)), "one", "the backup keeps the old content");
 }
 
@@ -193,7 +193,7 @@ fn a_backup_that_waits_stops_the_write() {
     let new = d.join("new.md");
     fs::write(backup_of(&new), "theirs").unwrap();
     assert!(in_place(&locks, &new, "two").is_err());
-    assert_eq!(names(&d), ["new.md~", "note.md", "note.md~"], "no empty file stays");
+    assert_eq!(names(&d), ["new.md~~", "note.md", "note.md~~"], "no empty file stays");
 }
 
 #[test]
@@ -259,4 +259,19 @@ fn a_write_through_a_dangling_link_writes_its_target() {
     assert!(fs::symlink_metadata(d.join("a.md")).unwrap().file_type().is_symlink(), "the link stays");
     assert_eq!(read(&d.join("notes/a.md")), "new");
     assert_eq!((names(&d), names(&d.join("notes"))), (vec!["a.md".to_string(), "notes".to_string()], vec!["a.md".to_string()]));
+}
+
+#[test]
+fn the_backup_of_another_editor_does_not_stop_a_write() {
+    // WRITE-8, WRITE-26: the backup of a write is `name~~`. The `name~` that Emacs keeps and that
+    // vim makes during its write is a file of another editor: the write goes, and that file stays
+    // as it is.
+    let (d, locks) = dirs("other-editor");
+    let file = d.join("note.md");
+    assert_eq!(backup_of(&file), d.join("note.md~~"));
+    fs::write(&file, "one").unwrap();
+    fs::write(d.join("note.md~"), "emacs").unwrap();
+    in_place(&locks, &file, "two").unwrap();
+    assert_eq!((read(&file), read(&d.join("note.md~"))), ("two".to_string(), "emacs".to_string()));
+    assert_eq!(names(&d), ["note.md", "note.md~"], "no backup of zendo stays");
 }

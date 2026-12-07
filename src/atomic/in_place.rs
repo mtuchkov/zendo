@@ -12,7 +12,7 @@ use super::{found, name};
 pub struct Locked {
     /// The file that a write changes: for a link, the file that the link names.
     path: PathBuf,
-    /// `name~` beside the file that a write changes (S71-17).
+    /// `name~~` beside the file that a write changes (S71-17).
     backup: PathBuf,
     /// The backup is not in the folder of the name that the user gave: a message names it with
     /// its folder (S71-25).
@@ -76,7 +76,7 @@ impl Locked {
         found(fs::read(&self.path))
     }
 
-    /// Writes `contents` in place over the file that holds `old` (WRITE-8): the backup `name~`
+    /// Writes `contents` in place over the file that holds `old` (WRITE-8): the backup `name~~`
     /// is on the disk first, then the file is truncated and written and synced, and then the
     /// backup goes. The file keeps its links, its owner and its permissions (WRITE-5).
     pub fn write(&self, old: Option<&[u8]>, contents: &[u8]) -> io::Result<()> {
@@ -130,10 +130,11 @@ impl Locked {
     }
 }
 
-/// The backup of `path`: `name~` beside it.
+/// The backup of `path`: `name~~` beside it. Not `name~`: Emacs keeps that file and vim makes it
+/// during its write, and a backup of another editor would stop each write (WRITE-8).
 pub(crate) fn backup_of(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
-    name.push("~");
+    name.push("~~");
     PathBuf::from(name)
 }
 
