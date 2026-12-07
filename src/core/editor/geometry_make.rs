@@ -76,11 +76,12 @@ fn noted(base: Rc<Geometry>, kept: &Kept, first: usize, blocks: &[(usize, isize)
         // The rows of before of the block: its rows now, less the rows gained above it and in it.
         let start = (first + row).saturating_add_signed(-gained);
         let len = (end_row - row).saturating_add_signed(-by);
-        text.replace(start - moved.0, len, kept.text_rows_in(i..i + 1).cloned());
-        code.replace(start - moved.0, len, kept.code_rows_in(i..i + 1));
-        note.replace(start - moved.0, len, kept.note_rows_in(i..i + 1));
+        let (block_text, block_code, block_note, block_rows) = kept.block_rows(i);
+        text.replace(start - moved.0, len, block_text.cloned());
+        code.replace(start - moved.0, len, block_code);
+        note.replace(start - moved.0, len, block_note);
         rows[moved.1..line].iter_mut().for_each(|r| *r = r.saturating_add_signed(gained));
-        rows[line..end_line].iter_mut().zip(kept.rows_in(i..i + 1)).for_each(|(slot, r)| *slot = first + r);
+        rows[line..end_line].iter_mut().zip(block_rows).for_each(|(slot, r)| *slot = first + r);
         (moved, gained) = ((start + len, end_line), gained + by);
     }
     rows[moved.1..].iter_mut().for_each(|r| *r = r.saturating_add_signed(gained));

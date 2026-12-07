@@ -158,7 +158,7 @@ pub(crate) fn stamp_text(text: &str) -> u64 {
     let mut lanes = [MIX, MIX.rotate_left(16), MIX.rotate_left(32), MIX.rotate_left(48)];
     for step in steps {
         for (lane, word) in lanes.iter_mut().zip(step.as_chunks::<8>().0) {
-            *lane = (lane.rotate_left(23) ^ u64::from_le_bytes(*word)).wrapping_mul(MIX);
+            *lane = fold(lane.rotate_left(23) ^ u64::from_le_bytes(*word));
         }
     }
     let mut hasher = Fast::default();
@@ -177,8 +177,16 @@ const MIX: u64 = 0x9E37_79B9_7F4A_7C15;
 
 impl Fast {
     fn word(&mut self, word: u64) {
-        self.0 = (self.0.rotate_left(23) ^ word).wrapping_mul(MIX);
+        self.0 = fold(self.0.rotate_left(23) ^ word);
     }
+}
+
+/// The mix of a word: the high and the low half of its product with `MIX`, XORed, so that each bit
+/// of the word changes bits above it and below it; a product alone changes only the bits above,
+/// and a second change of a byte some bytes later could undo the first one (D26-19).
+fn fold(word: u64) -> u64 {
+    let product = u128::from(word) * u128::from(MIX);
+    (product as u64) ^ ((product >> 64) as u64)
 }
 
 impl Hasher for Fast {

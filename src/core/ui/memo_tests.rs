@@ -102,3 +102,35 @@ fn the_hash_of_a_text_sees_each_byte() {
     assert_ne!(stamp_text("ab"), stamp_text("ab\0"), "the length is in the hash");
     assert_eq!(stamp_text(&text), hash, "the same text, the same hash");
 }
+
+/// Each text of `text` with the byte at `at` set to `first` and the byte `distance` bytes after it
+/// set to each printable value, for each place `at` in a step of four words and each distance up
+/// to 64.
+fn two_byte_edits(text: &str, first: u8) -> impl Iterator<Item = String> + '_ {
+    let places = (0..32).flat_map(|at| (1..=64).map(move |distance| (at, at + distance)));
+    places.flat_map(move |(at, second)| {
+        let edit = move |value| {
+            let mut bytes = text.as_bytes().to_vec();
+            (bytes[at], bytes[second]) = (first, value);
+            String::from_utf8(bytes).expect("ascii")
+        };
+        (b' '..=b'~').map(edit).filter(move |t| t != text)
+    })
+}
+
+// TICKET-9, VIEW-6 (D26-19): a change of two bytes of a text, at each distance up to 64 bytes and
+// at each place in a step of the hash, gives another hash, in the hash of a long text and in the
+// hash of each input of the cache: the cache never gives the kinds of the old text.
+#[test]
+fn a_change_of_two_bytes_changes_the_hash() {
+    let texts = [
+        "    /// The hash of a long text, as `stamp` counts it: four words of eight bytes in a step,\n    fn one(&self) -> u64 { self.0 }\n        let (steps, rest) = bytes.as_chunks::<32>();\n",
+        "//! The same char of a text, and the same char of another text: (a, b) and [c, d] and \"e\".\n//! A second line.\n",
+    ];
+    assert!(texts.iter().all(|t| t.len() > 96), "room for each place and distance");
+    for (text, first) in texts.iter().zip([b'(', b'"']) {
+        let (long, short) = (stamp_text(text), stamp(text));
+        let same: Vec<String> = two_byte_edits(text, first).filter(|t| stamp_text(t) == long || stamp(t.as_str()) == short).take(3).collect();
+        assert!(same.is_empty(), "texts with the old hash: {same:#?}");
+    }
+}

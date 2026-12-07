@@ -183,6 +183,20 @@ impl Kept {
         (line, row)
     }
 
+    /// The rows of the block `i`, with one search of its annotations: as `text_rows_in`,
+    /// `code_rows_in`, `note_rows_in` and `rows_in` of the block (DOC-19, BUDGET-1).
+    #[allow(clippy::type_complexity)]
+    pub fn block_rows(&self, i: usize) -> (impl Iterator<Item = &String>, impl Iterator<Item = bool> + '_, impl Iterator<Item = bool>, impl Iterator<Item = usize> + '_) {
+        let (b, (line, first, _)) = (&self.blocks[i], self.offsets[i]);
+        let notes = self.notes_at(line, b.src.len());
+        let above: usize = notes.iter().map(|n| n.rows.len()).sum();
+        let raw = if b.raw { b.lines(&self.src, line) } else { &[] };
+        let text = notes.iter().flat_map(|n| n.rows.iter()).chain(&b.text).map(|row| &row.text).chain(raw.iter().map(|(l, _)| l));
+        let code = std::iter::repeat_n(false, above).chain(b.code.iter().copied());
+        let note = std::iter::repeat_n(true, above).chain(std::iter::repeat_n(false, b.height()));
+        (text, code, note, b.rows.iter().map(move |r| r + first + above))
+    }
+
     /// What the last update or render of a window changed (DOC-7).
     pub fn remade(&self) -> Remade {
         self.pass.remade

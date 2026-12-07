@@ -59,6 +59,23 @@ fn an_annotation_has_rows_of_its_block() {
     assert_eq!(k.row_of_line(4), 7, "the row of a line is under its annotation (D28-10)");
 }
 
+// DOC-19 (D28-14): the rows of one block with one search of its annotations are its rows as each
+// column gives them.
+#[test]
+fn the_rows_of_a_block_are_the_rows_of_its_columns() {
+    let mut k = Kept::new(true);
+    k.update(&paragraphs(6), 8, None);
+    k.annotate(vec![note(2, &["by Ann", "2 days ago"], 7), note(6, &["by Bob"], 8)]);
+    for i in 0..k.block_count() {
+        let (text, code, note, rows) = k.block_rows(i);
+        let one = i..i + 1;
+        assert_eq!(text.collect::<Vec<_>>(), k.text_rows_in(one.clone()).collect::<Vec<_>>(), "the text of block {i}");
+        assert_eq!(code.collect::<Vec<_>>(), k.code_rows_in(one.clone()).collect::<Vec<_>>(), "the code rows of block {i}");
+        assert_eq!(note.collect::<Vec<_>>(), k.note_rows_in(one.clone()).collect::<Vec<_>>(), "the annotation rows of block {i}");
+        assert_eq!(rows.collect::<Vec<_>>(), k.rows_in(one).collect::<Vec<_>>(), "the rows of the lines of block {i}");
+    }
+}
+
 // DOC-19: an edit moves the annotations with their lines, and counts as a new version of the text;
 // a text with the same lines is no new version.
 #[test]
@@ -83,6 +100,31 @@ fn write_mode_hides_the_annotations() {
     assert_eq!((k.totals().0, k.text()[4].as_str()), (10, "line 4"));
     k.show_annotations(true);
     assert_eq!((k.totals().0, k.text()[4].as_str()), (11, "by Ann"));
+}
+
+// DOC-19, DOC-21 (D28-13): an answer while the annotations are hidden moves no row of write
+// mode, and its rows come with read mode.
+#[test]
+fn an_answer_in_write_mode_moves_no_row() {
+    let mut k = code(10);
+    k.show_annotations(false);
+    assert!(k.annotate(vec![note(4, &["by Ann", "2 days ago"], 7)]).is_empty(), "no row moves");
+    assert_eq!((k.totals().0, k.rows()[5]), (10, 5), "the rows of the text only");
+    k.show_annotations(true);
+    assert_eq!((k.totals().0, k.rows()[5]), (12, 7));
+    assert_eq!(k.text()[4], "by Ann");
+}
+
+// DOC-20 (D28-13): a second ask with the places that an answer filled keeps their text, and an
+// ask over an annotation that no place reserved keeps it as it is.
+#[test]
+fn an_ask_keeps_a_filled_place() {
+    let mut k = code(10);
+    k.reserve(&[(4, 2)]);
+    k.annotate(vec![note(4, &["by Ann", "2 days ago"], 7), note(6, &["by Bob"], 8)]);
+    assert!(k.reserve(&[(4, 2), (6, 3)]).is_empty(), "no row moves");
+    assert_eq!(&k.text()[4..10], ["by Ann", "2 days ago", "line 4", "line 5", "by Bob", "line 6"]);
+    assert_eq!(k.annotation_at(8).map(|a| a.click), Some(Some(8)), "the annotation keeps its message");
 }
 
 // DOC-19, DOC-21: an annotation in a note is above the block of its line, and new content of the

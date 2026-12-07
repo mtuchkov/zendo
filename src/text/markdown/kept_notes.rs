@@ -240,16 +240,21 @@ impl Kept {
         (self.notes.changed.0 == self.pass.remade.number).then_some(self.notes.changed.1.as_slice())
     }
 
-    /// The source line of each annotation after the change `change` of the lines: shifted with its
-    /// line; one of a line in the lines that changed stays on the line at its place in the new
-    /// lines, and goes when the change took that line away (DOC-19). Only the annotations from
-    /// the change on move.
-    pub(super) fn shift_notes(&mut self, change: &Change) {
-        let (same, old_end, new_end) = (change.same(), change.old_end, change.new_end);
-        if same == old_end && same == new_end {
+    /// The source line of each annotation after the change `change` of the lines, whose new lines
+    /// are `lines`: shifted with its line; one of a line in the lines that changed stays on the
+    /// line at its place in the new lines, and goes when the change took that line away (DOC-19).
+    /// The lines that changed are the ones of `change` but for the same lines at its ends, which
+    /// an editor can name too (D28-12). Only the annotations from the change on move.
+    pub(super) fn shift_notes(&mut self, change: &Change, lines: &[(String, Mark)]) {
+        if change.same() == change.old_end && change.same() == change.new_end {
             return;
         }
         self.edits += 1;
+        if self.notes.all.is_empty() {
+            return;
+        }
+        let narrowed = change.narrowed(&self.src, lines);
+        let (old_end, new_end) = (narrowed.old_end, narrowed.new_end);
         let all = &mut self.notes.all;
         let gone = all.partition_point(|n| n.line < new_end.min(old_end))..all.partition_point(|n| n.line < old_end);
         let from = gone.start;

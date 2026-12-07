@@ -64,3 +64,30 @@ fn the_mark_stays_until_its_end() {
     w.end_say();
     assert!(w.say().is_none());
 }
+
+/// The change of the document of the read view to the file `path` with the lines `lines`.
+fn document_msg(path: &str, lines: &[&str]) -> crate::core::editor::Msg {
+    let src = lines.iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
+    let change = crate::core::editor::DocumentChange { key: 1, path: path.into(), src, width: 40, head: vec![], limit: None, live: None };
+    crate::core::editor::Msg::Document(Box::new(change))
+}
+
+// DOC-24, TICKET-7 (D28-9, D28-13): a change of the document of the read view to another file ends
+// the ask of the first one: its late answer does not apply when the first file comes back with
+// the version of the ask.
+#[test]
+fn a_change_to_another_file_ends_the_ask() {
+    use crate::core::editor::{Annotated, Annotation, Msg, update};
+    let mut w = Writer::default();
+    let lines = ["fn one() {}", "fn two() {}"];
+    update(&mut w, document_msg("/r/a.rs", &lines));
+    update(&mut w, Msg::AskAnnotations(Vec::new()));
+    let (ticket, version) = w.annotations_asked().expect("the ask of a.rs");
+    update(&mut w, document_msg("/r/b.rs", &["fn other() {}"]));
+    update(&mut w, document_msg("/r/a.rs", &lines));
+    assert_eq!(w.document().map(|d| d.kept().edits()), Some(version), "a.rs again, with the version of the ask");
+    let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
+    let late = Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![Annotation::new(1, row, 1)] };
+    update(&mut w, Msg::Annotated(Box::new(late)));
+    assert_eq!(w.document().map(|d| d.kept().annotations().len()), Some(0), "the late answer is dropped");
+}

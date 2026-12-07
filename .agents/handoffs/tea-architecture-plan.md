@@ -327,6 +327,11 @@ Slices, each one or a few commits with the suite green:
   1 MiB; (W2-2) the paragraph "Open a step" of interactivity.md names INTER-2 in place of its
   list, to stay within 1,000 words; (W2-3) the label of the window is the chat mark and the
   title of the step (its file name when it has none).
+  Review (2026-12-04-tea-w2.md): W2-1..3 accepted; W2R-1 (medium: the chip window wraps 1 MiB
+  every frame, 25-54 ms) and W2R-2, 5, 6, 7 to fix. Open questions with defaults: (W2R-3) no
+  bound on the total of kept outputs in a long session; default: none until the user decides;
+  (W2R-4) `a` on a step puts the result into the question as a chip; default: the chip keeps the
+  last 200 lines as before W2, the window shows the whole kept output.
 - [ ] S13a The test setup past `update` (`Driver::arrange`, 126 lines; the user, 2026-12-01: "keep
   shrinking", with a plan). (1) The program and the settings that a real start reads (the
   Claude Code program, the shell, the config paths, the keymap, sound and music, offline, the
@@ -1218,6 +1223,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (S7-3) config and setup still write by temp + rename; (S7-4) `name~` may show in the tree
   during a write (7.2); (S7-5) a file that is not UTF-8 is a conflict, not overwritten; (S7-6) the
   core hashes the base at each write (1-3 ms on 1.2 MB).
+  Review (2026-12-04-tea-stage7-part1.md): S71-1 high (a non-UTF-8 file is overwritten: hash the
+  bytes), S71-2..5 medium (restore then conflict merges a half file; own readers read without the
+  lock; flock on a read-only fd fails on NFS/SMB; `name~` collides with Emacs and vim), S71-6..16
+  low. Changed defaults: (S7-1) the lock goes to a lock file outside the user's folder (critic:
+  `.zendo/locks/`), which also fixes S71-4, 6, 12; (S7-5, S7-6) the base is the hash of the bytes.
+  S7-2 (`name~` vs Emacs/vim) stays the user's decision; default: as ADR 0029 says.
 - [ ] 7.1b COMMAND-7 (user, 2026-12-01): a question to the agent waits for the end of the write of
   the note that the same action saves. Today the executor sends the agent command at once on the
   loop thread, while the write goes to the ordered thread: the order of `Commands` only orders the

@@ -45,6 +45,16 @@ impl Change {
         Change { same, old_end: old - after, new_end: new - after }
     }
 
+    /// The change with no line at its start or at its end that has the same text, but for the
+    /// spaces at its ends, in the old text `old` and in its new lines `new`, the lines
+    /// `same..new_end` of the new text: an editor can name more lines than changed, and an Enter
+    /// at the start of a line moves the line with an indent (D28-12).
+    pub(super) fn narrowed(&self, old: &[(String, Mark)], new: &[(String, Mark)]) -> Change {
+        let inner = Change::of(&old[self.same..self.old_end], new, |(a, _), (b, _)| a.trim() == b.trim());
+        let at = |line: usize| self.same + line;
+        Change { same: at(inner.same), old_end: at(inner.old_end), new_end: at(inner.new_end) }
+    }
+
     /// No change: each line is the old line.
     pub(super) fn none() -> Change {
         Change { same: 0, old_end: 0, new_end: 0 }

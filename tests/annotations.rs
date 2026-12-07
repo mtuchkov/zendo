@@ -265,6 +265,68 @@ async fn write_mode_shows_no_annotation() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Each annotation row of the read view, with the text of the line under its annotation.
+fn over(a: &zendo::runtime::Driver) -> Vec<(String, String)> {
+    let g = shown(a);
+    let under = |row: usize| (row..g.text.len()).find(|&r| !g.note[r]).map_or(String::new(), |r| g.text[r].trim().to_string());
+    (0..g.text.len()).filter(|&row| g.note[row]).map(|row| (g.text[row].trim().to_string(), under(row))).collect()
+}
+
+/// The author rows `pairs`, each with the text of the line under it.
+fn authors_over(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    pairs.iter().map(|(author, line)| (author.to_string(), line.to_string())).collect()
+}
+
+/// The app on `THREE` with the authors in read mode, then in write mode with the cursor at
+/// `(row, col)`.
+fn written_at(name: &str, row: usize, col: usize) -> (std::path::PathBuf, zendo::runtime::Driver) {
+    let (root, mut a) = opened(name, THREE);
+    ask(&mut a, &[]);
+    answer(&mut a, &AUTHORS);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(EditorMsg::Cursor { row, col });
+    (root, a)
+}
+
+// DOC-19 (D28-12): an edit in write mode moves each annotation with its line, also when the editor
+// names more lines than changed: a new first line typed and split off with Enter.
+#[tokio::test]
+async fn a_new_first_line_in_write_mode_moves_the_annotations_with_their_lines() {
+    let (root, mut a) = written_at("annotations-write-first", 0, 0);
+    "// head".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    key(&mut a, KeyCode::Enter);
+    key(&mut a, KeyCode::Esc);
+    let all = [("Ann, 2 days ago", "fn one() {"), ("Bob, a week ago", "fn two() {"), ("Cy, today", "fn three() {")];
+    assert_eq!(over(&a), authors_over(&all));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-19, DOC-20 (D28-12, D28-6): Enter at the start of an annotated line in write mode moves its
+// annotation down with it; the next ask with the places of the methods reserves no place twice.
+#[tokio::test]
+async fn enter_at_the_start_of_an_annotated_line_moves_its_annotation() {
+    let (root, mut a) = written_at("annotations-write-enter", METHODS[1], 0);
+    key(&mut a, KeyCode::Enter);
+    key(&mut a, KeyCode::Esc);
+    let all = [("Ann, 2 days ago", "fn one() {"), ("Bob, a week ago", "fn two() {"), ("Cy, today", "fn three() {")];
+    assert_eq!(over(&a), authors_over(&all));
+    ask(&mut a, &[(1, 1), (5, 1), (8, 1)]);
+    assert_eq!(over(&a), authors_over(&all), "no place of a method twice");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-19 (D28-12, D28-6): a delete of a method in write mode by a selection of its lines takes its
+// annotation away and moves the next one up with its line.
+#[tokio::test]
+async fn a_delete_of_annotated_lines_in_write_mode_takes_the_annotation_away() {
+    let (root, mut a) = written_at("annotations-write-delete", METHODS[1], 0);
+    a.editor(EditorMsg::Anchor((METHODS[1], 0)));
+    a.editor(EditorMsg::Cursor { row: METHODS[2], col: 0 });
+    key(&mut a, KeyCode::Backspace);
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(over(&a), authors_over(&[("Ann, 2 days ago", "fn one() {"), ("Cy, today", "fn three() {")]));
+    let _ = std::fs::remove_dir_all(&root);
+}
 
 /// A second code file beside `FILE`.
 const OTHER: &str = "src/other.rs";

@@ -24,7 +24,7 @@ impl std::fmt::Debug for Chunks {
 }
 
 /// The text of the lines `lines`, each with a line feed after it.
-pub(super) fn joined(lines: &[(String, Mark)]) -> String {
+fn joined(lines: &[(String, Mark)]) -> String {
     let mut text = String::with_capacity(lines.iter().map(|(l, _)| l.len() + 1).sum());
     lines.iter().for_each(|(l, _)| {
         text.push_str(l);
@@ -33,9 +33,13 @@ pub(super) fn joined(lines: &[(String, Mark)]) -> String {
     text
 }
 
-/// The hash of the text of a chunk (`chunk_hash`).
-pub(super) fn joined_hash(text: &str) -> u64 {
-    crate::core::ui::stamp_text(text)
+/// The text of the lines `lines` of a chunk and its hash: the one path of the hash of a chunk, for
+/// the ask (`Chunks::redo`) and for the view (`chunk_hash`), so that the view finds the chunks
+/// that the ask made (D26-20).
+pub(super) fn chunk_text(lines: &[(String, Mark)]) -> (String, u64) {
+    let text = joined(lines);
+    let hash = crate::core::ui::stamp_text(&text);
+    (text, hash)
 }
 
 impl Chunks {
@@ -55,8 +59,8 @@ impl Chunks {
         self.lines.resize(n, Arc::default());
         for c in again.start.min(n)..again.end.min(n) {
             // One copy of the lines, which the hash reads and the `Arc` keeps (D26-16).
-            let text = joined(&lines[c * CHUNK..((c + 1) * CHUNK).min(lines.len())]);
-            self.hashes[c] = joined_hash(&text);
+            let (text, hash) = chunk_text(&lines[c * CHUNK..((c + 1) * CHUNK).min(lines.len())]);
+            self.hashes[c] = hash;
             self.lines[c] = Arc::new(text);
         }
     }

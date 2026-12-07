@@ -435,3 +435,16 @@ fn a_parse_of_an_old_text_gives_the_new_text_no_kinds() {
     settle(&decor, &k, 9 * CHUNK..10 * CHUNK);
     assert_eq!(window_is_whole(&decor.lock().unwrap(), &k, 9 * CHUNK..10 * CHUNK), Ok(()));
 }
+
+// DOC-3, VIEW-7 (D26-20): the view and the ask hash the chunk of a fence the same way: the line of
+// a fence in a block comment has the kinds of the comment, and the same line after the comment
+// has its own kinds.
+#[test]
+fn the_view_finds_the_chunks_of_a_fence_that_the_ask_made() {
+    let mut k = Kept::new(true);
+    k.update(&plain("A note.\n\n```rust\n/*\nlet x = 1;\n*/\nlet x = 1;\n```\n"), 80, None);
+    let rows = painted(&k, &filled(&k));
+    let kinds: Vec<_> = rows.iter().filter(|r| r.text.trim() == "let x = 1;").map(|r| r.kinds.clone()).collect();
+    assert_eq!(kinds.len(), 2, "the two lines: {rows:#?}");
+    assert_ne!(kinds[0], kinds[1], "the line in the comment has the kinds of the comment");
+}

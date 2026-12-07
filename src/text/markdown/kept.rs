@@ -212,7 +212,7 @@ impl Kept {
     fn apply(&mut self, change: Change, lines: Vec<(String, Mark)>, width: usize, limit: Option<usize>) {
         change::read(lines.len());
         self.own_changed(&change);
-        self.shift_notes(&change);
+        self.shift_notes(&change, &lines);
         self.src.splice(change.same()..change.old_end, lines);
         self.rehash(&change);
         let src = std::mem::take(&mut self.src);
