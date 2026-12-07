@@ -163,7 +163,7 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
 fn the_tail_is_the_end_of_the_rows() {
     let (mut app, at) = long_app(40);
     let k = key(&app);
-    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: at.instant });
+    crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: at.instant });
     let t = theme();
     let all = model_rows(&mut app, &t, 70, at).lines;
     assert_eq!(all, reference(&app, &t, 70, at).lines);
@@ -234,7 +234,7 @@ pub(super) fn press(app: &mut App, code: ratatui::crossterm::event::KeyCode, at:
 fn the_status_line_of_a_long_turn_walks_no_items() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Send { key: k.clone(), out, known: None, now: at.instant });
     let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Tool { key: k, tool, now: at.instant });
@@ -254,7 +254,7 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
 fn the_status_line_names_the_last_step_that_runs() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Send { key: k.clone(), out, known: None, now: at.instant });
     let tool = |id: &str, title: &str, state| Msg::Tool { key: k.clone(), tool: ToolUse { id: id.into(), title: title.into(), kind: "read".into(), state, ..Default::default() }, now: at.instant };
     crate::core::transcript::update(app.agent.threads_mut(), tool("1", "Read a.md", crate::agent::ToolState::Running));
@@ -316,7 +316,7 @@ pub(super) fn op() -> impl Strategy<Value = Op> {
 pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
     let key = key.to_string();
     let text = |k: usize| TEXTS[k].to_string();
-    let out = |k: usize| crate::core::app::Outgoing { question: text(k), text: text(k), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    let out = |k: usize| crate::core::app::Outgoing { question: text(k), text: text(k), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
     let state = |done: bool| if done { crate::agent::ToolState::Done } else { crate::agent::ToolState::Running };
     let ask = || crate::core::app::Ask::new(1, vec![crate::agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None }]);
     let note = |n: u8| [Item::Blocked("rm -rf /".into()), Item::Info("stopped".into()), Item::Error("the agent failed".into())][n as usize].clone();

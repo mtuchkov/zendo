@@ -2347,3 +2347,4 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 12:42 7.2a review (part3): S73-1 medium (move/delete leaves name~~ behind, hidden), S73-2..7 low (recap diff, sync commits name~~, [[link]] to an orphan backup, refusal text, Watch.busy, 2 mutants); W72-1..6 judged sound; fixes queued to s679-impl after 7.2b
 - 12-07 12:46 fix review of 2479eb96: S72-2..8, D28-16, D28-18, S71-27..29, W2R-15/16 accepted; S72-1 rejected -> S72-9 medium (a follow-up question has no File attachment, goes at once), D28-17 rejected -> skipped under C34; new low S72-10, S72-11, D28-19, S71-30; queued to s679-impl (S72-9 first after 7.2b)
 - 12-07 13:05 7.2b committed as 0.140.54 (my own full check green); defaults C72-1..7 in the plan; next: s679-impl S72-9 batch then S73, s681-critic on 7.2b
+- 12-07 13:14 S72-9..11, D28-19, S71-30 committed as 0.140.55 (my own full check green)

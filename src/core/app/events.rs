@@ -58,9 +58,14 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
 /// as after an error of the agent, and the question goes back into the input to be sent again
 /// (COMMAND-7, FAIL-6; the default C7-1 until the user decides).
 pub(crate) fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str) {
-    let text = format!("the question did not go, as the note was not saved ({why}): save the note, then send the question again");
+    // The questions of the queue read the note that is not saved: they go back into the input
+    // after the question, and none goes at the end of the turn (S72-10).
+    let queued = app.agent.threads().get(&key).is_some_and(|t| !t.queue.is_empty());
+    let after = if queued { "; the questions after it went back into the input too" } else { "" };
+    let text = format!("the question did not go, as the note was not saved ({why}): save the note, then send the question again{after}");
     on_agent(app, cmds, Event::Error { key: Some(key.clone()), text });
     let question = app.agent.threads().get(&key).and_then(|t| t.items.iter().rev().find_map(|i| if let Item::User(q) = i { Some(q.clone()) } else { None }));
+    crate::core::app::chat_keys::queue_to_input(app, cmds, &key);
     on_agent(app, cmds, Event::TurnEnd { key: key.clone(), stop: "not sent".into() });
     let session = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(app.state.session);
     if let Some(question) = question {

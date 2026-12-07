@@ -89,13 +89,19 @@ fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) 
     let key = crate::core::app::info::key(app);
     // A slash command goes to the agent as the user typed it.
     let command = question.starts_with('/');
-    let (text, file) = if command || question.is_empty() { (question.clone(), None) } else { prompt_text(app, cmds, &question, &scope, &key, is_new, q.doc) };
+    let (text, (file, named)) = if command || question.is_empty() { (question.clone(), (None, None)) } else { prompt_text(app, cmds, &question, &scope, &key, is_new, q.doc) };
     let mut attach = input(app, cmds, crate::core::app::ComposerMsg::TakeAttach).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default();
     if let Some(p) = &file {
         attach.push(Attachment::File(p.clone()));
     }
+    // The question waits for the writes of the notes that it reads: the files that go with it,
+    // and the note that its text names, also when the note does not go again (COMMAND-7, S72-9).
+    let files = attach.iter().filter_map(|a| if let Attachment::File(p) = a { Some(p.clone()) } else { None });
+    let mut reads: Vec<PathBuf> = named.into_iter().chain(files).collect();
+    reads.sort();
+    reads.dedup();
     let sent = file.as_ref().map(|p| crate::core::app::info::rel(app, p));
-    let out = Outgoing { question: shown, text, attach, sent, command, n: 0, fresh: is_new };
+    let out = Outgoing { question: shown, text, attach, reads, sent, command, n: 0, fresh: is_new };
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::ToEnd));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
 }
@@ -207,15 +213,15 @@ pub(crate) fn save_drafts(app: &mut App, cmds: &mut Commands) {
 /// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).
 /// `doc`: the file that the question is about, in place of the file on screen. A question in
 /// the queue goes to the thread as the questions before it leave it (HISTORY-10).
-fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, Option<PathBuf>) {
+fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, (Option<PathBuf>, Option<PathBuf>)) {
     let mut text = String::new();
     if fresh || !app.agent.threads().get(key).is_some_and(Thread::primed_for_next) {
         text.push_str(app.docs.files().prompt_text());
         text.push_str("\n\n");
     }
-    let mut file = None;
+    let mut file = (None, None);
     if let Some(p) = doc {
-        file = file_lines(app, &p, key, fresh, &mut text);
+        file = (file_lines(app, &p, key, fresh, &mut text), Some(p));
     } else if scope == ALL_KEY {
         text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", app.cfg.notes_dir.display()));
     } else if crate::core::app::chip_keys::doc_line(app, Pass::Front) == Some(false) {
@@ -223,7 +229,7 @@ fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, scope: &str, 
     } else if app.docs.files().open_missing() {
         // No version of the document in this session: no note file (FILES-40).
     } else if let Some(p) = app.docs.files().current().map(|p| crate::core::app::version::session_path(app, p)).filter(|_| scope != NEW_KEY) {
-        file = file_lines(app, &p, key, fresh, &mut text);
+        file = (file_lines(app, &p, key, fresh, &mut text), Some(p));
         if app.docs.writer().mode() == Mode::Write
             && let Some(line) = app.docs.writer().editor().lines.get(app.docs.writer().editor().row).filter(|l| !l.trim().is_empty()) {
                 text.push_str(&format!("Current line: {line}\n"));

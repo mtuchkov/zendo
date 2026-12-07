@@ -89,7 +89,7 @@ pub(crate) fn worktree_diff(app: &mut App, cmds: &mut Commands, wt: PathBuf, dif
         return;
     }
     let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![] })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![], reads: vec![] })));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None }))));
 }
 

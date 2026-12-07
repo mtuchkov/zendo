@@ -107,7 +107,7 @@ fn start_recap(app: &mut App, cmds: &mut crate::core::app::Commands, input: Reca
     let prompt = recap_prompt(&app.cfg.root.join(&input.rel), &input);
     let key = format!("{RECAP_PREFIX}{}", input.rel);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel: input.rel, hash: state::hash(&input.text), text: input.text, auto, ..RecapJob::default() }))));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![], reads: vec![] })));
 }
 
 /// Keep the recap of `rel`, and say that it is ready.

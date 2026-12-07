@@ -308,7 +308,7 @@ fn thread_probe_of_an_item_over_the_limit() {
 fn thread_probe_of_a_long_turn() {
     let (mut app, at) = chat_app();
     let k = crate::core::app::info::key(&app);
-    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
     crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out, known: None, now: at.instant });
     let th = app.agent.threads_mut().entry(&k);
     (0..20_000).for_each(|i| th.push(if i % 2 == 0 { tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));

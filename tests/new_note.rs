@@ -314,6 +314,32 @@ async fn a_busy_note_is_read_again_after_the_write() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FAIL-4, WRITE-17 (S71-30): the open document outside the notes folder whose read was busy is read
+// again when the write of the second zendo ends, with looks only: the look counts its backup.
+#[tokio::test]
+async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
+    let root = repo("new-note-busy-open-again", &[(A, "# A\n\nfirst\n"), ("docs/plan.md", "# Plan\n\nfirst\n")]);
+    let plan = root.join("docs/plan.md");
+    let mut a = app(&root);
+    a.open_file(plan.clone());
+    a.tick();
+    let held = zendo::atomic::lock(&root.join(".zendo/locks"), &plan).unwrap();
+    std::fs::write(root.join("docs/plan.md~~"), "# Plan\n\nfirst\n").unwrap();
+    std::fs::write(&plan, "# Plan\n\nsecond\n").unwrap();
+    a.look();
+    assert_eq!(a.docs.files().body_of(&plan), Some("# Plan\n\nfirst\n"), "the busy read keeps the text");
+    // While the write runs, a look sees the backup of the open file: no load again (W72-4 for a
+    // file whose backup the look does not count).
+    let look = zendo::core::app::sub::subscriptions(&a).into_iter().find_map(|sub| if let zendo::core::app::Sub::Disk(look) = sub { Some(look) } else { None }).unwrap();
+    let asked = a.commands_of(zendo::core::app::Msg::DiskSeen(Box::new(zendo::docs::disk::look(&look))), zendo::runtime::clock::now());
+    assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. })), "{asked:?}");
+    std::fs::remove_file(root.join("docs/plan.md~~")).unwrap();
+    drop(held);
+    a.look();
+    assert_eq!(a.docs.files().body_of(&plan), Some("# Plan\n\nsecond\n"), "read again after the write");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FAIL-3, WRITE-17 (S71-29): a file outside the notes folder whose read is busy during a load keeps
 // its text: a save in write mode is built on it, with no merge that doubles it.
 #[tokio::test]

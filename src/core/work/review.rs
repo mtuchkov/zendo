@@ -62,6 +62,6 @@ fn start_review(app: &mut App, cmds: &mut crate::core::app::Commands, rel: Strin
     let prompt = format!("{REVIEW_PROMPT}File: {rel}\n--- the file, with line numbers ---\n{numbered}");
     let key = format!("{RECAP_PREFIX}review {rel}");
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: false, failed: None, meta: None, review: true, name: None, title: None }))));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![], reads: vec![] })));
     true
 }

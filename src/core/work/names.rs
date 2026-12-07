@@ -117,7 +117,7 @@ fn ask_name(app: &mut App, cmds: &mut crate::core::app::Commands, n: usize, id: 
     if let Some(model) = app.agent.link().name_model() {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));
     }
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![], reads: vec![] })));
 }
 
 /// The answer for the name of agent session `n`: its first free word names the session, while

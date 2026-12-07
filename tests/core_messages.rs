@@ -629,3 +629,76 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
     assert_eq!(zendo::core::app::info::composer(&app).input().text(), "a question", "the question is back in the input");
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// The notes that the question of the commands `cmds` reads, which the gate waits for.
+fn reads_of(cmds: &[zendo::core::app::Cmd]) -> Vec<std::path::PathBuf> {
+    cmds.iter().find_map(|c| if let zendo::core::app::Cmd::Agent(zendo::agent::Cmd::Prompt { reads, .. }) = c { Some(reads.clone()) } else { None }).expect("a question goes")
+}
+
+// COMMAND-7 (S72-9): a follow-up question about the same note, after an edit, names the note that
+// it reads also when the note does not go with it as an attachment: the gate waits for its write.
+#[tokio::test]
+async fn a_follow_up_question_names_the_note_that_it_reads() {
+    let root = repo("messages-follow-up", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let note = root.join("docs/notes/2026-11-18-a.md");
+    let mut app = app(&root);
+    app.open_file(note.clone());
+    app.tick();
+    app.open_panel();
+    for question in ["first question", "second question"] {
+        app.focus_on(zendo::core::app::Focus::Note);
+        key(&mut app, KeyCode::Char('i'));
+        typ(&mut app, "x");
+        app.focus_on(zendo::core::app::Focus::Claude);
+        typ(&mut app, question);
+        let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), zendo::runtime::clock::now());
+        assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the question saves the note");
+        assert_eq!(reads_of(&cmds), std::slice::from_ref(&note), "{question}");
+        let key = zendo::core::app::info::key(&app);
+        app.on_agent(zendo::agent::Event::TurnEnd { key, stop: "end_turn".into() });
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// COMMAND-7 (C7-1, S72-10): after a question that did not go, the next question of the queue of
+// its thread does not go either: the note is not saved. Both go back into the input, in order,
+// and the thread says so.
+#[tokio::test]
+async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
+    let root = repo("messages-not-sent-queue", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let mut app = app(&root);
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Claude);
+    for question in ["first question", "second question"] {
+        typ(&mut app, question);
+        key(&mut app, KeyCode::Enter);
+    }
+    let key = zendo::core::app::info::key(&app);
+    assert_eq!(app.agent.threads()[key.as_str()].queue.len(), 1, "the second question waits in the queue");
+    let cmds = app.commands_of(Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }, clock::now());
+    assert!(!cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::Agent(zendo::agent::Cmd::Prompt { .. }))), "{cmds:?}");
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "first question\nsecond question");
+    let error = app.agent.threads()[key.as_str()].items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
+    assert!(error.contains("the questions after it"), "{error}");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// COMMAND-7 (C7-1, S72-11, G14): a question of agent session 2 that did not go comes back into the
+// input of session 2.
+#[tokio::test]
+async fn a_question_that_did_not_go_comes_back_into_its_session() {
+    let root = repo("messages-not-sent-session", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let mut app = app(&root);
+    app.switch_session(2);
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut app, "a question");
+    key(&mut app, KeyCode::Enter);
+    let key = zendo::core::app::info::key(&app);
+    assert_eq!(key, zendo::core::app::session_key(2));
+    app.send(Msg::QuestionNotSent { key, why: "2026-11-18-a.md: no room".into() });
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "a question", "the input of session 2");
+    app.switch_session(0);
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "", "the input of session 0");
+    let _ = std::fs::remove_dir_all(root);
+}

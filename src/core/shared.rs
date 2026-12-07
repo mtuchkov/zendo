@@ -74,6 +74,8 @@ pub struct Outgoing {
     pub question: String,
     pub text: String,
     pub attach: Vec<Attachment>,
+    /// The notes that the question reads, attached or named in its text (COMMAND-7, S72-9).
+    pub reads: Vec<std::path::PathBuf>,
     /// The file that went with it, for CLAUDE-26.
     pub sent: Option<String>,
     /// A slash command: no context.

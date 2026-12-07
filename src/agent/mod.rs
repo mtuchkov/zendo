@@ -86,8 +86,9 @@ fn blocks(text: String, attach: &[Attachment], can_image: bool) -> Vec<ContentBl
 pub enum Cmd {
     /// Send a prompt in the thread of `key` (a note path).
     /// `known` is a session id saved from an earlier run.
-    /// `attach`: files and images that go with the prompt.
-    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment> },
+    /// `attach`: files and images that go with the prompt. `reads`: the notes that the question
+    /// reads, attached or named in its text: it goes when their writes end (COMMAND-7, S72-9).
+    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment>, reads: Vec<std::path::PathBuf> },
     /// Open the session of `key` before the first prompt: an earlier session replays its
     /// messages, and the agent sends its commands.
     Open { key: String, known: Option<String> },

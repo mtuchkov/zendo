@@ -7,7 +7,7 @@ fn tool(id: &str, title: &str, state: ToolState) -> ToolUse {
 }
 
 fn outgoing(text: &str) -> Outgoing {
-    Outgoing { question: text.into(), text: text.into(), attach: vec![], sent: None, command: false, n: 1, fresh: false }
+    Outgoing { question: text.into(), text: text.into(), attach: vec![], reads: Vec::new(), sent: None, command: false, n: 1, fresh: false }
 }
 
 // COMP-4, ACT-2: the answer of the agent streams into one message; a tool call joins a run of

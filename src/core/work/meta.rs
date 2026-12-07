@@ -50,7 +50,7 @@ fn ask_meta(app: &mut App, cmds: &mut crate::core::app::Commands, rel: String) {
     let text_of_prompt = prompt(&parts, &app.now.local.format("%Y-%m-%d").to_string(), &rel, &text);
     let key = format!("{RECAP_PREFIX}meta {rel}");
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash: state::hash(&text), text, buf: String::new(), auto: true, failed: None, meta: Some(meta), review: false, name: None, title: None }))));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![] })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: text_of_prompt, attach: vec![], reads: vec![] })));
 }
 
 /// The metadata turn ended: the answer goes into the file.

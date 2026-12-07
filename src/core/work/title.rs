@@ -83,7 +83,7 @@ fn send_title(app: &mut App, cmds: &mut crate::core::app::Commands, job: TitleJo
     if let Some(model) = app.agent.link().name_model() {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Model { key: key.clone(), model })));
     }
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![] })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(Cmd::Prompt { key, known: None, text: prompt, attach: vec![], reads: vec![] })));
     true
 }
 

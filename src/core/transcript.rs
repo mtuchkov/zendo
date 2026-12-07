@@ -102,7 +102,7 @@ pub enum Out {
     /// Send `out` to the agent now.
     Dispatch { key: String, out: Outgoing },
     /// Send the prompt `text` with `attach` to the agent in the thread `key`.
-    Prompt { key: String, known: Option<String>, text: String, attach: Vec<crate::agent::Attachment> },
+    Prompt { key: String, known: Option<String>, text: String, attach: Vec<crate::agent::Attachment>, reads: Vec<std::path::PathBuf> },
     /// The Claude Code session of the thread answered: its turn ended.
     CliAnswered(String),
     /// The questions of the queue of `key`, to put back into the chat input.
@@ -234,7 +234,7 @@ fn send(threads: &mut Threads, key: String, out: Outgoing, known: Option<String>
     t.primed |= !out.command;
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
-    keep.into_iter().chain([Out::Prompt { key, known, text: out.text, attach: out.attach }]).collect()
+    keep.into_iter().chain([Out::Prompt { key, known, text: out.text, attach: out.attach, reads: out.reads }]).collect()
 }
 
 /// A session without a question has no messages to resume: it is kept with its first one

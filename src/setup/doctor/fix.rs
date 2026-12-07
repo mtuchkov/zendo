@@ -136,7 +136,7 @@ pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: 
             return None;
         }
     }
-    h.send(Cmd::Prompt { key: key.into(), known: None, text: prompt, attach: vec![] });
+    h.send(Cmd::Prompt { key: key.into(), known: None, text: prompt, attach: vec![], reads: vec![] });
     let mut answer = String::new();
     let mut seen = std::collections::BTreeSet::new();
     let end = Instant::now() + Duration::from_secs(600);

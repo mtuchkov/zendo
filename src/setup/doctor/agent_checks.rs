@@ -136,7 +136,7 @@ pub(super) async fn handshake(paths: &Paths, cmd: &str, source: Source, env: &BT
 /// One short prompt, to see that the agent answers.
 pub(super) async fn live_prompt(h: &agent::AgentHandle, rx: &mut tokio::sync::mpsc::UnboundedReceiver<Event>, o: &mut Out) {
     let t = Instant::now();
-    h.send(Cmd::Prompt { key: "doctor".into(), known: None, text: "This is a connection test. Reply with the single word OK.".into(), attach: vec![] });
+    h.send(Cmd::Prompt { key: "doctor".into(), known: None, text: "This is a connection test. Reply with the single word OK.".into(), attach: vec![], reads: vec![] });
     let mut text = String::new();
     let mut error = None;
     loop {

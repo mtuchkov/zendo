@@ -19,7 +19,7 @@ fn tool(id: &str, state: crate::agent::ToolState) -> ToolUse {
 }
 
 fn question() -> Outgoing {
-    Outgoing { question: "why?".into(), text: "why?".into(), attach: Vec::new(), sent: None, command: false, n: 0, fresh: false }
+    Outgoing { question: "why?".into(), text: "why?".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false }
 }
 
 /// The work on the laid rows of the thread `key` during `msgs`.

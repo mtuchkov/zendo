@@ -14,6 +14,14 @@ fn a_pair_is_a_line_that_each_side_has_once() {
     assert_eq!(follow_all(&lines(&["x", "a"]), &lines(&["a", "x", "x"])), [None, Some(0)], "the new lines have x twice");
 }
 
+// DOC-19 (D28-19): a line whose spaces at its ends changed and that moved out of the run in order
+// goes to its new line by the pair of its text, not to the line at its place.
+#[test]
+fn a_moved_line_with_new_spaces_follows_its_pair() {
+    let (old, new) = (lines(&["  b", "x", "c", "d", "e"]), lines(&["c", "d", "e", "x", "y", "b  "]));
+    assert_eq!(follow_all(&old, &new), [Some(5), Some(3), Some(0), Some(1), Some(2)]);
+}
+
 // DOC-19 (D28-16): a line that moved goes to its new place; the other lines of a part take the
 // lines at their place, never the new line of a pair, and the lines of the same text at the ends
 // of a part each other.

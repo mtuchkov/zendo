@@ -367,7 +367,7 @@ fn a_draw_changes_nothing_with_a_running_turn() {
     let read = crate::core::app::ToolUse { kind: "read".into(), state: crate::agent::ToolState::Running, info: crate::agent::ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
     th.push(Item::Tools { uses: vec![read], started: at.instant, took: None }, at.instant);
     th.busy = Some(at.instant);
-    th.queue.push(crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), sent: None, command: false, n: 2, fresh: false });
+    th.queue.push(crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 2, fresh: false });
     let fact = crate::session::Fact { state: crate::session::State::Works, pid: Some(1), busy: false, pending: None, result: None };
     let news = crate::session::News { facts: vec![Some(fact)], ..Default::default() };
     app.agent.update(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(Box::new(news))), at.instant);

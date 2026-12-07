@@ -197,7 +197,7 @@ impl Agent {
                     self.route(send(Cmd::Model { key: key.clone(), model }), now, out);
                 }
                 let attach = vec![Attachment::Image(path)];
-                self.route(send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach }), now, out);
+                self.route(send(Cmd::Prompt { key, known: None, text: IMAGE_PROMPT.into(), attach, reads: Vec::new() }), now, out);
             }
             LinkOut::Images(Images::Forget(key)) => self.route(send(Cmd::Forget { key }), now, out),
             LinkOut::Images(Images::Named { path, name }) => self.chat_msg(0, ChatMsg::LabelImage { path, name }, out),
@@ -207,8 +207,8 @@ impl Agent {
     fn transcript_said(&mut self, o: crate::core::transcript::Out, now: std::time::Instant, out: &mut Vec<Out>) {
         use crate::core::transcript::Out as T;
         match o {
-            T::Prompt { key, known, text, attach } => {
-                self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Prompt { key, known, text, attach })), now, out);
+            T::Prompt { key, known, text, attach, reads } => {
+                self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Prompt { key, known, text, attach, reads })), now, out);
             }
             T::Reply { request, picks } => {
                 let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());

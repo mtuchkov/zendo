@@ -29,7 +29,7 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     assert!(g.hold.is_none());
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     hold::update(&mut g.hold, hold::Msg::Again(t0));
-    crate::core::transcript::update(&mut g.threads, crate::core::transcript::Msg::Send { key: key.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: t0 });
+    crate::core::transcript::update(&mut g.threads, crate::core::transcript::Msg::Send { key: key.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: t0 });
     let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + std::time::Duration::from_secs(6))), t0);
     assert!(matches!(&out[..], [Out::StartCli { n: 0, stopped: true }, Out::Flash(_)]), "{out:?}");
     assert!(g.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.dropped));

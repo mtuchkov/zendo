@@ -219,7 +219,7 @@ fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
     };
     let read = ToolUse { kind: "read".into(), state: ToolState::Running, info: ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
     let question = Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
-    let queued = |question: &str| Outgoing { question: question.into(), text: String::new(), attach: Vec::new(), sent: None, command: false, n: 1, fresh: false };
+    let queued = |question: &str| Outgoing { question: question.into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false };
     let queue = Thread { queue: vec![queued("a short one"), queued("see ⟦src/a.rs⟧ and a question that wraps")], ..Thread::default() };
     vec![
         ("thinking", turn(Vec::new(), None)),

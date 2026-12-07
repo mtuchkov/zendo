@@ -42,7 +42,7 @@ fn the_last_tool_run_still_runs() {
 }
 
 fn out(q: &str, n: usize) -> Outgoing {
-    Outgoing { question: q.into(), text: q.into(), attach: Vec::new(), sent: None, command: false, n, fresh: false }
+    Outgoing { question: q.into(), text: q.into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n, fresh: false }
 }
 
 // RESP-1: the questions that wait for an answer: the one of the turn, then the queue, each with its
@@ -64,7 +64,7 @@ fn each_question_without_an_answer_has_its_own_number() {
 
 /// A question of the queue: `/new` with or without text, or a plain question.
 fn queued(text: &str, fresh: bool, sent: Option<&str>) -> Outgoing {
-    Outgoing { question: text.into(), text: text.into(), attach: Vec::new(), sent: sent.map(str::to_string), command: false, n: 0, fresh }
+    Outgoing { question: text.into(), text: text.into(), attach: Vec::new(), reads: Vec::new(), sent: sent.map(str::to_string), command: false, n: 0, fresh }
 }
 
 // HISTORY-10: the next question goes to the thread as the queue leaves it: behind `/new` with no

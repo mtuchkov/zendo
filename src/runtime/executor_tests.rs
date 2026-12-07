@@ -347,6 +347,9 @@ fn held_notes(command: Cmd, context: &Context) -> Vec<Msg> {
     DISK.lock().unwrap().started.push(path.clone());
     CHANGED.notify_all();
     drop(CHANGED.wait_timeout_while(DISK.lock().unwrap(), Duration::from_secs(10), |disk| disk.held.contains(&path)).unwrap());
+    if body == "outside" {
+        return vec![Msg::NoteOutside { path, disk: "theirs".into() }];
+    }
     let result = if body == "fails" { Err(format!("{}: no room", path.file_name().unwrap().to_string_lossy())) } else { Ok(body) };
     vec![Msg::NoteWritten { path, result }]
 }
@@ -373,8 +376,8 @@ fn started(name: &str) {
 
 /// A question of the thread `key` that reads the notes `reads`, which the core names.
 fn prompt(key: &str, reads: &[&str]) -> Cmd {
-    let attach = reads.iter().map(|name| crate::agent::Attachment::File(note_path(name))).collect();
-    Cmd::Agent(crate::agent::Cmd::Prompt { key: key.into(), known: None, text: "a question".into(), attach })
+    let reads = reads.iter().map(|name| note_path(name)).collect();
+    Cmd::Agent(crate::agent::Cmd::Prompt { key: key.into(), known: None, text: "a question".into(), attach: Vec::new(), reads })
 }
 
 fn cancel(key: &str) -> Cmd {
@@ -475,4 +478,34 @@ async fn a_cancel_drops_a_question_that_waits() {
     assert!(sent(&mut asked).is_empty());
     let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
     assert!(told.iter().any(|m| m.contains("TurnEnd") && m.contains("cancelled")), "{told:?}");
+}
+
+#[tokio::test]
+async fn an_open_of_the_thread_waits_behind_its_question() {
+    // COMMAND-7 (S72-11, G6): the Open of a thread goes after the question of the thread that waits.
+    let (mut executor, mut asked, _answers) = with_agent();
+    executor.run(held_note("open", "saved"));
+    started("open");
+    executor.run(prompt("k", &["open"]));
+    executor.run(Cmd::Agent(crate::agent::Cmd::Open { key: "k".into(), known: None }));
+    assert!(sent(&mut asked).is_empty(), "the Open went before the question");
+    let_go("open");
+    woken(&executor).await;
+    assert_eq!(sent(&mut asked), ["Prompt key: \"k\"", "Open key: \"k\""]);
+    executor.finish(LIMIT);
+}
+
+#[tokio::test]
+async fn a_question_whose_note_changed_outside_does_not_go() {
+    // COMMAND-7 (S72-11, G10): the write of the note met a change from outside and wrote nothing:
+    // the question does not go, and the reason says so.
+    let (mut executor, mut asked, mut answers) = with_agent();
+    executor.run(held_note("changed", "outside"));
+    executor.run(prompt("k", &["changed"]));
+    let_go("changed");
+    woken(&executor).await;
+    assert!(sent(&mut asked).is_empty());
+    let told: Vec<String> = std::iter::from_fn(|| answers.try_recv().ok()).map(|m| format!("{m:?}")).collect();
+    assert!(told.iter().any(|m| m.contains("QuestionNotSent") && m.contains("changed outside zendo")), "{told:?}");
+    executor.finish(LIMIT);
 }

@@ -230,7 +230,7 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
             _ = cx.terminated() => return Ok(()),
         };
         match cmd {
-            Cmd::Prompt { key, known, text, attach } => {
+            Cmd::Prompt { key, known, text, attach, .. } => {
                 let id = match sessions.get(&key) {
                     Some(id) => id.clone(),
                     None => {

@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock};
 use tokio::sync::Notify;
 
 use super::writer::Writer;
-use crate::agent::{Attachment, Cmd as AgentCmd};
+use crate::agent::Cmd as AgentCmd;
 use crate::core::app::Cmd;
 
 /// The end of the writes that a question waits for: the failure of the first one that failed. A
@@ -86,13 +86,14 @@ fn key_of(command: &Cmd) -> Option<&str> {
     }
 }
 
-/// The notes that a question reads: the files that go with it, which the core names.
+/// The notes that a question reads, which the core names: the files that go with it and the note
+/// that its text names (S72-9).
 fn reads(command: &Cmd) -> impl Iterator<Item = &std::path::Path> {
-    let attach = match command {
-        Cmd::Agent(AgentCmd::Prompt { attach, .. }) => attach.as_slice(),
+    let reads = match command {
+        Cmd::Agent(AgentCmd::Prompt { reads, .. }) => reads.as_slice(),
         _ => &[],
     };
-    attach.iter().filter_map(|a| if let Attachment::File(path) = a { Some(path.as_path()) } else { None })
+    reads.iter().map(std::path::PathBuf::as_path)
 }
 
 /// A thread waits for the writes `waits` and sets the outcome; without a thread, the caller waits:
