@@ -1,13 +1,16 @@
 //! FAIL-2: zendo writes user data only through `zendo::atomic`, so a write is complete or does not
-//! happen. A file of `src` may write a file in another way only when it is in `OWN`: it writes a
-//! file of zendo itself, not user data.
+//! happen. The writer of the documents is the writer of the runtime (`runtime/writer.rs`, one
+//! queue for each path), which writes in place with a backup through `atomic::lock` and
+//! `Locked::write` (ADR 0029, WRITE-8); the config and the setup write through `atomic::write`. A
+//! file of `src` may write a file in another way only when it is in `OWN`: it writes a file of
+//! zendo itself, not user data.
 
 use std::path::{Path, PathBuf};
 
 /// The files of `src` that write files of zendo itself, with what they write.
 const OWN: [(&str, &str); 19] = [
     ("src/atomic.rs", "the atomic write itself, to a temporary file and a rename"),
-    ("src/atomic/in_place.rs", "the write in place with a backup, under a lock of the runtime (ADR 0029)"),
+    ("src/atomic/in_place.rs", "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)"),
     ("src/atomic/lock.rs", "the lock files of zendo itself in the folder of the locks (WRITE-17)"),
     ("src/telemetry/log.rs", "the telemetry log: whole lines appended to the files of this process (ADR 0025)"),
     ("src/agent/acp.rs", "the log of the agent"),
@@ -63,7 +66,7 @@ fn own(file: &str) -> bool {
 fn user_data_goes_through_the_atomic_write() {
     let writers = writers();
     let direct: Vec<&String> = writers.iter().filter(|f| !own(f)).collect();
-    assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); use zendo::atomic::write, or add the file to OWN when it writes a file of zendo itself:\n{direct:#?}");
+    assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (Cmd::WriteNote, atomic::Locked::write), other user data through zendo::atomic, or add the file to OWN when it writes a file of zendo itself:\n{direct:#?}");
     let stale: Vec<&str> = OWN.iter().map(|(p, _)| *p).filter(|p| !writers.iter().any(|f| if p.ends_with('/') { f.starts_with(p) } else { f == p })).collect();
     assert!(stale.is_empty(), "these entries of OWN write no file any more; remove them:\n{stale:#?}");
 }

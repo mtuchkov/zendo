@@ -97,8 +97,8 @@ pub async fn run(
             draw(term, app, &executor, why)?;
             frame_at = crate::core::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
-        if leaves(app, &mut executor, &mut results).await {
-            return end(term, app, &mut executor);
+        if leaves(term, app, &mut executor, &mut results).await {
+            return Ok(());
         }
         if dirty {
             continue;
@@ -243,8 +243,9 @@ const RESULTS_AT_ONCE: usize = 256;
 
 /// The commands that the steps of the loop outside `update` left go to the executor. At the
 /// exit, the loop takes the answers of the writes of documents until none waits, within the
-/// limit; `end` then ends the commands in order (WRITE-7).
-async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
+/// limit, and draws while it waits; then the commands in order get the rest of the limit
+/// (WRITE-7). A write that fails during the exit keeps zendo open.
+async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>) -> bool {
     executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
     if !app.quit {
         return false;
@@ -254,25 +255,14 @@ async fn leaves(app: &mut App, executor: &mut Executor, results: &mut mpsc::Unbo
     if !quits {
         return false;
     }
-    let limit = tokio::time::Instant::now() + EXIT_LIMIT;
-    while !crate::core::app::cli::writes_done(app) {
-        match tokio::time::timeout_at(limit, results.recv()).await {
-            Ok(Some(msg)) => send(app, executor, msg),
-            _ => break,
-        }
+    let started = std::time::Instant::now();
+    let paint = |term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &Executor| drop(draw(term, app, executor, Redraw::Messages));
+    let step = |app: &mut App, msg: Msg| send(app, executor, msg);
+    let left = crate::runtime::exit::leave(app, results, EXIT_LIMIT, step, |app: &mut App| paint(term, app, executor)).await;
+    if left == crate::runtime::exit::Left::Stays {
+        return false;
     }
+    let rest = EXIT_LIMIT.saturating_sub(started.elapsed());
+    crate::runtime::exit::end(app, executor, rest, |app: &mut App, executor: &Executor| paint(term, app, executor));
     true
-}
-
-/// The end of the loop: the commands in order that wait have the limit of the exit. A command
-/// that changes something and still runs is not given up: the screen says what zendo waits
-/// for, and the exit waits for it (WRITE-7).
-fn end(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor) -> Result<()> {
-    if let Some(change) = executor.finish(EXIT_LIMIT) {
-        // The commands of this step have no executor to go to: it ends.
-        let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, format!("zendo waits for {change} before it ends")));
-        draw(term, app, executor, Redraw::Messages)?;
-        executor.wait();
-    }
-    Ok(())
 }

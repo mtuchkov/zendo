@@ -6,6 +6,7 @@ mod driver;
 mod driver_msgs;
 mod driver_screen;
 mod executor;
+pub mod exit;
 mod guard;
 mod lane;
 mod folder_watch;

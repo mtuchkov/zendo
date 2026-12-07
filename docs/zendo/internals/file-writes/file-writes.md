@@ -91,7 +91,7 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 - When zendo writes the file.
 - Then the file has the content that it had before, and no backup stays.
 
-**`the_exit_waits_for_the_writes`** (scenario test with fake services, not written yet; verifies WRITE-7)
+**`the_exit_waits_for_the_writes`** (scenario test with fake services, `src/runtime/exit_tests.rs`; verifies WRITE-7)
 
 - Given a fake disk that holds a write, and a second run with a disk that never answers.
 - When the user exits.

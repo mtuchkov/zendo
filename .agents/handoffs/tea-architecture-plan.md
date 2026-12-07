@@ -1301,7 +1301,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   not hold that text, then the system shall not quit at the first quit, shall name the file and
   the question in the status bar, and shall quit at a second quit; the exit shall not wait for a
   write that waits for a choice." Default until then: today's behavior.
-- [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
+- [ ] 7.3 The exit (WRITE-7). Done 2026-12-07 (under review): `runtime/exit.rs` waits for the writes
+  with the limit (2 s) and draws "saving…"; a write that never ends ends the exit at the limit
+  and names it; a failed write at the exit keeps zendo open once (the second quit leaves). Open
+  for the user (E73-1): config, keymap, doctor, setup and fonts keep temp + rename (they also run
+  in the command line, outside the runtime and its lock folder); ADR 0029 asks one function for
+  all user data: an exception in ADR 0029, or a later step. Default: keep them. (E73-2) A request
+  that never started before the limit is lost, as the spec says; its message shows only in the
+  last frame. Default: accept. `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
   the config and the setup still write by a temporary file and a rename (`atomic::write`); 7.3
   moves them to `Locked::write`, or the user excepts the config files in ADR 0029.
 

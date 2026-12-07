@@ -130,6 +130,12 @@ pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, re
             crate::core::app::info::flash(app, format!("not saved: {error}"));
             // WRITE-3: the text stays in the editor, marked as not saved.
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
+            // WRITE-7, FAIL-1: a write that fails during the exit keeps zendo open, once.
+            if app.quit && !app.docs.writes().exit_stopped() {
+                app.quit = false;
+                writes(app, cmds, crate::core::app::WritesMsg::ExitStopped);
+                crate::core::app::info::flash(app, format!("not saved: {error} · zendo stays open: copy the text, or quit again to leave without it"));
+            }
         }
     }
 }

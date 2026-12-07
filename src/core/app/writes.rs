@@ -56,6 +56,9 @@ pub struct Writes {
     waiting: HashMap<PathBuf, Waiting>,
     /// The files whose backup waits for the choice of the user: their writes wait (WRITE-26).
     held: std::collections::BTreeSet<PathBuf>,
+    /// A write failed during an exit, and zendo stayed open: the next exit does not stop for a
+    /// failure (WRITE-7).
+    exit_stopped: bool,
 }
 
 impl Writes {
@@ -175,6 +178,11 @@ impl Writes {
     /// A write of `path` waits for its answer.
     pub fn waits(&self, path: &Path) -> bool {
         self.waiting.contains_key(path)
+    }
+
+    /// A write failed during an exit, and zendo stayed open once.
+    pub fn exit_stopped(&self) -> bool {
+        self.exit_stopped
     }
 
     pub fn is_empty(&self) -> bool {

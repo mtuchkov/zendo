@@ -31,6 +31,8 @@ pub enum Msg {
     /// The backup of `path` went with no choice of this zendo: what the file holds is not known,
     /// and the text that waits goes only by the check of WRITE-10 (S74-2).
     Unknown(PathBuf),
+    /// A write failed during an exit: zendo stays open this time (WRITE-7).
+    ExitStopped,
 }
 
 /// What the writes tell their parent.
@@ -76,6 +78,10 @@ impl Writes {
             }
             Msg::Release { path, disk, write, text } => self.release(&path, disk, write, text),
             Msg::Unknown(path) => self.unknown(&path),
+            Msg::ExitStopped => {
+                self.exit_stopped = true;
+                None
+            }
         };
         out.into_iter().collect()
     }

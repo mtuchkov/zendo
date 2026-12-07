@@ -35,6 +35,8 @@ pub struct Executor {
     sources: std::cell::RefCell<super::sources::Sources>,
     /// `finish` ended the services.
     finished: bool,
+    /// The exit gave up the commands that did not end in its time limit (WRITE-7).
+    given_up: bool,
 }
 
 impl Executor {
@@ -61,7 +63,7 @@ impl Executor {
         });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, finished: false }
+        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, finished: false, given_up: false }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
@@ -197,6 +199,12 @@ impl Executor {
         (!self.writer.settle(Some(end))).then_some("the write of a document")
     }
 
+    /// The exit ends at its time limit: the drop does not wait for a command that still runs
+    /// (WRITE-7).
+    pub fn give_up(&mut self) {
+        self.given_up = true;
+    }
+
     /// After `finish` named a command that still runs: wait for it with no limit.
     pub fn wait(&mut self) {
         self.lane.wait();
@@ -208,7 +216,7 @@ impl Executor {
 /// write undone and no event of the log unwritten (WRITE-7, TELEM-9).
 impl Drop for Executor {
     fn drop(&mut self) {
-        if self.finish(EXIT_LIMIT).is_some() {
+        if self.finish(EXIT_LIMIT).is_some() && !self.given_up {
             self.wait();
         }
     }

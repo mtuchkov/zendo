@@ -2354,3 +2354,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 14:00 fix review of d82fd8d5/e94560ac: 13 accepted, S73-3 rejected -> S73-10 medium (rm --cached of a committed backup stops the notes sync in rebase-merge; fix: git reset -- <glob>); new low S72-12, S72-13, S73-8, S73-9, S73-11; queued after 7.2c
 - 12-07 14:08 7.2c committed as 0.140.58 (my own full check green); next: s679-impl S73-10 batch, s684-critic 7.2c
 - 12-07 14:16 S73-8..11, S72-12/13 committed as 0.140.59 (my own full check green)
+- 12-07 14:20 7.2c review (part5): S75-1 medium (no minimum interval between looks: bursts give ~30 looks/s and queue full loads ahead of saves), S75-2..7 low; queued to s679-impl after 7.3
+- 12-07 14:30 fix review of a793de4a: S74-1..5, 7..13 accepted; new S74-14 medium (a keep that meets an existing backup takes it for zendo's text; y then loses the chosen version), S74-15 medium (merge3 with two equal adjacent lines drops a line both kept), S74-16..19 low (cursor, unsaved text at a keyless choice, 8 mutants, WRITE-12/UNDO-13 still name OT: a draft ADR for the user); queued before S75
+- 12-07 14:32 7.3 committed as 0.140.60 (my own full check green); E73-1, E73-2 in the plan; next: S74-14..19 then S75
