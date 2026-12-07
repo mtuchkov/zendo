@@ -55,6 +55,23 @@ impl Change {
         Change { same: at(inner.same), old_end: at(inner.old_end), new_end: at(inner.new_end) }
     }
 
+    /// The place of an old line of the narrowed change in its new lines (D28-15): `anchors` are
+    /// the lines that the old lines `old` and the new lines `new` of the change have once each, in
+    /// order; an anchor goes to its new line, and another old line to the line at its place
+    /// between the same two anchors, an edited line. None when the new lines there are fewer:
+    /// its line went.
+    pub(super) fn follow(anchors: &[(usize, usize)], old: usize, new: usize, line: usize) -> Option<usize> {
+        let k = anchors.partition_point(|&(i, _)| i < line);
+        if let Some(&(_, j)) = anchors.get(k).filter(|(i, _)| *i == line) {
+            return Some(j);
+        }
+        let (from_old, from_new) = k.checked_sub(1).map_or((0, 0), |k| (anchors[k].0 + 1, anchors[k].1 + 1));
+        let to_new = anchors.get(k).map_or(new, |a| a.1);
+        debug_assert!(line < old);
+        let at = line - from_old;
+        (at < to_new - from_new).then_some(from_new + at)
+    }
+
     /// No change: each line is the old line.
     pub(super) fn none() -> Change {
         Change { same: 0, old_end: 0, new_end: 0 }
@@ -86,3 +103,43 @@ impl Change {
         line >= self.old_end || line + len <= self.same
     }
 }
+
+/// The lines that the old lines `old` and the new lines `new` have once each, the same but for the
+/// spaces at their ends: pairs of the old line and the new line, the longest run whose lines are
+/// in the order of both (D28-15).
+pub(super) fn anchors(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<(usize, usize)> {
+    read(old.len() + new.len());
+    let (olds, news) = (once(old), once(new));
+    let found = |text: &str, map: &Once| map.get(text).copied().flatten();
+    let pairs = old.iter().enumerate().filter_map(|(i, (l, _))| found(l.trim(), &olds).and(found(l.trim(), &news)).map(|j| (i, j)));
+    increasing(pairs.collect())
+}
+
+/// The line of each text, the same but for the spaces at its ends: none for a text of two lines.
+type Once<'a> = std::collections::HashMap<&'a str, Option<usize>>;
+
+fn once(lines: &[(String, Mark)]) -> Once<'_> {
+    let mut seen = Once::new();
+    for (i, (l, _)) in lines.iter().enumerate() {
+        // A text of a second line has no line.
+        seen.entry(l.trim()).and_modify(|at| *at = None).or_insert(Some(i));
+    }
+    seen
+}
+
+/// The longest run of `pairs`, in their order, whose second lines grow too.
+fn increasing(pairs: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    let (mut tails, mut before) = (Vec::<usize>::new(), vec![None; pairs.len()]);
+    for (i, &(_, j)) in pairs.iter().enumerate() {
+        let k = tails.partition_point(|&t| pairs[t].1 < j);
+        before[i] = k.checked_sub(1).map(|k| tails[k]);
+        if k == tails.len() { tails.push(i) } else { tails[k] = i }
+    }
+    let mut run: Vec<(usize, usize)> = std::iter::successors(tails.last().copied(), |&i| before[i]).map(|i| pairs[i]).collect();
+    run.reverse();
+    run
+}
+
+#[cfg(test)]
+#[path = "change_tests.rs"]
+mod tests;

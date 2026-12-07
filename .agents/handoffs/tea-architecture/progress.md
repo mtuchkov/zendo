@@ -2332,3 +2332,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 10:15 W2R-8..11 committed as 0.140.45 (implementer's checks green, 2298); 7.1b in progress
 - 12-07 10:18 fix review of 3a17a028: S71-1..16 accepted; new low S71-17..22 (link + target two backups, lock folder failure, per-user lock folder, 1 s fallback, non-UTF-8 opens empty, 5 test gaps); queued to s669-impl as part 4
 - 12-07 10:25 7.1b committed as 0.140.46 (implementer's checks green, 2302); default C7-1 in the plan; part 3 (D28-15) in progress
+- 12-07 10:33 fix review of 9b7647dc: W2R-8..11 accepted; new low W2R-12 (graphemes split: flags, skin tones, Indic), W2R-13 (up in a long non-ASCII line 6-8 ms), W2R-14 (9 surviving mutants); queued as part 5
+- 12-07 10:36 D28-15 committed as 0.140.47 (implementer's checks green, 2309); D26-21 no code change (stream slower); part 4 (S71-17..22) in progress

@@ -328,6 +328,28 @@ async fn a_delete_of_annotated_lines_in_write_mode_takes_the_annotation_away() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// DOC-19 (D28-15): ctrl-z and ctrl-y of one save with edits in two places, above the first and
+// below the last annotated line, keep each annotation over its line.
+#[tokio::test]
+async fn undo_and_redo_of_edits_in_two_places_keep_the_annotations_on_their_lines() {
+    let (root, mut a) = written_at("annotations-undo-two-places", 0, 0);
+    "// head".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    key(&mut a, KeyCode::Enter);
+    a.editor(EditorMsg::Cursor { row: 11, col: 0 });
+    "// tail".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    key(&mut a, KeyCode::Enter);
+    a.save();
+    let all = [("Ann, 2 days ago", "fn one() {"), ("Bob, a week ago", "fn two() {"), ("Cy, today", "fn three() {")];
+    ctrl(&mut a, 'z');
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(over(&a), authors_over(&all), "after the undo");
+    key(&mut a, KeyCode::Char('i'));
+    ctrl(&mut a, 'y');
+    key(&mut a, KeyCode::Esc);
+    assert_eq!(over(&a), authors_over(&all), "after the redo");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A second code file beside `FILE`.
 const OTHER: &str = "src/other.rs";
 

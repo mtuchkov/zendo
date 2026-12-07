@@ -238,6 +238,58 @@ fn an_answer_keeps_the_last_annotation_of_a_line() {
     assert_eq!(&k.text()[4..6], ["two", "rows"]);
 }
 
+/// The lines of `texts`, each a line of a code file.
+fn text_lines(texts: &[&str]) -> Vec<(String, Mark)> {
+    texts.iter().map(|t| (t.to_string(), Mark::None)).collect()
+}
+
+/// The text of the line under each annotation of `k` in the lines `src`, with its click.
+fn noted_lines(k: &Kept, src: &[(String, Mark)]) -> Vec<(String, Option<u64>)> {
+    k.annotations().iter().map(|n| (src[n.line].0.clone(), n.click)).collect()
+}
+
+// DOC-19 (D28-15): one update that changes two places, a line deleted at the top and a line
+// inserted lower, moves each annotation between them with its line.
+#[test]
+fn an_update_with_two_changes_moves_the_annotations_between_them() {
+    let mut k = Kept::code("rs");
+    k.update(&text_lines(&["a", "b", "c", "d", "e", "f", "g", "h"]), 40, None);
+    k.annotate(vec![note(2, &["on c"], 3), note(6, &["on g"], 7)]);
+    let src = text_lines(&["b", "c", "d", "e", "X", "f", "g", "h"]);
+    k.update(&src, 40, None);
+    assert_eq!(noted_lines(&k, &src), [("c".to_string(), Some(3)), ("g".to_string(), Some(7))]);
+    assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+}
+
+// DOC-19 (D28-15): in the lines between two changes, a line that the old and the new lines have
+// once takes its annotation along; a line that is there twice, as an empty line, and a changed
+// line stay at their place among the lines between two such lines; one whose line went goes.
+#[test]
+fn only_a_line_that_is_there_once_takes_its_annotation_along() {
+    let mut k = Kept::code("rs");
+    k.update(&text_lines(&["a", "", "c", "", "e", "f", "g"]), 40, None);
+    k.annotate(vec![note(1, &["on the first empty line"], 1), note(2, &["on c"], 2), note(4, &["on e"], 4), note(5, &["on f"], 5)]);
+    let src = text_lines(&["X", "a", "", "c", "", "Y", "g"]);
+    k.update(&src, 40, None);
+    let at: Vec<(usize, Option<u64>)> = k.annotations().iter().map(|n| (n.line, n.click)).collect();
+    assert_eq!(at, [(2, Some(1)), (3, Some(2)), (5, Some(4))], "f went with its line; e is the changed line Y");
+    assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+}
+
+// DOC-19 (D28-15): the lines that take their annotations along keep their order: of a line that
+// moved over others, the longest run in order stays, and an annotation of a line out of it goes
+// or stays at its place, so the annotations stay sorted by their lines.
+#[test]
+fn the_lines_that_take_their_annotations_keep_their_order() {
+    let mut k = Kept::code("rs");
+    k.update(&text_lines(&["a", "b", "c", "d", "e", "f"]), 40, None);
+    k.annotate(vec![note(1, &["on b"], 1), note(3, &["on d"], 3)]);
+    let src = text_lines(&["Z", "c", "d", "b", "e", "Y"]);
+    k.update(&src, 40, None);
+    assert_eq!(noted_lines(&k, &src), [("d".to_string(), Some(3))]);
+    assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+}
+
 /// A step of the property test of the rows of `Kept`.
 #[derive(Clone, Debug)]
 enum Edit {
@@ -357,4 +409,61 @@ fn a_skim_above_a_window_counts_the_rows_of_the_annotations() {
     k.extend(top..top + 40);
     let top = k.start_of(k.block_of_line(400).expect("the block of line 400")).1;
     assert!(k.current_in(top..top + 40), "the whole window is current");
+}
+
+/// A change of one place of the text in the property test of the lines of the annotations: the
+/// lines `at..at + gone` go, and `new` new lines come there.
+#[derive(Clone, Debug)]
+struct Place {
+    at: usize,
+    gone: usize,
+    new: usize,
+}
+
+fn place() -> impl proptest::strategy::Strategy<Value = Place> {
+    use proptest::prelude::*;
+    (any::<usize>(), 0usize..3, 0usize..3).prop_map(|(at, gone, new)| Place { at, gone, new })
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig {
+        cases: 400,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..proptest::prelude::ProptestConfig::default()
+    })]
+
+    // DOC-19 (D28-15): one update that changes the text in several places keeps each annotation of
+    // a line that stays on that line, and puts no annotation over a line that stays from another
+    // line; the rows are the rows of a new document.
+    #[test]
+    fn the_annotations_stay_with_their_lines_through_changes_in_several_places(
+        count in 4usize..40,
+        noted in proptest::collection::vec(proptest::prelude::any::<proptest::sample::Index>(), 1..8),
+        places in proptest::collection::vec(place(), 2..6),
+    ) {
+        let mut src: Vec<(String, Mark)> = (0..count).map(|i| (format!("line {i}"), Mark::None)).collect();
+        let mut k = Kept::code("rs");
+        k.update(&src, 40, None);
+        k.annotate(noted.iter().map(|i| i.index(count)).collect::<std::collections::BTreeSet<_>>().into_iter().map(|l| note(l, &["by"], l as u64)).collect());
+        let mut fresh_line = 0;
+        for p in &places {
+            let at = p.at % (src.len() + 1);
+            let end = (at + p.gone).min(src.len());
+            src.splice(at..end, (0..p.new).map(|_| { fresh_line += 1; (format!("new {fresh_line}"), Mark::None) }));
+        }
+        k.update(&src, 40, None);
+        let old_line = |text: &str| text.strip_prefix("line ").and_then(|n| n.parse::<u64>().ok());
+        for (text, click) in noted_lines(&k, &src) {
+            if let Some(line) = old_line(&text) {
+                proptest::prop_assert_eq!(Some(line), click, "an annotation over the line {}", text);
+            }
+        }
+        for (i, (text, _)) in src.iter().enumerate() {
+            let was = old_line(text).filter(|l| noted.iter().any(|n| n.index(count) as u64 == *l));
+            let has = k.annotations().iter().find(|n| n.line == i).and_then(|n| n.click);
+            proptest::prop_assert!(was.is_none() || has == was, "the annotation of {} went", text);
+        }
+        proptest::prop_assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
+    }
 }

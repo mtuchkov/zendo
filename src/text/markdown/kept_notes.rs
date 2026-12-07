@@ -241,10 +241,12 @@ impl Kept {
     }
 
     /// The source line of each annotation after the change `change` of the lines, whose new lines
-    /// are `lines`: shifted with its line; one of a line in the lines that changed stays on the
-    /// line at its place in the new lines, and goes when the change took that line away (DOC-19).
-    /// The lines that changed are the ones of `change` but for the same lines at its ends, which
-    /// an editor can name too (D28-12). Only the annotations from the change on move.
+    /// are `lines`: shifted with its line. The lines that changed are the ones of `change` but for
+    /// the same lines at its ends, which an editor can name too (D28-12). In them, a line that the
+    /// old and the new lines have once goes to its new place, as an update can change several
+    /// places (D28-15); another one stays on the line at its place among the new lines between
+    /// the same such lines, and goes when the change took that line away (DOC-19). Only the
+    /// annotations from the change on move.
     pub(super) fn shift_notes(&mut self, change: &Change, lines: &[(String, Mark)]) {
         if change.same() == change.old_end && change.same() == change.new_end {
             return;
@@ -254,12 +256,24 @@ impl Kept {
             return;
         }
         let narrowed = change.narrowed(&self.src, lines);
-        let (old_end, new_end) = (narrowed.old_end, narrowed.new_end);
+        let (same, old_end, new_end) = (narrowed.same(), narrowed.old_end, narrowed.new_end);
         let all = &mut self.notes.all;
-        let gone = all.partition_point(|n| n.line < new_end.min(old_end))..all.partition_point(|n| n.line < old_end);
-        let from = gone.start;
-        all.drain(gone);
+        let inside = all.partition_point(|n| n.line < same)..all.partition_point(|n| n.line < old_end);
+        let from = inside.start;
+        let moved: Vec<Annotation> = match inside.is_empty() {
+            true => Vec::new(),
+            false => {
+                let (old, new) = (&self.src[same..old_end], &lines[same - change.same()..new_end - change.same()]);
+                let anchors = super::change::anchors(old, new);
+                let follow = |mut n: Annotation| {
+                    n.line = same + Change::follow(&anchors, old.len(), new.len(), n.line - same)?;
+                    Some(n)
+                };
+                all.drain(inside).filter_map(follow).collect()
+            }
+        };
         all[from..].iter_mut().for_each(|n| n.line = n.line - old_end + new_end);
+        all.splice(from..from, moved);
     }
 
     /// The version of the text: the changes of its lines so far (DOC-24).
