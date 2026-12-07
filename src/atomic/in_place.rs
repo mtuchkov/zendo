@@ -154,10 +154,12 @@ fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
     }
 }
 
-/// A backup, named `name`, is there, of a write of zendo that did not end or of another editor
-/// (S7-2).
+/// A backup of zendo, named `name`, with its folder when it is not beside the name that the user
+/// gave, is there: of a write of zendo that did not end, or of a conflict (WRITE-23, WRITE-19).
+/// No view lists it (WRITE-24): the message says where it is and the step (FAIL-6, S73-5).
 pub(super) fn waits(name: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::AlreadyExists, format!("{name} is there, from a write of zendo that did not end or from another editor: compare it with the file, then delete {name}"))
+    let file = name.strip_suffix("~~").unwrap_or(name);
+    io::Error::new(io::ErrorKind::AlreadyExists, format!("{name} holds a version of {file} from a write of zendo that did not end or from a conflict: open {file} in zendo to choose the version that stays, or compare the two outside zendo and delete {name}"))
 }
 
 /// The backup takes the group of the file, where the user may give it, and the permissions of

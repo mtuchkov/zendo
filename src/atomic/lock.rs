@@ -61,6 +61,17 @@ pub fn backup_for(path: &Path) -> PathBuf {
     backup_of(&real_of(path))
 }
 
+/// The refusal of a change of the file `path` while its backup `name~~` waits (WRITE-26): a move,
+/// a delete or a new file; none when no backup is there. The message names the backup with its
+/// folder when it is not beside `path` (FAIL-6, S73-1).
+pub fn backup_waits(path: &Path) -> Option<io::Error> {
+    let backup = backup_for(path);
+    fs::symlink_metadata(&backup).ok()?;
+    let folder = |p: &Path| p.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
+    let shown = if folder(path) == backup.parent().map(Path::to_path_buf) { super::name(&backup) } else { backup.display().to_string() };
+    Some(super::in_place::waits(&shown))
+}
+
 fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
     let (name, real) = lock_file(locks, path);
     let folder = |error: io::Error| io::Error::new(error.kind(), format!("the lock folder {} does not work ({error}): make it a folder that zendo can write", locks.display()));

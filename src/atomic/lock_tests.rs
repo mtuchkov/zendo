@@ -259,7 +259,7 @@ fn a_backup_in_another_folder_is_named_with_its_folder() {
     let backup = fs::canonicalize(d.join("real")).unwrap().join("note.md~~");
     assert!(error.to_string().contains(&backup.display().to_string()), "{error}");
     let error = in_place(&locks, &d.join("real/note.md"), "two").unwrap_err();
-    assert!(error.to_string().starts_with("note.md~~ is there"), "beside the name of the write: {error}");
+    assert!(error.to_string().starts_with("note.md~~ holds a version of note.md"), "beside the name of the write: {error}");
 }
 
 #[test]

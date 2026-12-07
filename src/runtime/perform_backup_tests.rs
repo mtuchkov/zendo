@@ -105,3 +105,39 @@ fn a_write_over_a_backup_that_waits_tells_the_versions() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "outside\n");
     assert_eq!(std::fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
+
+/// The answers of a file operation `op`.
+fn file_op(context: &Context, op: crate::core::app::FileOp) -> Vec<Msg> {
+    perform(Cmd::File(op), context)
+}
+
+// WRITE-26, WRITE-23, FAIL-7 (S73-1): a move or a delete of a file whose backup waits changes
+// neither file: the refusal names the backup and the step, and the core gets the two versions, so
+// that the question of the backup shows.
+#[test]
+fn a_move_or_a_delete_waits_for_the_backup() {
+    use crate::core::app::{FileOp, Refusal};
+    let (path, context) = file("move-delete");
+    std::fs::write(backup(&path), "before\n").unwrap();
+    let target = path.with_file_name("b.md");
+    for op in [FileOp::Delete { path: path.clone() }, FileOp::Move { old: path.clone(), target: target.clone(), done: Some("renamed") }] {
+        let answers = file_op(&context, op);
+        assert!(matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Backup { found: Found::Both(_), .. }] if why.contains("a.md~~") && why.contains("open a.md")), "{answers:?}");
+        assert_eq!((std::fs::read_to_string(&path).unwrap(), std::fs::read_to_string(backup(&path)).unwrap()), ("outside\n".to_string(), "before\n".to_string()));
+        assert!(!target.exists());
+    }
+}
+
+// WRITE-23 (S73-1): a new file with the name of a backup that waits with no file is not made: the
+// core gets the backup as a version, and the question of the recovery shows.
+#[test]
+fn a_new_file_over_an_orphan_backup_asks_for_it() {
+    use crate::core::app::{FileOp, Refusal};
+    let (path, context) = file("make-orphan");
+    std::fs::remove_file(&path).unwrap();
+    std::fs::write(backup(&path), "before\n").unwrap();
+    let answers = file_op(&context, FileOp::Make { path: path.clone(), title: Some("A".into()), template: None });
+    let both = Found::Both(Versions { file: Version::Missing, backup: text("before\n") });
+    assert!(matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(_)), .. }, Msg::Backup { found, .. }] if *found == both), "{answers:?}");
+    assert!(!path.exists());
+}

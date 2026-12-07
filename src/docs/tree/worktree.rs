@@ -130,11 +130,15 @@ fn with_new(mut out: Vec<Change>, new: Vec<String>) -> Vec<Change> {
     out
 }
 
+/// The pathspec of git that leaves out the backups `name~~` of zendo, also committed ones, so that
+/// git pairs none in a rename and shows no hunk of one (WRITE-24, S73-2).
+const NO_BACKUPS: &str = ":(exclude,glob)**/*~~";
+
 /// The files that differ from the base: changed, new (also not tracked), deleted and moved, in path
 /// order, without the backups `name~~` of zendo (WRITE-24); or the error of git.
 pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
     let base = base(wt)?;
-    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-z", "-M", &base], LIMIT)?;
+    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-z", "-M", &base, "--", ".", NO_BACKUPS], LIMIT)?;
     let mut out = with_new(parse(&tracked), untracked(wt)?);
     out.retain(|c| !crate::atomic::is_backup(&c.rel));
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
@@ -145,7 +149,7 @@ pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
 /// The diff of the worktree against the base, with the text of each new file, up to `max` chars.
 pub fn diff(wt: &Path, max: usize) -> String {
     let Ok(base) = base(wt) else { return String::new() };
-    let mut out = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--no-renames", &base], LIMIT).unwrap_or_default();
+    let mut out = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--no-renames", &base, "--", ".", NO_BACKUPS], LIMIT).unwrap_or_default();
     for f in untracked(wt).unwrap_or_default() {
         let text = std::fs::read_to_string(wt.join(&f)).unwrap_or_default();
         out.push_str(&format!("\n--- new file {f}\n{text}"));

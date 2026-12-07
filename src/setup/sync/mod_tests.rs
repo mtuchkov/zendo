@@ -72,6 +72,24 @@ fn two_machines_sync_their_own_folders() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+// WRITE-24, FAIL-7 (S73-3): the sync commits no backup `name~~` of zendo: not with a note, and
+// not alone.
+#[test]
+fn the_sync_commits_no_backup_of_zendo() {
+    let (base, a, _) = two_machines("backups");
+    let dir = a.join("a/src/x");
+    prepare(&dir, &Location { machine: "a".into(), path: "/h/src/x".into(), origin: None }).unwrap();
+    std::fs::write(dir.join("idea.md"), "# idea\n").unwrap();
+    std::fs::write(dir.join("idea.md~~"), "# before\n").unwrap();
+    assert_eq!(commit(&a, &dir, "notes"), Ok(true));
+    std::fs::write(dir.join("other.md~~"), "# other\n").unwrap();
+    assert_eq!(commit(&a, &dir, "notes"), Ok(false), "a backup alone is nothing new");
+    let files = std::process::Command::new("git").args(["ls-files"]).current_dir(&a).output().unwrap();
+    let files = String::from_utf8_lossy(&files.stdout);
+    assert!(files.contains("idea.md") && !files.contains("~~"), "{files}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 #[test]
 fn a_new_empty_notes_repo_is_in_sync() {
     let (base, a, _) = two_machines("empty");

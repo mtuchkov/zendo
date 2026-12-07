@@ -55,6 +55,21 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
     done.map_or_else(|error| Found::Failed(error.to_string()), |()| Found::Chosen(keep))
 }
 
+/// A move, a delete or a new file of a file whose backup waits changes neither file: the refusal
+/// names the backup and the step, and the core gets the two files, so that the question shows
+/// (WRITE-26, WRITE-23, S73-1). None when no backup waits.
+pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp) -> Option<Vec<Msg>> {
+    use crate::core::app::{FileOp, Refusal};
+    let path = match op {
+        FileOp::Delete { path } | FileOp::Make { path, .. } | FileOp::Move { old: path, .. } => context.real(path.clone()),
+        FileOp::MakeFolder { .. } => return None,
+    };
+    let why = crate::atomic::backup_waits(&path)?;
+    let mut answers = vec![Msg::FileDone { op: op.clone(), result: Err(Refusal::Failed(why.to_string())) }];
+    answers.extend(reconcile(context, Reconcile::Look { path }));
+    Some(answers)
+}
+
 /// The answer to a write of `path` over a backup that waits: the two files (WRITE-26).
 pub(super) fn waits(path: &Path, locked: &Locked) -> Option<Msg> {
     let found = found(locked);

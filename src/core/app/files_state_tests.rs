@@ -628,12 +628,24 @@ fn a_backup_is_no_change_of_the_notes() {
     assert!(!notes_changed(&mut f, &[&a]), "the backup of a write came");
     assert!(!notes_changed(&mut f, &[]), "and went");
     let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
-    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()] });
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()], busy: vec![a.clone()] });
     assert!(!notes_changed(&mut f, &[&a]), "a second zendo writes a");
     assert!(notes_changed(&mut f, &[]), "its write ended: a is read again");
     let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
-    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: Vec::new() });
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: Vec::new(), busy: Vec::new() });
     assert!(!notes_changed(&mut f, &[&a]), "a write of zendo");
     assert!(!notes_changed(&mut f, &[]), "a was read: its backup that goes is no change");
+    // S73-6: a load that met an own write of a, which waits: no busy read, and the end of that
+    // write is no change.
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()], busy: Vec::new() });
+    assert!(!notes_changed(&mut f, &[&a]), "the own write of a runs");
+    assert!(!notes_changed(&mut f, &[]), "the own write ended: no change");
+    // S73-7 (m12): an old load sets no busy file.
+    let Effect::Load { ticket: old, .. } = f.reload() else { panic!("a load") };
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: Vec::new(), busy: Vec::new() });
+    f.update(crate::core::app::FilesMsg::Loaded { ticket: old, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()], busy: vec![a.clone()] });
+    assert!(!notes_changed(&mut f, &[]), "the old load is not taken: a is no busy file");
     let _ = std::fs::remove_dir_all(&root);
 }

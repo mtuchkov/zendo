@@ -14,7 +14,7 @@ pub fn reload(app: &mut App, cmds: &mut Commands) {
 /// the text of the open document goes on. A file that a second zendo writes now keeps the text
 /// that the library has, as a file whose write waits (S71-23).
 pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf], busy: Vec<PathBuf>) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: busy }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: busy.clone(), busy }));
 }
 
 /// Put the reader where `place` says, now or when the text of the open document comes: a

@@ -56,5 +56,6 @@ fn the_git_status_shows_no_backup_of_zendo() {
     assert_eq!(kinds(&found), [("docs/a.md".into(), ChangeKind::Modified), ("docs/new.md".into(), ChangeKind::Added)]);
     let diffed = diff(&wt, 100_000);
     assert!(diffed.contains("new file docs/new.md") && !diffed.contains("a.md~~"), "{diffed}");
+    assert!(diffed.contains("docs/a.md") && !diffed.contains("old.md~~"), "S73-2: no hunk of a committed backup: {diffed}");
     let _ = std::fs::remove_dir_all(&wt);
 }

@@ -87,9 +87,10 @@ fn find_file(path: &str, bases: &[PathBuf], home: Option<&Path>) -> Option<PathB
     p.into_iter().find(|p| p.is_file())
 }
 
-/// The note whose file name ends with `name` (NOTE-11), the first by name.
+/// The note whose file name ends with `name` (NOTE-11), the first by name. A backup `name~~` of
+/// zendo is no note (WRITE-24, S73-4).
 fn note_file(notes: &Path, name: &str) -> Option<PathBuf> {
-    let mut all: Vec<PathBuf> = std::fs::read_dir(notes).ok()?.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    let mut all: Vec<PathBuf> = std::fs::read_dir(notes).ok()?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| !crate::atomic::is_backup(p)).collect();
     all.sort();
     all.into_iter().find(|p| p.is_file() && p.file_stem().is_some_and(|s| s.to_string_lossy().ends_with(name)))
 }

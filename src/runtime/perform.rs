@@ -64,6 +64,9 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             Vec::new()
         }
         Cmd::File(op) => {
+            if let Some(answers) = super::perform_backup::file_op_waits(context, &op) {
+                return Ok(answers);
+            }
             let result = files::file_op(&context.locks, &files::in_place(context, op.clone()));
             // The commands that wait in the queue still name the file as it was: they go to the
             // file under its new name until the core follows it (FILES-13).

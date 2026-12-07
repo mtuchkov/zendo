@@ -21,13 +21,13 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
     let first = load(&mut d);
-    let out = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![note("/r/docs/notes/a.md", "mine")], gone: vec![], waiting: vec![] }));
+    let out = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![note("/r/docs/notes/a.md", "mine")], gone: vec![], waiting: vec![], busy: vec![] }));
     assert!(matches!(&out[..], [Out::Files(Effect::Loaded)]));
     d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine".into(), known: None });
     let second = load(&mut d);
-    let old = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![], gone: vec![], waiting: vec![] }));
+    let old = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
     assert!(old.is_empty(), "an older load");
-    d.update(Msg::Files(FilesMsg::Loaded { ticket: second, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![] }));
+    d.update(Msg::Files(FilesMsg::Loaded { ticket: second, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![], busy: vec![] }));
     assert_eq!(d.files.notes()[0].body(), "mine", "the write of the model waits");
 }
 
@@ -71,7 +71,7 @@ fn a_write_holds_the_whole_text_of_its_file() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
     let ticket = load(&mut d);
-    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "a\n\n")], gone: vec![], waiting: vec![] }));
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "a\n\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     let first = d.update(Msg::Write { path: path.clone(), body: "a b\n".into(), at: chrono::Local::now() });
     assert!(matches!(&first[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "a\n\n"), "{first:?}");
     let second = d.update(Msg::Write { path: path.clone(), body: "a b c\n".into(), at: chrono::Local::now() });

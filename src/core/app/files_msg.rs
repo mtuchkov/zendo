@@ -35,8 +35,10 @@ pub enum Msg {
     WhenOpen(crate::core::app::Place),
     TakePlace,
     /// The documents of load `ticket` came, and the paths that are gone; `waiting`: the documents
-    /// whose writes wait, which keep the text of the model (the docs group gives them).
-    Loaded { ticket: crate::core::app::Ticket, notes: Vec<crate::core::app::Note>, gone: Vec<PathBuf>, waiting: Vec<PathBuf> },
+    /// that keep the text of the model, whose writes wait (the docs group gives them) or whose
+    /// read was busy; `busy`: the reads that a second zendo held, which a look reads again when
+    /// its write ends (S71-27, S73-6).
+    Loaded { ticket: crate::core::app::Ticket, notes: Vec<crate::core::app::Note>, gone: Vec<PathBuf>, waiting: Vec<PathBuf>, busy: Vec<PathBuf> },
     /// The load of the documents failed, with the reason.
     LoadFailed { ticket: crate::core::app::Ticket, error: String },
     /// The date of today.
@@ -88,10 +90,10 @@ impl Files {
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
             Msg::Done { op, result, at } => self.done(op, result, at),
-            Msg::Loaded { ticket, notes, gone, waiting } => {
+            Msg::Loaded { ticket, notes, gone, waiting, busy } => {
                 let taken = self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path));
                 if taken {
-                    self.disk.busy(waiting);
+                    self.disk.busy(busy);
                 }
                 taken.then_some(Effect::Loaded)
             }

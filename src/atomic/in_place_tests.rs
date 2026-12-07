@@ -188,7 +188,9 @@ fn a_backup_that_waits_stops_the_write() {
     let file = d.join("note.md");
     fs::write(&file, "one").unwrap();
     fs::write(backup_of(&file), "theirs").unwrap();
-    assert!(in_place(&locks, &file, "two").is_err());
+    let error = in_place(&locks, &file, "two").unwrap_err().to_string();
+    // FAIL-6 (S73-5): the refusal names the backup, says where it comes from and the step.
+    assert!(error.contains("note.md~~") && !error.contains("another editor") && error.contains("open note.md in zendo"), "{error}");
     assert_eq!((read(&file), read(&backup_of(&file))), ("one".to_string(), "theirs".to_string()));
     let new = d.join("new.md");
     fs::write(backup_of(&new), "theirs").unwrap();
@@ -274,4 +276,15 @@ fn the_backup_of_another_editor_does_not_stop_a_write() {
     in_place(&locks, &file, "two").unwrap();
     assert_eq!((read(&file), read(&d.join("note.md~"))), ("two".to_string(), "emacs".to_string()));
     assert_eq!(names(&d), ["note.md", "note.md~"], "no backup of zendo stays");
+}
+
+// WRITE-24 (S73-7): a backup of zendo is a name that ends in `~~` after a name of its own; a file
+// named `~~`, a folder that ends in `~~` and the `name~` of another editor are files of the user.
+#[test]
+fn a_backup_is_a_name_with_two_tildes_at_its_end() {
+    assert!(is_backup(Path::new("/r/a.md~~")));
+    assert!(is_backup(Path::new("a~~~")));
+    assert!(!is_backup(Path::new("/r/~~")), "a file named ~~");
+    assert!(!is_backup(Path::new("x~~/a.md")), "a file in a folder that ends in ~~");
+    assert!(!is_backup(Path::new("a.md~")), "the backup of another editor");
 }

@@ -51,6 +51,15 @@ fn a_note_link_finds_the_note_whose_name_ends_with_it() {
 }
 
 #[test]
+fn a_note_link_does_not_open_a_backup_of_zendo() {
+    // NOTE-11, WRITE-24 (S73-4): a backup `name.md~~` with no note is no note of the link.
+    let d = scratch("note-backup");
+    let _ = std::fs::remove_file(d.join("notes/2026-12-02-gone.md"));
+    std::fs::write(d.join("notes/2026-12-02-gone.md~~"), "# Gone\n").unwrap();
+    assert_eq!(open(&d, "[[gone]]", 3), Some(Opening::Missing("[[gone]]".into())));
+}
+
+#[test]
 fn a_missing_target_of_an_explicit_link_is_said() {
     // LINK-11
     let d = scratch("missing");

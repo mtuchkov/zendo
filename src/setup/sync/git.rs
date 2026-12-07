@@ -52,16 +52,22 @@ pub(super) fn first_line(s: &str) -> String {
     s.lines().find(|l| !l.trim().is_empty() && !l.starts_with("hint:")).unwrap_or(s).to_string()
 }
 
-/// Commit the changes inside `dir`. Returns true when it made a commit.
+/// Commit the changes inside `dir`. Returns true when it made a commit. A backup `name~~` of
+/// zendo, of a write that runs or of one that did not end, goes into no commit (WRITE-24, FAIL-7,
+/// S73-3).
 pub fn commit(repo: &Path, dir: &Path, message: &str) -> Result<bool, String> {
     let rel = dir.strip_prefix(repo).unwrap_or(dir).to_string_lossy().into_owned();
     let rel = if rel.is_empty() { ".".to_string() } else { rel };
     let t = Duration::from_secs(10);
+    // `add` with an exclude takes no new folder: the backups leave the index after the add.
     git(repo, &["add", "-A", "--", &rel], t)?;
-    if git(repo, &["diff", "--cached", "--quiet", "--", &rel], t).is_ok() {
+    let backups = format!(":(glob){}**/*~~", if rel == "." { String::new() } else { format!("{rel}/") });
+    git(repo, &["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", &backups], t)?;
+    let paths = ["--", rel.as_str(), ":(exclude,glob)**/*~~"];
+    if git(repo, &[&["diff", "--cached", "--quiet"][..], &paths].concat(), t).is_ok() {
         return Ok(false);
     }
-    git(repo, &["commit", "-q", "-m", message, "--", &rel], t)?;
+    git(repo, &[&["commit", "-q", "-m", message][..], &paths].concat(), t)?;
     Ok(true)
 }
 
