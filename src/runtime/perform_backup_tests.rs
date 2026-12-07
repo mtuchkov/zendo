@@ -141,3 +141,14 @@ fn a_new_file_over_an_orphan_backup_asks_for_it() {
     assert!(matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(_)), .. }, Msg::Backup { found, .. }] if *found == both), "{answers:?}");
     assert!(!path.exists());
 }
+
+// WRITE-19, WRITE-30 (S74-13, m15): a keep over a backup that is there writes nothing and tells
+// the two files as they are.
+#[test]
+fn a_keep_over_a_backup_tells_it() {
+    let (path, context) = file("keep-over");
+    std::fs::write(backup(&path), "older\n").unwrap();
+    let told = found(&context, Reconcile::Keep { path: path.clone(), text: "zendo\n".into() });
+    assert_eq!(told, Found::Both(Versions { file: text("outside\n"), backup: text("older\n") }));
+    assert_eq!(std::fs::read_to_string(backup(&path)).unwrap(), "older\n");
+}

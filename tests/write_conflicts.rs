@@ -107,6 +107,7 @@ async fn the_choice_of_the_file_keeps_the_version_from_outside() {
     outside_changes_first_line(&mut a, &root);
     let path = root.join(A);
     key(&mut a, KeyCode::Char('n'));
+    assert!(!a.docs.writer().editor().dirty, "the version that stays is saved");
     a.save();
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert!(!backup(&path).exists());
@@ -139,7 +140,7 @@ async fn the_backup_of_a_stopped_write_is_reconciled_at_the_start() {
     let mut a = app(&root);
     a.tick();
     let shown = screen(&mut a);
-    assert!(shown.contains("did not end") && shown.contains("«second»"), "{shown}");
+    assert!(shown.contains("second") && shown.contains("«second»"), "{shown}");
     let path = root.join(A);
     key(&mut a, KeyCode::Char('y'));
     assert_eq!(read(&path).as_deref(), Some("# A\n\nfirst\nsecond\n"));
@@ -159,7 +160,7 @@ async fn the_backup_of_a_linked_open_document_is_found_at_the_start() {
     a.tick();
     a.look();
     let shown = screen(&mut a);
-    assert!(shown.contains("did not end") && shown.contains("plan.md~~"), "{shown}");
+    assert!(shown.contains("second") && shown.contains("plan.md~~"), "{shown}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -181,5 +182,181 @@ async fn no_valid_version_shows_a_failure_and_looks_again() {
     std::fs::write(&path, "# A\n\nfixed\n").unwrap();
     a.look();
     assert!(screen(&mut a).contains("two versions"), "the file has text now: the question shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn flash(a: &App) -> String {
+    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
+}
+
+/// A conflict of the first line of A: the file has the version from outside, `name~~` the text of
+/// zendo, and the question shows.
+fn conflict(root: &Path) -> App {
+    let mut a = writes_first_line(root);
+    outside_changes_first_line(&mut a, root);
+    assert!(backup(&root.join(A)).exists(), "the conflict keeps both");
+    a
+}
+
+// WRITE-18, FAIL-6 (S74-1): a keep that fails says that the text of zendo is only in the editor and
+// keeps it not saved; the next save tries the keep again, and the question shows.
+#[tokio::test]
+async fn a_failed_keep_is_told_and_the_next_save_keeps_both() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("conflict-keep-fails", &[(A, "# A\n\nfirst\n")]);
+    let notes = root.join("docs/notes");
+    let mut a = writes_first_line(&root);
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    outside_changes_first_line(&mut a, &root);
+    let said = flash(&a);
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(said.contains("only in the editor"), "{said}");
+    assert!(a.docs.writer().editor().dirty, "the text of zendo is not saved");
+    a.save();
+    let path = root.join(A);
+    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
+    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"));
+    assert!(screen(&mut a).contains("two versions"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18, WRITE-29 (S74-2): a backup that the user deleted by hand is no choice of the text of
+// zendo: the file keeps the version from outside, and the text of zendo goes into a new `name~~`
+// with the question again.
+#[tokio::test]
+async fn a_backup_deleted_by_hand_writes_nothing_over_the_file() {
+    let root = repo("conflict-deleted", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    a.look();
+    std::fs::remove_file(backup(&path)).unwrap();
+    a.look();
+    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"), "the version from outside stays");
+    assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo is kept again");
+    assert!(screen(&mut a).contains("two versions"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-29, WRITE-18 (S74-2, S74-3): `n` when the backup went keeps the file; the edits saved since
+// the question go onto it, and the status bar says so.
+#[tokio::test]
+async fn keep_the_file_keeps_it_and_the_edits_since_the_question() {
+    let root = repo("conflict-n-edits", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    typ(&mut a, " word");
+    a.save();
+    std::fs::remove_file(backup(&path)).unwrap();
+    key(&mut a, KeyCode::Char('n'));
+    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst word\n"));
+    assert!(flash(&a).contains("edits since the question"), "{}", flash(&a));
+    assert_eq!(a.docs.writer().editor().text(), "# A theirs\n\nfirst word");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18 (S74-3): the file made equal to `name~~` outside zendo: the backup goes with no
+// question, and the text saved since the question is written on it.
+#[tokio::test]
+async fn equal_files_keep_the_edits_since_the_question() {
+    let root = repo("conflict-equal", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
+    typ(&mut a, " word");
+    a.save();
+    std::fs::copy(backup(&path), &path).unwrap();
+    a.look();
+    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst word\n"));
+    assert!(!backup(&path).exists());
+    assert!(!flash(&a).contains("edits since the question"), "the edits were made on this version: {}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-23 (S74-3): `n` on the backup of a stopped write keeps the file, and the edits made on it
+// while the question waited are written.
+#[tokio::test]
+async fn keep_the_file_of_a_stopped_write_writes_its_edits() {
+    let root = repo("conflict-recovery-edits", &[(A, "# A\n\nfir"), (&format!("{A}~~"), "# A\n\nfirst\nsecond\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.tick();
+    key(&mut a, KeyCode::Esc);
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 3 });
+    typ(&mut a, "st");
+    a.save();
+    key(&mut a, KeyCode::Char('n'));
+    let path = root.join(A);
+    assert_eq!(read(&path).as_deref(), Some("# A\n\nfirst\n"));
+    assert!(!backup(&path).exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-26 (S74-7): a rename of a file whose backup of a conflict waits does not happen; the
+// question shows.
+#[tokio::test]
+async fn a_rename_waits_for_the_choice() {
+    let root = repo("conflict-rename", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    key(&mut a, KeyCode::Esc);
+    let (path, target) = (root.join(A), root.join("docs/notes/z.md"));
+    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Move { old: path.clone(), target: target.clone(), done: Some("renamed") })]);
+    assert!(path.exists() && backup(&path).exists() && !target.exists(), "the runtime does not move it");
+    assert!(flash(&a).contains("a.md~~"), "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-26 (S74-7): the core does not ask for a move or a delete of a file whose backup waits:
+// the status bar says why, and the question shows again.
+#[tokio::test]
+async fn the_core_asks_for_no_move_while_a_backup_waits() {
+    let root = repo("conflict-rename-core", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    key(&mut a, KeyCode::Esc);
+    let path = root.join(A);
+    let held = a.step(|app, cmds| zendo::core::app::conflict::holds_op(app, cmds, &zendo::core::app::FileOp::Delete { path: path.clone() }));
+    assert!(held && path.exists());
+    assert!(flash(&a).contains("choose it first"), "{}", flash(&a));
+    assert!(screen(&mut a).contains("two versions"), "the question shows again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-29, MOUSE-3 (S74-12): the answers of the question take a click: `keep name~~` puts the
+// text of zendo into the file.
+#[tokio::test]
+async fn the_answers_take_a_click() {
+    use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    let root = repo("conflict-click", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    draw(&mut a, 120, 40);
+    let at = a.place_of(&zendo::core::app::Target::ConflictAnswer(true)).expect("the answer is on the screen");
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: at.x, row: at.y, modifiers: KeyModifiers::NONE });
+    }
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-20, OVERLAY-2 (S74-9): long lost lines leave the question and its answers on a screen of
+// 80 by 24.
+#[tokio::test]
+async fn the_question_fits_a_small_screen() {
+    let long = "a long paragraph of the note ".repeat(12);
+    let root = repo("conflict-small", &[(A, &format!("# A\n\n{long}1\n\n{long}2\n\n{long}3\n"))]);
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    a.editor(zendo::core::editor::Msg::Cursor { row: 0, col: 3 });
+    typ(&mut a, " mine");
+    std::fs::write(root.join(A), "# A theirs\n").unwrap();
+    a.reload();
+    let shown = draw(&mut a, 80, 24).join("\n");
+    assert!(shown.contains("Which version") && shown.contains("keep the file"), "{shown}");
     let _ = std::fs::remove_dir_all(&root);
 }

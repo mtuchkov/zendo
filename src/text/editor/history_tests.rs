@@ -151,6 +151,21 @@ fn an_external_change_is_appended() {
     assert_eq!(e.text(), "note");
 }
 
+// UNDO-13, WRITE-12 (S74-5): a change of another writer above and below the text that is not
+// saved merges by lines: each change stays whole, and the cursor stays in its line.
+#[test]
+fn an_external_change_around_the_unsaved_text_merges_by_lines() {
+    let base: String = (0..10).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let mut e = document(&base);
+    e.flush(&base);
+    (e.row, e.col) = (5, 6);
+    type_keys(&mut e, " mine");
+    let theirs = base.replace("line 1", "line 1 theirs").replace("line 8", "line 8 theirs");
+    assert!(e.external(&theirs));
+    assert_eq!(e.text(), theirs.replace("line 5", "line 5 mine"));
+    assert_eq!((e.row, e.col), (5, 11), "the cursor stays after the typed text");
+}
+
 // UNDO-6: the file of the last save is no external change.
 #[test]
 fn the_saved_file_is_no_external_change() {

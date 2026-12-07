@@ -110,6 +110,19 @@ impl Op {
         op
     }
 
+    /// The operation that makes `b` from `a`, line by line: each run of changed lines is the
+    /// change between its same start and its same end, and the lines between runs are kept, so
+    /// that a place in a kept line maps to itself (UNDO-13, S74-5).
+    pub fn by_lines(a: &str, b: &str) -> Op {
+        let (x, y): (Vec<&str>, Vec<&str>) = (a.split_inclusive('\n').collect(), b.split_inclusive('\n').collect());
+        let mut op = Op::default();
+        for d in similar::capture_diff_slices(similar::Algorithm::Myers, &x, &y) {
+            let (old, new) = (x[d.old_range()].concat(), y[d.new_range()].concat());
+            Op::diff(&old, &new).0.iter().for_each(|part| op.push(part));
+        }
+        op
+    }
+
     /// The text after the operation; `None` when the operation does not fit the text (UNDO-11).
     pub fn apply(&self, s: &str) -> Option<String> {
         let mut out = String::with_capacity(s.len());

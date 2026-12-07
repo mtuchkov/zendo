@@ -54,6 +54,9 @@ pub(crate) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &Path, at: 
 /// Move a file, and its thread and session with it. The model has the new path at once; the
 /// runtime moves the file after the writes of the old path that wait.
 pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
+    if super::conflict::holds_op(app, cmds, &FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }) {
+        return;
+    }
     // The editors and the writes follow when the runtime answers (`file_done`).
     docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), editors: false });
     keys_moved(app, cmds, old, target);
@@ -179,7 +182,8 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Moved { old, target, done } => file_moved(app, cmds, &old, &target, done),
         Effect::MadeFile(path) => file_made(app, cmds, path),
         Effect::Open { ticket, path, text } => crate::core::app::files_open::open_document(app, cmds, ticket, path, text),
-        Effect::Do(op) => cmds.push(Cmd::File(op)),
+        Effect::Do(op) if !super::conflict::holds_op(app, cmds, &op) => cmds.push(Cmd::File(op)),
+        Effect::Do(_) => {}
         // The model follows the file since it asked for the move (`move_file`).
         Effect::Followed(asked) => cmds.push(Cmd::NoteFollowed { asked }),
         Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),

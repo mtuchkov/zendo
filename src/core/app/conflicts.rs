@@ -55,7 +55,7 @@ pub struct Versions {
 }
 
 impl Versions {
-    fn of(&self, side: Side) -> &Version {
+    pub fn of(&self, side: Side) -> &Version {
         if side == Side::File { &self.file } else { &self.backup }
     }
 }
@@ -107,6 +107,8 @@ struct Waiting {
     later: bool,
     /// The lines of the backup that the file does not have, the first ones, and their number.
     lost: (Vec<String>, usize),
+    /// The keep of the text of zendo failed: the text is only in the editor (S74-1).
+    failed: bool,
 }
 
 #[derive(Debug, Default)]
@@ -129,8 +131,10 @@ pub enum Msg {
     Found { path: PathBuf, found: Found },
     /// The answer of the user to the question that shows: a side, or later.
     Answer(Option<Side>),
-    /// A write of `path` waits for the choice: the question comes again (WRITE-26).
-    Again(PathBuf),
+    /// A write of `text` to `path` waits for the choice: the question comes again (WRITE-26).
+    Again { path: PathBuf, text: String },
+    /// A change of the file `path` waits for the choice: the question comes again (S74-7).
+    Show(PathBuf),
 }
 
 /// What the backups tell their parent.
@@ -139,11 +143,14 @@ pub enum Out {
     Ask(Reconcile),
     /// The backup of `path` waits: so do its writes (WRITE-26).
     Hold(PathBuf),
-    /// No backup of `path` waits any more. `side`: the choice of zendo that the disk has, whose
-    /// text is `text`; none: the backup went without it. `ours`: the backup held the text of zendo.
-    Done { path: PathBuf, side: Option<Side>, ours: bool, text: Option<String> },
+    /// No backup of `path` waits any more. `side`: the choice of zendo that the disk has; none:
+    /// the backup went with no choice of this zendo. `ours`: the backup held the text of zendo.
+    /// `versions`: the two files at the last read.
+    Done { path: PathBuf, side: Option<Side>, ours: bool, versions: Option<Versions> },
     /// A failure for the status bar (FAIL-6, WRITE-27).
     Flash(String),
+    /// The text of zendo of `path` is in no file: the editor keeps it as not saved (WRITE-3).
+    Unsaved(PathBuf),
 }
 
 /// The lines of the backup that the question shows at most.
@@ -159,7 +166,8 @@ impl Conflicts {
             Msg::Seen(seen) => self.seen(seen),
             Msg::Found { path, found } => self.found(path, found),
             Msg::Answer(side) => self.answer(side),
-            Msg::Again(path) => {
+            Msg::Again { path, text } => self.again(path, text),
+            Msg::Show(path) => {
                 self.waiting.get_mut(&path).into_iter().for_each(|waiting| waiting.later = false);
                 Vec::new()
             }
@@ -185,10 +193,7 @@ impl Conflicts {
             Found::Busy => Vec::new(),
             Found::None => self.done(path, None),
             Found::Chosen(side) => self.done(path, Some(side)),
-            Found::Failed(why) => {
-                self.waiting.get_mut(&path).into_iter().for_each(|waiting| waiting.chosen = None);
-                vec![Out::Flash(format!("{}: {why}", name(&path)))]
-            }
+            Found::Failed(why) => self.failed(path, &why),
             Found::Both(versions) => self.both(path, versions),
         }
     }
@@ -204,7 +209,7 @@ impl Conflicts {
         waiting.lost = lost(versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or(""));
         let mut outs = vec![Out::Hold(path.clone())];
         if versions.file.text().is_none() && versions.backup.text().is_none() {
-            outs.push(Out::Flash(format!("{name} and {name}~~ hold no text that zendo can read: compare them in another editor, keep the right one as {name}, then delete {name}~~")));
+            outs.push(Out::Flash(no_text_failure(&name)));
         } else if versions.file == versions.backup {
             waiting.chosen = Some(Side::File);
             outs.push(Out::Ask(Reconcile::Choose { path, keep: Side::File, file: versions.file.hash(), backup: versions.backup.hash() }));
@@ -216,8 +221,33 @@ impl Conflicts {
     /// No backup of `path` waits: the choice `side` is on the disk, or the backup went.
     fn done(&mut self, path: PathBuf, side: Option<Side>) -> Vec<Out> {
         let Some(waiting) = self.waiting.remove(&path) else { return Vec::new() };
-        let text = side.and_then(|side| waiting.versions.as_ref()?.of(side).text().map(str::to_string));
-        vec![Out::Done { path, side, ours: waiting.ours, text }]
+        vec![Out::Done { path, side, ours: waiting.ours, versions: waiting.versions }]
+    }
+
+    /// The runtime failed. A keep that failed leaves the text of zendo in the editor alone: it is
+    /// not saved, and the next write tries the keep again (S74-1). Else the question stays.
+    fn failed(&mut self, path: PathBuf, why: &str) -> Vec<Out> {
+        let name = name(&path);
+        let Some(waiting) = self.waiting.get_mut(&path) else { return vec![Out::Flash(format!("{name}: {why}"))] };
+        waiting.chosen = None;
+        if !(waiting.ours && waiting.versions.is_none()) {
+            return vec![Out::Flash(format!("{name}: {why}"))];
+        }
+        waiting.failed = true;
+        vec![Out::Flash(format!("{name}: zendo could not keep its text in {name}~~ ({why}): the text is only in the editor, not saved; the next save tries again")), Out::Unsaved(path)]
+    }
+
+    /// A write of `text` waits for the choice: the question comes again, and `name~~` keeps its
+    /// text (WRITE-26); a keep that failed goes again with `text` (S74-1); with no valid version,
+    /// the failure shows again (S74-10).
+    fn again(&mut self, path: PathBuf, text: String) -> Vec<Out> {
+        let Some(waiting) = self.waiting.get_mut(&path) else { return Vec::new() };
+        waiting.later = false;
+        if std::mem::take(&mut waiting.failed) {
+            return vec![Out::Ask(Reconcile::Keep { path, text })];
+        }
+        let no_text = waiting.versions.as_ref().is_some_and(|v| v.file.text().is_none() && v.backup.text().is_none());
+        if no_text { vec![Out::Flash(no_text_failure(&name(&path)))] } else { Vec::new() }
     }
 
     /// The answer of the user to the question that shows: the choice goes with the hashes of what
@@ -246,6 +276,11 @@ impl Conflicts {
     pub fn holds(&self, path: &Path) -> bool {
         self.waiting.contains_key(path)
     }
+}
+
+/// The failure of a file and its backup with no text (WRITE-27).
+fn no_text_failure(name: &str) -> String {
+    format!("{name} and {name}~~ hold no text that zendo can read: compare them in another editor, keep the right one as {name}, then delete {name}~~")
 }
 
 /// The name of a file for a message (FAIL-6).

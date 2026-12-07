@@ -163,7 +163,7 @@ impl Docs {
         // A backup of the file waits: the write waits for the choice, and the question comes
         // again (WRITE-26).
         if held {
-            return backups::conflicts_msg(self, crate::core::app::conflicts::Msg::Again(path), at);
+            return backups::conflicts_msg(self, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
         }
         vec![Out::Write { path, body, base: base.text, queued: base.queued }]
     }

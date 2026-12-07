@@ -3,7 +3,7 @@
 //! waits wait too (WRITE-26), and the choice of the user goes to the editors, the library and the
 //! writes (WRITE-29).
 use super::{Docs, Out, files_said};
-use crate::core::app::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut, Side};
+use crate::core::app::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
 use crate::core::app::{Cmd, Effect, FilesMsg, WritesMsg, WritesOut};
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
@@ -39,32 +39,86 @@ impl Docs {
                 Vec::new()
             }
             ConflictsOut::Flash(text) => vec![Out::Files(Effect::Flash(text))],
-            ConflictsOut::Done { path, side, ours, text } => self.chosen(path, (side, ours), text, at),
+            ConflictsOut::Unsaved(path) => {
+                crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
+                Vec::new()
+            }
+            ConflictsOut::Done { path, side: None, .. } => self.went(path),
+            ConflictsOut::Done { path, side: Some(side), ours, versions } => {
+                let chosen = versions.as_ref().and_then(|v| v.of(side).text()).map(str::to_string);
+                let zendo = versions.as_ref().and_then(|v| v.backup.text()).filter(|_| ours).map(str::to_string);
+                self.chosen(path, chosen, zendo, at)
+            }
         }
     }
 
-    /// No backup of `path` waits. The text of zendo goes on when the user chose it, or when the
-    /// backup went with no choice of zendo: on the file that holds it, or on the file as the model
-    /// knew it, and a change from outside comes back (WRITE-10). Else the version that the user
-    /// chose is the text of the document. A file with no text is read again.
-    fn chosen(&mut self, path: PathBuf, (side, ours): (Option<Side>, bool), text: Option<String>, at: DateTime<Local>) -> Vec<Out> {
-        let goes_on = side.is_none() || side == Some(Side::Backup) && ours;
-        let outs = self.writes.update(WritesMsg::Release { path: path.clone(), disk: text.clone(), write: goes_on });
-        let again = outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None });
-        let mut said = Vec::new();
-        match (again, text) {
-            (Some((body, base)), _) => {
-                self.files.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
-                said.push(Out::Write { path, body, base, queued: false });
+    /// The backup of `path` went with no choice of this zendo: no choice of the text of zendo. The
+    /// text that waits goes on no known base, so the runtime answers with the file, and a change
+    /// that meets it is a new conflict (S74-2); with no text that waits, the file is read again.
+    fn went(&mut self, path: PathBuf) -> Vec<Out> {
+        let outs = self.writes.update(WritesMsg::Unknown(path.clone()));
+        match outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None }) {
+            Some((body, base)) => vec![Out::Write { path, body, base, queued: false }],
+            None => self.files.update(FilesMsg::Reload).into_iter().map(files_said).collect(),
+        }
+    }
+
+    /// No backup of `path` waits: the file holds the version that the user chose, `chosen`. The
+    /// text that waits stays (S74-3): it goes on that file when it was made on it, or with its
+    /// edits moved onto it; edits that meet the chosen version are a new conflict. `zendo`: the
+    /// text of zendo in the backup, which the text that waits was made on; else the file.
+    fn chosen(&mut self, path: PathBuf, chosen: Option<String>, zendo: Option<String>, at: DateTime<Local>) -> Vec<Out> {
+        let waits = self.writes.text_of(&path).map(|(disk, latest)| (disk.map(str::to_string), latest.to_string()));
+        let Some(chosen) = chosen else { return self.no_text_chosen(path, waits.is_some()) };
+        let Some((disk, latest)) = waits else { return self.take(path, chosen, at) };
+        let base = zendo.or(disk);
+        if latest == chosen || base.as_deref() == Some(latest.as_str()) {
+            self.writes.update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
+            return self.take(path, chosen, at);
+        }
+        if base.as_deref() == Some(chosen.as_str()) {
+            return self.write_on(path, latest, chosen, at);
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match base.and_then(|base| crate::text::merge3::merge3(&base, &latest, &chosen)) {
+            Some(merged) => {
+                let mut said = self.take(path.clone(), merged.clone(), at);
+                said.extend(self.write_on(path, merged, chosen, at));
+                said.push(Out::Files(Effect::Flash(format!("{name}: the edits since the question went onto the version that stays"))));
+                said
             }
-            (None, Some(text)) => {
-                if !goes_on {
-                    let own = text.trim_end_matches('\n').to_string();
-                    crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Take { path: path.clone(), text: own });
-                }
-                self.files.update(FilesMsg::HasText { path, body: text, at });
+            None => {
+                self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: Some(chosen) });
+                let mut said = self.keep_both(path, latest);
+                said.push(Out::Files(Effect::Flash(format!("{name}: the edits since the question meet the version that stays: zendo keeps them in {name}~~ and asks again"))));
+                said
             }
-            (None, None) => said.extend(self.files.update(FilesMsg::Reload).into_iter().map(files_said)),
+        }
+    }
+
+    /// The editors and the library take `text` as the text of the document.
+    fn take(&mut self, path: PathBuf, text: String, at: DateTime<Local>) -> Vec<Out> {
+        let own = text.trim_end_matches('\n').to_string();
+        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Take { path: path.clone(), text: own });
+        self.files.update(FilesMsg::HasText { path, body: text, at });
+        Vec::new()
+    }
+
+    /// Write `body` on the file that holds `base`.
+    fn write_on(&mut self, path: PathBuf, body: String, base: String, at: DateTime<Local>) -> Vec<Out> {
+        self.writes.update(WritesMsg::Release { path: path.clone(), disk: Some(base.clone()), write: true, text: Some(body.clone()) });
+        self.files.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
+        vec![Out::Write { path, body, base: Some(base), queued: false }]
+    }
+
+    /// The user kept a file with no text: the text that waits stays in the editor, not saved.
+    fn no_text_chosen(&mut self, path: PathBuf, waited: bool) -> Vec<Out> {
+        self.writes.update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
+        let mut said: Vec<Out> = self.files.update(FilesMsg::Reload).into_iter().map(files_said).collect();
+        if waited {
+            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
+            said.push(Out::Files(Effect::Flash(format!("{name}: the version that stays has no text: the text of zendo is only in the editor, not saved"))));
         }
         said
     }

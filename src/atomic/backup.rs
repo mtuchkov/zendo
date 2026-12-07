@@ -19,19 +19,33 @@ impl Locked {
 
     /// Keeps `text` in a new backup beside the file, which keeps what it holds (WRITE-19). A
     /// backup that is there stays as it is (WRITE-30). The backup gets the permissions of the
-    /// file, where the file is there (WRITE-5), and is on the disk when this returns.
+    /// file, where the file is there (WRITE-5), and is on the disk when this returns. It is whole
+    /// or not there: the text goes into a hidden new file, which then gets the name of the backup
+    /// by a link, which no name that is there takes (S74-8).
     pub fn keep_beside(&self, text: &[u8]) -> io::Result<()> {
         self.keep_beside_with(text, &disk)
     }
 
     pub(crate) fn keep_beside_with(&self, text: &[u8], disk: Disk) -> io::Result<()> {
-        match disk(Step::Backup(&self.backup, text)) {
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(waits(&self.shown(&self.backup))),
-            made => made,
+        let temp = super::temp_beside(&self.backup);
+        let named = disk(Step::Backup(&temp, text))
+            .and_then(|()| if self.path.exists() { same_access(&self.path, &temp) } else { Ok(()) })
+            .and_then(|()| disk(Step::Folder(&temp)))
+            .and_then(|()| self.name_backup(&temp));
+        drop(fs::remove_file(&temp));
+        named.and_then(|()| disk(Step::Folder(&self.backup)))
+    }
+
+    /// The whole file `temp` gets the name of the backup, which no name that is there loses
+    /// (WRITE-30): a link; where the file system has no links, a rename while no backup is there,
+    /// under the lock of zendo.
+    fn name_backup(&self, temp: &std::path::Path) -> io::Result<()> {
+        let there = || fs::symlink_metadata(&self.backup).is_ok();
+        match fs::hard_link(temp, &self.backup) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists || there() => Err(waits(&self.shown(&self.backup))),
+            Err(_) => fs::rename(temp, &self.backup),
+            linked => linked,
         }
-        .and_then(|()| if self.path.exists() { same_access(&self.path, &self.backup) } else { Ok(()) })
-        .and_then(|()| disk(Step::Folder(&self.backup)))
-        .inspect_err(|_| drop(fs::remove_file(&self.backup)))
     }
 
     /// The choice of the backup: its bytes go in place into the file, which keeps its identity

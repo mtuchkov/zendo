@@ -130,8 +130,11 @@ impl Editor {
             return false;
         }
         let theirs = Op::diff(&self.history.logged, disk);
-        let unsaved = Op::diff(&self.history.logged, &self.text());
-        let (_, over) = Op::transform(&unsaved, &theirs);
+        // The changes merge by lines where they do not meet (S74-5); else OT moves the text.
+        let over = match crate::text::merge3::merge3(&self.history.logged, &self.text(), disk) {
+            Some(merged) => Op::by_lines(&self.text(), &merged),
+            None => Op::transform(&Op::diff(&self.history.logged, &self.text()), &theirs).1,
+        };
         let Some(text) = over.apply(&self.text()) else { return false };
         let at = over.map(self.offset());
         self.set_lines(&text);

@@ -42,9 +42,15 @@ fn keep(locked: &Locked, text: &str) -> Found {
 }
 
 /// The choice of the user goes to the disk while both files hold what the question showed;
-/// else neither changes, and the answer tells them again (WRITE-29).
+/// else neither changes, and the answer tells them again (WRITE-29). With no backup, the choice
+/// of the file is done; the choice of the backup is not, and the answer says that none is there
+/// (S74-2).
 fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash>)) -> Found {
-    let Found::Both(now) = found(locked) else { return found(locked) };
+    let now = match found(locked) {
+        Found::Both(now) => now,
+        Found::None if keep == Side::File => return Found::Chosen(Side::File),
+        told => return told,
+    };
     if (now.file.hash(), now.backup.hash()) != shown {
         return Found::Both(now);
     }

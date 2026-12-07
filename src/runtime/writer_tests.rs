@@ -233,3 +233,20 @@ fn a_command_of_a_backup_waits_in_the_queue_of_its_path() {
     assert_eq!(bodies, ["held one", "reconcile", "three"]);
     assert!(!*disk.overlapped.lock().unwrap());
 }
+
+// WRITE-1, WRITE-2 (S74-13, m4): a command of a backup pushed behind a write that waits does not
+// take its place, and a later write waits behind it.
+#[test]
+fn a_command_of_a_backup_goes_behind_a_write_that_waits() {
+    let (disk, writer, _answers) = writer();
+    let path = Path::new("/r/b.md");
+    writer.push(write(path, "held one", None));
+    disk.started(1);
+    writer.push(write(path, "two", Some("held one")));
+    writer.push(Cmd::Reconcile(crate::core::app::conflicts::Reconcile::Look { path: path.into() }));
+    writer.push(write(path, "three", Some("two")));
+    disk.let_go();
+    assert!(writer.settle(Some(Instant::now() + LONG)));
+    let bodies: Vec<String> = disk.started(4).into_iter().map(|(_, body, _)| body).collect();
+    assert_eq!(bodies, ["held one", "two", "reconcile", "three"]);
+}

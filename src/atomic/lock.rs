@@ -143,10 +143,12 @@ fn unlocked_read(path: &Path, backup: &Path, between: &dyn Fn(ReadStep)) -> io::
 
 /// Takes a lock of `file` with `try_lock`, with `tries` tries (WRITE-17).
 fn take(file: &File, try_lock: impl Fn(&File) -> Result<(), TryLockError>, tries: u32) -> io::Result<()> {
-    for _ in 0..tries {
+    for n in 1..=tries {
         match try_lock(file) {
             Ok(()) => return Ok(()),
-            Err(TryLockError::WouldBlock) => std::thread::sleep(LOCK_PAUSE),
+            // A pause between two tries, none after the last one (S74-11).
+            Err(TryLockError::WouldBlock) if n < tries => std::thread::sleep(LOCK_PAUSE),
+            Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(error)) => return Err(error),
         }
     }

@@ -1294,6 +1294,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   the waiting text merges by OT; (4) y after a stopped write replaces the editor text, the edits
   of the wait stay in undo; (5) keys only, no clicks; (6) W72-1 open; (7) a failed backup step
   flashes and the question stays.
+  Fixes of the review (part4) in 0.140.57: S74-1..5, 7..13; a three-way merge by lines
+  (`src/text/merge3.rs`) replaces the span rule. Open for the user (S74-6, C72-1): a quit while a
+  text of zendo waits for a choice drops it after up to 2 s. Proposed requirement (id by the user):
+  "If the user quits while a text of zendo waits for the choice of a version and `name~~` does
+  not hold that text, then the system shall not quit at the first quit, shall name the file and
+  the question in the status bar, and shall quit at a second quit; the exit shall not wait for a
+  write that waits for a choice." Default until then: today's behavior.
 - [ ] 7.3 The exit (WRITE-7). `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
   the config and the setup still write by a temporary file and a rename (`atomic::write`); 7.3
   moves them to `Locked::write`, or the user excepts the config files in ADR 0029.

@@ -80,12 +80,12 @@ fn a_held_write_waits_for_the_choice() {
     writes.update(Msg::Hold { path: path().into(), text: Some("mine\n".into()), disk: Some("theirs\n".into()) });
     let outs = writes.update(Msg::Ask { path: path().into(), text: "mine more\n".into(), known: Some("theirs\n".into()) });
     assert!(outs.contains(&Out::Held), "{outs:?}");
-    let outs = writes.update(Msg::Release { path: path().into(), disk: Some("mine\n".into()), write: true });
+    let outs = writes.update(Msg::Release { path: path().into(), disk: Some("mine\n".into()), write: true, text: None });
     assert_eq!(outs, vec![Out::Again { body: "mine more\n".into(), base: Some("mine\n".into()) }]);
     assert!(writes.waits(path()), "the write goes as a new request");
     let outs = writes.update(Msg::Ask { path: path().into(), text: "next\n".into(), known: None });
     assert!(!outs.contains(&Out::Held), "no backup waits any more");
     writes.update(Msg::Hold { path: path().into(), text: None, disk: None });
-    assert!(writes.update(Msg::Release { path: path().into(), disk: Some("theirs\n".into()), write: false }).is_empty());
+    assert!(writes.update(Msg::Release { path: path().into(), disk: Some("theirs\n".into()), write: false, text: None }).is_empty());
     assert!(writes.is_empty(), "the choice of the file drops the text of zendo");
 }

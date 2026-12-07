@@ -4,6 +4,7 @@ pub mod editor;
 pub mod field;
 pub mod loglet;
 pub mod ot;
+pub mod merge3;
 pub mod code;
 pub mod decor;
 pub mod highlight;

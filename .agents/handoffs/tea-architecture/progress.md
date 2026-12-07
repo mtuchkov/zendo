@@ -2349,3 +2349,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 13:05 7.2b committed as 0.140.54 (my own full check green); defaults C72-1..7 in the plan; next: s679-impl S72-9 batch then S73, s681-critic on 7.2b
 - 12-07 13:14 S72-9..11, D28-19, S71-30 committed as 0.140.55 (my own full check green)
 - 12-07 13:27 S73-1..7 committed as 0.140.56 (my own full check green)
+- 12-07 13:33 7.2b review (part4): S74-1 high (failed keep holds forever, text only in memory), S74-2 high (a backup gone without a choice -> zendo writes over the outside version), S74-3..7 medium (saved text dropped at a choice, meet misses prepend-vs-insert, meet asks too often, quit drops text, rename of a held file), S74-8..13 low; fixes to s679-impl
+- 12-07 13:57 S74 fixes committed as 0.140.57 (my own full check green); S74-6 requirement proposed to the user

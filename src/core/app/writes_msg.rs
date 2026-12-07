@@ -26,8 +26,11 @@ pub enum Msg {
     /// zendo that waits, when none waits yet; `disk`: what the file holds.
     Hold { path: PathBuf, text: Option<String>, disk: Option<String> },
     /// No backup of `path` waits: the file holds `disk` (none: as the model knew it). With `write`,
-    /// the text of zendo that waits goes on that file; else it goes.
-    Release { path: PathBuf, disk: Option<String>, write: bool },
+    /// the text of zendo that waits, or `text` in its place, goes on that file; else it goes.
+    Release { path: PathBuf, disk: Option<String>, write: bool, text: Option<String> },
+    /// The backup of `path` went with no choice of this zendo: what the file holds is not known,
+    /// and the text that waits goes only by the check of WRITE-10 (S74-2).
+    Unknown(PathBuf),
 }
 
 /// What the writes tell their parent.
@@ -71,7 +74,8 @@ impl Writes {
                 self.hold(path, text, disk);
                 None
             }
-            Msg::Release { path, disk, write } => self.release(&path, disk, write),
+            Msg::Release { path, disk, write, text } => self.release(&path, disk, write, text),
+            Msg::Unknown(path) => self.unknown(&path),
         };
         out.into_iter().collect()
     }

@@ -65,7 +65,8 @@ fn the_answer_goes_with_what_the_question_showed() {
     assert_eq!(outs, vec![Out::Ask(Reconcile::Choose { path: path(), keep: Side::Backup, file, backup })]);
     assert!(c.shown().is_none(), "the question goes while the choice runs");
     let outs = c.update(Msg::Found { path: path(), found: Found::Chosen(Side::Backup) });
-    assert_eq!(outs, vec![Out::Done { path: path(), side: Some(Side::Backup), ours: true, text: Some("zendo\nmine\n".into()) }]);
+    let versions = Versions { file: text("zendo\noutside\n"), backup: text("zendo\nmine\n") };
+    assert_eq!(outs, vec![Out::Done { path: path(), side: Some(Side::Backup), ours: true, versions: Some(versions) }]);
     assert!(!c.holds(&path()));
 }
 
@@ -113,9 +114,10 @@ fn a_look_asks_for_a_new_or_changed_backup() {
 fn a_backup_that_went_ends_the_wait() {
     let mut c = kept();
     c.update(Msg::Seen(BTreeMap::from([(path(), stamp(1))])));
-    assert_eq!(c.update(Msg::Seen(BTreeMap::new())), vec![Out::Ask(Reconcile::Look { path: path() })]);
+    c.update(Msg::Found { path: path(), found: both(text("zendo\noutside\n"), text("zendo\nmine\n")) });
+    assert_eq!(c.update(Msg::Seen(BTreeMap::new())), vec![Out::Ask(Reconcile::Look { path: path() })], "S74-13 (m6): the look of a backup that went");
     let outs = c.update(Msg::Found { path: path(), found: Found::None });
-    assert_eq!(outs, vec![Out::Done { path: path(), side: None, ours: true, text: None }]);
+    assert!(matches!(&outs[..], [Out::Done { side: None, ours: true, .. }]), "{outs:?}");
     assert!(!c.holds(&path()));
 }
 
@@ -126,7 +128,7 @@ fn a_question_put_off_comes_again_at_a_write() {
     c.update(Msg::Answer(None));
     assert!(c.shown().is_none());
     assert!(c.holds(&path()), "the writes still wait");
-    c.update(Msg::Again(path()));
+    c.update(Msg::Again { path: path(), text: "zendo\nmine\n".into() });
     assert!(c.shown().is_some());
 }
 
@@ -148,6 +150,7 @@ fn the_question_of_a_stopped_write_says_so() {
     c.update(Msg::Found { path: path(), found: both(text("half"), text("before\n")) });
     let (_, question) = c.shown().expect("the question");
     assert!(question.contains("did not end") && question.contains("before"), "{question}");
+    assert!(!question.contains("from before the write"), "S74-8: no claim of which file is whole: {question}");
 }
 
 // FAIL-6: a failure of the runtime is told, and the backup still waits.
@@ -159,4 +162,54 @@ fn a_failure_is_told_and_the_backup_waits() {
     assert!(matches!(&outs[..], [Out::Flash(f)] if f.contains("a.md") && f.contains("the disk is full")), "{outs:?}");
     assert!(c.holds(&path()));
     assert!(c.shown().is_some(), "the question shows again");
+}
+
+// WRITE-18, FAIL-6 (S74-1): a keep that fails holds the writes, says that the text is only in the
+// editor, marks it not saved, and the next write tries the keep again with its text.
+#[test]
+fn a_failed_keep_is_told_and_tried_again() {
+    let mut c = Conflicts::default();
+    c.update(Msg::Keep { path: path(), text: "zendo\nmine\n".into() });
+    let outs = c.update(Msg::Found { path: path(), found: Found::Failed("Permission denied".into()) });
+    assert!(matches!(&outs[..], [Out::Flash(f), Out::Unsaved(p)] if f.contains("only in the editor") && f.contains("Permission denied") && *p == path()), "{outs:?}");
+    assert!(c.holds(&path()));
+    let outs = c.update(Msg::Again { path: path(), text: "zendo\nmine more\n".into() });
+    assert_eq!(outs, vec![Out::Ask(Reconcile::Keep { path: path(), text: "zendo\nmine more\n".into() })]);
+}
+
+// WRITE-26: a write that waits asks nothing of the disk: `name~~` keeps its text.
+#[test]
+fn a_held_write_leaves_the_backup_as_it_is() {
+    let mut c = kept();
+    assert!(c.update(Msg::Again { path: path(), text: "zendo\nmine more\n".into() }).is_empty());
+}
+
+// WRITE-27, FAIL-6 (S74-10): each write held by a backup with no valid version shows the failure.
+#[test]
+fn a_held_write_with_no_valid_version_shows_the_failure_again() {
+    let mut c = Conflicts::default();
+    c.update(Msg::Found { path: path(), found: both(Version::Missing, Version::Bytes(BaseHash::of("x"))) });
+    let outs = c.update(Msg::Again { path: path(), text: "t".into() });
+    assert!(matches!(&outs[..], [Out::Flash(f)] if f.contains("a.md~~")), "{outs:?}");
+}
+
+// WRITE-20 (S74-9): a long lost line is cut, so that the question and its answers fit a screen.
+#[test]
+fn a_long_lost_line_is_cut() {
+    let mut c = Conflicts::default();
+    let long = "word ".repeat(100);
+    c.update(Msg::Found { path: path(), found: both(text("file\n"), text(&format!("{long}\n"))) });
+    let (_, question) = c.shown().expect("the question");
+    assert!(question.contains('…') && question.len() < 400, "{question}");
+}
+
+// WRITE-29 (S74-13, m2): a question put off comes again when a choice of zendo met other files.
+#[test]
+fn a_choice_that_met_other_files_shows_the_question_put_off() {
+    let mut c = kept();
+    c.update(Msg::Answer(None));
+    c.update(Msg::Found { path: path(), found: both(text("same\n"), text("same\n")) });
+    assert!(c.shown().is_none(), "two equal files go with no question");
+    c.update(Msg::Found { path: path(), found: both(text("other\n"), text("same\n")) });
+    assert!(c.shown().is_some());
 }

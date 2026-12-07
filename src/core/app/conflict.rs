@@ -32,9 +32,29 @@ pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     conflicts_msg(app, cmds, ConflictsMsg::Answer(answer));
 }
 
+/// A click on an answer of the question of a backup (WRITE-29, S74-12).
+pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+    if let Some(keep) = p.find(|t| if let Target::ConflictAnswer(keep) = t { Some(*keep) } else { None }) {
+        conflicts_msg(app, cmds, ConflictsMsg::Answer(Some(if keep { Side::Backup } else { Side::File })));
+    }
+}
+
 /// The answer that keeps the backup, and the words of the question that shows.
 pub fn question(app: &App) -> (String, String) {
     let (path, text) = app.docs.conflicts().shown().unwrap_or((std::path::Path::new(""), String::new()));
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     (format!("keep {name}~~"), text)
+}
+
+/// A move, a rename or a delete of a file whose backup waits does not go: the status bar says
+/// why, and the question shows again (WRITE-26, S74-7).
+pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
+    let (FileOp::Delete { path } | FileOp::Move { old: path, .. }) = op else { return false };
+    if !app.docs.conflicts().holds(path) {
+        return false;
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    crate::core::app::info::flash(app, format!("{name}: {name}~~ waits for the choice of the version that stays: choose it first"));
+    conflicts_msg(app, cmds, ConflictsMsg::Show(path.clone()));
+    true
 }

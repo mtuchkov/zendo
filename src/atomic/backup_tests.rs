@@ -91,6 +91,8 @@ fn the_text_of_zendo_does_not_go_over_a_backup() {
     fs::write(backup(&path), "older\n").unwrap();
     assert!(lock(&locks, &path).unwrap().keep_beside(b"zendo\n").is_err());
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "older\n");
+    let names: Vec<String> = fs::read_dir(path.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert_eq!(names.len(), 2, "no new file stays: {names:?}");
 }
 
 // WRITE-19: a file that went keeps its place empty; the text of zendo is in the backup.
@@ -103,8 +105,8 @@ fn the_text_of_zendo_goes_beside_a_file_that_went() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
 
-// WRITE-19, FAIL-7: a stop of zendo at each step of the keep loses the version from outside never;
-// a backup that is there holds a part of the text of zendo at most.
+// WRITE-19, FAIL-7 (S74-8): a stop of zendo at each step of the keep loses the version from outside
+// never; a backup that is there holds the whole text of zendo.
 #[test]
 fn a_stop_during_the_keep_loses_no_version() {
     let (path, locks) = file("keep-stops");
@@ -114,8 +116,9 @@ fn a_stop_during_the_keep_loses_no_version() {
     };
     let check = |when: &str| {
         assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n", "{when}");
-        let kept = fs::read(backup(&path)).unwrap_or_default();
-        assert!(b"zendo\n".starts_with(&kept), "{when}: {kept:?}");
+        // S74-8: the backup is whole or not there: a part of the text of zendo is no version.
+        let kept = fs::read(backup(&path)).ok();
+        assert!(kept.is_none() || kept.as_deref() == Some(b"zendo\n".as_slice()), "{when}: {kept:?}");
     };
     stops_at_each_step(&path, &locks, start, |locked, disk| locked.keep_beside_with(b"zendo\n", disk), check);
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");

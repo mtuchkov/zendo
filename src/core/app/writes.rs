@@ -3,7 +3,6 @@
 //! what the file held when the model last knew it and the last text that the model asked for, so
 //! that a change of the file from outside is merged with that text and never written over
 //! (WRITE-10, WRITE-12, WRITE-13).
-use crate::text::ot::Op;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -46,6 +45,9 @@ struct Waiting {
     /// The text of the last request.
     latest: String,
     after: Vec<AfterWrite>,
+    /// What the file holds is not known: the next change from outside meets the text unless it
+    /// is the text (S74-2).
+    unknown: bool,
 }
 
 /// Texts are the whole texts of the files, with the new lines at their end (WRITE-13).
@@ -64,7 +66,7 @@ impl Writes {
         match self.waiting.get_mut(path) {
             Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text.to_string())), queued: true },
             None => {
-                self.waiting.insert(path.to_path_buf(), Waiting { disk: known.map(str::to_string), latest: text.to_string(), after: Vec::new() });
+                self.waiting.insert(path.to_path_buf(), Waiting { disk: known.map(str::to_string), latest: text.to_string(), after: Vec::new(), unknown: false });
                 Base { text: known.map(str::to_string), queued: false }
             }
         }
@@ -100,14 +102,17 @@ impl Writes {
     /// None when the model knows this change already, from the answer to an earlier request.
     fn outside(&mut self, path: &Path, disk: &str) -> Option<Result<String, String>> {
         let waiting = self.waiting.get_mut(path)?;
+        if std::mem::take(&mut waiting.unknown) {
+            waiting.disk = Some(disk.to_string());
+            return Some(if waiting.latest == disk { Ok(disk.to_string()) } else { Err(waiting.latest.clone()) });
+        }
         if waiting.disk.as_deref() == Some(disk) {
             return None;
         }
-        if super::conflicts::meet(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk) {
+        let Some(merged) = crate::text::merge3::merge3(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk) else {
             waiting.disk = Some(disk.to_string());
             return Some(Err(waiting.latest.clone()));
-        }
-        let merged = merge(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk);
+        };
         waiting.disk = Some(disk.to_string());
         waiting.latest = merged.clone();
         Some(Ok(merged))
@@ -117,7 +122,7 @@ impl Writes {
     /// does yet, on the file that holds `disk` (WRITE-26).
     fn hold(&mut self, path: PathBuf, text: Option<String>, disk: Option<String>) {
         if let Some(latest) = text.filter(|_| !self.waiting.contains_key(&path)) {
-            self.waiting.insert(path.clone(), Waiting { disk: disk.clone(), latest, after: Vec::new() });
+            self.waiting.insert(path.clone(), Waiting { disk: disk.clone(), latest, after: Vec::new(), unknown: false });
         }
         if let (Some(waiting), Some(disk)) = (self.waiting.get_mut(&path), disk) {
             waiting.disk = Some(disk);
@@ -127,9 +132,12 @@ impl Writes {
 
     /// No backup of `path` waits; the file holds `disk`, or what the model knew. With `write`, the
     /// text that waits goes on that file, when it differs; else it goes, with its steps.
-    fn release(&mut self, path: &Path, disk: Option<String>, write: bool) -> Option<writes_msg::Out> {
+    fn release(&mut self, path: &Path, disk: Option<String>, write: bool, text: Option<String>) -> Option<writes_msg::Out> {
         self.held.remove(path);
         let waiting = self.waiting.get_mut(path)?;
+        if let Some(text) = text {
+            waiting.latest = text;
+        }
         if let Some(disk) = disk {
             waiting.disk = Some(disk);
         }
@@ -145,6 +153,20 @@ impl Writes {
         self.waiting.remove(path);
     }
 
+    /// The backup of `path` went with no choice of this zendo: the text that waits goes on no
+    /// known base, so that the runtime answers with the file (WRITE-10, S74-2).
+    fn unknown(&mut self, path: &Path) -> Option<writes_msg::Out> {
+        self.held.remove(path);
+        let waiting = self.waiting.get_mut(path)?;
+        waiting.unknown = true;
+        Some(writes_msg::Out::Again { body: waiting.latest.clone(), base: None })
+    }
+
+    /// What the file `path` held when the model knew it last, and the text that waits for it.
+    pub(crate) fn text_of(&self, path: &Path) -> Option<(Option<&str>, &str)> {
+        self.waiting.get(path).map(|waiting| (waiting.disk.as_deref(), waiting.latest.as_str()))
+    }
+
     /// The paths whose writes wait.
     pub fn waiting_paths(&self) -> Vec<PathBuf> {
         self.waiting.keys().cloned().collect()
@@ -158,14 +180,6 @@ impl Writes {
     pub fn is_empty(&self) -> bool {
         self.waiting.is_empty()
     }
-}
-
-/// `mine` with the change from `base` to `theirs` in it. When the two changes do not fit
-/// together, `mine` stays as it is.
-fn merge(base: &str, mine: &str, theirs: &str) -> String {
-    let (ours, outside) = (Op::diff(base, mine), Op::diff(base, theirs));
-    let (_, over) = Op::transform(&ours, &outside);
-    over.apply(mine).unwrap_or_else(|| mine.to_string())
 }
 
 #[path = "writes_msg.rs"]
