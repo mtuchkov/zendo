@@ -2358,3 +2358,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 14:30 fix review of a793de4a: S74-1..5, 7..13 accepted; new S74-14 medium (a keep that meets an existing backup takes it for zendo's text; y then loses the chosen version), S74-15 medium (merge3 with two equal adjacent lines drops a line both kept), S74-16..19 low (cursor, unsaved text at a keyless choice, 8 mutants, WRITE-12/UNDO-13 still name OT: a draft ADR for the user); queued before S75
 - 12-07 14:32 7.3 committed as 0.140.60 (my own full check green); E73-1, E73-2 in the plan; next: S74-14..19 then S75
 - 12-07 14:50 S74-14..19 committed as 0.140.61 (my own full check green); ADR 0032 draft for the user; next: S75 batch
+- 12-07 14:55 fix review of a42a9cc2: all accepted, new S73-12 low; 7.3 review (part6): S76-1 medium (quit from the float loses its text on a failed write), S76-2..8 low; E73-1 for the user, E73-2 message to stderr; queued after S75
+- 12-07 15:02 S75-1..7 committed as 0.140.62 (my own full check green); next: S76 batch

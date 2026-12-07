@@ -5,9 +5,9 @@ use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 
 impl Files {
-    /// A load of the documents waits for its answer.
-    pub fn load_waits(&self) -> bool {
-        self.notes.is_waiting()
+    /// The ticket of the load of the documents that waits for its answer.
+    pub fn waiting_load(&self) -> Option<crate::core::app::Ticket> {
+        self.notes.waiting()
     }
 
     /// The document `path` has the text `body` since `at`: zendo asked for its write. The open

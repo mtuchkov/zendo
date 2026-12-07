@@ -140,3 +140,19 @@ fn a_file_whose_backup_waits_takes_no_move_and_no_delete() {
     let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
     assert!(!commands.iter().any(|c| matches!(c, Cmd::File(_))), "{commands:?}");
 }
+
+#[test]
+fn a_load_asked_after_a_write_is_not_read_again() {
+    // WRITE-31 (S75-4): the ordered lane reads a load that the core asked after a write once the
+    // write ended: the end of the write asks for no second load.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&asked).is_some(), "a load waits");
+    crate::core::app::files::note_written(&mut app, &mut cmds, path, Ok("# A\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_none(), "{after:?}");
+}

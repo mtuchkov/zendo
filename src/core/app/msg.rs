@@ -56,6 +56,9 @@ pub enum Msg {
     QuestionNotSent { key: String, why: String },
     /// A document was not written: its file holds `disk`, a change from outside zendo.
     NoteOutside { path: PathBuf, disk: String },
+    /// The watch of the folders of the documents did not start, for this reason: the look of
+    /// each second goes on (FAIL-1, S75-7).
+    WatchFailed(String),
     /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
     Backup { path: PathBuf, found: crate::core::app::conflicts::Found },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
@@ -189,6 +192,7 @@ impl Msg {
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",
+            Msg::WatchFailed(_) => "WatchFailed",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",

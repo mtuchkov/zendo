@@ -1308,7 +1308,8 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   in the command line, outside the runtime and its lock folder); ADR 0029 asks one function for
   all user data: an exception in ADR 0029, or a later step. Default: keep them. (E73-2) A request
   that never started before the limit is lost, as the spec says; its message shows only in the
-  last frame. Default: accept. `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
+  last frame. Default: accept the loss; the message (S76-5) names the files and goes to stderr
+  after the terminal is restored. Review (part6): E73-1 is not done until the user decides. `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
   the config and the setup still write by a temporary file and a rename (`atomic::write`); 7.3
   moves them to `Locked::write`, or the user excepts the config files in ADR 0029.
 

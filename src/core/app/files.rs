@@ -112,9 +112,10 @@ pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body
 pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, result: Result<String, String>) {
     match result {
         Ok(disk) => {
-            // WRITE-31: a load that waits may have read the file before this write: it is old, and
-            // the documents are read again.
-            if app.docs.files().load_waits() {
+            // WRITE-31: a load that waited when the write was asked may have read the file before
+            // it: it is old, and the documents are read again. A load asked later reads after the
+            // write in the ordered lane (S75-4).
+            if app.docs.load_from_before(&path) {
                 reload(app, cmds);
             }
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));
@@ -237,7 +238,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
         crate::core::app::tree::load_structure(app, cmds);
     }
     if changed.notes {
-        reload(app, cmds);
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ReloadSoon));
         crate::core::work::mark_tree(app, cmds);
     }
 }

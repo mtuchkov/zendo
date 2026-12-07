@@ -246,7 +246,7 @@ impl Files {
         }
         let news = !std::mem::replace(&mut self.load_failed, true);
         let said = news.then(|| Effect::flash(format!("the notes stay as they were: {error}"))).flatten();
-        [Some(Effect::Loaded), said].into_iter().flatten().collect()
+        [Some(Effect::Loaded), said, self.disk.take_again().then(|| self.reload())].into_iter().flatten().collect()
     }
 
     fn show_note(&mut self, i: usize) {

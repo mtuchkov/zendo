@@ -649,3 +649,16 @@ fn a_backup_is_no_change_of_the_notes() {
     assert!(!notes_changed(&mut f, &[]), "the old load is not taken: a is no busy file");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// WRITE-16 (S75-1): a look that asks for the notes while a load waits asks for no second load: the
+// load goes once more when the answer comes.
+#[test]
+fn a_load_that_waits_takes_the_next_one() {
+    let (root, mut f) = repo("load-soon");
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    assert!(f.update(crate::core::app::FilesMsg::ReloadSoon).is_empty(), "no second load while one waits");
+    let effects = f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: Vec::new(), gone: Vec::new(), waiting: Vec::new(), busy: Vec::new() });
+    assert!(matches!(&effects[..], [Effect::Loaded, Effect::Load { .. }]), "{effects:?}");
+    assert!(f.update(crate::core::app::FilesMsg::ReloadSoon).is_empty(), "the load after the answer waits now");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -482,6 +482,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let seen = zendo::docs::disk::look(&look);
     assert_eq!(seen.notes.0, 2);
     let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(Box::new(seen)), clock::now());
+    let commands = loads_after(&mut core, commands);
     assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core saw the new note: {commands:?}");
     // The note goes before the next look of the source.
     std::fs::remove_file(root.join("docs/notes/2026-11-20-b.md")).unwrap();
@@ -492,7 +493,18 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let _ = std::fs::remove_dir_all(&root);
     let told = told.expect("the source tells the disk with one note");
     let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(told), clock::now());
+    let commands = loads_after(&mut core, commands);
     assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core loads the notes again: {commands:?}");
+}
+
+/// The commands of a step that saw a change of the notes: while a load waits, the change asks for
+/// the next load at the answer of that load (S75-1), which the test gives.
+fn loads_after(core: &mut zendo::core::app::App, commands: Vec<zendo::core::app::Cmd>) -> Vec<zendo::core::app::Cmd> {
+    let asked = commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. }));
+    match core.docs.files().waiting_load().filter(|_| !asked) {
+        Some(ticket) => zendo::core::app::step::update(core, Msg::NotesLoaded { ticket, notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }, clock::now()),
+        None => commands,
+    }
 }
 
 /// A message of the agent group to a bare core, as its parent sends one; the commands that it asks

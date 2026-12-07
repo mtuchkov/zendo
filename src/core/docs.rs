@@ -21,6 +21,9 @@ pub struct Docs {
     conflicts: crate::core::app::conflicts::Conflicts,
     /// The delta and the visit that counts.
     work: Work,
+    /// The load that waited when the model asked for the last write of each path: only that load
+    /// can have read the file before the write (WRITE-31, S75-4).
+    load_before: std::collections::HashMap<std::path::PathBuf, crate::core::app::Ticket>,
     /// The tabs of the note pane of each agent session (TABS-3).
     tabs: std::collections::BTreeMap<usize, crate::core::tabs::Tabs>,
 }
@@ -127,6 +130,12 @@ impl Docs {
         &self.conflicts
     }
 
+    /// A load that waited when the model asked for a write of `path` still waits: it may have
+    /// read the file before the write ended (WRITE-31, S75-4).
+    pub fn load_from_before(&self, path: &std::path::Path) -> bool {
+        self.load_before.get(path).is_some_and(|ticket| self.files.waiting_load() == Some(*ticket))
+    }
+
     /// The loglets of the documents (UNDO-4).
     pub fn logs(&self) -> &crate::setup::logs::Logs {
         &self.logs
@@ -153,6 +162,10 @@ impl Docs {
         // The whole texts, with their new lines at the end: the base is the hash of the bytes of
         // the file (WRITE-13).
         let known = self.files.body_of(&path).map(str::to_string);
+        match self.files.waiting_load() {
+            Some(ticket) => drop(self.load_before.insert(path.clone(), ticket)),
+            None => drop(self.load_before.remove(&path)),
+        }
         let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
         let held = outs.contains(&WritesOut::Held);
         let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");

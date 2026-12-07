@@ -37,6 +37,11 @@ impl<T> Latest<T> {
         self.waiting.is_some()
     }
 
+    /// The ticket of the request that waits.
+    pub fn waiting(&self) -> Option<Ticket> {
+        self.waiting
+    }
+
     /// The ticket of a new request, and the ticket of the request that it replaces, which the
     /// caller cancels (TICKET-4, TICKET-6).
     pub fn start(&mut self) -> (Ticket, Option<Ticket>) {

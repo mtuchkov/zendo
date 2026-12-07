@@ -24,6 +24,9 @@ pub enum Msg {
     Done { op: crate::core::app::FileOp, result: Result<Option<String>, crate::core::app::Refusal>, at: chrono::DateTime<chrono::Local> },
     /// Read the documents again.
     Reload,
+    /// Read the documents again after the load that waits, or now when none waits: a look that
+    /// saw a change asks no second load in the ordered lane (S75-1).
+    ReloadSoon,
     /// The next look at the disk; the paths that the screen names, to watch.
     NextLook,
     Watch(Vec<PathBuf>),
@@ -92,10 +95,11 @@ impl Files {
             Msg::Done { op, result, at } => self.done(op, result, at),
             Msg::Loaded { ticket, notes, gone, waiting, busy } => {
                 let taken = self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path));
-                if taken {
-                    self.disk.busy(busy);
+                if !taken {
+                    return Vec::new();
                 }
-                taken.then_some(Effect::Loaded)
+                self.disk.busy(busy);
+                return [Some(Effect::Loaded), self.disk.take_again().then(|| self.reload())].into_iter().flatten().collect();
             }
             Msg::LoadFailed { ticket, error } => return self.load_failed(ticket, &error),
             Msg::NextLook => Some(Effect::Look(self.next_look())),
@@ -145,6 +149,8 @@ impl Files {
     fn change(&mut self, msg: Msg) -> Option<Effect> {
         match msg {
             Msg::Reload => return Some(self.reload()),
+            Msg::ReloadSoon if self.notes.is_waiting() => self.disk.again(),
+            Msg::ReloadSoon => return Some(self.reload()),
             Msg::Open { path, at } => return self.open(path, at),
             Msg::Opened { ticket, path, read } => return self.opened(ticket, path, read.map(|n| *n)),
             Msg::Refused { path, why } => self.refused = (self.current.as_ref() == Some(&path)).then_some((path, why)),

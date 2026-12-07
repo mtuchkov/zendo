@@ -144,6 +144,10 @@ fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&T
     loop {
         let Some(look) = watched(&look).filter(|_| !sink.is_closed()) else { return };
         folders.follow(&super::folder_watch::folders_of(&look.notes, look.open.as_deref()));
+        // A watch that does not start is told once; the look goes on (FAIL-1, S75-7).
+        if let Some(why) = folders.failure() {
+            let _ = sink.send(Msg::WatchFailed(why));
+        }
         tell_disk(told, &sink, (&look, does), false);
         folders.wait(every);
     }

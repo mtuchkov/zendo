@@ -172,6 +172,8 @@ pub(crate) struct Watch {
     /// The number of the notes, and the newest change of a note or of the open document.
     notes: (usize, Option<SystemTime>),
     busy: Vec<PathBuf>,
+    /// A look saw a change while a load waited: one more load after it (S75-1).
+    again: bool,
 }
 
 impl Watch {
@@ -184,6 +186,16 @@ impl Watch {
         let changed = !first && (notes != self.notes || ended);
         self.notes = notes;
         changed
+    }
+
+    /// One more load after the one that waits.
+    pub(super) fn again(&mut self) {
+        self.again = true;
+    }
+
+    /// The load that waited has its answer: one more goes, if a look asked for it.
+    pub(super) fn take_again(&mut self) -> bool {
+        std::mem::take(&mut self.again)
     }
 
     /// The files whose read was busy at the load that the core took last.

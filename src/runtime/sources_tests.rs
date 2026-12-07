@@ -158,3 +158,85 @@ fn a_look_of_the_core_that_panics_tells_its_failure() {
     let told = next(&mut inbox, Duration::from_secs(5));
     assert!(matches!(&told, Some(Msg::CommandFailed { command, error }) if command == "LookAtDisk" && error.contains("a defect in a look")), "{told:?}");
 }
+
+/// The messages of a source within `wait`.
+fn all(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -> Vec<Msg> {
+    let end = std::time::Instant::now() + wait;
+    let mut out = Vec::new();
+    while std::time::Instant::now() < end {
+        match inbox.try_recv() {
+            Ok(msg) => out.push(msg),
+            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    out
+}
+
+// WRITE-16 (S75-1): a folder that changes all the time gives a few looks a second, not one for
+// each change.
+#[test]
+fn a_busy_folder_gives_few_looks() {
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-busy-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    sources.disk_every = Duration::from_secs(60);
+    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    assert!(matches!(next(&mut inbox, Duration::from_secs(5)), Some(Msg::DiskSeen(_))));
+    let dir = root.join("docs");
+    let busy = std::thread::spawn(move || (0..100).for_each(|n| {
+        std::fs::write(dir.join(format!("{n}.md")), "x").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+    }));
+    let seen = all(&mut inbox, Duration::from_secs(3)).into_iter().filter(|m| matches!(m, Msg::DiskSeen(_))).count();
+    busy.join().unwrap();
+    sources.sync(&[], &mut Record::default());
+    assert!((1..=6).contains(&seen), "{seen} looks for 100 changes in 2 s");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-16 (S75-6, M9): the folder of an open document outside the notes folder, and the folder of
+// the file that a linked open document names, are watched.
+#[test]
+fn the_folder_of_the_open_document_is_watched() {
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-open-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    for folder in ["docs", "away", "real"] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+    }
+    std::fs::write(root.join("away/plan.md"), "# Plan\n").unwrap();
+    std::fs::write(root.join("real/target.md"), "# Target\n").unwrap();
+    std::os::unix::fs::symlink(root.join("real/target.md"), root.join("away/link.md")).unwrap();
+    for (open, changed) in [("away/plan.md", "away/plan.md"), ("away/link.md", "real/target.md")] {
+        let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        let mut sources = Sources::new(sink);
+        sources.disk_every = Duration::from_secs(60);
+        let look = Look { open: Some(root.join(open)), ..look(&root) };
+        sources.sync(&[Sub::Disk(look)], &mut Record::default());
+        assert!(matches!(next(&mut inbox, Duration::from_secs(5)), Some(Msg::DiskSeen(_))));
+        std::thread::sleep(Duration::from_millis(300));
+        std::fs::write(root.join(changed), "# Changed and longer\n").unwrap();
+        assert!(matches!(next(&mut inbox, Duration::from_secs(5)), Some(Msg::DiskSeen(_))), "{open}: the change comes at once");
+        sources.sync(&[], &mut Record::default());
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-1 (S75-7): a watch that does not start is told to the core once; the look goes on.
+#[test]
+fn a_watch_that_does_not_start_is_told() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-refused-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::set_permissions(root.join("docs"), std::fs::Permissions::from_mode(0o000)).unwrap();
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = Sources::new(sink);
+    sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
+    let told = all(&mut inbox, Duration::from_millis(2500));
+    sources.sync(&[], &mut Record::default());
+    std::fs::set_permissions(root.join("docs"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(told.iter().filter(|m| matches!(m, Msg::WatchFailed(_))).count(), 1, "{told:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
