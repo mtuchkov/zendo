@@ -35,6 +35,11 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         if target.to_string_lossy().contains("never") {
             std::thread::sleep(Duration::from_secs(30));
         }
+        // A move to a name with "done" ends and answers.
+        if target.to_string_lossy().contains("done") {
+            let Cmd::File(op) = command else { unreachable!() };
+            return vec![Msg::FileDone { op, result: Ok(None) }];
+        }
         return Vec::new();
     }
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
@@ -716,4 +721,99 @@ fn a_way_out_names_a_write_that_a_backup_stopped() {
     drop(executor);
     let why = given.expect("the way out names the text");
     assert!(why.contains("way-out-backup") && why.contains("not saved") && !why.contains("ended before"), "{why}");
+}
+
+/// The app with the note `a.md` on real files in `root`, loaded, and the moves of `a.md` to `b.md`
+/// and of `b.md` to `c.md`, the second held behind the first, then a save of the note under its
+/// last name, and the quit when `quit`; the executor has the commands. The paths of the three
+/// files.
+fn moved_and_saved(root: &std::path::Path, quit: bool) -> (App, Executor, UnboundedReceiver<Msg>, [PathBuf; 3]) {
+    let _ = std::fs::remove_dir_all(root);
+    let notes = root.join("docs/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let (a, b, c) = (notes.join("a.md"), notes.join("b.md"), notes.join("c.md"));
+    std::fs::write(&a, "# A\n").unwrap();
+    let (results, answers) = unbounded_channel();
+    let executor = Executor::start(Context::new(root.to_path_buf()), results);
+    let mut app = crate::core::app::new::tests::app();
+    let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let note = crate::docs::notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
+    drop(crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note], &[], Vec::new())));
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files_apply::move_file(app, cmds, &a, &b);
+        crate::core::app::files_apply::move_file(app, cmds, &b, &c);
+        crate::core::app::files::write_doc(app, cmds, c.clone(), "# A\nmore\n".into());
+        if quit {
+            crate::core::app::conflict::quit(app, cmds);
+        }
+    });
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    (app, executor, answers, [a, b, c])
+}
+
+/// The three files: whether `a.md` and `b.md` are there, and what `c.md` holds.
+fn files_of([a, b, c]: &[PathBuf; 3]) -> (bool, bool, Option<String>) {
+    (a.exists(), b.exists(), std::fs::read_to_string(c).ok())
+}
+
+#[tokio::test]
+async fn a_save_under_the_name_of_a_held_move_waits_for_the_move() {
+    // FILES-13, WRITE-7, NOTE-35 (B4B-82): a save of the note under the name that a held move goes
+    // to makes no second file: the note is in its last file, with the saved text, after the exit.
+    let root = crate::runtime::test_folder::temp("zendo-exit-held-save");
+    let (mut app, mut executor, mut answers, files) = moved_and_saved(&root, true);
+    let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+    drop(executor);
+    let found = files_of(&files);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
+    assert_eq!(found, (false, false, Some("# A\nmore\n".to_string())), "the note is in its last file");
+}
+
+#[test]
+fn a_way_out_with_a_save_under_the_name_of_a_held_move_makes_no_second_file() {
+    // FILES-13, WRITE-7 (B4B-82): the same through a way out: no second file is made; the held
+    // move that no executor takes any more is named.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-held-save");
+    let (mut app, mut executor, mut answers, files) = moved_and_saved(&root, false);
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    let (a, b, c) = files_of(&files);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(!a && (c.is_none() || !b), "one file of the note: b.md {b}, c.md {c:?}");
+}
+
+#[test]
+fn a_way_out_names_no_move_that_ended() {
+    // WRITE-7, S76-38 (B4B-80): a write never ends in the limit, and a move ends: its answer comes
+    // with the drain, and the way out names only the write.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files_apply::move_file(app, cmds, std::path::Path::new("/exit/pm.md"), std::path::Path::new("/exit/pn-done.md")));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    write_of(&mut app, &executor, "probe-pw.md", "never\n");
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let why = given.expect("the write that did not end");
+    assert!(why.contains("probe-pw.md") && !why.contains("pm.md"), "{why}");
+}
+
+#[test]
+fn a_way_out_names_each_text_that_a_backup_stopped() {
+    // FAIL-2, WRITE-26 (B4B-81): two writes, each stopped by a backup that waits: the way out
+    // names both texts, as texts that wait for the choice of a version, not as failed writes.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    write_of(&mut app, &executor, "probe-bk-1.md", "backup one\n");
+    write_of(&mut app, &executor, "probe-bk-2.md", "backup two\n");
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    let why = given.expect("the texts that a backup stopped");
+    assert!(why.contains("probe-bk-1.md") && why.contains("probe-bk-2.md"), "{why}");
+    assert!(why.contains("choice of a version") && !why.contains("failed"), "{why}");
 }

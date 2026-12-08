@@ -23,9 +23,14 @@ struct Ask {
     sent: bool,
 }
 
-/// The waiting moves, in the order of their asks: each ends at its answer, done or refused.
+/// A write whose name a held move goes to: its path, its text, its base, whether it waits on the
+/// write before it, and whether it is of a new note.
+pub(super) type HeldWrite = (PathBuf, String, (Option<String>, bool, bool));
+
+/// The waiting moves, in the order of their asks: each ends at its answer, done or refused; and
+/// the writes that wait for a held move to their name, which go after that move (B4B-82).
 #[derive(Default)]
-pub(super) struct Moves(Vec<Ask>);
+pub(super) struct Moves(Vec<Ask>, Vec<HeldWrite>);
 
 impl Moves {
     /// The core asked for the move of `old` to `new`; it goes to the runtime now unless a waiting
@@ -71,6 +76,24 @@ impl Moves {
     /// A waiting move leaves the name `path`.
     pub(super) fn from(&self, path: &Path) -> bool {
         self.0.iter().any(|ask| ask.old == path)
+    }
+
+    /// A held move goes to the name `path`: a write there waits for it, or the file that it
+    /// makes stops the move (B4B-82).
+    pub(super) fn held_into(&self, path: &Path) -> bool {
+        self.0.iter().any(|ask| !ask.sent && ask.new == path)
+    }
+
+    /// A write waits for the held move to its name.
+    pub(super) fn hold(&mut self, write: HeldWrite) {
+        self.1.push(write);
+    }
+
+    /// The writes that waited for the moves to `targets`, which go to the runtime now.
+    fn writes_into(&mut self, targets: &[PathBuf]) -> Vec<HeldWrite> {
+        let (now, later): (Vec<HeldWrite>, Vec<HeldWrite>) = std::mem::take(&mut self.1).into_iter().partition(|(path, ..)| targets.contains(path));
+        self.1 = later;
+        now
     }
 
     /// A waiting move goes to the name `path`.
@@ -146,8 +169,18 @@ impl Docs {
             _ => Vec::new(),
         };
         let effect = self.moved(effect);
+        // The writes that waited for these moves go after them, on the file that they moved
+        // (B4B-82).
+        let targets: Vec<std::path::PathBuf> = held.iter().map(|(_, target)| target.clone()).collect();
+        // They go in the part of the library, after the moves, not before them in the part of the
+        // root.
+        let as_command = |out: Out| match out {
+            Out::Write { path, body, base, queued, new } => Out::Cmd(crate::core::app::Cmd::WriteNote { path, body, base: base.as_deref().map(crate::core::app::BaseHash::of), queued, new }),
+            other => other,
+        };
+        let writes: Vec<Out> = self.moving.writes_into(&targets).into_iter().map(|(path, body, base)| as_command(loads::write(self, path, body, base))).collect();
         let moves = held.into_iter().map(|(old, target)| Out::Cmd(crate::core::app::Cmd::File(crate::core::app::FileOp::Move { old, target, done: None })));
-        loads::said(self, effect).into_iter().chain(moves).collect()
+        loads::said(self, effect).into_iter().chain(moves).chain(writes).collect()
     }
 
     /// A file that moved: an editor that holds the document follows it, so its next save goes

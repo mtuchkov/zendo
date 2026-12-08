@@ -136,8 +136,14 @@ impl Docs {
     /// A text of zendo that waits for the choice of a version and that no file holds: its path
     /// (S74-20).
     pub fn text_in_no_file(&self) -> Option<std::path::PathBuf> {
+        self.texts_in_no_file().into_iter().next()
+    }
+
+    /// Each document whose write waits for the choice of a version and whose text no file holds
+    /// (B4B-81).
+    pub fn texts_in_no_file(&self) -> Vec<std::path::PathBuf> {
         let lost = |path: &&std::path::PathBuf| self.writes.text_of(path).is_some_and(|(_, latest)| self.conflicts.text_of_zendo(path) != Some(latest));
-        self.writes.held_paths().find(lost).cloned()
+        self.writes.held_paths().filter(lost).cloned().collect()
     }
 
     /// The loglets of the documents (UNDO-4).

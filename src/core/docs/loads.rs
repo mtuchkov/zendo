@@ -141,6 +141,12 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), 
         return super::backups::conflicts_msg(docs, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
     }
     docs.load_before.asked(&path, &body, docs.files.waiting_load());
+    // A held move goes to this name: the write waits for it, so that the move finds no file there
+    // and the note stays one file (B4B-82).
+    if docs.moving.held_into(&path) {
+        docs.moving.hold((path, body, (base.text, base.queued, new)));
+        return Vec::new();
+    }
     vec![write(docs, path, body, (base.text, base.queued, new))]
 }
 

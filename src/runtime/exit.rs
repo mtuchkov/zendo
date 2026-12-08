@@ -126,14 +126,19 @@ fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
 /// What a way out gave up, and the texts whose write failed or that a backup stopped, which are
 /// not saved (FAIL-2, B4B-40, B4B-60).
 fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
-    let unsaved = app.docs.writes().unsaved().map(|(path, ..)| path.clone()).chain(app.docs.text_in_no_file());
-    let mut failed: Vec<String> = unsaved.map(|path| path.display().to_string()).collect();
-    failed.sort();
-    failed.dedup();
-    let failed = (!failed.is_empty()).then(|| format!("the write of {} failed: its text is not saved", failed.join(", ")));
-    match (given_up(app, change, moves), failed) {
-        (Some(ended), Some(failed)) => Some(format!("{ended}; {failed}")),
-        (ended, failed) => ended.or(failed.map(|failed| format!("zendo ended, and {failed}"))),
+    let names = |paths: Vec<std::path::PathBuf>| {
+        let mut names: Vec<String> = paths.iter().map(|path| path.display().to_string()).collect();
+        names.sort();
+        (!names.is_empty()).then(|| names.join(", "))
+    };
+    let failed = names(app.docs.writes().unsaved().map(|(path, ..)| path.clone()).collect());
+    // Each text that a backup stopped waits for the choice of a version (WRITE-26, B4B-81).
+    let stopped = names(app.docs.texts_in_no_file());
+    let not_saved: Vec<String> = [failed.map(|f| format!("the write of {f} failed: its text is not saved")), stopped.map(|s| format!("the text of {s} waits for the choice of a version: it is not saved"))].into_iter().flatten().collect();
+    let not_saved = (!not_saved.is_empty()).then(|| not_saved.join("; "));
+    match (given_up(app, change, moves), not_saved) {
+        (Some(ended), Some(not_saved)) => Some(format!("{ended}; {not_saved}")),
+        (ended, not_saved) => ended.or(not_saved.map(|not_saved| format!("zendo ended, and {not_saved}"))),
     }
 }
 
@@ -156,8 +161,11 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
         // (B4B-41). Each answer goes to the model, also of a new note on its free name and of a
         // backup that stops a write (B4B-60); the commands of their steps have no executor to go
         // to: it ends.
-        let moves = moves_of(app, change);
+        // The held moves before the answers, which can release them to no executor; after the
+        // answers, the sent moves that still wait, when a command did not end (B4B-80).
+        let mut moves = moves_of(app, None);
         std::iter::from_fn(|| results.try_recv().ok()).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
+        moves.extend(moves_of(app, change).into_iter().filter(|still| !moves.contains(still)).collect::<Vec<_>>());
         let why = way_out_words(app, change, moves);
         *given_up = told(app, executor, why, |_, _| {});
     }
