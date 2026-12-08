@@ -75,6 +75,11 @@ fn changes_next_to_each_other_meet() {
     assert_eq!(merge3("a\n\nb\nd\n", "\nb\nd\n", "\ny\n\nb\nd\n"), None);
 }
 
+/// The merge of the files, or of the texts of the editor.
+fn merge_of(base: &str, mine: &str, theirs: &str, editor: bool) -> Option<String> {
+    if editor { merge3_edits(base, mine, theirs).map(|(text, _)| text) } else { merge3(base, mine, theirs) }
+}
+
 /// The merge of `git merge-file` of `mine` and `theirs` from `base`, in `dir`, with no config of
 /// the user; none when git asks.
 fn git(dir: &std::path::Path, base: &str, mine: &str, theirs: &str) -> Option<String> {
@@ -139,7 +144,7 @@ fn a_merge_is_one_that_git_makes() {
                 let _ = std::fs::remove_dir_all(&dir);
                 std::fs::create_dir_all(&dir).unwrap();
                 for (base, mine, theirs, editor) in part {
-                    let Some(ours) = merge3(base, mine, theirs) else { continue };
+                    let Some(ours) = merge_of(base, mine, theirs, *editor) else { continue };
                     merged.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     // git gets the texts of the editor as files, with a new line at the end.
                     let file = |text: &str| if *editor { format!("{text}\n") } else { text.to_string() };
@@ -174,8 +179,9 @@ fn a_change_that_a_diff_can_put_elsewhere_asks() {
         ("- item\nTODO\n\nTODO\n\n", "- item\nTODO\n\nTODO\nx\n", "- item\n# A\n\nTODO\n# A\nTODO\n\n"),
         ("- item\n# A\n- item\nb\n- item\na\n", "- item\n# A\n- item\nb\n- item\n# A\na\nTODO\n", "- item\n# A\nb\n- item\n# A\n- item\na\n"),
     ];
+    // A text with no new line at its end is a text of the editor, as the probes give it to git.
     for (base, mine, theirs) in asks {
-        assert_eq!(merge3(base, mine, theirs), None, "{base:?} {mine:?} {theirs:?}");
+        assert_eq!(merge_of(base, mine, theirs, !base.ends_with('\n')), None, "{base:?} {mine:?} {theirs:?}");
     }
     let base = "# A\n\nfirst\n\nlast\n";
     assert_eq!(merge3(base, "# A\n\nfirst\n\nlast mine\n", "# A\n\nfirst theirs\n\nlast\n").as_deref(), Some("# A\n\nfirst theirs\n\nlast mine\n"));
@@ -221,3 +227,163 @@ fn the_changes_for_mine_make_the_merge() {
     assert!(checked > 100, "{checked}");
 }
 
+
+
+
+/// Every case of two edits a side on the bases of up to five lines of `a` and blank lines where the
+/// merge before S74-24 (again) merged where `git merge-file` asks, or gave another text: the base,
+/// the two sides, the form of the editor, and the text of git (none: git asks).
+const TWO_EDITS: &[(&str, &str, &str, bool, Option<&str>)] = &[
+    ("\n\na\n\na", "\n\na\n\n", "\na\n\na\n\n", true, None),
+    ("\n\na\n\na", "\na\n\na\n\n", "\n\na\n\n", true, None),
+    ("\n\na\n\na", "\na\n\na\n\n", "\na\n\na\n\na", true, None),
+    ("\n\na\n\na", "\na\n\na\n\na", "\na\n\na\n\n", true, None),
+    ("\n\na\n\na\n", "\n\na\n\n\n", "\na\n\na\n\n\n", false, None),
+    ("\n\na\n\na\n", "\na\n\na\n\n\n", "\n\na\n\n\n", false, None),
+    ("\n\na\n\na\n", "\na\n\na\n\n\n", "\na\n\na\n\na\n", false, None),
+    ("\n\na\n\na\n", "\na\n\na\n\na\n", "\na\n\na\n\n\n", false, None),
+    ("\na\n\na", "\na\n\n", "a\n\na\n\n", true, None),
+    ("\na\n\na", "a\n\na\n\n", "\na\n\n", true, None),
+    ("\na\n\na", "a\n\na\n\n", "a\n\na\n\na", true, None),
+    ("\na\n\na", "a\n\na\n\na", "a\n\na\n\n", true, None),
+    ("\na\n\na\n", "\n\na\n\na\n", "\n\na\n\na\na", true, None),
+    ("\na\n\na\n", "\n\na\n\na\na", "\n\na\n\na\n", true, None),
+    ("\na\n\na\n", "\n\na\n\na\na", "\na\n\na\na", true, None),
+    ("\na\n\na\n", "\na\n\n\n", "a\n\na\n\n\n", false, None),
+    ("\na\n\na\n", "\na\n\n\n", "a\n\na\n\n\n", true, Some("a\n\n\n\n\n")),
+    ("\na\n\na\n", "\na\n\na\na", "\n\na\n\na\na", true, None),
+    ("\na\n\na\n", "\na\n\na\na", "a\n\na\n\na\na", true, None),
+    ("\na\n\na\n", "a\n\na\n\n\n", "\na\n\n\n", false, None),
+    ("\na\n\na\n", "a\n\na\n\n\n", "\na\n\n\n", true, Some("a\n\n\n\n\n")),
+    ("\na\n\na\n", "a\n\na\n\n\n", "a\n\na\n\na\n", false, None),
+    ("\na\n\na\n", "a\n\na\n\n\n", "a\n\na\n\na\n", true, None),
+    ("\na\n\na\n", "a\n\na\n\na\n", "a\n\na\n\n\n", false, None),
+    ("\na\n\na\n", "a\n\na\n\na\n", "a\n\na\n\n\n", true, None),
+    ("\na\n\na\n", "a\n\na\n\na\n", "a\n\na\n\na\na", true, None),
+    ("\na\n\na\n", "a\n\na\n\na\na", "\na\n\na\na", true, None),
+    ("\na\n\na\n", "a\n\na\n\na\na", "a\n\na\n\na\n", true, None),
+    ("\na\n\na\n\n", "\n\na\n\na\n\n", "\n\na\n\na\na\n", false, None),
+    ("\na\n\na\n\n", "\n\na\n\na\na\n", "\n\na\n\na\n\n", false, None),
+    ("\na\n\na\n\n", "\n\na\n\na\na\n", "\na\n\na\na\n", false, None),
+    ("\na\n\na\n\n", "\na\n\n\n\n", "a\n\na\n\n\n\n", false, Some("a\n\n\n\n\n\n")),
+    ("\na\n\na\n\n", "\na\n\na\na\n", "\n\na\n\na\na\n", false, None),
+    ("\na\n\na\n\n", "\na\n\na\na\n", "a\n\na\n\na\na\n", false, None),
+    ("\na\n\na\n\n", "a\n\na\n\n\n\n", "\na\n\n\n\n", false, Some("a\n\n\n\n\n\n")),
+    ("\na\n\na\n\n", "a\n\na\n\n\n\n", "a\n\na\n\na\n\n", false, None),
+    ("\na\n\na\n\n", "a\n\na\n\na\n\n", "a\n\na\n\n\n\n", false, None),
+    ("\na\n\na\n\n", "a\n\na\n\na\n\n", "a\n\na\n\na\na\n", false, None),
+    ("\na\n\na\n\n", "a\n\na\n\na\na\n", "\na\n\na\na\n", false, None),
+    ("\na\n\na\n\n", "a\n\na\n\na\na\n", "a\n\na\n\na\n\n", false, None),
+    ("\na\n\na\na", "\na\n\n\na", "a\n\na\n\n\na", true, None),
+    ("\na\n\na\na", "\na\n\na\n", "a\n\na\n\na\n", true, None),
+    ("\na\n\na\na", "a\n\na\n\n\na", "\na\n\n\na", true, None),
+    ("\na\n\na\na", "a\n\na\n\n\na", "a\n\na\n\na\na", true, None),
+    ("\na\n\na\na", "a\n\na\n\na\n", "\na\n\na\n", true, None),
+    ("\na\n\na\na", "a\n\na\n\na\n", "a\n\na\n\na\na", true, None),
+    ("\na\n\na\na", "a\n\na\n\na\na", "a\n\na\n\n\na", true, None),
+    ("\na\n\na\na", "a\n\na\n\na\na", "a\n\na\n\na\n", true, None),
+    ("\na\n\na\na\n", "\na\n\n\na\n", "a\n\na\n\n\na\n", false, None),
+    ("\na\n\na\na\n", "\na\n\na\n\n", "a\n\na\n\na\n\n", false, None),
+    ("\na\n\na\na\n", "a\n\na\n\n\na\n", "\na\n\n\na\n", false, None),
+    ("\na\n\na\na\n", "a\n\na\n\n\na\n", "a\n\na\n\na\na\n", false, None),
+    ("\na\n\na\na\n", "a\n\na\n\na\n\n", "\na\n\na\n\n", false, None),
+    ("\na\n\na\na\n", "a\n\na\n\na\n\n", "a\n\na\n\na\na\n", false, None),
+    ("\na\n\na\na\n", "a\n\na\n\na\na\n", "a\n\na\n\n\na\n", false, None),
+    ("\na\n\na\na\n", "a\n\na\n\na\na\n", "a\n\na\n\na\n\n", false, None),
+    ("a\n\na\n", "\na\n\na\n", "\na\n\na\na", true, None),
+    ("a\n\na\n", "\na\n\na\na", "\na\n\na\n", true, None),
+    ("a\n\na\n", "\na\n\na\na", "a\n\na\na", true, None),
+    ("a\n\na\n", "a\n\na\na", "\na\n\na\na", true, None),
+    ("a\n\na\n\n", "\na\n\na\n\n", "\na\n\na\n\na", true, None),
+    ("a\n\na\n\n", "\na\n\na\n\n", "\na\n\na\na\n", false, None),
+    ("a\n\na\n\n", "\na\n\na\n\n", "\na\n\na\na\n", true, None),
+    ("a\n\na\n\n", "\na\n\na\n\na", "\na\n\na\n\n", true, None),
+    ("a\n\na\n\n", "\na\n\na\n\na", "a\n\na\n\na", true, None),
+    ("a\n\na\n\n", "\na\n\na\na\n", "\na\n\na\n\n", false, None),
+    ("a\n\na\n\n", "\na\n\na\na\n", "\na\n\na\n\n", true, None),
+    ("a\n\na\n\n", "\na\n\na\na\n", "a\n\na\na\n", false, None),
+    ("a\n\na\n\n", "\na\n\na\na\n", "a\n\na\na\n", true, None),
+    ("a\n\na\n\n", "a\n\na\n\na", "\na\n\na\n\na", true, None),
+    ("a\n\na\n\n", "a\n\na\na\n", "\na\n\na\na\n", false, None),
+    ("a\n\na\n\n", "a\n\na\na\n", "\na\n\na\na\n", true, None),
+    ("a\n\na\n\n\n", "\na\n\na\n\n\n", "\na\n\na\n\na\n", false, None),
+    ("a\n\na\n\n\n", "\na\n\na\n\n\n", "\na\n\na\na\n\n", false, None),
+    ("a\n\na\n\n\n", "\na\n\na\n\na\n", "\na\n\na\n\n\n", false, None),
+    ("a\n\na\n\n\n", "\na\n\na\n\na\n", "a\n\na\n\na\n", false, None),
+    ("a\n\na\n\n\n", "\na\n\na\na\n\n", "\na\n\na\n\n\n", false, None),
+    ("a\n\na\n\n\n", "\na\n\na\na\n\n", "a\n\na\na\n\n", false, None),
+    ("a\n\na\n\n\n", "a\n\na\n\na\n", "\na\n\na\n\na\n", false, None),
+    ("a\n\na\n\n\n", "a\n\na\na\n\n", "\na\n\na\na\n\n", false, None),
+    ("a\n\na\n\na", "\na\n\na\n\n", "\na\n\na\n\na", true, None),
+    ("a\n\na\n\na", "\na\n\na\n\n", "a\n\na\n\n", true, None),
+    ("a\n\na\n\na", "\na\n\na\n\na", "\na\n\na\n\n", true, None),
+    ("a\n\na\n\na", "\na\n\na\n\na", "\na\n\na\na\na", true, None),
+    ("a\n\na\n\na", "\na\n\na\na\na", "\na\n\na\n\na", true, None),
+    ("a\n\na\n\na", "\na\n\na\na\na", "a\n\na\na\na", true, Some("\na\na\na\na\na")),
+    ("a\n\na\n\na", "a\n\na\n\n", "\na\n\na\n\n", true, None),
+    ("a\n\na\n\na", "a\n\na\n\n", "a\na\n\na\n\n", true, None),
+    ("a\n\na\n\na", "a\n\na\na\na", "\na\n\na\na\na", true, Some("\na\na\na\na\na")),
+    ("a\n\na\n\na", "a\na\n\na\n\n", "a\n\na\n\n", true, None),
+    ("a\n\na\n\na", "a\na\n\na\n\n", "a\na\n\na\n\na", true, None),
+    ("a\n\na\n\na", "a\na\n\na\n\na", "a\na\n\na\n\n", true, None),
+    ("a\n\na\n\na\n", "\na\n\na\n\n\n", "\na\n\na\n\na\n", false, None),
+    ("a\n\na\n\na\n", "\na\n\na\n\n\n", "a\n\na\n\n\n", false, None),
+    ("a\n\na\n\na\n", "\na\n\na\n\na\n", "\na\n\na\n\n\n", false, None),
+    ("a\n\na\n\na\n", "\na\n\na\n\na\n", "\na\n\na\na\na\n", false, None),
+    ("a\n\na\n\na\n", "\na\n\na\na\na\n", "\na\n\na\n\na\n", false, None),
+    ("a\n\na\n\na\n", "\na\n\na\na\na\n", "a\n\na\na\na\n", false, Some("\na\na\na\na\na\n")),
+    ("a\n\na\n\na\n", "a\n\na\n\n\n", "\na\n\na\n\n\n", false, None),
+    ("a\n\na\n\na\n", "a\n\na\n\n\n", "a\na\n\na\n\n\n", false, None),
+    ("a\n\na\n\na\n", "a\n\na\na\na\n", "\na\n\na\na\na\n", false, Some("\na\na\na\na\na\n")),
+    ("a\n\na\n\na\n", "a\na\n\na\n\n\n", "a\n\na\n\n\n", false, None),
+    ("a\n\na\n\na\n", "a\na\n\na\n\n\n", "a\na\n\na\n\na\n", false, None),
+    ("a\n\na\n\na\n", "a\na\n\na\n\na\n", "a\na\n\na\n\n\n", false, None),
+    ("a\na\n\na\n", "a\n\na\n\na\n", "a\n\na\n\na\na", true, None),
+    ("a\na\n\na\n", "a\n\na\n\na\na", "a\n\na\n\na\n", true, None),
+    ("a\na\n\na\n", "a\n\na\n\na\na", "a\na\n\na\na", true, None),
+    ("a\na\n\na\n", "a\na\n\na\na", "a\n\na\n\na\na", true, None),
+    ("a\na\n\na\n\n", "a\n\na\n\na\n\n", "a\n\na\n\na\na\n", false, None),
+    ("a\na\n\na\n\n", "a\n\na\n\na\na\n", "a\n\na\n\na\n\n", false, None),
+    ("a\na\n\na\n\n", "a\n\na\n\na\na\n", "a\na\n\na\na\n", false, None),
+    ("a\na\n\na\n\n", "a\na\n\na\na\n", "a\n\na\n\na\na\n", false, None),
+];
+
+// WRITE-12, WRITE-18 (S74-24, S74-31): where git asks, zendo asks; where git merges, zendo asks or
+// gives the text of git. The cases need the check that every shortest diff makes the pair of an
+// anchor, not only keeps each of its two lines.
+#[test]
+fn the_cases_of_two_edits_merge_as_git_or_ask() {
+    assert_eq!(TWO_EDITS.len(), 112);
+    for (base, mine, theirs, editor, git) in TWO_EDITS {
+        let ours = merge_of(base, mine, theirs, *editor);
+        assert!(ours.is_none() || ours.as_deref() == *git, "{base:?} {mine:?} {theirs:?}: zendo {ours:?}, git {git:?}");
+    }
+    assert_eq!(merge3("a\n\na\n\na\n", "\na\n\na\na\na\n", "a\n\na\na\na\n"), None);
+    assert_eq!(merge_of("a\n\na\n\na", "\na\n\na\na\na", "\na\n\na\n\na", true), None);
+}
+
+// WRITE-12 (S74-29): lines compare with their new lines, as in git: a file from outside with no
+// new line at its end changes its last line.
+#[test]
+fn a_last_line_with_no_new_line_is_another_line() {
+    assert_eq!(merge3("a\nb\n\nb", "a\nb\n\nx\nb", "a\nb\na\n\nb\n"), None, "git asks");
+    assert_eq!(merge3("a\nb\n", "a\nb\n", "a\nb").as_deref(), Some("a\nb"), "one side alone");
+    assert_eq!(merge3("a\nb\nc\n", "a mine\nb\nc\n", "a\nb\nc").as_deref(), Some("a mine\nb\nc"));
+}
+
+// WRITE-12 (S74-32): the work of a merge is bounded: a run of 20,000 equal lines asks at once, and a
+// note of 5,000 lines with 50 changes a side merges.
+#[test]
+fn a_long_run_of_equal_lines_asks_at_once() {
+    let equal = vec!["same"; 20_000];
+    let (base, mut mine, mut theirs) = (equal.join("\n"), equal.clone(), equal.clone());
+    (mine[0], theirs[19_999]) = ("mine", "theirs");
+    let start = std::time::Instant::now();
+    assert_eq!(merge3_edits(&base, &mine.join("\n"), &theirs.join("\n")), None);
+    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    let note: Vec<String> = (0..5_000).map(|i| if i % 4 == 3 { String::new() } else { format!("line {i} of the note") }).collect();
+    let change = |at: usize, tag: &str| note.iter().enumerate().map(|(i, l)| if i % 100 == at { format!("{l} {tag}") } else { l.clone() }).collect::<Vec<_>>().join("\n");
+    let start = std::time::Instant::now();
+    assert!(merge3_edits(&note.join("\n"), &change(5, "m"), &change(55, "t")).is_some());
+    assert!(start.elapsed() < std::time::Duration::from_secs(5), "{:?}", start.elapsed());
+}

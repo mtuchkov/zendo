@@ -25,9 +25,10 @@ fn a_write_holds_the_text_that_the_file_has() {
 fn a_change_from_outside_is_merged_and_not_written_over() {
     // WRITE-10, WRITE-12: the file got a line from outside; the text to write has both changes.
     let mut writes = Writes::default();
-    writes.ask(path(), "a\nb mine\nc", Some("a\nb\nc"));
-    let merged = writes.outside(path(), "a\nb\nc\nd outside").expect("a text to write").expect("a merge");
-    assert_eq!(merged, "a\nb mine\nc\nd outside");
+    // The texts of files end with a new line (S74-29).
+    writes.ask(path(), "a\nb mine\nc\n", Some("a\nb\nc\n"));
+    let merged = writes.outside(path(), "a\nb\nc\nd outside\n").expect("a text to write").expect("a merge");
+    assert_eq!(merged, "a\nb mine\nc\nd outside\n");
     assert_eq!(writes.written(path(), &merged), vec![]);
     assert!(writes.is_empty());
 }

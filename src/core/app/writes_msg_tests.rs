@@ -11,6 +11,7 @@ fn the_writes_change_by_their_messages() {
     assert!(matches!(&w.update(Msg::Then { path: path.clone(), step: AfterWrite::Undo })[..], [Out::Waits]));
     assert!(matches!(&w.update(Msg::Written { path: path.clone(), disk: "mine".into() })[..], [Out::Go(steps)] if steps == &[AfterWrite::Undo]));
     assert!(!w.waits(&path));
-    w.update(Msg::Ask { path: path.clone(), text: "mine\nmore".into(), known: Some("mine".into()) });
-    assert!(matches!(&w.update(Msg::Outside { path: path.clone(), disk: "theirs\nmine".into() })[..], [Out::Merged(_)]));
+    // The texts of files end with a new line (S74-29).
+    w.update(Msg::Ask { path: path.clone(), text: "mine\nmore\n".into(), known: Some("mine\n".into()) });
+    assert!(matches!(&w.update(Msg::Outside { path: path.clone(), disk: "theirs\nmine\n".into() })[..], [Out::Merged(_)]));
 }

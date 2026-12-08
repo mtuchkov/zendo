@@ -73,10 +73,10 @@ pub fn rows(lost: &[Lost]) -> Vec<(Row, String)> {
     out
 }
 
-/// The text of zendo `mine` and the text from outside `theirs` meet: no merge by lines keeps
-/// both (WRITE-18, `text::merge3`).
+/// The text of zendo `mine` and the text from outside `theirs`, as the editor has them, meet: no
+/// merge by lines keeps both (WRITE-18, `text::merge3`).
 pub fn meet(base: &str, mine: &str, theirs: &str) -> bool {
-    crate::text::merge3::merge3(base, mine, theirs).is_none()
+    crate::text::merge3::merge3_edits(base, mine, theirs).is_none()
 }
 
 /// The failure of a file and its backup with no text (WRITE-27).

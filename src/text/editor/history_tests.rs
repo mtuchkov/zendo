@@ -329,3 +329,14 @@ fn undo_of_the_first_save_of_a_new_note() {
     assert!(e.redo(), "the empty file is no new change");
     assert_eq!(e.text(), "# \n\nbody");
 }
+
+// UNDO-13 (S74-30): a cursor at the start of the first line stays on it when the outside puts new
+// lines above it.
+#[test]
+fn the_cursor_on_the_first_line_stays_under_new_lines_above() {
+    let mut e = document("a\nb");
+    e.flush("a\nb");
+    (e.row, e.col) = (0, 0);
+    assert!(e.external("new\na\nb"));
+    assert_eq!((e.row, e.col), (1, 0));
+}

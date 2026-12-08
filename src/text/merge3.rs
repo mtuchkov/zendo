@@ -14,28 +14,16 @@ struct Hunk<'a> {
     new: &'a [&'a str],
 }
 
-/// The lines of `text`, without their new lines; after a last new line comes an empty line.
+/// The lines of `text`, each with its new line; a last line can have none.
 fn lines(text: &str) -> Vec<&str> {
-    if text.is_empty() { Vec::new() } else { text.split('\n').collect() }
+    text.split_inclusive('\n').collect()
 }
 
-/// The hunks of the change from `base` to `other`; next hunks are one. With `back`, the diff runs
-/// from the end of the texts: where two diffs are as short, it takes the other one (S74-15).
-fn hunks<'a>(base: &[&str], other: &'a [&'a str], back: bool) -> Vec<Hunk<'a>> {
-    let (nb, no) = (base.len(), other.len());
-    let ops = match back {
-        false => capture_diff_slices(Algorithm::Myers, base, other),
-        true => {
-            let (rb, ro): (Vec<&str>, Vec<&str>) = (base.iter().rev().copied().collect(), other.iter().rev().copied().collect());
-            let mut ops = capture_diff_slices(Algorithm::Myers, &rb, &ro);
-            ops.reverse();
-            ops
-        }
-    };
-    let flip = |r: std::ops::Range<usize>, n: usize| if back { n - r.end..n - r.start } else { r };
+/// The hunks of a shortest diff from `base` to `other`; next hunks are one.
+fn hunks<'a>(base: &[&str], other: &'a [&'a str]) -> Vec<Hunk<'a>> {
     let mut out: Vec<(usize, usize, std::ops::Range<usize>)> = Vec::new();
-    for op in ops {
-        let (old, new) = (flip(op.old_range(), nb), flip(op.new_range(), no));
+    for op in capture_diff_slices(Algorithm::Myers, base, other) {
+        let (old, new) = (op.old_range(), op.new_range());
         match out.last_mut() {
             _ if matches!(op, DiffOp::Equal { .. }) => {}
             Some((_, end, was)) if *end == old.start && was.end == new.start => (*end, was.end) = (old.end, new.end),
@@ -55,16 +43,16 @@ struct Chunk<'a> {
 }
 
 /// The chunks of the hunks of the two sides: hunks that overlap or touch are one chunk, and so are
-/// hunks with no anchor between them, a line of the base that stays where it is for each diff
-/// (`stays`): there the two diffs could have put the lines in other places, as git can (S74-15,
-/// S74-24).
-fn chunks<'a>(mine: Vec<Hunk<'a>>, theirs: Vec<Hunk<'a>>, anchor: impl Fn(usize) -> bool) -> Vec<Chunk<'a>> {
+/// hunks with no anchor between them, a line of the base that every shortest diff of each side
+/// pairs with the same line (`apart` of the gap): there the diffs could have put the lines in other
+/// places, as git can (S74-15, S74-24).
+fn chunks<'a>(mine: Vec<Hunk<'a>>, theirs: Vec<Hunk<'a>>, apart: impl Fn(std::ops::Range<usize>) -> bool) -> Vec<Chunk<'a>> {
     let mut all: Vec<(Hunk, bool)> = mine.into_iter().map(|h| (h, false)).chain(theirs.into_iter().map(|h| (h, true))).collect();
     all.sort_by_key(|(h, side)| (h.start, h.end, *side));
     let mut out: Vec<Chunk> = Vec::new();
     for (h, theirs) in all {
         let chunk = match out.last_mut() {
-            Some(c) if h.start <= c.end || !(c.end..h.start).any(&anchor) => c,
+            Some(c) if h.start <= c.end || !apart(c.end..h.start) => c,
             _ => {
                 out.push(Chunk { start: h.start, end: h.end, mine: Vec::new(), theirs: Vec::new() });
                 out.last_mut().expect("the chunk")
@@ -87,72 +75,26 @@ fn side<'a>(base: &[&'a str], (start, end): (usize, usize), hunks: &[Hunk<'a>]) 
     out
 }
 
-/// The lines that `a` and `b` have in common, in one longest run of them.
-fn common(a: &[&str], b: &[&str]) -> usize {
-    capture_diff_slices(Algorithm::Myers, a, b).iter().map(|op| if let DiffOp::Equal { len, .. } = op { *len } else { 0 }).sum()
-}
-
-/// The hunks around a line that the check of an anchor takes in, on each side of the line.
-const AROUND: usize = 3;
-
-/// The line `i` of `base` stands where it is in `other` for each diff, as for git: each shortest
-/// diff keeps it, so none crosses it with another line (S74-24); and for a line that repeats, as a
-/// blank line, each shortest diff keeps its partner in `other` too, so that no diff slides a hunk
-/// over it in a run of equal lines, as git does. The check of the shortest diffs takes in the
-/// parts of the texts from `AROUND` hunks of `other` before the line to `AROUND` hunks after it.
-fn stays(base: &[&str], other: &[&str], hunks: &[Hunk], i: usize, repeats: bool) -> bool {
-    let before = hunks.iter().take_while(|h| h.end <= i).count();
-    let shift = |n: usize| hunks[..n].iter().map(|h| h.new.len() as isize - (h.end - h.start) as isize).sum::<isize>();
-    let at = |x: usize, n: usize| x.checked_add_signed(shift(n)).expect("a line of the other text");
-    let (first, last) = (before.saturating_sub(AROUND), (before + AROUND).min(hunks.len()));
-    let lo = if first == 0 { 0 } else { hunks[first - 1].end };
-    let hi = if last == hunks.len() { base.len() } else { hunks[last].start };
-    let (b, o) = (&base[lo..hi], &other[at(lo, first)..at(hi, last)]);
-    // The diff of the whole is a shortest one, so its part here is a shortest diff of the parts.
-    let all = b.len() - hunks[first..last].iter().map(|h| h.end - h.start).sum::<usize>();
-    // A line that repeats is kept with its own partner: each shortest diff keeps that one too.
-    let j = at(i, before) - at(lo, first);
-    common(&without(b, i - lo), o) < all && (!repeats || common(b, &without(o, j)) < all)
-}
-
-/// `lines` with no line `k`.
-fn without<'a>(lines: &[&'a str], k: usize) -> Vec<&'a str> {
-    lines[..k].iter().chain(&lines[k + 1..]).copied().collect()
-}
-
-/// The number of each line of `lines`.
-fn count<'a>(lines: &[&'a str]) -> std::collections::HashMap<&'a str, usize> {
-    let mut n = std::collections::HashMap::new();
-    lines.iter().for_each(|l| *n.entry(*l).or_default() += 1);
-    n
-}
-
 /// A change that the merge puts into `mine`: its lines `start..end` become `lines`.
 pub type Edit = (usize, usize, Vec<String>);
 
-/// `base` with the changes to `mine` and to `theirs`, and the changes that go into `mine`; none
-/// when two of them meet. The diffs run from the start and from the end of the texts, and both
-/// must give the same merge: where the two diffs of a side can put its lines in other places, as
-/// git can, the merge asks (S74-15).
+/// The texts of the editor `base`, `mine` and `theirs` merged, and the changes that go into
+/// `mine`; none when two of them meet. The editor has no new line after its last line: each text
+/// merges as a file that ends with one, as git gets it (S74-29).
 pub fn merge3_edits(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec<Edit>)> {
-    // The empty line after a last new line is a line of its own; where git counts the lines
-    // otherwise, the check of the anchors asks (S74-28).
-    let (b, m, t) = (lines(base), lines(mine), lines(theirs));
-    let (text, edits) = merge_with(&b, &m, &t, false)?;
-    if merge_with(&b, &m, &t, true)?.0 != text {
-        return None;
-    }
-    Some((text, edits))
+    let file = |text: &str| format!("{text}\n");
+    let (base, mine, theirs) = (file(base), file(mine), file(theirs));
+    let (text, edits) = merge_with(&lines(&base), &lines(&mine), &lines(&theirs))?;
+    Some((text.strip_suffix('\n').unwrap_or(&text).to_string(), edits))
 }
 
-/// The merge of the lines `b`, `m` and `t` with the diffs of one direction.
-fn merge_with(b: &[&str], m: &[&str], t: &[&str], back: bool) -> Option<(String, Vec<Edit>)> {
-    let counts = [count(b), count(m), count(t)];
-    let (hm, ht) = (hunks(b, m, back), hunks(b, t, back));
-    let once = |line: &str| counts.iter().all(|n| n.get(line) == Some(&1));
-    let anchor = |i: usize| stays(b, m, &hm, i, !once(b[i])) && stays(b, t, &ht, i, !once(b[i]));
+/// The merge of the lines `b`, `m` and `t`, each with its new line.
+fn merge_with(b: &[&str], m: &[&str], t: &[&str]) -> Option<(String, Vec<Edit>)> {
+    let (hm, ht) = (hunks(b, m), hunks(b, t));
+    let (sm, st) = (pairs::Side::new(b, m, &hm), pairs::Side::new(b, t, &ht));
+    let apart = |gap: std::ops::Range<usize>| sm.kept(gap.clone()).into_iter().zip(st.kept(gap)).any(|(m, t)| m && t);
     let (mut out, mut at, mut edits, mut shift) = (Vec::with_capacity(b.len()), 0, Vec::new(), 0isize);
-    for c in chunks(hm.clone(), ht.clone(), anchor) {
+    for c in chunks(hm.clone(), ht.clone(), apart) {
         out.extend(b[at..c.start].iter().copied());
         let (ours, other) = (side(b, (c.start, c.end), &c.mine), side(b, (c.start, c.end), &c.theirs));
         let take = match (c.mine.is_empty(), c.theirs.is_empty()) {
@@ -163,20 +105,27 @@ fn merge_with(b: &[&str], m: &[&str], t: &[&str], back: bool) -> Option<(String,
         };
         let from = c.start.checked_add_signed(shift).expect("a line of mine");
         if take != ours {
-            edits.push((from, from + ours.len(), take.iter().map(|l| l.to_string()).collect()));
+            edits.push((from, from + ours.len(), take.iter().map(|l| l.strip_suffix('\n').unwrap_or(l).to_string()).collect()));
         }
         shift += ours.len() as isize - (c.end - c.start) as isize;
         out.extend(take);
         at = c.end;
     }
     out.extend(b[at..].iter().copied());
-    Some((out.join("\n"), edits))
+    Some((out.concat(), edits))
 }
 
-/// `base` with the changes to `mine` and to `theirs`; none when two of them meet.
+/// The files `base`, `mine` and `theirs` merged; none when two of their changes meet. Chunks
+/// stand apart only at a pair that every shortest diff makes, so each shortest diff gives the same
+/// merge: where a diff can put the lines of a side in other places, as git can, the merge asks
+/// (S74-15, S74-24). Lines compare with their new lines, as git compares them: a last line with no
+/// new line is another line than with one (S74-29).
 pub fn merge3(base: &str, mine: &str, theirs: &str) -> Option<String> {
-    merge3_edits(base, mine, theirs).map(|(text, _)| text)
+    merge_with(&lines(base), &lines(mine), &lines(theirs)).map(|(text, _)| text)
 }
+
+#[path = "merge3_pairs.rs"]
+mod pairs;
 
 #[cfg(test)]
 #[path = "merge3_tests.rs"]
