@@ -36,8 +36,8 @@ pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (Some(QuestionAct::No), ..) => Some(Side::File),
         (_, Some(ListAct::Down), _) | (_, _, Some(ChipAct::Down)) => return scroll_conflict(app, cmds, 1),
         (_, Some(ListAct::Up), _) | (_, _, Some(ChipAct::Up)) => return scroll_conflict(app, cmds, -1),
-        (.., Some(ChipAct::PageDown)) => return scroll_conflict(app, cmds, page(app)),
-        (.., Some(ChipAct::PageUp)) => return scroll_conflict(app, cmds, -page(app)),
+        (.., Some(ChipAct::PageDown)) => return scroll_conflict(app, cmds, page(app, false)),
+        (.., Some(ChipAct::PageUp)) => return scroll_conflict(app, cmds, -page(app, true)),
         (.., Some(ChipAct::Top)) => return scroll_conflict(app, cmds, isize::MIN),
         (.., Some(ChipAct::Bottom)) => return scroll_conflict(app, cmds, isize::MAX),
         _ if k.code == KeyCode::Esc => None,
@@ -53,11 +53,13 @@ pub(crate) fn scroll_conflict(app: &mut App, cmds: &mut Commands, by: isize) {
     conflicts_msg(app, cmds, ConflictsMsg::Scroll { by, room });
 }
 
-/// A page of the list of the changes: the rows of the list that show now.
-fn page(app: &App) -> isize {
-    let rows = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
-    let shown = crate::core::app::conflicts::window(rows, crate::core::ui::conflict_list_room(app), app.docs.conflicts().lost_scroll());
-    shown.len.max(1) as isize
+/// A page of the list of the changes: down, the rows of the list that show now; up, the rows of
+/// the window that it reaches, which has a row of more above and below, so that it ends right
+/// above the first row that showed (S77-9).
+fn page(app: &App, up: bool) -> isize {
+    let (rows, room) = (app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len()), crate::core::ui::conflict_list_room(app));
+    let shown = crate::core::app::conflicts::window(rows, room, app.docs.conflicts().lost_scroll());
+    (if up { room.saturating_sub(2) } else { shown.len }).max(1) as isize
 }
 
 /// A click on an answer of the question of a backup (WRITE-29, S74-12).
@@ -93,13 +95,16 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
     true
 }
 
-/// The quit: the document in write mode is saved first. A text of zendo that waits for the choice
-/// of a version and that no file holds keeps zendo open once, with a message; the second quit
-/// leaves (WRITE-7, S74-20, S74-6).
+/// The quit: the document in write mode is saved first, and each text whose write failed is written
+/// again (S76-12). A text of zendo that waits for the choice of a version and that no file holds
+/// keeps zendo open once, with a message; the second quit leaves (WRITE-7, S74-20, S74-6).
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }
+    // A text whose write failed gets one more try, while its document is there (WRITE-7, S76-12).
+    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().filter(|(path, _)| app.docs.files().body_of(path).is_some()).map(|(path, text)| (path.clone(), text.clone())).collect();
+    unsaved.into_iter().for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
     if let Some(path) = app.docs.text_in_no_file().filter(|path| !app.docs.writes().stopped_for(path)) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::ExitStopped(path)));

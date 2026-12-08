@@ -248,12 +248,6 @@ const RESULTS_AT_ONCE: usize = 256;
 /// gave up, for the terminal after it (S76-5).
 async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<std::time::Instant>)) -> bool {
     executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
-    if !app.quit {
-        *deadline = None;
-        return false;
-    }
-    // One limit for one quit, also when the steps of the quit make the loop call the exit again.
-    let until = *deadline.get_or_insert_with(|| std::time::Instant::now() + EXIT_LIMIT);
     let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
     let settle = |app: &mut App, executor: &Executor| {
         let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
@@ -261,9 +255,9 @@ async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &m
         quits
     };
     let paint = |app: &mut App, executor: &Executor| drop(draw(term, app, executor, Redraw::Messages));
-    match crate::runtime::exit::exit(app, executor, results, until, (step, settle), paint).await {
-        crate::runtime::exit::Exit::Stays => false,
-        crate::runtime::exit::Exit::Ends(why) => {
+    match crate::runtime::exit::leaving(app, executor, results, (deadline, EXIT_LIMIT), (step, settle), paint).await {
+        None | Some(crate::runtime::exit::Exit::Stays) => false,
+        Some(crate::runtime::exit::Exit::Ends(why)) => {
             *given_up = why;
             true
         }

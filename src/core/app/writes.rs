@@ -60,6 +60,9 @@ pub struct Writes {
     /// exit does not stop for it. A new text of the path or a write that ends clears it (WRITE-7,
     /// S76-3).
     exit_stopped: Vec<(PathBuf, String)>,
+    /// The text of each path whose last write failed: the exit gives it one more try (WRITE-7,
+    /// S76-12). A new write of the path takes its place.
+    unsaved: std::collections::BTreeMap<PathBuf, String>,
 }
 
 impl Writes {
@@ -68,6 +71,7 @@ impl Writes {
     /// changes it from outside. That is the text of the request before this one, while one waits.
     fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Base {
         self.exit_stopped.retain(|(stopped, was)| stopped != path || was == text);
+        self.unsaved.remove(path);
         match self.waiting.get_mut(path) {
             Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text.to_string())), queued: true },
             None => {
@@ -81,6 +85,9 @@ impl Writes {
     fn renamed(&mut self, old: &Path, new: &Path) {
         if let Some(waiting) = self.waiting.remove(old) {
             self.waiting.insert(new.to_path_buf(), waiting);
+        }
+        if let Some(text) = self.unsaved.remove(old) {
+            self.unsaved.insert(new.to_path_buf(), text);
         }
     }
 
@@ -156,7 +163,14 @@ impl Writes {
 
     /// The write of `path` failed: its requests are gone, and so are the steps after them.
     fn failed(&mut self, path: &Path) {
-        self.waiting.remove(path);
+        if let Some(waiting) = self.waiting.remove(path) {
+            self.unsaved.insert(path.to_path_buf(), waiting.latest);
+        }
+    }
+
+    /// The texts whose last write failed, by path (WRITE-7, S76-12).
+    pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &String)> {
+        self.unsaved.iter()
     }
 
     /// The backup of `path` went with no choice of this zendo: the text that waits goes on no

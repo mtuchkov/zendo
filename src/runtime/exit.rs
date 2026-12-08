@@ -44,6 +44,18 @@ pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut Unbounde
     Exit::Ends(end(app, executor, limit.saturating_sub(started.elapsed()), draw))
 }
 
+/// The exit as the loop calls it after each step (WRITE-7): none while no quit is asked. The
+/// deadline of the first call of a quit holds across the calls of the loop while the quit stays
+/// asked; a call with no quit clears it, so the next quit has a limit of its own (S76-2).
+pub async fn leaving(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, (deadline, limit): (&mut Option<std::time::Instant>, Duration), steps: (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), draw: impl FnMut(&mut App, &Executor)) -> Option<Exit> {
+    if !app.quit {
+        *deadline = None;
+        return None;
+    }
+    let until = *deadline.get_or_insert_with(|| std::time::Instant::now() + limit);
+    Some(exit(app, executor, results, until, steps, draw).await)
+}
+
 /// Waits for the writes of the exit, with the limit `limit`: `step` gives a message to the core
 /// and does its commands, `draw` draws the screen, which shows "saving…".
 pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: Duration, mut step: impl FnMut(&mut App, Msg), mut draw: impl FnMut(&mut App)) -> Left {

@@ -649,6 +649,12 @@ async fn the_list_of_the_changes_moves_by_pages_and_counts_the_rest() {
     key(&mut a, KeyCode::Up);
     let (up, above_up, _) = list_of(&question_rows(&mut a, 80, 24));
     assert_eq!(above_up, above - 1, "one up at the end moves the list: {up:?}");
+    // S77-9: a page up from the end ends right above the first row that showed.
+    key(&mut a, KeyCode::Down);
+    key(&mut a, KeyCode::PageUp);
+    let (paged, paged_above, paged_below) = list_of(&question_rows(&mut a, 80, 24));
+    assert_eq!(paged_above + paged.len(), above, "the page up ends at row {above} - 1: {paged:?}");
+    assert_eq!(paged_below, 36 - above, "{paged:?}");
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::PageDown);
     let (page, above, _) = list_of(&question_rows(&mut a, 80, 24));

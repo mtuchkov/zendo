@@ -9,14 +9,20 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 /// The held writes go when this is true.
 static GO: AtomicBool = AtomicBool::new(false);
 
-/// The writes of documents that the fake disk got.
-static WRITES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// The paths of the writes of documents that the fake disk got; each test counts the writes of a
+/// name of its own (S76-13).
+static WRITES: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// The writes of documents whose path has `name` that the fake disk got.
+fn writes_of(name: &str) -> usize {
+    WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().filter(|path| path.to_string_lossy().contains(name)).count()
+}
 
 /// A write of a document: "held" waits for `GO`, "never" does not end in the time of a test,
 /// "fails" fails; the other commands give nothing.
 fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
-    WRITES.fetch_add(1, Ordering::SeqCst);
+    WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.clone());
     match body.as_str() {
         "held\n" => (0..500).take_while(|_| !GO.load(Ordering::SeqCst)).for_each(|_| std::thread::sleep(Duration::from_millis(10))),
         "never\n" => std::thread::sleep(Duration::from_secs(30)),
@@ -149,7 +155,7 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes");
+    app.cfg.notes_dir = PathBuf::from("/exit/notes-float");
     let run = |app: &mut App, f: &dyn Fn(&mut App, &mut crate::core::app::Commands)| {
         let ((), cmds) = crate::core::app::step::run(app, |app, cmds| f(app, cmds));
         cmds.into_iter().for_each(|c| executor.run(c));
@@ -278,15 +284,15 @@ async fn the_quit_saves_once_before_the_wait() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes");
+    app.cfg.notes_dir = PathBuf::from("/exit/notes-once");
     let key = |app: &mut App, executor: &Executor, k: KeyEvent| crate::core::app::step::update(app, Msg::Key(k), crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::float::open_float);
     cmds.into_iter().for_each(|c| executor.run(c));
-    "a note".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
+    "once saved".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
     key(&mut app, &executor, KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     assert_eq!(exit, Exit::Ends(None));
-    assert_eq!(WRITES.load(Ordering::SeqCst), 1, "one write of the note");
+    assert_eq!(writes_of("once-saved"), 1, "one write of the note");
 }
 
 #[tokio::test]
@@ -298,7 +304,7 @@ async fn the_quit_from_the_find_panel_saves_first() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes");
+    app.cfg.notes_dir = PathBuf::from("/exit/notes-find");
     let run = |app: &mut App, executor: &Executor, f: &dyn Fn(&mut App, &mut crate::core::app::Commands)| {
         let ((), cmds) = crate::core::app::step::run(app, |app, cmds| f(app, cmds));
         cmds.into_iter().for_each(|c| executor.run(c));
@@ -363,7 +369,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes");
+    app.cfg.notes_dir = PathBuf::from("/exit/notes-picker");
     let run = |app: &mut App, executor: &Executor, f: &dyn Fn(&mut App, &mut crate::core::app::Commands)| {
         let ((), cmds) = crate::core::app::step::run(app, |app, cmds| f(app, cmds));
         cmds.into_iter().for_each(|c| executor.run(c));
@@ -378,4 +384,88 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     key(&mut app, &executor, KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE));
     assert!(app.quit, "the quit key of the theme picker quits");
     assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
+}
+
+#[tokio::test]
+async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
+    // WRITE-7, WRITE-3 (S76-12): the user writes a note and leaves write mode; its write fails.
+    // The quit writes the text again; when that write fails too, zendo stays open, and the second
+    // quit leaves.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.notes_dir = PathBuf::from("/exit/notes-read");
+    let run = |app: &mut App, executor: &Executor, f: &dyn Fn(&mut App, &mut crate::core::app::Commands)| {
+        let ((), cmds) = crate::core::app::step::run(app, |app, cmds| f(app, cmds));
+        cmds.into_iter().for_each(|c| executor.run(c));
+    };
+    let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    run(&mut app, &executor, &|app, cmds| crate::core::app::files::start_write(app, cmds, true));
+    "fails in read".chars().for_each(|c| step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE))));
+    run(&mut app, &executor, &|app, cmds| crate::core::app::files::finish_write(app, cmds));
+    while let Ok(Some(msg)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await {
+        let failed = matches!(&msg, Msg::NoteWritten { result: Err(_), .. });
+        step(&mut app, &executor, msg);
+        if failed {
+            break;
+        }
+    }
+    assert_eq!(writes_of("fails-in-read"), 1);
+    assert_ne!(app.docs.writer().mode(), crate::core::app::Mode::Write, "read mode");
+    step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)));
+    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays, "the write at the quit fails: zendo stays");
+    assert_eq!(writes_of("fails-in-read"), 2, "the quit wrote the text again");
+    step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)));
+    assert!(matches!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Ends(_)), "the second quit leaves");
+}
+
+#[tokio::test]
+async fn the_loop_keeps_one_deadline_for_one_quit() {
+    // WRITE-7 (S76-2, E3): the loop calls the exit after each step; while the quit stays asked,
+    // the deadline of its first call holds; a call with no quit clears it.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    let mut deadline = None;
+    let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    let limit = Duration::from_millis(400);
+    assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await, None, "no quit");
+    app.quit = true;
+    let first = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
+    assert_eq!(first, Some(Exit::Stays), "the steps of the quit wait");
+    std::thread::sleep(Duration::from_millis(300));
+    write_of(&mut app, &executor, "loop.md", "never\n");
+    let start = std::time::Instant::now();
+    let second = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
+    assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
+    assert!(start.elapsed() < Duration::from_millis(300), "the deadline of the first call holds: {:?}", start.elapsed());
+    app.quit = false;
+    assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await, None);
+    assert_eq!(deadline, None, "a call with no quit clears the deadline");
+}
+
+#[test]
+fn the_loop_draws_and_leaves_through_the_exit() {
+    // WRITE-7 (S76-2 E3, S76-10 E9): the loop of `tui::run` takes the terminal of the user, so no
+    // test runs it: its code is read. Each draw of the loop goes through `way_out`, so an error of
+    // the draw gives up within the limit and fills `given_up`; the loop keeps one deadline, before
+    // its first turn, and hands it to `exit::leaving`.
+    let text = include_str!("../tui/mod.rs");
+    // A function ends at the first line `}` with no indent after its start.
+    let code: Vec<&str> = text.lines().filter(|line| !line.trim_start().starts_with("//")).collect();
+    let function = |start: &str| -> Vec<&str> {
+        let at = code.iter().position(|line| line.starts_with(start)).unwrap_or_else(|| panic!("{start}"));
+        let end = at + code[at..].iter().position(|line| *line == "}").expect("its end");
+        code[at..end].iter().map(|line| line.trim()).collect()
+    };
+    let body = function("pub async fn run(");
+    let draws: Vec<&&str> = body.iter().filter(|line| line.contains("draw(term, app, &executor")).collect();
+    assert!(!draws.is_empty() && draws.iter().all(|line| line.contains("exit::way_out(draw(term, app, &executor")), "{draws:?}");
+    let kept = body.iter().position(|line| *line == "let mut exit_deadline = None;").expect("one deadline");
+    let turn = body.iter().position(|line| *line == "loop {").expect("the turn of the loop");
+    assert!(kept < turn, "the deadline lives across the turns");
+    assert!(body.iter().any(|line| line.contains("leaves(") && line.contains("&mut exit_deadline")), "the turn hands the deadline over");
+    let leaves = function("async fn leaves(");
+    assert!(leaves.iter().any(|line| line.contains("exit::leaving(app, executor, results, (deadline, EXIT_LIMIT)")), "{leaves:?}");
 }

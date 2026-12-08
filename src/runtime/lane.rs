@@ -1,7 +1,8 @@
 //! The lane of the commands in order: one thread does them one by one (WRITE-1). The exit closes
-//! the lane within a time limit, and no command that changes something is lost for the limit
-//! (WRITE-7): a command that only gives an answer is not done at the exit, and when one of them
-//! holds the thread, a thread of its own does the commands behind it.
+//! the lane within one time limit (WRITE-7): a command that only gives an answer is not done at
+//! the exit, and when one of them holds the thread, a thread of its own does the commands behind
+//! it. A command that changes something and still runs at the limit is given up: its name comes
+//! back for the message of the exit, and a file written in place keeps its backup (FAIL-7).
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
