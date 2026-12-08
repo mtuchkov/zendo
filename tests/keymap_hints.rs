@@ -3,8 +3,7 @@
 
 mod common;
 use common::*;
-use std::time::Instant;
-use zendo::core::app::{Focus, session_key};
+use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 use zendo::keys::{KeyConfig, Keymap, Pane};
@@ -71,7 +70,7 @@ async fn the_busy_chat_names_its_keys() {
     let (root, mut a) = with_notes("hints-busy");
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).busy = Some(Instant::now()));
+    ask_slow(&mut a);
     let s = draw(&mut a, 400, 30).join("\n");
     assert!(s.contains("^s queues the next question · ^g stops"), "{s}");
     assert!(!s.contains("enter queues") && !s.contains("esc stops"), "{s}");

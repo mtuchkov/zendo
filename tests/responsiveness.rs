@@ -58,33 +58,36 @@ async fn every_action_gets_a_time() {
 }
 
 // RESP-1: an action that starts a turn of the agent waits for the end of the turn: its time spans
-// the wait for the answer, not only the first screen.
+// the wait for the answer, not only the first screen. The action is the send of a question; the
+// events of the mock agent reach the app only when the test gives them.
 #[tokio::test]
 async fn an_action_waits_for_the_work_that_it_started() {
     let root = repo("responsiveness-wait", &[(NOTE, "# A\n\nSome text.\n")]);
     let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-wait-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
+    a.open_panel();
+    a.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut a, "a slow question");
     draw(&mut a, 140, 30);
     let t0 = Instant::now();
     a.drawn_at(t0);
     a.input_at(t0);
-    a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
+    key(&mut a, KeyCode::Enter);
     // The action started a turn: the thread of the chat answers.
     let key = zendo::core::app::info::key(&a);
-    a.arrange(|app| app.agent.threads_mut().entry(&key).busy = Some(t0));
-    a.arrange(|app| app.agent.threads_mut().entry(&key).turn = Some(1));
+    assert!(a.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()), "the turn runs");
     draw(&mut a, 140, 30);
     a.drawn_at(t0 + Duration::from_millis(10));
-    assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the screen shows the turn, the answer is not there");
+    assert!(waits(&a, Pane::Chat, "send").is_empty(), "the screen shows the turn, the answer is not there");
     // The note moves while the agent answers: the thread moves to the new key, the answer is the same.
-    let key = format!("{key}-moved");
-    let old = zendo::core::app::info::key(&a);
-    a.transcript(zendo::core::transcript::Msg::Rename { old: old.clone(), new: key.clone() });
+    let moved = format!("{key}-moved");
+    a.transcript(zendo::core::transcript::Msg::Rename { old: key, new: moved.clone() });
     a.drawn_at(t0 + Duration::from_millis(20));
-    assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the move does not end the wait");
-    a.arrange(|app| app.agent.threads_mut().entry(&key).busy = None);
+    assert!(waits(&a, Pane::Chat, "send").is_empty(), "the move does not end the wait");
+    let end = zendo::agent::Event::TurnEnd { key: moved, stop: "end_turn".into() };
+    a.send_at(zendo::core::app::Msg::Agent(end), zendo::runtime::clock::at(t0 + Duration::from_millis(1400)));
     a.drawn_at(t0 + Duration::from_millis(1500));
-    assert_eq!(waits(&a, Pane::Global, "toggle_tree"), [Some(1500)], "the time after the answer");
+    assert_eq!(waits(&a, Pane::Chat, "send"), [Some(1500)], "the time after the answer");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&data);
 }

@@ -277,6 +277,14 @@ fn tabs(a: &mut App, places: &[&str]) {
     }
 }
 
+/// A tab that comes `TAB_PAUSE` after the last pause and the keys before it, and the place where
+/// it goes: the pause starts a new run of tabs.
+fn tab_after_pause(a: &mut App, paused: &mut std::time::Instant, want: &str) {
+    *paused = (*paused).max(std::time::Instant::now()) + zendo::core::app::TAB_PAUSE;
+    a.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)), *paused);
+    assert_eq!(place(a), want, "the tab after a pause");
+}
+
 // CLAUDE-36: the chat input and its transcript are a pair. The first tab of a run goes to the other
 // pane of the pair; more tabs go around the panes, and back into the chat at the pane where the run
 // started. Another key or a pause starts a new run.
@@ -294,10 +302,11 @@ async fn the_first_tab_goes_to_the_sister_pane_of_the_chat() {
     tabs(&mut a, &["transcript", "chat"]);
     typ(&mut a, "x");
     tabs(&mut a, &["transcript", "note"]);
-    a.arrange(|app| app.tab_run.at = app.tab_run.at.map(|t| t - zendo::core::app::TAB_PAUSE));
-    tabs(&mut a, &["chat", "transcript"]);
-    a.arrange(|app| app.tab_run.at = app.tab_run.at.map(|t| t - zendo::core::app::TAB_PAUSE));
-    tabs(&mut a, &["chat", "note", "transcript"]);
+    let mut paused = std::time::Instant::now();
+    tab_after_pause(&mut a, &mut paused, "chat");
+    tabs(&mut a, &["transcript"]);
+    tab_after_pause(&mut a, &mut paused, "chat");
+    tabs(&mut a, &["note", "transcript"]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

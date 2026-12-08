@@ -112,7 +112,7 @@ fn remove_takes_the_key_away_but_not_the_last_of_a_frequent_action() {
     let buf = open_float(&mut a);
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
     assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree"), vec![key("ctrl-shift-b")]);
-    a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(std::time::Instant::now() + std::time::Duration::from_secs(3600))));
+    a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(a.now.instant.max(std::time::Instant::now()) + std::time::Duration::from_secs(3600)));
     assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
     let buf = frame(&mut a);
     let at = find(&buf, "^⇧b", Some(status_row(&buf))).unwrap_or_else(|| panic!("{}", screen(&buf)));

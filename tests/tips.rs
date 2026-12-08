@@ -101,20 +101,20 @@ fn the_status_bar_is_one_line_in_every_pane() {
     a.toggle_tree();
     let rule = |rows: &[String]| rows.iter().rposition(|r| r.starts_with("────")).expect("the rule");
     let msg = "toggle_tree: alt-b → alt-t, saved in /home/user/.zendo/keymap.toml";
-    for focus in [Focus::Note, Focus::Tree, Focus::Claude] {
-        for flash in [false, true] {
-            a.focus_on(focus);
-            a.arrange(|app| app.status.update(zendo::core::status::Msg::Tick(std::time::Instant::now() + std::time::Duration::from_secs(3600))));
-            assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
-            if flash {
-                a.step(|app, _| zendo::core::app::info::flash(app, msg));
-            }
-            let rows = draw(&mut a, 100, 30);
-            assert_eq!(rule(&rows), 28, "{focus:?}, message {flash}: the rule over a one-line bar");
-            let bar = &rows[29];
-            assert!(bar.contains("keys"), "{focus:?}: the key of the help stays: {bar}");
-            assert!(!flash || bar.contains(msg), "{focus:?}: the message shows whole: {bar}");
+    // Each round's tick comes one more hour later, after the flash of the round before.
+    for (round, (focus, flash)) in [Focus::Note, Focus::Tree, Focus::Claude].into_iter().flat_map(|focus| [(focus, false), (focus, true)]).enumerate() {
+        a.focus_on(focus);
+        let hours = std::time::Duration::from_secs(3600) * (u32::try_from(round).unwrap_or(0) + 1);
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(std::time::Instant::now() + hours));
+        assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
+        if flash {
+            a.step(|app, _| zendo::core::app::info::flash(app, msg));
         }
+        let rows = draw(&mut a, 100, 30);
+        assert_eq!(rule(&rows), 28, "{focus:?}, message {flash}: the rule over a one-line bar");
+        let bar = &rows[29];
+        assert!(bar.contains("keys"), "{focus:?}: the key of the help stays: {bar}");
+        assert!(!flash || bar.contains(msg), "{focus:?}: the message shows whole: {bar}");
     }
     a.focus_on(Focus::Tree);
     a.tree(zendo::core::app::TreeMsg::ExpandAll);

@@ -3,7 +3,7 @@
 //! checkout (SESSIONS-23).
 
 mod common;
-use common::{app, draw, key, until};
+use common::{app, ask_slow_in, draw, key, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -225,9 +225,9 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     assert_eq!(zendo::docs::disk::read(&root.join(".locks"), &head).as_deref(), Some("# a\n"));
 }
 
-// FILES-37
-#[test]
-fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
+// FILES-37: the agent works on a slow question of the session of the worktree.
+#[tokio::test]
+async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     let root = repo("confirm");
     // KEYMAP-11 (review R2B-9): the popup names the first key of `yes` of the keymap.
     let mut a = tree_with_keys(&root, View::Worktree, "[question]\nyes = [\"f9\", \"y\"]\n");
@@ -241,7 +241,9 @@ fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
     assert!(a.docs.files().prompt().is_none());
 
     // The agent of the session answers: a popup asks first; a key other than y cancels.
-    a.arrange(|app| app.agent.threads_mut().entry(&zendo::core::app::session_key(1)).busy = Some(Instant::now()));
+    ask_slow_in(&mut a, 1);
+    a.focus_on(Focus::Tree);
+    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(Path::new(".worktrees/1/a.md"))));
     key(&mut a, KeyCode::Delete);
     assert!(a.docs.files().prompt().is_none() && a.docs.files().worktree().confirm.is_some());
     let screen = draw(&mut a, 120, 30).join("\n");

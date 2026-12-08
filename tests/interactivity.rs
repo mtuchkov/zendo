@@ -14,7 +14,7 @@ fn chat(name: &str) -> (std::path::PathBuf, App) {
     let mut a = app(&root);
     a.open_panel();
     a.focus_on(Focus::Claude);
-    a.arrange(|app| app.agent.threads_mut().entry(&session_key(0)).busy = Some(Instant::now()));
+    ask_slow(&mut a);
     (root, a)
 }
 
