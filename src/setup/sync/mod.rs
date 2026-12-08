@@ -14,6 +14,7 @@
 mod git;
 mod land;
 mod lock;
+mod meet;
 mod mirror;
 mod pull;
 mod stage;

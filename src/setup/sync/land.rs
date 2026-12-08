@@ -55,28 +55,32 @@ pub(super) fn diff_all(repo: &Path, from: &str, to: &str) -> Result<Vec<Change>,
 }
 
 /// The notes of `repo` get `changes`, all or none (B4B-50). First each note is checked under the
-/// lock of the writer; when one is held, changed here, or fails, no note is written. `begin` runs
-/// with the notes to write before the first write: the mark of the pull, under which a note that
-/// changed between its check and its write keeps the notes that were written until the pull ends.
-/// A note of `written`, which this pull wrote before it stopped, that changed since is a change of
-/// this machine on top of the pulled text, not a conflict (B4B-71). What became of each.
-pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, written: &HashSet<OsString>, begin: impl FnOnce(&[&OsString]) -> Result<(), String>) -> Result<Vec<Landed>, String> {
+/// lock of the writer; when one is held, changed here, or fails, no note is written. `mark` runs
+/// with no note before the first write, and with each note after its write ended (B4B-100): the
+/// mark of the pull names exactly the notes that hold the pulled text. A note of `written`, which
+/// this pull wrote before it stopped, holds a change of this machine on top of the pulled text
+/// when it changed since, also back to its old text (B4B-71, B4B-104). What became of each.
+pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, written: &HashSet<OsString>, mark: &dyn Fn(Option<&OsString>) -> Result<(), String>) -> Result<Vec<Landed>, String> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
     let ids: Vec<&str> = changes.iter().flat_map(|c| [c.old.as_str(), c.new.as_str()]).filter(|id| !absent(id)).collect();
     let blobs = blobs(repo, &ids)?;
-    let each = |write: bool| -> Vec<Landed> {
-        let one = |c: &Change| put(repo, locks, c, &blobs, (write, written.contains(&c.path))).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
-        changes.iter().map(one).collect()
-    };
-    let checked = each(false);
+    let check = |c: &Change| put(repo, locks, c, &blobs, (false, written.contains(&c.path))).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
+    let checked: Vec<Landed> = changes.iter().map(check).collect();
     let stop = checked.iter().any(|l| !matches!(l, Landed::Done | Landed::Ready));
     if stop || !checked.contains(&Landed::Ready) {
         return Ok(checked);
     }
-    begin(&changes.iter().zip(&checked).filter(|(_, l)| **l == Landed::Ready).map(|(c, _)| &c.path).collect::<Vec<_>>())?;
-    Ok(each(true))
+    mark(None)?;
+    let write = |c: &Change| {
+        let landed = put(repo, locks, c, &blobs, (true, written.contains(&c.path))).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
+        if landed == Landed::Wrote {
+            mark(Some(&c.path))?;
+        }
+        Ok(landed)
+    };
+    changes.iter().map(write).collect()
 }
 
 /// The note of `change` with the contents of its blobs. A blob that git does not give is a
@@ -150,8 +154,8 @@ impl Entry {
 }
 
 /// The note `change.path` gets the new side when it holds the old one, under the lock of the
-/// writer; with `write` false it is only checked. A note that this pull wrote before (`wrote`) and
-/// that changed since keeps its text as a change of this machine.
+/// writer; with `write` false it is only checked. A note that this pull wrote before (`wrote`)
+/// keeps its text, whatever it is now, as a change of this machine.
 fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), (write, wrote): (bool, bool)) -> std::io::Result<Landed> {
     let path = repo.join(&change.path);
     // The folder before the lock: the lock file is named by the real path of the note.
@@ -168,11 +172,11 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
         // (WRITE-23).
         _ => locked.read()?.map(Entry::File),
     };
-    if now == new {
+    if now == new || wrote {
         return Ok(Landed::Done);
     }
     if now != old {
-        return Ok(if wrote { Landed::Done } else { Landed::Conflict });
+        return Ok(Landed::Conflict);
     }
     if !write {
         return Ok(Landed::Ready);
@@ -209,6 +213,17 @@ fn mode(path: &Path, git_mode: &str) -> std::io::Result<()> {
 /// The folders of a deleted note that are empty now go, as git does, up to the notes repo.
 fn drop_empty(repo: &Path, path: &Path) {
     let _ = path.ancestors().skip(1).take_while(|folder| *folder != repo && folder.starts_with(repo)).try_for_each(std::fs::remove_dir);
+}
+
+/// For each change, whether its note holds the new side now, read under the lock of the writer: a
+/// note that changed on both sides and holds the text of the remote is no conflict (B4B-102).
+pub(super) fn holding(repo: &Path, changes: &[&Change], locks: &Path) -> Result<Vec<bool>, String> {
+    if changes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids: Vec<&str> = changes.iter().flat_map(|c| [c.old.as_str(), c.new.as_str()]).filter(|id| !absent(id)).collect();
+    let blobs = blobs(repo, &ids)?;
+    Ok(changes.iter().map(|c| put(repo, locks, c, &blobs, (false, false)).is_ok_and(|l| l == Landed::Done)).collect())
 }
 
 #[cfg(test)]

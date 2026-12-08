@@ -1,6 +1,7 @@
 //! The pull lands in the notes through zendo, each test with its repos and its lock files in a
 //! folder of its own.
 use super::*;
+use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 
 const T: Duration = Duration::from_secs(10);
@@ -61,10 +62,20 @@ fn a_pull_lands_in_the_notes() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-3: a pull brings another text of a note that changed here since the last commit. The
-// sync stops with a conflict that names the note, the note keeps the text of this machine, and no
-// commit takes it over the text of the other machine. When the note gets the text of the other
-// machine, the next interval syncs again.
+/// The step that the conflict `state` names for its first note, run by a shell as the user pastes
+/// it: its output.
+fn told_step(state: &State) -> String {
+    let State::Conflict(told) = state else { panic!("no conflict: {state:?}") };
+    let step = told.split('`').find(|part| part.starts_with("git ")).unwrap_or_else(|| panic!("a command in {told}"));
+    let out = std::process::Command::new("sh").args(["-c", step]).output().unwrap();
+    assert!(out.status.success(), "{step}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+// NOTESREP-3 (B4B-102): a pull brings another text of a note that changed here since the last
+// commit. The sync stops with a conflict that names the note: no commit and no push, and the note
+// keeps the text of this machine. When the note holds the text of the other machine, which the
+// message shows, the sync goes on, and the edit of this machine goes on top of it.
 #[test]
 fn a_note_changed_here_and_there_stops_the_sync() {
     let (base, a, b, locks) = two_clones("here");
@@ -74,26 +85,68 @@ fn a_note_changed_here_and_there_stops_the_sync() {
     let pulled = pull_push_in(&a, &locks);
     assert!(matches!(pulled, State::Conflict(ref e) if e.contains("a/~/x.md")), "{pulled:?}");
     assert!(pulled.label().is_some_and(|l| l.contains("a/~/x.md")));
-    assert_eq!(read(&x), "# x from a\n");
     let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.set(pulled);
+    let head = git(&a, &["rev-parse", "HEAD"], T).unwrap();
+    std::fs::write(a.join("a/~/other.md"), "# other\n").unwrap();
     w.step();
     assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
     assert_eq!(read(&x), "# x from a\n");
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from b", "no commit takes the text of this machine over the remote");
-    // The message names a step that works: give the note the text that it shows (B4B-71).
-    let State::Conflict(told) = w.state() else { unreachable!() };
-    let shown = told.split('`').find(|part| part.starts_with("git ")).expect("a command in the message");
-    let args: Vec<&str> = shown.split(' ').skip(1).collect();
-    let other = std::process::Command::new("git").args(&args).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&other.stdout), "# x from b\n", "{told}");
-    std::fs::write(&x, "# x from b\n").unwrap();
+    assert_eq!(git(&a, &["rev-parse", "HEAD"], T).unwrap(), head, "no commit while the sync stops");
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from b");
+    std::fs::write(&x, told_step(&w.state())).unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
     std::fs::write(&x, "# x from a and b\n").unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
     assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from a and b");
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/other.md"], T).unwrap(), "# other");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, FAIL-6 (B4B-101, B4B-102): this machine committed its text of a note whose name has a
+// space and a quote, and the other machine changed it too. The step of the message works in a
+// shell, and a note with the text of the other machine ends the conflict with no commit: the
+// merge takes that text.
+#[test]
+fn a_committed_conflict_ends_when_the_note_holds_the_other_text() {
+    let (base, a, b, locks) = two_clones("committed-both");
+    let name = "a/~/it's my note.md";
+    std::fs::write(a.join(name), "# mine\n").unwrap();
+    assert_eq!(commit_in(&a, &a.join("a"), "a", &locks), Ok(true));
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    std::fs::write(b.join(name), "# from b\n").unwrap();
+    assert_eq!(commit_in(&b, &b, "b", &locks), Ok(true));
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    std::fs::write(a.join(name), "# from a\n").unwrap();
+    assert_eq!(commit_in(&a, &a.join("a"), "a", &locks), Ok(true));
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.step();
+    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("it's my note.md")), "{:?}", w.state());
+    std::fs::write(a.join(name), told_step(&w.state())).unwrap();
+    w.step();
+    assert_eq!(w.state(), State::Synced);
+    assert_eq!(git(&base.join("remote.git"), &["show", &format!("main:{name}")], T).unwrap(), "# from b");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, FAIL-6 (B4B-101): the other machine deleted a note that this machine edited. The
+// message says so, and a delete here ends the conflict.
+#[test]
+fn a_note_deleted_there_and_edited_here_ends_with_a_delete() {
+    let (base, a, b, locks) = two_clones("deleted-there");
+    b_changes_the_notes(&b, &locks);
+    let gone = a.join("a/~/gone.md");
+    std::fs::write(&gone, "# gone, edited here\n").unwrap();
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.step();
+    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("the other machine deleted a/~/gone.md")), "{:?}", w.state());
+    std::fs::remove_file(&gone).unwrap();
+    w.step();
+    assert_eq!(w.state(), State::Synced);
+    assert!(git(&base.join("remote.git"), &["show", "main:a/~/gone.md"], T).is_err());
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -373,21 +426,119 @@ fn an_ignore_rule_of_the_user_hides_no_note() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-2, NOTESREP-8 (B4B-73): a save of the same size in the same second as the last commit
-// goes into the next commit.
+// NOTESREP-2, NOTESREP-8 (B4B-73, B4B-103): a save of the same size in the same second as the last
+// commit goes into the next commit. A round counts only when both saves and both commits fall in
+// one second; three rounds must count.
 #[test]
 fn a_save_of_the_same_size_in_the_same_second_is_committed() {
     let (base, a, _, locks) = two_clones("same-second");
     let x = a.join("a/~/x.md");
-    for n in 0..3 {
-        let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
-        std::thread::sleep(Duration::from_nanos(1_000_000_000 - u64::from(now().subsec_nanos())));
-        std::fs::write(&x, format!("# first {n}\n")).unwrap();
+    let second = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
+    let mut counted = 0;
+    for n in 0..20 {
+        std::thread::sleep(Duration::from_nanos(1_000_000_000 - u64::from(second().subsec_nanos())));
+        let start = second().as_secs();
+        std::fs::write(&x, format!("# first {n:02}\n")).unwrap();
         assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(true));
-        std::fs::write(&x, format!("# again {n}\n")).unwrap();
+        std::fs::write(&x, format!("# again {n:02}\n")).unwrap();
         commit_in(&a, &a.join("a"), "notes", &locks).unwrap();
-        assert_eq!(now().as_secs(), now().as_secs());
-        assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), format!("# again {n}"));
+        let one_second = second().as_secs() == start;
+        assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), format!("# again {n:02}"));
+        counted += usize::from(one_second);
+        if counted == 3 {
+            break;
+        }
     }
+    assert_eq!(counted, 3, "three rounds in one second each");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, FAIL-1 (B4B-100): a write of a pull fails halfway. The mark names only the notes that
+// hold the pulled text, so a note that did not land and that the user edits then is a conflict,
+// and the remote keeps its text.
+#[test]
+fn a_note_that_did_not_land_is_not_taken_as_landed() {
+    let (base, a, b, locks) = two_clones("half-landed");
+    b_changes_the_notes(&b, &locks);
+    let folder = a.join("b/new");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::set_permissions(&folder, std::os::unix::fs::PermissionsExt::from_mode(0o555)).unwrap();
+    let pulled = pull_push_in(&a, &locks);
+    std::fs::set_permissions(&folder, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    assert!(matches!(pulled, State::Failed(ref e) if e.contains("y.md")), "{pulled:?}");
+    assert_eq!(read(&a.join("a/~/x.md")), "# x from b\n", "the note before it landed");
+    std::fs::write(folder.join("y.md"), "# y of a\n").unwrap();
+    let pulled = pull_push_in(&a, &locks);
+    assert!(matches!(pulled, State::Conflict(ref e) if e.contains("b/new/y.md")), "{pulled:?}");
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:b/new/y.md"], T).unwrap(), "# y");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// FAIL-1, NOTESREP-3 (B4B-104): a stopped pull waits, and the user sets a landed note back to its
+// old text. The undo is a change of this machine: it stays and goes into the next commit.
+#[test]
+fn an_undo_of_a_landed_note_stays() {
+    let (base, a, b, locks) = two_clones("undo");
+    b_changes_the_notes(&b, &locks);
+    git(&a, &["fetch", "-q", "origin"], T).unwrap();
+    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
+    let x = a.join("a/~/x.md");
+    assert_eq!(read(&x), "# x\n", "the old text, after an undo of the landed one");
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.step();
+    assert_eq!(w.state(), State::Synced);
+    assert_eq!(read(&x), "# x\n");
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, FAIL-1 (B4B-101): a stopped pull waits, and the user edits a landed note and commits
+// it by hand. The commit is a change on top of the pulled text: no conflict.
+#[test]
+fn a_commit_by_hand_of_a_landed_note_is_no_conflict() {
+    let (base, a, b, locks) = two_clones("by-hand-landed");
+    b_changes_the_notes(&b, &locks);
+    git(&a, &["fetch", "-q", "origin"], T).unwrap();
+    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
+    let x = a.join("a/~/x.md");
+    std::fs::write(&x, "# x from b\nand a line of a\n").unwrap();
+    git(&a, &["commit", "-q", "-m", "by hand", "--", "a/~/x.md"], T).unwrap();
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.step();
+    assert_eq!(w.state(), State::Synced);
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from b\nand a line of a");
+    assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, FAIL-1 (B4B-100): the land makes the mark before its first write, and names each
+// note in it only when the note holds the pulled text: after a kill, the list holds no note that
+// still has its old text.
+#[test]
+fn the_mark_names_a_note_only_after_its_write() {
+    let (base, a, b, locks) = two_clones("mark-order");
+    b_changes_the_notes(&b, &locks);
+    git(&a, &["fetch", "-q", "origin"], T).unwrap();
+    let (head, up) = (git(&a, &["rev-parse", "HEAD"], T).unwrap(), git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap());
+    let changes = diff(&a, &head, &up).unwrap();
+    let pulled = [("a/~/x.md", Some("# x from b\n")), ("a/~/gone.md", None), ("b/new/y.md", Some("# y\n"))];
+    let calls = std::cell::RefCell::new(Vec::new());
+    let mark = |note: Option<&OsString>| {
+        let now = |path: &str| std::fs::read_to_string(a.join(path)).ok();
+        match note {
+            None => assert_eq!(now("a/~/x.md").as_deref(), Some("# x\n"), "the mark comes before the first write"),
+            Some(note) => {
+                let path = note.to_string_lossy();
+                let (_, text) = pulled.iter().find(|(p, _)| *p == path).unwrap();
+                assert_eq!(now(&path).as_deref(), *text, "{path} holds the pulled text when the mark names it");
+            }
+        }
+        calls.borrow_mut().push(note.cloned());
+        Ok(())
+    };
+    let landed = land(&a, &changes, &locks, &HashSet::new(), &mark).unwrap();
+    assert!(landed.iter().all(|l| *l == Landed::Wrote), "{landed:?}");
+    assert_eq!(calls.borrow().len(), 4);
+    assert_eq!(calls.borrow()[0], None);
     let _ = std::fs::remove_dir_all(&base);
 }
