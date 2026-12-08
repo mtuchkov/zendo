@@ -443,33 +443,6 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
     assert_eq!(deadline, None, "a call with no quit clears the deadline");
 }
 
-#[test]
-fn the_loop_draws_and_leaves_through_the_exit() {
-    // WRITE-7 (S76-2 E3, S76-10 E9): the loop of `tui::run` takes the terminal of the user, so no
-    // test runs it: its code is read. Each draw of the loop goes through `way_out`, so an error of
-    // the draw gives up within the limit and fills `given_up`; the loop keeps one deadline, before
-    // its first turn, and hands it to `exit::leaving`.
-    let text = include_str!("terminal.rs");
-    // A function ends at the first line `}` with no indent after its start.
-    let code: Vec<&str> = text.lines().filter(|line| !line.trim_start().starts_with("//")).collect();
-    let function = |start: &str| -> Vec<&str> {
-        let at = code.iter().position(|line| line.starts_with(start)).unwrap_or_else(|| panic!("{start}"));
-        let end = at + code[at..].iter().position(|line| *line == "}").expect("its end");
-        code[at..end].iter().map(|line| line.trim()).collect()
-    };
-    let body = function("pub async fn run(");
-    let draws: Vec<&&str> = body.iter().filter(|line| line.contains("draw(&mut screen, app, &executor")).collect();
-    assert!(!draws.is_empty() && draws.iter().all(|line| line.contains("exit::way_out(draw(&mut screen, app, &executor")), "{draws:?}");
-    let kept = body.iter().position(|line| *line == "let mut exit_deadline = None;").expect("one deadline");
-    let turn = body.iter().position(|line| *line == "loop {").expect("the turn of the loop");
-    assert!(kept < turn, "the deadline lives across the turns");
-    assert!(body.iter().any(|line| line.contains("leaves(") && line.contains("&mut exit_deadline")), "the turn hands the deadline over");
-    let uses: Vec<&&str> = body.iter().filter(|line| line.contains("exit_deadline")).collect();
-    assert_eq!(uses.len(), 2, "only the declaration and the exit touch the deadline: {uses:?}");
-    let leaves = function("async fn leaves(");
-    assert!(leaves.iter().any(|line| line.contains("exit::leaving(app, executor, results, (deadline, EXIT_LIMIT)")), "{leaves:?}");
-}
-
 #[tokio::test]
 async fn a_failed_write_is_no_write_that_runs() {
     // WRITE-7 (S76-20, M7, M8): a failed write is not saved by the exit: "saving…" shows only

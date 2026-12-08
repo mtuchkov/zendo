@@ -14,6 +14,13 @@ static OTHERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// would write over it.
 static GAVE_BACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The terminal that the writer of the frames and the way back share (FAIL-8).
+static GIVEN: std::sync::LazyLock<crate::runtime::frames::Given> = std::sync::LazyLock::new(Default::default);
+
+/// How long the way back waits for a write of a frame in flight: a terminal that blocks does not
+/// keep the failure from the user.
+const WRITE_IN_FLIGHT: std::time::Duration = std::time::Duration::from_millis(500);
+
 /// Gives the terminal back on each way out of the loop: its end, an error, and a panic.
 pub struct Restore;
 
@@ -21,11 +28,18 @@ impl Restore {
     /// After `ratatui::init`, on the thread of the loop: the hook of ratatui, which leaves the
     /// raw mode and the alternate screen and prints, acts for a panic of this thread only, after
     /// the modes of zendo went off.
+    /// The mark that the writer of the frames holds while it writes (FAIL-8).
+    pub fn given() -> crate::runtime::frames::Given {
+        std::sync::Arc::clone(&GIVEN)
+    }
+
     pub fn arm() -> Self {
         let (of_loop, leave) = (std::thread::current().id(), std::panic::take_hook());
         std::panic::set_hook(Box::new(move |panic| {
             if std::thread::current().id() == of_loop {
                 GAVE_BACK.store(true, std::sync::atomic::Ordering::SeqCst);
+                // The writer of the frames writes nothing more, also after the unwind (S81-1).
+                let _terminal = GIVEN.give_back(WRITE_IN_FLIGHT);
                 terminal_off();
                 leave(panic);
             } else {
@@ -41,6 +55,7 @@ impl Restore {
 impl Drop for Restore {
     fn drop(&mut self) {
         if !GAVE_BACK.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            let _terminal = GIVEN.give_back(WRITE_IN_FLIGHT);
             terminal_off();
             ratatui::restore();
         }

@@ -40,7 +40,7 @@ impl Screen {
     pub(super) fn new<B: Backend + Send + 'static>(terminal: Terminal<B>, out: impl std::io::Write + Send + 'static, written: impl Fn(Written) + Send + 'static) -> Self {
         let size = terminal.size().unwrap_or_default();
         let canvas = Terminal::new(TestBackend::new(size.width, size.height)).expect("a terminal in memory");
-        Self { canvas, writer: Writer::spawn(terminal, out, written) }
+        Self { canvas, writer: Writer::spawn(terminal, out, super::Restore::given(), written) }
     }
 
     /// The bytes of the loop for the terminal, between two frames.

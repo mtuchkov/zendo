@@ -302,3 +302,47 @@ fn zendo_arms_the_guard_of_the_terminal() {
     assert!(run.is_some() && drop.is_some_and(|drop| Some(drop) > run), "the loop at the line {run:?}, the drop of the guard at {drop:?}");
     assert!(!include_str!("../src/runtime/terminal_panic.rs").contains("env::var"), "the guard reads no variable of the environment");
 }
+
+// FAIL-8 (S81-1): a panic of the loop while the writer of the frames writes a slow frame and a
+// newer frame waits: the terminal goes back once, and no byte of a frame comes after it.
+#[test]
+fn no_frame_comes_after_the_terminal_went_back() {
+    let Program { mut child, screen, wrote, .. } = panics("writer");
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let said = "a panic of the loop while the writer writes";
+    until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
+    std::thread::sleep(Duration::from_millis(500));
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    let left = output.find(LEAVE_SCREEN).expect("the program left the alternate screen");
+    assert!(!output[left..].contains("2222"), "a frame came after the terminal went back: {output:?}");
+    assert!(!output[left..].contains("1111"), "{output:?}");
+    assert_eq!(output.matches(LEAVE_SCREEN).count(), 1, "{output:?}");
+}
+
+// RESP-1, FRAME-7 (S81-3): the program with its log of actions on: an action of a key gets its
+// event with the time that the user waited, which ends when the writer of the frames wrote the
+// frame of its result.
+#[test]
+fn an_action_gets_the_time_to_its_frame() {
+    let (dir, root) = place("waits");
+    let home = dir.join("home/.zendo/config.toml");
+    let config = std::fs::read_to_string(&home).unwrap().replace("stats = false", "stats = true");
+    std::fs::write(&home, config).unwrap();
+    let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
+    let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
+    until("the note of the start shows", &screen, || shows("first line"));
+    // `i` starts write mode, an action of the keymap; `esc` goes back.
+    keys.write_all(b"i").unwrap();
+    keys.flush().unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    keys.write_all(b"\x1b").unwrap();
+    keys.flush().unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    keys.write_all(b"\x11").unwrap();
+    keys.flush().unwrap();
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    let data = dir.join("data/zendo");
+    let events = zendo::telemetry::read(&data);
+    assert!(events.iter().any(|event| event["wait_ms"].is_u64()), "an action with its wait: {events:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

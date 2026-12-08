@@ -82,6 +82,45 @@ impl Slot {
     }
 }
 
+/// The terminal of the writer and of the way back to the shell: the writer holds its lock for each
+/// frame and each block of bytes; once it went back, the writer writes nothing more (FAIL-8).
+#[derive(Default)]
+pub struct Shared {
+    lock: Mutex<()>,
+    back: std::sync::atomic::AtomicBool,
+}
+
+/// The terminal that the writer and the way back share.
+pub type Given = Arc<Shared>;
+
+impl Shared {
+    /// The terminal goes back to the shell: the writer writes nothing more, and a write in flight
+    /// ends first, within `wait`. The lock, when it came, is held while the caller restores.
+    pub fn give_back(&self, wait: Duration) -> Option<std::sync::MutexGuard<'_, ()>> {
+        self.back.store(true, std::sync::atomic::Ordering::SeqCst);
+        let until = Instant::now() + wait;
+        loop {
+            match self.lock.try_lock() {
+                Ok(guard) => return Some(guard),
+                Err(std::sync::TryLockError::Poisoned(guard)) => return Some(guard.into_inner()),
+                Err(std::sync::TryLockError::WouldBlock) if Instant::now() < until => std::thread::sleep(Duration::from_millis(5)),
+                Err(std::sync::TryLockError::WouldBlock) => return None,
+            }
+        }
+    }
+
+    /// The lock of the terminal for one write; none once the terminal went back.
+    fn hold(&self) -> Option<std::sync::MutexGuard<'_, ()>> {
+        let guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        (!self.back.load(std::sync::atomic::Ordering::SeqCst)).then_some(guard)
+    }
+
+    /// The terminal went back to the shell.
+    pub fn is_back(&self) -> bool {
+        self.back.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
 /// The writer thread of the frames, and the next number of a frame.
 pub struct Writer {
     slot: Arc<Slot>,
@@ -91,8 +130,10 @@ pub struct Writer {
 
 impl Writer {
     /// Starts the writer of `terminal`; `out` takes the bytes between frames, and `written` hears
-    /// of each frame that the writer wrote.
-    pub fn spawn<B>(mut terminal: Terminal<B>, mut out: impl Write + Send + 'static, written: impl Fn(Written) + Send + 'static) -> Self
+    /// of each frame that the writer wrote. While the writer writes it holds `given`; once
+    /// `given` is true, the terminal went back to the shell, and the writer writes nothing more
+    /// (FAIL-8).
+    pub fn spawn<B>(mut terminal: Terminal<B>, mut out: impl Write + Send + 'static, given: Given, written: impl Fn(Written) + Send + 'static) -> Self
     where
         B: Backend + Send + 'static,
     {
@@ -100,6 +141,10 @@ impl Writer {
         let from = Arc::clone(&slot);
         let thread = std::thread::Builder::new().name("zendo-frames".into()).spawn(move || {
             while let Some((frame, bytes)) = from.take() {
+                let Some(_held) = given.hold() else {
+                    // The terminal went back: its end writes nothing either (FAIL-8).
+                    return std::mem::forget(terminal);
+                };
                 if let Some(frame) = frame {
                     let started = Instant::now();
                     write(&mut terminal, &frame);
@@ -139,6 +184,11 @@ impl Writer {
 
     fn end(&mut self) {
         self.slot.close();
+        // At a panic the terminal went back: the thread writes nothing more, and a terminal that
+        // blocks does not hold the end of the program (FAIL-8).
+        if std::thread::panicking() {
+            return;
+        }
         if let Some(thread) = self.thread.take() {
             // A writer that panicked has nothing more to write.
             let _ = thread.join();
