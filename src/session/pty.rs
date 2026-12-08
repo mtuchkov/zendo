@@ -174,11 +174,22 @@ impl Cli {
     pub fn stop(self) -> super::stops::Stopped {
         // The group in the foreground before the stop changes it.
         let foreground = self.master.process_group_leader();
+        // A copy of the master: the end of the exit reads the foreground of the terminal again.
+        // SAFETY: `self.master` owns the file and keeps it open during this call.
+        let master = self.master.as_raw_fd().and_then(|raw| rustix::io::fcntl_dupfd_cloexec(unsafe { std::os::fd::BorrowedFd::borrow_raw(raw) }, 0).ok());
         let _ = self.threads.stop.send(());
         if let Some(state) = &self.state_file {
             let _ = std::fs::remove_file(state);
         }
-        super::stops::Stopped { pid: self.pid, foreground, reaped: Arc::clone(&self.threads.reaped) }
+        super::stops::Stopped { pid: self.pid, master, foreground, reaped: Arc::clone(&self.threads.reaped) }
+    }
+
+    /// A program of a test, `sh -c script`, in a terminal whose changes go nowhere.
+    #[cfg(test)]
+    pub(super) fn of_script(script: &str) -> Cli {
+        let mut b = CommandBuilder::new("sh");
+        b.args(["-c", script]);
+        Cli::start(b, (24, 80), (Arc::default(), Tell::nowhere()), None).expect("a program in a terminal")
     }
 }
 

@@ -885,19 +885,35 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// WRITE-4: while a write of a note runs or waits, the status bar shows it, also with no quit; when
-// the write ends, it shows no more. The test holds the command of the write, then lets it go.
+// WRITE-4 (S76-50): while a write of a note runs or waits, the status bar shows it, also with no
+// quit, once it has run a moment: a write that ends at once covers nothing. When the write ends,
+// it shows no more. The test holds the command of the write, then lets it go.
 #[tokio::test]
 async fn a_write_that_runs_shows_in_the_status_bar() {
     let root = repo("write-shows", &[(A, "# A\n\nfirst\n")]);
     let mut a = writes_first_line(&root);
     let save = ratatui::crossterm::event::KeyEvent::new(KeyCode::Esc, ratatui::crossterm::event::KeyModifiers::NONE);
-    let commands = a.commands_of(zendo::core::app::Msg::Key(save), zendo::runtime::clock::now());
+    let commands = a.commands_of(zendo::core::app::Msg::Key(save), a.now());
     assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the save asks for the write: {commands:?}");
     let bar = |a: &mut App| status_bar(&draw(a, 120, 30));
+    assert!(!bar(&mut a).contains("saving…"), "a write that has just started covers nothing: {}", bar(&mut a));
+    a.pass(zendo::core::app::wake::SAVING_AFTER);
     assert!(bar(&mut a).contains("saving…"), "the write waits: {}", bar(&mut a));
     a.perform_now(commands);
     assert!(!bar(&mut a).contains("saving…"), "the write ended: {}", bar(&mut a));
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-4 (S76-50): a save whose write ends at once never shows "saving…": the status bar keeps
+// what it says.
+#[tokio::test]
+async fn a_fast_write_does_not_cover_the_status_bar() {
+    let root = repo("write-fast", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    key(&mut a, KeyCode::Esc);
+    a.pass(zendo::core::app::wake::SAVING_AFTER);
+    assert!(!status_bar(&draw(&mut a, 120, 30)).contains("saving…"));
     assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
     let _ = std::fs::remove_dir_all(&root);
 }

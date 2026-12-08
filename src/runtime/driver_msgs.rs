@@ -43,6 +43,7 @@ impl Driver {
 
     /// The commands of one message, which the driver does not do: a test of what `update` asks.
     pub fn commands_of(&mut self, msg: crate::core::app::Msg, at: crate::core::app::At) -> Vec<crate::core::app::Cmd> {
+        self.went_to(at);
         self.arrange(|app| crate::core::app::step::update(app, msg, at))
     }
 

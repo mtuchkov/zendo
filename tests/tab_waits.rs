@@ -130,7 +130,9 @@ async fn a_late_answer_of_a_link_opens_nothing() {
     let root = scratch("late-link");
     let mut a = on_a(&root);
     click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
-    let (ticket, or) = enter_asks(&mut a, Instant::now() - Duration::from_secs(3));
+    let asked_at = a.now().instant;
+    let (ticket, or) = enter_asks(&mut a, asked_at);
+    a.pass(Duration::from_secs(3));
     a.tick();
     a.open_file(root.join("docs/c.md"));
     a.tick();
@@ -147,7 +149,9 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
     let root = scratch("late-no-link");
     let mut a = on_a(&root);
     click(&mut a, "src/none.rs", 1, KeyModifiers::NONE);
-    let (ticket, or) = enter_asks(&mut a, Instant::now() - Duration::from_secs(3));
+    let asked_at = a.now().instant;
+    let (ticket, or) = enter_asks(&mut a, asked_at);
+    a.pass(Duration::from_secs(3));
     assert_eq!(or, NoLink::Write);
     a.tick();
     a.open_file(root.join("docs/c.md"));

@@ -221,9 +221,9 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     assert!(a.agent.view().transcript().on() && a.focus == zendo::core::app::Focus::Tree);
     let mut moved = Vec::new();
     for cycle in 0..60 {
-        a.send_at(Msg::Tick, at);
+        a.send(Msg::Tick);
         if cycle % 10 == 5 {
-            a.send_at(Msg::Agent(Event::Text { key: key.clone(), text: " more".into() }), at);
+            a.send(Msg::Agent(Event::Text { key: key.clone(), text: " more".into() }));
         }
         draw(&mut a, 160, 40);
         if cursor(&a) != before {

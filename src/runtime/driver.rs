@@ -43,6 +43,8 @@ pub struct Driver {
     ended: std::collections::HashMap<PathBuf, u64>,
     /// The time that a test let pass: the clock of the driver only moves forward (S81-60).
     pub(super) passed: std::time::Duration,
+    /// The time of the last message: a test sends no message before it (S81-84).
+    pub(super) last: Option<std::time::Instant>,
 }
 
 impl Driver {
@@ -62,7 +64,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, machine, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -78,6 +80,7 @@ impl Driver {
 
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
+        self.went_to(at);
         self.sent = true;
         let mut commands = std::mem::take(&mut self.waiting);
         commands.extend(crate::core::app::step::update(&mut self.app, msg, at));

@@ -122,18 +122,19 @@ pub fn typ(app: &mut App, text: &str) {
 /// shows, and the focus goes back: its turn runs, since the events of the agent reach the app only
 /// when the test takes them (`until`, `tick`).
 pub fn ask_slow_at(app: &mut App, asked: Instant) {
-    ask_slow_when(app, || asked);
+    ask_slow_when(app, Some(asked));
 }
 
-/// `ask_slow_at` at the time of `asked`, which the test takes when the question goes.
-fn ask_slow_when(app: &mut App, asked: impl FnOnce() -> Instant) {
+/// `ask_slow_at` at the time `asked`; with none, at the time of the clock of the driver when the
+/// question goes (S81-84).
+fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     let focus = app.focus;
     app.focus_on(zendo::core::app::Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
     let send = app.keys.keys_of(zendo::keys::Pane::Chat, "send").first().copied().expect("a send key");
     let modifiers = [(send.ctrl, KeyModifiers::CONTROL), (send.alt, KeyModifiers::ALT), (send.shift, KeyModifiers::SHIFT)].into_iter().filter(|(on, _)| *on).fold(KeyModifiers::NONE, |all, (_, m)| all | m);
-    let asked = asked();
+    let asked = asked.unwrap_or_else(|| app.now().instant);
     app.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(send.code, modifiers)), asked);
     let key = zendo::core::app::session_key(app.state.session);
     assert!(app.agent.threads().get(&key).is_some_and(|t| t.busy == Some(asked)), "the turn runs");
@@ -150,7 +151,7 @@ pub fn ask_slow_in(app: &mut App, n: usize) {
 
 /// `ask_slow_at` now, when the question goes.
 pub fn ask_slow(app: &mut App) {
-    ask_slow_when(app, Instant::now);
+    ask_slow_when(app, None);
 }
 
 /// Feed agent events and ticks until `done` holds.

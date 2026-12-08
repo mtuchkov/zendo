@@ -28,6 +28,8 @@ pub fn gutter(n: usize) -> u16 {
 /// The rows of a file: each line wrapped at `width`, in pieces of a kind. `rows` has the first row of
 /// each line, and `starts` the line and the char where each row starts.
 pub fn render(lines: &[String], lang: &str, width: usize, t: &Theme) -> Rendered {
+    #[cfg(test)]
+    crate::text::markdown::rendered();
     inked(lines, lang, width).themed(t)
 }
 

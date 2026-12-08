@@ -149,3 +149,50 @@ async fn the_end_kills_the_foreground_command_of_a_terminal() {
     assert!(!left, "the foreground command of the terminal outlived the end");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// SESSIONS-19, TERM-18 (S81-71): the end of the limit kills the group of the program: a child in
+// that group, which ignores the hang-up, ends though the program itself ended at the hang-up and
+// no shell runs it as a job of its own.
+#[test]
+fn the_end_kills_the_group_of_the_program() {
+    let dir = folder("program-group");
+    let pid_file = dir.join("child.pid");
+    let script = format!("sh -c 'trap \"\" HUP; echo $$ > {}; while :; do sleep 0.1; done' & exec sleep 1000", pid_file.display());
+    let mut s = Sessions::default();
+    s.slots[0] = Some(Cli::of_script(&script));
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while std::fs::read_to_string(&pid_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    s.stop_all();
+    // The program ends at the hang-up; its child does not.
+    std::thread::sleep(Duration::from_millis(500));
+    s.finish(std::time::Instant::now());
+    let until = std::time::Instant::now() + Duration::from_millis(300);
+    while !gone(child) && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let left = !gone(child);
+    if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)).filter(|_| left) {
+        let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    }
+    assert!(!left, "the child in the group of the program outlived the end");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// SESSIONS-19 (S81-81): a stop whose program and groups are all gone keeps no id: a later end does
+// not kill a group that the system gave the same id again.
+#[test]
+fn a_stop_with_nothing_left_keeps_no_id() {
+    let mut s = Sessions::default();
+    s.slots[0] = Some(Cli::of_script("exec sleep 1000"));
+    s.stop_all();
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while s.stopped.iter().any(|program| !program.reaped.load(std::sync::atomic::Ordering::SeqCst)) && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(s.stopped.len(), 1, "the stop waits for the end of the exit");
+    s.stop_all();
+    assert!(s.stopped.is_empty(), "the program and its group are gone: no id stays");
+}

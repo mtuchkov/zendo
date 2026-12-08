@@ -11,7 +11,7 @@ mod kept;
 mod spare;
 mod split;
 #[cfg(test)]
-pub(crate) use split::renders;
+pub(crate) use split::{rendered, renders};
 mod starts;
 mod table;
 mod themed;

@@ -63,24 +63,34 @@ pub fn fill(place: Place, now: Option<Instant>, key: impl Fn(&str) -> Option<Str
 /// The fewest chars of a step that the status line shows; with less room, the step goes.
 const STEP_AT_LEAST: usize = 6;
 
-/// The columns of the parts of the status line that the draw fills: the spinner and its space, the
-/// seconds of a turn of up to 999 s and their `s`, and, once the turn is quiet, the time since the
-/// last news in its long or its short form (ACT-2).
-fn filled(quiet: Option<&str>) -> usize {
-    let spinner = SPIN.iter().map(|phase| phase.chars().count()).max().unwrap_or(1) + 1;
-    spinner + "999 s".len() + quiet.map_or(0, |part| part.chars().count())
+/// The line lays again at each message and wake; its numbers keep room for this much more time
+/// (S81-80).
+const GROWTH: Duration = Duration::from_secs(3600);
+
+/// The digits of `n`.
+fn digits(n: u64) -> usize {
+    n.checked_ilog10().map_or(1, |log| log as usize + 1)
 }
 
-/// What the status line shows at the width `w`, once the turn is `quiet`: the step with the room
-/// that it has, none when it has too little, and the long or the short form of the time without
-/// news. The step gives way first, then the long form (ACT-2, S81-62).
-fn fit_status(step: String, w: usize, quiet: bool) -> (Option<String>, bool) {
-    let long = quiet.then_some(" · no news for 99 min");
-    let room = w.saturating_sub(filled(long) + " · ".len());
-    if room >= STEP_AT_LEAST || !quiet {
+/// The columns of the parts of the status line that the draw fills: the spinner and its space, the
+/// seconds of the turn and their `s`, and, once the turn is quiet, the time since the last news,
+/// with the room of their numbers an hour later (ACT-2, S81-80).
+fn filled(secs: u64, quiet: Option<String>) -> usize {
+    let spinner = SPIN.iter().map(|phase| phase.chars().count()).max().unwrap_or(1) + 1;
+    spinner + digits(secs + GROWTH.as_secs()) + " s".len() + quiet.map_or(0, |part| part.chars().count())
+}
+
+/// What the status line shows at the width `w`, with `secs` of the turn and `mins` with no news
+/// once the turn is quiet: the step with the room that it has, none when it has too little, and
+/// the long or the short form of the time without news. The step gives way first, then the long
+/// form (ACT-2, S81-62).
+fn fit_status(step: String, w: usize, secs: u64, mins: Option<u64>) -> (Option<String>, bool) {
+    let long = mins.map(|mins| format!(" · no news for {} min", "9".repeat(digits(mins + GROWTH.as_secs() / 60))));
+    let room = w.saturating_sub(filled(secs, long.clone()) + " · ".len());
+    if room >= STEP_AT_LEAST || mins.is_none() {
         return (Some(cut(step, room.max(STEP_AT_LEAST))), false);
     }
-    (None, w < filled(long))
+    (None, w < filled(secs, long))
 }
 
 /// The time at which the turn of `th` has had no news for `NO_NEWS`: the status line then gives
@@ -97,9 +107,10 @@ pub(crate) fn status(th: &Thread, w: usize, now: Instant) -> Option<Row> {
     let start = th.busy?;
     let step = if th.asking().is_some() { "waits for your answer".to_string() } else { running_step(th).map_or_else(|| "thinking".to_string(), step_label) };
     let quiet = quiet_at(th).is_some_and(|at| now >= at);
-    let (step, short) = fit_status(step, w, quiet);
-    let text = |s: String| Part::Text(piece(s, Ink::default()));
     let news = th.news.unwrap_or(start);
+    let mins = quiet.then(|| now.saturating_duration_since(news).as_secs() / 60);
+    let (step, short) = fit_status(step, w, now.saturating_duration_since(start).as_secs(), mins);
+    let text = |s: String| Part::Text(piece(s, Ink::default()));
     let step = step.map_or_else(|| " ".to_string(), |step| format!(" {step} · "));
     let parts = vec![Part::At(Place::Spin(start)), text(step), Part::At(Place::Secs(start)), text(" s".into()), Part::At(if short { Place::QuietShort(news) } else { Place::Quiet(news) })];
     Some(row_of(parts).filled(Ink::of(Hue::Dim)))

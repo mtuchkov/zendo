@@ -9,10 +9,16 @@ thread_local! {
     static RENDERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The renders of markdown on this thread so far, for a test (VIEW-4).
+/// The renders of markdown and of code on this thread so far, for a test (VIEW-4, S81-83).
 #[cfg(test)]
 pub(crate) fn renders() -> usize {
     RENDERS.with(std::cell::Cell::get)
+}
+
+/// One more render on this thread, for a test (VIEW-4).
+#[cfg(test)]
+pub(crate) fn rendered() {
+    RENDERS.with(|n| n.set(n.get() + 1));
 }
 use std::sync::Arc;
 
@@ -172,7 +178,7 @@ pub fn inked_blocks(src: &[(String, Mark)], width: usize, skip_title: bool) -> I
 /// (DOC-16): a block renders as it does in the whole document. The rows have no theme (MODEL-7).
 pub(super) fn render_from(src: &[(String, Mark)], width: usize, at: Parse, raw_line: Option<usize>, live: bool) -> (Inked, Parse) {
     #[cfg(test)]
-    RENDERS.with(|n| n.set(n.get() + 1));
+    rendered();
     if at.code {
         return code_lines(src, width, at);
     }

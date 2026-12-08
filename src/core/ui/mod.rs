@@ -113,9 +113,9 @@ pub fn draw<'d>(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass,
 /// WRITE-7, S76-4).
 fn draw_saving(f: &mut Frame, app: &App) {
     let area = f.area();
-    // While a write runs or waits, the status bar shows it, also with no quit (WRITE-4); a move
-    // that waits holds the exit too (S76-38).
-    if crate::core::app::cli::writes_done(app) || area.height == 0 {
+    // A write that runs or waits shows once it has run a moment, or while the quit waits for it
+    // (WRITE-4, S76-50); a move that waits holds the exit too (S76-38).
+    if crate::core::app::cli::writes_done(app) || !crate::core::app::wake::saving_shows(app) || area.height == 0 {
         return;
     }
     let t = crate::core::app::info::theme(app);

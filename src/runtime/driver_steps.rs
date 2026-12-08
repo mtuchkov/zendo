@@ -7,7 +7,15 @@ impl Driver {
     /// test let pass, so that the messages of a test only go forward (S81-60).
     pub fn now(&self) -> At {
         let at = clock::now();
-        At { instant: at.instant + self.passed, local: at.local + chrono::Duration::from_std(self.passed).unwrap_or_default() }
+        let instant = (at.instant + self.passed).max(self.last.unwrap_or(at.instant));
+        At { instant, local: at.local + chrono::Duration::from_std(instant - at.instant).unwrap_or_default() }
+    }
+
+    /// A message of the test goes at `at`: never before the last one, so the time of the model
+    /// only moves forward (S81-84).
+    pub(in crate::runtime) fn went_to(&mut self, at: At) {
+        debug_assert!(self.last.is_none_or(|last| at.instant >= last), "a message of the test goes before the last one: {:?} earlier", self.last.map(|last| last.saturating_duration_since(at.instant)));
+        self.last = Some(self.last.map_or(at.instant, |last| last.max(at.instant)));
     }
 
     /// An event of the terminal that the input thread read at `read`: the time of its actions

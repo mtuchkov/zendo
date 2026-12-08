@@ -71,6 +71,7 @@ pub fn run<R>(app: &mut App, change: impl FnOnce(&mut App, &mut Commands) -> R) 
 /// The end of a step: the asks that follow the state as it is now, and the commands of the step
 /// in the order of the runtime, the send of the board last.
 pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
+    crate::core::app::wake::follow_writes(app);
     crate::core::app::selection::clip_out(app, &mut cmds);
     crate::core::app::files::look_for_new_paths(app, &mut cmds);
     crate::core::app::at_keys::ask_folders(app, &mut cmds);

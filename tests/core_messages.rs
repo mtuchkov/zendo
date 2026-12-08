@@ -102,17 +102,16 @@ async fn the_keys_after_the_paste_key_come_after_the_paste() {
     use zendo::core::app::{Cmd, Focus, PasteInto};
     let root = repo("messages-paste-order", &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
     let mut app = app(&root);
-    let at = clock::now();
     let paste_key = || Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL));
     let pasted = |into| Msg::Clipboard { into, image: None, text: Some("PASTED".to_string()), files: None };
     app.open_panel();
     app.focus_on(Focus::Claude);
     typ(&mut app, "look at ");
-    let commands = app.commands_of(paste_key(), at);
+    let commands = app.commands_of(paste_key(), app.now());
     assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Chat })), "{commands:?}");
     typ(&mut app, "x");
     assert_eq!(zendo::core::app::info::composer(&app).input().text(), "look at ", "the key waits for the paste");
-    app.send_at(pasted(PasteInto::Chat), at);
+    app.send_at(pasted(PasteInto::Chat), app.now());
     assert_eq!(zendo::core::app::info::composer(&app).input().text(), "look at PASTEDx");
     let _ = std::fs::remove_dir_all(root);
 }
@@ -125,13 +124,12 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     const A: &str = "docs/notes/2026-11-18-a.md";
     let root = repo("messages-paste-esc", &[(A, "# A\n\nfirst\n")]);
     let mut app = app(&root);
-    let at = clock::now();
     app.focus_on(Focus::Note);
     app.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
-    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), app.now());
     key(&mut app, KeyCode::Esc);
     assert_eq!(app.docs.writer().mode(), Mode::Write, "esc waits for the paste");
-    app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, at);
+    app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, app.now());
     assert_eq!(app.docs.writer().mode(), Mode::Read);
     app.tick();
     assert!(std::fs::read_to_string(root.join(A)).unwrap().contains("PASTED"), "the pasted text is in the file");
@@ -824,4 +822,17 @@ fn the_result_of_a_command_comes_back_as_a_message() {
     let said = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert!(said.starts_with("delete failed"), "the failure shows: {said}");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// MSG-3 (S81-84): the clock of the tests only moves forward: a message with a time before the last
+// one is a fault of the test, which the driver finds.
+#[test]
+#[should_panic(expected = "goes before the last one")]
+fn a_message_before_the_last_one_is_refused() {
+    let root = repo("messages-backwards", &[("README.txt", "x\n")]);
+    let mut app = app(&root);
+    let now = app.now();
+    app.send_at(Msg::Tick, clock::at(now.instant + Duration::from_secs(10)));
+    let _ = std::fs::remove_dir_all(&root);
+    app.send_at(Msg::Tick, now);
 }

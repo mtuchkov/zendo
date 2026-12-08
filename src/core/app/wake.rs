@@ -10,6 +10,9 @@ pub const SETTLE_EVERY: Duration = Duration::from_millis(250);
 const AUTOSAVE: Duration = Duration::from_millis(1500);
 /// A drag at the edge of the transcript scrolls one row in this time (PANES-52).
 const EDGE: Duration = Duration::from_millis(100);
+/// A write shows in the status bar once it has run this long: a save that ends sooner does not
+/// cover the status bar for a frame (WRITE-4, S76-50).
+pub const SAVING_AFTER: Duration = Duration::from_millis(300);
 
 /// What the model keeps of its timed steps.
 #[derive(Clone, Copy, Debug, Default)]
@@ -23,6 +26,20 @@ pub struct Wakes {
     /// The change of the text that the editor tried to save after its pause: a text that cannot
     /// be saved, such as an empty new note, is not tried again until it changes.
     autosaved: Option<Option<Instant>>,
+    /// Since when writes run or wait with no pause (WRITE-4).
+    writing: Option<Instant>,
+}
+
+/// The end of each step: since when writes run or wait, while they do (WRITE-4, S76-50).
+pub(crate) fn follow_writes(app: &mut App) {
+    let now = app.now.instant;
+    app.wakes.writing = (!crate::core::app::cli::writes_done(app)).then(|| app.wakes.writing.unwrap_or(now));
+}
+
+/// A write has run or waited for `SAVING_AFTER`, or the quit waits for it: the status bar shows
+/// it (WRITE-4, WRITE-7).
+pub fn saving_shows(app: &App) -> bool {
+    app.wakes.writing.is_some_and(|since| app.quit || app.now.instant >= since + SAVING_AFTER)
 }
 
 /// A document loads this long before its name shimmers (DOC-13).
@@ -66,7 +83,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 16] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 17] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
@@ -96,6 +113,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 16] {
         ("held input", app.held.until()),
         ("tree hint", hint),
         ("quiet", quiet_at(app)),
+        ("saving", w.writing.map(|since| since + SAVING_AFTER).filter(|at| *at > now)),
     ]
 }
 

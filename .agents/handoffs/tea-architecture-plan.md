@@ -1453,11 +1453,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   test is a door). Default: they stay `approved` until those tests are written.
   For the user (S81-75): about 30 acceptance tests of the implemented specifications still say
   "not written yet" in their approved text, though the tests exist now; and `internals.md` is
-  `implemented` while four of its children stay `approved`. Default: `internals.md` stays
-  `implemented` (its own requirements are tested), and the words "not written yet" wait for the
-  user. (C46, S81-70) At the end of the exit limit zendo also kills the group in the foreground of
-  each terminal, read when the terminal stops; a background job of a shell, in a group of its own,
-  stays after zendo. Default: as now.
+  `implemented` while four of its children stay `approved`. Correction (S81-75): `internals.md` has
+  no requirement rows of its own, so nothing tests it; with four children `approved`, it is set back
+  to `approved` until they are implemented. The words "not written yet" wait for the user. (C46, S81-70, S81-81) At the end of the exit limit zendo kills the group of each program
+  and the group in the foreground of its terminal, read again at the end and only while it is in
+  the session of the program; a stop whose program and groups are gone keeps no id. A job that the
+  user put out of the hang-up in a group of its own stays after zendo. Default: as now. Open for
+  the user (S81-82): a command that ignores the hang-up in a shell with `set +m`, or a child of a
+  program script in a group of its own (a tool of Claude Code), survives the quit. Default: accept.
 - [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.

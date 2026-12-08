@@ -417,3 +417,58 @@ fn each_answer_of_a_command_goes_into_a_latest() {
     let listed: Vec<String> = named.iter().map(|(field, _)| (*field).to_string()).collect();
     assert_eq!(found, listed, "a field with a `Ticket` outside a `Latest` needs its reason in this list");
 }
+
+/// The messages that the runtime sends as the answer of a command or the news of a service: each
+/// `Msg::Name` in the files that do the commands.
+fn answers_of_the_runtime() -> Vec<String> {
+    let mut names: Vec<String> = ["src/runtime/perform.rs", "src/runtime/perform_files.rs", "src/runtime/perform_backup.rs", "src/runtime/guard.rs", "src/runtime/writer.rs", "src/runtime/services.rs"]
+        .iter()
+        .flat_map(|file| {
+            let text = std::fs::read_to_string(file).unwrap();
+            text.split("Msg::").skip(1).filter_map(|rest| rest.split(|c: char| !c.is_ascii_alphanumeric()).next().filter(|name| name.starts_with(|c: char| c.is_ascii_uppercase())).map(str::to_string)).collect::<Vec<_>>()
+        })
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The variants of `Msg` that carry a ticket: the core takes their answer only for its latest
+/// request (TICKET-1, TICKET-2).
+fn ticketed_messages() -> Vec<String> {
+    let file = parse(Path::new("src/core/app/msg.rs"));
+    let mut names = Vec::new();
+    for item in &file.items {
+        let syn::Item::Enum(e) = item else { continue };
+        if e.ident != "Msg" {
+            continue;
+        }
+        names.extend(e.variants.iter().filter(|v| v.fields.iter().any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket"))).map(|v| v.ident.to_string()));
+    }
+    names
+}
+
+#[test]
+fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
+    // TICKET-1, TICKET-2 (S81-74): an answer that a newer request can overtake carries a ticket,
+    // and its field takes only the latest one; each other answer of the runtime is named here with
+    // the reason why no older answer can take the place of a newer one.
+    let event = "the news of a service, not the answer of a request";
+    let change = "the end of a change that the core asked for: each is applied once";
+    let once = "asked once, at the start or by one key: no second request overtakes it";
+    let keyed = "matched by the key that it names: an answer for another key does not fill the field";
+    let ordered = "a whole state that the next one replaces, in the order of the lane";
+    let named: [(&str, &str); 42] = [
+        ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Board", event),
+        ("Clipboard", once), ("CommandFailed", change), ("ConfigSet", change), ("DeltaTold", keyed), ("DiffFailed", keyed), ("Diffed", keyed),
+        ("DiskSeen", ordered), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed), ("FilesMarked", ordered), ("FindMeta", ordered),
+        ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once), ("Found", "matched by the `seq` of the search of the find panel (TICKET-1)"), ("Highlighted", keyed), ("KeysWritten", change),
+        ("MusicOutput", event), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("RecapInput", keyed),
+        ("Screens", event), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("TermFailed", change), ("Terms", event),
+        ("TipsLoaded", once), ("TreeScanned", "matched by the `pending` and `watched` of the tree (TICKET-1)"), ("WasRead", once), ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),
+    ];
+    let ticketed = ticketed_messages();
+    let without: Vec<String> = answers_of_the_runtime().into_iter().filter(|name| !ticketed.contains(name)).collect();
+    let listed: Vec<String> = named.iter().map(|(name, _)| (*name).to_string()).collect();
+    assert_eq!(without, listed, "an answer of the runtime with no ticket needs its reason in this list");
+}

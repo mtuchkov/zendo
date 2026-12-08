@@ -172,3 +172,17 @@ async fn a_very_narrow_chat_drops_the_step_before_the_time_without_news() {
     assert!(line.contains("· no news for 3 min") || line.contains("· quiet 3 min"), "the time since the last update shows whole: {line}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ACT-2 (S81-80): a turn of more than 999 s with no news for 100 min or more still shows the time
+// since the last update whole: the room comes from the numbers that the line shows.
+#[tokio::test]
+async fn a_long_quiet_turn_shows_its_time_whole() {
+    let (root, mut a) = busy_chat("act-long-quiet");
+    let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
+    a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
+    a.pass(Duration::from_secs(6100));
+    let rows = draw(&mut a, 400, 40);
+    let line = rows.iter().find(|row| row.contains("6100 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· 6100 s · no news for 101 min"), "{line}");
+    let _ = std::fs::remove_dir_all(&root);
+}
