@@ -2,7 +2,8 @@
 //! (tests/program_terminal.rs): the alternate screen and the raw mode of `ratatui::init`, the
 //! guard `zendo::runtime::terminal::Restore`, and the modes of
 //! `zendo::runtime::terminal::terminal_on`, in the order of `main` of zendo. With the argument
-//! `thread` another thread panics, and the program goes on and ends as zendo ends; with `writer`
+//! `thread` another thread panics, and the program goes on and ends as zendo ends; with `tty` it
+//! tells how the writer of the frames writes to the terminal, and panics not; with `writer`
 //! the loop panics while the writer of the frames writes frames that fill a terminal that does
 //! not read; else the thread of the loop panics. zendo itself has no such switch.
 use std::io::Write;
@@ -37,8 +38,19 @@ fn writer_panics(terminal: ratatui::DefaultTerminal) -> ! {
     std::process::exit(101);
 }
 
+/// How the writer of the frames writes to this terminal: its hold, whether its output can
+/// block, and whether stdout can (S81-14).
+fn tell_the_writer() {
+    let (_terminal, out, hold) = zendo::runtime::tty::writer_terminal(&zendo::runtime::terminal::Restore::given()).expect("the terminal of the writer");
+    let stdout = rustix::fs::fcntl_getfl(std::io::stdout()).is_ok_and(|flags| !flags.contains(rustix::fs::OFlags::NONBLOCK));
+    print!("writer: {hold:?}, its output blocks: {}, stdout blocks: {stdout}\r\n", out.blocks());
+}
+
 fn main() {
     let mode = std::env::args().nth(1).unwrap_or_default();
+    if mode == "tty" {
+        return tell_the_writer();
+    }
     let terminal = ratatui::init();
     let restore = zendo::runtime::terminal::Restore::arm();
     zendo::runtime::terminal::terminal_on();

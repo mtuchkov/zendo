@@ -373,3 +373,14 @@ fn an_action_gets_the_time_to_its_frame() {
     assert!(events.iter().any(|event| event["wait_ms"].is_u64()), "an action with its wait: {events:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// FAIL-8 (S81-1, S81-14): on a terminal, the writer of the frames writes through a terminal of
+// its own that does not block, and holds it for each write; stdout stays as the shell has it.
+#[test]
+fn the_writer_writes_through_a_terminal_of_its_own() {
+    let Program { mut child, screen, wrote, .. } = panics("tty");
+    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
+    until("the program tells its writer", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains("stdout blocks"));
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert!(output.contains("writer: EachWrite, its output blocks: false, stdout blocks: true"), "{output:?}");
+}

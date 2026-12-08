@@ -157,3 +157,21 @@ async fn a_slow_write_at_the_exit_is_a_record() {
     assert!(records[0]["micros"].as_u64().is_some_and(|micros| micros >= 150_000), "{records:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// FRAME-6, FRAME-7 (S81-13): the frame of a draw after messages shows the `Msg::Frame` that the
+// same draw sent: its write names that count, so the actions of its messages end at it.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn the_frame_shows_the_frame_message_of_its_draw() {
+    let mut app = crate::core::app::new::tests::app();
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
+    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
+    let executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
+    let mut screen = Screen::new(Terminal::new(TestBackend::new(40, 10)).unwrap(), std::io::sink(), crate::runtime::frames::Hold::EachFrame);
+    for _ in 0..2 {
+        draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
+        let written = tokio::time::timeout(Duration::from_secs(5), screen.reports.recv()).await.expect("the write").expect("a report");
+        assert_eq!(written.shows, crate::core::app::count::frames(&app), "the count of the frame messages, this one too");
+    }
+    assert_eq!(crate::core::app::count::frames(&app), 2);
+}

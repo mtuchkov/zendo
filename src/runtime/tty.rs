@@ -111,6 +111,17 @@ pub enum Out {
     Stdout,
 }
 
+impl Out {
+    /// A write of this output can block: the open file has no `O_NONBLOCK`.
+    pub fn blocks(&self) -> bool {
+        let flags = match self {
+            Out::Tty(tty) => rustix::fs::fcntl_getfl(&*tty.file),
+            Out::Stdout => rustix::fs::fcntl_getfl(std::io::stdout()),
+        };
+        flags.is_ok_and(|flags| !flags.contains(rustix::fs::OFlags::NONBLOCK))
+    }
+}
+
 impl Write for Out {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         match self {
