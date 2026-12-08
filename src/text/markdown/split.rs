@@ -7,7 +7,7 @@ use std::sync::Arc;
 /// The blocks of `src`, as ranges of its source lines. A block starts after a blank line, and at an
 /// item or a heading, which never joins the line before it; outside the front matter. In a code
 /// fence a block starts where `Cuts` says, so an open fence is a run of blocks (DOC-15). A list with no blank line is a
-/// block for each item (DOC-7, BUDGET-1). A long paragraph is a run of blocks (`long`).
+/// block for each item (DOC-7, BUDGET-1).
 pub fn blocks(src: &[(String, Mark)]) -> Vec<Range<usize>> {
     Splits::new(src, 0, false).collect()
 }
@@ -20,16 +20,6 @@ pub struct Splits<'a> {
     /// The cuts of the lines of the open fence in this block.
     fence: Option<Cuts>,
     front: bool,
-}
-
-/// The fewest and the most lines of a block of a long paragraph (C31b).
-const LONG: usize = 64;
-const LONGEST: usize = 256;
-
-/// The content of `line` picks a cut of a long paragraph, about one line in 32 (C31b).
-fn picks(line: &str) -> bool {
-    let hash = line.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3));
-    hash % 32 == 0
 }
 
 impl<'a> Splits<'a> {
@@ -52,19 +42,9 @@ impl<'a> Splits<'a> {
             Some(cuts) => cuts.cut(raw),
             None => {
                 let alone = i > start && !t.is_empty() && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
-                (after_blank || alone || self.long(i)) && !self.front
+                (after_blank || alone) && !self.front
             }
         }
-    }
-
-    /// A paragraph of many lines goes on in blocks, so that a key in it renders a small block
-    /// (BUDGET-1, C31b): after `LONG` lines at a line whose content picks the cut, so an edit
-    /// moves only the cuts next to it (DOC-15), and after `LONGEST` lines at the latest. An item
-    /// of a list and a quote are not cut, nor a paragraph of usual size.
-    fn long(&self, i: usize) -> bool {
-        let (src, len) = (self.src, i - self.start);
-        let plain = |line: &(String, Mark)| !starts_block(line.0.trim_start());
-        len >= LONG && [self.start, i - 1, i].iter().all(|&at| plain(&src[at])) && (len >= LONGEST || picks(&src[i].0))
     }
 }
 

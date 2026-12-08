@@ -124,3 +124,24 @@ fn a_change_at_the_edge_of_a_block_is_the_diff_of_the_chars() {
         assert_eq!(Op::diff(&a, &shorter), char_diff(&a, &shorter), "a delete at char {at}");
     }
 }
+
+// UNDO-2 (S81-43): two texts that differ in one byte next to the edge of a block, counted from
+// the start and from the end, also in the last byte of a char of two bytes: the diff is the diff
+// of the chars.
+#[test]
+fn a_change_of_one_byte_at_the_edge_of_a_block_is_the_diff_of_the_chars() {
+    let len = 3 * 4096;
+    let a = "x".repeat(len);
+    for at in (4094..=4098).chain((4094..=4098).map(|back| len - back)) {
+        let mut b = a.clone().into_bytes();
+        b[at] = b'y';
+        let b = String::from_utf8(b).unwrap();
+        assert_eq!(Op::diff(&a, &b), char_diff(&a, &b), "a change at byte {at}");
+        assert_eq!(Op::diff(&a, &b).apply(&a).as_deref(), Some(b.as_str()));
+    }
+    // é to è changes only the second byte of the char: the byte 4095, the last of the first block.
+    let (a, b) = (format!("{}é{}", "x".repeat(4094), "x".repeat(5000)), format!("{}è{}", "x".repeat(4094), "x".repeat(5000)));
+    assert_eq!(Op::diff(&a, &b), char_diff(&a, &b));
+    let (a, b) = (format!("{}é{}", "x".repeat(5000), "x".repeat(4094)), format!("{}è{}", "x".repeat(5000), "x".repeat(4094)));
+    assert_eq!(Op::diff(&a, &b), char_diff(&a, &b));
+}

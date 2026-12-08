@@ -35,10 +35,6 @@ pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Ve
     let mut out: Vec<Logical> = Vec::new();
     let mut fence = in_fence;
     let mut front = at_start && src.first().is_some_and(|l| l.0.trim() == "---");
-    // A line where a block starts never joins the line before it: a long paragraph reads as its
-    // blocks (C31b).
-    let mut starts = vec![false; src.len()];
-    super::split::Splits::new(src, 0, in_fence).for_each(|block| starts[block.start] = true);
     for (i, (raw, mark)) in src.iter().enumerate() {
         let t = raw.trim_start();
         let new = |verbatim| Logical { text: raw.clone(), mark: *mark, n: 1, verbatim };
@@ -59,7 +55,7 @@ pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Ve
             continue;
         }
         let quote_more = t.starts_with('>');
-        let joins = !starts[i] && out.last().is_some_and(|l| {
+        let joins = out.last().is_some_and(|l| {
             let lt = l.text.trim_start();
             let open = !lt.is_empty() && !l.verbatim && l.mark == *mark && heading(lt).is_none() && !lt.starts_with("```") && !lt.starts_with('|') && !lt.starts_with('<') && !is_rule(lt);
             let hard_break = l.text.ends_with("  ") || l.text.ends_with('\\');

@@ -743,10 +743,15 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     that has no limit: every typed or pasted byte stays, in order, until the program reads it.
     Default: accept; a terminal that never reads keeps its queue in memory until zendo ends or the
     program dies.
-    (C40, 2026-12-08, C31b) A paragraph of more than 64 source lines is cut into blocks for speed;
-    in read mode each cut now shows as a line break where the paragraph used to flow on. Default:
-    make the cut invisible (the read view joins a paragraph across its cuts) as the next part after
-    C31b; until then the visible break stays on the branch.
+    (C40, 2026-12-08, C31b; replaced by C41) The cut of a long paragraph into blocks (42c70ea7)
+    changed the render: a line break at each cut in every view, and markup that spans a cut shown
+    as source (S81-40, S81-41); it did not cover a paragraph that starts at a heading, item or
+    quote (S81-42). Decision: the cut is reverted.
+    (C41, 2026-12-08) A paragraph of thousands of lines is one block: on 10,000 lines `i` takes
+    60-80 ms and a typed key about 100 ms, on 100,000 lines `i` about 2 s and page down 150-330
+    ms (release). Proposed design: keep the paragraph one block for the parse and the render, and
+    keep the wrap and the styles of its lines in pieces that an edit invalidates locally. Default:
+    accept until a user writes such notes; such paragraphs are rare.
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).
