@@ -387,3 +387,110 @@ fn a_long_run_of_equal_lines_asks_at_once() {
     assert!(merge3_edits(&note.join("\n"), &change(5, "m"), &change(55, "t")).is_some());
     assert!(start.elapsed() < std::time::Duration::from_secs(5), "{:?}", start.elapsed());
 }
+
+// WRITE-12 (S74-33): a text too large for the tables, with a change on each side every three
+// lines, asks in bounded time: the merge does not scan the hunks of each gap again.
+#[test]
+fn a_large_text_with_many_changes_asks_in_bounded_time() {
+    let base: Vec<String> = (0..90_000).map(|i| format!("a{i}")).collect();
+    let side = |every: usize| base.iter().enumerate().map(|(i, l)| if i % 3 == every { format!("{l} x") } else { l.clone() }).collect::<Vec<_>>().join("\n");
+    let start = std::time::Instant::now();
+    assert_eq!(merge3_edits(&base.join("\n"), &side(0), &side(1)), None);
+    assert!(start.elapsed() < std::time::Duration::from_secs(3), "{:?}", start.elapsed());
+}
+
+/// Each text of up to `most` lines of `pool`.
+fn every_text(pool: &[&str], most: usize) -> Vec<Vec<String>> {
+    let (mut all, mut layer) = (vec![Vec::new()], vec![Vec::<String>::new()]);
+    for _ in 0..most {
+        layer = layer.iter().flat_map(|text| pool.iter().map(move |line| [text.clone(), vec![line.to_string()]].concat())).collect();
+        all.extend(layer.clone());
+    }
+    all
+}
+
+/// Each single edit of `base` with lines of `pool`: a new line at each place, the delete of each
+/// line, and each line put in the place of each line that differs from it.
+fn single_edits(base: &[String], pool: &[&str]) -> Vec<Vec<String>> {
+    let mut out = Vec::new();
+    for at in 0..=base.len() {
+        out.extend(pool.iter().map(|line| [&base[..at], &[line.to_string()], &base[at..]].concat()));
+        if at < base.len() {
+            out.push([&base[..at], &base[at + 1..]].concat());
+            out.extend(pool.iter().filter(|line| **line != base[at]).map(|line| [&base[..at], &[line.to_string()], &base[at + 1..]].concat()));
+        }
+    }
+    out
+}
+
+/// A file of `lines`, each with a new line.
+fn file_of(lines: &[String]) -> String {
+    lines.iter().map(|line| format!("{line}\n")).collect()
+}
+
+/// The merges of `triples` against `git merge-file`: how many git merges, where zendo asks among
+/// them, and the triples where zendo merges where git asks or gives another text.
+fn against_git(name: &str, triples: &[(String, String, String, bool)]) -> usize {
+    let (wrong, git_merges, asks) = (std::sync::Mutex::new(0), std::sync::atomic::AtomicUsize::new(0), std::sync::atomic::AtomicUsize::new(0));
+    std::thread::scope(|scope| {
+        for (k, part) in triples.chunks(triples.len() / 16 + 1).enumerate() {
+            let (wrong, git_merges, asks) = (&wrong, &git_merges, &asks);
+            scope.spawn(move || {
+                let dir = crate::runtime::test_folder::temp(&format!("zendo-merge3-sets-{name}-{k}"));
+                let _ = std::fs::remove_dir_all(&dir);
+                std::fs::create_dir_all(&dir).unwrap();
+                for (base, mine, theirs, editor) in part {
+                    let file = |text: &str| if *editor { format!("{text}\n") } else { text.to_string() };
+                    let (ours, theirs_git) = (merge_of(base, mine, theirs, *editor), git(&dir, &file(base), &file(mine), &file(theirs)));
+                    if theirs_git.is_some() {
+                        git_merges.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    match (ours, theirs_git) {
+                        (Some(ours), Some(git)) if git == file(&ours) => {}
+                        (Some(_), _) => *wrong.lock().unwrap() += 1,
+                        (None, Some(_)) => drop(asks.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
+                        (None, None) => {}
+                    }
+                }
+                let _ = std::fs::remove_dir_all(&dir);
+            });
+        }
+    });
+    let wrong = wrong.into_inner().unwrap();
+    eprintln!("{name}: {} triples, git merges {}, zendo asks there {}, wrong {wrong}", triples.len(), git_merges.into_inner(), asks.into_inner());
+    wrong
+}
+
+// WRITE-12, WRITE-18 (S74-24, ADR 0032): the sets of the ADR against `git merge-file`, which take
+// minutes: `cargo test --release --lib merge3::tests::the_sets_of_the_adr -- --ignored --nocapture`.
+// Single edits: each base of up to four lines of `a`, `b` and blank lines, each single edit a side
+// (`single_edits`), each pair, as files and as texts of the editor. Two edits: each base of up to
+// five lines of `a` and blank lines, one or two single edits a side. Mixed ends: the single edits
+// with the base and `mine` as files and `theirs` with no new line at its end, the base with none,
+// and `mine` with none. Random: `triples` of four seeds, 40,000 each.
+#[test]
+#[ignore = "minutes with git"]
+fn the_sets_of_the_adr() {
+    let both = |b: &[String], m: &[String], t: &[String]| [(file_of(b), file_of(m), file_of(t), false), (b.join("\n"), m.join("\n"), t.join("\n"), true)];
+    let mut single = Vec::new();
+    let mut mixed = Vec::new();
+    for base in every_text(&["a", "b", ""], 4) {
+        let edits = single_edits(&base, &["a", "b", ""]);
+        for (mine, theirs) in edits.iter().flat_map(|m| edits.iter().map(move |t| (m, t))) {
+            single.extend(both(&base, mine, theirs));
+            let (b, m, t) = ((file_of(&base), base.join("\n")), (file_of(mine), mine.join("\n")), (file_of(theirs), theirs.join("\n")));
+            mixed.extend([(b.0.clone(), m.0.clone(), t.1.clone(), false), (b.1, m.0, t.1, false), (b.0, m.1, t.0, false)]);
+        }
+    }
+    let mut two = Vec::new();
+    for base in every_text(&["a", ""], 5) {
+        let one = single_edits(&base, &["a", ""]);
+        let mut sides: Vec<Vec<String>> = one.iter().flat_map(|edit| single_edits(edit, &["a", ""])).chain(one.clone()).collect();
+        sides.sort();
+        sides.dedup();
+        two.extend(sides.iter().flat_map(|m| sides.iter().map(move |t| (m, t))).flat_map(|(m, t)| both(&base, m, t)));
+    }
+    let random: Vec<_> = [101, 202, 303, 404].into_iter().flat_map(|seed| triples(seed, 40_000)).collect();
+    let wrong: usize = [("single edits", &single), ("two edits", &two), ("mixed ends", &mixed), ("random", &random)].iter().map(|(name, set)| against_git(name, set)).sum();
+    assert_eq!(wrong, 0);
+}

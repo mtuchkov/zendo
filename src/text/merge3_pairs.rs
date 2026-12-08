@@ -4,7 +4,6 @@
 //! is shorter: the paths through the antidiagonal that the pair jumps, and the paths that jump it
 //! with another pair.
 use super::Hunk;
-use similar::{Algorithm, DiffOp, capture_diff_slices};
 
 /// The most cells of the tables of the longest common runs of two texts; larger texts ask
 /// (S74-32).
@@ -25,9 +24,9 @@ struct Runs {
 
 impl Runs {
     /// None when the band would be larger than `MOST` cells.
-    fn of(a: &[&str], b: &[&str]) -> Option<Self> {
+    /// `all`: the lines of a longest common run, as the shortest diff of the hunks counts them.
+    fn of(a: &[&str], b: &[&str], all: usize) -> Option<Self> {
         let (n, m) = (a.len(), b.len());
-        let all = capture_diff_slices(Algorithm::Myers, a, b).iter().map(|op| if let DiffOp::Equal { len, .. } = op { *len } else { 0 }).sum::<usize>();
         let off = n + m - 2 * all;
         let (low, high) = (-(((off + m - n) / 2) as isize), ((off + n - m) / 2) as isize);
         let width = (high - low + 1) as usize;
@@ -109,19 +108,30 @@ pub(super) struct Side<'a> {
     other: &'a [&'a str],
     hunks: &'a [Hunk<'a>],
     runs: Option<Runs>,
+    /// The hunks before the last gap, and the shift of the lines that they make.
+    passed: std::cell::Cell<(usize, isize)>,
 }
 
 impl<'a> Side<'a> {
     pub(super) fn new(base: &'a [&'a str], other: &'a [&'a str], hunks: &'a [Hunk<'a>]) -> Self {
-        Self { base, other, hunks, runs: Runs::of(base, other) }
+        let all = base.len() - hunks.iter().map(|h| h.end - h.start).sum::<usize>();
+        Self { base, other, hunks, runs: Runs::of(base, other, all), passed: std::cell::Cell::new((0, 0)) }
+    }
+
+    /// The side has tables: else no gap can be apart, and the merge asks (S74-32, S74-33).
+    pub(super) fn checks(&self) -> bool {
+        self.runs.is_some()
     }
 
     /// For each base line of `gap`, which no hunk of the side changes: every shortest diff of the
-    /// side pairs it with its line in the side. All false for texts too large for the tables: the
-    /// merge asks there (S74-32).
+    /// side pairs it with its line in the side. The gaps come in their order: the hunks before
+    /// them are counted once (S74-33). All false for texts too large for the tables.
     pub(super) fn kept(&self, gap: std::ops::Range<usize>) -> Vec<bool> {
-        let before = self.hunks.iter().take_while(|h| h.end <= gap.start).count();
-        let shift: isize = self.hunks[..before].iter().map(|h| h.new.len() as isize - (h.end - h.start) as isize).sum();
+        let (mut before, mut shift) = self.passed.get();
+        while let Some(h) = self.hunks.get(before).filter(|h| h.end <= gap.start) {
+            (before, shift) = (before + 1, shift + h.new.len() as isize - (h.end - h.start) as isize);
+        }
+        self.passed.set((before, shift));
         let Some(runs) = &self.runs else { return vec![false; gap.len()] };
         gap.map(|i| runs.pairs(self.base, self.other, (i, i.checked_add_signed(shift).expect("a line of the other text")))).collect()
     }

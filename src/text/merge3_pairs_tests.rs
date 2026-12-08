@@ -1,6 +1,11 @@
 //! The check of the pairs against every longest common run of small texts.
 use super::*;
 
+/// The lines of a longest common run of `a` and `b`.
+fn common(a: &[&str], b: &[&str]) -> usize {
+    similar::capture_diff_slices(similar::Algorithm::Myers, a, b).iter().map(|op| if let similar::DiffOp::Equal { len, .. } = op { *len } else { 0 }).sum()
+}
+
 /// Each longest common run of `a` and `b`, as its pairs.
 fn all_runs(a: &[&str], b: &[&str]) -> Vec<Vec<(usize, usize)>> {
     let mut best: Vec<Vec<(usize, usize)>> = vec![Vec::new()];
@@ -29,7 +34,7 @@ fn the_check_finds_the_pairs_of_every_longest_run() {
     let mut checked = 0;
     for a in &texts {
         for b in &texts {
-            let runs = Runs::of(a, b).expect("small");
+            let runs = Runs::of(a, b, common(a, b)).expect("small");
             let every = all_runs(a, b);
             for (i, j) in (0..a.len()).flat_map(|i| (0..b.len()).map(move |j| (i, j))) {
                 let expected = every.iter().all(|run| run.contains(&(i, j)));
@@ -47,6 +52,6 @@ fn texts_that_differ_too_much_make_no_tables() {
     let a: Vec<String> = (0..3_000).map(|i| format!("x{i}")).collect();
     let b: Vec<String> = (0..3_000).map(|i| format!("y{i}")).collect();
     let (a, b): (Vec<&str>, Vec<&str>) = (a.iter().map(String::as_str).collect(), b.iter().map(String::as_str).collect());
-    assert!(Runs::of(&a, &b).is_none());
-    assert!(Runs::of(&a[..100], &b[..100]).is_some(), "small texts have tables");
+    assert!(Runs::of(&a, &b, 0).is_none());
+    assert!(Runs::of(&a[..100], &b[..100], 0).is_some(), "small texts have tables");
 }

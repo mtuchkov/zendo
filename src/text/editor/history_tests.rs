@@ -330,8 +330,8 @@ fn undo_of_the_first_save_of_a_new_note() {
     assert_eq!(e.text(), "# \n\nbody");
 }
 
-// UNDO-13 (S74-30): a cursor at the start of the first line stays on it when the outside puts new
-// lines above it.
+// UNDO-13 (S74-25, S74-19): a cursor at the start of the first line stays on it when the
+// outside puts new lines above it.
 #[test]
 fn the_cursor_on_the_first_line_stays_under_new_lines_above() {
     let mut e = document("a\nb");
