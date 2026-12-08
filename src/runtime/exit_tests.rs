@@ -449,7 +449,7 @@ fn the_loop_draws_and_leaves_through_the_exit() {
     // test runs it: its code is read. Each draw of the loop goes through `way_out`, so an error of
     // the draw gives up within the limit and fills `given_up`; the loop keeps one deadline, before
     // its first turn, and hands it to `exit::leaving`.
-    let text = include_str!("../tui/mod.rs");
+    let text = include_str!("terminal.rs");
     // A function ends at the first line `}` with no indent after its start.
     let code: Vec<&str> = text.lines().filter(|line| !line.trim_start().starts_with("//")).collect();
     let function = |start: &str| -> Vec<&str> {

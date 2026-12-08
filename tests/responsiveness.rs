@@ -134,7 +134,7 @@ fn actions_hold_no_measurement_code() {
     let count = std::fs::read_to_string(root.join("src/core/app/count.rs")).unwrap();
     assert_eq!(count.matches(".responsiveness.ran(").count(), 1, "one call, in the hook that every action passes");
     // The loop tells the end of a draw in one place: `Redraw::told` of its frame (VIEW-10).
-    let (step, tui) = (std::fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(), std::fs::read_to_string(root.join("src/tui/frame.rs")).unwrap());
+    let (step, tui) = (std::fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(), std::fs::read_to_string(root.join("src/runtime/terminal_frame.rs")).unwrap());
     assert_eq!((step.matches("count::input_read(app)").count(), tui.matches("Msg::Drawn").count()), (1, 1), "the step of the core marks each input once, and the loop each draw once");
 }
 

@@ -1,11 +1,17 @@
-//! The terminal loop: input on its own thread, one draw for all waiting input, the output of the
-//! Claude Code sessions, and the terminal modes.
+//! The terminal loop of the runtime: input on its own thread, one draw for all waiting input, the
+//! output of the Claude Code sessions, and the terminal modes.
 
+#[path = "terminal_caret.rs"]
 mod caret;
+#[path = "terminal_effects.rs"]
 mod effects;
+#[path = "terminal_frame.rs"]
 mod frame;
+#[path = "terminal_modes.rs"]
 mod modes;
+#[path = "terminal_panic.rs"]
 mod panic;
+#[path = "terminal_sound.rs"]
 mod sound;
 
 pub use modes::{kitty, terminal_off, terminal_on};

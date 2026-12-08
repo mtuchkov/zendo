@@ -1,19 +1,6 @@
-//! The look of the terminal cursor: its shape, and its color in the float (FLOAT-16).
-use crate::core::ui::theme::CARET;
+//! The escape sequences of the look of the terminal cursor, which the core decides (FLOAT-16).
+use crate::core::ui::caret::Caret;
 use ratatui::style::Color;
-
-/// The shape and the color of the cursor. No color: the color of the terminal.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Caret {
-    pub block: bool,
-    pub color: Option<Color>,
-}
-
-/// A blinking block on the char in read mode and in the float; a blinking bar where you type. In
-/// the float the block has the caret color (FLOAT-16).
-pub(super) fn look(read: bool, float: bool) -> Caret {
-    Caret { block: read || float, color: float.then_some(CARET) }
-}
 
 /// The escape sequences that give the cursor its look: DECSCUSR for the shape, OSC 12 for the
 /// color and OSC 112 to give the terminal its own color back.
@@ -30,5 +17,5 @@ pub(super) fn seq(c: Caret) -> String {
 pub(super) const RESET_COLOR: &str = "\x1b]112\x1b\\";
 
 #[cfg(test)]
-#[path = "caret_tests.rs"]
+#[path = "terminal_caret_tests.rs"]
 mod tests;

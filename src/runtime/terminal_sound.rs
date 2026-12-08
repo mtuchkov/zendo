@@ -32,5 +32,5 @@ pub(super) fn ring() -> bool {
 }
 
 #[cfg(test)]
-#[path = "sound_tests.rs"]
+#[path = "terminal_sound_tests.rs"]
 mod tests;

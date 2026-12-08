@@ -291,7 +291,7 @@ fn each_event_goes_through_update() {
     // A call of a handler, with a path or imported by `use`: the name at a word boundary.
     let handlers = ["on_key", "on_paste", "on_mouse", "on_focus", "on_agent", "edge_scroll"];
     let calls = |line: &str| handlers.iter().any(|name| line.match_indices(&format!("{name}(")).any(|(at, _)| !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')));
-    let direct: Vec<(String, usize)> = code(&["src/tui"]).iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| calls(line)).count())).filter(|(_, n)| *n > 0).collect();
+    let direct: Vec<(String, usize)> = code(&["src/runtime"]).into_iter().filter(|(path, _)| path.to_string_lossy().contains("src/runtime/terminal")).collect::<Vec<_>>().iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| calls(line)).count())).filter(|(_, n)| *n > 0).collect();
     assert!(direct.is_empty(), "the loop calls a handler of the state directly: {direct:?}");
 }
 

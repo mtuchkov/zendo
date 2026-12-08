@@ -16,6 +16,7 @@ mod perform_files;
 mod perform_backup;
 pub mod services;
 pub mod sources;
+pub mod terminal;
 pub mod test_folder;
 mod writer;
 

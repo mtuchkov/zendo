@@ -129,7 +129,7 @@ impl Driver {
     /// An event of the terminal that the input thread read at `read`: the time of its actions
     /// starts there (RESP-1), and its message has that time (MSG-3).
     pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
-        let msg = crate::tui::message(event, &mut self.terminal.mouse);
+        let msg = super::terminal::message(event, &mut self.terminal.mouse);
         self.send_at(msg, clock::at(read));
     }
 

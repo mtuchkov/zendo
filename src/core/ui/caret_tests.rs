@@ -1,20 +1,18 @@
 use super::*;
 use crate::core::ui::theme::THEMES;
 
-// FLOAT-16: in the float the cursor is a blinking block in the caret color of the float.
+// FLOAT-16: in the float the cursor is a block in the caret color of the float.
 #[test]
 fn the_cursor_of_the_float_is_a_rust_block() {
-    let c = look(false, true);
-    assert_eq!(c, Caret { block: true, color: Some(CARET) });
-    assert_eq!(seq(c), "\x1b[1 q\x1b]12;#C8442B\x1b\\");
+    assert_eq!(look(false, true), Caret { block: true, color: Some(CARET) });
 }
 
 // Out of the float the cursor has the color of the terminal: a block in read mode, a bar where you
 // type.
 #[test]
 fn out_of_the_float_the_cursor_has_the_terminal_color() {
-    assert_eq!(seq(look(true, false)), "\x1b[1 q\x1b]112\x1b\\");
-    assert_eq!(seq(look(false, false)), "\x1b[5 q\x1b]112\x1b\\");
+    assert_eq!(look(true, false), Caret { block: true, color: None });
+    assert_eq!(look(false, false), Caret { block: false, color: None });
 }
 
 // FLOAT-16: the cursor shows on the float of each theme, sand or umber.

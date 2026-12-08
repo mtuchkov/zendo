@@ -1,6 +1,7 @@
 //! Drawing. One calm column of text, a status bar, and a side panel for Claude.
 
 pub mod theme;
+pub mod caret;
 mod background;
 mod chat;
 mod chat_plan;

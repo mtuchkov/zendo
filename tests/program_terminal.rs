@@ -286,7 +286,7 @@ fn a_panic_of_another_thread_leaves_the_screen_to_the_loop() {
 // the modes go on; the test program above holds the terminal in the same order.
 #[test]
 fn zendo_arms_the_guard_of_the_terminal() {
-    let order = ["ratatui::init();", "zendo::tui::Restore::arm();", "zendo::tui::terminal_on();"];
+    let order = ["ratatui::init();", "zendo::runtime::terminal::Restore::arm();", "zendo::runtime::terminal::terminal_on();"];
     for (name, text) in [("src/main.rs", include_str!("../src/main.rs")), ("src/bin/zendo-mock-panic/main.rs", include_str!("../src/bin/zendo-mock-panic/main.rs"))] {
         let code: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.starts_with("//") && !line.is_empty()).collect();
         let at = code.iter().position(|line| line.ends_with(order[0])).unwrap_or_else(|| panic!("{name} takes the terminal"));
@@ -298,7 +298,7 @@ fn zendo_arms_the_guard_of_the_terminal() {
     }
     // In zendo the guard lives until the loop ended: the one `drop` comes after `run`.
     let main: Vec<&str> = include_str!("../src/main.rs").lines().map(str::trim).collect();
-    let (run, drop) = (main.iter().position(|line| line.contains("zendo::tui::run(") && line.ends_with(".await;")), main.iter().position(|line| *line == "drop(restore);"));
+    let (run, drop) = (main.iter().position(|line| line.contains("zendo::runtime::terminal::run(") && line.ends_with(".await;")), main.iter().position(|line| *line == "drop(restore);"));
     assert!(run.is_some() && drop.is_some_and(|drop| Some(drop) > run), "the loop at the line {run:?}, the drop of the guard at {drop:?}");
-    assert!(!include_str!("../src/tui/panic.rs").contains("env::var"), "the guard reads no variable of the environment");
+    assert!(!include_str!("../src/runtime/terminal_panic.rs").contains("env::var"), "the guard reads no variable of the environment");
 }

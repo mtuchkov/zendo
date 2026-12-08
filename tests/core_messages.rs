@@ -609,7 +609,7 @@ fn a_command_that_failed_shows_its_failure() {
 fn each_event_of_the_terminal_becomes_a_message() {
     use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
     let mut mouse = zendo::runtime::pointer::Mouse::default();
-    let mut message = |event| zendo::tui::message(event, &mut mouse);
+    let mut message = |event| zendo::runtime::terminal::message(event, &mut mouse);
     let key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
     assert!(matches!(message(Event::Key(key)), Msg::Key(k) if k == key));
     assert!(matches!(message(Event::Paste("text".into())), Msg::Paste(text) if text == "text"));

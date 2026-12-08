@@ -28,7 +28,7 @@ const KNOWN: [(&str, &[&str], &str); 20] = [
     ("src/setup/sync/git.rs", &["git"], "the sync of the notes repository"),
     ("src/setup/sync/mod.rs", &["git", "scutil", "hostname"], "the origin of a repository, and the name of the machine"),
     ("src/text/clipboard.rs", &["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], "the clipboard; `open` and `xdg-open`, by a variable, for a link"),
-    ("src/tui/sound.rs", &[], "afplay, by a variable: the sound of a notice on macOS"),
+    ("src/runtime/terminal_sound.rs", &[], "afplay, by a variable: the sound of a notice on macOS"),
     ("src/bin/", &[], "the mock programs of the tests"),
 ];
 

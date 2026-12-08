@@ -173,12 +173,12 @@ async fn main() -> Result<()> {
 
     let mut term = ratatui::init();
     // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
-    let restore = zendo::tui::Restore::arm();
-    zendo::tui::terminal_on();
+    let restore = zendo::runtime::terminal::Restore::arm();
+    zendo::runtime::terminal::terminal_on();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    zendo::tui::spawn_input(keys_tx.clone());
+    zendo::runtime::terminal::spawn_input(keys_tx.clone());
 
-    let result = zendo::tui::run(&mut term, &mut app, &mut keys, &mut start).await;
+    let result = zendo::runtime::terminal::run(&mut term, &mut app, &mut keys, &mut start).await;
 
     drop(restore);
     // A write that the exit gave up may still run: the last sync of the notes waits for the next
@@ -202,7 +202,7 @@ async fn main() -> Result<()> {
 /// The first model with the notes repo and the update check, and what the runtime takes over.
 /// The screen opens with no wait for the agent: its start is one of the first commands, and the
 /// status bar shows when it does not answer (ZENDO-2, CORE-6, CORE-7).
-async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
+async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)> {
     // Ask GitHub for a newer zendo; the answer arrives in the app as a message.
     let (update_tx, update_rx) = tokio::sync::oneshot::channel();
     tokio::spawn(async move {
@@ -246,7 +246,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::tui::Start)> {
     let off: Vec<String> = app.cfg.agent_env.off.values().cloned().collect();
     zendo::core::app::info::flash_red(&mut app, off);
     zendo::core::app::info::flash_each(&mut app, said);
-    Ok((app, zendo::tui::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None }))
+    Ok((app, zendo::runtime::terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent

@@ -109,7 +109,7 @@ The tests are in `tests/attention.rs`, with the mock command line of [Sessions](
 Tests: `a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed` (ATTN-10),
 `the_config_sets_the_sound` (ATTN-9), `sound_goes_into_the_config_and_back` (ATTN-8, ATTN-9), and the
 tests of `pulse` and `mix` in `src/ui/theme_tests.rs` (ATTN-3), and the tests of
-`src/tui/sound_tests.rs` (ATTN-12).
+`src/runtime/terminal_sound_tests.rs` (ATTN-12).
 
 ## Open points
 

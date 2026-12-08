@@ -71,5 +71,5 @@ pub(super) fn shown() -> std::sync::MutexGuard<'static, Shown> {
 }
 
 #[cfg(test)]
-#[path = "frame_tests.rs"]
+#[path = "terminal_frame_tests.rs"]
 mod tests;

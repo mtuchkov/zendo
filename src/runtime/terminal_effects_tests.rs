@@ -53,7 +53,9 @@ fn only_the_loop_writes_to_the_terminal() {
     let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut all = Vec::new();
     ["runtime", "text", "core", "docs", "session", "music"].iter().for_each(|dir| files(&src.join(dir), &mut all));
-    all.push(src.join("tui/sound.rs"));
-    let writers: Vec<String> = all.iter().filter(|path| !path.to_string_lossy().ends_with("_tests.rs")).filter(|path| std::fs::read_to_string(path).is_ok_and(|text| text.contains("stdout()"))).map(|path| path.display().to_string()).collect();
+    // The files of the loop of the terminal write to it: its effects and its modes.
+    let loop_files = ["runtime/terminal_effects.rs", "runtime/terminal_modes.rs"];
+    let away = |path: &&std::path::PathBuf| !loop_files.iter().any(|file| path.ends_with(file)) && !path.to_string_lossy().ends_with("_tests.rs");
+    let writers: Vec<String> = all.iter().filter(away).filter(|path| std::fs::read_to_string(path).is_ok_and(|text| text.contains("stdout()"))).map(|path| path.display().to_string()).collect();
     assert!(writers.is_empty(), "these files write to the terminal away from the loop: {writers:?}");
 }

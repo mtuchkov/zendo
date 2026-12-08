@@ -37,15 +37,13 @@ pub fn kitty() -> bool {
 }
 
 static KITTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static SHAPE: std::sync::Mutex<Option<caret::Caret>> = std::sync::Mutex::new(None);
+static SHAPE: std::sync::Mutex<Option<crate::core::ui::caret::Caret>> = std::sync::Mutex::new(None);
 
 /// The cursor: its shape and color for the pane with the keys and the float (FLOAT-16); written
 /// only when it changes.
 pub(super) fn cursor_shape(app: &App) {
-    use crate::keys::Pane;
     use std::io::Write;
-    let read = crate::core::app::input::key_pane(app) == Pane::Read && crate::core::app::info::reads(app, crate::core::app::Pass::Front);
-    let want = caret::look(read, app.docs.writer().float().is_some());
+    let want = crate::core::ui::caret::caret(app);
     let mut last = SHAPE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if last.replace(want) != Some(want) {
         let mut out = std::io::stdout();

@@ -39,5 +39,5 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
 }
 
 #[cfg(test)]
-#[path = "effects_tests.rs"]
+#[path = "terminal_effects_tests.rs"]
 mod tests;
