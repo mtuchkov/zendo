@@ -49,13 +49,13 @@ impl Stage {
         }
         let met = meet(&self.repo, locks, head.as_deref(), up, &written)?;
         if !met.open.is_empty() {
-            return Err(self.conflict(locks, &met.open.iter().collect::<Vec<_>>()));
+            return Err(self.conflict(locks, up, &met.open.iter().collect::<Vec<_>>()));
         }
         let mark = |note: Option<&OsString>| note.map_or_else(|| self.pulling(Some((up, &written))), |note| self.wrote(note));
         let landed = land(&self.repo, &met.theirs, locks, &written, &mark).map_err(failed)?;
         let both = conflicted(&met.theirs, &landed);
         if !both.is_empty() {
-            return Err(self.conflict(locks, &both));
+            return Err(self.conflict(locks, up, &both));
         }
         verdict(&landed)?;
         if !landed.contains(&Landed::Wrote) {

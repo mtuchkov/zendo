@@ -70,6 +70,9 @@ impl Worker {
         // the status still shows the conflict (B4B-111).
         if open_conflict(&self.repo).is_some() {
             let pulled = pull_push_in(&self.repo, &self.locks);
+            if matches!(pulled, State::Offline(_)) {
+                super::conflict::recheck(&self.repo, &self.locks);
+            }
             let open = open_conflict(&self.repo);
             return self.set(match (pulled, open) {
                 (State::Conflict(told), _) => State::Conflict(told),

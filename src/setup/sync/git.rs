@@ -124,7 +124,7 @@ pub fn pull_push(repo: &Path) -> State {
 pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
     let net = Duration::from_secs(30);
     if git(repo, &["remote"], Duration::from_secs(5)).is_ok_and(|r| r.is_empty()) {
-        return State::Local;
+        return super::conflict::no_remote(repo).map_or_else(State::Failed, |()| State::Local);
     }
     // `symbolic-ref` also names the branch of a repo without commits.
     let branch = git(repo, &["symbolic-ref", "--short", "HEAD"], Duration::from_secs(5)).unwrap_or_else(|_| "main".into());

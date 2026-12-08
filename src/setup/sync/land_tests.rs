@@ -629,3 +629,61 @@ fn a_conflict_stays_offline_and_after_a_restart() {
     assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/new.md"], T).unwrap(), "# new");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// FAIL-1, NOTESREP-3 (B4B-130): the ref of the kept texts holds an object that is no commit, as a
+// git that failed to read it would see it. The sync does not replace the ref, and the message
+// says that the text here is not kept.
+#[test]
+fn a_ref_of_the_kept_texts_that_does_not_read_is_not_replaced() {
+    let (base, a, b, locks) = two_clones("bad-ref");
+    let earlier = git(&a, &["hash-object", "-w", "a/~/x.md"], T).unwrap();
+    git(&a, &["update-ref", "refs/zendo/conflicts", &earlier], T).unwrap();
+    b_changes_the_notes(&b, &locks);
+    std::fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
+    let pulled = pull_push_in(&a, &locks);
+    assert!(matches!(pulled, State::Conflict(ref e) if e.contains("not in the repo")), "{pulled:?}");
+    assert_eq!(git(&a, &["rev-parse", "refs/zendo/conflicts"], T).unwrap(), earlier, "the ref stays");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A conflict on an edit of `x.md` of `a` that was never committed, and the note with the text of
+/// the other machine after it; a new note `other.md`. The worker of `a`.
+fn a_conflict_that_the_note_ends(name: &str) -> (PathBuf, PathBuf, PathBuf, Worker) {
+    let (base, a, b, locks) = two_clones(name);
+    b_changes_the_notes(&b, &locks);
+    let x = a.join("a/~/x.md");
+    std::fs::write(&x, "# x edited here\n").unwrap();
+    let w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.set(pull_push_in(&a, &locks));
+    assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
+    std::fs::write(&x, "# x from b\n").unwrap();
+    std::fs::write(a.join("a/~/other.md"), "# other\n").unwrap();
+    (base, a, b, w)
+}
+
+// NOTESREP-3, NOTESREP-2 (B4B-131): the user removes the remote during a conflict, to keep the notes
+// here only. The conflict ends, and the next interval commits.
+#[test]
+fn a_conflict_ends_when_the_remote_goes() {
+    let (base, a, _, mut w) = a_conflict_that_the_note_ends("no-remote");
+    git(&a, &["remote", "remove", "origin"], T).unwrap();
+    w.step();
+    assert_eq!(w.state(), State::Local);
+    w.step();
+    assert_eq!(git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(), "# other");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, NOTESREP-9 (B4B-131): offline, a conflict whose note holds the text of the other
+// machine of the last fetch ends with no network; the next interval commits.
+#[test]
+fn a_conflict_ends_offline_when_the_note_holds_the_fetched_text() {
+    let (base, a, _, mut w) = a_conflict_that_the_note_ends("offline-ends");
+    std::fs::rename(base.join("remote.git"), base.join("away.git")).unwrap();
+    w.step();
+    assert!(matches!(w.state(), State::Offline(_)), "{:?}", w.state());
+    w.step();
+    assert_eq!(git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(), "# other");
+    assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x from b");
+    let _ = std::fs::remove_dir_all(&base);
+}

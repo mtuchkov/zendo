@@ -17,13 +17,44 @@ pub(super) fn open_conflict(repo: &Path) -> Option<String> {
     Stage::of(repo).ok()?.open_conflict()
 }
 
+/// Offline, the conflict of `repo` ends when the notes hold what the last pull fetched (`recheck`).
+pub(super) fn recheck(repo: &Path, locks: &Path) {
+    if let Ok(stage) = Stage::of(repo) {
+        let _ = stage.ready().and_then(|()| stage.follow()).map(|()| stage.recheck(locks));
+    }
+}
+
+/// With no remote, the notes stay on this machine: an open conflict ends (B4B-131).
+pub(super) fn no_remote(repo: &Path) -> Result<(), String> {
+    Stage::of(repo)?.conflict_ended()
+}
+
 impl Stage {
     fn conflict_file(&self) -> PathBuf {
         self.home.join("conflict")
     }
 
     pub(super) fn open_conflict(&self) -> Option<String> {
-        std::fs::read_to_string(self.conflict_file()).ok().filter(|told| !told.is_empty())
+        self.read_conflict().map(|(_, told)| told)
+    }
+
+    /// The commit of the remote of the open conflict, and its message.
+    fn read_conflict(&self) -> Option<(Option<String>, String)> {
+        let text = std::fs::read_to_string(self.conflict_file()).ok().filter(|text| !text.is_empty())?;
+        match text.split_once('\n') {
+            Some((up, told)) if !up.is_empty() && up.bytes().all(|b| b.is_ascii_hexdigit()) => Some((Some(up.to_string()), told.to_string())),
+            _ => Some((None, text)),
+        }
+    }
+
+    /// With no network, the open conflict ends when the notes no longer conflict with the commit
+    /// of the remote that the last pull fetched: the notes and the branch get it as a pull does
+    /// (B4B-131). Each other result of that pull is the result.
+    pub(super) fn recheck(&self, locks: &Path) -> Result<(), State> {
+        match self.read_conflict() {
+            Some((Some(up), _)) => self.integrate(locks, &up, Default::default()),
+            _ => Ok(()),
+        }
     }
 
     /// The conflict ends: the notes hold what the pull brought.
@@ -35,8 +66,9 @@ impl Stage {
     }
 
     /// The notes `both` changed here and in the commit `up` of the remote: their texts here go
-    /// into the repo, and the conflict opens with a message that names each note.
-    pub(super) fn conflict(&self, locks: &Path, both: &[&Change]) -> State {
+    /// into the repo, and the conflict opens with a message that names each note. The file of the
+    /// conflict holds `up` on its first line, then the message.
+    pub(super) fn conflict(&self, locks: &Path, up: &str, both: &[&Change]) -> State {
         let kept: Vec<Result<Option<(String, String)>, String>> = both.iter().map(|c| self.keep(locks, &c.path)).collect();
         let saved = self.save(both, &kept);
         let lines: Vec<String> = both.iter().zip(&kept).map(|(c, mine)| self.line(c, mine)).collect();
@@ -46,7 +78,7 @@ impl Stage {
             both.iter().map(|c| shown(&c.path)).collect::<Vec<_>>().join(", "),
             lines.join("; ")
         );
-        match crate::atomic::write(&self.conflict_file(), &told) {
+        match crate::atomic::write(&self.conflict_file(), format!("{up}\n{told}")) {
             Ok(()) => State::Conflict(told),
             Err(e) => State::Conflict(format!("{told} ({}: {e})", self.conflict_file().display())),
         }
@@ -76,14 +108,20 @@ impl Stage {
         let tree = with_env(&self.repo, &["write-tree"], None, &env, LIMIT).map(|o| String::from_utf8_lossy(&o).trim().to_string());
         let _ = std::fs::remove_file(&index);
         let tree = tree?;
-        let last = git(&self.repo, &["rev-parse", "-q", "--verify", &format!("{REF}^{{commit}}")], LIMIT).ok();
-        if last.as_ref().is_some_and(|last| git(&self.repo, &["rev-parse", &format!("{last}^{{tree}}")], LIMIT).is_ok_and(|t| t == tree)) {
+        // No ref is an empty list; a git that fails is a failure, never "no ref" (B4B-130).
+        let refs = git(&self.repo, &["for-each-ref", "--format=%(refname) %(objectname)", REF], LIMIT)?;
+        let last = refs.lines().find_map(|line| line.strip_prefix(REF)?.strip_prefix(' ')).map(str::to_string);
+        if let Some(last) = &last
+            && git(&self.repo, &["rev-parse", "--verify", &format!("{last}^{{tree}}")], LIMIT)? == tree
+        {
             return Ok(());
         }
         let parent: Vec<&str> = last.iter().flat_map(|last| ["-p", last.as_str()]).collect();
         let args: Vec<&str> = ["commit-tree", &tree].into_iter().chain(parent).chain(["-m", "notes: the texts of this machine in a conflict of the sync"]).collect();
         let commit = git(&self.repo, &args, LIMIT)?;
-        git(&self.repo, &["update-ref", REF, &commit], LIMIT).map(drop)
+        // With the value that this read: a ref that changed since is not replaced.
+        let old = last.unwrap_or_else(|| "0".repeat(commit.len()));
+        git(&self.repo, &["update-ref", REF, &commit, &old], LIMIT).map(drop)
     }
 
     /// What the message says of one note: what the other machine did, and the commands that show
