@@ -11,6 +11,7 @@
 //! Each folder has `.zendo-location.toml` with the machine, the path and the git origin of the
 //! repo, so that `zendo notes consolidate` can find the folders of one project.
 
+mod conflict;
 mod git;
 mod land;
 mod lock;
@@ -20,6 +21,7 @@ mod pull;
 mod stage;
 mod syncer;
 
+use conflict::open_conflict;
 pub use git::*;
 pub use lock::*;
 pub use stage::*;

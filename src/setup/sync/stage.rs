@@ -38,6 +38,10 @@ pub(super) fn commit_step(repo: &Path, dir: &Path, message: &str, locks: &Path) 
     let stage = Stage::of(repo).map_err(State::Failed)?;
     stage.ready().and_then(|()| stage.follow()).map_err(State::Failed)?;
     // A pull that did not end goes first: until it ends, no landed note goes into a commit.
+    // While a conflict is open, nothing commits (NOTESREP-3, B4B-111).
+    if let Some(told) = stage.open_conflict() {
+        return Err(State::Conflict(told));
+    }
     stage.end_pull(locks)?;
     super::mirror::mirror(dir, &stage.tree().join(rel), locks).map_err(|e| State::Failed(e.to_string()))?;
     commit_stage(&stage, rel, message).map_err(State::Failed)

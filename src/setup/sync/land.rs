@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 const LIMIT: Duration = Duration::from_secs(30);
 
 /// A changed path between two commits, as `git diff-tree --raw` gives it.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Change {
     pub(super) old_mode: String,
     pub(super) new_mode: String,
@@ -166,12 +166,7 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(Landed::Busy),
         locked => locked?,
     };
-    let now = match std::fs::symlink_metadata(&path) {
-        Ok(m) if m.file_type().is_symlink() => Some(Entry::Link(std::fs::read_link(&path)?.into_os_string().into_vec())),
-        // A backup that waits is a failure that names it: the user chooses a version first
-        // (WRITE-23).
-        _ => locked.read()?.map(Entry::File),
-    };
+    let now = now(&path, &locked)?;
     if now == new || wrote {
         return Ok(Landed::Done);
     }
@@ -213,6 +208,27 @@ fn mode(path: &Path, git_mode: &str) -> std::io::Result<()> {
 /// The folders of a deleted note that are empty now go, as git does, up to the notes repo.
 fn drop_empty(repo: &Path, path: &Path) {
     let _ = path.ancestors().skip(1).take_while(|folder| *folder != repo && folder.starts_with(repo)).try_for_each(std::fs::remove_dir);
+}
+
+/// The note `path` as it is, under its lock `locked`: a link with its target, or a file with its
+/// bytes, or none. A backup that waits is a failure that names it: the user chooses a version
+/// first (WRITE-23).
+fn now(path: &Path, locked: &crate::atomic::Locked) -> std::io::Result<Option<Entry>> {
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => Ok(Some(Entry::Link(std::fs::read_link(path)?.into_os_string().into_vec()))),
+        _ => Ok(locked.read()?.map(Entry::File)),
+    }
+}
+
+/// The note `path` of `repo` as it is, read under the lock of the writer: its git mode and its
+/// bytes (the target of a link); none when it is not there.
+pub(super) fn here(repo: &Path, locks: &Path, path: &OsString) -> std::io::Result<Option<(&'static str, Vec<u8>)>> {
+    let path = repo.join(path);
+    let locked = crate::atomic::lock(locks, &path)?;
+    Ok(now(&path, &locked)?.map(|entry| match entry {
+        Entry::Link(target) => ("120000", target),
+        Entry::File(bytes) => ("100644", bytes),
+    }))
 }
 
 /// For each change, whether its note holds the new side now, read under the lock of the writer: a

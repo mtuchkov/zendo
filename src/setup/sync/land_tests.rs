@@ -62,14 +62,22 @@ fn a_pull_lands_in_the_notes() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The step that the conflict `state` names for its first note, run by a shell as the user pastes
-/// it: its output.
-fn told_step(state: &State) -> String {
+/// The output of each git command of the conflict `state`, run by a shell as the user pastes it.
+fn told_steps(state: &State) -> Vec<Vec<u8>> {
     let State::Conflict(told) = state else { panic!("no conflict: {state:?}") };
-    let step = told.split('`').find(|part| part.starts_with("git ")).unwrap_or_else(|| panic!("a command in {told}"));
-    let out = std::process::Command::new("sh").args(["-c", step]).output().unwrap();
-    assert!(out.status.success(), "{step}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    let steps: Vec<&str> = told.split('`').filter(|part| part.starts_with("git ")).collect();
+    assert!(!steps.is_empty(), "a command in {told}");
+    let run = |step: &&str| {
+        let out = std::process::Command::new("sh").args(["-c", step]).output().unwrap();
+        assert!(out.status.success(), "{step}: {}", String::from_utf8_lossy(&out.stderr));
+        out.stdout
+    };
+    steps.iter().map(run).collect()
+}
+
+/// The first step of the conflict `state`: the text of the other machine of its first note.
+fn told_step(state: &State) -> String {
+    String::from_utf8_lossy(&told_steps(state)[0]).into_owned()
 }
 
 // NOTESREP-3 (B4B-102): a pull brings another text of a note that changed here since the last
@@ -142,7 +150,7 @@ fn a_note_deleted_there_and_edited_here_ends_with_a_delete() {
     std::fs::write(&gone, "# gone, edited here\n").unwrap();
     let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
-    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("the other machine deleted a/~/gone.md")), "{:?}", w.state());
+    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("a/~/gone.md: the other machine deleted it")), "{:?}", w.state());
     std::fs::remove_file(&gone).unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
@@ -453,11 +461,12 @@ fn a_save_of_the_same_size_in_the_same_second_is_committed() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-3, FAIL-1 (B4B-100): a write of a pull fails halfway. The mark names only the notes that
-// hold the pulled text, so a note that did not land and that the user edits then is a conflict,
-// and the remote keeps its text.
+// NOTESREP-3, FAIL-1 (B4B-100, B4B-112): a write of a pull fails. The mark names only the notes
+// that hold the pulled text, so a note whose write failed and that the user edits then is a
+// conflict, and the remote keeps its text. (The order of a kill between two writes is the test
+// `the_mark_names_a_note_only_after_its_write`.)
 #[test]
-fn a_note_that_did_not_land_is_not_taken_as_landed() {
+fn a_note_whose_write_failed_is_not_taken_as_landed() {
     let (base, a, b, locks) = two_clones("half-landed");
     b_changes_the_notes(&b, &locks);
     let folder = a.join("b/new");
@@ -540,5 +549,83 @@ fn the_mark_names_a_note_only_after_its_write() {
     assert!(landed.iter().all(|l| *l == Landed::Wrote), "{landed:?}");
     assert_eq!(calls.borrow().len(), 4);
     assert_eq!(calls.borrow()[0], None);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// FAIL-1, NOTESREP-3 (B4B-110, B4B-101): the edits here of two notes were never committed; the
+// other machine changed one and deleted the other. The sync keeps the text of this machine of each
+// in the repo, and the message names both notes, says which the other machine deleted, and gives
+// commands that show each text; they work after the conflict ends too.
+#[test]
+fn a_conflict_keeps_the_text_of_this_machine() {
+    let (base, a, b, locks) = two_clones("keeps");
+    b_changes_the_notes(&b, &locks);
+    std::fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
+    std::fs::write(a.join("a/~/gone.md"), "# gone, edited here\n").unwrap();
+    let pulled = pull_push_in(&a, &locks);
+    let State::Conflict(told) = &pulled else { panic!("{pulled:?}") };
+    assert!(told.contains("a/~/x.md") && told.contains("a/~/gone.md: the other machine deleted it"), "{told}");
+    let texts: Vec<String> = told_steps(&pulled).iter().map(|t| String::from_utf8_lossy(t).into_owned()).collect();
+    for text in ["# x from b\n", "# x edited here\n", "# gone, edited here\n"] {
+        assert!(texts.iter().any(|t| t == text), "{text:?} in {texts:?}");
+    }
+    std::fs::write(a.join("a/~/x.md"), "# x from b\n").unwrap();
+    std::fs::remove_file(a.join("a/~/gone.md")).unwrap();
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    git(&a, &["gc", "-q", "--prune=now"], T).unwrap();
+    let after: Vec<String> = told_steps(&pulled).iter().map(|t| String::from_utf8_lossy(t).into_owned()).collect();
+    assert!(after.iter().any(|t| t == "# x edited here\n"), "the text here stays in the repo: {after:?}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, FAIL-6 (B4B-101): a note whose name is not UTF-8 changed on both machines. The
+// commands of the message work, and a note with the text of the other machine ends the conflict.
+#[test]
+fn a_conflict_on_a_name_that_is_not_utf8_has_working_steps() {
+    use std::os::unix::ffi::OsStrExt;
+    let (base, a, b, locks) = two_clones("not-utf8");
+    let name = std::ffi::OsStr::from_bytes(b"a/~/bad\xffutf.md");
+    std::fs::write(a.join(name), "# one\n").unwrap();
+    assert_eq!(commit_in(&a, &a.join("a"), "a", &locks), Ok(true));
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    std::fs::write(b.join(name), "# from b\n").unwrap();
+    assert_eq!(commit_in(&b, &b, "b", &locks), Ok(true));
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    std::fs::write(a.join(name), "# from a\n").unwrap();
+    let pulled = pull_push_in(&a, &locks);
+    assert_eq!(told_steps(&pulled), [b"# from b\n".to_vec(), b"# from a\n".to_vec()]);
+    std::fs::write(a.join(name), "# from b\n").unwrap();
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3 (B4B-111): the conflict is in the repo, not only in the worker: an offline interval
+// and a new worker (a restart) commit nothing while it is open, and show it.
+#[test]
+fn a_conflict_stays_offline_and_after_a_restart() {
+    let (base, a, b, locks) = two_clones("stays");
+    b_changes_the_notes(&b, &locks);
+    std::fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
+    let worker = || Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w = worker();
+    w.step();
+    assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
+    let head = git(&a, &["rev-parse", "HEAD"], T).unwrap();
+    std::fs::write(a.join("a/~/new.md"), "# new\n").unwrap();
+    std::fs::rename(base.join("remote.git"), base.join("away.git")).unwrap();
+    w.step();
+    w.step();
+    assert!(matches!(w.state(), State::Conflict(_)), "offline, the status shows the conflict: {:?}", w.state());
+    std::fs::rename(base.join("away.git"), base.join("remote.git")).unwrap();
+    let mut restarted = worker();
+    restarted.step();
+    assert!(matches!(restarted.state(), State::Conflict(_)), "{:?}", restarted.state());
+    assert_eq!(git(&a, &["rev-parse", "HEAD"], T).unwrap(), head, "no commit while the conflict is open");
+    std::fs::write(a.join("a/~/x.md"), "# x from b\n").unwrap();
+    restarted.step();
+    assert_eq!(restarted.state(), State::Synced);
+    restarted.step();
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/new.md"], T).unwrap(), "# new");
     let _ = std::fs::remove_dir_all(&base);
 }

@@ -66,9 +66,16 @@ impl Worker {
         let Some(_lock) = SyncLock::try_take(&self.lock, &self.who()) else {
             return;
         };
-        // While the sync stops on a conflict, nothing commits; the pull says when it ends.
-        if matches!(state, State::Conflict(_)) {
-            return self.set(pull_push_in(&self.repo, &self.locks));
+        // While a conflict is open in the repo, nothing commits; the pull says when it ends. Offline,
+        // the status still shows the conflict (B4B-111).
+        if open_conflict(&self.repo).is_some() {
+            let pulled = pull_push_in(&self.repo, &self.locks);
+            let open = open_conflict(&self.repo);
+            return self.set(match (pulled, open) {
+                (State::Conflict(told), _) => State::Conflict(told),
+                (_, Some(told)) => State::Conflict(told),
+                (pulled, None) => pulled,
+            });
         }
         match commit_step(&self.repo, &self.dir, &self.message, &self.locks) {
             Err(State::Failed(e)) if e.contains("index.lock") && self.index_fails < QUIET_INDEX_FAILS => self.index_fails += 1,

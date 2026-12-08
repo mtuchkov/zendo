@@ -10,7 +10,7 @@
 //! user lands nothing (B4B-30, B4B-31). A note that changed here and on the remote stops the sync
 //! (NOTESREP-3).
 use super::land::{Change, Landed, diff_all, land};
-use super::meet::{meet, verdict};
+use super::meet::{conflicted, meet, verdict};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStrExt;
@@ -45,12 +45,19 @@ impl Stage {
         let head = head(&self.repo);
         let has = |head: &str| git(&self.repo, &["merge-base", "--is-ancestor", up, head], LIMIT).is_ok();
         if head.as_deref().is_some_and(has) {
-            return self.pulling(None).map_err(failed);
+            return self.pulling(None).and_then(|()| self.conflict_ended()).map_err(failed);
         }
         let met = meet(&self.repo, locks, head.as_deref(), up, &written)?;
+        if !met.open.is_empty() {
+            return Err(self.conflict(locks, &met.open.iter().collect::<Vec<_>>()));
+        }
         let mark = |note: Option<&OsString>| note.map_or_else(|| self.pulling(Some((up, &written))), |note| self.wrote(note));
         let landed = land(&self.repo, &met.theirs, locks, &written, &mark).map_err(failed)?;
-        verdict(&self.repo, up, &met.theirs, &landed)?;
+        let both = conflicted(&met.theirs, &landed);
+        if !both.is_empty() {
+            return Err(self.conflict(locks, &both));
+        }
+        verdict(&landed)?;
         if !landed.contains(&Landed::Wrote) {
             self.pulling(Some((up, &written))).map_err(failed)?;
         }
@@ -62,7 +69,7 @@ impl Stage {
             _ => up.to_string(),
         };
         self.advance(head.as_deref(), &new).map_err(failed)?;
-        self.pulling(None).map_err(failed)
+        self.pulling(None).and_then(|()| self.conflict_ended()).map_err(failed)
     }
 
     /// A merge commit of `head` and `up`: the tree of `up` with every change of this branch, which
