@@ -28,7 +28,7 @@ pub struct Docs {
     tabs: std::collections::BTreeMap<usize, crate::core::tabs::Tabs>,
     /// The moves that the core asked for and the runtime has not answered: the library has the
     /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
-    moving: std::collections::BTreeMap<std::path::PathBuf, std::path::PathBuf>,
+    moving: moves::Moves,
 }
 
 /// A message of the docs group: the message of one child (COMP-5).
@@ -60,9 +60,9 @@ pub enum Msg {
     Conflicts(crate::core::app::conflicts::Msg, chrono::DateTime<chrono::Local>),
     /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
     KeepLog { rel: String, at: chrono::DateTime<chrono::Local> },
-    /// The model takes the file `old` as `new` now: the library and the visit follow it, and
-    /// with `editors`, the editors that hold it and its writes that wait too (FILES-13, NOTE-35).
-    Moved { old: std::path::PathBuf, new: std::path::PathBuf, editors: bool },
+    /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
+    /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).
+    Moved { old: std::path::PathBuf, new: std::path::PathBuf, follow: Follow },
 }
 
 pub use crate::core::app::files_field::{FieldAt, FieldMsg};
@@ -118,7 +118,7 @@ impl Docs {
 
     /// A move of `path` that the core asked for waits for its answer (S76-30).
     pub(crate) fn moves_from(&self, path: &std::path::Path) -> bool {
-        self.moving.contains_key(path)
+        self.moving.from(path)
     }
 
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
@@ -205,7 +205,7 @@ impl Docs {
             crate::core::app::Effect::Moved { old, target, .. } => self.follow(old.clone(), target.clone(), true),
             // The visit followed at the ask; the editors and the writes follow now (S76-26).
             crate::core::app::Effect::Followed { old, target } => {
-                self.moving.remove(old);
+                self.moving.answered(old, target);
                 self.follow_writes(old.clone(), target.clone());
             }
             _ => {}
@@ -245,17 +245,16 @@ impl Docs {
             Msg::Write { path, body, at, new } => loads::save(self, (path, body, new), at),
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
             Msg::Conflicts(msg, at) => backups::conflicts_msg(self, msg, at),
-            Msg::Moved { old, new, editors } => {
-                // A move that the core asks for waits for its answer; a move back, or the undo of
-                // a refusal, ends it; a second move of the note carries the first on (S76-27).
-                if !editors && self.moving.get(&new) == Some(&old) {
-                    self.moving.remove(&new);
-                } else if !editors {
-                    self.moving.values_mut().filter(|target| **target == old).for_each(|target| *target = new.clone());
-                    self.moving.insert(old.clone(), new.clone());
+            Msg::Moved { old, new, follow } => {
+                // A move that the core asks for waits for its answer; the undo of its refusal
+                // ends it (S76-27, S76-33).
+                match follow {
+                    Follow::Asked => self.moving.asked(&old, &new),
+                    Follow::Back => self.moving.answered(&new, &old),
+                    Follow::Now => {}
                 }
                 self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
-                self.follow(old, new, editors);
+                self.follow(old, new, follow == Follow::Now);
                 vec![]
             }
             Msg::KeepLog { rel, at } => self.keep_log(rel, at),
@@ -288,6 +287,8 @@ impl Docs {
 
 mod backups;
 mod loads;
+mod moves;
+pub use moves::Follow;
 
 #[cfg(test)]
 #[path = "docs_tests.rs"]

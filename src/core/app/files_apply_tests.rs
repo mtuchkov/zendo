@@ -425,14 +425,25 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
 }
 
 #[test]
-fn a_rename_back_while_the_move_waits_keeps_the_base() {
-    // WRITE-10, FLOAT-20 (S76-27): the note moves and back before the runtime answers: a save of
-    // the note takes its base under its name.
-    let (a, b) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
+fn two_refused_moves_leave_no_move_waiting() {
+    // WRITE-10, NOTE-35 (S76-33): the note moves twice before an answer, and the runtime refuses
+    // both moves; each refusal takes its move back: no move waits, both names are free, and a
+    // save of the note takes its base under its name.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
     let (mut app, mut cmds) = one_note(&a);
     super::move_file(&mut app, &mut cmds, &a, &b);
-    super::move_file(&mut app, &mut cmds, &b, &a);
-    assert_eq!(base_of_save(&mut app, &mut cmds, &a), Some(crate::core::app::BaseHash::of("# A\n")));
+    super::move_file(&mut app, &mut cmds, &b, &c);
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    for (old, target) in [(&a, &b), (&b, &c)] {
+        let refused = Msg::FileDone { op: FileOp::Move { old: old.clone(), target: target.clone(), done: None }, result: Err(Refusal::Failed("no room".into())) };
+        drop(crate::core::app::step::update(&mut app, refused, crate::runtime::clock::now()));
+    }
+    assert!([&a, &b, &c].iter().all(|path| !app.docs.moves_from(path)), "no move waits");
+    // The next load has the note under its name, where the file stayed.
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(&a, "# A\n".to_string(), app_time())], &[], Vec::new());
+    assert_eq!(base_of_save(&mut app, &mut cmds, &a), Some(crate::core::app::BaseHash::of("# A\n")), "the save has its base");
 }
 
 #[test]

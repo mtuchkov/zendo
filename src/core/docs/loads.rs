@@ -99,7 +99,7 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 /// note: it has no base, so it goes to a free name and never over the moved note (NOTE-35).
 pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
     use crate::core::app::WritesOut;
-    let moved = docs.moving.get(&path).filter(|_| !new).cloned();
+    let moved = docs.moving.to(&path).filter(|_| !new);
     let named = moved.unwrap_or_else(|| path.clone());
     // The whole texts, with their new lines at the end: the base is the hash of the bytes of the
     // file (WRITE-13).

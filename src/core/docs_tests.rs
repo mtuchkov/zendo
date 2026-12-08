@@ -37,7 +37,7 @@ fn a_moved_file_takes_its_waiting_writes() {
     let mut d = Docs::default();
     let (old, new) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
     d.update(Msg::Write { path: old.clone(), body: "mine".into(), at: chrono::Local::now(), new: false });
-    d.update(Msg::Moved { old: old.clone(), new: new.clone(), editors: true });
+    d.update(Msg::Moved { old: old.clone(), new: new.clone(), follow: Follow::Now });
     assert!(d.writes.waits(&new) && !d.writes.waits(&old));
 }
 

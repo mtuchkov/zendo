@@ -44,7 +44,7 @@ pub fn complete_folder(app: &App, text: &str) -> Option<String> {
 /// worktree or of another program. The document, its writes that wait, its undo history and
 /// its keys follow the file (NOTE-35).
 pub(crate) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &Path, at: &Path) {
-    docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf(), editors: true });
+    docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf(), follow: crate::core::docs::Follow::Now });
     keys_moved(app, cmds, asked, at);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
     cmds.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
@@ -62,7 +62,7 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
     // A write asked after `move_file` runs on the new file after the move: its answer comes under
     // the new name, when the writes moved, and the end of its request under the name that it was
     // asked under. A save meanwhile takes its base under the new name (S76-27).
-    docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), editors: false });
+    docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), follow: crate::core::docs::Follow::Asked });
     keys_moved(app, cmds, old, target);
     cmds.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
     // A load of the notes that runs now has the file under its old name: one more load,
@@ -181,7 +181,7 @@ fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal
 fn undo_move(app: &mut App, cmds: &mut Commands, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
         // `move_file` moved neither the editors nor the writes: they keep the old name already.
-        docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), editors: false });
+        docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), follow: crate::core::docs::Follow::Back });
         keys_moved(app, cmds, target, old);
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
     }

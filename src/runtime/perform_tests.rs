@@ -312,8 +312,30 @@ fn a_command_follows_the_moves_that_the_core_has_not_followed() {
     // the first name goes to the file under its last name; after a move back, to the name.
     let context = Context::new(PathBuf::from("/r"));
     let (a, b, c) = (PathBuf::from("/r/a.md"), PathBuf::from("/r/b.md"), PathBuf::from("/r/c.md"));
-    context.placed.lock().unwrap().extend([(a.clone(), b.clone()), (b.clone(), c.clone())]);
+    context.placed.lock().unwrap().insert(a.clone(), b.clone());
+    context.placed.lock().unwrap().insert(b.clone(), c.clone());
     assert_eq!((context.real(a.clone()), context.real(b.clone()), context.real(c.clone())), (c.clone(), c.clone(), c.clone()));
     context.placed.lock().unwrap().insert(b.clone(), a.clone());
     assert_eq!(context.real(a.clone()), a, "a move back ends at the name");
+    context.placed.lock().unwrap().insert(a.clone(), b.clone());
+    assert_eq!(context.real(a.clone()), b, "after a, b, a and b again the file is at b");
+}
+
+#[test]
+fn a_save_of_another_file_does_not_follow_an_older_move() {
+    // FILES-13, WRITE-10 (S76-32): while the move of note.md to title.md waits for the core, the
+    // tree renames c.md to note.md, and c.md is saved, in the order of the lane, on real files:
+    // the save goes to the file of c, now note.md, not on to title.md, which the older move made.
+    let dir = folder("placed-steps");
+    let (note, title, c) = (dir.join("note.md"), dir.join("title.md"), dir.join("c.md"));
+    std::fs::write(&note, "# A\n").unwrap();
+    std::fs::write(&c, "# C\n").unwrap();
+    let context = context(&dir);
+    let moved = |old: &std::path::Path, target: &std::path::Path, done| perform(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done }), &context);
+    drop(moved(&note, &title, None));
+    drop(moved(&c, &note, Some("renamed")));
+    let saved = perform(Cmd::WriteNote { path: c.clone(), body: "# C mine\n".into(), base: Some(crate::core::app::BaseHash::of("# C\n")), queued: false, new: false }, &context);
+    assert!(matches!(&saved[..], [Msg::NoteWritten { result: Ok(_), .. }]), "{saved:?}");
+    assert_eq!((std::fs::read_to_string(&note).unwrap(), std::fs::read_to_string(&title).unwrap()), ("# C mine\n".to_string(), "# A\n".to_string()));
+    std::fs::remove_dir_all(dir).unwrap();
 }

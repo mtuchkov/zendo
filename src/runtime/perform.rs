@@ -21,7 +21,7 @@ pub struct Context {
     /// The new notes that got a different file name than the core asked for, and the files that
     /// moved: the name of the core, and the name of the file. The commands that wait in the queue
     /// still have the name of the core (NOTE-35, FILES-13).
-    pub(super) placed: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<PathBuf, PathBuf>>>,
+    pub(super) placed: std::sync::Arc<std::sync::Mutex<super::perform_files::Placed>>,
     /// The cache of the view for the highlight of code: the commands fill it, the draw reads it
     /// (DOC-3, TICKET-9).
     pub decor: std::sync::Arc<std::sync::Mutex<crate::text::decor::Decor>>,
@@ -34,19 +34,12 @@ impl Context {
 
     /// The file that the path of a command names: the file that a new note got in place of the
     /// name that the core asked for, or where the moves that the core has not followed yet took
-    /// the file, one after the other; a move back ends at the name (S76-31).
+    /// the file (S76-31).
     pub(super) fn real(&self, path: PathBuf) -> PathBuf {
-        let placed = self.placed.lock().unwrap_or_else(|e| e.into_inner());
-        let mut seen = vec![path];
-        while let Some(next) = seen.last().and_then(|at| placed.get(at)) {
-            if seen.contains(next) {
-                return next.clone();
-            }
-            seen.push(next.clone());
-        }
-        seen.pop().unwrap_or_default()
+        self.placed.lock().unwrap_or_else(|e| e.into_inner()).real(path)
     }
 }
+
 
 impl Default for Context {
     fn default() -> Self {

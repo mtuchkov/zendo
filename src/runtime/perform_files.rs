@@ -211,3 +211,35 @@ pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<
 
 /// The notes of a load, the files that are gone, and the files whose read was busy.
 pub(super) type Loaded = (Vec<notes::Note>, Vec<PathBuf>, Vec<PathBuf>);
+
+/// The steps from the names of the core to the names of the files, each with its number: a
+/// step is for the commands that named its name before it, so a name follows on only to a later
+/// step (S76-32).
+#[derive(Debug, Default)]
+pub(super) struct Placed {
+    steps: std::collections::HashMap<PathBuf, (u64, PathBuf)>,
+    made: u64,
+}
+
+impl Placed {
+    /// The file of `from` is `to` now.
+    pub(super) fn insert(&mut self, from: PathBuf, to: PathBuf) {
+        self.made += 1;
+        self.steps.insert(from, (self.made, to));
+    }
+
+    /// The core follows the file of `from`.
+    pub(super) fn remove(&mut self, from: &std::path::Path) {
+        self.steps.remove(from);
+    }
+
+    /// Where `path` is: its step, and each later step from there on. A step from another file
+    /// into the name is later than the steps of that name, so it does not lead on to them.
+    pub(super) fn real(&self, mut path: PathBuf) -> PathBuf {
+        let mut after = 0;
+        while let Some((made, to)) = self.steps.get(&path).filter(|(made, _)| *made > after) {
+            (path, after) = (to.clone(), *made);
+        }
+        path
+    }
+}
