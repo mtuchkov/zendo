@@ -22,7 +22,7 @@ pub use panic::Restore;
 pub use start::{Input, Start, spawn_input};
 use start::{begin, open_screen, runtime_news, started, told_the_terminal};
 use effects::run as executor_run;
-use frame::{Redraw, Screen, Writes, draw, shown, written};
+use frame::{Redraw, Screen, draw, shown, written};
 
 use crate::core::app::{App, Msg};
 use crate::runtime::{EXIT_LIMIT, Executor, clock};
@@ -41,7 +41,7 @@ pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc:
 }
 
 /// The loop on the terminal `term`, whose other bytes go to `out`, with the executor of `begin`.
-pub(super) async fn run_on<B: ratatui::backend::Backend + Send + 'static>((term, out): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
+pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>((term, out): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
     // The services of the runtime are asked for their news this often; the core hears of a
     // change only (SUB-3).
     let mut poll = tokio::time::interval(POLL);
@@ -49,11 +49,9 @@ pub(super) async fn run_on<B: ratatui::backend::Backend + Send + 'static>((term,
     start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let size = term.size().ok();
-    let (mut screen, mut written_frames) = open_screen(term, out);
+    let mut screen = open_screen(term, out);
     let mut executor = begin(app, start, results_tx);
     told_the_terminal(app, &executor, size);
-    // The writes of the frames that the loop heard of (FRAME-8).
-    let mut writes = Writes::default();
     // What the notes sync wanted the user to know when the model heard of it last.
     let mut synced: Option<String> = None;
     // A service of the runtime has messages: the find panel has results (ADR 0017).
@@ -87,7 +85,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend + Send + 'static>((term,
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             // The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7).
-            Some(frame) = written_frames.recv() => written(app, &executor, &mut writes, frame),
+            Some(frame) = screen.reports.recv() => written(app, &executor, &mut screen.writes, frame),
             Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),
             // A terminal printed: the model gets its screen, one snapshot for a burst of output,
             // so that a program that floods its terminal does not hold the keys (ASYNC-2).
@@ -110,6 +108,9 @@ pub(super) async fn run_on<B: ratatui::backend::Backend + Send + 'static>((term,
     }
 }
 
+/// The longest wait of the exit for the last frame: a terminal that blocks does not take the time
+/// of the exit from the commands (FRAME-8, WRITE-7).
+const LAST_WRITE: Duration = Duration::from_millis(500);
 /// The least time between two snapshots of the screens of the terminals.
 const SCREEN_GAP: Duration = Duration::from_millis(30);
 /// The runtime asks its services for news this often.
@@ -187,12 +188,19 @@ const RESULTS_AT_ONCE: usize = 256;
 async fn leaves(screen: &mut Screen, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<std::time::Instant>)) -> bool {
     executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
     let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
+    let until = deadline.unwrap_or_else(|| std::time::Instant::now() + EXIT_LIMIT);
+    let screen = std::cell::RefCell::new(screen);
     let settle = |app: &mut App, executor: &Executor| {
         let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
         executor_run(executor, commands);
+        // The program ends: the last frame is written within the limit, and its write is in the
+        // telemetry before the telemetry ends (FRAME-8).
+        if quits {
+            screen.borrow_mut().finish(app, executor, LAST_WRITE.min(until.saturating_duration_since(std::time::Instant::now())));
+        }
         quits
     };
-    let paint = |app: &mut App, executor: &Executor| drop(draw(screen, app, executor, Redraw::Messages));
+    let paint = |app: &mut App, executor: &Executor| drop(draw(&mut screen.borrow_mut(), app, executor, Redraw::Messages));
     match crate::runtime::exit::leaving(app, executor, results, (deadline, EXIT_LIMIT), (step, settle), paint).await {
         None | Some(crate::runtime::exit::Exit::Stays) => false,
         Some(crate::runtime::exit::Exit::Ends(why)) => {

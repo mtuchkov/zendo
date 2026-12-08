@@ -97,13 +97,14 @@ pub(super) fn told_the_terminal(app: &mut App, executor: &Executor, size: Option
 
 /// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
 /// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
-pub(super) fn open_screen<B: ratatui::backend::Backend + Send + 'static>(term: ratatui::Terminal<B>, out: impl std::io::Write + Send + 'static) -> (Screen, mpsc::UnboundedReceiver<crate::runtime::frames::Written>) {
-    let (wrote, written) = mpsc::unbounded_channel();
-    let screen = Screen::new(term, out, move |frame| {
-        let _ = wrote.send(frame);
-    });
+pub(super) fn open_screen<B>(term: ratatui::Terminal<B>, out: impl std::io::Write + Send + 'static) -> Screen
+where
+    B: ratatui::backend::Backend + Send + 'static,
+    B::Error: 'static,
+{
+    let screen = Screen::new(term, out);
     super::effects::send_to(screen.bytes());
-    (screen, written)
+    screen
 }
 
 /// The news of the services that the loop asks: the states of the terminals, and what the notes

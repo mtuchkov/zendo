@@ -29,7 +29,7 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
-    let (timer, drawn, frame) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn), matches!(msg, Msg::Frame));
+    let (timer, drawn, frame) = (matches!(msg, Msg::Tick), matches!(msg, Msg::Drawn { .. }), matches!(msg, Msg::Frame));
     // The events of the agent come in bursts. One that changes no geometry needs no
     // correction: the transcript keeps its view by itself (PANES-58). The input of the user
     // gets a model that is corrected for all of them.
@@ -88,10 +88,11 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         crate::core::app::count::input_read(app);
     }
     match msg {
-        Msg::Drawn => crate::core::app::count::drawn(app, cmds),
+        Msg::Drawn { frame } => crate::core::app::count::drawn(app, cmds, frame),
         // `step` lays the window of the thread that shows; the code of the documents that show
         // is asked for (DOC-3).
         Msg::Frame => {
+            crate::core::app::count::framed(app);
             crate::core::app::decor_ask::ask(app, cmds);
             crate::core::app::delta_ask::ask(app, cmds);
         }

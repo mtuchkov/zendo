@@ -38,8 +38,9 @@ pub enum Msg {
     DiffFailed(u64),
     /// The text of the changes of the note for a question about them, with its label (WORK-8).
     DeltaTold { label: String, diff: String },
-    /// The draw of the screen ended at the time of this message (RESP-1).
-    Drawn,
+    /// The writer wrote, at the time of this message, a frame that is not older than the frame
+    /// with this number: the number of `Frame` messages before it (RESP-1, FRAME-7).
+    Drawn { frame: u64 },
     /// The runtime draws the screen after messages: the thread that the chat shows lays the items
     /// of its window that the events since the last fit changed (MODEL-7). An event lays nothing:
     /// a burst of events before one draw costs one layout.
@@ -189,7 +190,7 @@ impl Msg {
             Msg::Diffed(..) => "Diffed",
             Msg::DiffFailed(_) => "DiffFailed",
             Msg::DeltaTold { .. } => "DeltaTold",
-            Msg::Drawn => "Drawn",
+            Msg::Drawn { .. } => "Drawn",
             Msg::Frame => "Frame",
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",

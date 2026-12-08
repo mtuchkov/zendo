@@ -37,11 +37,11 @@ fn main() {
             buffer.set_string(0, 0, text, ratatui::style::Style::default());
             buffer
         };
-        writer.show(frame("11111111111111111111"), None, false);
+        writer.show(frame("11111111111111111111"), None, 0);
         let mut bytes = writer.bytes();
         let _ = bytes.write_all(b"\x07");
         std::thread::sleep(std::time::Duration::from_millis(50));
-        writer.show(frame("22222222222222222222"), None, false);
+        writer.show(frame("22222222222222222222"), None, 0);
         // The writer has time to write after the panic: it must not (S81-1).
         let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| panic!("a panic of the loop while the writer writes")));
         std::thread::sleep(std::time::Duration::from_millis(1500));

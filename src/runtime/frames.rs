@@ -17,17 +17,17 @@ pub struct Frame {
     pub number: u64,
     pub buffer: Buffer,
     pub cursor: Option<Position>,
-    /// The end of the write tells the loop (RESP-1, FRAME-7): the frame shows the result of
-    /// messages.
-    pub tell: bool,
+    /// The number of the last frame after messages that the core counted when the loop built
+    /// this one: the frame shows the results of the messages before it (RESP-1, FRAME-7).
+    pub shows: u64,
 }
 
-/// What the writer did with a frame: its number, whether the loop waits for it, and how long the
-/// write took (FRAME-5, FRAME-6).
+/// A frame that the writer wrote: its number, what it shows, and how long the write took
+/// (FRAME-5, FRAME-6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Written {
     pub number: u64,
-    pub tell: bool,
+    pub shows: u64,
     pub took: Duration,
 }
 
@@ -39,11 +39,13 @@ struct Waits {
     closed: bool,
 }
 
-/// One frame that waits for the writer, with the bytes of the loop.
+/// One frame that waits for the writer, with the bytes of the loop, and the write that runs.
 #[derive(Default)]
 pub struct Slot {
     state: Mutex<Waits>,
     ready: Condvar,
+    /// The number of the frame that the writer writes now, and the start of the write.
+    writing: Mutex<Option<(u64, Instant)>>,
 }
 
 impl Slot {
@@ -51,13 +53,11 @@ impl Slot {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Puts a frame; a frame that still waits is replaced, and the new one tells the loop when
-    /// the old one would have (FRAME-2). True if one was replaced.
-    pub fn put(&self, mut frame: Frame) -> bool {
+    /// Puts a frame; a frame that still waits is replaced: the new one shows all that it showed
+    /// (FRAME-2). True if one was replaced.
+    pub fn put(&self, frame: Frame) -> bool {
         let mut state = self.lock();
-        let old = state.frame.take();
-        frame.tell |= old.as_ref().is_some_and(|old| old.tell);
-        state.frame = Some(frame);
+        let old = state.frame.replace(frame);
         self.ready.notify_one();
         old.is_some()
     }
@@ -136,6 +136,7 @@ impl Writer {
     pub fn spawn<B>(mut terminal: Terminal<B>, mut out: impl Write + Send + 'static, given: Given, written: impl Fn(Written) + Send + 'static) -> Self
     where
         B: Backend + Send + 'static,
+        B::Error: 'static,
     {
         let slot = Arc::new(Slot::default());
         let from = Arc::clone(&slot);
@@ -145,10 +146,11 @@ impl Writer {
                     // The terminal went back: its end writes nothing either (FAIL-8).
                     return std::mem::forget(terminal);
                 };
-                if let Some(frame) = frame {
-                    let started = Instant::now();
-                    write(&mut terminal, &frame);
-                    written(Written { number: frame.number, tell: frame.tell, took: started.elapsed() });
+                match frame.map(|frame| from.write(&mut terminal, &frame)) {
+                    Some(Drew::Wrote(frame)) => written(frame),
+                    // A terminal that fails shows no frame more: the loop finds the writer gone.
+                    Some(Drew::Failed) => return,
+                    Some(Drew::Skipped) | None => {}
                 }
                 if !bytes.is_empty() {
                     // A failed write of a sequence changes only the look of the terminal.
@@ -159,12 +161,13 @@ impl Writer {
         Self { slot, next: 1, thread: thread.ok() }
     }
 
-    /// The frame `buffer` with the cursor at `cursor` goes to the writer; its number.
-    pub fn show(&mut self, buffer: Buffer, cursor: Option<Position>, tell: bool) -> u64 {
+    /// The frame `buffer` with the cursor at `cursor`, which shows the frame after messages
+    /// `shows`, goes to the writer: its number, and whether it replaced a frame that waited.
+    pub fn show(&mut self, buffer: Buffer, cursor: Option<Position>, shows: u64) -> (u64, bool) {
         let number = self.next;
-        self.slot.put(Frame { number, buffer, cursor, tell });
+        let replaced = self.slot.put(Frame { number, buffer, cursor, shows });
         self.next += 1;
-        number
+        (number, replaced)
     }
 
     /// The bytes of the loop for the terminal, after the frame that waits.
@@ -180,6 +183,24 @@ impl Writer {
     /// Writes what waits, and ends the thread.
     pub fn finish(mut self) {
         self.end();
+    }
+
+    /// Writes what waits within `wait`, and ends the thread. A write that still runs then is left
+    /// to the thread, and the end of the program does not wait for it: its number and how long
+    /// it ran (FRAME-8).
+    pub fn finish_within(&mut self, wait: Duration) -> Option<(u64, Duration)> {
+        self.slot.close();
+        let until = Instant::now() + wait;
+        while !self.gone() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        match self.thread.take_if(|thread| !thread.is_finished()) {
+            Some(_left) => self.slot.writing.lock().unwrap_or_else(PoisonError::into_inner).map(|(number, started)| (number, started.elapsed())),
+            None => {
+                self.end();
+                None
+            }
+        }
     }
 
     fn end(&mut self) {
@@ -217,18 +238,47 @@ impl Write for Bytes {
     }
 }
 
-/// The terminal keeps the last frame and sends only the difference (FRAME-4). A frame of an old
-/// size is skipped: the frame of the new size is on its way.
-fn write<B: Backend>(terminal: &mut Terminal<B>, frame: &Frame) {
-    if terminal.size().is_ok_and(|size| size == frame.buffer.area.as_size()) {
-        // A failed write shows as an old frame; the next frame tries again.
-        let _ = terminal.draw(|f| {
+/// What the writer did with a frame.
+enum Drew {
+    Wrote(Written),
+    /// A frame of an old size, or an interrupted write: the next frame goes on.
+    Skipped,
+    /// The terminal failed.
+    Failed,
+}
+
+impl Slot {
+    /// The terminal keeps the last frame and sends only the difference (FRAME-4). A frame of an
+    /// old size is skipped: the frame of the new size is on its way, and it shows all that this
+    /// one showed (FRAME-7).
+    fn write<B: Backend>(&self, terminal: &mut Terminal<B>, frame: &Frame) -> Drew
+    where
+        B::Error: 'static,
+    {
+        if !terminal.size().is_ok_and(|size| size == frame.buffer.area.as_size()) {
+            return Drew::Skipped;
+        }
+        let started = Instant::now();
+        *self.writing.lock().unwrap_or_else(PoisonError::into_inner) = Some((frame.number, started));
+        let drawn = terminal.draw(|f| {
             f.buffer_mut().clone_from(&frame.buffer);
             if let Some(cursor) = frame.cursor {
                 f.set_cursor_position(cursor);
             }
         });
+        *self.writing.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        match drawn {
+            Ok(_) => Drew::Wrote(Written { number: frame.number, shows: frame.shows, took: started.elapsed() }),
+            Err(error) if passes(&error) => Drew::Skipped,
+            Err(_) => Drew::Failed,
+        }
     }
+}
+
+/// An error of the terminal that the next write can pass: an interrupted write, or a terminal
+/// that is not ready.
+fn passes(error: &(dyn std::error::Error + 'static)) -> bool {
+    error.downcast_ref::<std::io::Error>().is_some_and(|e| matches!(e.kind(), std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock))
 }
 
 #[cfg(test)]

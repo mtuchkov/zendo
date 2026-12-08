@@ -51,10 +51,12 @@ impl Run {
     }
 }
 
-/// A run that waits for the draw and for the end of the work that it started.
+/// A run that waits for the end of the work that it started, and then for the write of the first
+/// frame built after that end: the frame that shows its result (FRAME-7).
 struct Held {
     run: Run,
     works: BTreeSet<Work>,
+    frame: Option<u64>,
 }
 
 /// The runs of the actions of this zendo process that wait for their results, and the events of
@@ -73,6 +75,8 @@ pub struct Responsiveness {
     seen: BTreeSet<Work>,
     /// The events that the app takes for the log.
     ready: Vec<Event>,
+    /// The number of the frames that the runtime built after messages (FRAME-6).
+    frames: u64,
 }
 
 impl Responsiveness {
@@ -98,7 +102,7 @@ impl Responsiveness {
     /// The actions of the last input wait for the work that started since that input (RESP-1).
     fn close(&mut self, now: &BTreeSet<Work>) {
         let started: BTreeSet<Work> = now.difference(&self.seen).cloned().collect();
-        let mine = std::mem::take(&mut self.waiting).into_iter().map(|run| Held { run, works: started.clone() });
+        let mine = std::mem::take(&mut self.waiting).into_iter().map(|run| Held { run, works: started.clone(), frame: None });
         self.held.extend(mine);
         self.seen = now.clone();
     }
@@ -114,17 +118,31 @@ impl Responsiveness {
         }
     }
 
-    /// The draw of the screen ended at `at`, while the work `works` runs in the background. A run
-    /// gets its event at the first draw after the end of its work, or with no time when it waited
-    /// longer than 512 seconds (RESP-1, RESP-9).
-    pub fn drawn(&mut self, at: Stamp, works: &BTreeSet<Work>) {
+    /// The runtime builds a frame after messages, while the work `works` runs in the background:
+    /// the frame shows the result of each run whose work ended (FRAME-7). The frames are counted
+    /// also when the measurements are off, so that the number of a frame is the same.
+    pub fn framed(&mut self, works: &BTreeSet<Work>) {
+        self.frames += 1;
         if !self.on {
             return;
         }
         self.close(works);
         self.input = None;
+        let frame = self.frames;
+        self.held.iter_mut().filter(|h| h.frame.is_none() && h.works.is_disjoint(works)).for_each(|h| h.frame = Some(frame));
+    }
+
+    /// The number of the last frame built after messages.
+    pub fn frames(&self) -> u64 {
+        self.frames
+    }
+
+    /// The writer wrote at `at` a frame that is not older than frame `frame`. A run gets its event
+    /// at the write of the first frame that shows its result, or with no time when it waited
+    /// longer than 512 seconds (RESP-1, RESP-9, FRAME-7).
+    pub fn drawn(&mut self, at: Stamp, frame: u64) {
         let waited = |h: &Held| at.instant.saturating_duration_since(h.run.from);
-        let (done, held): (Vec<Held>, Vec<Held>) = std::mem::take(&mut self.held).into_iter().partition(|h| h.works.is_disjoint(works) || waited(h) > LONGEST);
+        let (done, held): (Vec<Held>, Vec<Held>) = std::mem::take(&mut self.held).into_iter().partition(|h| h.frame.is_some_and(|f| f <= frame) || waited(h) > LONGEST);
         let events = done.iter().map(|h| h.run.event(Some(waited(h)).filter(|w| *w <= LONGEST), at));
         self.ready.extend(events);
         self.held = held;

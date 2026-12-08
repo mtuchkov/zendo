@@ -46,9 +46,13 @@ impl Driver {
         self.read = Some(read);
     }
 
-    /// The draw of the screen ended at `at`.
+    /// The writer wrote at `at` a frame of the model as it is now: as in the loop, the frame is
+    /// built after the messages (MSG-8), and the write names it (FRAME-7).
     pub fn drawn_at(&mut self, at: std::time::Instant) {
-        self.send_at(Msg::Drawn, clock::at(at));
+        self.send_at(Msg::Frame, clock::at(at));
+        let frame = crate::core::app::count::frames(&self.app);
+        self.send_at(Msg::Drawn { frame }, clock::at(at));
+        self.sent = false;
     }
 
     /// The text on the screen of the terminal in slot `n`, as its program printed it: the model

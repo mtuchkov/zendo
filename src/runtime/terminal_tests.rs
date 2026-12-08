@@ -1,5 +1,6 @@
 //! The loop of the program on test terminals, with a fake disk: the exit and the way out of an
-//! error, as the program runs them (R2C-8).
+//! error, as the program runs them (R2C-8). Each loop writes the frame of the mouse of the process:
+//! the tests are serial with the test that reads it.
 use super::*;
 use crate::core::app::Cmd;
 use crate::runtime::perform::Context;
@@ -40,6 +41,7 @@ fn quit_key() -> Input {
 // model makes the quit ask the runtime for the facts of the terminals after the first wait. The
 // exit names what it gave up.
 #[tokio::test]
+#[serial_test::serial(shown)]
 async fn a_quit_of_the_loop_ends_within_one_limit() {
     let (mut app, mut start) = writing();
     // A shell in the model, with no program: its command to start is not done.
@@ -54,14 +56,16 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
 }
 
-/// A terminal whose writer panics at its first frame.
-struct Panics(TestBackend);
+/// A terminal whose writer panics at its first frame (no time), or whose writes take a time.
+struct Odd(TestBackend, Option<Duration>);
 
-impl ratatui::backend::Backend for Panics {
+impl ratatui::backend::Backend for Odd {
     type Error = <TestBackend as ratatui::backend::Backend>::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, _: I) -> Result<(), Self::Error> {
-        panic!("the terminal of the test breaks");
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+        let Some(slow) = self.1 else { panic!("the terminal of the test breaks") };
+        std::thread::sleep(slow);
+        self.0.draw(content)
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
         self.0.hide_cursor()
@@ -96,6 +100,7 @@ impl ratatui::backend::Backend for Panics {
 // out ends the executor within the limit and names the write that it gave up, so that the last
 // sync of the notes waits.
 #[tokio::test]
+#[serial_test::serial(shown)]
 async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
     let (mut app, mut start) = writing();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
@@ -106,9 +111,39 @@ async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
         std::thread::sleep(Duration::from_secs(10));
     });
     let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Panics(TestBackend::new(80, 24))).unwrap(), std::io::sink()), &mut app, &mut keys, &mut start, begin_never);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), None)).unwrap(), std::io::sink()), &mut app, &mut keys, &mut start, begin_never);
     let ended = tokio::time::timeout(EXIT_LIMIT + Duration::from_secs(3), run).await.expect("the loop ends");
     assert!(ended.is_err(), "the loop ends with the failure");
     assert!(begun.elapsed() < EXIT_LIMIT + Duration::from_millis(1500), "{:?}", begun.elapsed());
     assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
+}
+
+/// The data folder of the telemetry of `begin_stats`, one for each process of a test.
+static STATS: std::sync::LazyLock<std::path::PathBuf> = std::sync::LazyLock::new(|| crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-loop-stats-{}", crate::runtime::test_folder::tag()))));
+
+/// The executor of a test with the telemetry on, in `STATS`.
+fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    let executor = begin_never(app, start, results);
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&STATS, 7));
+    executor
+}
+
+// FRAME-8, WRITE-7 (S81-6): the quit ends the writer of the frames before the telemetry ends: a
+// slow write that still runs is a record, and the quit does not wait for the terminal.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn the_last_slow_write_is_in_the_telemetry() {
+    let _ = std::fs::remove_dir_all(&*STATS);
+    let mut app = crate::core::app::new::tests::app();
+    let mut start = Start::default();
+    let (keys_tx, mut keys) = mpsc::unbounded_channel();
+    keys_tx.send(quit_key()).unwrap();
+    let begun = Instant::now();
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Some(Duration::from_secs(3)))).unwrap(), std::io::sink()), &mut app, &mut keys, &mut start, begin_stats);
+    let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
+    assert!(ended.is_ok(), "{ended:?}");
+    assert!(begun.elapsed() < Duration::from_secs(2), "the quit does not wait for the terminal: {:?}", begun.elapsed());
+    let records: Vec<serde_json::Value> = crate::telemetry::read(&STATS).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    assert!(records.iter().any(|record| record["ended"] == false), "{records:?}");
+    let _ = std::fs::remove_dir_all(&*STATS);
 }

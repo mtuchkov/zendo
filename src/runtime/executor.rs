@@ -168,12 +168,12 @@ impl Executor {
         services.term_news()
     }
 
-    /// The log of the actions of the user that the start of the program opened.
     /// One record of a measurement of the runtime in the telemetry (BUDGET-7, FRAME-8).
     pub fn measure(&self, record: serde_json::Value) {
         self.services.borrow_mut().telemetry.measure(record);
     }
 
+    /// The log of the actions of the user that the start of the program opened.
     pub fn set_telemetry(&self, telemetry: crate::telemetry::Telemetry) {
         self.services.borrow_mut().telemetry = telemetry;
     }

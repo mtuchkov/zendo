@@ -133,7 +133,7 @@ fn actions_hold_no_measurement_code() {
     assert!(other.is_empty(), "these files measure time outside the one place (RESP-2); measure in `count::did`:\n{other:#?}");
     let count = std::fs::read_to_string(root.join("src/core/app/count.rs")).unwrap();
     assert_eq!(count.matches(".responsiveness.ran(").count(), 1, "one call, in the hook that every action passes");
-    // The loop tells the end of a draw in one place: `Redraw::told` of its frame (VIEW-10).
+    // The loop tells the end of a draw in one place: `Writes::drawn` of its frame (VIEW-10).
     let (step, tui) = (std::fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(), std::fs::read_to_string(root.join("src/runtime/terminal_frame.rs")).unwrap());
     assert_eq!((step.matches("count::input_read(app)").count(), tui.matches("Msg::Drawn").count()), (1, 1), "the step of the core marks each input once, and the loop each draw once");
 }

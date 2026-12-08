@@ -1,12 +1,32 @@
 //! What the end of a draw tells the core.
 use super::*;
 
-// VIEW-10, RESP-1: the draw after messages tells the core that it ended; one more frame of an
-// animation calls no `update`.
+// RESP-1, FRAME-7, VIEW-10 (S81-2): a write tells the core the newest frame after messages that it
+// shows, once; a write of a frame of an animation that shows nothing newer calls no `update`.
 #[test]
-fn only_a_draw_after_messages_calls_update() {
-    assert!(matches!(Redraw::Messages.told(), Some(Msg::Drawn)));
-    assert!(Redraw::Frame.told().is_none());
+fn a_write_tells_the_core_once_of_each_newer_frame() {
+    let mut writes = Writes::default();
+    let told = |writes: &mut Writes, shows| writes.drawn(shows).map(|msg| format!("{msg:?}"));
+    assert_eq!(told(&mut writes, 0), None, "no frame after messages yet");
+    assert_eq!(told(&mut writes, 1), Some("Drawn { frame: 1 }".into()));
+    assert_eq!(told(&mut writes, 1), None, "an animation shows nothing newer");
+    assert_eq!(told(&mut writes, 3), Some("Drawn { frame: 3 }".into()));
+}
+
+// MOUSE-1, MOUSE-2 (S81-7): the mouse and a selection read the frame that the terminal shows: a
+// frame on its way is not shown yet, and a frame that a newer one replaced is never shown.
+#[test]
+fn the_mouse_reads_the_frame_that_the_terminal_shows() {
+    let mut writes = Writes::default();
+    let cells = |text: &str| (ratatui::buffer::Buffer::with_lines([text]), Vec::new());
+    writes.built(1, false, cells("a"));
+    writes.built(2, false, cells("b"));
+    writes.built(3, true, cells("c"));
+    let shown = |writes: &mut Writes, number| writes.wrote(number).map(|(buffer, _)| text(&buffer));
+    assert_eq!(shown(&mut writes, 1), Some("a".into()));
+    assert_eq!(writes.on_way.len(), 1, "frame 2 was replaced: only frame 3 is on its way");
+    assert_eq!(shown(&mut writes, 3), Some("c".into()));
+    assert_eq!(shown(&mut writes, 3), None, "shown once");
 }
 
 /// The text of the cells of a frame.
@@ -47,12 +67,93 @@ async fn a_slow_write_of_a_frame_is_a_record() {
     let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
     executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 5));
     let mut writes = Writes::default();
-    let write = |number, millis| crate::runtime::frames::Written { number, tell: false, took: Duration::from_millis(millis) };
+    let write = |number, millis| crate::runtime::frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
     written(&mut app, &executor, &mut writes, write(1, 20));
     (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150)));
     let _ = executor.finish(Duration::from_secs(2));
     let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert_eq!(records.len(), 10, "{records:?}");
     assert_eq!((records[0]["frame"].as_u64(), records[0]["micros"].as_u64()), (Some(2), Some(150_000)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A terminal whose writes take `0.1`.
+struct Slow(ratatui::backend::TestBackend, Duration);
+
+impl ratatui::backend::Backend for Slow {
+    type Error = std::convert::Infallible;
+
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a ratatui::buffer::Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+        std::thread::sleep(self.1);
+        self.0.draw(content)
+    }
+    fn hide_cursor(&mut self) -> Result<(), Self::Error> {
+        self.0.hide_cursor()
+    }
+    fn show_cursor(&mut self) -> Result<(), Self::Error> {
+        self.0.show_cursor()
+    }
+    fn get_cursor_position(&mut self) -> Result<Position, Self::Error> {
+        self.0.get_cursor_position()
+    }
+    fn set_cursor_position<P: Into<Position>>(&mut self, position: P) -> Result<(), Self::Error> {
+        self.0.set_cursor_position(position)
+    }
+    fn clear(&mut self) -> Result<(), Self::Error> {
+        self.0.clear()
+    }
+    fn clear_region(&mut self, clear_type: ratatui::backend::ClearType) -> Result<(), Self::Error> {
+        self.0.clear_region(clear_type)
+    }
+    fn size(&self) -> Result<ratatui::layout::Size, Self::Error> {
+        self.0.size()
+    }
+    fn window_size(&mut self) -> Result<ratatui::backend::WindowSize, Self::Error> {
+        self.0.window_size()
+    }
+    fn flush(&mut self) -> Result<(), Self::Error> {
+        self.0.flush()
+    }
+}
+
+// MOUSE-1, MOUSE-2 (S81-7): the write of a frame puts its cells and its elements where the mouse
+// and a selection read them. Serial with the loops of the tests, which write the same frame of the
+// process.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_written_frame_is_the_frame_of_the_mouse() {
+    let mut app = crate::core::app::new::tests::app();
+    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
+    let executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
+    let mut writes = Writes::default();
+    let marked = ratatui::buffer::Buffer::with_lines(["S81-7 shown"]);
+    writes.built(41, false, (marked.clone(), Vec::new()));
+    assert_ne!(shown().frame.as_ref(), Some(&marked), "not shown before its write");
+    written(&mut app, &executor, &mut writes, crate::runtime::frames::Written { number: 41, shows: 0, took: Duration::ZERO });
+    assert_eq!(shown().frame.as_ref(), Some(&marked));
+}
+
+// FRAME-8 (S81-6): at the exit the writer ends before the telemetry ends: a slow write that still
+// runs is a record, and the end does not wait for it.
+#[tokio::test]
+async fn a_slow_write_at_the_exit_is_a_record() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-exit-frames-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = crate::core::app::new::tests::app();
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 40, height: 10 }, clock::now());
+    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
+    let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 5));
+    let mut screen = Screen::new(Terminal::new(Slow(TestBackend::new(40, 10), Duration::from_secs(2))).unwrap(), std::io::sink());
+    draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
+    std::thread::sleep(Duration::from_millis(150));
+    let start = Instant::now();
+    screen.finish(&mut app, &executor, Duration::from_millis(50));
+    assert!(start.elapsed() < Duration::from_secs(1), "the exit does not wait for the terminal: {:?}", start.elapsed());
+    let _ = executor.finish(Duration::from_secs(2));
+    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    assert_eq!(records.len(), 1, "{records:?}");
+    assert_eq!((records[0]["frame"].as_u64(), records[0]["ended"].as_bool()), (Some(1), Some(false)), "{records:?}");
+    assert!(records[0]["micros"].as_u64().is_some_and(|micros| micros >= 150_000), "{records:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }

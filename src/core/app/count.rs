@@ -20,11 +20,22 @@ pub(crate) fn input_read(app: &mut App) {
     app.responsiveness.input(app.now.instant, &works);
 }
 
-/// The draw of the screen ended at the time of this message: the actions whose work ended
-/// get their times (RESP-1).
-pub(crate) fn drawn(app: &mut App, cmds: &mut Commands) {
+/// The runtime builds a frame after messages: it shows the results of the actions whose work
+/// ended (FRAME-7).
+pub(crate) fn framed(app: &mut App) {
     let works = in_flight(app);
-    app.responsiveness.drawn(stamp(app), &works);
+    app.responsiveness.framed(&works);
+}
+
+/// The number of the last frame after messages (FRAME-6): the frame that a write shows.
+pub fn frames(app: &App) -> u64 {
+    app.responsiveness.frames()
+}
+
+/// The writer wrote, at the time of this message, a frame not older than frame `frame`: the
+/// actions whose result it shows get their times (RESP-1, FRAME-7).
+pub(crate) fn drawn(app: &mut App, cmds: &mut Commands, frame: u64) {
+    app.responsiveness.drawn(stamp(app), frame);
     record(app, cmds);
 }
 
