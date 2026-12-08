@@ -51,8 +51,8 @@ pub enum Msg {
     /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
     Field { at: FieldAt, msg: FieldMsg },
     /// Write `body` to the document `path` at `at`: the library has the text at once, and the
-    /// write holds what the file had before (WRITE-13).
-    Write { path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
+    /// write holds what the file had before (WRITE-13); `new` for the first save of a new note.
+    Write { path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>, new: bool },
     /// The file `path` changed outside to `disk` while a write waits: the change merges into the
     /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
     Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
@@ -114,6 +114,11 @@ impl Docs {
     /// The note pane and the float.
     pub fn writer(&self) -> &Writer {
         &self.writer
+    }
+
+    /// A move of `path` that the core asked for waits for its answer (S76-30).
+    pub(crate) fn moves_from(&self, path: &std::path::Path) -> bool {
+        self.moving.contains_key(path)
     }
 
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
@@ -237,15 +242,16 @@ impl Docs {
                 let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
                 effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain([loads::said(self, e)]).collect::<Vec<_>>()).collect()
             }
-            Msg::Write { path, body, at } => loads::save(self, path, body, at),
+            Msg::Write { path, body, at, new } => loads::save(self, (path, body, new), at),
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
             Msg::Conflicts(msg, at) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, editors } => {
-                // A move that the core asks for waits for its answer; its undo after a refusal
-                // ends it (S76-27).
+                // A move that the core asks for waits for its answer; a move back, or the undo of
+                // a refusal, ends it; a second move of the note carries the first on (S76-27).
                 if !editors && self.moving.get(&new) == Some(&old) {
                     self.moving.remove(&new);
                 } else if !editors {
+                    self.moving.values_mut().filter(|target| **target == old).for_each(|target| *target = new.clone());
                     self.moving.insert(old.clone(), new.clone());
                 }
                 self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });

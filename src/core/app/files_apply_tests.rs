@@ -364,6 +364,7 @@ fn a_save_after_a_refused_move_has_the_base_of_the_note() {
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
     let refused = Msg::FileDone { op: FileOp::Move { old: old.clone(), target: new.clone(), done: None }, result: Err(Refusal::Exists) };
     drop(crate::core::app::step::update(&mut app, refused, crate::runtime::clock::now()));
+    assert!(!app.docs.moves_from(&old) && !app.docs.moves_from(&new), "no move waits: both names are free again (S76-30)");
     crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A mine\n".to_string());
     let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
     let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(*base) } else { None }).expect("the save");
@@ -393,4 +394,97 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
     let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(*base) } else { None }).expect("the write");
     assert_eq!(base, None);
+}
+
+/// An app whose library has the note `old` with "# A\n", after a load.
+fn one_note(old: &Path) -> (App, crate::core::app::Commands) {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(old, "# A\n".to_string(), app_time())], &[], Vec::new());
+    (app, cmds)
+}
+
+/// The base of the save of `body` to `path` of the moved note.
+fn base_of_save(app: &mut App, cmds: &mut crate::core::app::Commands, path: &Path) -> Option<crate::core::app::BaseHash> {
+    crate::core::app::files::write_doc(app, cmds, path.to_path_buf(), "# A mine\n".to_string());
+    let commands = crate::core::app::step::finish(app, std::mem::take(cmds));
+    commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(*base) } else { None }).expect("the save")
+}
+
+#[test]
+fn a_second_move_while_the_first_waits_keeps_the_base() {
+    // WRITE-10, FLOAT-20 (S76-27): the note moves twice before the runtime answers the first
+    // move: a save of the note takes its base under the last name.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let (mut app, mut cmds) = one_note(&a);
+    super::move_file(&mut app, &mut cmds, &a, &b);
+    super::move_file(&mut app, &mut cmds, &b, &c);
+    assert_eq!(base_of_save(&mut app, &mut cmds, &a), Some(crate::core::app::BaseHash::of("# A\n")));
+}
+
+#[test]
+fn a_rename_back_while_the_move_waits_keeps_the_base() {
+    // WRITE-10, FLOAT-20 (S76-27): the note moves and back before the runtime answers: a save of
+    // the note takes its base under its name.
+    let (a, b) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
+    let (mut app, mut cmds) = one_note(&a);
+    super::move_file(&mut app, &mut cmds, &a, &b);
+    super::move_file(&mut app, &mut cmds, &b, &a);
+    assert_eq!(base_of_save(&mut app, &mut cmds, &a), Some(crate::core::app::BaseHash::of("# A\n")));
+}
+
+#[test]
+fn a_new_note_does_not_take_the_name_of_a_waiting_move() {
+    // NOTE-35 (S76-30): while the move of a note waits for its answer, its old name is taken: a
+    // new note with the same title gets the next name.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let dir = app.docs.files().store().dir.clone();
+    let old = crate::core::app::version::new_note_path(&app, "Plan");
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(&old, "# Plan\n".to_string(), app_time())], &[], Vec::new());
+    super::move_file(&mut app, &mut cmds, &old, &dir.join("moved.md"));
+    let new = crate::core::app::version::new_note_path(&app, "Plan");
+    assert_ne!(new, old, "the old name waits for the answer of the move");
+}
+
+/// The core and a real executor on real files: each command of `commands` goes to the executor,
+/// and each answer to the core, until no answer comes for half a second. A load of the notes
+/// does not run: the library of the test is the one that it set.
+async fn pump(app: &mut App, executor: &crate::runtime::Executor, answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, commands: Vec<Cmd>) {
+    let run = |commands: Vec<Cmd>| commands.into_iter().filter(|command| !matches!(command, Cmd::LoadNotes { .. })).for_each(|command| executor.run(command));
+    run(commands);
+    while let Ok(Some(msg)) = tokio::time::timeout(std::time::Duration::from_millis(500), answers.recv()).await {
+        run(crate::core::app::step::update(app, msg, crate::runtime::clock::now()));
+    }
+}
+
+#[tokio::test]
+async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
+    // WRITE-10, NOTE-35 (S76-30): the executor with its real writer on real files. The core asks
+    // for the move of a note, and the first save of a new note names the old name before the
+    // answer: the new note has no base, so the moved note keeps its text, and the new note goes
+    // to a file of its own.
+    let root = crate::runtime::test_folder::temp("zendo-new-note-moving");
+    let _ = std::fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let (old, moved) = (notes.join("2026-12-08-note.md"), notes.join("2026-12-08-title.md"));
+    std::fs::write(&old, "# A\n").unwrap();
+    let (mut app, _) = one_note(&old);
+    let (results, mut answers) = tokio::sync::mpsc::unbounded_channel();
+    let executor = crate::runtime::Executor::start(crate::runtime::perform::Context::new(root.clone()), results);
+    let ((), commands) = crate::core::app::step::run(&mut app, |app, cmds| {
+        super::move_file(app, cmds, &old, &moved);
+        super::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: old.clone(), body: "# New\n\nnew words\n".into(), at: app.now.local, new: true });
+    });
+    pump(&mut app, &executor, &mut answers, commands).await;
+    drop(executor);
+    assert_eq!(std::fs::read_to_string(&moved).ok().as_deref(), Some("# A\n"), "the moved note keeps its text");
+    let texts: Vec<(String, String)> = std::fs::read_dir(&notes).unwrap().flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).unwrap_or_default())).collect();
+    assert!(texts.iter().any(|(name, text)| text.contains("new words") && notes.join(name) != moved), "{texts:?}");
+    let _ = std::fs::remove_dir_all(&root);
 }

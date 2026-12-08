@@ -405,3 +405,35 @@ async fn a_new_note_written_again_takes_a_free_name() {
     assert_eq!(zendo::core::app::conflict::exit_words(&a), None, "S76-22: a new note had no file that another program deleted");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The texts of the notes of `root`, by the name of their file.
+fn notes(root: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    let dir = root.join("docs/notes");
+    std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).unwrap())).collect()
+}
+
+// NOTE-35, WRITE-10, FLOAT-20 (S76-27): the core asked for the move of a note, and before the
+// answer a new note gets the old name of that note and is saved: the moved note keeps its text,
+// and the new note goes into a file of its own; nothing is lost.
+#[tokio::test]
+async fn a_new_note_at_the_name_of_a_waiting_move_loses_nothing() {
+    let name = format!("docs/notes/{}-plan.md", today());
+    let root = repo("new-note-moving", &[(&name, "# Plan\n\nthe first plan\n")]);
+    let mut a = app(&root);
+    let moved = root.join(format!("docs/notes/{}-the-first-plan.md", today()));
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    a.focus_on(Focus::Note);
+    typ(&mut a, "# Plan");
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "mine");
+    // The move waits while the new note is saved; the runtime does the move first, then the
+    // write, in the order of its lane.
+    a.move_asked(&root.join(&name), &moved);
+    a.save();
+    let texts = notes(&root);
+    assert_eq!(std::fs::read_to_string(&moved).ok().as_deref(), Some("# Plan\n\nthe first plan\n"), "the moved note keeps its text: {texts:?}");
+    let mine: Vec<&String> = texts.iter().filter(|(_, text)| text.contains("mine")).map(|(name, _)| name).collect();
+    assert_eq!(mine.len(), 1, "the new note is in a file of its own: {texts:?}");
+    assert_ne!(root.join("docs/notes").join(mine[0]), moved);
+    let _ = std::fs::remove_dir_all(&root);
+}

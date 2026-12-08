@@ -33,9 +33,18 @@ impl Context {
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
-    /// name that the core asked for.
+    /// name that the core asked for, or where the moves that the core has not followed yet took
+    /// the file, one after the other; a move back ends at the name (S76-31).
     pub(super) fn real(&self, path: PathBuf) -> PathBuf {
-        self.placed.lock().unwrap_or_else(|e| e.into_inner()).get(&path).cloned().unwrap_or(path)
+        let placed = self.placed.lock().unwrap_or_else(|e| e.into_inner());
+        let mut seen = vec![path];
+        while let Some(next) = seen.last().and_then(|at| placed.get(at)) {
+            if seen.contains(next) {
+                return next.clone();
+            }
+            seen.push(next.clone());
+        }
+        seen.pop().unwrap_or_default()
     }
 }
 

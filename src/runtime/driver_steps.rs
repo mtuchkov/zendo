@@ -21,6 +21,12 @@ impl Driver {
         out
     }
 
+    /// The core asks for the move of `old` to `target`, as the title of a closed float does
+    /// (FLOAT-20): its commands wait until the next step, as while the runtime works on them.
+    pub fn move_asked(&mut self, old: &std::path::Path, target: &std::path::Path) {
+        self.alone(|app, cmds| crate::core::app::files_apply::move_file(app, cmds, old, target));
+    }
+
     /// Does the commands `commands`, which a test took from the core with `commands_of`, as
     /// after a message.
     pub fn perform_now(&mut self, commands: Vec<crate::core::app::Cmd>) {

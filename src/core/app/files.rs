@@ -82,11 +82,8 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Flush(text.trim_end().to_string())));
     crate::core::app::undo::keep_log(app, cmds, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: app.now.local }));
-    write_doc(app, cmds, path.clone(), body.clone());
     // A new note does not take a file that is there (NOTE-35).
-    if let Some(Cmd::WriteNote { new: fresh, .. }) = cmds.root.last_mut() {
-        *fresh |= new;
-    }
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: path.clone(), body: body.clone(), at: app.now.local, new });
     // The document of the editor is the open one; the note of a float is not, and the open
     // document of the screen behind stays.
     if app.docs.writer().float().is_none() {
@@ -98,7 +95,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
 /// Ask for the write of `body` to the document `path`. The list of the documents has the
 /// text at once; the command holds what the file had before (WRITE-13).
 pub(crate) fn write_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path, body, at: app.now.local });
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path, body, at: app.now.local, new: false });
 }
 
 /// A job of zendo gave the document `path` the text `body`: the model has it at once, and

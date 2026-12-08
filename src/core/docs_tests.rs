@@ -36,7 +36,7 @@ fn a_load_keeps_the_text_that_waits_for_its_write() {
 fn a_moved_file_takes_its_waiting_writes() {
     let mut d = Docs::default();
     let (old, new) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
-    d.update(Msg::Write { path: old.clone(), body: "mine".into(), at: chrono::Local::now() });
+    d.update(Msg::Write { path: old.clone(), body: "mine".into(), at: chrono::Local::now(), new: false });
     d.update(Msg::Moved { old: old.clone(), new: new.clone(), editors: true });
     assert!(d.writes.waits(&new) && !d.writes.waits(&old));
 }
@@ -51,7 +51,7 @@ fn a_change_outside_reaches_the_editor() {
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
-    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now() });
+    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
     let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
     assert!(matches!(&out[..], [Out::Write { .. }]), "{out:?}");
     assert!(d.writer.editor().text().contains("theirs"), "{}", d.writer.editor().text());
@@ -74,9 +74,9 @@ fn a_write_holds_the_whole_text_of_its_file() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "a\n\n")], gone: vec![], waiting: vec![], busy: vec![] }));
-    let first = d.update(Msg::Write { path: path.clone(), body: "a b\n".into(), at: chrono::Local::now() });
+    let first = d.update(Msg::Write { path: path.clone(), body: "a b\n".into(), at: chrono::Local::now(), new: false });
     assert!(matches!(&first[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "a\n\n"), "{first:?}");
-    let second = d.update(Msg::Write { path: path.clone(), body: "a b c\n".into(), at: chrono::Local::now() });
+    let second = d.update(Msg::Write { path: path.clone(), body: "a b c\n".into(), at: chrono::Local::now(), new: false });
     assert!(matches!(&second[..], [Out::Write { base: Some(base), queued: true, .. }] if base == "a b\n"), "{second:?}");
 }
 
@@ -90,8 +90,8 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
-    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now() });
-    let waits = d.update(Msg::Write { path: path.clone(), body: "one\nmine two\n".into(), at: chrono::Local::now() });
+    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
+    let waits = d.update(Msg::Write { path: path.clone(), body: "one\nmine two\n".into(), at: chrono::Local::now(), new: false });
     assert!(matches!(&waits[..], [Out::Write { queued: true, .. }]), "{waits:?}");
     let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
     assert!(matches!(&out[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "theirs\n\none\n"), "{out:?}");
@@ -110,7 +110,7 @@ fn an_own_write_is_no_busy_read() {
         outs.iter().any(|o| matches!(o, Out::Files(Effect::Seen(c)) if c.notes))
     };
     assert!(!changed(&mut d, &[]), "the first look");
-    d.update(Msg::Write { path: path.clone(), body: "mine".into(), at: chrono::Local::now() });
+    d.update(Msg::Write { path: path.clone(), body: "mine".into(), at: chrono::Local::now(), new: false });
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![], busy: vec![] }));
     assert!(!changed(&mut d, &[&path]), "the own write runs");
@@ -125,9 +125,9 @@ fn the_loads_of_the_writes_go_with_the_writes() {
     let (a, b) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
     let _ = load(&mut d);
     for text in ["one\n", "two\n"] {
-        d.update(Msg::Write { path: a.clone(), body: text.into(), at: chrono::Local::now() });
+        d.update(Msg::Write { path: a.clone(), body: text.into(), at: chrono::Local::now(), new: false });
     }
-    d.update(Msg::Write { path: b.clone(), body: "b\n".into(), at: chrono::Local::now() });
+    d.update(Msg::Write { path: b.clone(), body: "b\n".into(), at: chrono::Local::now(), new: false });
     d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: "one\n".into() }));
     assert!(!d.load_before.is_empty(), "a write of a.md still waits");
     d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a, disk: "two\n".into() }));
@@ -183,10 +183,10 @@ fn each_write_that_starts_is_counted() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
     let mut asked = 0;
-    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a\nb\nc\n".into(), at: chrono::Local::now() }));
+    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a\nb\nc\n".into(), at: chrono::Local::now(), new: false }));
     d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: path.clone(), disk: "a\nb\nc\n".into() }));
     d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
-    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a mine\nb\nc\n".into(), at: chrono::Local::now() }));
+    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a mine\nb\nc\n".into(), at: chrono::Local::now(), new: false }));
     asked += writes_in(&d.update(Msg::Outside { path: path.clone(), disk: "a\nb\nc theirs\n".into(), at: chrono::Local::now() }));
     assert_eq!(asked, 3, "a save, a save, and the merge");
     assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");

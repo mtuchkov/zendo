@@ -92,17 +92,20 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
     outs.into_iter().map(|out| write(docs, out)).collect()
 }
 
-/// The save of `body` to `path` starts in the writes and in the library. While a move of `path`
-/// that the core asked for waits for its answer, the library has the text under the new name:
-/// the save takes its base there, and the library keeps the new name (S76-27).
-pub(super) fn save(docs: &mut Docs, path: PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
+/// The save of `body` to `path` starts in the writes and in the library; `new` for the first save
+/// of a new note. While a move of `path` that the core asked for waits for its answer, the
+/// library has the text under the new name: a save of the moved note takes its base there, and
+/// the library keeps the new name (S76-27). A new note that took the old name is not the moved
+/// note: it has no base, so it goes to a free name and never over the moved note (NOTE-35).
+pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
     use crate::core::app::WritesOut;
-    let named = docs.moving.get(&path).cloned().unwrap_or_else(|| path.clone());
+    let moved = docs.moving.get(&path).filter(|_| !new).cloned();
+    let named = moved.unwrap_or_else(|| path.clone());
     // The whole texts, with their new lines at the end: the base is the hash of the bytes of the
     // file (WRITE-13).
     let known = docs.files.body_of(&named).map(str::to_string);
     // A new note whose write failed is still new: its write goes to a free name (S76-18).
-    let new = docs.writes.new_again(&path);
+    let new = new || docs.writes.new_again(&path);
     let outs = docs.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
     let held = outs.contains(&WritesOut::Held);
     let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");

@@ -305,3 +305,15 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
     assert!(matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::NoteWritten { path, result: Ok(_) }] if *at == free && *path == free), "{answers:?}");
     assert_eq!(std::fs::read(&asked).unwrap(), b"caf\xE9\n");
 }
+
+#[test]
+fn a_command_follows_the_moves_that_the_core_has_not_followed() {
+    // FILES-13 (S76-31): two moves of one note before the core follows the first: a command of
+    // the first name goes to the file under its last name; after a move back, to the name.
+    let context = Context::new(PathBuf::from("/r"));
+    let (a, b, c) = (PathBuf::from("/r/a.md"), PathBuf::from("/r/b.md"), PathBuf::from("/r/c.md"));
+    context.placed.lock().unwrap().extend([(a.clone(), b.clone()), (b.clone(), c.clone())]);
+    assert_eq!((context.real(a.clone()), context.real(b.clone()), context.real(c.clone())), (c.clone(), c.clone(), c.clone()));
+    context.placed.lock().unwrap().insert(b.clone(), a.clone());
+    assert_eq!(context.real(a.clone()), a, "a move back ends at the name");
+}

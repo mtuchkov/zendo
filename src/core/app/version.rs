@@ -33,10 +33,12 @@ pub fn new_note_path(app: &App, title: &str) -> PathBuf {
 
 /// zendo has a history for the file `path`: it is the name of a note, also when the lists
 /// of the model do not have it. Its undo history, its place in the recent files and its
-/// thread stay with that note: a new note gets a different name (NOTE-35).
+/// thread stay with that note: a new note gets a different name (NOTE-35). The old name of a
+/// note whose move waits for its answer is taken too: the runtime still sends its writes to the
+/// moved note (S76-30).
 pub(crate) fn name_known(app: &App, path: &Path) -> bool {
     let (rel, state) = (crate::core::app::info::rel(app, path), &app.state);
-    app.docs.logs().get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&app.cfg.threads_key(), &rel).is_some()
+    app.docs.moves_from(path) || app.docs.logs().get(&rel).is_some() || state.files.contains_key(&rel) || state.recent.iter().any(|r| r.path == rel) || state.session(&app.cfg.threads_key(), &rel).is_some()
 }
 
 /// The open document has no version in the checkout of the session (FILES-40).
