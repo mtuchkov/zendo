@@ -125,7 +125,9 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), 
     let named = moved.unwrap_or_else(|| path.clone());
     // The whole texts, with their new lines at the end: the base is the hash of the bytes of the
     // file (WRITE-13).
-    let known = docs.files.body_of(&named).map(str::to_string);
+    // A save under a name that a held move of a folder goes to takes its base from the file where
+    // the moves take it from (B4B-92).
+    let known = docs.files.body_of(&named).or_else(|| docs.files.body_of(&docs.moving.source_of(&path))).map(str::to_string);
     // A new note whose write failed is still new: its write goes to a free name (S76-18).
     let new = new || docs.writes.new_again(&path);
     let outs = docs.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
@@ -143,8 +145,8 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), 
     docs.load_before.asked(&path, &body, docs.files.waiting_load());
     // A held move goes to this name: the write waits for it, so that the move finds no file there
     // and the note stays one file (B4B-82).
-    if docs.moving.held_into(&path) {
-        docs.moving.hold((path, body, (base.text, base.queued, new)));
+    if let Some(after) = docs.moving.held_over(&path) {
+        docs.moving.hold((path, body, (base.text, base.queued, new)), after);
         return Vec::new();
     }
     vec![write(docs, path, body, (base.text, base.queued, new))]

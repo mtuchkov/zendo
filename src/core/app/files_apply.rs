@@ -183,6 +183,11 @@ fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal
 }
 
 fn undo_move(app: &mut App, cmds: &mut Commands, op: &FileOp, text: String) {
+    // During a quit no screen shows the flash: the words after the exit name the refusal (FAIL-6,
+    // B4B-90, B4B-95).
+    if let (FileOp::Move { old, target, .. }, true) = (op, app.quit) {
+        docs_msg(app, cmds, crate::core::docs::Msg::MoveRefused(format!("the move of {} to {} was refused: {text}", old.display(), target.display())));
+    }
     if let FileOp::Move { old, target, done: None } = op {
         // The moves that waited for this one go back with it, the last first, so the model ends
         // at the name of the file (S76-34).

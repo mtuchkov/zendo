@@ -107,8 +107,23 @@ fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: i
 /// command in order that did not end. When the commands in order all ended, a move that went to
 /// the runtime is done and only a held move is not. Only a write leaves a backup (S76-38).
 fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
-    let mut names: Vec<String> = app.docs.writes().running_paths().iter().map(|p| p.display().to_string()).collect();
+    // A write that waits for the answer of a move never went to the runtime: no backup holds its
+    // text, which is not saved (B4B-91).
+    let held = app.docs.writes_held_by_moves();
+    let mut names: Vec<String> = app.docs.writes().running_paths().iter().filter(|p| !held.iter().any(|(path, _)| path == *p)).map(|p| p.display().to_string()).collect();
     names.sort();
+    let held: Vec<String> = held.iter().map(|(path, (old, new))| format!("the text of {} is not saved: it waited for the move of {} to {}", path.display(), old.display(), new.display())).collect();
+    let ended = ended_before(names, change, moves);
+    match (ended, held.is_empty()) {
+        (ended, true) => ended,
+        (Some(ended), false) => Some(format!("{ended}; {}", held.join("; "))),
+        (None, false) => Some(format!("zendo ended, and {}", held.join("; "))),
+    }
+}
+
+/// The words of the writes that run, the moves that wait, or else the change of the command in
+/// order that did not end.
+fn ended_before(names: Vec<String>, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
     let writes = (!names.is_empty()).then(|| format!("the write of {}", names.join(", ")));
     let named: Vec<String> = writes.clone().into_iter().chain(moves).collect();
     let what = if named.is_empty() { change?.to_string() } else { named.join(" and ") };
@@ -163,8 +178,12 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
         // to: it ends.
         // The held moves before the answers, which can release them to no executor; after the
         // answers, the sent moves that still wait, when a command did not end (B4B-80).
-        let mut moves = moves_of(app, None);
+        let held = moves_of(app, None);
         std::iter::from_fn(|| results.try_recv().ok()).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
+        // A held move that went back with a refusal waits no more: the words after the exit name
+        // the refusal (B4B-95).
+        let waiting = moves_of(app, Some("a command"));
+        let mut moves: Vec<String> = held.into_iter().filter(|move_| waiting.contains(move_)).collect();
         moves.extend(moves_of(app, change).into_iter().filter(|still| !moves.contains(still)).collect::<Vec<_>>());
         let why = way_out_words(app, change, moves);
         *given_up = told(app, executor, why, |_, _| {});

@@ -68,7 +68,12 @@ fn page(app: &App, up: bool) -> isize {
 pub fn exit_words(app: &App) -> Option<String> {
     let again = app.docs.writes().written_again();
     let names: Vec<String> = again.iter().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-    (!names.is_empty()).then(|| format!("written again: {}, deleted outside", names.join(", ")))
+    let again = (!names.is_empty()).then(|| format!("written again: {}, deleted outside", names.join(", ")));
+    // The moves that the disk refused during the quit, which no screen showed (FAIL-6, B4B-90).
+    let refused = app.docs.moves_refused();
+    let refused = (!refused.is_empty()).then(|| refused.join("; "));
+    let words: Vec<String> = again.into_iter().chain(refused).collect();
+    (!words.is_empty()).then(|| words.join("; "))
 }
 
 /// A click on an answer of the question of a backup (WRITE-29, S74-12).
@@ -115,10 +120,12 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     // S76-16).
     let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.clone())).collect();
     unsaved.into_iter().for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
-    if let Some(path) = app.docs.text_in_no_file().filter(|path| !app.docs.writes().stopped_for(path)) {
-        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::ExitStopped(path)));
-        return crate::core::app::info::flash(app, format!("{name}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it"));
+    // Each such text is named (B4B-94).
+    let lost: Vec<PathBuf> = app.docs.texts_in_no_file().into_iter().filter(|path| !app.docs.writes().stopped_for(path)).collect();
+    if !lost.is_empty() {
+        let names: Vec<String> = lost.iter().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
+        lost.into_iter().for_each(|path| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::ExitStopped(path))));
+        return crate::core::app::info::flash(app, format!("{}: the text of zendo is in no file: it waits for the choice of a version; choose it, or quit again to leave without it", names.join(", ")));
     }
     app.quit = true;
 }

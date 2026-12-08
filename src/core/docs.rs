@@ -46,6 +46,9 @@ pub enum Msg {
     Tabs { session: usize, msg: crate::core::tabs::Msg },
     /// The tabs of the saved state came, at the start (TABS-13).
     TabsLoaded(std::collections::BTreeMap<usize, crate::setup::doc_tabs::Tabs>),
+    /// The disk refused a move during a quit, with these words: the words after the exit name it
+    /// (FAIL-6, B4B-90).
+    MoveRefused(String),
     /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds
     /// the file, follow it (TABS-14).
     TabsRenamed { old: String, new: String, sessions: Vec<usize> },
@@ -135,6 +138,17 @@ impl Docs {
 
     /// A text of zendo that waits for the choice of a version and that no file holds: its path
     /// (S74-20).
+    /// The writes that wait for the answer of a move, each with the move, as its old and new names:
+    /// the exit names them when it gives them up (B4B-91).
+    pub fn writes_held_by_moves(&self) -> Vec<(std::path::PathBuf, (std::path::PathBuf, std::path::PathBuf))> {
+        self.moving.held_writes().map(|(path, after)| (path.clone(), after.clone())).collect()
+    }
+
+    /// The moves that the disk refused during a quit, with their words (B4B-90).
+    pub fn moves_refused(&self) -> &[String] {
+        &self.moving.2
+    }
+
     pub fn text_in_no_file(&self) -> Option<std::path::PathBuf> {
         self.texts_in_no_file().into_iter().next()
     }
@@ -223,8 +237,14 @@ impl Docs {
                     Follow::Back => self.moving.answered(&new, &old),
                     Follow::Now => {}
                 }
+                // The writes that waited for a move that went back go where the file is (B4B-90).
+                let back = if follow == Follow::Back { self.moving.writes_back(&new, &old) } else { Vec::new() };
                 self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
                 moves::follow(self, old, new, follow == Follow::Now);
+                back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
+            }
+            Msg::MoveRefused(words) => {
+                self.moving.2.push(words);
                 vec![]
             }
             Msg::KeepLog { rel, at } => self.keep_log(rel, at),
