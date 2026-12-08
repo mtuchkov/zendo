@@ -667,10 +667,10 @@ fn a_way_out_names_a_write_that_failed() {
 }
 
 #[test]
-fn a_way_out_names_a_held_move_that_it_did_not_do() {
-    // WRITE-7, FAIL-6 (S76-38, B4B-41): two moves of a note on real files, the second held behind
-    // the first, then a way out: the answer of the first releases the second, whose command no
-    // executor takes any more; the way out names it.
+fn a_way_out_does_a_held_move_that_its_drain_releases() {
+    // WRITE-7, FAIL-6 (S76-38, B4B-41, B4B-141): two moves of a note on real files, the second held
+    // behind the first, then a way out: the answer of the first releases the second, which the way
+    // out does within its limit; nothing is given up.
     let root = crate::runtime::test_folder::temp("zendo-way-out-moves");
     let _ = std::fs::remove_dir_all(&root);
     let notes = root.join("docs/notes");
@@ -693,10 +693,10 @@ fn a_way_out_names_a_held_move_that_it_did_not_do() {
     let mut given = None;
     let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
     drop(executor);
-    let (moved, why) = (b.exists() && !c.exists(), given.unwrap_or_default());
+    let moved = !b.exists() && c.exists();
     let _ = std::fs::remove_dir_all(&root);
-    assert!(moved, "the note is in b.md");
-    assert!(why.contains(&format!("the move of {} to {}", b.display(), c.display())), "{why}");
+    assert!(moved, "the note is in c.md");
+    assert_eq!(given, None);
 }
 
 #[test]
@@ -824,7 +824,12 @@ fn a_way_out_names_each_text_that_a_backup_stopped() {
 /// The note, the moves of its names, and a save of a name with its text.
 type Steps<'a> = (&'a str, &'a [(&'a str, &'a str)], Option<(&'a str, &'a str)>);
 
-fn on_disk(root: &std::path::Path, files: &[(&str, &str)], (note, moves, save): Steps, quit: bool) -> (App, Executor, UnboundedReceiver<Msg>) {
+fn on_disk(root: &std::path::Path, files: &[(&str, &str)], steps: Steps, quit: bool) -> (App, Executor, UnboundedReceiver<Msg>) {
+    on_disk_with(crate::runtime::perform::perform, root, files, steps, quit)
+}
+
+/// `on_disk` with the commands done by `perform`.
+fn on_disk_with(perform: super::super::executor::Perform, root: &std::path::Path, files: &[(&str, &str)], (note, moves, save): Steps, quit: bool) -> (App, Executor, UnboundedReceiver<Msg>) {
     let _ = std::fs::remove_dir_all(root);
     let at = |name: &str| root.join("docs/notes").join(name);
     for (name, text) in [(note, "# A\n")].iter().chain(files) {
@@ -832,7 +837,7 @@ fn on_disk(root: &std::path::Path, files: &[(&str, &str)], (note, moves, save): 
         std::fs::write(at(name), text).unwrap();
     }
     let (results, answers) = unbounded_channel();
-    let executor = Executor::start(Context::new(root.to_path_buf()), results);
+    let executor = Executor::start_with(perform, Context::new(root.to_path_buf()), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
     let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
@@ -878,16 +883,22 @@ async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
 
 #[test]
 fn a_way_out_names_a_save_that_waited_for_a_move() {
-    // FAIL-2, WRITE-7 (B4B-91): a way out gives up the save that waits for a held move: its text is
-    // named as not saved, with no words about a backup, which it never had.
+    // FAIL-2, WRITE-7 (B4B-91): a write that never ends spends the limit of a way out, which then
+    // gives up the move that its drain releases and the save that waits for it: the text of the
+    // save is named as not saved, with no words about a backup, which it never had.
     let root = crate::runtime::test_folder::temp("zendo-way-out-held-save-named");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let never = root.join("docs/notes/n-never.md");
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::write_doc(app, cmds, never, "never\n".into()));
+    cmds.into_iter().for_each(|c| executor.run(c));
     let mut given = None;
     let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    executor.give_up();
     drop(executor);
-    let _ = std::fs::remove_dir_all(&root);
     let why = given.expect("the text that is not saved");
-    assert!(why.contains("c.md is not saved: it waited for the move of") && !why.contains("backup"), "{why}");
+    let writes = format!("before the write of {} and the move", root.join("docs/notes/n-never.md").display());
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(why.contains("c.md is not saved: it waited for the move of") && why.contains(&writes), "only the write that runs keeps a backup: {why}");
 }
 
 #[tokio::test]
@@ -1029,4 +1040,82 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     drop(crate::core::app::step::update(&mut app, Msg::Backup { path: PathBuf::from("/exit/p15-bk-2.md"), found }, crate::runtime::clock::now()));
     let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
     assert!(said.contains("p15-bk-2.md") && said.contains("zendo stays open"), "{said}");
+}
+
+#[tokio::test]
+async fn a_way_out_does_the_moves_that_its_drain_releases() {
+    // WRITE-7, FAIL-2 (B4B-141, B4B-140): three chained moves and a save of the last name; the
+    // first move ended before the way out. The way out has time left: it does the move that its
+    // drain releases, then the save that the answer of that move releases, in a second round.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-late-moves");
+    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
+    held_moves_answered(&mut app, &executor, &mut answers, 1).await;
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
+    assert_eq!(given, None);
+}
+
+/// The answers that come, until `left` moves are held: the moves that the answers release go to
+/// the runtime.
+async fn held_moves_answered(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, left: usize) {
+    while app.docs.moves_waiting(false).len() > left {
+        let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answer of a move") };
+        crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
+}
+
+/// The real disk, but a write of a name with "never", or a move to one, does not end in the time
+/// of a test.
+fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
+    let never = |path: &std::path::Path| path.to_string_lossy().contains("never");
+    if matches!(&command, Cmd::WriteNote { path, .. } | Cmd::File(crate::core::app::FileOp::Move { target: path, .. }) if never(path)) {
+        std::thread::sleep(Duration::from_secs(30));
+        return Vec::new();
+    }
+    crate::runtime::perform::perform(command, context)
+}
+
+#[tokio::test]
+async fn a_way_out_names_a_save_that_its_limit_left_out() {
+    // FAIL-2, WRITE-7 (B4B-140): a write that never ends spends the limit; the save that the drain
+    // releases then does not go, and the words name it as not saved, with no backup.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-late-save-no-time");
+    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    held_moves_answered(&mut app, &executor, &mut answers, 0).await;
+    let never = root.join("docs/notes/n-never.md");
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::write_doc(app, cmds, never, "never\n".into()));
+    cmds.into_iter().for_each(|c| executor.run(c));
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    executor.give_up();
+    drop(executor);
+    let found = texts(&root, &["c.md"]);
+    let _ = std::fs::remove_dir_all(&root);
+    let why = given.unwrap_or_default();
+    assert_eq!(found, [Some("# A\n".to_string())], "the save did not go");
+    assert!(why.contains("c.md is not saved: zendo ended before its write"), "{why}");
+    assert!(why.contains("the write of") && why.contains("n-never.md") && !why.contains("c.md, ") && !why.contains(", c.md"), "only the write that runs keeps a backup: {why}");
+}
+
+#[tokio::test]
+async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
+    // FAIL-2, WRITE-7 (B4B-140): a move that never ends spends the limit in the lane; then the
+    // refusal of the first move sends the save that waited back to the file of the note, with no
+    // time left: the save does not go, and the words name it as not saved.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-late-refusal-no-time");
+    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let (y, never) = (root.join("docs/notes/y.md"), root.join("docs/notes/never.md"));
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files_apply::move_file(app, cmds, &y, &never));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    executor.give_up();
+    drop(executor);
+    let _ = std::fs::remove_dir_all(&root);
+    let why = given.unwrap_or_default();
+    assert!(why.contains("a.md is not saved: zendo ended before its write"), "{why}");
 }

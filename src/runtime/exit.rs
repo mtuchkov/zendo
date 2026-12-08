@@ -199,22 +199,30 @@ fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<crate::co
     std::iter::from_fn(|| results.try_recv().ok()).flat_map(|msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now())).collect()
 }
 
-/// The writes among `late`, the commands of the steps of the answers after the end of the
-/// executor: a save that the answer of its move released (B4B-120). The writer does them until
-/// `end`, and their answers go to the model, a few rounds at most; the other commands have no
-/// executor to go to. The paths of the writes that did not go.
+/// The commands of the files among `late`, the commands of the steps of the answers after the end
+/// of the executor: a move that the answer of the move before it released, and a save that the
+/// answer of its move released (B4B-120, B4B-141). The executor does them in their order until
+/// `end`, and their answers go to the model, round after round, so that a chain of moves ends
+/// when there is time; the other commands have no executor to go to. The paths of the writes
+/// that did not go.
 fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiver<Msg>, mut late: Vec<crate::core::app::Cmd>, end: std::time::Instant) -> Vec<std::path::PathBuf> {
-    let write = |cmd: &crate::core::app::Cmd| matches!(cmd, crate::core::app::Cmd::WriteNote { .. });
-    for _ in 0..4 {
-        let writes: Vec<crate::core::app::Cmd> = late.into_iter().filter(write).collect();
-        if writes.is_empty() || std::time::Instant::now() >= end {
-            late = writes;
+    use crate::core::app::{Cmd, FileOp};
+    let of_files = |cmd: &Cmd| matches!(cmd, Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } | Cmd::File(FileOp::Move { .. }));
+    // Each round does what the answers of the round before released; a chain has a round for each
+    // of its moves and one for the saves.
+    for _ in 0..16 {
+        let now: Vec<Cmd> = late.into_iter().filter(of_files).collect();
+        if now.is_empty() {
+            return Vec::new();
+        }
+        let left = executor.do_late(now, end);
+        if !left.is_empty() {
+            late = left;
             break;
         }
-        executor.write_late(writes, end);
         late = drained(app, results);
     }
-    late.iter().filter_map(|cmd| if let crate::core::app::Cmd::WriteNote { path, .. } = cmd { Some(path.clone()) } else { None }).collect()
+    late.iter().filter_map(|cmd| if let Cmd::WriteNote { path, .. } = cmd { Some(path.clone()) } else { None }).collect()
 }
 
 /// What the terminal shows after an exit that gave up `why`: the notes sync waits for the next
