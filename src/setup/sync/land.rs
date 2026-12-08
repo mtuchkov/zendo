@@ -3,7 +3,7 @@
 //! note that a write of zendo changes. A note that changed here since the last commit is a
 //! conflict: it keeps the text of this machine, and the sync stops (NOTESREP-3).
 use super::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::PermissionsExt;
@@ -34,6 +34,8 @@ pub(super) enum Landed {
     Done,
     /// The note holds the old text: the land writes the new one.
     Ready,
+    /// The land wrote the new text.
+    Wrote,
     /// A write of zendo holds the note longer than the tries of its lock: the next interval tries
     /// again.
     Busy,
@@ -44,33 +46,42 @@ pub(super) enum Landed {
 
 /// The changes of the commit `to` since the commit `from`, but the paths that the sync keeps.
 pub(super) fn diff(repo: &Path, from: &str, to: &str) -> Result<Vec<Change>, String> {
-    let raw = run(repo, &["diff-tree", "-r", "-z", "--no-renames", "--raw", from, to], LIMIT)?;
-    Ok(changes(&raw).into_iter().filter(|c| !c.kept()).collect())
+    Ok(diff_all(repo, from, to)?.into_iter().filter(|c| !c.kept()).collect())
+}
+
+/// Every change of the commit `to` since the commit `from`.
+pub(super) fn diff_all(repo: &Path, from: &str, to: &str) -> Result<Vec<Change>, String> {
+    run(repo, &["diff-tree", "-r", "-z", "--no-renames", "--raw", from, to], LIMIT).map(|raw| changes(&raw))
 }
 
 /// The notes of `repo` get `changes`, all or none (B4B-50). First each note is checked under the
 /// lock of the writer; when one is held, changed here, or fails, no note is written. `begin` runs
-/// before the first write: the mark of the pull, under which a note that changed between its check
-/// and its write keeps the notes that were written until the pull ends. What became of each.
-pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, begin: impl FnOnce() -> Result<(), String>) -> Result<Vec<Landed>, String> {
+/// with the notes to write before the first write: the mark of the pull, under which a note that
+/// changed between its check and its write keeps the notes that were written until the pull ends.
+/// A note of `written`, which this pull wrote before it stopped, that changed since is a change of
+/// this machine on top of the pulled text, not a conflict (B4B-71). What became of each.
+pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, written: &HashSet<OsString>, begin: impl FnOnce(&[&OsString]) -> Result<(), String>) -> Result<Vec<Landed>, String> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
     let ids: Vec<&str> = changes.iter().flat_map(|c| [c.old.as_str(), c.new.as_str()]).filter(|id| !absent(id)).collect();
     let blobs = blobs(repo, &ids)?;
-    let each = |write: bool| -> Vec<Landed> { changes.iter().map(|c| put(repo, locks, c, &blobs, write).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())))).collect() };
+    let each = |write: bool| -> Vec<Landed> {
+        let one = |c: &Change| put(repo, locks, c, &blobs, (write, written.contains(&c.path))).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
+        changes.iter().map(one).collect()
+    };
     let checked = each(false);
     let stop = checked.iter().any(|l| !matches!(l, Landed::Done | Landed::Ready));
     if stop || !checked.contains(&Landed::Ready) {
         return Ok(checked);
     }
-    begin()?;
+    begin(&changes.iter().zip(&checked).filter(|(_, l)| **l == Landed::Ready).map(|(c, _)| &c.path).collect::<Vec<_>>())?;
     Ok(each(true))
 }
 
 /// The note of `change` with the contents of its blobs. A blob that git does not give is a
 /// failure, never an empty note.
-fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>, write: bool) -> std::io::Result<Landed> {
+fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>, write: (bool, bool)) -> std::io::Result<Landed> {
     let side = |mode: &str, id: &str| match absent(id) {
         true => Ok(None),
         false => blobs.get(id).map(|b| Some(Entry::of(mode, b))).ok_or_else(|| std::io::Error::other(format!("git has no object {id}"))),
@@ -139,8 +150,9 @@ impl Entry {
 }
 
 /// The note `change.path` gets the new side when it holds the old one, under the lock of the
-/// writer; with `write` false it is only checked.
-fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), write: bool) -> std::io::Result<Landed> {
+/// writer; with `write` false it is only checked. A note that this pull wrote before (`wrote`) and
+/// that changed since keeps its text as a change of this machine.
+fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), (write, wrote): (bool, bool)) -> std::io::Result<Landed> {
     let path = repo.join(&change.path);
     // The folder before the lock: the lock file is named by the real path of the note.
     if let (true, Some(_), Some(folder)) = (write, &new, path.parent()) {
@@ -160,7 +172,7 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
         return Ok(Landed::Done);
     }
     if now != old {
-        return Ok(Landed::Conflict);
+        return Ok(if wrote { Landed::Done } else { Landed::Conflict });
     }
     if !write {
         return Ok(Landed::Ready);
@@ -174,7 +186,7 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
         }
         (_, Some(Entry::Link(target))) => link_over(&path, &target),
     }
-    .map(|()| Landed::Done)
+    .map(|()| Landed::Wrote)
 }
 
 /// The note becomes a link to `target`: a new link beside it takes its name, so that a failure

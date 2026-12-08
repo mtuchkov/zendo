@@ -38,9 +38,7 @@ pub(super) fn commit_step(repo: &Path, dir: &Path, message: &str, locks: &Path) 
     let stage = Stage::of(repo).map_err(State::Failed)?;
     stage.ready().and_then(|()| stage.follow()).map_err(State::Failed)?;
     // A pull that did not end goes first: until it ends, no landed note goes into a commit.
-    if let Some(up) = stage.mark() {
-        stage.integrate(locks, &up)?;
-    }
+    stage.end_pull(locks)?;
     super::mirror::mirror(dir, &stage.tree().join(rel), locks).map_err(|e| State::Failed(e.to_string()))?;
     commit_stage(&stage, rel, message).map_err(State::Failed)
 }
@@ -88,7 +86,10 @@ impl Stage {
     pub(super) fn run_for<S: AsRef<OsStr>>(&self, args: &[S], limit: Duration) -> Result<Vec<u8>, String> {
         let mut tree = OsString::from("--work-tree=");
         tree.push(self.tree());
-        let all: Vec<&OsStr> = std::iter::once(tree.as_os_str()).chain(args.iter().map(AsRef::as_ref)).collect();
+        // No ignore rule of the user hides a note: a global `*~` matches the scratchpad `~`
+        // (B4B-72). The ignore files of the notes repo still count.
+        let fixed = ["-c", "core.excludesFile=/dev/null"].map(OsStr::new);
+        let all: Vec<&OsStr> = fixed.into_iter().chain([tree.as_os_str()]).chain(args.iter().map(AsRef::as_ref)).collect();
         run(&self.repo, &all, limit)
     }
 

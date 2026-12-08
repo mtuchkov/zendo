@@ -43,7 +43,7 @@ fn the_stage_gets_the_notes_as_they_are() {
 
 // NOTESREP-2: a note keeps its copy while it does not change, and a change of the same size is
 // copied: an old note gives its time to the copy, and a note of just now gives none, so that the
-// next copy reads it again.
+// next copy reads it again, and git takes the copy as changed (B4B-73).
 #[test]
 fn a_changed_note_is_copied_again() {
     let (base, real, stage, locks) = folders("again");
@@ -56,7 +56,7 @@ fn a_changed_note_is_copied_again() {
     fs::write(&note, "new").unwrap();
     mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(&copy).unwrap(), "new");
-    assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), SystemTime::UNIX_EPOCH, "a note of just now");
+    assert!(fs::metadata(&copy).unwrap().modified().unwrap() > SystemTime::now(), "a note of just now");
     let _ = fs::remove_dir_all(&base);
 }
 

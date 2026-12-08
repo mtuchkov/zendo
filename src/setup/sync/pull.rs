@@ -9,7 +9,10 @@
 //! this machine (B4B-50). Only the commits of the remote land: a move of `HEAD` by the git of the
 //! user lands nothing (B4B-30, B4B-31). A note that changed here and on the remote stops the sync
 //! (NOTESREP-3).
-use super::land::{Change, Landed, diff, land};
+use super::land::{Change, Landed, diff, diff_all, land};
+use std::collections::HashSet;
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStrExt;
 use super::*;
 
 const LIMIT: Duration = Duration::from_secs(30);
@@ -19,35 +22,50 @@ pub(super) fn pull(repo: &Path, locks: &Path, branch: &str) -> Result<(), State>
     let failed = State::Failed;
     let stage = Stage::of(repo).map_err(failed)?;
     stage.ready().and_then(|()| stage.follow()).map_err(failed)?;
-    if let Some(up) = stage.mark() {
-        stage.integrate(locks, &up)?;
-    }
+    stage.end_pull(locks)?;
     run(repo, &["fetch", "-q", "origin", branch], LIMIT).map_err(State::Offline)?;
     let up = git(repo, &["rev-parse", "--verify", "FETCH_HEAD^{commit}"], LIMIT).map_err(failed)?;
-    stage.integrate(locks, &up)
+    stage.integrate(locks, &up, HashSet::new())
 }
 
+/// The notes that a pull wrote, by their path in the repo.
+type Written = HashSet<OsString>;
+
 impl Stage {
-    /// The notes, the branch, the index and the stage get the commit `up` of the remote.
-    pub(super) fn integrate(&self, locks: &Path, up: &str) -> Result<(), State> {
+    /// A pull that did not end ends first: until it ends, no landed note goes into a commit.
+    pub(super) fn end_pull(&self, locks: &Path) -> Result<(), State> {
+        self.mark().map_or(Ok(()), |(up, written)| self.integrate(locks, &up, written))
+    }
+
+    /// The notes, the branch, the index and the stage get the commit `up` of the remote. `written`
+    /// names the notes that this pull wrote before it stopped.
+    pub(super) fn integrate(&self, locks: &Path, up: &str, written: Written) -> Result<(), State> {
         let failed = State::Failed;
         let head = head(&self.repo);
         let has = |head: &str| git(&self.repo, &["merge-base", "--is-ancestor", up, head], LIMIT).is_ok();
         if head.as_deref().is_some_and(has) {
             return self.pulling(None).map_err(failed);
         }
-        let (base, ours, theirs) = brought(&self.repo, head.as_deref(), up)?;
-        let landed = land(&self.repo, &theirs, locks, || self.pulling(Some(up))).map_err(failed)?;
-        verdict(&theirs, &landed)?;
-        self.pulling(Some(up)).map_err(failed)?;
-        let fast = head.is_none() || base == head.clone().unwrap_or_default();
-        let new = if fast { up.to_string() } else { self.merge(head.as_deref().unwrap_or_default(), up, &ours).map_err(failed)? };
+        let (base, theirs) = brought(&self.repo, head.as_deref(), up)?;
+        let with = |more: &[&OsString]| written.iter().chain(more.iter().copied()).cloned().collect::<Written>();
+        let landed = land(&self.repo, &theirs, locks, &written, |ready| self.pulling(Some((up, &with(ready))))).map_err(failed)?;
+        let wrote: Vec<&OsString> = theirs.iter().zip(&landed).filter(|(_, l)| **l == Landed::Wrote).map(|(c, _)| &c.path).collect();
+        if !written.is_empty() || !wrote.is_empty() {
+            self.pulling(Some((up, &with(&wrote)))).map_err(failed)?;
+        }
+        verdict(&self.repo, up, &theirs, &landed)?;
+        self.pulling(Some((up, &with(&wrote)))).map_err(failed)?;
+        let new = match head.as_deref() {
+            Some(head) if head != base => self.merge(head, up, &diff_all(&self.repo, &base, head).map_err(failed)?).map_err(failed)?,
+            _ => up.to_string(),
+        };
         self.advance(head.as_deref(), &new).map_err(failed)?;
         self.pulling(None).map_err(failed)
     }
 
-    /// A merge commit of `head` and `up`: the tree of `up` with the changes of this branch, which
-    /// touch no note of the remote (`brought`).
+    /// A merge commit of `head` and `up`: the tree of `up` with every change of this branch, which
+    /// touch no note of the remote (`brought`); also a backup or a repository inside that the user
+    /// committed (B4B-70).
     fn merge(&self, head: &str, up: &str, ours: &[Change]) -> Result<String, String> {
         let index = self.home.join("merge-index");
         let _ = std::fs::remove_file(&index);
@@ -76,19 +94,24 @@ impl Stage {
         git(&self.repo, &["update-ref", "-m", "notes: pull", &branch, new, head.unwrap_or(&zeros)], LIMIT).map(drop)
     }
 
-    /// The commit of the remote of a pull that did not end.
-    pub(super) fn mark(&self) -> Option<String> {
-        let id = std::fs::read_to_string(self.home.join("pulling")).ok()?;
-        let id = id.trim();
+    /// The commit of the remote of a pull that did not end, and the notes that it wrote: the
+    /// commit on the first line, then each path and a zero byte.
+    pub(super) fn mark(&self) -> Option<(String, Written)> {
+        let raw = std::fs::read(self.home.join("pulling")).ok()?;
+        let end = raw.iter().position(|b| *b == b'\n').unwrap_or(raw.len());
+        let id = String::from_utf8_lossy(&raw[..end]).trim().to_string();
+        let written = raw.get(end + 1..).unwrap_or_default().split(|b| *b == 0).filter(|p| !p.is_empty()).map(|p| OsStr::from_bytes(p).to_owned()).collect();
         // A mark with no commit (of an older zendo) names no pull.
-        git(&self.repo, &["rev-parse", "-q", "--verify", &format!("{id}^{{commit}}")], LIMIT).ok().filter(|_| !id.is_empty())
+        let id = git(&self.repo, &["rev-parse", "-q", "--verify", &format!("{id}^{{commit}}")], LIMIT).ok().filter(|_| !id.is_empty())?;
+        Some((id, written))
     }
 
-    /// The pull to the commit `up` runs (`Some`), or no pull runs (`None`).
-    pub(super) fn pulling(&self, up: Option<&str>) -> Result<(), String> {
+    /// The pull to the commit `up` runs, and wrote the notes of its set (`Some`), or no pull runs
+    /// (`None`).
+    pub(super) fn pulling(&self, up: Option<(&str, &Written)>) -> Result<(), String> {
         let mark = self.home.join("pulling");
         let done = match up {
-            Some(up) => crate::atomic::write(&mark, format!("{up}\n")),
+            Some((up, written)) => crate::atomic::write(&mark, [format!("{up}\n").as_bytes(), &written.iter().flat_map(|p| [p.as_bytes(), b"\0"].concat()).collect::<Vec<u8>>()].concat()),
             None => std::fs::remove_file(&mark).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
         };
         done.map_err(|e| format!("{}: {e}", mark.display()))
@@ -110,9 +133,9 @@ impl Stage {
     }
 }
 
-/// The last common commit, the changes of this branch since it, and the changes of the remote that
-/// this branch does not have. A note that both changed to different texts is a conflict.
-fn brought(repo: &Path, head: Option<&str>, up: &str) -> Result<(String, Vec<Change>, Vec<Change>), State> {
+/// The last common commit, and the changes of the remote since it that this branch does not have.
+/// A note that both changed to different texts is a conflict.
+fn brought(repo: &Path, head: Option<&str>, up: &str) -> Result<(String, Vec<Change>), State> {
     let failed = State::Failed;
     // Two histories with no common commit (two machines that began the notes repo) start from
     // the empty tree.
@@ -125,18 +148,18 @@ fn brought(repo: &Path, head: Option<&str>, up: &str) -> Result<(String, Vec<Cha
     let same = |c: &Change| ours.iter().find(|o| o.path == c.path).map(|o| o.new == c.new && o.new_mode == c.new_mode);
     let both: Vec<&Change> = theirs.iter().filter(|c| same(c) == Some(false)).collect();
     if !both.is_empty() {
-        return Err(conflict(both.iter().map(|c| Path::new(&c.path).display().to_string())));
+        return Err(conflict(repo, up, &both));
     }
     let theirs = theirs.into_iter().filter(|c| same(c).is_none()).collect();
-    Ok((base, ours, theirs))
+    Ok((base, theirs))
 }
 
 /// A note that changed here stops the sync with its name; else the first failure; a note that a
 /// write holds keeps the branch where it is until the next interval, with no failure.
-fn verdict(theirs: &[Change], landed: &[Landed]) -> Result<(), State> {
-    let both: Vec<String> = theirs.iter().zip(landed).filter(|(_, l)| **l == Landed::Conflict).map(|(c, _)| Path::new(&c.path).display().to_string()).collect();
+fn verdict(repo: &Path, up: &str, theirs: &[Change], landed: &[Landed]) -> Result<(), State> {
+    let both: Vec<&Change> = theirs.iter().zip(landed).filter(|(_, l)| **l == Landed::Conflict).map(|(c, _)| c).collect();
     if !both.is_empty() {
-        return Err(conflict(both.into_iter()));
+        return Err(conflict(repo, up, &both));
     }
     if let Some(Landed::Failed(e)) = landed.iter().find(|l| matches!(l, Landed::Failed(_))) {
         return Err(State::Failed(e.clone()));
@@ -147,6 +170,11 @@ fn verdict(theirs: &[Change], landed: &[Landed]) -> Result<(), State> {
     }
 }
 
-fn conflict(names: impl Iterator<Item = String>) -> State {
-    State::Conflict(format!("{} changed here and on another machine: merge them in the notes repo (git pull), or give them the text of the other machine", names.collect::<Vec<_>>().join(", ")))
+/// The notes `both` changed here and in the commit `up` of the remote. The message names a step
+/// that works also while the notes have changes (FAIL-6, B4B-71): the note gets the text of the
+/// other machine, which a git command shows, and the edit of this machine goes on top of it.
+fn conflict(repo: &Path, up: &str, both: &[&Change]) -> State {
+    let names: Vec<String> = both.iter().map(|c| Path::new(&c.path).display().to_string()).collect();
+    let first = names.first().cloned().unwrap_or_default();
+    State::Conflict(format!("{} changed here and on another machine: give each the text of the other machine (`git -C {} show {up}:{first}` for the first), then add the edit of this machine again", names.join(", "), repo.display()))
 }

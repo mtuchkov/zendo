@@ -8,8 +8,8 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// A copy of a note changed this recently gets no time of its own: the clock of a file system can
-/// give two writes of one note the same time, and the next copy reads the note again.
+/// A copy of a note changed this recently gets a time that no note has (`put`): the clock of a
+/// file system can give two writes of one note the same time.
 const RECENT: Duration = Duration::from_secs(2);
 
 /// The stage folder `stage` gets the content of the folder of notes `real`: each changed file and
@@ -126,8 +126,11 @@ fn put(stage: &Path, bytes: &[u8], meta: &Metadata) -> io::Result<()> {
     file.write_all(bytes)?;
     file.set_permissions(fs::Permissions::from_mode((meta.mode() & 0o7777) | 0o600))?;
     let time = meta.modified()?;
+    // A copy of a note of just now gets a time of the next day: no note has it, so the next copy
+    // reads the note again, and git, which takes a file newer than its index as changed, reads
+    // the copy (B4B-73). The time 0 would hide a save of the same size in the same second.
     let recent = SystemTime::now().duration_since(time).map_or(true, |age| age < RECENT);
-    file.set_modified(if recent { SystemTime::UNIX_EPOCH } else { time })
+    file.set_modified(if recent { SystemTime::now() + Duration::from_secs(86_400) } else { time })
 }
 
 #[cfg(test)]
