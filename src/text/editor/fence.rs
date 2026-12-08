@@ -42,9 +42,11 @@ impl Editor {
 
     /// Enter in the text: the selection goes. In prose, a fence closes, a code block keeps the
     /// indent, and a list goes on (TEXT-7, TEXT-8, TEXT-9); in code, the line keeps its indent.
+    /// The new line gets the indent before the cursor: the part of the line after the cursor keeps
+    /// the rest of its own (C32).
     pub fn enter(&mut self, prose: bool) {
         self.delete_selection();
-        let indent: String = self.lines[self.row].chars().take_while(|c| c.is_whitespace()).collect();
+        let indent: String = self.lines[self.row].chars().take(self.col).take_while(|c| c.is_whitespace()).collect();
         if let Some(close) = self.open_fence().filter(|_| prose) {
             let indent: String = close.chars().take_while(|c| *c == ' ').collect();
             self.split_line(false);

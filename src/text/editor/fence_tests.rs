@@ -70,3 +70,19 @@ fn code_in_a_line_marks_backticks() {
     e.wrap_code();
     assert_eq!(e.text(), "call run now");
 }
+
+// TEXT-7 (C32): Enter at the start of an indented line of code, or inside its indent, moves the
+// line down with its indent as it is: the new line gets only the indent before the cursor.
+#[test]
+fn enter_in_the_indent_of_code_keeps_the_indent_once() {
+    for (prose, text, row) in [(false, "fn one() {}\n    fn two() {", 1), (true, "```\n    fn two() {\n```", 1)] {
+        for col in [0, 2, 4] {
+            let mut e = Editor::new(text);
+            (e.row, e.col) = (row, col);
+            e.enter(prose);
+            let lines: Vec<String> = e.text().lines().map(str::to_string).collect();
+            assert_eq!((lines[row].as_str(), lines[row + 1].as_str()), (&"    "[..col], "    fn two() {"), "Enter at column {col}, prose {prose}");
+            assert_eq!((e.row, e.col), (row + 1, col), "the cursor before the text of the line");
+        }
+    }
+}
