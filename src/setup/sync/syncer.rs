@@ -55,26 +55,24 @@ impl Worker {
         self.dir.display().to_string()
     }
 
-    /// One interval: commit, then pull and push when there is a reason to. A busy sync lock skips
+    /// One interval: commit, then pull and push when there is a reason to. A conflict stays until
+    /// the user resolves it, and each interval checks it again (NOTESREP-3). A busy sync lock skips
     /// the interval (NOTESREP-15); an index.lock of another git shows only when it stays
     /// (NOTESREP-16); a commit that works clears an earlier failure (NOTESREP-17); while offline,
     /// each interval tries the remote again, also with nothing to push (NOTESREP-19).
     pub fn step(&mut self) {
         let state = self.state();
-        if matches!(state, State::Conflict(_)) {
-            return;
-        }
         let Some(_lock) = SyncLock::try_take(&self.lock, &self.who()) else {
             return;
         };
-        match commit_in(&self.repo, &self.dir, &self.message, &self.locks) {
-            Err(e) if e.contains("index.lock") && self.index_fails < QUIET_INDEX_FAILS => self.index_fails += 1,
-            Err(e) => self.set(State::Failed(e)),
+        match commit_step(&self.repo, &self.dir, &self.message, &self.locks) {
+            Err(State::Failed(e)) if e.contains("index.lock") && self.index_fails < QUIET_INDEX_FAILS => self.index_fails += 1,
+            Err(stopped) => self.set(stopped),
             Ok(made) => {
                 self.index_fails = 0;
-                let unsure = matches!(state, State::Starting | State::Failed(_) | State::Offline(_));
+                let unsure = matches!(state, State::Starting | State::Failed(_) | State::Offline(_) | State::Conflict(_));
                 if made || unsure || ahead(&self.repo) && !matches!(state, State::Local) {
-                    self.set(pull_push(&self.repo));
+                    self.set(pull_push_in(&self.repo, &self.locks));
                 }
             }
         }
@@ -90,10 +88,10 @@ impl Worker {
         let Some(_lock) = SyncLock::take_within(&self.lock, &self.who(), wait) else {
             return State::Busy(holder(&self.lock).unwrap_or_else(|| "pid unknown".into()));
         };
-        match commit_in(&self.repo, &self.dir, &self.message, &self.locks) {
-            Ok(_) if ahead(&self.repo) || matches!(state, State::Starting | State::Failed(_)) => pull_push(&self.repo),
+        match commit_step(&self.repo, &self.dir, &self.message, &self.locks) {
+            Ok(_) if ahead(&self.repo) || matches!(state, State::Starting | State::Failed(_)) => pull_push_in(&self.repo, &self.locks),
             Ok(_) => state,
-            Err(e) => State::Failed(e),
+            Err(stopped) => stopped,
         }
     }
 }

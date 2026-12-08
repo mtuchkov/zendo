@@ -14,17 +14,26 @@ pub fn git(repo: &Path, args: &[&str], limit: Duration) -> Result<String, String
 /// Threads read its output while it runs: an output larger than the pipe buffer would else block
 /// git until the limit. A git that fails with no message says how it ended (FAIL-6).
 pub(super) fn run<S: AsRef<OsStr>>(repo: &Path, args: &[S], limit: Duration) -> Result<Vec<u8>, String> {
+    fed(repo, args, None, limit)
+}
+
+/// As `run`, with `input` on the standard input of git: no list of paths goes on the command line
+/// (B4B-12).
+pub(super) fn fed<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, limit: Duration) -> Result<Vec<u8>, String> {
     let mut child = Command::new("git")
         .arg("-C")
         .arg(repo)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_SSH_COMMAND", std::env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| "ssh -o BatchMode=yes -o ConnectTimeout=5".into()))
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("git: {e}"))?;
+    if let (Some(bytes), Some(mut pipe)) = (input, child.stdin.take()) {
+        std::thread::spawn(move || std::io::Write::write_all(&mut pipe, &bytes));
+    }
     let name = args.iter().map(|a| a.as_ref().to_string_lossy()).find(|a| !a.starts_with('-')).unwrap_or_default();
     let (stdout, stderr) = (drain(child.stdout.take()), drain(child.stderr.take()));
     let end = Instant::now() + limit;
@@ -89,15 +98,22 @@ impl State {
             State::Starting | State::Synced => None,
             State::Offline(_) => Some("notes: offline, will sync".into()),
             State::Local => Some("notes: no remote, local only".into()),
-            State::Conflict(_) => Some("notes: sync stopped (conflict), see zendo doctor".into()),
+            State::Conflict(e) => Some(format!("notes: sync stopped (conflict): {e}")),
             State::Failed(e) => Some(format!("notes: {e}")),
             State::Busy(who) => Some(format!("notes: another zendo ({who}) syncs now; this folder syncs at the next start")),
         }
     }
 }
 
-/// Pull with rebase, then push. A conflict aborts the rebase and stops.
+/// Pull with rebase, then push, with the lock files of zendo of the user (`atomic::user_locks`).
 pub fn pull_push(repo: &Path) -> State {
+    pull_push_in(repo, &crate::atomic::user_locks())
+}
+
+/// Pull with rebase, then push. The pull runs in the stage of the sync, and zendo lands what it
+/// brought in the notes under the lock files in `locks` (`land`): no git reads or writes a note.
+/// A conflict aborts the rebase and stops, and the notes stay as they are (NOTESREP-3).
+pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
     let net = Duration::from_secs(30);
     if git(repo, &["remote"], Duration::from_secs(5)).is_ok_and(|r| r.is_empty()) {
         return State::Local;
@@ -110,12 +126,8 @@ pub fn pull_push(repo: &Path) -> State {
         Err(e) => return State::Offline(e),
     };
     if !heads.is_empty()
-        && let Err(e) = git(repo, &["pull", "-q", "--rebase", "--autostash", "origin", &branch], net) {
-            if repo.join(".git/rebase-merge").exists() || repo.join(".git/rebase-apply").exists() {
-                let _ = git(repo, &["rebase", "--abort"], Duration::from_secs(10));
-                return State::Conflict(e);
-            }
-            return State::Offline(e);
+        && let Err(state) = pull(repo, locks, &branch) {
+            return state;
         }
     if git(repo, &["rev-parse", "-q", "--verify", "HEAD"], Duration::from_secs(5)).is_err() {
         return State::Synced; // no commits yet: nothing to push
@@ -124,6 +136,23 @@ pub fn pull_push(repo: &Path) -> State {
         Ok(_) => State::Synced,
         Err(e) => State::Offline(e),
     }
+}
+
+/// The pull into the stage, and the notes get what it brought.
+fn pull(repo: &Path, locks: &Path, branch: &str) -> Result<(), State> {
+    let stage = Stage::of(repo).map_err(State::Failed)?;
+    stage.follow().map_err(State::Failed)?;
+    stage.settle(locks)?;
+    if let Err(e) = stage.run_for(&["pull", "-q", "--rebase", "--autostash", "origin", branch], Duration::from_secs(30)) {
+        if repo.join(".git/rebase-merge").exists() || repo.join(".git/rebase-apply").exists() {
+            // The notes that both sides changed, for the status (NOTESREP-3).
+            let both = stage.git(&["diff", "--name-only", "--diff-filter=U"]).map(|o| String::from_utf8_lossy(&o).lines().collect::<Vec<_>>().join(", "));
+            let _ = stage.git(&["rebase", "--abort"]);
+            return Err(State::Conflict(both.ok().filter(|b| !b.is_empty()).map_or(e, |b| format!("{b} changed here and on another machine: pull and merge them in the notes repo"))));
+        }
+        return Err(State::Offline(e));
+    }
+    stage.settle(locks)
 }
 
 /// True when the branch has commits that the remote does not have, or no upstream yet.

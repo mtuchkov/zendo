@@ -1520,6 +1520,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   leave `.git/index.lock`; then each later sync fails until the lock goes. Question: should zendo
   delete an `index.lock` that a git it started left behind? Default: no; NOTESREP-16 and
   NOTESREP-18 retry and report it in the status and in `zendo doctor`.
+  (B4B-1 redo) The notes sync now runs git in a private stage, a second work tree of the notes repo
+  in `.git/zendo/stage` that shares the index, and zendo itself writes pulled changes into the
+  notes under the lock of the writer. Questions: (a) the commit hooks of the notes repo now run in
+  the stage, not in the notes folder. Default: accept. (b) The first sync, and the first after
+  the user runs git in the notes repo, reads every note once; each read leaves a lock file in
+  `~/.zendo/locks`. Default: accept. (c) ADR 0029 and `notes-repo.md` do not describe the stage;
+  a note in each waits for the user. Default: no change to the approved texts.
   State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 16 of 21 specifications `implemented` (B4D-7: 8f73963a said 17), four stay `approved` (C45).
 - [x] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of

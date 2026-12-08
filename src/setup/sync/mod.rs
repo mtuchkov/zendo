@@ -12,7 +12,10 @@
 //! repo, so that `zendo notes consolidate` can find the folders of one project.
 
 mod git;
+mod land;
 mod lock;
+mod mirror;
+mod settle;
 mod stage;
 mod syncer;
 

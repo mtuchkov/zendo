@@ -3,6 +3,7 @@
 use super::*;
 use crate::atomic::{Step, disk};
 use std::io::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A notes repo with a folder `a/~` and the folder of the lock files of the test `name`; an
 /// earlier run of the test leaves nothing. The config of the repo names the author and signs
@@ -98,5 +99,130 @@ fn the_sync_takes_each_name_as_it_is() {
     let files = git(&repo, &["ls-files"], Duration::from_secs(5)).unwrap();
     assert_eq!(files.lines().collect::<Vec<_>>(), ["a/~/ lead.md", "a/~/[x].md", "a/~/a*b.md", "a/~/new/deep/n.md"], "{files}");
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(false), "nothing new");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The ids of the commits of `repo`, the newest first.
+fn commits(repo: &Path) -> Vec<String> {
+    git(repo, &["rev-list", "HEAD"], Duration::from_secs(5)).unwrap().lines().map(str::to_string).collect()
+}
+
+/// The bytes of `path` in the commit `id`.
+fn blob(repo: &Path, id: &str, path: &str) -> Vec<u8> {
+    Command::new("git").arg("-C").arg(repo).args(["cat-file", "blob", &format!("{id}:{path}")]).output().unwrap().stdout
+}
+
+// NOTESREP-2, NOTESREP-16, WRITE-17, FAIL-1 (B4B-1): a write in place rewrites a note of 1 MB
+// again and again, 10 ms after the last write, while the sync commits in a loop. No git dies by a signal or meets the write
+// halfway, each commit holds one whole text of the note, and no `.git/index.lock` stays.
+#[test]
+fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
+    let (base, repo, locks) = notes_repo("in-place-loop");
+    let (dir, note) = (repo.join("a"), repo.join("a/~/big.md"));
+    let texts = [b"a".repeat(1 << 20), b"bc\n".repeat(300_000)];
+    std::fs::write(&note, &texts[0]).unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let stop = Arc::new(AtomicBool::new(false));
+    let writer = {
+        let (locks, note, texts, stop) = (locks.clone(), note.clone(), texts.clone(), stop.clone());
+        let write = move |n: usize| {
+            std::thread::sleep(Duration::from_millis(10));
+            crate::atomic::in_place(&locks, &note, &texts[(n + 1) % 2])
+        };
+        std::thread::spawn(move || (0..).take_while(|_| !stop.load(Ordering::Relaxed)).map(write).filter(Result::is_err).count())
+    };
+    let end = Instant::now() + Duration::from_secs(5);
+    let runs: Vec<Result<bool, String>> = std::iter::from_fn(|| (Instant::now() < end).then(|| commit_in(&repo, &dir, "notes", &locks))).collect();
+    stop.store(true, Ordering::Relaxed);
+    assert_eq!(writer.join().unwrap(), 0, "each write works");
+    let failed: Vec<&String> = runs.iter().filter_map(|r| r.as_ref().err()).collect();
+    assert!(failed.is_empty(), "{} of {} runs failed: {failed:?}", failed.len(), runs.len());
+    assert!(!repo.join(".git/index.lock").exists(), "no index.lock stays");
+    let ids = commits(&repo);
+    assert!(ids.len() > 2, "the sync commits beside the writes: {} commits", ids.len());
+    let whole = ids.iter().filter(|id| texts.iter().any(|t| *t == blob(&repo, id, "a/~/big.md"))).count();
+    assert_eq!(whole, ids.len(), "each commit holds a whole text");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// WRITE-17, NOTESREP-2, FAIL-6 (B4B-10): the hook of the commit of the user takes 2 s, and a save
+// of the changed note comes 400 ms into the sync. The save works: the sync holds no lock while
+// git commits.
+#[test]
+fn a_slow_hook_of_the_commit_does_not_stop_a_save() {
+    let (base, repo, locks) = notes_repo("slow-hook");
+    let (dir, note) = (repo.join("a"), repo.join("a/~/idea.md"));
+    std::fs::write(&note, "# old\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 2\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(&note, "# changed\n").unwrap();
+    let sync = {
+        let (repo, dir, locks) = (repo.clone(), dir.clone(), locks.clone());
+        std::thread::spawn(move || commit_in(&repo, &dir, "notes", &locks))
+    };
+    std::thread::sleep(Duration::from_millis(400));
+    let saved = crate::atomic::in_place(&locks, &note, "# saved\n");
+    assert_eq!(sync.join().unwrap(), Ok(true));
+    assert!(saved.is_ok(), "the save works: {saved:?}");
+    assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved\n");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, NOTESREP-8, FAIL-1 (B4B-11): a new note goes away while the sync waits for a note
+// that a write holds. The sync works, and no commit has the note that went away.
+#[test]
+fn a_new_note_that_goes_away_during_the_sync_does_not_fail_it() {
+    let (base, repo, locks) = notes_repo("gone");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/keep.md"), "# keep\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let (new, busy) = (repo.join("a/~/0-new.md"), repo.join("a/~/1-busy.md"));
+    std::fs::write(&new, "# new\n").unwrap();
+    std::fs::write(&busy, "# busy\n").unwrap();
+    let held = crate::atomic::lock(&locks, &busy).unwrap();
+    let remover = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        std::fs::remove_file(new).unwrap();
+    });
+    let made = commit_in(&repo, &dir, "notes", &locks);
+    remover.join().unwrap();
+    drop(held);
+    assert!(made.is_ok(), "{made:?}");
+    let files = git(&repo, &["ls-files"], Duration::from_secs(5)).unwrap();
+    assert!(!files.contains("0-new.md"), "{files}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2 (B4B-12): the changed paths together are longer than the arguments of a program may
+// be (`ARG_MAX`, 2 MB on Linux). The sync commits them all.
+#[test]
+fn many_long_names_do_not_stop_the_sync() {
+    let (base, repo, locks) = notes_repo("long-names");
+    let dir = repo.join("a");
+    let deep: PathBuf = ["d", "e", "f"].iter().map(|c| c.repeat(250)).collect();
+    let folder = repo.join("a/~").join(deep);
+    std::fs::create_dir_all(&folder).unwrap();
+    let names: Vec<String> = (0..2400).map(|n| format!("{n:04}-{}.md", "n".repeat(150))).collect();
+    names.iter().for_each(|name| std::fs::write(folder.join(name), name).unwrap());
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let files = git(&repo, &["ls-files"], Duration::from_secs(10)).unwrap();
+    assert_eq!(files.lines().count(), names.len());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, NOTESREP-17: a folder with no note yet, also before the first commit, is nothing to
+// commit, not a failure.
+#[test]
+fn an_empty_folder_is_nothing_to_commit() {
+    let (base, repo, locks) = notes_repo("empty-folder");
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(false));
+    std::fs::write(repo.join("a/~/n.md"), "n").unwrap();
+    std::fs::create_dir_all(repo.join("b")).unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    assert_eq!(commit_in(&repo, &repo.join("b"), "notes", &locks), Ok(false));
     let _ = std::fs::remove_dir_all(&base);
 }

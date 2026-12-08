@@ -73,8 +73,8 @@ pub fn backup_waits(path: &Path) -> Option<io::Error> {
 }
 
 /// The shared lock of zendo on a file of the user: while it is held, no write of zendo changes
-/// the file, and the reads of zendo go on (WRITE-17). The sync of the notes holds it while git
-/// reads the file (B4B-1).
+/// the file, and the reads of zendo go on (WRITE-17). The sync of the notes holds it while it
+/// copies the file into its stage, which git reads in place of the file (B4B-1).
 pub struct Held {
     _lock: File,
 }

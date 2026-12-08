@@ -62,9 +62,9 @@ fn two_machines_sync_their_own_folders() {
         std::fs::write(dir.join("idea.md"), format!("# idea from {m}\n")).unwrap();
         assert_eq!(commit_in(repo, dir, "notes", &base.join("locks")), Ok(true));
         assert_eq!(commit_in(repo, dir, "notes", &base.join("locks")), Ok(false), "nothing new");
-        assert_eq!(pull_push(repo), State::Synced);
+        assert_eq!(pull_push_in(repo, &base.join("locks")), State::Synced);
     }
-    assert_eq!(pull_push(&a), State::Synced);
+    assert_eq!(pull_push_in(&a, &base.join("locks")), State::Synced);
     assert!(a.join("b/src/x/idea.md").exists(), "a got the note of b");
     let locs = locations(&a);
     assert_eq!(locs.len(), 2);
@@ -101,16 +101,16 @@ fn a_committed_backup_does_not_stop_the_sync() {
     std::fs::write(a.join("m/x.md~~"), "# old\n").unwrap();
     sh(&a, &["add", "-A", "m"]);
     sh(&a, &["commit", "-q", "-m", "an old commit with a backup"]);
-    assert_eq!(pull_push(&a), State::Synced);
-    assert_eq!(pull_push(&b), State::Synced);
+    assert_eq!(pull_push_in(&a, &base.join("locks")), State::Synced);
+    assert_eq!(pull_push_in(&b, &base.join("locks")), State::Synced);
     std::fs::create_dir_all(b.join("n")).unwrap();
     std::fs::write(b.join("n/y.md"), "# y\n").unwrap();
     commit_in(&b, &b.join("n"), "notes", &base.join("locks")).unwrap();
-    assert_eq!(pull_push(&b), State::Synced);
+    assert_eq!(pull_push_in(&b, &base.join("locks")), State::Synced);
     std::fs::write(a.join("m/x.md"), "# x more\n").unwrap();
     std::fs::write(a.join("m/x.md~~"), "# newer\n").unwrap();
     assert_eq!(commit_in(&a, &a.join("m"), "notes", &base.join("locks")), Ok(true));
-    assert_eq!(pull_push(&a), State::Synced, "the pull passes");
+    assert_eq!(pull_push_in(&a, &base.join("locks")), State::Synced, "the pull passes");
     assert!(!a.join(".git/rebase-merge").exists());
     assert_eq!(std::fs::read_to_string(a.join("m/x.md~~")).unwrap(), "# newer\n", "the backup keeps its text");
     let shown = std::process::Command::new("git").args(["show", "HEAD:m/x.md~~"]).current_dir(&a).output().unwrap();
@@ -121,7 +121,7 @@ fn a_committed_backup_does_not_stop_the_sync() {
 #[test]
 fn a_new_empty_notes_repo_is_in_sync() {
     let (base, a, _) = two_machines("empty");
-    assert_eq!(pull_push(&a), State::Synced);
+    assert_eq!(pull_push_in(&a, &base.join("locks")), State::Synced);
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -133,8 +133,9 @@ fn a_conflict_stops_and_keeps_the_files() {
         std::fs::write(repo.join("m/~/same.md"), text).unwrap();
         commit_in(repo, &repo.join("m"), "notes", &base.join("locks")).unwrap();
     }
-    assert_eq!(pull_push(&a), State::Synced);
-    assert!(matches!(pull_push(&b), State::Conflict(_)));
+    assert_eq!(pull_push_in(&a, &base.join("locks")), State::Synced);
+    let pulled = pull_push_in(&b, &base.join("locks"));
+    assert!(matches!(pulled, State::Conflict(ref e) if e.contains("m/~/same.md")), "{pulled:?}");
     assert_eq!(std::fs::read_to_string(b.join("m/~/same.md")).unwrap(), "from b\n");
     assert!(!b.join(".git/rebase-merge").exists() && !b.join(".git/rebase-apply").exists());
     let _ = std::fs::remove_dir_all(&base);
