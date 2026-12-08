@@ -188,9 +188,11 @@ fn field_types(file: &str, text: &str) -> Vec<(syn::Ident, Vec<Named>)> {
     // The modules outside the core whose glob the file has: a name alone can be a type of one of
     // them, also when the core declares the name (B4D-10).
     let globs: Vec<Vec<String>> = uses.iter().filter(|(name, _)| name == "*").filter_map(|(_, module)| module.clone()).filter(|module| module.first().is_none_or(|first| first != "core")).collect();
+    // A path of several names through a glob: `use crate::text::*;` and `markdown::Live`.
     let from_globs = |path: &[String]| -> Vec<Named> {
-        let at = |glob: &Vec<String>| Named { module: Some(glob.clone()), name: path[0].clone() };
-        if path.len() == 1 { globs.iter().map(at).collect() } else { Vec::new() }
+        let Some((name, middle)) = path.split_last() else { return Vec::new() };
+        let at = |glob: &Vec<String>| Named { module: Some(glob.iter().chain(middle).cloned().collect()), name: name.clone() };
+        globs.iter().map(at).collect()
     };
     let resolve = |path: Vec<String>| -> Option<Named> {
         let (name, middle) = path.split_last()?;
@@ -331,6 +333,18 @@ fn a_type_of_a_glob_with_the_name_of_a_type_of_the_core_counts() {
     let core = [
         ("src/core/app/frozen.rs", "pub struct Live { rows: usize }"),
         ("src/core/editor/geometry.rs", "use crate::text::markdown::*; pub struct Geometry { live: Live }"),
+    ];
+    let outside = [("src/text/markdown/kept.rs", "pub struct Live { probe: std::cell::Cell<u8> }")];
+    assert_eq!(held_outside(&core, &outside), ["src/text/markdown/kept.rs: Live.probe"]);
+}
+
+#[test]
+fn a_path_through_a_glob_counts() {
+    // MODEL-3 (B4D-10, fix review): the probe of the critic: `use crate::text::*;` and a field of
+    // the type `markdown::Live`: the cell in the `Live` of the text counts.
+    let core = [
+        ("src/core/app/frozen.rs", "pub struct Live { rows: usize }"),
+        ("src/core/editor/geometry.rs", "use crate::text::*; pub struct Geometry { live: markdown::Live }"),
     ];
     let outside = [("src/text/markdown/kept.rs", "pub struct Live { probe: std::cell::Cell<u8> }")];
     assert_eq!(held_outside(&core, &outside), ["src/text/markdown/kept.rs: Live.probe"]);
