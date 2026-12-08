@@ -200,6 +200,27 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
 }
 
+/// A file operation that the library asks for goes to the runtime, unless a waiting move or a
+/// conflict holds it.
+fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
+    if let Some(path) = waits_for_a_move(app, &op) {
+        crate::core::app::info::flash(app, format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path)));
+    } else if !super::conflict::holds_op(app, cmds, &op) {
+        cmds.push(Cmd::File(op));
+    }
+}
+
+/// The name of a waiting move that `op` would reach before the move: the file of that name is
+/// not there yet (S76-36), and a file that took the name first would make the move fail (S76-37).
+fn waits_for_a_move(app: &App, op: &FileOp) -> Option<PathBuf> {
+    let path = match op {
+        FileOp::Delete { path } | FileOp::Make { path, .. } => path,
+        FileOp::Move { old, target, .. } => [old, target].into_iter().find(|path| app.docs.moves_into(path))?,
+        FileOp::MakeFolder { .. } => return None,
+    };
+    app.docs.moves_into(path).then(|| path.clone())
+}
+
 /// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,
 /// moved or came changes in the chat, the sessions, the tree and the focus.
 fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
@@ -209,12 +230,7 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Moved { old, target, done } => file_moved(app, cmds, &old, &target, done),
         Effect::MadeFile(path) => file_made(app, cmds, path),
         Effect::Open { ticket, path, text } => crate::core::app::files_open::open_document(app, cmds, ticket, path, text),
-        // The file of a name that a waiting move goes to is not there yet (S76-36).
-        Effect::Do(FileOp::Delete { path } | FileOp::Move { old: path, .. }) if app.docs.moves_into(&path) => {
-            crate::core::app::info::flash(app, format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path)));
-        }
-        Effect::Do(op) if !super::conflict::holds_op(app, cmds, &op) => cmds.push(Cmd::File(op)),
-        Effect::Do(_) => {}
+        Effect::Do(op) => file_op(app, cmds, op),
         // The model follows the file since it asked for the move (`move_file`).
         Effect::Followed { old, .. } => cmds.push(Cmd::NoteFollowed { asked: old }),
         Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),

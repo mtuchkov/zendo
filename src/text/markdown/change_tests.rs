@@ -41,9 +41,8 @@ fn a_line_follows_its_pair_or_its_place() {
 #[test]
 fn the_run_of_pairs_in_order_is_one_pass() {
     let in_order: Vec<(usize, usize)> = (0..200_000).map(|i| (i, i + 1)).collect();
+    // The first line moved to the end: one pair out of the order of the others.
     let mut moved = in_order.clone();
-    moved.swap(0, 1);
-    moved.sort_unstable();
     moved[0].1 = 300_000;
     let time = |pairs: &Vec<(usize, usize)>| {
         let start = std::time::Instant::now();
@@ -58,4 +57,13 @@ fn the_run_of_pairs_in_order_is_one_pass() {
         search = search.min(time(&moved).0);
     }
     assert!(pass * 4 < search, "the pass took {pass:?}, the search {search:?}");
+}
+
+// DOC-19 (S81-47): a line that moved from the end to the start is out of the order of the other
+// lines: the run of the pairs leaves it out, so the edited line between them still follows its
+// place, and keeps its annotation.
+#[test]
+fn a_moved_line_does_not_take_the_place_of_an_edited_one() {
+    let (old, new) = (lines(&["a", "b", "x", "c"]), lines(&["c", "a", "b", "y"]));
+    assert_eq!(follow_all(&old, &new), [Some(1), Some(2), Some(3), Some(0)]);
 }

@@ -81,13 +81,10 @@ fn the_answer_to_a_question_of_the_program_comes_after_the_input_before_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The threads of this process that write the input of a terminal.
-fn input_threads() -> usize {
-    std::fs::read_dir("/proc/self/task").map_or(0, |tasks| tasks.flatten().filter(|task| std::fs::read_to_string(task.path().join("comm")).is_ok_and(|name| name.trim() == "zendo-pty-input")).count())
-}
-
 // S81-37: a terminal that stops or goes, or whose program ends, while a paste waits for it ends the
-// thread of its input, with the paste: nothing of it stays until zendo ends.
+// threads of its input and its output, with the paste: nothing of it stays until zendo ends. The
+// threads of each terminal hold its flag: the test counts the holders of its own terminals only,
+// so other tests in the process do not count (S81-48).
 #[test]
 fn the_input_of_a_closed_terminal_goes_with_it() {
     let paste: String = (0..1600).map(|n| format!("line {n:05} of the paste, with some words after it\n")).collect();
@@ -102,18 +99,21 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     // (S81-44); the test ends the program after the check.
     let (stopped, ends, dropped) = (start("sleep 30"), start("sleep 1"), start("sleep 1000"));
     let left = dropped.pid().expect("the program of the dropped terminal");
+    let threads = [stopped.threads(), ends.threads(), dropped.threads()];
     std::thread::sleep(Duration::from_millis(300));
-    assert_eq!(input_threads(), 3, "the pastes wait");
+    assert!(threads.iter().all(|t| t.strong_count() == 3), "the terminal and its two threads hold each flag");
     stopped.stop();
     drop(dropped);
+    // The terminal that keeps its `Cli` holds its flag still.
+    let left_over = || threads.iter().map(std::sync::Weak::strong_count).collect::<Vec<_>>();
     let until = Instant::now() + Duration::from_secs(10);
-    while input_threads() > 0 && Instant::now() < until {
+    while left_over() != [0, 1, 0] && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(50));
     }
-    let threads = input_threads();
+    let held = left_over();
     if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(left).unwrap_or(0)) {
         let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
     }
-    assert_eq!(threads, 0, "a stopped terminal, a program that ended and a dropped terminal keep no input");
+    assert_eq!(held, [0, 1, 0], "a stopped terminal, a program that ended and a dropped terminal keep no thread");
     drop(ends);
 }

@@ -19,8 +19,15 @@ fn writes_of(name: &str) -> usize {
 }
 
 /// A write of a document: "held" waits for `GO`, "never" does not end in the time of a test,
-/// "fails" fails; the other commands give nothing.
+/// "fails" fails; a move to a name with "never" does not end either; the other commands give
+/// nothing.
 fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
+    if let Cmd::File(crate::core::app::FileOp::Move { target, .. }) = &command {
+        if target.to_string_lossy().contains("never") {
+            std::thread::sleep(Duration::from_secs(30));
+        }
+        return Vec::new();
+    }
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
     WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.clone());
     match body.as_str() {
@@ -217,7 +224,7 @@ async fn the_exit_keeps_one_limit_and_names_what_it_gave_up() {
     assert_eq!(settled, 1);
     assert!(took < Duration::from_millis(700), "one limit for the whole exit: {took:?}");
     let Exit::Ends(Some(why)) = exit else { panic!("the exit gave up: {exit:?}") };
-    assert!(why.contains("a.md"), "{why}");
+    assert!(why.contains("a.md") && why.contains("backup name~~"), "{why}");
 }
 
 /// A write of `body` to `/exit/<name>` that the executor runs.
@@ -466,6 +473,12 @@ async fn a_failed_write_is_no_write_that_runs() {
 
 /// A disk whose writes fail; a body that starts with "slow" takes 300 ms first.
 fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
+    if let Cmd::File(crate::core::app::FileOp::Move { target, .. }) = &command {
+        if target.to_string_lossy().contains("never") {
+            std::thread::sleep(Duration::from_secs(30));
+        }
+        return Vec::new();
+    }
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
     if body.starts_with("slow") {
         std::thread::sleep(Duration::from_millis(300));
@@ -524,4 +537,45 @@ async fn the_exit_waits_for_a_held_move() {
     drop(executor);
     assert_eq!((a.exists(), b.exists(), std::fs::read_to_string(&c).ok().as_deref()), (false, false, Some("# A\n")), "the note is in its last file");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The app with the moves of `/exit/<old>` to `/exit/<new>`, one after the other, that the fake
+/// disk never answers, and the quit asked: a move to a name with "never" does not end in the time
+/// of a test; a move from the name of the move before is held behind it.
+fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedReceiver<Msg>) {
+    let (results, answers) = unbounded_channel();
+    let executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    let at = |name: &str| PathBuf::from(format!("/exit/{name}"));
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
+        moves.iter().for_each(|(old, new)| crate::core::app::files_apply::move_file(app, cmds, &at(old), &at(new)));
+        crate::core::app::input::quit(app, cmds);
+    });
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    (app, executor, answers)
+}
+
+#[tokio::test]
+async fn the_exit_that_waits_for_a_move_shows_it_and_names_it() {
+    // WRITE-7, FAIL-6 (S76-38): while the exit waits only for moves, the screen shows "saving…";
+    // at the limit the exit names the move that did not end with its two names, with no words of
+    // a backup, which a move does not leave.
+    let (mut app, mut executor, mut answers) = quitting_with_moves(&[("m.md", "never-n.md")]);
+    let (left, frames, _) = leave_now(&mut app, &executor, &mut answers, Duration::from_millis(200)).await;
+    assert_eq!(left, Left::Ends);
+    assert!(frames[0].contains("saving…"), "{}", frames[0]);
+    let why = end(&mut app, &mut executor, Duration::from_millis(100), |_: &mut App, _: &Executor| {}).expect("the exit names the move");
+    assert!(why.contains("the move of /exit/m.md to /exit/never-n.md"), "{why}");
+    assert!(!why.contains("backup"), "{why}");
+}
+
+#[tokio::test]
+async fn a_held_move_is_named_when_the_move_before_it_ended() {
+    // WRITE-7, FAIL-6 (S76-38): the first move ended, but its answer came after the limit: the move
+    // held behind it never went to the runtime, and the exit names only that one.
+    let (mut app, mut executor, mut answers) = quitting_with_moves(&[("p.md", "q.md"), ("q.md", "r.md")]);
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_millis(100)).await.0, Left::Ends);
+    let why = end(&mut app, &mut executor, Duration::from_secs(5), |_: &mut App, _: &Executor| {}).expect("the exit names the held move");
+    assert!(why.contains("the move of /exit/q.md to /exit/r.md") && !why.contains("p.md"), "{why}");
+    assert!(!why.contains("backup"), "{why}");
 }

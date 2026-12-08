@@ -76,14 +76,11 @@ pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: D
 }
 
 /// The end of the executor, with the limit `limit`: a command in order that still runs then is
-/// given up. The message names the documents whose writes did not end, for the screen and for the
-/// terminal after the exit (FAIL-6, S76-5).
+/// given up. The message names the documents whose writes did not end and the moves that had no
+/// answer, for the screen and for the terminal after the exit (FAIL-6, S76-5, S76-38).
 pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
-    let change = executor.finish(limit)?;
-    let mut names: Vec<String> = app.docs.writes().running_paths().iter().map(|p| p.display().to_string()).collect();
-    names.sort();
-    let what = if names.is_empty() { change.to_string() } else { format!("the write of {}", names.join(", ")) };
-    let why = format!("zendo ended before {what} ended: a file written in place keeps its backup name~~ for the next start");
+    let change = executor.finish(limit);
+    let why = given_up(app, change)?;
     // The commands of this step have no executor to go to: it ends.
     let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, why.clone()));
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
@@ -91,6 +88,21 @@ pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: im
     draw(app, executor);
     executor.give_up();
     Some(why)
+}
+
+/// What the exit gave up: the writes that run, the moves that wait, or else the change of the
+/// command in order that did not end. When the commands in order all ended, a move that went to
+/// the runtime is done and only a held move is not. Only a write leaves a backup (S76-38).
+fn given_up(app: &App, change: Option<&'static str>) -> Option<String> {
+    let mut names: Vec<String> = app.docs.writes().running_paths().iter().map(|p| p.display().to_string()).collect();
+    names.sort();
+    let moves = app.docs.moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display()));
+    let writes = (!names.is_empty()).then(|| format!("the write of {}", names.join(", ")));
+    let named: Vec<String> = writes.clone().into_iter().chain(moves).collect();
+    let what = if named.is_empty() { change?.to_string() } else { named.join(" and ") };
+    let backup = writes.is_some() || change == Some("the write of a document");
+    let words = if backup { ": a file written in place keeps its backup name~~ for the next start" } else { "" };
+    Some(format!("zendo ended before {what} ended{words}"))
 }
 
 /// A way out of the loop with no exit, as an error of the draw: the executor ends within the

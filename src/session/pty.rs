@@ -249,6 +249,15 @@ fn claude_options(b: &mut CommandBuilder, dir: &Path, n: usize, state_file: &Pat
     Ok(())
 }
 
+impl Cli {
+    /// The flag of the threads of the terminal: each thread and the `Cli` hold it, so its count
+    /// tells which of them are there still (S81-48).
+    #[cfg(test)]
+    pub(super) fn threads(&self) -> std::sync::Weak<std::sync::atomic::AtomicBool> {
+        Arc::downgrade(&self.alive)
+    }
+}
+
 /// The threads of the terminal end with it, also while its program runs on (S81-37).
 impl Drop for Cli {
     fn drop(&mut self) {

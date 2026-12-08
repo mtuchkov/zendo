@@ -560,3 +560,44 @@ fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
     }
     assert!(deleted(&mut app), "the delete goes once the moves are done");
 }
+
+/// The note of `a` moves to `b` and then, held behind that move, to `c`; no answer came yet.
+fn moving_twice(a: &Path, b: &Path, c: &Path) -> App {
+    let (mut app, mut cmds) = one_note(a);
+    super::move_file(&mut app, &mut cmds, a, b);
+    super::move_file(&mut app, &mut cmds, b, c);
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    app
+}
+
+/// The tree asks for `op`: whether it goes to the runtime.
+fn goes(app: &mut App, op: FileOp) -> bool {
+    let mut cmds = crate::core::app::Commands::default();
+    super::files_said(app, &mut cmds, Effect::Do(op));
+    crate::core::app::step::finish(app, cmds).iter().any(|cmd| matches!(cmd, Cmd::File(_)))
+}
+
+#[test]
+fn a_rename_onto_the_name_of_a_waiting_move_waits_for_it() {
+    // FILES-13 (S76-37): while the move to c.md is held, another file renamed to c.md, or a new
+    // file there, would take the name first; the held move would then be refused, and its take-back
+    // would give the keys of that file to the note. They do not go, and the screen says why.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let mut app = moving_twice(&a, &b, &c);
+    let x = PathBuf::from("/r/docs/notes/x.md");
+    assert!(!goes(&mut app, FileOp::Move { old: x.clone(), target: c.clone(), done: Some("renamed") }), "the rename waits for the move");
+    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(!goes(&mut app, FileOp::Make { path: c.clone(), title: None, template: None }), "a new file there waits too");
+    assert!(!goes(&mut app, FileOp::Move { old: x.clone(), target: b.clone(), done: Some("renamed") }), "the name of the first move waits too");
+    assert!(goes(&mut app, FileOp::Move { old: x, target: PathBuf::from("/r/docs/notes/y.md"), done: Some("renamed") }), "another name goes");
+}
+
+#[test]
+fn a_rename_of_a_note_whose_move_waits_waits_for_it() {
+    // FILES-13 (S76-39): the tree renames the note at its last name while its moves wait: the file
+    // is not there yet, so the rename does not go.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let mut app = moving_twice(&a, &b, &c);
+    assert!(!goes(&mut app, FileOp::Move { old: c, target: PathBuf::from("/r/docs/notes/d.md"), done: Some("renamed") }), "the rename waits for the move");
+    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+}

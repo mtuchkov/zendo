@@ -108,6 +108,13 @@ impl Docs {
         self.moving.any()
     }
 
+    /// The moves that wait for their answers, as their old and new names, in the order of their
+    /// asks: the exit names them when it gives them up (S76-38). With `sent` false only the held
+    /// ones, which never went to the runtime.
+    pub(crate) fn moves_waiting(&self, sent: bool) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
+        self.moving.0.iter().filter(|ask| sent || !ask.sent).map(|ask| (ask.old.clone(), ask.new.clone())).collect()
+    }
+
     /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
     pub(crate) fn moves_into(&self, path: &std::path::Path) -> bool {
         self.moving.goes_to(path)
