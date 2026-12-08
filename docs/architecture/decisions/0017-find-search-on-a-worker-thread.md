@@ -2,6 +2,7 @@
 status: "approved"
 approved: "2026-11-17"
 date: "2026-11-17"
+note: "ADR 0028 changes the mechanism: the worker thread and its poll become a command and a subscription of the runtime (ASYNC-3, SUB-2), and the number of a query becomes a ticket (TICKET-1). The decisions for the user stay: the search does not stall the UI and uses the ripgrep crates."
 sources:
   - "The user, 2026-11-17: the search shall not block the UI thread; files change often, so no cache between searches; measure first; use ripgrep as a crate."
   - "../../zendo/find-background.md (FIND-36 to FIND-43)"

@@ -2,6 +2,7 @@
 status: "approved"
 approved: "2026-11-19"
 date: "2026-11-19"
+note: "Under ADR 0028 the frozen rows stay state of the model."
 sources:
   - "docs/zendo/panes/transcript-selection.md (PANES-50 to PANES-58)"
   - "docs/zendo/chat.md (CLAUDE-29)"
