@@ -12,6 +12,8 @@ use ratatui::backend::Backend;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Position;
 
+pub use super::tty::{Given, Hold, Shared};
+
 /// A frame of the loop: its number, its cells, and the place of the cursor, none for no cursor.
 pub struct Frame {
     pub number: u64,
@@ -82,45 +84,6 @@ impl Slot {
     }
 }
 
-/// The terminal of the writer and of the way back to the shell: the writer holds its lock for each
-/// frame and each block of bytes; once it went back, the writer writes nothing more (FAIL-8).
-#[derive(Default)]
-pub struct Shared {
-    lock: Mutex<()>,
-    back: std::sync::atomic::AtomicBool,
-}
-
-/// The terminal that the writer and the way back share.
-pub type Given = Arc<Shared>;
-
-impl Shared {
-    /// The terminal goes back to the shell: the writer writes nothing more, and a write in flight
-    /// ends first, within `wait`. The lock, when it came, is held while the caller restores.
-    pub fn give_back(&self, wait: Duration) -> Option<std::sync::MutexGuard<'_, ()>> {
-        self.back.store(true, std::sync::atomic::Ordering::SeqCst);
-        let until = Instant::now() + wait;
-        loop {
-            match self.lock.try_lock() {
-                Ok(guard) => return Some(guard),
-                Err(std::sync::TryLockError::Poisoned(guard)) => return Some(guard.into_inner()),
-                Err(std::sync::TryLockError::WouldBlock) if Instant::now() < until => std::thread::sleep(Duration::from_millis(5)),
-                Err(std::sync::TryLockError::WouldBlock) => return None,
-            }
-        }
-    }
-
-    /// The lock of the terminal for one write; none once the terminal went back.
-    fn hold(&self) -> Option<std::sync::MutexGuard<'_, ()>> {
-        let guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        (!self.back.load(std::sync::atomic::Ordering::SeqCst)).then_some(guard)
-    }
-
-    /// The terminal went back to the shell.
-    pub fn is_back(&self) -> bool {
-        self.back.load(std::sync::atomic::Ordering::SeqCst)
-    }
-}
-
 /// The writer thread of the frames, and the next number of a frame.
 pub struct Writer {
     slot: Arc<Slot>,
@@ -130,10 +93,10 @@ pub struct Writer {
 
 impl Writer {
     /// Starts the writer of `terminal`; `out` takes the bytes between frames, and `written` hears
-    /// of each frame that the writer wrote. While the writer writes it holds `given`; once
-    /// `given` is true, the terminal went back to the shell, and the writer writes nothing more
-    /// (FAIL-8).
-    pub fn spawn<B>(mut terminal: Terminal<B>, mut out: impl Write + Send + 'static, given: Given, written: impl Fn(Written) + Send + 'static) -> Self
+    /// of each frame that the writer wrote. The writer holds `given` as `hold` says; once the
+    /// terminal went back to the shell, the writer writes nothing more, also at its end (FAIL-8).
+    /// The end of the thread drops `written`: the loop hears that the writer is gone (S81-12).
+    pub fn spawn<B>(mut terminal: Terminal<B>, mut out: impl Write + Send + 'static, (given, hold): (Given, Hold), written: impl Fn(Written) + Send + 'static) -> Self
     where
         B: Backend + Send + 'static,
         B::Error: 'static,
@@ -141,21 +104,10 @@ impl Writer {
         let slot = Arc::new(Slot::default());
         let from = Arc::clone(&slot);
         let thread = std::thread::Builder::new().name("zendo-frames".into()).spawn(move || {
-            while let Some((frame, bytes)) = from.take() {
-                let Some(_held) = given.hold() else {
-                    // The terminal went back: its end writes nothing either (FAIL-8).
-                    return std::mem::forget(terminal);
-                };
-                match frame.map(|frame| from.write(&mut terminal, &frame)) {
-                    Some(Drew::Wrote(frame)) => written(frame),
-                    // A terminal that fails shows no frame more: the loop finds the writer gone.
-                    Some(Drew::Failed) => return,
-                    Some(Drew::Skipped) | None => {}
-                }
-                if !bytes.is_empty() {
-                    // A failed write of a sequence changes only the look of the terminal.
-                    let _ = out.write_all(&bytes).and_then(|()| out.flush());
-                }
+            serve(&from, (&mut terminal, &mut out), (&given, hold), written);
+            if given.is_back() {
+                // The terminal went back: the end of the terminal writes nothing either (S81-9).
+                std::mem::forget(terminal);
             }
         });
         Self { slot, next: 1, thread: thread.ok() }
@@ -235,6 +187,32 @@ impl Write for Bytes {
 
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
+    }
+}
+
+/// The loop of the writer thread: each frame and the bytes after it, until the end, a terminal
+/// that fails, or the way back to the shell.
+fn serve<B>(from: &Slot, (terminal, out): (&mut Terminal<B>, &mut impl Write), (given, hold): (&Given, Hold), written: impl Fn(Written))
+where
+    B: Backend,
+    B::Error: 'static,
+{
+    while let Some((frame, bytes)) = from.take() {
+        let held = match hold {
+            Hold::EachFrame => given.hold().map(Some),
+            Hold::EachWrite => (!given.is_back()).then_some(None),
+        };
+        let Some(_held) = held else { return };
+        match frame.map(|frame| from.write(terminal, &frame)) {
+            Some(Drew::Wrote(frame)) => written(frame),
+            // A terminal that fails shows no frame more: the loop finds the writer gone.
+            Some(Drew::Failed) => return,
+            Some(Drew::Skipped) | None => {}
+        }
+        if !bytes.is_empty() {
+            // A failed write of a sequence changes only the look of the terminal.
+            let _ = out.write_all(&bytes).and_then(|()| out.flush());
+        }
     }
 }
 

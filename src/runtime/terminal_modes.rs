@@ -3,7 +3,10 @@
 use super::caret;
 use crate::core::app::App;
 use ratatui::crossterm::event::{DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste, EnableFocusChange, EnableMouseCapture};
-use ratatui::crossterm::execute;
+use ratatui::crossterm::{execute, queue};
+
+/// CAN: the terminal drops an escape sequence that it has not ended.
+const CANCEL: u8 = 0x18;
 
 /// Paste, mouse, and the kitty keyboard protocol where the terminal has it: then ctrl-i is not tab,
 /// and shift-enter is not enter.
@@ -16,13 +19,20 @@ pub fn terminal_on() {
     }
 }
 
+/// The modes of zendo go off, and the cursor shows (S81-9), in one write: first a cancel of a
+/// sequence that a frame left open (FAIL-8).
 pub fn terminal_off() {
-    use ratatui::crossterm::cursor::SetCursorStyle;
+    use ratatui::crossterm::cursor::{SetCursorStyle, Show};
     use ratatui::crossterm::event::PopKeyboardEnhancementFlags;
+    use std::io::Write;
+    let mut off = vec![CANCEL];
     if KITTY.swap(false, std::sync::atomic::Ordering::Relaxed) {
-        let _ = execute!(std::io::stdout(), PopKeyboardEnhancementFlags);
+        let _ = queue!(off, PopKeyboardEnhancementFlags);
     }
-    let _ = execute!(std::io::stdout(), DisableBracketedPaste, DisableMouseCapture, DisableFocusChange, SetCursorStyle::DefaultUserShape, ratatui::crossterm::style::Print(caret::RESET_COLOR));
+    let _ = queue!(off, DisableBracketedPaste, DisableMouseCapture, DisableFocusChange, SetCursorStyle::DefaultUserShape, ratatui::crossterm::style::Print(caret::RESET_COLOR), Show);
+    let mut stdout = std::io::stdout().lock();
+    let _ = stdout.write_all(&off).and_then(|()| stdout.flush());
+    drop(stdout);
     // A panic of the loop inside `cursor_shape` holds the lock: the hook of the panic does not wait.
     match SHAPE.try_lock() {
         Ok(mut shape) => *shape = None,

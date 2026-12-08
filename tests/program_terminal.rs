@@ -40,6 +40,8 @@ struct Program {
     screen: Arc<Mutex<vt100::Parser>>,
     /// Each byte that the program wrote to its terminal.
     wrote: Arc<Mutex<Vec<u8>>>,
+    /// The terminal reads what the program writes; when false, the writes of the program block.
+    reads: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// zendo without an agent in a terminal of 120 by 40, in `root`.
@@ -80,9 +82,17 @@ fn in_terminal(command: CommandBuilder) -> Program {
     let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
     let wrote = Arc::new(Mutex::new(Vec::new()));
     let (mut reader, seen, all) = (pair.master.try_clone_reader().unwrap(), screen.clone(), wrote.clone());
+    let reads = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let read_on = Arc::clone(&reads);
     std::thread::spawn(move || {
         let mut bytes = [0u8; 4096];
-        while let Ok(n @ 1..) = reader.read(&mut bytes) {
+        while let Ok(n @ 1..) = {
+            // A terminal that does not read: the writes of the program block.
+            while !read_on.load(std::sync::atomic::Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            reader.read(&mut bytes)
+        } {
             seen.lock().unwrap().process(&bytes[..n]);
             all.lock().unwrap().extend_from_slice(&bytes[..n]);
         }
@@ -90,7 +100,7 @@ fn in_terminal(command: CommandBuilder) -> Program {
     let writer = pair.master.take_writer().unwrap();
     // The terminal lives as long as the test: the child reads from it.
     std::mem::forget(pair.master);
-    Program { child, keys: writer, screen, wrote }
+    Program { child, keys: writer, screen, wrote, reads }
 }
 
 /// Wait at most 20 s until `done` holds; the timeout shows the screen.
@@ -226,6 +236,7 @@ fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
 /// What the terminal gets when a program leaves the alternate screen, lets the mouse go, and
 /// ends the bracketed paste and the focus events.
 const LEAVE_SCREEN: &str = "\x1b[?1049l";
+const SHOW_CURSOR: &str = "\x1b[?25h";
 const MODES_OFF: [&str; 3] = ["\x1b[?1000l", "\x1b[?2004l", "\x1b[?1004l"];
 
 /// The test program that holds the terminal as zendo does and panics: on the thread of the
@@ -235,6 +246,13 @@ fn panics(mode: &str) -> Program {
     command.arg(mode);
     command.env("TERM", "xterm-256color");
     in_terminal(command)
+}
+
+/// `panics` on a terminal that does not read until the test lets it.
+fn panics_blocked(mode: &str) -> Program {
+    let program = panics(mode);
+    program.reads.store(false, std::sync::atomic::Ordering::SeqCst);
+    program
 }
 
 // FAIL-8: a panic of the loop gives the terminal back as zendo got it, the modes of the mouse,
@@ -303,20 +321,29 @@ fn zendo_arms_the_guard_of_the_terminal() {
     assert!(!include_str!("../src/runtime/terminal_panic.rs").contains("env::var"), "the guard reads no variable of the environment");
 }
 
-// FAIL-8 (S81-1): a panic of the loop while the writer of the frames writes a slow frame and a
-// newer frame waits: the terminal goes back once, and no byte of a frame comes after it.
+// FAIL-8 (S81-1, S81-9, S81-10): a panic of the loop while the writer of the frames is blocked in
+// the middle of a frame, on a terminal that does not read: the terminal goes back once, with the
+// cursor shown, and after it comes only the failure: no byte of a frame, no bell.
 #[test]
 fn no_frame_comes_after_the_terminal_went_back() {
-    let Program { mut child, screen, wrote, .. } = panics("writer");
+    let Program { mut child, screen, wrote, reads, .. } = panics_blocked("writer");
+    std::thread::sleep(Duration::from_millis(1500));
+    reads.store(true, std::sync::atomic::Ordering::SeqCst);
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let said = "a panic of the loop while the writer writes";
     until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
     std::thread::sleep(Duration::from_millis(500));
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     let left = output.find(LEAVE_SCREEN).expect("the program left the alternate screen");
-    assert!(!output[left..].contains("2222"), "a frame came after the terminal went back: {output:?}");
-    assert!(!output[left..].contains("1111"), "{output:?}");
+    let after = &output[left + LEAVE_SCREEN.len()..];
+    assert!(!after.contains(['\x1b', '\x07']), "a frame came after the terminal went back: {after:?}");
+    assert!(after.trim_start().starts_with("thread "), "only the failure comes after the terminal went back: {after:?}");
     assert_eq!(output.matches(LEAVE_SCREEN).count(), 1, "{output:?}");
+    let back = output[..left].rfind('\x18').expect("the way back cancels a sequence that a frame left open");
+    for off in MODES_OFF.iter().chain(&[SHOW_CURSOR]) {
+        assert!(output[back..left].contains(off), "the way back has {off:?}: {:?}", &output[back..left]);
+    }
+    assert!(!output[back..left].contains("\x1b[38;5;"), "no cell of a frame inside the way back: {:?}", &output[back..left]);
 }
 
 // RESP-1, FRAME-7 (S81-3): the program with its log of actions on: an action of a key gets its

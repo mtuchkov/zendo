@@ -35,13 +35,16 @@ use tokio::sync::mpsc;
 pub(super) type Begin = fn(&App, &mut Start, mpsc::UnboundedSender<Msg>) -> Executor;
 
 /// The loop of the program on the terminal `term`, which a writer of the frames takes over
-/// (FRAME-1).
+/// (FRAME-1) through a terminal of its own (FAIL-8, S81-1): the terminal of ratatui writes
+/// nothing more.
 pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start) -> Result<()> {
-    run_on((term, std::io::stdout()), app, keys, start, begin).await
+    drop(term);
+    run_on(crate::runtime::tty::writer_terminal(&Restore::given())?, app, keys, start, begin).await
 }
 
-/// The loop on the terminal `term`, whose other bytes go to `out`, with the executor of `begin`.
-pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>((term, out): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
+/// The loop on the terminal `term`, whose other bytes go to `out`, which the writer holds as
+/// `hold` says, with the executor of `begin`.
+pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>((term, out, hold): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static, crate::runtime::frames::Hold), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
     // The services of the runtime are asked for their news this often; the core hears of a
     // change only (SUB-3).
     let mut poll = tokio::time::interval(POLL);
@@ -49,7 +52,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
     start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let size = term.size().ok();
-    let mut screen = open_screen(term, out);
+    let mut screen = open_screen((term, out, hold));
     let mut executor = begin(app, start, results_tx);
     told_the_terminal(app, &executor, size);
     // What the notes sync wanted the user to know when the model heard of it last.
@@ -84,8 +87,12 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
         let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
-            // The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7).
-            Some(frame) = screen.reports.recv() => written(app, &executor, &mut screen.writes, frame),
+            // The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7). A writer that is
+            // gone ends the loop at the next draw, now (S81-12).
+            report = screen.reports.recv() => match report {
+                Some(frame) => written(app, &executor, &mut screen.writes, frame),
+                None => dirty = true,
+            },
             Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),
             // A terminal printed: the model gets its screen, one snapshot for a burst of output,
             // so that a program that floods its terminal does not hold the keys (ASYNC-2).

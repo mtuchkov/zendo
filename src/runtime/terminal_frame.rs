@@ -33,8 +33,9 @@ pub(super) struct Screen {
 }
 
 impl Screen {
-    /// The screen of `terminal`, whose other bytes go to `out`.
-    pub(super) fn new<B>(terminal: Terminal<B>, out: impl std::io::Write + Send + 'static) -> Self
+    /// The screen of `terminal`, whose other bytes go to `out`; the writer holds the terminal as
+    /// `hold` says.
+    pub(super) fn new<B>(terminal: Terminal<B>, out: impl std::io::Write + Send + 'static, hold: crate::runtime::frames::Hold) -> Self
     where
         B: Backend + Send + 'static,
         B::Error: 'static,
@@ -42,7 +43,7 @@ impl Screen {
         let size = terminal.size().unwrap_or_default();
         let canvas = Terminal::new(TestBackend::new(size.width, size.height)).expect("a terminal in memory");
         let (wrote, reports) = mpsc::unbounded_channel();
-        let writer = Writer::spawn(terminal, out, super::Restore::given(), move |frame| {
+        let writer = Writer::spawn(terminal, out, (super::Restore::given(), hold), move |frame| {
             let _ = wrote.send(frame);
         });
         Self { canvas, writer, reports, writes: Writes::default() }
@@ -69,8 +70,9 @@ impl Screen {
 
 /// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
 pub(super) fn draw(screen: &mut Screen, app: &mut App, executor: &Executor, why: Redraw) -> Result<()> {
-    // A writer that is gone shows nothing more: the loop ends, and the terminal goes back.
-    anyhow::ensure!(!screen.writer.gone(), "the writer of the frames stopped");
+    // A writer that is gone shows nothing more: the loop ends, and the terminal goes back. Its
+    // reports end as its thread ends (S81-12).
+    anyhow::ensure!(!screen.writer.gone() && !screen.reports.is_closed(), "the writer of the frames stopped");
     let (frame, cursor, hits) = frame(&mut screen.canvas, app, executor, why)?;
     let (number, replaced) = screen.writer.show(frame.clone(), cursor, crate::core::app::count::frames(app));
     screen.writes.built(number, replaced, (frame, hits));

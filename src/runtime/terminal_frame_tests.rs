@@ -144,7 +144,7 @@ async fn a_slow_write_at_the_exit_is_a_record() {
     let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
     let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
     executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 5));
-    let mut screen = Screen::new(Terminal::new(Slow(TestBackend::new(40, 10), Duration::from_secs(2))).unwrap(), std::io::sink());
+    let mut screen = Screen::new(Terminal::new(Slow(TestBackend::new(40, 10), Duration::from_secs(2))).unwrap(), std::io::sink(), crate::runtime::frames::Hold::EachFrame);
     draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
     std::thread::sleep(Duration::from_millis(150));
     let start = Instant::now();

@@ -88,7 +88,7 @@ fn the_writer_writes_only_the_newest_frame() {
     let got = Arc::new(Mutex::new(Vec::new()));
     let backend = Gated { inner: TestBackend::new(2, 1), gate: Arc::clone(&gate), got: Arc::clone(&got) };
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), Given::default(), move |w| { let _ = tell.send(w.number); });
+    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
     drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
@@ -120,7 +120,7 @@ fn the_writer_draws_the_frame_and_the_bytes_of_the_loop() {
         }
     }
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(TestBackend::new(4, 2)).unwrap(), Out(bytes_in), Given::default(), move |w| { let _ = tell.send(w); });
+    let mut writer = Writer::spawn(Terminal::new(TestBackend::new(4, 2)).unwrap(), Out(bytes_in), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w); });
     writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 1);
     let first = told.recv_timeout(Duration::from_secs(5)).expect("the first frame");
     assert_eq!((first.number, first.shows), (1, 1));
@@ -139,7 +139,7 @@ fn a_terminal_given_back_gets_no_frame() {
     let got = Arc::new(Mutex::new(Vec::new()));
     let gate = Arc::new((Mutex::new((false, true)), Condvar::new()));
     let backend = Gated { inner: TestBackend::new(2, 1), gate, got: Arc::clone(&got) };
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), Arc::clone(&given), |_| {});
+    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), (Arc::clone(&given), Hold::EachFrame), |_| {});
     writer.show(lines("f1"), None, 1);
     let start = Instant::now();
     while got.lock().unwrap().is_empty() && start.elapsed() < Duration::from_secs(5) {
@@ -157,7 +157,7 @@ fn a_panic_does_not_wait_for_a_terminal_that_blocks() {
     // panic does not wait for the terminal, so the restore and the exit go on.
     let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
     let backend = Gated { inner: TestBackend::new(2, 1), gate: Arc::clone(&gate), got: Arc::default() };
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), Given::default(), |_| {});
+    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), |_| {});
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
     drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
@@ -202,6 +202,7 @@ impl Backend for Recorder {
         self.inner.hide_cursor()
     }
     fn show_cursor(&mut self) -> Result<(), Self::Error> {
+        self.got.lock().unwrap().order.push("show");
         self.inner.show_cursor()
     }
     fn get_cursor_position(&mut self) -> Result<Position, Self::Error> {
@@ -253,7 +254,7 @@ fn the_terminal_gets_the_cells_and_the_cursor_of_each_frame() {
     let got = Arc::new(Mutex::new(Got::default()));
     let backend = Recorder { inner: TestBackend::new(4, 2), drawn: 0, got: Arc::clone(&got) };
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), Order(Arc::clone(&got)), Given::default(), move |w| {
+    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), Order(Arc::clone(&got)), (Given::default(), Hold::EachFrame), move |w| {
         let _ = tell.send(w.number);
     });
     let wait = |number: u64| assert_eq!(told.recv_timeout(Duration::from_secs(5)).ok(), Some(number));
@@ -270,7 +271,8 @@ fn the_terminal_gets_the_cells_and_the_cursor_of_each_frame() {
     assert_eq!(got.flushes.first(), Some(&(8, "abcd".to_string(), Some(Position::new(1, 1)))), "the cells and the cursor of the frame");
     assert_eq!(got.flushes.len(), 2, "the frame of another size is not written: {:?}", got.flushes);
     assert_eq!(got.flushes[1].0, 0, "an equal frame sends no cell: {:?}", got.flushes);
-    assert_eq!(got.order[..2], ["frame", "bytes"], "the bytes come after the frame");
+    let order: Vec<&str> = got.order.iter().copied().filter(|call| *call != "show").collect();
+    assert_eq!(order[..2], ["frame", "bytes"], "the bytes come after the frame");
 }
 
 /// A terminal whose writes fail with an error of the kind `kind`.
@@ -318,7 +320,7 @@ impl Backend for Fails {
 /// numbers of the frames that it reported.
 fn failing(kind: std::io::ErrorKind) -> (Writer, mpsc::Receiver<u64>) {
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(Fails { inner: TestBackend::new(2, 1), kind }).unwrap(), std::io::sink(), Given::default(), move |w| { let _ = tell.send(w.number); });
+    let mut writer = Writer::spawn(Terminal::new(Fails { inner: TestBackend::new(2, 1), kind }).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
     writer.show(lines("f1"), None, 1);
     (writer, told)
 }
@@ -347,7 +349,7 @@ fn the_end_of_the_writer_names_the_write_that_still_runs() {
     // does not wait for it.
     let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
     let backend = Gated { inner: TestBackend::new(2, 1), gate: Arc::clone(&gate), got: Arc::default() };
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), Given::default(), |_| {});
+    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), |_| {});
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
     drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
@@ -364,8 +366,35 @@ fn the_end_of_the_writer_names_the_write_that_still_runs() {
     let running = running.expect("the end does not wait for the terminal");
     assert!(running.is_some_and(|(number, took)| number == 1 && took >= Duration::from_millis(60)), "{running:?}");
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(TestBackend::new(2, 1)).unwrap(), std::io::sink(), Given::default(), move |w| { let _ = tell.send(w.number); });
+    let mut writer = Writer::spawn(Terminal::new(TestBackend::new(2, 1)).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
     writer.show(lines("f1"), None, 1);
     assert_eq!(writer.finish_within(Duration::from_secs(5)), None, "no write runs");
     assert_eq!(told.try_iter().collect::<Vec<_>>(), [1], "the frame that waited is written");
+}
+
+/// The calls that a terminal of 4 by 2 got from a writer that wrote one frame with a hidden
+/// cursor and then ended, after the terminal went back to the shell when `back`.
+fn ended(back: bool) -> Vec<&'static str> {
+    let given = Given::default();
+    let got = Arc::new(Mutex::new(Got::default()));
+    let backend = Recorder { inner: TestBackend::new(4, 2), drawn: 0, got: Arc::clone(&got) };
+    let (tell, told) = mpsc::channel();
+    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), (Arc::clone(&given), Hold::EachFrame), move |w| {
+        let _ = tell.send(w.number);
+    });
+    writer.show(Buffer::with_lines(["abcd", "efgh"]), None, 1);
+    assert_eq!(told.recv_timeout(Duration::from_secs(5)).ok(), Some(1));
+    if back {
+        drop(given.give_back(Duration::from_secs(1)));
+    }
+    writer.finish();
+    std::mem::take(&mut got.lock().unwrap().order)
+}
+
+#[test]
+fn the_end_of_a_writer_whose_terminal_went_back_writes_nothing() {
+    // FAIL-8 (S81-9): the end of the terminal shows a hidden cursor; once the terminal went back
+    // to the shell, the end of the writer writes nothing, and the way back shows the cursor.
+    assert_eq!(ended(false).last(), Some(&"show"), "the end of the terminal shows the cursor");
+    assert!(!ended(true).contains(&"show"), "nothing after the way back");
 }

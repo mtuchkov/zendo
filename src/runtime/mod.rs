@@ -19,6 +19,7 @@ pub mod services;
 pub mod sources;
 pub mod terminal;
 pub mod test_folder;
+pub mod tty;
 mod writer;
 
 pub use driver::Driver;

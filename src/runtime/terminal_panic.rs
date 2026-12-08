@@ -17,22 +17,23 @@ static GAVE_BACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// The terminal that the writer of the frames and the way back share (FAIL-8).
 static GIVEN: std::sync::LazyLock<crate::runtime::frames::Given> = std::sync::LazyLock::new(Default::default);
 
-/// How long the way back waits for a write of a frame in flight: a terminal that blocks does not
-/// keep the failure from the user.
+/// How long the way back waits for a write of a frame in flight, when the writer holds the
+/// terminal for each frame: a terminal that blocks does not keep the failure from the user. The
+/// writer of a terminal of its own holds it for one write call that does not block (S81-1).
 const WRITE_IN_FLIGHT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Gives the terminal back on each way out of the loop: its end, an error, and a panic.
 pub struct Restore;
 
 impl Restore {
-    /// After `ratatui::init`, on the thread of the loop: the hook of ratatui, which leaves the
-    /// raw mode and the alternate screen and prints, acts for a panic of this thread only, after
-    /// the modes of zendo went off.
-    /// The mark that the writer of the frames holds while it writes (FAIL-8).
+    /// The terminal that the writer of the frames holds while it writes (FAIL-8).
     pub fn given() -> crate::runtime::frames::Given {
         std::sync::Arc::clone(&GIVEN)
     }
 
+    /// After `ratatui::init`, on the thread of the loop: the hook of ratatui, which leaves the
+    /// raw mode and the alternate screen and prints, acts for a panic of this thread only, after
+    /// the modes of zendo went off.
     pub fn arm() -> Self {
         let (of_loop, leave) = (std::thread::current().id(), std::panic::take_hook());
         std::panic::set_hook(Box::new(move |panic| {

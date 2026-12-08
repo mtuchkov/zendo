@@ -3,25 +3,38 @@
 //! guard `zendo::runtime::terminal::Restore`, and the modes of
 //! `zendo::runtime::terminal::terminal_on`, in the order of `main` of zendo. With the argument
 //! `thread` another thread panics, and the program goes on and ends as zendo ends; with `writer`
-//! the loop panics while the writer of the frames writes a slow frame and a newer one waits; else
-//! the thread of the loop panics. zendo itself has no such switch.
+//! the loop panics while the writer of the frames writes frames that fill a terminal that does
+//! not read; else the thread of the loop panics. zendo itself has no such switch.
 use std::io::Write;
 
-/// The bytes between frames: the first block takes a second, as a terminal that blocks, longer
-/// than the way back waits for it.
-struct Slow(bool);
-
-impl Write for Slow {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        if !std::mem::replace(&mut self.0, true) {
-            std::thread::sleep(std::time::Duration::from_millis(1000));
+/// The frames of the writer: more than a terminal that does not read takes, so that the writer
+/// blocks in the middle of a frame, and the loop panics then (S81-1, S81-10).
+fn writer_panics(terminal: ratatui::DefaultTerminal) -> ! {
+    let size = terminal.size().unwrap_or_default();
+    // The writer of the frames as zendo starts it, on a terminal of its own.
+    drop(terminal);
+    let (terminal, out, hold) = zendo::runtime::tty::writer_terminal(&zendo::runtime::terminal::Restore::given()).expect("the terminal of the writer");
+    let mut writer = zendo::runtime::frames::Writer::spawn(terminal, out, (zendo::runtime::terminal::Restore::given(), hold), |_| {});
+    // Each cell has a color of its own: a frame is many writes of the terminal.
+    let frame = |n: u16| {
+        let area = ratatui::layout::Rect::new(0, 0, size.width, size.height);
+        let mut buffer = ratatui::buffer::Buffer::empty(area);
+        for position in area.positions() {
+            let color = ratatui::style::Color::Indexed(u8::try_from((position.x + position.y + n) % 200).unwrap_or(0));
+            buffer[position].set_symbol(&(n % 10).to_string()).set_fg(color);
         }
-        std::io::stdout().write(bytes)
+        buffer
+    };
+    for n in 0..60 {
+        writer.show(frame(n), None, 0);
+        let _ = writer.bytes().write_all(b"\x07");
+        std::thread::sleep(std::time::Duration::from_millis(5));
     }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        std::io::stdout().flush()
-    }
+    // The writer has frames to write after the panic: none of them may come (S81-1).
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| panic!("a panic of the loop while the writer writes")));
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    drop((writer, panicked));
+    std::process::exit(101);
 }
 
 fn main() {
@@ -30,23 +43,7 @@ fn main() {
     let restore = zendo::runtime::terminal::Restore::arm();
     zendo::runtime::terminal::terminal_on();
     if mode == "writer" {
-        let size = terminal.size().unwrap_or_default();
-        let mut writer = zendo::runtime::frames::Writer::spawn(terminal, Slow(false), zendo::runtime::terminal::Restore::given(), |_| {});
-        let frame = |text: &str| {
-            let mut buffer = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::new(0, 0, size.width, size.height));
-            buffer.set_string(0, 0, text, ratatui::style::Style::default());
-            buffer
-        };
-        writer.show(frame("11111111111111111111"), None, 0);
-        let mut bytes = writer.bytes();
-        let _ = bytes.write_all(b"\x07");
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        writer.show(frame("22222222222222222222"), None, 0);
-        // The writer has time to write after the panic: it must not (S81-1).
-        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| panic!("a panic of the loop while the writer writes")));
-        std::thread::sleep(std::time::Duration::from_millis(1500));
-        drop((writer, panicked));
-        std::process::exit(101);
+        writer_panics(terminal);
     }
     assert!(mode == "thread", "a panic of the loop for the test of the terminal");
     drop(std::thread::spawn(|| panic!("a panic of a thread for the test of the terminal")).join());

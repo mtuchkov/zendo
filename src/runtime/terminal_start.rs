@@ -97,12 +97,12 @@ pub(super) fn told_the_terminal(app: &mut App, executor: &Executor, size: Option
 
 /// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
 /// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
-pub(super) fn open_screen<B>(term: ratatui::Terminal<B>, out: impl std::io::Write + Send + 'static) -> Screen
+pub(super) fn open_screen<B>((term, out, hold): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static, crate::runtime::frames::Hold)) -> Screen
 where
     B: ratatui::backend::Backend + Send + 'static,
     B::Error: 'static,
 {
-    let screen = Screen::new(term, out);
+    let screen = Screen::new(term, out, hold);
     super::effects::send_to(screen.bytes());
     screen
 }

@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 /// The files of `src` that write files of zendo itself, with what they write.
-const OWN: [(&str, &str); 19] = [
+const OWN: [(&str, &str); 20] = [
     ("src/atomic.rs", "the atomic write itself, to a temporary file and a rename"),
     ("src/atomic/in_place.rs", "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)"),
     ("src/atomic/lock.rs", "the lock files of zendo itself in the folder of the locks (WRITE-17)"),
@@ -27,6 +27,7 @@ const OWN: [(&str, &str); 19] = [
     ("src/tea_demo/runtime/safe_file.rs", "the files of the tea demo, in place with a backup (WRITE-8); the demo uses no zendo code (TEA-1)"),
     ("src/tea_demo/runtime/telemetry.rs", "the telemetry lines of the tea demo"),
     ("src/runtime/test_folder.rs", "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for"),
+    ("src/runtime/tty.rs", "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)"),
     ("src/tea_demo/runtime/test_folder.rs", "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout"),
 ];
 

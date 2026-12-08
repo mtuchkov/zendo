@@ -3,6 +3,7 @@
 //! the tests are serial with the test that reads it.
 use super::*;
 use crate::core::app::Cmd;
+use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
 use ratatui::backend::{ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
@@ -49,22 +50,22 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     keys_tx.send(quit_key()).unwrap();
     let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(), std::io::sink()), &mut app, &mut keys, &mut start, begin_never);
+    let run = run_on((ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
     let ended = tokio::time::timeout(EXIT_LIMIT + Duration::from_secs(3), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
     assert!(begun.elapsed() < EXIT_LIMIT + Duration::from_millis(1500), "one limit for the quit: {:?}", begun.elapsed());
     assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
 }
 
-/// A terminal whose writer panics at its first frame (no time), or whose writes take a time.
-struct Odd(TestBackend, Option<Duration>);
+/// A terminal whose writes take a time, and then panic or draw.
+struct Odd(TestBackend, Duration, bool);
 
 impl ratatui::backend::Backend for Odd {
     type Error = <TestBackend as ratatui::backend::Backend>::Error;
 
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
-        let Some(slow) = self.1 else { panic!("the terminal of the test breaks") };
-        std::thread::sleep(slow);
+        std::thread::sleep(self.1);
+        assert!(!self.2, "the terminal of the test breaks");
         self.0.draw(content)
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
@@ -96,26 +97,34 @@ impl ratatui::backend::Backend for Odd {
     }
 }
 
-// WRITE-7, FRAME-1, R2C-8 (S76-10, E9): a writer of the frames that stops ends the loop; the way
-// out ends the executor within the limit and names the write that it gave up, so that the last
-// sync of the notes waits.
+// WRITE-7, FRAME-1, R2C-8 (S76-10, E9, S81-12): a writer of the frames that stops ends the loop at
+// once, with no key; the way out ends the executor within the limit and names the write that it
+// gave up, so that the last sync of the notes waits.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
     let (mut app, mut start) = writing();
-    let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    std::thread::spawn(move || {
-        // A key after the first frame: the loop draws again, and finds the writer gone.
-        std::thread::sleep(Duration::from_millis(300));
-        let _ = keys_tx.send(Input { event: Event::Key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE)), read: Instant::now() });
-        std::thread::sleep(Duration::from_secs(10));
-    });
+    // No key comes: the end of the writer wakes the loop (S81-12).
+    let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
     let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), None)).unwrap(), std::io::sink()), &mut app, &mut keys, &mut start, begin_never);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, true)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
     let ended = tokio::time::timeout(EXIT_LIMIT + Duration::from_secs(3), run).await.expect("the loop ends");
     assert!(ended.is_err(), "the loop ends with the failure");
     assert!(begun.elapsed() < EXIT_LIMIT + Duration::from_millis(1500), "{:?}", begun.elapsed());
     assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
+}
+
+// FRAME-1 (S81-12): the end of the writer of the frames wakes the loop, which has nothing else
+// to do then: no key, no timer, no write.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn the_end_of_the_writer_wakes_the_loop() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut start = Start::default();
+    let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(500), true)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
+    let ended = tokio::time::timeout(Duration::from_secs(3), run).await.expect("the loop ends when its writer ends");
+    assert!(ended.is_err(), "the loop ends with the failure");
 }
 
 /// The data folder of the telemetry of `begin_stats`, one for each process of a test.
@@ -139,7 +148,7 @@ async fn the_last_slow_write_is_in_the_telemetry() {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     keys_tx.send(quit_key()).unwrap();
     let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Some(Duration::from_secs(3)))).unwrap(), std::io::sink()), &mut app, &mut keys, &mut start, begin_stats);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(3), false)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_stats);
     let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
     assert!(begun.elapsed() < Duration::from_secs(2), "the quit does not wait for the terminal: {:?}", begun.elapsed());
