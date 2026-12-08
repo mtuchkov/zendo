@@ -10,6 +10,7 @@ pub mod exit;
 mod guard;
 mod lane;
 mod folder_watch;
+pub mod frames;
 pub mod perform;
 pub mod pointer;
 mod perform_files;

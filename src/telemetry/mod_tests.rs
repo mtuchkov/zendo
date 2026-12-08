@@ -164,3 +164,23 @@ fn the_old_summaries_go_at_the_start() {
     assert_eq!(names(&dir), ["fonts-named.txt"], "only the summaries go");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// BUDGET-7, TELEM-6, FRAME-8: a record of a measurement is one event of the log, with the fields of
+// each event and a field that names its kind; an off log keeps none.
+#[test]
+fn a_measurement_is_one_event_with_its_kind() {
+    let dir = data("measure");
+    let mut t = Telemetry::start(&dir, 9);
+    t.measure(serde_json::json!({ "kind": "slow_frame_write", "frame": 3, "micros": 120_000 }));
+    t.record(event("copy", Some(2)));
+    t.finish();
+    let lines = read(&dir);
+    let measured = lines.iter().find(|line| line["kind"] == "slow_frame_write").expect("the record");
+    assert_eq!((measured["frame"].as_u64(), measured["micros"].as_u64(), measured["pid"].as_u64()), (Some(3), Some(120_000), Some(9)));
+    assert!(measured["at"].is_string() && measured["zendo"].is_string() && measured["os"].is_string(), "{measured}");
+    assert_eq!(lines.len(), 2);
+    let mut off = Telemetry::default();
+    off.measure(serde_json::json!({ "kind": "slow_frame_write" }));
+    assert!(off.measured.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

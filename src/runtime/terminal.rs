@@ -17,7 +17,7 @@ mod sound;
 pub use modes::{kitty, terminal_off, terminal_on};
 pub use panic::Restore;
 use effects::run as executor_run;
-use frame::{Redraw, draw, shown};
+use frame::{Redraw, Screen, Writes, draw, shown, written};
 
 use crate::core::app::{App, Msg};
 use crate::runtime::perform::Context;
@@ -70,20 +70,21 @@ pub struct Start {
     pub syncer: Option<crate::setup::sync::Syncer>,
 }
 
-pub async fn run(term: &mut ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start) -> Result<()> {
+/// The loop of the program on the terminal `term`, which a writer of the frames takes over
+/// (FRAME-1).
+pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start) -> Result<()> {
     // The services of the runtime are asked for their news this often; the core hears of a
     // change only (SUB-3).
     let mut poll = tokio::time::interval(POLL);
     poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
+    let size = term.size().ok();
+    let (mut screen, mut written_frames) = open_screen(term);
     let mut executor = begin(app, start, results_tx);
-    // The first size of the terminal; each later one comes as an event (LAYOUT-4).
-    if let Ok(size) = term.size() {
-        send(app, &executor, Msg::Resize { width: size.width, height: size.height });
-    }
-    // The keyboard protocol of the terminal comes after the size: the first fit has that size.
-    send(app, &executor, Msg::Keyboard { legacy: !kitty() });
+    told_the_terminal(app, &executor, size);
+    // The writes of the frames that the loop heard of (FRAME-8).
+    let mut writes = Writes::default();
     // What the notes sync wanted the user to know when the model heard of it last.
     let mut synced: Option<String> = None;
     // A service of the runtime has messages: the find panel has results (ADR 0017).
@@ -100,10 +101,10 @@ pub async fn run(term: &mut ratatui::DefaultTerminal, app: &mut App, keys: &mut 
     loop {
         if std::mem::take(&mut dirty) {
             let why = if std::mem::take(&mut animates) { Redraw::Frame } else { Redraw::Messages };
-            crate::runtime::exit::way_out(draw(term, app, &executor, why), app, &mut executor, &mut start.given_up)?;
+            crate::runtime::exit::way_out(draw(&mut screen, app, &executor, why), app, &mut executor, &mut start.given_up)?;
             frame_at = crate::core::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
-        if leaves(term, app, &mut executor, &mut results, (&mut start.given_up, &mut exit_deadline)).await {
+        if leaves(&mut screen, app, &mut executor, &mut results, (&mut start.given_up, &mut exit_deadline)).await {
             return Ok(());
         }
         if dirty {
@@ -116,6 +117,8 @@ pub async fn run(term: &mut ratatui::DefaultTerminal, app: &mut App, keys: &mut 
         let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
+            // The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7).
+            Some(frame) = written_frames.recv() => written(app, &executor, &mut writes, frame),
             Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),
             // A terminal printed: the model gets its screen, one snapshot for a burst of output,
             // so that a program that floods its terminal does not hold the keys (ASYNC-2).
@@ -142,6 +145,26 @@ pub async fn run(term: &mut ratatui::DefaultTerminal, app: &mut App, keys: &mut 
 const SCREEN_GAP: Duration = Duration::from_millis(30);
 /// The runtime asks its services for news this often.
 const POLL: Duration = Duration::from_millis(250);
+/// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
+/// protocol, so that the first fit has that size.
+fn told_the_terminal(app: &mut App, executor: &Executor, size: Option<ratatui::layout::Size>) {
+    if let Some(size) = size {
+        send(app, executor, Msg::Resize { width: size.width, height: size.height });
+    }
+    send(app, executor, Msg::Keyboard { legacy: !kitty() });
+}
+
+/// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
+/// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
+fn open_screen(term: ratatui::DefaultTerminal) -> (Screen, mpsc::UnboundedReceiver<crate::runtime::frames::Written>) {
+    let (wrote, written) = mpsc::unbounded_channel();
+    let screen = Screen::new(term, std::io::stdout(), move |frame| {
+        let _ = wrote.send(frame);
+    });
+    effects::send_to(screen.bytes());
+    (screen, written)
+}
+
 /// The least time between two timer messages: a deadline that the core does not move cannot
 /// make the loop spin.
 const TIMER_GAP: Duration = Duration::from_millis(20);
@@ -252,7 +275,7 @@ const RESULTS_AT_ONCE: usize = 256;
 /// screen draws, then the steps of the quit, then the rest of the commands in order (WRITE-7). A
 /// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
 /// gave up, for the terminal after it (S76-5).
-async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<std::time::Instant>)) -> bool {
+async fn leaves(screen: &mut Screen, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<std::time::Instant>)) -> bool {
     executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
     let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
     let settle = |app: &mut App, executor: &Executor| {
@@ -260,7 +283,7 @@ async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &m
         executor_run(executor, commands);
         quits
     };
-    let paint = |app: &mut App, executor: &Executor| drop(draw(term, app, executor, Redraw::Messages));
+    let paint = |app: &mut App, executor: &Executor| drop(draw(screen, app, executor, Redraw::Messages));
     match crate::runtime::exit::leaving(app, executor, results, (deadline, EXIT_LIMIT), (step, settle), paint).await {
         None | Some(crate::runtime::exit::Exit::Stays) => false,
         Some(crate::runtime::exit::Exit::Ends(why)) => {

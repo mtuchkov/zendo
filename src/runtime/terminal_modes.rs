@@ -40,13 +40,11 @@ static KITTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 static SHAPE: std::sync::Mutex<Option<crate::core::ui::caret::Caret>> = std::sync::Mutex::new(None);
 
 /// The cursor: its shape and color for the pane with the keys and the float (FLOAT-16); written
-/// only when it changes.
-pub(super) fn cursor_shape(app: &App) {
-    use std::io::Write;
+/// to `out`, the bytes of the loop for the terminal, only when it changes.
+pub(super) fn cursor_shape(app: &App, out: &mut impl std::io::Write) {
     let want = crate::core::ui::caret::caret(app);
     let mut last = SHAPE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if last.replace(want) != Some(want) {
-        let mut out = std::io::stdout();
         let _ = out.write_all(caret::seq(want).as_bytes()).and_then(|()| out.flush());
     }
 }

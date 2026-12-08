@@ -30,8 +30,29 @@ async fn the_frame_after_messages_lays_its_rows_first() {
     let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
     let executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).expect("a terminal");
-    let (cells, _) = frame(&mut term, &mut app, &executor, Redraw::Frame).expect("a frame");
+    let (cells, ..) = frame(&mut term, &mut app, &executor, Redraw::Frame).expect("a frame");
     assert!(text(&cells).contains("An answer.") && !text(&cells).contains("Oops"), "a frame of an animation lays nothing");
-    let (cells, _) = frame(&mut term, &mut app, &executor, Redraw::Messages).expect("a frame");
+    let (cells, ..) = frame(&mut term, &mut app, &executor, Redraw::Messages).expect("a frame");
     assert!(text(&cells).contains("Oops"), "the frame after messages shows the new item");
+}
+
+// FRAME-5, FRAME-8, BUDGET-7: a write of a frame slower than 100 ms is a record of the telemetry, at
+// most ten in a second; a fast write is none.
+#[tokio::test]
+async fn a_slow_write_of_a_frame_is_a_record() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-slow-frames-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = crate::core::app::new::tests::app();
+    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
+    let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 5));
+    let mut writes = Writes::default();
+    let write = |number, millis| crate::runtime::frames::Written { number, tell: false, took: Duration::from_millis(millis) };
+    written(&mut app, &executor, &mut writes, write(1, 20));
+    (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150)));
+    let _ = executor.finish(Duration::from_secs(2));
+    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    assert_eq!(records.len(), 10, "{records:?}");
+    assert_eq!((records[0]["frame"].as_u64(), records[0]["micros"].as_u64()), (Some(2), Some(150_000)));
+    let _ = std::fs::remove_dir_all(&dir);
 }

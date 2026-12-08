@@ -73,6 +73,8 @@ pub struct Telemetry {
     dir: Option<PathBuf>,
     pid: u32,
     waiting: Vec<Event>,
+    /// The records of the measurements of the runtime that wait, as lines (BUDGET-7, FRAME-8).
+    measured: Vec<String>,
     /// The last time that the events went to the writer.
     sent: Instant,
     writer: Option<log::Writer>,
@@ -81,7 +83,7 @@ pub struct Telemetry {
 impl Default for Telemetry {
     /// Off: an app records only when its start turns the log on.
     fn default() -> Self {
-        Telemetry { dir: None, pid: 0, waiting: Vec::new(), sent: Instant::now(), writer: None }
+        Telemetry { dir: None, pid: 0, waiting: Vec::new(), measured: Vec::new(), sent: Instant::now(), writer: None }
     }
 }
 
@@ -121,6 +123,19 @@ impl Telemetry {
         }
     }
 
+    /// One record of a measurement of the runtime, with a field `kind` that names it: one event of
+    /// the log, with the fields of each event (BUDGET-7, TELEM-6); nothing when the log is off.
+    pub fn measure(&mut self, record: serde_json::Value) {
+        if self.writer.is_none() {
+            return;
+        }
+        let mut line = serde_json::json!({ "at": Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true), "zendo": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "pid": self.pid });
+        if let (Some(line), serde_json::Value::Object(fields)) = (line.as_object_mut(), record) {
+            line.extend(fields);
+        }
+        self.measured.push(line.to_string());
+    }
+
     /// The events that wait in memory for the next write.
     pub fn waiting(&self) -> &[Event] {
         &self.waiting
@@ -131,7 +146,7 @@ impl Telemetry {
     pub fn tick(&mut self, now: Instant) {
         let Some(w) = &mut self.writer else { return };
         w.settle(Instant::now());
-        if (!self.waiting.is_empty() || w.lost()) && now.saturating_duration_since(self.sent) >= EVERY {
+        if (!self.waiting.is_empty() || !self.measured.is_empty() || w.lost()) && now.saturating_duration_since(self.sent) >= EVERY {
             self.send(now);
         }
     }
@@ -141,7 +156,7 @@ impl Telemetry {
         let until = Instant::now() + LAST_WRITE;
         let Some(w) = &mut self.writer else { return };
         w.settle(until);
-        if !self.waiting.is_empty() || w.lost() {
+        if !self.waiting.is_empty() || !self.measured.is_empty() || w.lost() {
             self.send(Instant::now());
         }
         if let Some(w) = &mut self.writer {
@@ -151,7 +166,8 @@ impl Telemetry {
 
     fn send(&mut self, now: Instant) {
         self.sent = now;
-        let lines = self.waiting.drain(..).map(|e| e.line(self.pid)).collect();
+        let events = self.waiting.drain(..).map(|e| e.line(self.pid));
+        let lines = events.chain(self.measured.drain(..)).collect();
         if let Some(w) = &mut self.writer {
             w.send(lines);
         }

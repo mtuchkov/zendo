@@ -458,8 +458,8 @@ fn the_loop_draws_and_leaves_through_the_exit() {
         code[at..end].iter().map(|line| line.trim()).collect()
     };
     let body = function("pub async fn run(");
-    let draws: Vec<&&str> = body.iter().filter(|line| line.contains("draw(term, app, &executor")).collect();
-    assert!(!draws.is_empty() && draws.iter().all(|line| line.contains("exit::way_out(draw(term, app, &executor")), "{draws:?}");
+    let draws: Vec<&&str> = body.iter().filter(|line| line.contains("draw(&mut screen, app, &executor")).collect();
+    assert!(!draws.is_empty() && draws.iter().all(|line| line.contains("exit::way_out(draw(&mut screen, app, &executor")), "{draws:?}");
     let kept = body.iter().position(|line| *line == "let mut exit_deadline = None;").expect("one deadline");
     let turn = body.iter().position(|line| *line == "loop {").expect("the turn of the loop");
     assert!(kept < turn, "the deadline lives across the turns");

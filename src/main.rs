@@ -171,14 +171,14 @@ async fn main() -> Result<()> {
     let exe = zendo::setup::exe::exe();
     let (mut app, mut start) = open_app(cfg).await?;
 
-    let mut term = ratatui::init();
+    let term = ratatui::init();
     // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
     let restore = zendo::runtime::terminal::Restore::arm();
     zendo::runtime::terminal::terminal_on();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     zendo::runtime::terminal::spawn_input(keys_tx.clone());
 
-    let result = zendo::runtime::terminal::run(&mut term, &mut app, &mut keys, &mut start).await;
+    let result = zendo::runtime::terminal::run(term, &mut app, &mut keys, &mut start).await;
 
     drop(restore);
     // A write that the exit gave up may still run: the last sync of the notes waits for the next

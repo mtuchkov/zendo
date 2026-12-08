@@ -7,9 +7,22 @@ use super::{shown, sound};
 use crate::core::app::Cmd;
 use crate::runtime::Executor;
 
+/// The bytes of the loop for the terminal: the writer of the frames takes them between two
+/// frames, so that they never land inside a frame (FRAME-1). None before the loop starts.
+static OUT: std::sync::Mutex<Option<crate::runtime::frames::Bytes>> = std::sync::Mutex::new(None);
+
+/// From now on, the bytes of the loop go to `out`.
+pub(super) fn send_to(out: crate::runtime::frames::Bytes) {
+    *OUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(out);
+}
+
 /// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
 pub(super) fn run(executor: &Executor, commands: Vec<Cmd>) {
-    run_to(executor, commands, &mut std::io::stdout(), sound::ring);
+    let out = OUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    match out {
+        Some(mut out) => run_to(executor, commands, &mut out, sound::ring),
+        None => run_to(executor, commands, &mut std::io::sink(), sound::ring),
+    }
 }
 
 /// As `run`, with the terminal `out` and the player of the sound `played`: each write to the
