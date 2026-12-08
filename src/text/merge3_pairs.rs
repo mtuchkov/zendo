@@ -5,8 +5,9 @@
 //! with another pair.
 use super::Hunk;
 
-/// The most cells of the tables of the longest common runs of two texts; larger texts ask
-/// (S74-32).
+/// The most cells of the tables of the longest common runs of two texts; larger texts keep no
+/// anchor, so their changes form one chunk, which asks where both sides change it into other texts
+/// (S74-32, S74-35).
 const MOST: usize = 2_000_000;
 
 /// The longest common runs of the starts and of the ends of `a` and `b`, in the band of the
@@ -118,7 +119,7 @@ impl<'a> Side<'a> {
         Self { base, other, hunks, runs: Runs::of(base, other, all), passed: std::cell::Cell::new((0, 0)) }
     }
 
-    /// The side has tables: else no gap can be apart, and the merge asks (S74-32, S74-33).
+    /// The side has tables: else no gap can be apart (S74-32, S74-33, S74-35).
     pub(super) fn checks(&self) -> bool {
         self.runs.is_some()
     }

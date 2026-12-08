@@ -494,3 +494,14 @@ fn the_sets_of_the_adr() {
     let wrong: usize = [("single edits", &single), ("two edits", &two), ("mixed ends", &mixed), ("random", &random)].iter().map(|(name, set)| against_git(name, set)).sum();
     assert_eq!(wrong, 0);
 }
+
+// WRITE-12 (S74-35): a side too large for the tables keeps no anchor, and its hunks form one chunk
+// with those of the other side: one side alone, or both with the same text, still merge.
+#[test]
+fn a_large_change_of_one_side_merges() {
+    let base: Vec<String> = (0..5_000).map(|i| format!("a{i}")).collect();
+    let reversed: Vec<String> = base.iter().rev().cloned().collect();
+    let (base, reversed) = (base.join("\n"), reversed.join("\n"));
+    assert_eq!(merge3_edits(&base, &reversed, &base).map(|(text, _)| text).as_deref(), Some(reversed.as_str()));
+    assert_eq!(merge3_edits(&base, &reversed, &reversed).map(|(text, _)| text).as_deref(), Some(reversed.as_str()));
+}

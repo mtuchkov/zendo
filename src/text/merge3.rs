@@ -92,7 +92,9 @@ pub fn merge3_edits(base: &str, mine: &str, theirs: &str) -> Option<(String, Vec
 fn merge_with(b: &[&str], m: &[&str], t: &[&str]) -> Option<(String, Vec<Edit>)> {
     let (hm, ht) = (hunks(b, m), hunks(b, t));
     let (sm, st) = (pairs::Side::new(b, m, &hm), pairs::Side::new(b, t, &ht));
-    // A side with no tables keeps no gap apart: the merge asks with no scan of the gaps (S74-33).
+    // A side with no tables keeps no anchor, with no scan of the gaps: its hunks and those of the
+    // other side form one chunk, which asks unless only one side changes or both make the same
+    // text (S74-33, S74-35).
     let checks = sm.checks() && st.checks();
     let apart = |gap: std::ops::Range<usize>| checks && sm.kept(gap.clone()).into_iter().zip(st.kept(gap)).any(|(m, t)| m && t);
     let (mut out, mut at, mut edits, mut shift) = (Vec::with_capacity(b.len()), 0, Vec::new(), 0isize);
