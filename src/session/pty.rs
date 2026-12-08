@@ -38,7 +38,8 @@ use super::screen::Shared;
 use super::shells::{agent_env_for_shell, for_terminal};
 
 type Screen = Arc<Shared>;
-type Writer = Arc<Mutex<Box<dyn Write + Send>>>;
+/// The input of the program: the keys, the pastes and the answers to its queries, in order.
+type Writer = std::sync::mpsc::Sender<Vec<u8>>;
 
 pub struct Cli {
     child: Box<dyn Child + Send + Sync>,
@@ -113,7 +114,7 @@ impl Cli {
         let child = pair.slave.spawn_command(b).map_err(err)?;
         drop(pair.slave);
         let reader = pair.master.try_clone_reader().map_err(err)?;
-        let writer: Writer = Arc::new(Mutex::new(pair.master.take_writer().map_err(err)?));
+        let writer = write_loop(pair.master.take_writer().map_err(err)?);
         let parser = vt100::Parser::new_with_callbacks(nz(size.0), nz(size.1), SCROLLBACK, Replies::default());
         let screen: Screen = Arc::new(Shared { parser: Mutex::new(parser), waiting: Default::default() });
         let started = Instant::now();
@@ -160,10 +161,11 @@ impl Cli {
         f(self.screen.lock().screen())
     }
 
+    /// The bytes go to the queue of the input of the program: the caller does not wait for the
+    /// program to read them (S81-33).
     pub fn write(&self, bytes: &[u8]) {
         self.screen.lock().screen_mut().set_scrollback(0);
-        let mut w = self.writer.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = w.write_all(bytes).and_then(|_| w.flush());
+        let _ = self.writer.send(bytes.to_vec());
     }
 
     pub fn scroll(&self, up: bool) {
@@ -248,6 +250,21 @@ fn claude_options(b: &mut CommandBuilder, dir: &Path, n: usize, state_file: &Pat
     Ok(())
 }
 
+/// The input of the program goes to its terminal in order on a thread of its own: a program that
+/// does not read holds only this thread (S81-33). The queue keeps each byte that the user gave,
+/// with no limit; a failed write ends the thread, as the program is gone.
+fn write_loop(mut terminal: Box<dyn Write + Send>) -> Writer {
+    let (writer, input) = std::sync::mpsc::channel::<Vec<u8>>();
+    let _ = std::thread::Builder::new().name("zendo-pty-input".into()).spawn(move || {
+        for bytes in input {
+            if terminal.write_all(&bytes).and_then(|()| terminal.flush()).is_err() {
+                break;
+            }
+        }
+    });
+    writer
+}
+
 /// Feed the output of the program to its screen, and answer its queries. The output wakes the
 /// terminal loop while the model watches the screen; the end of the program always does.
 type Wake = (Arc<tokio::sync::Notify>, Arc<std::sync::atomic::AtomicBool>);
@@ -265,8 +282,7 @@ fn read_loop(mut reader: Box<dyn Read + Send>, screen: Screen, writer: Writer, l
                 std::mem::take(&mut p.callbacks_mut().0)
             };
             if !replies.is_empty() {
-                let mut w = writer.lock().unwrap_or_else(|e| e.into_inner());
-                let _ = w.write_all(&replies).and_then(|_| w.flush());
+                let _ = writer.send(replies);
             }
             if let Ok(mut t) = last.lock() {
                 *t = Instant::now();

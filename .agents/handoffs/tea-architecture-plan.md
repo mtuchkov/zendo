@@ -723,6 +723,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     terminal): the stdout fallback may still put part of a frame after the way back when that
     terminal blocks at a panic (default: keep the fallback); the way back waits for a terminal that
     never reads (default: accept).
+    (C38, 2026-12-08, S81-35) The test of the writer's terminal reads the writer of the ratatui
+    backend, which needs ratatui's feature `unstable-backend-writer` (Cargo.lock lists termion,
+    ratatui-termion and numtoa, none built). Default: accept; the other way (tty.rs returns the
+    frames' output beside the terminal) lets a mutant make the two disagree.
+    (C39, 2026-12-08, S81-33) The input of each terminal goes through a writer thread with a queue
+    that has no limit: every typed or pasted byte stays, in order, until the program reads it.
+    Default: accept; a terminal that never reads keeps its queue in memory until zendo ends or the
+    program dies.
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).
