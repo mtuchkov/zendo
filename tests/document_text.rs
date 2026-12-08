@@ -1798,3 +1798,19 @@ async fn two_apps_with_one_version_of_other_texts_have_other_read_keys() {
     assert_ne!(key(&a), key(&b), "other keys");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// VIEW-4, ASYNC-4, MODEL-7: the view calls no renderer: a draw of a large markdown file in read
+// mode renders no block; `update` and its commands render, and the view only shows the rows.
+#[tokio::test]
+async fn the_view_calls_no_renderer() {
+    let paragraphs: String = (0..5000).map(|i| format!("paragraph {i}\n\n")).collect();
+    let root = repo("doc-text-view-calls-no-renderer", &[(A, &format!("# A\n\n{paragraphs}"))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(A));
+    let made = blocks_made(&a);
+    let screen = view_alone(&a, 80, 50);
+    assert_eq!(blocks_made(&a), made, "the draw renders no block");
+    assert!(screen.iter().any(|row| row.contains("paragraph")), "the note shows: {screen:#?}");
+    let _ = std::fs::remove_dir_all(&root);
+}

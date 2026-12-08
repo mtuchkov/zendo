@@ -459,3 +459,24 @@ async fn zendo_sets_the_model_and_the_effort_when_the_agent_has_no_command() {
     assert!(said.contains("model mock-light, effort high"), "the agent works with the new settings: {said}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// MSG-3, CLAUDE-36: the time comes in the message: two tabs 200 ms apart are one run, and a tab
+// 5 s later starts a new one; the test sets the times and waits for nothing.
+#[tokio::test]
+async fn the_time_comes_in_the_message() {
+    let root = repo("chat-tab-times", &files());
+    let mut a = app(&root);
+    a.open_file(root.join(A));
+    a.open_panel();
+    draw(&mut a, 160, 30);
+    assert_eq!(place(&a), "chat");
+    let t0 = std::time::Instant::now();
+    let tab = |a: &mut App, at: std::time::Instant| a.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)), at);
+    tab(&mut a, t0);
+    assert_eq!(place(&a), "transcript", "the first tab of a run goes to the sister pane");
+    tab(&mut a, t0 + std::time::Duration::from_millis(200));
+    assert_eq!(place(&a), "note", "200 ms later: the same run goes around");
+    tab(&mut a, t0 + std::time::Duration::from_millis(5200));
+    assert_eq!(place(&a), "chat", "5 s later: a new run");
+    let _ = std::fs::remove_dir_all(&root);
+}

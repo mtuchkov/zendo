@@ -1434,6 +1434,18 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   of the board and a tree with no rows while its scan runs; `frame_reads` 3: `fit::draw`, the
   wrapper of the view; `model_cells` 2: the counter `WALKED` of a test and `Wanted` of the find
   list, which are no models. Default: keep the file with these reasons; it is not deleted.
+  8.3b (2026-12-08): 17 of the 21 specifications of `docs/zendo/internals` are `implemented`
+  (approved by the user, their acceptance tests and ASRs in tests). New tests with the names of
+  the specifications: `a_decision_is_a_command`, `a_key_gives_a_new_model_and_an_order`,
+  `the_result_of_a_command_comes_back_as_a_message`, `the_time_comes_in_the_message`,
+  `a_field_takes_only_the_latest_answer`, `an_answer_after_a_cancellation_is_discarded`,
+  `the_view_calls_no_renderer`, `a_failed_write_keeps_the_text_as_not_saved`. Four stay
+  `approved`, each waiting for its scenario tests with fake services (open item C45): `async-io`
+  (`a_key_is_handled_while_a_command_runs`, `a_burst_of_messages_gives_one_frame`,
+  `a_blocking_call_does_not_hold_the_executor`), `core-and-runtime`
+  (`the_runtime_does_only_what_the_core_asks`), `messages` (`each_event_becomes_one_message`), and
+  `model` (`a_copy_of_the_model_gives_the_same_screen`: `App` has no `Clone`, and one only for a
+  test is a door). Default: they stay `approved` until those tests are written.
 - [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.

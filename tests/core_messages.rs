@@ -735,3 +735,83 @@ async fn a_slash_command_names_the_note_that_it_saves() {
     assert_eq!(reads_of(&cmds), std::slice::from_ref(&note));
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// A repository with a note and `docs/locked/b.md`, the file tree open with the keys, and `rel`
+/// selected in it.
+fn tree_on(name: &str, rel: &str) -> (std::path::PathBuf, App) {
+    let root = repo(name, &[("docs/notes/2026-11-20-a.md", "# A\n"), ("docs/locked/b.md", "# B\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 140, height: 30 });
+    a.toggle_tree();
+    a.focus_on(zendo::core::app::Focus::Tree);
+    select(&mut a, rel);
+    (root, a)
+}
+
+fn select(a: &mut App, rel: &str) {
+    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(rel)));
+}
+
+/// The tree shows the file `rel`.
+fn shows(a: &App, rel: &str) -> bool {
+    a.docs.files().tree().rows().iter().any(|row| row.rel == std::path::Path::new(rel))
+}
+
+/// The delete key and the question of the delete.
+fn delete_asked(a: &mut App) {
+    a.on_key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
+    assert!(a.docs.files().prompt().is_some(), "the question of the delete");
+}
+
+/// The key that confirms the delete.
+fn yes() -> Msg {
+    Msg::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE))
+}
+
+// COMMAND-1: the delete of a file is a decision of the core: the confirmation gives one command,
+// the delete of `notes/a.md`, and the tree still shows the file until its answer comes.
+#[test]
+fn a_decision_is_a_command() {
+    let (root, mut a) = tree_on("core-decision", "docs/notes/2026-11-20-a.md");
+    delete_asked(&mut a);
+    let commands = a.commands_of(yes(), clock::now());
+    let deletes: Vec<&zendo::core::app::Cmd> = commands.iter().filter(|c| matches!(c, zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { .. }))).collect();
+    assert!(matches!(&deletes[..], [zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path })] if *path == root.join("docs/notes/2026-11-20-a.md")), "{commands:?}");
+    assert!(shows(&a, "docs/notes/2026-11-20-a.md"), "the tree still shows the file");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CORE-2, CORE-4: a key gives a new model and an order: the core returns the delete of
+// `notes/a.md`, its question has its answer, and the test touched no file.
+#[test]
+fn a_key_gives_a_new_model_and_an_order() {
+    let (root, mut a) = tree_on("core-order", "docs/notes/2026-11-20-a.md");
+    delete_asked(&mut a);
+    let commands = a.commands_of(yes(), clock::now());
+    assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
+    assert!(a.docs.files().prompt().is_none(), "the model changed: the question has its answer");
+    assert!(root.join("docs/notes/2026-11-20-a.md").exists(), "the core touched no file");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// COMMAND-2: the result of a command comes back as a message: the delete of the first file is
+// done, and the tree no longer shows it; the delete of the second fails, the tree still shows it,
+// and the status bar says so.
+#[test]
+fn the_result_of_a_command_comes_back_as_a_message() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, mut a) = tree_on("core-result", "docs/notes/2026-11-20-a.md");
+    delete_asked(&mut a);
+    a.send(yes());
+    assert!(!shows(&a, "docs/notes/2026-11-20-a.md"), "the first delete is done");
+    let locked = root.join("docs/locked");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
+    select(&mut a, "docs/locked/b.md");
+    delete_asked(&mut a);
+    a.send(yes());
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(shows(&a, "docs/locked/b.md"), "the second delete failed");
+    let said = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(said.starts_with("delete failed"), "the failure shows: {said}");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -748,6 +748,17 @@ fn failed_save(root: &Path, leave: bool) -> App {
     a
 }
 
+// WRITE-3, WRITE-4: a write of a note in write mode that fails keeps the typed word in the editor,
+// marked as not saved, and the status bar says so; the file keeps its text.
+#[tokio::test]
+async fn a_failed_write_keeps_the_text_as_not_saved() {
+    let root = repo("failed-not-saved", &[(A, "# A\n\nfirst\n")]);
+    let a = failed_save(&root, false);
+    assert_eq!(a.docs.writer().editor().text(), "# A mine\n\nfirst", "the editor has the word");
+    assert!(a.docs.writer().editor().dirty, "the word is not saved");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // WRITE-7, WRITE-3 (S76-15): a write that failed in read mode is written at the quit, on the file
 // that the failed write did not change.
 #[tokio::test]

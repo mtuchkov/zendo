@@ -64,3 +64,28 @@ fn a_cancelled_request_takes_no_answer() {
     assert_ne!(first, second);
     assert_eq!(*field.value(), 0);
 }
+
+#[test]
+fn a_field_takes_only_the_latest_answer() {
+    // TICKET-2: with two requests started, the answer of the first is discarded and the answer of
+    // the second is written.
+    let mut field = Latest::new("none");
+    let (first, _) = field.start();
+    let (second, _) = field.start();
+    assert!(!field.resolve(first, "first"), "the first answer is old");
+    assert_eq!(*field.value(), "none");
+    assert!(field.resolve(second, "second"));
+    assert_eq!(*field.value(), "second");
+}
+
+#[test]
+fn an_answer_after_a_cancellation_is_discarded() {
+    // TICKET-3: request 2 gives the command to cancel request 1; the answer of request 1 comes all
+    // the same, and the field does not take it and still waits for request 2.
+    let mut field = Latest::new(0);
+    let (one, _) = field.start();
+    let (two, cancel) = field.start();
+    assert_eq!(cancel, Some(one), "request 2 cancels request 1");
+    assert!(!field.resolve(one, 1));
+    assert_eq!((*field.value(), field.waiting()), (0, Some(two)));
+}

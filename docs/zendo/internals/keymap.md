@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-11-30"
 revision: "3"
 date: "2026-11-30"
