@@ -135,7 +135,8 @@ struct Named {
 }
 
 /// The names that the `use` items of a file bring, each with its path from `crate`, with no
-/// `crate`; a name of another crate (`std`, `ratatui`) has none.
+/// `crate`; a name of another crate (`std`, `ratatui`) has none; a glob is the name `*` with its
+/// module.
 fn uses_of(file: &syn::File, module: &[String]) -> Vec<(String, Option<Vec<String>>)> {
     fn tree(prefix: &[String], tree: &syn::UseTree, out: &mut Vec<(String, Vec<String>)>) {
         let at = |name: &syn::Ident| prefix.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>();
@@ -144,7 +145,8 @@ fn uses_of(file: &syn::File, module: &[String]) -> Vec<(String, Option<Vec<Strin
             syn::UseTree::Name(n) if n.ident == "self" => out.push((prefix.last().cloned().unwrap_or_default(), prefix.to_vec())),
             syn::UseTree::Name(n) => out.push((n.ident.to_string(), at(&n.ident))),
             syn::UseTree::Rename(r) => out.push((r.rename.to_string(), at(&r.ident))),
-            syn::UseTree::Glob(_) => {}
+            // A glob: the name `*` with its module.
+            syn::UseTree::Glob(_) => out.push(("*".to_string(), prefix.to_vec())),
             syn::UseTree::Group(g) => g.items.iter().for_each(|item| tree_of(prefix, item, out)),
         }
     }
@@ -183,6 +185,13 @@ fn field_types(file: &str, text: &str) -> Vec<(syn::Ident, Vec<Named>)> {
     let module = module_of(file);
     let parsed = syn::parse_file(text).unwrap();
     let uses = uses_of(&parsed, &module);
+    // The modules outside the core whose glob the file has: a name alone can be a type of one of
+    // them, also when the core declares the name (B4D-10).
+    let globs: Vec<Vec<String>> = uses.iter().filter(|(name, _)| name == "*").filter_map(|(_, module)| module.clone()).filter(|module| module.first().is_none_or(|first| first != "core")).collect();
+    let from_globs = |path: &[String]| -> Vec<Named> {
+        let at = |glob: &Vec<String>| Named { module: Some(glob.clone()), name: path[0].clone() };
+        if path.len() == 1 { globs.iter().map(at).collect() } else { Vec::new() }
+    };
     let resolve = |path: Vec<String>| -> Option<Named> {
         let (name, middle) = path.split_last()?;
         let named = |module| Some(Named { module, name: name.clone() });
@@ -201,7 +210,7 @@ fn field_types(file: &str, text: &str) -> Vec<(syn::Ident, Vec<Named>)> {
     let names = |fields: &mut dyn Iterator<Item = &syn::Field>| {
         let mut found = Paths(Vec::new());
         fields.for_each(|field| found.visit_type(&field.ty));
-        found.0.into_iter().filter_map(resolve).collect::<Vec<_>>()
+        found.0.into_iter().flat_map(|path| from_globs(&path).into_iter().chain(resolve(path))).collect::<Vec<_>>()
     };
     parsed.items.iter().filter_map(|item| match item {
         syn::Item::Struct(s) => Some((s.ident.clone(), names(&mut s.fields.iter()))),
@@ -313,4 +322,16 @@ fn a_type_from_outside_the_core_with_the_name_of_a_type_of_the_core_counts() {
         ("src/session/pty_io.rs", "pub struct Threads { alive: std::sync::atomic::AtomicBool }"),
     ];
     assert_eq!(held_outside(&core, &outside), ["src/text/markdown/kept.rs: Kept.probe_cell", "src/text/markdown/kept_notes.rs: Notes.seen", "src/text/ink.rs: Row.width"]);
+}
+
+#[test]
+fn a_type_of_a_glob_with_the_name_of_a_type_of_the_core_counts() {
+    // MODEL-3 (B4D-10, fix review): the probe of the critic: `use crate::text::markdown::*;` and a
+    // field `Live`, a name that the core declares too: the cell in the `Live` of the text counts.
+    let core = [
+        ("src/core/app/frozen.rs", "pub struct Live { rows: usize }"),
+        ("src/core/editor/geometry.rs", "use crate::text::markdown::*; pub struct Geometry { live: Live }"),
+    ];
+    let outside = [("src/text/markdown/kept.rs", "pub struct Live { probe: std::cell::Cell<u8> }")];
+    assert_eq!(held_outside(&core, &outside), ["src/text/markdown/kept.rs: Live.probe"]);
 }

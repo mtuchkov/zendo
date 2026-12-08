@@ -106,9 +106,11 @@ impl<'ast> Visit<'ast> for Writes {
         syn::visit::visit_expr_call(self, call);
     }
 
-    // A method of the driver named as a path: `Driver::arrange(&mut a, …)`, or as a value.
+    // A method of the driver named as a path: `Driver::arrange(&mut a, …)`, also with a qualified
+    // type (`<Driver>::arrange`, `<Driver as Trait>::step`), or as a value.
     fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
-        if let Some(last) = path.path.segments.last().filter(|last| path.path.segments.len() > 1 && STEPS.contains(&last.ident.to_string().as_str())) {
+        let qualified = path.qself.is_some() || path.path.segments.len() > 1;
+        if let Some(last) = path.path.segments.last().filter(|last| qualified && STEPS.contains(&last.ident.to_string().as_str())) {
             self.refuse("a step or a world as a path", &last.ident);
         }
         syn::visit::visit_expr_path(self, path);
@@ -160,9 +162,11 @@ fn each_form_of_a_write_into_the_model_counts() {
         zendo::core::app::step::run(&mut core, |app, _| app.quit = true);
         a.alone(|app, cmds| zendo::x(app).into_iter().for_each(|c| cmds.push(c)));
         a.alone(|app, cmds| zendo::x(app).into_iter().for_each(|c| { app.quit = true; }));
+        <zendo::runtime::Driver>::arrange(&mut a, |app| { app.state.tree = true; app.state.show_recap = true });
+        <zendo::runtime::Driver as Steps>::step(&mut a, |app, _| zendo::x(app));
     }"#;
     let writes = of(code);
     let lines: Vec<&str> = writes.bad.iter().map(|b| b.split(':').next().unwrap()).collect();
-    assert_eq!(lines, ["line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 15"], "{:#?}", writes.bad);
+    assert_eq!(lines, ["line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 15", "line 16", "line 17"], "{:#?}", writes.bad);
     assert_eq!(writes.arranges, 3);
 }

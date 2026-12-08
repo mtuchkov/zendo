@@ -13,6 +13,8 @@ struct Doors {
     in_the_parent: Option<String>,
     /// In an `impl` of another type: the name of its trait, empty for its own `impl` (B4D-13).
     in_another: Option<String>,
+    /// The `impl` is for `&mut Parent`: each receiver `self` is a `&mut` of the parent.
+    mut_self: bool,
     /// The file is a module right under the module of the parent: a `pub(super)` function in it
     /// stays inside the parent.
     home: bool,
@@ -38,7 +40,7 @@ pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
 
 /// The doors of `parent` in `file`, a module right under the module of the parent when `home`.
 fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
-    let mut doors = Doors { parent, in_the_parent: None, in_another: None, home, found: Vec::new() };
+    let mut doors = Doors { parent, in_the_parent: None, in_another: None, mut_self: false, home, found: Vec::new() };
     doors.visit_file(file);
     doors.found
 }
@@ -53,11 +55,13 @@ impl<'ast> Visit<'ast> for Doors {
 
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
         let trait_name = item.trait_.as_ref().map_or_else(String::new, |(_, path, _)| path.segments.last().map_or_else(String::new, |s| s.ident.to_string()));
-        let outer = (self.in_the_parent.take(), self.in_another.take());
-        let of_the_parent = super::type_name(&item.self_ty).as_deref() == Some(self.parent);
+        let outer = (self.in_the_parent.take(), self.in_another.take(), self.mut_self);
+        // An `impl` for `&mut Parent` is an `impl` of the parent too (B4D-13).
+        self.mut_self = matches!(&*item.self_ty, syn::Type::Reference(r) if r.mutability.is_some() && super::type_name(&r.elem).as_deref() == Some(self.parent));
+        let of_the_parent = self.mut_self || super::type_name(&item.self_ty).as_deref() == Some(self.parent);
         (self.in_the_parent, self.in_another) = if of_the_parent { (Some(trait_name), None) } else { (None, Some(trait_name)) };
         syn::visit::visit_item_impl(self, item);
-        (self.in_the_parent, self.in_another) = outer;
+        (self.in_the_parent, self.in_another, self.mut_self) = outer;
     }
 
     fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
@@ -73,7 +77,7 @@ impl<'ast> Visit<'ast> for Doors {
         }
         let Some(trait_name) = &self.in_the_parent else { return };
         let gives_mut = matches!(&function.sig.output, syn::ReturnType::Type(_, ty) if quote_mut(ty));
-        let changes = function.sig.receiver().is_some_and(|receiver| receiver.reference.is_some() && receiver.mutability.is_some());
+        let changes = function.sig.receiver().is_some_and(|receiver| self.mut_self || (receiver.reference.is_some() && receiver.mutability.is_some()));
         // The function of a trait is as open as the trait.
         let open = !trait_name.is_empty() || !matches!(function.vis, syn::Visibility::Inherited);
         if function.sig.ident != "update" && (gives_mut || changes) && open && !super::of_tests(&function.attrs) {
@@ -212,4 +216,14 @@ fn a_function_of_another_type_that_takes_the_parent_is_a_door() {
         impl Default for Writer { fn default() -> Self { todo!() } }
         impl From<&mut Docs> for Writer { fn from(docs: &mut Docs) -> Self { todo!() } }";
     assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["fn b4d_in", "fn b4d_boxed", "impl From fn from"]);
+}
+
+#[test]
+fn a_trait_for_a_mut_reference_of_the_parent_is_a_door() {
+    // COMP-11 (B4D-13, fix review): the probe of the critic, a trait `impl` for `&mut Docs`: its
+    // function with a `self` receiver gives a way into the children.
+    let code = "pub struct Docs { writer: Writer }
+        impl<'a> OpenWriter<'a> for &'a mut Docs { fn open_writer(self) -> &'a mut Writer { &mut self.writer } }
+        impl<'a> Named for &'a Docs { fn name(self) -> String { todo!() } }";
+    assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["impl OpenWriter fn open_writer"]);
 }

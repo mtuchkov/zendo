@@ -40,27 +40,33 @@ impl Uses {
         }
     }
 
-    /// The `use` items of `text`.
+    /// The `use` items of `text`, at each level: also those in the body of a function.
     pub fn of(text: &str) -> Uses {
         let mut uses = Uses::default();
         if let Ok(file) = syn::parse_file(text) {
-            for item in &file.items {
-                if let syn::Item::Use(u) = item {
-                    uses.tree(&[], &u.tree);
-                }
-            }
+            uses.visit_file(&file);
         }
         uses
     }
 
-    /// `path` from `crate`, when its first name is `crate` or a name that a `use` brings.
+    /// `path` from `crate`, when its first name is `crate` or a name that a `use` brings; else the
+    /// path in the module of a glob, when it names a renderer there (`use crate::text::*;` and
+    /// `highlight::pieces`).
     fn resolve(&self, path: &[String]) -> Option<Vec<String>> {
         let first = path.first()?;
         if first == "crate" {
             return Some(path.to_vec());
         }
-        let (_, full) = self.names.iter().find(|(name, _)| name == first)?;
-        Some(full.iter().chain(&path[1..]).cloned().collect())
+        if let Some((_, full)) = self.names.iter().find(|(name, _)| name == first) {
+            return Some(full.iter().chain(&path[1..]).cloned().collect());
+        }
+        self.globs.iter().map(|glob| glob.iter().chain(path).cloned().collect::<Vec<_>>()).find(|full| renders(full))
+    }
+}
+
+impl<'ast> Visit<'ast> for Uses {
+    fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
+        self.tree(&[], &item.tree);
     }
 }
 
@@ -118,5 +124,8 @@ fn each_way_to_name_a_renderer_counts() {
     assert_eq!(named("use crate::docs::delta::*;"), ["use crate::docs::delta::*"]);
     assert_eq!(named("fn f() { crate::text::code::inked(l, \"rs\", 8); }"), ["crate::text::code::inked"]);
     assert_eq!(named("fn f() { drop(format!(\"{:?}\", delta::rows(&d, 8))); }"), ["crate::docs::delta::rows"]);
+    // B4D-12 (fix review): a `use` in the body of a function, and a glob of the parent module.
+    assert_eq!(named("fn f() { use crate::text::markdown::{inked as lay_md}; lay_md(t, 8, false); }"), ["use crate::text::markdown::inked as lay_md", "crate::text::markdown::inked"]);
+    assert_eq!(named("fn f() { use crate::text::*; highlight::pieces(\"rs\", lines); }"), ["crate::text::highlight::pieces"]);
     assert!(named("use crate::text::markdown::{wrap, raw_rows}; fn f() { markdown::wrap(s, 8, \"\", \"\"); code::gutter(3); delta::mix(a, b, 0.1); }").is_empty());
 }
