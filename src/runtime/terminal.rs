@@ -45,10 +45,7 @@ pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc:
 /// The loop on the terminal `term`, whose other bytes go to `out`, which the writer holds as
 /// `hold` says, with the executor of `begin`.
 pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>((term, out, hold): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static, crate::runtime::frames::Hold), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
-    // The services of the runtime are asked for their news this often; the core hears of a
-    // change only (SUB-3).
-    let mut poll = tokio::time::interval(POLL);
-    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut poll = polled();
     start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     let size = term.size().ok();
@@ -87,12 +84,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
         let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
-            // The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7). A writer that is
-            // gone ends the loop at the next draw, now (S81-12).
-            report = screen.reports.recv() => match report {
-                Some(frame) => written(app, &executor, &mut screen.writes, frame),
-                None => dirty = true,
-            },
+            report = screen.reports.recv() => dirty = reported(app, &executor, &mut screen.writes, report),
             Some(e) = keys.recv() => dirty = on_inputs(app, &executor, e, keys),
             // A terminal printed: the model gets its screen, one snapshot for a burst of output,
             // so that a program that floods its terminal does not hold the keys (ASYNC-2).
@@ -112,6 +104,31 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
             // (VIEW-9, SUB-9).
             _ = tokio::time::sleep_until(frame_at.unwrap_or(ticked)), if frame_at.is_some() => (dirty, animates) = (true, true),
         }
+        // The messages of this turn draw nothing: the next cycle starts at a message that draws
+        // (BUDGET-2).
+        if !dirty {
+            executor.waits();
+        }
+    }
+}
+
+/// The services of the runtime are asked for their news this often; the core hears of a change
+/// only (SUB-3).
+fn polled() -> tokio::time::Interval {
+    let mut poll = tokio::time::interval(POLL);
+    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    poll
+}
+
+/// The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7). A writer that is gone ends
+/// the loop at the next draw, now (S81-12). True when the loop draws.
+fn reported(app: &mut App, executor: &Executor, writes: &mut frame::Writes, report: Option<crate::runtime::frames::Written>) -> bool {
+    match report {
+        Some(frame) => {
+            written(app, executor, writes, frame);
+            false
+        }
+        None => true,
     }
 }
 
@@ -189,7 +206,7 @@ fn send(app: &mut App, executor: &Executor, msg: Msg) {
 fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: crate::core::app::At) {
     let (kind, started) = (msg.kind(), Instant::now());
     let commands = crate::core::app::step::update(app, msg, at);
-    executor.updated(kind, started.elapsed());
+    executor.updated(kind, (started, Instant::now()));
     executor_run(executor, commands);
 }
 

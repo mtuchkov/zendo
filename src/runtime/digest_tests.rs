@@ -81,3 +81,22 @@ fn many_writes_keep_at_most_100_centroids() {
     (0..100_000).for_each(|n| digest.add(f64::from(n)));
     assert!(digest.centroids().len() <= CENTROIDS);
 }
+
+// FRAME-9 (S81-16): the interval of a digest is the minute of the clock: the seconds of one
+// minute share it, and the next minute is another.
+#[test]
+fn the_interval_is_a_minute() {
+    let at = |seconds: i64| crate::runtime::digest::minute_of(chrono::DateTime::from_timestamp(seconds, 0).unwrap());
+    assert_eq!((at(600), at(659), at(660)), (10, 10, 11));
+}
+
+// FRAME-9 (S81-19): the tick of a later minute sends the minute that ended; the tick of the same
+// minute sends nothing.
+#[test]
+fn a_tick_sends_the_minute_that_ended() {
+    let mut minutes = Minutes::default();
+    assert!(minutes.add(10, Duration::from_millis(2)).is_none());
+    assert!(minutes.tick(10).is_none(), "the minute runs");
+    assert!(minutes.tick(11).is_some_and(|record| record["count"] == 1));
+    assert!(minutes.tick(12).is_none(), "sent once");
+}

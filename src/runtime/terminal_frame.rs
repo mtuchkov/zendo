@@ -65,7 +65,6 @@ impl Screen {
         if let Some((number, took)) = running {
             slow(executor, &mut self.writes, (number, took), false);
         }
-        self.writes.minutes.flush().into_iter().for_each(|record| executor.measure(record));
     }
 }
 
@@ -103,7 +102,7 @@ fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor,
     // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
     let started = Instant::now();
     let frame = canvas.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
-    executor.viewed(started.elapsed());
+    executor.viewed((started, Instant::now()));
     let backend = canvas.backend();
     let cursor = backend.cursor_visible().then(|| backend.cursor_position());
     Ok((frame, cursor, hits))
@@ -122,8 +121,6 @@ pub(super) struct Writes {
     slow: u32,
     drawn: u64,
     on_way: VecDeque<(u64, Cells)>,
-    /// The times of the writes of this minute (FRAME-9).
-    minutes: crate::runtime::digest::Minutes,
 }
 
 impl Writes {
@@ -168,8 +165,7 @@ pub(super) fn written(app: &mut App, executor: &Executor, writes: &mut Writes, w
     }
     // Each write is in the digest of its minute; the digest of the minute before goes to the
     // telemetry (FRAME-5, FRAME-9).
-    let minute = chrono::Utc::now().timestamp().div_euclid(60);
-    writes.minutes.add(minute, written.took).into_iter().for_each(|record| executor.measure(record));
+    executor.wrote(crate::runtime::digest::minute_of(chrono::Utc::now()), written.took);
     slow(executor, writes, (written.number, written.took), true);
 }
 

@@ -710,6 +710,19 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     28-40 ms (before D28-15: 18-21 ms; the base is over 8 ms already); `follow_all` 10-21 ms.
     Decision: D28-17 outcome `skipped` under C34; to revisit with 8.2 (a bound on the matched range
     or matching off the loop).
+    (C35, 2026-12-08, S81-18) `slow_cycle` and `slow_update` records have no rate limit; the spec
+    limits only slow writes (FRAME-8, 10 a second). A debug run of 5 minutes gave 347 such records
+    against 162 usage events, and one cycle can give 256 `slow_update` records. Default: the same
+    limit as FRAME-8 (at most 10 budget records a second, a count of the dropped ones in the next
+    record); a requirement for the user to add to BUDGET-3/BUDGET-6.
+    (C36, 2026-12-08, S81-17) BUDGET-2 measures a cycle "from the first message to the filled
+    buffer"; 8.1d summed the updates and the view, which leaves out the loop's own work (0.28 ms
+    p50, 5.5 ms at most). Default: the clock starts at the first message that makes the loop draw
+    and stops at the filled buffer, as the spec words it.
+    (C37, 2026-12-08, ADR 0033) Two open questions in the draft ADR 0033 (the writer's own
+    terminal): the stdout fallback may still put part of a frame after the way back when that
+    terminal blocks at a panic (default: keep the fallback); the way back waits for a terminal that
+    never reads (default: accept).
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).

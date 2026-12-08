@@ -33,8 +33,10 @@ pub struct Executor {
     gate: std::cell::RefCell<AgentGate>,
     /// The sources of the subscriptions of the core.
     sources: std::cell::RefCell<super::sources::Sources>,
-    /// The time budget of the cycle that runs (BUDGET-2).
+    /// The time budget of the cycle that runs (BUDGET-2), and the digest of the writes of the
+    /// frames of this minute (FRAME-9).
     budget: std::cell::RefCell<super::budget::Budget>,
+    minutes: std::cell::RefCell<super::digest::Minutes>,
     /// `finish` ended the services.
     finished: bool,
     /// The exit gave up the commands that did not end in its time limit (WRITE-7).
@@ -65,7 +67,7 @@ impl Executor {
         });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), finished: false, given_up: false }
+        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), minutes: Default::default(), finished: false, given_up: false }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
@@ -165,6 +167,8 @@ impl Executor {
     /// What is new in the terminals, at a tick of the loop; the services that write at
     /// intervals do so.
     pub fn term_news(&self) -> Option<Msg> {
+        let ended = self.minutes.borrow_mut().tick(super::digest::minute_of(chrono::Utc::now()));
+        ended.into_iter().for_each(|record| self.measure(record));
         let mut services = self.services.borrow_mut();
         services.tick(std::time::Instant::now());
         services.term_news()
@@ -175,15 +179,27 @@ impl Executor {
         self.services.borrow_mut().telemetry.measure(record);
     }
 
-    /// The `update` of a message of the type `kind` took `took` (BUDGET-2, BUDGET-6).
-    pub fn updated(&self, kind: &'static str, took: std::time::Duration) {
-        let record = self.budget.borrow_mut().updated(kind, took);
+    /// The `update` of a message of the type `kind` ran in `span` (BUDGET-2, BUDGET-6).
+    pub fn updated(&self, kind: &'static str, span: (std::time::Instant, std::time::Instant)) {
+        let record = self.budget.borrow_mut().updated(kind, span);
         record.into_iter().for_each(|record| self.measure(record));
     }
 
-    /// The `view` filled the buffer of the frame in `view`: the cycle ends (BUDGET-2, BUDGET-3).
-    pub fn viewed(&self, view: std::time::Duration) {
-        let (_, record) = self.budget.borrow_mut().viewed(view);
+    /// The loop waits with no draw (BUDGET-2).
+    pub fn waits(&self) {
+        self.budget.borrow_mut().waits();
+    }
+
+    /// The `view` filled the buffer of the frame in `span`: the cycle ends (BUDGET-2, BUDGET-3).
+    pub fn viewed(&self, span: (std::time::Instant, std::time::Instant)) {
+        let (_, record) = self.budget.borrow_mut().viewed(span);
+        record.into_iter().for_each(|record| self.measure(record));
+    }
+
+    /// A write of a frame in minute `minute` took `took`: the digest of the minute before goes
+    /// to the telemetry (FRAME-5, FRAME-9).
+    pub fn wrote(&self, minute: i64, took: std::time::Duration) {
+        let record = self.minutes.borrow_mut().add(minute, took);
         record.into_iter().for_each(|record| self.measure(record));
     }
 
@@ -215,6 +231,10 @@ impl Executor {
     pub fn finish(&mut self, limit: Duration) -> Option<&'static str> {
         let end = std::time::Instant::now() + limit;
         if !std::mem::replace(&mut self.finished, true) {
+            // Each way out ends here, a panic too: the digest of the minute goes to the log
+            // before it ends (FRAME-9, S81-19).
+            let last = self.minutes.borrow_mut().flush();
+            last.into_iter().for_each(|record| self.measure(record));
             self.services.borrow_mut().finish();
         }
         if let Some(change) = self.lane.close(limit) {

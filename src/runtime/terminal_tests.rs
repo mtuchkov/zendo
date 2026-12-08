@@ -191,7 +191,7 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
 /// each `update` gets a record with its time.
 fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_stats(app, start, results);
-    executor.set_budget(crate::runtime::budget::Budget::with_limit(Duration::ZERO));
+    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
 
@@ -219,9 +219,16 @@ async fn a_slow_terminal_is_not_in_the_budget() {
     let cycles: Vec<u64> = of("slow_cycle").iter().filter_map(|record| record["micros"].as_u64()).collect();
     assert!(!cycles.is_empty() && cycles.iter().all(|micros| *micros < 50_000), "no cycle has the write: {cycles:?}");
     assert!(of("slow_cycle").iter().any(|record| record["messages"]["Key"]["count"] == 1), "the cycle of the key has its `update`");
+    // S81-16: the view is timed, and a cycle holds its view and its `update` calls.
+    for record in of("slow_cycle") {
+        let view = record["view_micros"].as_u64().unwrap_or_default();
+        let updates: u64 = record["messages"].as_object().map(|messages| messages.values().filter_map(|calls| calls["micros"].as_u64()).sum()).unwrap_or_default();
+        assert!(view > 0 && record["micros"].as_u64() >= Some(view + updates), "{record}");
+    }
+    assert!(!of("slow_update").is_empty(), "each `update` is a record with a budget of zero");
     let digests = of("frame_writes");
     let means: Vec<f64> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| centroid[0].as_f64()).collect();
-    assert!(!means.is_empty() && means.iter().all(|mean| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
+    assert!(!means.is_empty() && means.iter().all(|mean| (50_000.0..150_000.0).contains(mean)), "the writes are in their own measurement: {digests:?}");
     let _ = std::fs::remove_dir_all(&*STATS);
 }
 
@@ -238,7 +245,7 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
     let executor = Executor::start_with(slow, Context::default(), results);
     executor_run(&executor, std::mem::take(&mut start.first));
     executor.set_telemetry(crate::telemetry::Telemetry::start(&STATS, 9));
-    executor.set_budget(crate::runtime::budget::Budget::with_limit(Duration::ZERO));
+    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
 

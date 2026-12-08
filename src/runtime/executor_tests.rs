@@ -514,3 +514,59 @@ async fn a_question_whose_note_changed_outside_does_not_go() {
     assert!(told.iter().any(|m| m.contains("QuestionNotSent") && m.contains("changed outside zendo")), "{told:?}");
     executor.finish(LIMIT);
 }
+
+/// An executor with the telemetry on, in a folder of the test `name`, and the folder.
+fn measured(name: &str) -> (Executor, std::path::PathBuf) {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-executor-{name}-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (results, _answers) = unbounded_channel();
+    let executor = Executor::start_with(|_, _| Vec::new(), Context::default(), results);
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 11));
+    (executor, dir)
+}
+
+/// The records of the kind `kind` in the log of `dir`.
+fn records(dir: &std::path::Path, kind: &str) -> Vec<serde_json::Value> {
+    crate::telemetry::read(dir).into_iter().filter(|record| record["kind"] == kind).collect()
+}
+
+// BUDGET-3, BUDGET-5 (S81-20): a cycle with a paste of 20 ms and two cursor keys of 1 ms each, and
+// a second cycle of 2 ms: the telemetry log holds one record, of the first cycle, with the paste
+// type with a count of 1 and 20 ms, and the cursor type with a count of 2.
+#[tokio::test]
+async fn a_slow_cycle_gets_a_record() {
+    let (mut executor, dir) = measured("slow-cycle");
+    let t = Instant::now();
+    let at = |a: u64, b: u64| (t + Duration::from_millis(a), t + Duration::from_millis(b));
+    executor.updated("Paste", at(0, 20));
+    executor.updated("Key", at(20, 21));
+    executor.updated("Key", at(21, 22));
+    executor.viewed(at(22, 23));
+    executor.updated("Key", at(100, 101));
+    executor.viewed(at(101, 102));
+    let _ = executor.finish(Duration::from_secs(2));
+    let cycles = records(&dir, "slow_cycle");
+    assert_eq!(cycles.len(), 1, "{cycles:?}");
+    assert_eq!((cycles[0]["messages"]["Paste"]["count"].as_u64(), cycles[0]["messages"]["Paste"]["micros"].as_u64()), (Some(1), Some(20_000)));
+    assert_eq!(cycles[0]["messages"]["Key"]["count"].as_u64(), Some(2));
+    assert_eq!(records(&dir, "slow_update").len(), 1, "the paste is a slow update too (BUDGET-6)");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// FRAME-9 (S81-19): a minute of writes goes to the log at the first tick of the loop after it,
+// not at the next write; the minute that runs goes at the end, also of a way out by an error or
+// a panic, which all end the executor.
+#[tokio::test]
+async fn the_digest_of_a_minute_goes_out_at_the_tick_and_at_the_end() {
+    let (mut executor, dir) = measured("minutes");
+    let now = crate::runtime::digest::minute_of(chrono::Utc::now());
+    executor.wrote(now - 2, Duration::from_millis(3));
+    drop(executor.term_news());
+    assert!(executor.minutes.borrow_mut().flush().is_none(), "the tick sent the minute that ended");
+    executor.wrote(now, Duration::from_millis(4));
+    drop(executor.term_news());
+    let _ = executor.finish(Duration::from_secs(2));
+    let digests = records(&dir, "frame_writes");
+    assert_eq!(digests.iter().map(|record| record["count"].as_u64()).collect::<Vec<_>>(), [Some(1), Some(1)], "{digests:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -63,6 +63,11 @@ impl Digest {
     }
 }
 
+/// The minute of `now` since the epoch: the interval of a digest (FRAME-9).
+pub fn minute_of(now: chrono::DateTime<chrono::Utc>) -> i64 {
+    now.timestamp().div_euclid(60)
+}
+
 /// The digest of the writes of the minute that has them now.
 #[derive(Default)]
 pub struct Minutes {
@@ -78,6 +83,12 @@ impl Minutes {
         self.minute = Some(minute);
         self.digest.add(took.as_micros() as f64);
         record
+    }
+
+    /// The time is in minute `minute`: the record of a minute before it that has writes, so that
+    /// an idle minute does not wait for the next write (S81-19).
+    pub fn tick(&mut self, minute: i64) -> Option<serde_json::Value> {
+        self.minute.is_some_and(|current| current < minute).then(|| self.flush()).flatten()
     }
 
     /// The record of the minute that has writes: its start, the count, and the centroids, each

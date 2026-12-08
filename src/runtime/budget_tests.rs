@@ -5,50 +5,98 @@ fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }
 
+/// The times of a test: `at(n)` is `n` ms after one start.
+struct Clock(Instant);
+
+impl Clock {
+    fn at(&self, n: u64) -> Instant {
+        self.0 + ms(n)
+    }
+
+    /// From `a` to `b` ms.
+    fn span(&self, a: u64, b: u64) -> (Instant, Instant) {
+        (self.at(a), self.at(b))
+    }
+}
+
 // BUDGET-3, BUDGET-5, BUDGET-7: a cycle with a paste of 20 ms and two cursor keys of 1 ms each
 // gets one record, with the time of the cycle, of the view, and of each type of message; a second
 // cycle of 2 ms gets none.
 #[test]
-fn a_slow_cycle_gets_a_record() {
+fn a_slow_cycle_is_one_record_of_its_messages() {
+    let c = Clock(Instant::now());
     let mut budget = Budget::default();
-    budget.updated("Paste", ms(20));
-    budget.updated("Key", ms(1));
-    budget.updated("Key", ms(1));
-    let (cycle, record) = budget.viewed(ms(3));
+    budget.updated("Paste", c.span(0, 20));
+    budget.updated("Key", c.span(20, 21));
+    budget.updated("Key", c.span(21, 22));
+    let (cycle, record) = budget.viewed(c.span(22, 25));
     let record = record.expect("a record of the slow cycle");
     assert_eq!(cycle, ms(25));
     assert_eq!((record["kind"].as_str(), record["micros"].as_u64(), record["view_micros"].as_u64()), (Some("slow_cycle"), Some(25_000), Some(3_000)), "{record}");
     assert_eq!(record["messages"]["Paste"], serde_json::json!({ "count": 1, "micros": 20_000, "longest_micros": 20_000 }));
     assert_eq!(record["messages"]["Key"], serde_json::json!({ "count": 2, "micros": 2_000, "longest_micros": 1_000 }));
-    budget.updated("Key", ms(1));
-    let (cycle, record) = budget.viewed(ms(1));
+    budget.updated("Key", c.span(100, 101));
+    let (cycle, record) = budget.viewed(c.span(101, 102));
     assert_eq!((cycle, record), (ms(2), None), "the second cycle is within the budget, and the first one is gone");
+}
+
+// BUDGET-2 (S81-17): the cycle runs from the start of its first message to the filled buffer,
+// with the work of the loop between them; a message before it that drew nothing adds only its
+// `update`, not the time that the loop then waited.
+#[test]
+fn a_cycle_is_the_time_from_its_first_message() {
+    let c = Clock(Instant::now());
+    let mut budget = Budget::with_limit(Duration::ZERO);
+    budget.updated("Drawn", c.span(0, 1));
+    budget.waits();
+    budget.updated("Key", c.span(5000, 5002));
+    let (cycle, record) = budget.viewed(c.span(5006, 5010));
+    assert_eq!(cycle, ms(11), "1 ms of the write's end, and 10 ms from the key to the buffer");
+    assert_eq!(record.expect("a record")["view_micros"].as_u64(), Some(4_000));
+    let (cycle, _) = budget.viewed(c.span(6000, 6003));
+    assert_eq!(cycle, ms(3), "a frame with no message is its view");
 }
 
 // BUDGET-6: an `update` of half of the budget or more gets a record of its own, with the type of
 // its message and its time; a shorter one gets none.
 #[test]
 fn a_slow_update_gets_a_record() {
+    let c = Clock(Instant::now());
     let mut budget = Budget::default();
-    assert!(budget.updated("Key", Duration::from_micros(3_999)).is_none());
-    let record = budget.updated("Paste", ms(4)).expect("a record of the slow update");
+    assert!(budget.updated("Key", (c.at(0), c.at(0) + Duration::from_micros(3_999))).is_none());
+    let record = budget.updated("Paste", c.span(10, 14)).expect("a record of the slow update");
     assert_eq!(record, serde_json::json!({ "kind": "slow_update", "message": "Paste", "micros": 4_000 }));
 }
 
 // BUDGET-1: a cycle of exactly the budget is within it.
 #[test]
 fn a_cycle_of_the_budget_is_within_it() {
+    let c = Clock(Instant::now());
     let mut budget = Budget::default();
-    budget.updated("Key", ms(3));
-    assert!(budget.viewed(ms(5)).1.is_none());
+    budget.updated("Key", c.span(0, 3));
+    assert!(budget.viewed(c.span(3, 8)).1.is_none());
 }
 
 // BUDGET-5: the longest `update` of a type is the longest of the cycle, not the last one.
 #[test]
 fn the_longest_update_of_a_type_is_kept() {
+    let c = Clock(Instant::now());
     let mut budget = Budget::with_limit(Duration::ZERO);
-    budget.updated("Key", ms(3));
-    budget.updated("Key", ms(1));
-    let record = budget.viewed(ms(1)).1.expect("a record");
+    budget.updated("Key", c.span(0, 3));
+    budget.updated("Key", c.span(3, 4));
+    let record = budget.viewed(c.span(4, 5)).1.expect("a record");
     assert_eq!(record["messages"]["Key"]["longest_micros"].as_u64(), Some(3_000));
+}
+
+// BUDGET-3, BUDGET-6 (S81-18): 256 slow updates of one cycle give at most ten records in a
+// second; the first record of the next second counts the ones that the limit dropped.
+#[test]
+fn the_records_of_the_budget_are_few() {
+    let c = Clock(Instant::now());
+    let mut budget = Budget::default();
+    let records = (0..256).filter_map(|n| budget.updated("Agent", c.span(n, n + 5))).count();
+    assert_eq!(records, 10);
+    let (_, record) = budget.viewed(c.span(1500, 1600));
+    assert_eq!(record.expect("the record of the cycle")["dropped"].as_u64(), Some(246));
+    assert!(budget.updated("Agent", c.span(1700, 1705)).is_some_and(|record| record.get("dropped").is_none()), "counted once");
 }

@@ -86,6 +86,8 @@ pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: im
     let why = format!("zendo ended before {what} ended: a file written in place keeps its backup name~~ for the next start");
     // The commands of this step have no executor to go to: it ends.
     let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, why.clone()));
+    // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
+    // writer of the frames ended before, so the draw stops before its view (S81-19).
     draw(app, executor);
     executor.give_up();
     Some(why)
