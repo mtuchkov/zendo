@@ -121,12 +121,17 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 /// note: it has no base, so it goes to a free name and never over the moved note (NOTE-35).
 pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
     use crate::core::app::WritesOut;
-    // A save under the name that a move which went to the runtime takes the file to goes under the
-    // name where the writes of the file are: one queue keeps the saves of both names in their
-    // order, after the move (B4B-153). A held move holds the save below.
-    let path = match docs.moving.held_over(&path) {
-        None if !new => docs.moving.sent_source(&path).unwrap_or(path),
-        _ => path,
+    // The name that the save goes under. While a held move takes the note to its last name, each
+    // save of any of its names waits under that name, behind the saves before it (B4B-172). Else,
+    // while a move that went to the runtime takes the note to a new name, a save of the new name
+    // goes under the name where the writes of the file are: one queue keeps the saves of both
+    // names in their order, after the move, and the runtime follows the move to the file, also of
+    // a folder (B4B-153, B4B-170, B4B-171).
+    let last = docs.moving.last_name(&path);
+    let path = match docs.moving.held_over(&last) {
+        _ if new => path,
+        Some(_) => last,
+        None => docs.moving.sent_source(&path).unwrap_or(path),
     };
     let moved = docs.moving.to(&path).filter(|_| !new);
     let named = moved.unwrap_or_else(|| path.clone());
@@ -134,7 +139,10 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), 
     // file (WRITE-13).
     // A save under a name that a held move of a folder goes to takes its base from the file where
     // the moves take it from (B4B-92).
-    let known = docs.files.body_of(&named).or_else(|| docs.files.body_of(&docs.moving.source_of(&path))).map(str::to_string);
+    // Through the move of a folder, the library has the note under its new folder; a file that a
+    // move leaves itself is not followed: a new note that took its name is another note (NOTE-35).
+    let in_folder = Some(docs.moving.last_name(&path)).filter(|_| !docs.moving.from(&path));
+    let known = [Some(named.clone()), Some(docs.moving.source_of(&path)), in_folder].iter().flatten().find_map(|name| docs.files.body_of(name)).map(str::to_string);
     // A new note whose write failed is still new: its write goes to a free name (S76-18).
     let new = new || docs.writes.new_again(&path);
     let outs = docs.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });

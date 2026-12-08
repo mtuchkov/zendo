@@ -109,10 +109,15 @@ impl Writes {
     /// The file of the writes that wait for `old` is `new` now; a file written again has its new
     /// name in the words of the exit.
     fn renamed(&mut self, old: &Path, new: &Path) {
-        if let Some(waiting) = self.waiting.remove(old) {
-            self.waiting.insert(new.to_path_buf(), waiting);
+        // A rename of a folder takes the writes of the files in it too (B4B-171).
+        let moved = |path: &Path| path.strip_prefix(old).ok().map(|rest| if rest.as_os_str().is_empty() { new.to_path_buf() } else { new.join(rest) });
+        let inside: Vec<PathBuf> = self.waiting.keys().filter(|path| path.starts_with(old)).cloned().collect();
+        for path in inside {
+            if let (Some(waiting), Some(to)) = (self.waiting.remove(&path), moved(&path)) {
+                self.waiting.insert(to, waiting);
+            }
         }
-        self.again.iter_mut().filter(|again| *again == old).for_each(|again| *again = new.to_path_buf());
+        self.again.iter_mut().for_each(|again| if let Some(to) = moved(again) { *again = to });
     }
 
     /// `step` goes on when the writes of `path` are done. False when none runs, also after a failed

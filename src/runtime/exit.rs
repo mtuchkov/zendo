@@ -87,7 +87,9 @@ pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, draw: impl F
 /// exit gave up, also on the screen.
 fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let moves = moves_of(app, change);
-    told(app, executor, given_up(app, change, moves, &[]), draw)
+    // The writes that the lane held behind a command that did not end never ran (B4B-173).
+    let unsent = executor.writes_not_sent();
+    told(app, executor, given_up(app, change, moves, &unsent), draw)
 }
 
 /// The message `why` of what the exit gave up, also on the screen; the executor gives up what
@@ -114,6 +116,9 @@ fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent:
     let mut names: Vec<String> = app.docs.writes().running_paths().iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
     names.sort();
     let mut held: Vec<String> = held.iter().map(|(path, (old, new))| format!("the text of {} is not saved: it waited for the move of {} to {}", path.display(), old.display(), new.display())).collect();
+    let mut unsent = unsent.to_vec();
+    unsent.sort();
+    unsent.dedup();
     held.extend(unsent.iter().map(|path| format!("the text of {} is not saved: zendo ended before its write", path.display())));
     let ended = ended_before(names, change, moves);
     match (ended, held.is_empty()) {
@@ -182,7 +187,9 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
         let held = moves_of(app, None);
         let late = drained(app, results);
         // A save that an answer released goes to the writer now, within the one limit (B4B-120).
-        let unsent = late_writes(app, executor, results, late, end);
+        let mut unsent = late_writes(app, executor, results, late, end);
+        // The writes that the lane held behind a command that did not end never ran (B4B-173).
+        unsent.extend(executor.writes_not_sent());
         // A held move that went back with a refusal waits no more: the words after the exit name
         // the refusal (B4B-95).
         let waiting = moves_of(app, Some("a command"));

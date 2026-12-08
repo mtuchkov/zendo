@@ -7,6 +7,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 impl Executor {
+    /// The documents of the writes that the lane held to the end of the exit, behind a command
+    /// that did not end: no write of them ran (B4B-173).
+    pub fn writes_not_sent(&self) -> Vec<std::path::PathBuf> {
+        self.lane.queued_writes()
+    }
+
     /// Does `commands` in their order until `until`: a write of a document goes to the writer;
     /// a move or another command of a file waits for the writes asked before it, runs on a thread
     /// of its own, as in the lane, and its answers go to the results; the wait for it ends at

@@ -105,6 +105,12 @@ impl Lane {
         self.shared.changed.notify_all();
     }
 
+    /// The documents of the writes that wait in the lane and never went to the writer: a command
+    /// before them held the lane to the end of the exit (B4B-173).
+    pub fn queued_writes(&self) -> Vec<std::path::PathBuf> {
+        self.shared.lock().queue.iter().filter_map(|command| if let Cmd::WriteNote { path, .. } = command { Some(path.clone()) } else { None }).collect()
+    }
+
     /// The thread of the lane is gone, by its end or by a panic of a command.
     fn gone(&self) -> bool {
         self.worker.as_ref().is_none_or(JoinHandle::is_finished)

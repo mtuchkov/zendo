@@ -233,12 +233,14 @@ impl Placed {
         self.steps.remove(from);
     }
 
-    /// Where `path` is: its step, and each later step from there on. A step from another file
-    /// into the name is later than the steps of that name, so it does not lead on to them.
+    /// Where `path` is: its step, and each later step from there on, also the move of a folder
+    /// that holds it (B4B-171). A step from another file into the name is later than the steps of
+    /// that name, so it does not lead on to them.
     pub(super) fn real(&self, mut path: PathBuf) -> PathBuf {
         let mut after = 0;
-        while let Some((made, to)) = self.steps.get(&path).filter(|(made, _)| *made > after) {
-            (path, after) = (to.clone(), *made);
+        while let Some((from, (made, to))) = self.steps.iter().filter(|(from, (made, _))| *made > after && path.starts_with(from)).min_by_key(|(_, (made, _))| *made) {
+            let rest = path.strip_prefix(from).unwrap_or(std::path::Path::new("")).to_path_buf();
+            (path, after) = (if rest.as_os_str().is_empty() { to.clone() } else { to.join(rest) }, *made);
         }
         path
     }

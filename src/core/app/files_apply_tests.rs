@@ -415,13 +415,21 @@ fn base_of_save(app: &mut App, cmds: &mut crate::core::app::Commands, path: &Pat
 
 #[test]
 fn a_second_move_while_the_first_waits_keeps_the_base() {
-    // WRITE-10, FLOAT-20 (S76-27): the note moves twice before the runtime answers the first
-    // move: a save of the note takes its base under the last name.
+    // WRITE-10, FLOAT-20 (S76-27, B4B-172): the note moves twice before the runtime answers the
+    // first move: a save of the note waits under the last name for the held move, and goes at its
+    // answer with its base under the last name.
     let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
     let (mut app, mut cmds) = one_note(&a);
     super::move_file(&mut app, &mut cmds, &a, &b);
     super::move_file(&mut app, &mut cmds, &b, &c);
-    assert_eq!(base_of_save(&mut app, &mut cmds, &a), Some(crate::core::app::BaseHash::of("# A\n")));
+    crate::core::app::files::write_doc(&mut app, &mut cmds, a.clone(), "# A mine\n".to_string());
+    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(!asked.iter().any(|command| matches!(command, Cmd::WriteNote { .. })), "the save waits for the held move");
+    let done = |old: &PathBuf, target: &PathBuf| Msg::FileDone { op: FileOp::Move { old: old.clone(), target: target.clone(), done: None }, result: Ok(None) };
+    drop(crate::core::app::step::update(&mut app, done(&a, &b), crate::runtime::clock::now()));
+    let went = crate::core::app::step::update(&mut app, done(&b, &c), crate::runtime::clock::now());
+    let base = went.iter().find_map(|command| if let Cmd::WriteNote { path, base, .. } = command { Some((path.clone(), *base)) } else { None }).expect("the save");
+    assert_eq!(base, (c, Some(crate::core::app::BaseHash::of("# A\n"))));
 }
 
 #[test]

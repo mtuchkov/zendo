@@ -110,6 +110,15 @@ impl Moves {
         (at != path).then_some(at)
     }
 
+    /// The name where the waiting moves, in their order, take the file of `path`, also through
+    /// the moves of its folders.
+    pub(super) fn last_name(&self, path: &Path) -> PathBuf {
+        self.0.iter().fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.old) {
+            Ok(rest) => under(&ask.new, rest),
+            Err(_) => at,
+        })
+    }
+
     /// The write waits for the answer of the move `after`.
     pub(super) fn hold(&mut self, write: HeldWrite, after: (PathBuf, PathBuf)) {
         let asked = write.0.clone();

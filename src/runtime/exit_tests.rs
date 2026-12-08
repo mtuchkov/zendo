@@ -1206,3 +1206,78 @@ async fn a_way_out_names_no_late_move_that_ended() {
     let why = given.unwrap_or_default();
     assert!(!q || !why.contains("p.md to "), "q.md is there: {why}");
 }
+
+/// Saves of names of the notes folder of `root` with their texts, in their order, then the quit
+/// when `quit`; the executor has the commands.
+fn saves_now(app: &mut App, executor: &Executor, root: &std::path::Path, saves: &[(&str, &str)], quit: bool) {
+    let at = |name: &str| root.join("docs/notes").join(name);
+    let ((), cmds) = crate::core::app::step::run(app, |app, cmds| {
+        saves.iter().for_each(|(name, text)| crate::core::app::files::write_doc(app, cmds, at(name), (*text).into()));
+        if quit {
+            crate::core::app::conflict::quit(app, cmds);
+        }
+    });
+    cmds.into_iter().for_each(|cmd| executor.run(cmd));
+}
+
+/// Twenty rounds on real files: the note `note`, the moves `moves`, the saves `saves` and the quit,
+/// then the exit; what the files `names` hold after each round must be `want`, and the exit ends
+/// with no words.
+async fn rounds(name: &str, (note, moves): (&str, &[(&str, &str)]), saves: &[(&str, &str)], names: &[&str], want: &[Option<&str>]) {
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-{name}-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], (note, moves, None), false);
+        saves_now(&mut app, &executor, &root, saves, true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, names);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        let want: Vec<Option<String>> = want.iter().map(|text| text.map(str::to_string)).collect();
+        assert_eq!(found, want, "run {run}: {names:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_save_of_the_new_name_in_a_renamed_folder_goes_to_the_new_folder() {
+    // FILES-13, WRITE-1, FAIL-2 (B4B-170): the rename of the folder `f` to `g` runs, and a save of
+    // `g/a.md`, also after a save of `f/a.md`: the note is `g/a.md`, with the newest text.
+    let names = ["f/a.md", "g/a.md", "g/a.md~~"];
+    rounds("folder-new-name", ("f/a.md", &[("f", "g")]), &[("g/a.md", "# A\n2\n")], &names, &[None, Some("# A\n2\n"), None]).await;
+    rounds("folder-both-names", ("f/a.md", &[("f", "g")]), &[("f/a.md", "# A\n1\n"), ("g/a.md", "# A\n2\n")], &names, &[None, Some("# A\n2\n"), None]).await;
+}
+
+#[tokio::test]
+async fn a_save_of_the_old_name_in_a_renamed_folder_goes_to_the_new_folder() {
+    // FILES-13, WRITE-1, FAIL-2 (B4B-171): the rename of the folder `f` to `g` runs, and a save of
+    // `f/a.md`: the note is `g/a.md`, with that text, and no `f/a.md` comes back.
+    rounds("folder-old-name", ("f/a.md", &[("f", "g")]), &[("f/a.md", "# A\n2\n")], &["f/a.md", "g/a.md", "g/a.md~~"], &[None, Some("# A\n2\n"), None]).await;
+}
+
+#[tokio::test]
+async fn a_save_after_a_held_save_goes_after_it() {
+    // WRITE-18, FAIL-2, S76-27 (B4B-172): two chained moves, a save of `c.md` that waits for the
+    // second, then a save of an earlier name of the note: the note is `c.md` with the newest text,
+    // and no text is only in a backup.
+    let names = ["a.md", "b.md", "c.md", "c.md~~"];
+    let chain: &[(&str, &str)] = &[("a.md", "b.md"), ("b.md", "c.md")];
+    rounds("held-then-a", ("a.md", chain), &[("c.md", "# A\n1\n"), ("a.md", "# A\n2\n")], &names, &[None, None, Some("# A\n2\n"), None]).await;
+    rounds("held-then-b", ("a.md", chain), &[("c.md", "# A\n1\n"), ("b.md", "# A\n2\n")], &names, &[None, None, Some("# A\n2\n"), None]).await;
+}
+
+#[test]
+fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
+    // FAIL-6, FAIL-2, WRITE-7 (B4B-173): the saves of both names of a note wait in the lane behind
+    // a move that never answers: the way out names their texts as not saved, with no words of a
+    // backup, which no write made.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-saves-behind-a-blocked-move");
+    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "never.md")], None), false);
+    saves_now(&mut app, &executor, &root, &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")], false);
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    executor.give_up();
+    drop(executor);
+    let _ = std::fs::remove_dir_all(&root);
+    let why = given.unwrap_or_default();
+    assert!(why.contains("not saved") && !why.contains("backup"), "{why}");
+}

@@ -50,7 +50,34 @@ texts that steps keep), S74-6, C7-1, E73-1, W20-1, C45 (four specifications stay
 C46 with S81-82 and S81-101 (a `nohup` child of a tool outlives zendo), S76-55 (the 300 ms of
 "saving…" in WRITE-4), and the earlier W3 T-9, T-12, D18-7, W4.
 
+### Answers of the user, 2026-12-08
+
+The user answered the open questions. Each answer below replaces its default. The main session
+makes the changes; a new requirement text goes to the user for review before it gets an ID.
+
+| Item | Answer | Work |
+| ---- | ------ | ---- |
+| S76-55 | approved | WRITE-4 takes the proposed text: "While a write runs or waits for longer than 300 ms, or while the quit waits for writes, the status bar shall show it." |
+| S74-6, C72-1 | approved | Add the proposed requirement (a quit while a text waits for the choice of a version does not quit at the first quit, names the file and the question, quits at a second quit; the exit does not wait for such a write), with a new ID in its specification. |
+| S81-75, B4C-5 | remove | Remove the words "not written yet" from the acceptance tests of the specifications whose tests exist. |
+| T-9 (FILES-90) | keep as is | None. |
+| W4 | yes; the text needs no further review | Add the requirement that the chat transcript renders only its visible part, so the work of a frame does not grow with the length of the transcript. |
+| C45 | yes | Write the four missing acceptance tests (`a_blocking_call_does_not_hold_the_executor`, `the_runtime_does_only_what_the_core_asks`, `each_event_becomes_one_message`, `a_copy_of_the_model_gives_the_same_screen`, the last by a second model built from the same messages, with no `Clone` door) and set the four specifications to `implemented`. |
+| C46, S81-101 | explained (killing the program's group at the exit: no orphans, but it ends servers that a tool put out of the hang-up on purpose, and risks a reused id) | No answer after the explanation: the default holds (a `nohup` child outlives zendo). |
+| B4B-1 (`index.lock`) | agreed | zendo deletes `.git/index.lock` only when zendo itself killed its git at the time limit; in every other case it only shows the lock, as NOTESREP-16 and NOTESREP-18 say. Draft the requirement text for the review of the user. |
+| B4B-1 redo (the stage, a first read of every note, merge commits, the kept texts of a conflict) | accept | None. |
+| S81-74 | tree and find: keep (the latest answer already wins, by their own numbers); two quick clicks on the files of two steps: the latest click shall win | Give `WasRead(Why::Step)` a ticket of a `Latest` field (TICKET-1), with a test of two quick clicks; drop the named exception. |
+| B4C-10, B4C-13, B4C-21 | ok as is | None: chat fences are colored from the cache; the front matter of a chat message and the code of a recap stay plain. |
+| D18-7 | either is fine | The default holds (exact at once). |
+| T-12 | not answered | The default holds. |
+| W2R-3 | yes, bound it | New work: measure the length of the scroll buffer at which reading the head or the tail from the file is fast enough; keep in memory at least 10 MB for each file (each step output), enough for a scroll and Page Up / Page Down with no stall, and spill the rest to disk; Home and End may read from disk. Check that 10 MB is enough for a flawless scroll (release measurement). Draft the requirement text for the review of the user. |
+| C7-1 | ok | None. |
+| E73-1 | use the one mechanism | Config, keymap, doctor, setup and fonts write through `zendo::atomic` (in place, lock, backup) like the notes; the command line takes the same lock folder. This also keeps a config that is a symlink. Remove the exception from the plan. |
+| W20-1 | yes | Build the action "explain the lost changes" (Claude explains the changes that a choice of a version would lose); no key is bound for now; the action shows as a button in the box of the question, so that it can be used with no key. |
+| Conflict of the sync | report on every attempt | Each sync interval during a conflict shows the conflict again in the status, also when the text is the same, because another message may have replaced it. |
+
 ## Global Constraints
+
 
 - Branch `tea-architecture`; small commits, each with a patch version; one squashed commit on
   `main` at the end (decision of the user: one commit), with a version above `main` at that
