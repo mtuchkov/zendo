@@ -96,8 +96,8 @@ impl Services {
         }
     }
 
-    /// Each tick of the loop, at the time `now`: the log of the actions goes to its writer when
-    /// it is due (TELEM-8).
+    /// At the time `now`, when the loop wakes for it (`Executor::due`): the log of the actions
+    /// goes to its writer when it is due (TELEM-8).
     pub fn tick(&mut self, now: std::time::Instant) {
         self.telemetry.tick(now);
     }
@@ -128,8 +128,8 @@ impl Services {
         Msg::Terms(Box::new(self.terms.tell()))
     }
 
-    /// What is new in the terminals since the last call, as a message; the loop asks at each
-    /// tick.
+    /// What is new in the terminals since the last call, as a message: the terminals tell it with
+    /// the wake of the services, and the driver of the tests asks for it.
     pub fn term_news(&mut self) -> Option<Msg> {
         self.terms.news().map(|news| Msg::Terms(Box::new(news)))
     }

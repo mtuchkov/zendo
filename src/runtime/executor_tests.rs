@@ -551,18 +551,21 @@ async fn a_slow_cycle_gets_a_record() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// FRAME-9 (S81-19): a minute of writes goes to the log at the first tick of the loop after it,
-// not at the next write; the minute that runs goes at the end, also of a way out by an error or
-// a panic, which all end the executor.
+// FRAME-9 (S81-19, 8.5): a minute of writes is due at its end, and goes to the log at the wake of
+// the loop then, not at the next write; the minute that runs goes at the end, also of a way out by
+// an error or a panic, which all end the executor.
 #[tokio::test]
 async fn the_digest_of_a_minute_goes_out_at_the_tick_and_at_the_end() {
     let (mut executor, dir) = measured("minutes");
     let now = crate::runtime::digest::minute_of(chrono::Utc::now());
     executor.wrote(now - 2, Duration::from_millis(3));
-    drop(executor.term_news());
-    assert!(executor.minutes.borrow_mut().flush().is_none(), "the tick sent the minute that ended");
+    assert!(executor.due().is_some_and(|at| at <= std::time::Instant::now()), "the minute that ended is due");
+    executor.housekeep();
+    assert!(executor.minutes.borrow_mut().flush().is_none(), "the wake sent the minute that ended");
     executor.wrote(now, Duration::from_millis(4));
-    drop(executor.term_news());
+    let due = executor.due().expect("the minute that runs is due at its end");
+    assert!(due <= std::time::Instant::now() + Duration::from_secs(61), "{due:?}");
+    executor.housekeep();
     let _ = executor.finish(Duration::from_secs(2));
     let digests = records(&dir, "frame_writes");
     assert_eq!(digests.iter().map(|record| record["count"].as_u64()).collect::<Vec<_>>(), [Some(1), Some(1)], "{digests:?}");

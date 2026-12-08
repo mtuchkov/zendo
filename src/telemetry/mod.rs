@@ -77,17 +77,24 @@ pub struct Telemetry {
     measured: Vec<String>,
     /// The last time that the events went to the writer.
     sent: Instant,
+    /// The time between two writes: `EVERY`, shorter in a test.
+    every: Duration,
     writer: Option<log::Writer>,
 }
 
 impl Default for Telemetry {
     /// Off: an app records only when its start turns the log on.
     fn default() -> Self {
-        Telemetry { dir: None, pid: 0, waiting: Vec::new(), measured: Vec::new(), sent: Instant::now(), writer: None }
+        Telemetry { dir: None, pid: 0, waiting: Vec::new(), measured: Vec::new(), sent: Instant::now(), every: EVERY, writer: None }
     }
 }
 
 impl Telemetry {
+    /// The log with `every` between two writes, in place of `EVERY`: for a test of the loop.
+    pub fn every(self, every: Duration) -> Telemetry {
+        Telemetry { every, ..self }
+    }
+
     /// The log of process `pid` in `telemetry/` of the data folder `data`.
     pub fn start(data: &Path, pid: u32) -> Telemetry {
         Telemetry::writing(data, pid, log::append)
@@ -150,7 +157,7 @@ impl Telemetry {
             w.settle(Instant::now());
         }
         let waits = !self.waiting.is_empty() || !self.measured.is_empty() || self.writer.as_ref().is_some_and(log::Writer::unsettled);
-        (self.writer.is_some() && waits).then(|| self.sent + EVERY)
+        (self.writer.is_some() && waits).then(|| self.sent + self.every)
     }
 
     /// Give the events to the writer when the last write is 15 seconds old, also to write again
@@ -158,7 +165,7 @@ impl Telemetry {
     pub fn tick(&mut self, now: Instant) {
         let Some(w) = &mut self.writer else { return };
         w.settle(Instant::now());
-        if (!self.waiting.is_empty() || !self.measured.is_empty() || w.lost()) && now.saturating_duration_since(self.sent) >= EVERY {
+        if (!self.waiting.is_empty() || !self.measured.is_empty() || w.lost()) && now.saturating_duration_since(self.sent) >= self.every {
             self.send(now);
         }
     }

@@ -164,14 +164,10 @@ impl Executor {
         self.services.borrow_mut().screens()
     }
 
-    /// What is new in the terminals, at a tick of the loop; the services that write at
-    /// intervals do so.
+    /// What is new in the terminals, as a message: for the driver of the tests, which asks; the
+    /// loop gets it with the messages of the services (ASYNC-1).
     pub fn term_news(&self) -> Option<Msg> {
-        let ended = self.minutes.borrow_mut().tick(super::digest::minute_of(chrono::Utc::now()));
-        ended.into_iter().for_each(|record| self.measure(record));
-        let mut services = self.services.borrow_mut();
-        services.tick(std::time::Instant::now());
-        services.term_news()
+        self.services.borrow_mut().term_news()
     }
 
     /// One record of a measurement of the runtime in the telemetry (BUDGET-7, FRAME-8).
@@ -277,6 +273,9 @@ fn send(results: &UnboundedSender<Msg>, messages: Vec<Msg>) {
         let _ = results.send(message);
     }
 }
+
+#[path = "executor_due.rs"]
+mod due;
 
 #[cfg(test)]
 #[path = "executor_tests.rs"]

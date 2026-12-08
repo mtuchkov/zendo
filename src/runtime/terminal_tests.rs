@@ -328,3 +328,91 @@ async fn keys_change_the_screen_while_services_are_slow() {
     assert!(cycles.len() >= 7 && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros()), "{cycles:?}");
     let _ = std::fs::remove_dir_all(&*STATS);
 }
+
+/// The data folder of the telemetry of `begin_idle`, one for each process of a test.
+static IDLE_STATS: std::sync::LazyLock<std::path::PathBuf> = std::sync::LazyLock::new(|| crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-loop-idle-{}", crate::runtime::test_folder::tag()))));
+
+/// The executor of a test with the telemetry on, in `IDLE_STATS`, which writes 300 ms after a
+/// record; each cycle is a record (a budget of zero).
+fn begin_idle(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    let executor = begin_never(app, start, results);
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&IDLE_STATS, 11).every(Duration::from_millis(300)));
+    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor
+}
+
+/// The loop of `app` with `begin`, until `script` ends and sends the quit; what `script` saw.
+async fn idle_loop<T: Send + 'static>(app: &mut App, start: &mut Start, begin: Begin, script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static) -> T {
+    let (keys_tx, mut keys) = mpsc::unbounded_channel();
+    let seen = std::thread::spawn(move || {
+        let seen = script(&keys_tx);
+        let _ = keys_tx.send(quit_key());
+        seen
+    });
+    let terminal = ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, false, Flushes::default())).unwrap();
+    let run = run_on((terminal, std::io::sink(), Hold::EachFrame), app, &mut keys, start, begin);
+    let ended = tokio::time::timeout(Duration::from_secs(30), run).await.expect("the loop ends");
+    assert!(ended.is_ok(), "{ended:?}");
+    tokio::task::spawn_blocking(move || seen.join().unwrap()).await.unwrap()
+}
+
+// ASYNC-1 (S3-2, 8.5): a loop whose model waits for no time and whose services have no news does
+// not wake: no turn in 1.5 s of idle time, but the one of the end of a minute of frame writes,
+// whose digest goes to the log then (FRAME-9).
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn an_idle_loop_does_not_wake() {
+    let mut app = two_notes();
+    let mut start = Start::default();
+    let minute = || crate::runtime::digest::minute_of(chrono::Utc::now());
+    let (turns, minutes) = idle_loop(&mut app, &mut start, begin_never, move |_| {
+        std::thread::sleep(Duration::from_secs(1));
+        let (before, first) = (TURNS.load(std::sync::atomic::Ordering::SeqCst), minute());
+        std::thread::sleep(Duration::from_millis(1500));
+        (TURNS.load(std::sync::atomic::Ordering::SeqCst) - before, minute() - first)
+    })
+    .await;
+    assert!(turns <= u64::try_from(minutes).unwrap_or(0), "the idle loop woke {turns} times");
+}
+
+// TELEM-8, ASYNC-1 (8.5): the records of the log go to its writer at their time also while no
+// key and no message comes: the loop wakes for the log. The record is the cycle of a key.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_telemetry_write_comes_while_idle() {
+    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+    let mut app = two_notes();
+    let mut start = Start::default();
+    let written = idle_loop(&mut app, &mut start, begin_idle, |keys| {
+        let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
+        let until = Instant::now() + Duration::from_secs(10);
+        let wrote = || crate::telemetry::read(&IDLE_STATS).iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
+        while !wrote() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        wrote()
+    })
+    .await;
+    assert!(written, "the record of the key went to the log before the quit");
+    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+}
+
+// NOTESREP-17, ASYNC-1 (8.5): what the notes sync wants the user to know comes to the core while
+// no key comes.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_sync_label_comes_while_idle() {
+    let repo = crate::runtime::test_folder::temp("zendo-loop-sync");
+    let _ = std::fs::remove_dir_all(&repo);
+    let dir = repo.join("a");
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").args(args).current_dir(&repo).output().unwrap().status.success());
+    git(&["init", "-q"]);
+    let worker = crate::setup::sync::Worker::new(repo.clone(), dir, "a", repo.join("sync.lock"));
+    let mut start = Start { syncer: Some(crate::setup::sync::Syncer::start(worker, Duration::from_millis(200))), ..Start::default() };
+    let mut app = two_notes();
+    idle_loop(&mut app, &mut start, begin_never, |_| std::thread::sleep(Duration::from_secs(2))).await;
+    assert_eq!(crate::core::app::info::sync_label(&app).as_deref(), Some("notes: no remote, local only"));
+    drop(start.syncer.take().map(crate::setup::sync::Syncer::finish));
+    let _ = std::fs::remove_dir_all(&repo);
+}

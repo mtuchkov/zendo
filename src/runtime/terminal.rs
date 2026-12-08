@@ -31,6 +31,10 @@ use ratatui::crossterm::event::Event;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
+/// The turns of the loops of this process: a test sees that an idle loop does not wake (ASYNC-1).
+#[cfg(test)]
+static TURNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// The way the loop gets its executor: the one of the program, or one of a test.
 pub(super) type Begin = fn(&App, &mut Start, mpsc::UnboundedSender<Msg>) -> Executor;
 
@@ -45,7 +49,6 @@ pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc:
 /// The loop on the terminal `term`, whose other bytes go to `out`, which the writer holds as
 /// `hold` says, with the executor of `begin`.
 pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>((term, out, hold): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static, crate::runtime::frames::Hold), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
-    let mut poll = polled();
     start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     tell_the_sync(start, &results_tx);
@@ -60,8 +63,9 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
     let (mut dirty, mut frame_at, mut ticked) = (true, None, tokio::time::Instant::now());
     // The next draw is only one more frame of an animation: no message came (VIEW-10).
     let mut animates = false;
-    // A terminal printed: its screen comes to the model at this time, at most each `SCREEN_GAP`.
-    let (mut screens_at, mut screened) = (None, ticked);
+    // A terminal printed: its screen comes to the model at this time, at most each `SCREEN_GAP`;
+    // the services did the work of their times last at `kept`.
+    let (mut screens_at, mut screened, mut kept) = (None, ticked, ticked);
     // The end of the time limit of a quit that runs (WRITE-7, S76-2).
     let mut exit_deadline = None;
     loop {
@@ -81,6 +85,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
         // The time of the next timed change of the model; two timer messages are never closer
         // than `TIMER_GAP`.
         let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
+        let due = executor.due().map(|at| tokio::time::Instant::from_std(at).max(kept + TIMER_GAP));
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             report = screen.reports.recv() => dirty = reported(app, &executor, &mut screen.writes, report),
@@ -93,7 +98,8 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
                 dirty = send_all(app, &executor, executor.screens());
             },
             _ = served.notified() => dirty = send_all(app, &executor, executor.service_messages()),
-            _ = poll.tick() => dirty = send_all(app, &executor, executor.term_news()),
+            // A service writes at its time: the log, the digest of a minute (TELEM-8, ASYNC-1).
+            _ = tokio::time::sleep_until(due.unwrap_or(ticked)), if due.is_some() => (kept, ()) = (tokio::time::Instant::now(), executor.housekeep()),
             // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).
             _ = tokio::time::sleep_until(wake.unwrap_or(ticked)), if wake.is_some() => {
                 ticked = tokio::time::Instant::now();
@@ -103,20 +109,14 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
             // (VIEW-9, SUB-9).
             _ = tokio::time::sleep_until(frame_at.unwrap_or(ticked)), if frame_at.is_some() => (dirty, animates) = (true, true),
         }
+        #[cfg(test)]
+        TURNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         // The messages of this turn draw nothing: the next cycle starts at a message that draws
         // (BUDGET-2).
         if !dirty {
             executor.waits();
         }
     }
-}
-
-/// The services of the runtime are asked for their news this often; the core hears of a change
-/// only (SUB-3).
-fn polled() -> tokio::time::Interval {
-    let mut poll = tokio::time::interval(POLL);
-    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    poll
 }
 
 /// The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7). A writer that is gone ends
@@ -136,8 +136,6 @@ fn reported(app: &mut App, executor: &Executor, writes: &mut frame::Writes, repo
 const LAST_WRITE: Duration = Duration::from_millis(500);
 /// The least time between two snapshots of the screens of the terminals.
 const SCREEN_GAP: Duration = Duration::from_millis(30);
-/// The runtime asks its services for news this often.
-const POLL: Duration = Duration::from_millis(250);
 /// The least time between two timer messages: a deadline that the core does not move cannot
 /// make the loop spin.
 const TIMER_GAP: Duration = Duration::from_millis(20);

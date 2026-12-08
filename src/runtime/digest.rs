@@ -91,6 +91,11 @@ impl Minutes {
         self.minute.is_some_and(|current| current < minute).then(|| self.flush()).flatten()
     }
 
+    /// The end of the minute that has writes; none while no minute has one.
+    pub fn ends(&self) -> Option<chrono::DateTime<chrono::Utc>> {
+        self.minute.and_then(|minute| chrono::DateTime::from_timestamp((minute + 1) * 60, 0))
+    }
+
     /// The record of the minute that has writes: its start, the count, and the centroids, each
     /// with its mean in microseconds and its count (FRAME-10). Nothing for no write.
     pub fn flush(&mut self) -> Option<serde_json::Value> {
