@@ -74,14 +74,14 @@ impl Sources {
         Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: disk::look, procs: None, board: None, tree: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, disk_every: EVERY }
     }
 
-    /// A look at the disk that the core asked for: its fact is in the sequence of the source of
-    /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     /// The look at the disk is `look`: a slow one of a test.
     #[cfg(test)]
     pub(crate) fn set_look(&mut self, look: fn(&Look) -> Seen) {
         self.look = look;
     }
 
+    /// A look at the disk that the core asked for: its fact is in the sequence of the source of
+    /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     pub fn look_now(&self, look: Look) {
         let (told, sink, does) = (Arc::clone(&self.told), self.sink.clone(), self.look);
         // A panic of the look comes to the core as the failure of its command (FAIL-1).

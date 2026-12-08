@@ -437,3 +437,22 @@ async fn a_new_note_at_the_name_of_a_waiting_move_loses_nothing() {
     assert_ne!(root.join("docs/notes").join(mine[0]), moved);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FILES-13, NOTE-35 (S76-35): two moves of a note in one step, and the first is refused, as another
+// program made a file under the second name after the last load: that file is not moved, and the
+// note keeps its file.
+#[tokio::test]
+async fn a_refused_move_takes_its_second_move_back_with_it() {
+    let root = repo("moves-refused", &[("docs/notes/a.md", "# A\n")]);
+    let mut a = app(&root);
+    let folder = root.join("docs/notes");
+    std::fs::write(folder.join("b.md"), "# Foreign\n").unwrap();
+    a.move_asked(&folder.join("a.md"), &folder.join("b.md"));
+    a.move_asked(&folder.join("b.md"), &folder.join("c.md"));
+    a.reload();
+    let texts = notes(&root);
+    assert_eq!(texts.get("a.md").map(String::as_str), Some("# A\n"), "{texts:?}");
+    assert_eq!(texts.get("b.md").map(String::as_str), Some("# Foreign\n"), "the file of the other program stays: {texts:?}");
+    assert!(!texts.contains_key("c.md"), "{texts:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}

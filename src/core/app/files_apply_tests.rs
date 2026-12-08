@@ -426,18 +426,17 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
 
 #[test]
 fn two_refused_moves_leave_no_move_waiting() {
-    // WRITE-10, NOTE-35 (S76-33): the note moves twice before an answer, and the runtime refuses
-    // both moves; each refusal takes its move back: no move waits, both names are free, and a
+    // WRITE-10, NOTE-35 (S76-33, S76-34): the note moves twice before an answer, and the runtime
+    // refuses the first move; it takes both moves back: no move waits, the names are free, and a
     // save of the note takes its base under its name.
     let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
     let (mut app, mut cmds) = one_note(&a);
     super::move_file(&mut app, &mut cmds, &a, &b);
     super::move_file(&mut app, &mut cmds, &b, &c);
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
-    for (old, target) in [(&a, &b), (&b, &c)] {
-        let refused = Msg::FileDone { op: FileOp::Move { old: old.clone(), target: target.clone(), done: None }, result: Err(Refusal::Failed("no room".into())) };
-        drop(crate::core::app::step::update(&mut app, refused, crate::runtime::clock::now()));
-    }
+    // The second move waits for the first, so the refusal of the first takes both back.
+    let refused = Msg::FileDone { op: FileOp::Move { old: a.clone(), target: b.clone(), done: None }, result: Err(Refusal::Failed("no room".into())) };
+    drop(crate::core::app::step::update(&mut app, refused, crate::runtime::clock::now()));
     assert!([&a, &b, &c].iter().all(|path| !app.docs.moves_from(path)), "no move waits");
     // The next load has the note under its name, where the file stayed.
     crate::core::app::files::reload(&mut app, &mut cmds);
@@ -498,4 +497,42 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
     let texts: Vec<(String, String)> = std::fs::read_dir(&notes).unwrap().flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).unwrap_or_default())).collect();
     assert!(texts.iter().any(|(name, text)| text.contains("new words") && notes.join(name) != moved), "{texts:?}");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The moves of files among `commands`: old name and target.
+fn moves_in(commands: &[Cmd]) -> Vec<(PathBuf, PathBuf)> {
+    commands.iter().filter_map(|command| if let Cmd::File(FileOp::Move { old, target, .. }) = command { Some((old.clone(), target.clone())) } else { None }).collect()
+}
+
+#[test]
+fn a_second_move_waits_for_the_answer_of_the_first() {
+    // FILES-13, NOTE-35 (S76-34, S76-35): the core asks a second move of a note while the first
+    // waits: the second goes to the runtime only when the first is done, and when the first is
+    // refused, both are taken back, the last first, so the keys of the note are under its name.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let (mut app, mut cmds) = one_note(&a);
+    app.state.recent = vec![crate::setup::state::Opened { path: crate::core::app::info::rel(&app, &a), at: app_time() }];
+    super::move_file(&mut app, &mut cmds, &a, &b);
+    super::move_file(&mut app, &mut cmds, &b, &c);
+    assert_eq!(moves_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))), [(a.clone(), b.clone())], "the second move waits");
+    let refused = Msg::FileDone { op: FileOp::Move { old: a.clone(), target: b.clone(), done: None }, result: Err(Refusal::Exists) };
+    let after = crate::core::app::step::update(&mut app, refused, crate::runtime::clock::now());
+    assert!(moves_in(&after).is_empty(), "the second move never goes: {after:?}");
+    assert_eq!(app.state.recent.iter().map(|opened| opened.path.clone()).collect::<Vec<_>>(), [crate::core::app::info::rel(&app, &a)], "the keys of the note are under its name");
+    assert!([&a, &b, &c].iter().all(|path| !app.docs.moves_from(path)));
+}
+
+#[test]
+fn a_second_move_goes_when_the_first_is_done() {
+    // FILES-13 (S76-35): the answer of the first move sends the second, from the name that the
+    // first gave the file.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let (mut app, mut cmds) = one_note(&a);
+    super::move_file(&mut app, &mut cmds, &a, &b);
+    super::move_file(&mut app, &mut cmds, &b, &c);
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    let done = Msg::FileDone { op: FileOp::Move { old: a.clone(), target: b.clone(), done: None }, result: Ok(None) };
+    let after = crate::core::app::step::update(&mut app, done, crate::runtime::clock::now());
+    assert_eq!(moves_in(&after), [(b.clone(), c.clone())]);
+    assert!(app.docs.moves_from(&b) && !app.docs.moves_from(&a));
 }

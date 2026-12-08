@@ -1,5 +1,8 @@
 //! The moves that the core asked for and the runtime has not answered (S76-26, S76-27, S76-33):
-//! the library has the text under the new name, the editors and the writes under the old one.
+//! the library has the text under the new name, the editors and the writes under the old one. A
+//! move from a name that a waiting move goes to waits for that answer: it goes to the runtime when
+//! the move before it is done, and goes back with it when the runtime refuses it (S76-34, S76-35).
+use super::{Docs, Out, loads};
 use std::path::{Path, PathBuf};
 
 /// How the docs group follows a move of a file.
@@ -13,32 +16,140 @@ pub enum Follow {
     Back,
 }
 
+/// One waiting move: its names, and whether it went to the runtime.
+struct Ask {
+    old: PathBuf,
+    new: PathBuf,
+    sent: bool,
+}
+
 /// The waiting moves, in the order of their asks: each ends at its answer, done or refused.
 #[derive(Default)]
-pub(super) struct Moves(Vec<(PathBuf, PathBuf)>);
+pub(super) struct Moves(Vec<Ask>);
 
 impl Moves {
-    /// The core asked for the move of `old` to `new`.
+    /// The core asked for the move of `old` to `new`; it goes to the runtime now unless a waiting
+    /// move goes to `old`.
     pub(super) fn asked(&mut self, old: &Path, new: &Path) {
-        self.0.push((old.to_path_buf(), new.to_path_buf()));
+        let sent = !self.goes_to(old);
+        self.0.push(Ask { old: old.to_path_buf(), new: new.to_path_buf(), sent });
     }
 
     /// The runtime answered the move of `old` to `target`, done or refused: it waits no more.
     pub(super) fn answered(&mut self, old: &Path, target: &Path) {
-        if let Some(at) = self.0.iter().position(|(o, t)| o == old && t == target) {
+        if let Some(at) = self.0.iter().position(|ask| ask.old == old && ask.new == target) {
             self.0.remove(at);
         }
     }
 
+    /// The move to `target` is done: the moves from there that waited for it go to the runtime.
+    pub(super) fn release(&mut self, target: &Path) -> Vec<(PathBuf, PathBuf)> {
+        let held = self.0.iter_mut().filter(|ask| !ask.sent && ask.old == target);
+        held.map(|ask| {
+            ask.sent = true;
+            (ask.old.clone(), ask.new.clone())
+        })
+        .collect()
+    }
+
+    /// The moves that wait for the move to `path`, and the ones that wait for them, in order.
+    pub(super) fn held_after(&self, path: &Path) -> Vec<(PathBuf, PathBuf)> {
+        let mut chain = Vec::new();
+        let mut at = path.to_path_buf();
+        while let Some(ask) = self.0.iter().find(|ask| !ask.sent && ask.old == at && !chain.iter().any(|(old, _)| *old == ask.old)) {
+            chain.push((ask.old.clone(), ask.new.clone()));
+            at = ask.new.clone();
+        }
+        chain
+    }
+
     /// A waiting move leaves the name `path`.
     pub(super) fn from(&self, path: &Path) -> bool {
-        self.0.iter().any(|(old, _)| old == path)
+        self.0.iter().any(|ask| ask.old == path)
+    }
+
+    /// A waiting move goes to the name `path`.
+    pub(super) fn goes_to(&self, path: &Path) -> bool {
+        self.0.iter().any(|ask| ask.new == path)
     }
 
     /// The name where the waiting moves take the file of `path`, one after the other; none when
     /// they take it nowhere else.
     pub(super) fn to(&self, path: &Path) -> Option<PathBuf> {
-        let at = self.0.iter().fold(path, |at, (old, new)| if old == at { new } else { at });
+        let at = self.0.iter().fold(path, |at, ask| if ask.old == at { &ask.new } else { at });
         (at != path).then(|| at.to_path_buf())
+    }
+}
+
+/// What the library said goes on, in the docs group (S76-35). The parent calls these functions
+/// of its own module; no code outside it reaches the children this way (COMP-11).
+pub(super) fn files_said(docs: &mut Docs, effect: crate::core::app::Effect) -> Vec<Out> {
+    docs.files_said(effect)
+}
+
+/// The visit follows a moved file; with `editors`, the editors and the writes that wait too.
+pub(super) fn follow(docs: &mut Docs, old: PathBuf, new: PathBuf, editors: bool) {
+    docs.follow(old, new, editors);
+}
+
+impl Docs {
+    /// A move of `path` that the core asked for waits for its answer (S76-30).
+    pub(crate) fn moves_from(&self, path: &std::path::Path) -> bool {
+        self.moving.from(path)
+    }
+
+    /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
+    pub(crate) fn moves_into(&self, path: &std::path::Path) -> bool {
+        self.moving.goes_to(path)
+    }
+
+    /// The moves that wait for the move to `path`, in order (S76-34).
+    pub(crate) fn held_after(&self, path: &std::path::Path) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
+        self.moving.held_after(path)
+    }
+
+    /// What the library said goes on; a move that is done sends the moves that waited for it
+    /// (S76-35).
+    fn files_said(&mut self, effect: crate::core::app::Effect) -> Vec<Out> {
+        let held = match &effect {
+            crate::core::app::Effect::Followed { target, .. } => self.moving.release(target),
+            _ => Vec::new(),
+        };
+        let effect = self.moved(effect);
+        let moves = held.into_iter().map(|(old, target)| Out::Cmd(crate::core::app::Cmd::File(crate::core::app::FileOp::Move { old, target, done: None })));
+        std::iter::once(loads::said(self, effect)).chain(moves).collect()
+    }
+
+    /// A file that moved: an editor that holds the document follows it, so its next save goes
+    /// there; a write that waits and the visit follow it too. A save that the model asked for
+    /// before this answer the runtime gave to the file under its new name already (FILES-13).
+    fn moved(&mut self, effect: crate::core::app::Effect) -> crate::core::app::Effect {
+        match &effect {
+            crate::core::app::Effect::Moved { old, target, .. } => self.follow(old.clone(), target.clone(), true),
+            // The visit followed at the ask; the editors and the writes follow now (S76-26).
+            crate::core::app::Effect::Followed { old, target } => {
+                self.moving.answered(old, target);
+                self.follow_writes(old.clone(), target.clone());
+            }
+            _ => {}
+        }
+        effect
+    }
+
+    /// The visit follows a moved file; with `editors`, the editors and the writes that wait too.
+    /// These children tell nothing for a move.
+    fn follow(&mut self, old: std::path::PathBuf, new: std::path::PathBuf, editors: bool) {
+        if editors {
+            self.follow_writes(old.clone(), new.clone());
+        }
+        let said = self.work.update(crate::core::app::WorkMsg::VisitMoved { old, new });
+        debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
+    }
+
+    /// The editors and the writes that wait follow a moved file. They tell nothing for a move.
+    fn follow_writes(&mut self, old: std::path::PathBuf, new: std::path::PathBuf) {
+        let mut said: Vec<Out> = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(Out::Editor).collect();
+        said.extend(self.writes_update(crate::core::app::WritesMsg::Renamed { old, new }).into_iter().map(Out::Writes));
+        debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 }

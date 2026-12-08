@@ -116,11 +116,6 @@ impl Docs {
         &self.writer
     }
 
-    /// A move of `path` that the core asked for waits for its answer (S76-30).
-    pub(crate) fn moves_from(&self, path: &std::path::Path) -> bool {
-        self.moving.from(path)
-    }
-
     /// The writes of documents that the runtime has not confirmed (WRITE-13).
     pub(crate) fn writes(&self) -> &crate::core::app::Writes {
         &self.writes
@@ -197,38 +192,6 @@ impl Docs {
         vec![Out::Logs]
     }
 
-    /// A file that moved: an editor that holds the document follows it, so its next save goes
-    /// there; a write that waits and the visit follow it too. A save that the model asked for
-    /// before this answer the runtime gave to the file under its new name already (FILES-13).
-    fn moved(&mut self, effect: crate::core::app::Effect) -> crate::core::app::Effect {
-        match &effect {
-            crate::core::app::Effect::Moved { old, target, .. } => self.follow(old.clone(), target.clone(), true),
-            // The visit followed at the ask; the editors and the writes follow now (S76-26).
-            crate::core::app::Effect::Followed { old, target } => {
-                self.moving.answered(old, target);
-                self.follow_writes(old.clone(), target.clone());
-            }
-            _ => {}
-        }
-        effect
-    }
-
-    /// The visit follows a moved file; with `editors`, the editors and the writes that wait too.
-    /// These children tell nothing for a move.
-    fn follow(&mut self, old: std::path::PathBuf, new: std::path::PathBuf, editors: bool) {
-        if editors {
-            self.follow_writes(old.clone(), new.clone());
-        }
-        let said = self.work.update(crate::core::app::WorkMsg::VisitMoved { old, new });
-        debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
-    }
-
-    /// The editors and the writes that wait follow a moved file. They tell nothing for a move.
-    fn follow_writes(&mut self, old: std::path::PathBuf, new: std::path::PathBuf) {
-        let mut said: Vec<Out> = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(Out::Editor).collect();
-        said.extend(self.writes_update(crate::core::app::WritesMsg::Renamed { old, new }).into_iter().map(Out::Writes));
-        debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
-    }
 
     /// The message goes to its child; what the child tells goes to the root.
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
@@ -254,13 +217,13 @@ impl Docs {
                     Follow::Now => {}
                 }
                 self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
-                self.follow(old, new, follow == Follow::Now);
+                moves::follow(self, old, new, follow == Follow::Now);
                 vec![]
             }
             Msg::KeepLog { rel, at } => self.keep_log(rel, at),
             Msg::Files(msg) => {
                 let effects = self.files.update(msg);
-                effects.into_iter().map(|e| { let e = self.moved(e); loads::said(self, e) }).collect()
+                effects.into_iter().flat_map(|e| moves::files_said(self, e)).collect()
             }
             Msg::Tabs { session, msg } => vec![Out::Tabs(self.tabs.entry(session).or_default().update(msg))],
             Msg::TabsLoaded(saved) => {

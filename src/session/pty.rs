@@ -4,7 +4,6 @@ use super::output::Recorder;
 use super::messages::{Inbox, Message};
 use super::{Command, Resume, State, hooks};
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize};
-use std::io::{Read, Write};
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -18,7 +17,7 @@ const QUIET: Duration = Duration::from_secs(3);
 /// Answers to the queries of the program: the cursor position and the device attributes; and the
 /// result of the last command of a shell (TERM-23).
 #[derive(Default)]
-pub struct Replies(Vec<u8>, Recorder);
+pub struct Replies(pub(super) Vec<u8>, pub(super) Recorder);
 
 impl vt100::Callbacks for Replies {
     fn unhandled_csi(&mut self, screen: &mut vt100::Screen, i1: Option<u8>, _i2: Option<u8>, params: &[&[u16]], c: char) {
@@ -38,13 +37,13 @@ use super::screen::Shared;
 use super::shells::{agent_env_for_shell, for_terminal};
 
 type Screen = Arc<Shared>;
-/// The input of the program: the keys, the pastes and the answers to its queries, in order.
-type Writer = std::sync::mpsc::Sender<Vec<u8>>;
 
 pub struct Cli {
     child: Box<dyn Child + Send + Sync>,
     master: Box<dyn MasterPty + Send>,
-    writer: Writer,
+    /// The input of the program, and the flag that keeps the threads of its terminal (S81-37).
+    writer: super::pty_io::Input,
+    alive: Arc<std::sync::atomic::AtomicBool>,
     screen: Screen,
     last_output: Arc<Mutex<Instant>>,
     state_file: PathBuf,
@@ -113,14 +112,12 @@ impl Cli {
         let pair = portable_pty::native_pty_system().openpty(pty_size(size)).map_err(err)?;
         let child = pair.slave.spawn_command(b).map_err(err)?;
         drop(pair.slave);
-        let reader = pair.master.try_clone_reader().map_err(err)?;
-        let writer = write_loop(pair.master.take_writer().map_err(err)?);
         let parser = vt100::Parser::new_with_callbacks(nz(size.0), nz(size.1), SCROLLBACK, Replies::default());
         let screen: Screen = Arc::new(Shared { parser: Mutex::new(parser), waiting: Default::default() });
         let started = Instant::now();
         let (last_output, watched) = (Arc::new(Mutex::new(started)), Arc::default());
-        read_loop(reader, screen.clone(), writer.clone(), last_output.clone(), (notify, Arc::clone(&watched)));
-        Ok(Cli { child, master: pair.master, writer, screen, last_output, state_file, reported: None, shell, started, worked: false, inbox: None, watched })
+        let (writer, alive) = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)))?;
+        Ok(Cli { child, master: pair.master, writer, alive, screen, last_output, state_file, reported: None, shell, started, worked: false, inbox: None, watched })
     }
 
     /// The model watches the screen of this program, or no more.
@@ -250,49 +247,11 @@ fn claude_options(b: &mut CommandBuilder, dir: &Path, n: usize, state_file: &Pat
     Ok(())
 }
 
-/// The input of the program goes to its terminal in order on a thread of its own: a program that
-/// does not read holds only this thread (S81-33). The queue keeps each byte that the user gave,
-/// with no limit; a failed write ends the thread, as the program is gone.
-fn write_loop(mut terminal: Box<dyn Write + Send>) -> Writer {
-    let (writer, input) = std::sync::mpsc::channel::<Vec<u8>>();
-    let _ = std::thread::Builder::new().name("zendo-pty-input".into()).spawn(move || {
-        for bytes in input {
-            if terminal.write_all(&bytes).and_then(|()| terminal.flush()).is_err() {
-                break;
-            }
-        }
-    });
-    writer
-}
-
-/// Feed the output of the program to its screen, and answer its queries. The output wakes the
-/// terminal loop while the model watches the screen; the end of the program always does.
-type Wake = (Arc<tokio::sync::Notify>, Arc<std::sync::atomic::AtomicBool>);
-fn read_loop(mut reader: Box<dyn Read + Send>, screen: Screen, writer: Writer, last: Arc<Mutex<Instant>>, (notify, watched): Wake) {
-    std::thread::spawn(move || {
-        let mut buf = [0u8; 8192];
-        while let Ok(n) = reader.read(&mut buf) {
-            if n == 0 {
-                break;
-            }
-            let replies = {
-                let mut p = screen.lock_for_output();
-                p.process(&buf[..n]);
-                p.callbacks_mut().1.feed(&buf[..n]);
-                std::mem::take(&mut p.callbacks_mut().0)
-            };
-            if !replies.is_empty() {
-                let _ = writer.send(replies);
-            }
-            if let Ok(mut t) = last.lock() {
-                *t = Instant::now();
-            }
-            if watched.load(std::sync::atomic::Ordering::Relaxed) {
-                notify.notify_one();
-            }
-        }
-        notify.notify_one();
-    });
+/// The threads of the terminal end with it, also while its program runs on (S81-37).
+impl Drop for Cli {
+    fn drop(&mut self) {
+        self.alive.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 #[cfg(test)]

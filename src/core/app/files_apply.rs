@@ -62,9 +62,13 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
     // A write asked after `move_file` runs on the new file after the move: its answer comes under
     // the new name, when the writes moved, and the end of its request under the name that it was
     // asked under. A save meanwhile takes its base under the new name (S76-27).
+    // A move from a name that a waiting move goes to waits for that answer (S76-35).
+    let waits = app.docs.moves_into(old);
     docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), follow: crate::core::docs::Follow::Asked });
     keys_moved(app, cmds, old, target);
-    cmds.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
+    if !waits {
+        cmds.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
+    }
     // A load of the notes that runs now has the file under its old name: one more load,
     // after the move, makes its answer old (TICKET-1).
     docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Reload));
@@ -180,12 +184,20 @@ fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal
 
 fn undo_move(app: &mut App, cmds: &mut Commands, op: &FileOp, text: String) {
     if let FileOp::Move { old, target, done: None } = op {
-        // `move_file` moved neither the editors nor the writes: they keep the old name already.
-        docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), follow: crate::core::docs::Follow::Back });
-        keys_moved(app, cmds, target, old);
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.clone(), new: old.clone() }));
+        // The moves that waited for this one go back with it, the last first, so the model ends
+        // at the name of the file (S76-34).
+        let held = app.docs.held_after(target);
+        held.iter().rev().chain([(old.clone(), target.clone())].iter()).for_each(|(from, to)| take_back(app, cmds, from, to));
     }
     crate::core::app::info::flash(app, text);
+}
+
+/// The model takes back the move of `old` to `target` that the core asked for. `move_file` moved
+/// neither the editors nor the writes: they keep the old name already.
+fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
+    docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf(), follow: crate::core::docs::Follow::Back });
+    keys_moved(app, cmds, target, old);
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
 }
 
 /// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,

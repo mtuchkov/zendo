@@ -13,6 +13,7 @@ pub mod output;
 pub mod keys;
 pub mod mouse;
 mod pty;
+mod pty_io;
 mod screen;
 mod shells;
 

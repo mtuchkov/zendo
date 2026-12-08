@@ -40,7 +40,6 @@ impl Context {
     }
 }
 
-
 impl Default for Context {
     fn default() -> Self {
         Self::new(PathBuf::new())
