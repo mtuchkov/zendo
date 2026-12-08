@@ -778,6 +778,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C42, 2026-12-08, S76-36) A delete or rename in the tree of a name that a waiting move of a
     note goes to is refused with "the move of <name> waits: try again in a moment" instead of being
     queued behind the move. Default: keep the refusal; the wait is usually milliseconds.
+    (C43, 2026-12-08) A critic saw zendo ignore every key from 04:22 on, in tmux, with one HOME and
+    repo shared by many runs, at 2d2b34d7 and at ffc703b7: the tips frame stayed, ctrl-q did
+    nothing, the input thread read plain keys. Two replays of the critic's sessions on a fresh HOME
+    (with and without the agent, many restarts) did not reproduce it, and the code shows no saved
+    state that takes every key. The machine corrupted data in the same hour (C28). A resize redraw
+    in tmux does not prove the loop runs. Default: treat it as not reproduced; the next time a start
+    ignores keys, keep HOME and repo, take `top -H` and `gdb -p <pid> -batch -ex 'thread apply all
+    bt'`, and relink the binary before a rerun.
     (C40, 2026-12-08, C31b; replaced by C41) The cut of a long paragraph into blocks (42c70ea7)
     changed the render: a line break at each cut in every view, and markup that spans a cut shown
     as source (S81-40, S81-41); it did not cover a paragraph that starts at a heading, item or

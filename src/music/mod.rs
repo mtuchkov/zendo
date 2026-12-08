@@ -2,6 +2,9 @@
 //! thread; the rest of zendo sees only commands (start, stop, chime) and one state (LOFI-4).
 pub mod synth;
 mod output;
+mod tell;
+
+pub use tell::Tell;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -39,16 +42,14 @@ const OPEN: u8 = 1;
 /// The output did not open, or it died, as a sound server that restarts (LOFI-3).
 const FAILED: u8 = 2;
 
-/// Hears that the output plays now, or does not (LOFI-3).
-pub type Tell = Arc<dyn Fn(bool) + Send + Sync>;
-
 /// The commands from zendo to the audio thread, and the state of the output back: lock-free, so
 /// no side waits (LOFI-4). Each change of the output is told at once (ASYNC-1).
 pub struct Control {
     playing: AtomicBool,
     chimes: AtomicU32,
     status: AtomicU8,
-    tell: Option<Tell>,
+    /// The one that hears the output, and the number of the start of this control.
+    tell: Option<(Arc<tell::Teller>, u64)>,
 }
 
 impl Default for Control {
@@ -71,9 +72,13 @@ impl Control {
     /// The output thread reports that the output plays, or that it has none. Only an opening
     /// output can become open: a failure that came first stays.
     pub(crate) fn report(&self, open: bool) {
-        let was = if open { self.status.compare_exchange(OPENING, OPEN, Ordering::Relaxed, Ordering::Relaxed).unwrap_or_else(|now| now) } else { self.status.swap(FAILED, Ordering::Relaxed) };
-        if (was == OPEN) != self.open() {
-            self.tell.iter().for_each(|tell| tell(self.open()));
+        if open {
+            let _ = self.status.compare_exchange(OPENING, OPEN, Ordering::Relaxed, Ordering::Relaxed);
+        } else {
+            self.status.store(FAILED, Ordering::Relaxed);
+        }
+        if let Some((teller, start)) = &self.tell {
+            teller.report(*start, || self.open());
         }
     }
 
@@ -115,13 +120,13 @@ pub enum Ask {
 pub struct Player {
     control: Arc<Control>,
     /// Hears each change of the output.
-    tell: Option<Tell>,
+    tell: Option<Arc<tell::Teller>>,
 }
 
 impl Player {
     /// A player that tells `tell` when its output opens or dies (LOFI-3, ASYNC-1).
     pub fn telling(tell: Tell) -> Self {
-        Player { control: Arc::new(Control { tell: Some(Arc::clone(&tell)), ..Control::default() }), tell: Some(tell) }
+        Player { control: Arc::default(), tell: Some(tell::Teller::new(tell)) }
     }
 
     pub fn ask(&mut self, ask: Ask) {
@@ -130,7 +135,8 @@ impl Player {
             // (LOFI-4).
             Ask::Start(output) => {
                 let playing = self.control.playing();
-                self.control = Arc::new(Control { tell: self.tell.clone(), ..Control::default() });
+                let tell = self.tell.as_ref().map(|teller| (Arc::clone(teller), teller.restart()));
+                self.control = Arc::new(Control { tell, ..Control::default() });
                 self.control.playing.store(playing, Ordering::Relaxed);
                 match output {
                     Output::System => output::start(self.control.clone()),

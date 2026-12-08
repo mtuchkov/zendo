@@ -197,6 +197,33 @@ fn the_log_tells_when_its_events_are_due() {
     let due = t.due().expect("the event is due");
     assert!(due <= t0 + EVERY + Duration::from_secs(1) && due + Duration::from_secs(1) >= t0 + EVERY, "about one interval from now");
     t.tick(due);
-    assert_eq!(t.due(), None, "the event went to the writer");
+    let until = Instant::now() + Duration::from_secs(10);
+    while t.due().is_some() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(t.due(), None, "the event went to the writer, and its write ended");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// TELEM-8, TELEM-11 (S81-50): a write that runs or failed keeps the log due, so that a loop that
+// wakes for the log only at `due` writes the kept events again before the next event or the exit.
+#[test]
+fn a_failed_write_stays_due() {
+    let dir = data("due-failed");
+    let (tried, tries) = std::sync::mpsc::channel();
+    let mut t = Telemetry::writing(&dir, 4, move |_, _| {
+        let _ = tried.send(());
+        Err(std::io::Error::other("no room"))
+    });
+    let t0 = Instant::now();
+    t.record(event("copy", Some(2)));
+    t.tick(t0 + EVERY);
+    assert!(t.due().is_some(), "a write runs");
+    tries.recv_timeout(Duration::from_secs(10)).expect("the write ran");
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(t.due().is_some(), "the write failed: its events wait");
+    let again = t.due().unwrap_or(t0) + EVERY;
+    t.tick(again);
+    tries.recv_timeout(Duration::from_secs(10)).expect("the kept events went to the writer again");
     let _ = std::fs::remove_dir_all(&dir);
 }

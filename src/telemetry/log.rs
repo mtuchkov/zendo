@@ -156,6 +156,12 @@ impl Writer {
         }
     }
 
+    /// A write is open, or the last one failed: the log is not settled, and its kept lines may
+    /// have to go again (S81-50).
+    pub(super) fn unsettled(&self) -> bool {
+        self.open > 0 || self.kept
+    }
+
     /// The last write failed and no other write is open: the kept lines must go again.
     pub(super) fn lost(&self) -> bool {
         self.open == 0 && self.kept

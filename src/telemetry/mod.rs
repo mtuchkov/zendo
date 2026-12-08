@@ -142,9 +142,14 @@ impl Telemetry {
     }
 
     /// When the events that wait are due to the writer: one interval after the last write; none
-    /// while nothing waits, so that the loop wakes for the log only then (TELEM-8, ASYNC-1).
-    pub fn due(&self) -> Option<Instant> {
-        let waits = !self.waiting.is_empty() || !self.measured.is_empty() || self.writer.as_ref().is_some_and(log::Writer::lost);
+    /// while nothing waits, so that the loop wakes for the log only then (TELEM-8, ASYNC-1). A
+    /// write that runs or failed keeps the log due: the tick then sees whether its lines went
+    /// (TELEM-11, S81-50). The writes that ended are taken first, with no wait.
+    pub fn due(&mut self) -> Option<Instant> {
+        if let Some(w) = &mut self.writer {
+            w.settle(Instant::now());
+        }
+        let waits = !self.waiting.is_empty() || !self.measured.is_empty() || self.writer.as_ref().is_some_and(log::Writer::unsettled);
         (self.writer.is_some() && waits).then(|| self.sent + EVERY)
     }
 
