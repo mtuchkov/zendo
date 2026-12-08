@@ -402,3 +402,18 @@ async fn a_late_answer_about_a_tab_that_is_not_active_says_nothing() {
     assert!(!flash(&a).contains("is not here"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TICKET-6, LINK-8 (B4A-10): a second `enter` on a link while the search of the first waits
+// cancels the task of the first search, as the task of a link.
+#[tokio::test]
+async fn a_second_search_of_a_link_cancels_the_first() {
+    let root = scratch("link-cancel");
+    let mut a = on_a(&root);
+    click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
+    let at = a.now().instant;
+    let (first, _) = enter_asks(&mut a, at);
+    let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::at(a.now().instant));
+    let cancels: Vec<_> = cmds.iter().filter_map(|c| if let Cmd::Cancel(task, ticket) = c { Some((*task, *ticket)) } else { None }).collect();
+    assert_eq!(cancels, [(zendo::core::app::Task::Link, first)], "{cmds:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}

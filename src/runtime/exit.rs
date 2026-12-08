@@ -78,8 +78,14 @@ pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: D
 /// The end of the executor, with the limit `limit`: a command in order that still runs then is
 /// given up. The message names the documents whose writes did not end and the moves that had no
 /// answer, for the screen and for the terminal after the exit (FAIL-6, S76-5, S76-38).
-pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
+pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let change = executor.finish(limit);
+    ended(app, executor, change, draw)
+}
+
+/// The end after the executor finished with `change` that did not end: the message of what the
+/// exit gave up, also on the screen.
+fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let why = given_up(app, change)?;
     // The commands of this step have no executor to go to: it ends.
     let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, why.clone()));
@@ -106,16 +112,22 @@ fn given_up(app: &App, change: Option<&'static str>) -> Option<String> {
 }
 
 /// A way out of the loop with no exit, as an error of the draw: the text that waits for its
-/// autosave and the text of a failed write go to the writer, as at a quit (B4B-2); the executor
-/// ends within the time limit, and `given_up` gets what it gave up, so that the last sync of the
-/// notes waits for the next start (WRITE-7, S76-10). A result with no error changes nothing. A
-/// panic does no step of the model, which the panic can have left half changed: the executor
-/// does the writes that were asked before it.
-pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, given_up: &mut Option<String>) -> Result<T, E> {
+/// autosave and the text of a failed write go to the writer, as at a quit (B4B-2), unless the quit
+/// asked for its writes already (B4B-21); the executor ends within the time limit, and the model
+/// takes the answers of the writes from `results`, so that `given_up` gets only what the exit gave
+/// up, and the last sync of the notes waits for the next start only then (WRITE-7, S76-10,
+/// B4B-20). A result with no error changes nothing. A panic does no step of the model, which the
+/// panic can have left half changed: the executor does the writes that were asked before it.
+pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, given_up: &mut Option<String>) -> Result<T, E> {
     if result.is_err() {
-        let ((), saves) = crate::core::app::step::run(app, crate::core::app::input::quit);
-        saves.into_iter().for_each(|command| executor.run(command));
-        *given_up = end(app, executor, super::EXIT_LIMIT, |_, _| {});
+        if !app.quit {
+            let ((), saves) = crate::core::app::step::run(app, crate::core::app::input::quit);
+            saves.into_iter().for_each(|command| executor.run(command));
+        }
+        let change = executor.finish(super::EXIT_LIMIT);
+        // The commands of these steps have no executor to go to: it ends.
+        std::iter::from_fn(|| results.try_recv().ok()).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
+        *given_up = ended(app, executor, change, |_, _| {});
     }
     result
 }

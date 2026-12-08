@@ -745,6 +745,10 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     a.tick();
     assert!(root.join(".worktrees/1/docs/z.md").exists() && root.join("docs/b.md").exists() && !root.join("docs/z.md").exists(), "the file of session 1 moved");
     assert!(tabs(&a).0.contains(&"docs/z.md".to_string()), "session 1 follows its file: {:?}", tabs(&a).0);
+    // FILES-53 (B4A-11): the last document of session 0 is the file of the main checkout, which
+    // did not move; that of session 1 follows its file.
+    let last = |a: &App, n: usize| a.state.session_docs.get(&n).map(|d| d.path.clone());
+    assert_eq!((last(&a, 0).as_deref(), last(&a, 1).as_deref()), (Some("docs/b.md"), Some("docs/z.md")));
     session_key(&mut a, 0);
     a.look();
     a.tick();

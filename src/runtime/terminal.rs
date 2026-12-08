@@ -71,7 +71,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
     loop {
         if std::mem::take(&mut dirty) {
             let why = if std::mem::take(&mut animates) { Redraw::Frame } else { Redraw::Messages };
-            crate::runtime::exit::way_out(draw(&mut screen, app, &executor, why), app, &mut executor, &mut start.given_up)?;
+            crate::runtime::exit::way_out(draw(&mut screen, app, &executor, why), app, &mut executor, &mut results, &mut start.given_up)?;
             frame_at = crate::core::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
         if leaves(&mut screen, app, &mut executor, &mut results, (&mut start.given_up, &mut exit_deadline)).await {

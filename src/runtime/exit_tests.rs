@@ -354,7 +354,7 @@ fn a_way_out_with_no_exit_names_what_it_gave_up() {
     std::thread::sleep(Duration::from_millis(50));
     let mut given_up = None;
     let broken: Result<(), &str> = Err("no terminal");
-    assert_eq!(way_out(broken, &mut app, &mut executor, &mut given_up), Err("no terminal"));
+    assert_eq!(way_out(broken, &mut app, &mut executor, &mut unbounded_channel().1, &mut given_up), Err("no terminal"));
     assert!(given_up.as_deref().is_some_and(|why| why.contains("drawn.md")), "{given_up:?}");
     let start = std::time::Instant::now();
     drop(executor);
@@ -368,7 +368,7 @@ fn a_way_out_with_no_error_changes_nothing() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut given_up = None;
     let drawn: Result<u8, &str> = Ok(1);
-    assert_eq!(way_out(drawn, &mut crate::core::app::new::tests::app(), &mut executor, &mut given_up), Ok(1));
+    assert_eq!(way_out(drawn, &mut crate::core::app::new::tests::app(), &mut executor, &mut unbounded_channel().1, &mut given_up), Ok(1));
     assert_eq!(given_up, None);
 }
 
@@ -594,19 +594,44 @@ async fn a_held_move_is_named_when_the_move_before_it_ended() {
 
 #[test]
 fn a_way_out_with_no_exit_writes_the_text_that_waits() {
-    // WRITE-7 (B4B-2): the text of the float waits for its autosave when an error of the draw ends
-    // the loop with no exit: the way out writes it, as the quit does.
+    // WRITE-7 (B4B-2, B4B-20): the text of the float waits for its autosave when an error of the
+    // draw ends the loop with no exit: the way out writes it, as the quit does, and the model takes
+    // the answer of the write: a write that ended is not given up.
+    let (mut app, mut executor, mut answers) = typed("way out typed");
+    let broken: Result<(), &str> = Err("no terminal");
+    let mut given = None;
+    assert_eq!(way_out(broken, &mut app, &mut executor, &mut answers, &mut given), Err("no terminal"));
+    drop(executor);
+    assert_eq!(writes_of("way-out-typed"), 1, "the text that waited is written");
+    assert_eq!(given, None, "a write that ended is not given up");
+}
+
+/// The app with the float open and `text` typed into it, with the executor of the fake disk.
+fn typed(text: &str) -> (App, Executor, UnboundedReceiver<Msg>) {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-    let (results, _answers) = unbounded_channel();
-    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let (results, answers) = unbounded_channel();
+    let executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::float::open_float);
     cmds.into_iter().for_each(|c| executor.run(c));
-    for c in "way out typed".chars() {
+    for c in text.chars() {
         crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)), crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     }
+    (app, executor, answers)
+}
+
+#[test]
+fn a_way_out_after_the_quit_saves_no_second_time() {
+    // WRITE-7, S76-12 (B4B-21): the quit asked for its writes; a draw that fails after it ends the
+    // loop with no second save.
+    let (mut app, mut executor, mut answers) = typed("way out quit");
+    let ((), saves) = crate::core::app::step::run(&mut app, crate::core::app::input::quit);
+    saves.into_iter().for_each(|c| executor.run(c));
+    assert!(app.quit);
     let broken: Result<(), &str> = Err("no terminal");
-    assert_eq!(way_out(broken, &mut app, &mut executor, &mut None), Err("no terminal"));
+    let mut given = None;
+    let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
     drop(executor);
-    assert_eq!(writes_of("way-out-typed"), 1, "the text that waited is written");
+    assert_eq!(writes_of("way-out-quit"), 1, "one write");
+    assert_eq!(given, None, "{given:?}");
 }
