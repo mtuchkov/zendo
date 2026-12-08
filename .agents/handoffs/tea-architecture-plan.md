@@ -743,6 +743,10 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     that has no limit: every typed or pasted byte stays, in order, until the program reads it.
     Default: accept; a terminal that never reads keeps its queue in memory until zendo ends or the
     program dies.
+    (C40, 2026-12-08, C31b) A paragraph of more than 64 source lines is cut into blocks for speed;
+    in read mode each cut now shows as a line break where the paragraph used to flow on. Default:
+    make the cut invisible (the read view joins a paragraph across its cuts) as the next part after
+    C31b; until then the visible break stays on the branch.
 
 - Merge of `main` dbf4d821 (0.140.6; PR #65, #66: tabs of the note pane, links, jumps; the user
   through session 1, 2026-12-03), done as a port into the core (version 0.140.7; 2,059 tests).

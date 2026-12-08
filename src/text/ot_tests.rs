@@ -107,7 +107,9 @@ fn the_diff_of_a_large_text_is_a_scan() {
     let op = Op::diff(&a, &b);
     let took = start.elapsed();
     assert_eq!(op.apply(&a).as_deref(), Some(b.as_str()));
-    assert!(took < std::time::Duration::from_millis(60), "{took:?}");
+    // About 6 ms in a debug build, and about 450 ms with the chars of both texts: a wide margin
+    // for a loaded machine.
+    assert!(took < std::time::Duration::from_millis(150), "{took:?}");
 }
 
 // UNDO-2 (C31): a change next to the edge of a block of the scan, in a text of chars of two

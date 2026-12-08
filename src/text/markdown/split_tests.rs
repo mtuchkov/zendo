@@ -328,3 +328,64 @@ proptest! {
         prop_assert_eq!(count_rows(&src, width), super::render(&src, width, &THEMES[0], false).lines.len());
     }
 }
+
+/// A paragraph of `n` lines with no blank line, its lines all different.
+fn paragraph(n: usize) -> Vec<(String, Mark)> {
+    (0..n).map(|i| (format!("line {i} of a long paragraph, with some words"), Mark::None)).collect()
+}
+
+// BUDGET-1, DOC-7 (C31b): a paragraph of many lines goes on in blocks of a bounded size, so a key in
+// it renders a small block; a paragraph of usual size stays one block.
+#[test]
+fn a_long_paragraph_is_a_run_of_blocks() {
+    let src = paragraph(5000);
+    let sizes: Vec<usize> = blocks(&src).iter().map(|block| block.len()).collect();
+    assert!(sizes.len() > 1 && sizes.iter().all(|size| *size <= 256), "{sizes:?}");
+    assert!(sizes[..sizes.len() - 1].iter().all(|size| *size >= 64), "{sizes:?}");
+    assert_eq!(blocks(&paragraph(60)), vec![0..60]);
+}
+
+// DOC-15 (C31b): the content of a line picks a cut, so an edit in a long paragraph moves only the
+// cuts next to it: the parse after the edit stops at a block that is the same as before.
+#[test]
+fn an_edit_moves_only_the_cuts_next_to_it() {
+    let before = paragraph(5000);
+    let mut after = before.clone();
+    after.insert(2500, ("a new line in the long paragraph".to_string(), Mark::None));
+    // The blocks after the new line are the old ones one line further down.
+    let (old, new) = (blocks(&before), blocks(&after));
+    let moved = |block: &Range<usize>| if block.start > 2500 { block.start - 1..block.end - 1 } else { block.clone() };
+    let changed = new.iter().filter(|block| !old.contains(&moved(block))).count();
+    assert!(changed <= 3, "{changed} blocks changed of {}", new.len());
+}
+
+// DOC-7, DOC-16 (C31b): the blocks of a long paragraph render as the whole document: the whole
+// render cuts the paragraph where the blocks do.
+#[test]
+fn a_long_paragraph_renders_as_its_blocks() {
+    let mut src = paragraph(700);
+    src.splice(0..0, [("# A note".to_string(), Mark::None), (String::new(), Mark::None)]);
+    assert!(blocks(&src).len() > 3, "the paragraph is cut");
+    let t = &THEMES[0];
+    let (whole, parts) = (render_text(&src, 40, t, false, None, false), render_blocks(&src, 40, t, false));
+    assert_eq!((&parts.lines, &parts.rows, &parts.words, &parts.starts), (&whole.lines, &whole.rows, &whole.words, &whole.starts));
+}
+
+// C31b: an item of a list and a quote are not cut: their lines read as one.
+#[test]
+fn a_long_item_or_quote_stays_one_block() {
+    let mut item = paragraph(400);
+    item[0].0 = format!("- {}", item[0].0);
+    assert_eq!(blocks(&item).len(), 1);
+    let quote: Vec<(String, Mark)> = paragraph(400).into_iter().map(|(line, mark)| (format!("> {line}"), mark)).collect();
+    assert_eq!(blocks(&quote).len(), 1);
+}
+
+// C31b: a paragraph whose lines pick no cut is cut after `LONGEST` lines.
+#[test]
+fn a_paragraph_with_no_picked_cut_is_cut_at_the_longest() {
+    let line = (0..).map(|n| format!("the same line {n}")).find(|line| !picks(line)).expect("a line that picks no cut");
+    let src: Vec<(String, Mark)> = (0..1000).map(|_| (line.clone(), Mark::None)).collect();
+    let sizes: Vec<usize> = blocks(&src).iter().map(|block| block.len()).collect();
+    assert_eq!(sizes, [256, 256, 256, 232]);
+}
