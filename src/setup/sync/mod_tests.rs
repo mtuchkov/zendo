@@ -72,8 +72,9 @@ fn two_machines_sync_their_own_folders() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// WRITE-24, FAIL-7 (S73-3): the sync commits no backup `name~~` of zendo: not with a note, and
-// not alone.
+// WRITE-24, FAIL-7 (S73-3), WRITE-23 (B4B-33): the sync commits no backup `name~~` of zendo: not
+// with a note, and not alone. A note whose backup waits may be half written: it goes into a commit
+// only when the backup is gone.
 #[test]
 fn the_sync_commits_no_backup_of_zendo() {
     let (base, a, _) = two_machines("backups");
@@ -84,9 +85,11 @@ fn the_sync_commits_no_backup_of_zendo() {
     assert_eq!(commit_in(&a, &dir, "notes", &base.join("locks")), Ok(true));
     std::fs::write(dir.join("other.md~~"), "# other\n").unwrap();
     assert_eq!(commit_in(&a, &dir, "notes", &base.join("locks")), Ok(false), "a backup alone is nothing new");
-    let files = std::process::Command::new("git").args(["ls-files"]).current_dir(&a).output().unwrap();
-    let files = String::from_utf8_lossy(&files.stdout);
-    assert!(files.contains("idea.md") && !files.contains("~~"), "{files}");
+    let files = || String::from_utf8_lossy(&std::process::Command::new("git").args(["ls-files"]).current_dir(&a).output().unwrap().stdout).into_owned();
+    assert!(!files().contains("idea.md") && !files().contains("~~"), "{}", files());
+    std::fs::remove_file(dir.join("idea.md~~")).unwrap();
+    assert_eq!(commit_in(&a, &dir, "notes", &base.join("locks")), Ok(true));
+    assert!(files().contains("idea.md") && !files().contains("~~"), "{}", files());
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -109,6 +112,7 @@ fn a_committed_backup_does_not_stop_the_sync() {
     assert_eq!(pull_push_in(&b, &base.join("locks")), State::Synced);
     std::fs::write(a.join("m/x.md"), "# x more\n").unwrap();
     std::fs::write(a.join("m/x.md~~"), "# newer\n").unwrap();
+    std::fs::write(a.join("m/z.md"), "# z\n").unwrap();
     assert_eq!(commit_in(&a, &a.join("m"), "notes", &base.join("locks")), Ok(true));
     assert_eq!(pull_push_in(&a, &base.join("locks")), State::Synced, "the pull passes");
     assert!(!a.join(".git/rebase-merge").exists());

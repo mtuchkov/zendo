@@ -33,7 +33,7 @@ fn the_stage_gets_the_notes_as_they_are() {
     fs::create_dir_all(stage.join("went")).unwrap();
     fs::write(stage.join("went/w.md"), "w").unwrap();
     fs::write(stage.join("old.md~~"), "a committed backup").unwrap();
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(stage.join("deep/er/n.md")).unwrap(), "n");
     assert_eq!(fs::read_link(stage.join("link.md")).unwrap(), Path::new("deep/er/n.md"));
     assert!(!stage.join("x.md~~").exists() && !stage.join("went").exists() && !stage.join("inner").exists());
@@ -50,11 +50,11 @@ fn a_changed_note_is_copied_again() {
     let note = real.join("n.md");
     fs::write(&note, "one").unwrap();
     old(&note);
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     let copy = stage.join("n.md");
     assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), fs::metadata(&note).unwrap().modified().unwrap());
     fs::write(&note, "new").unwrap();
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(&copy).unwrap(), "new");
     assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), SystemTime::UNIX_EPOCH, "a note of just now");
     let _ = fs::remove_dir_all(&base);
@@ -67,10 +67,10 @@ fn a_read_only_note_is_copied_twice() {
     let note = real.join("n.md");
     fs::write(&note, "one").unwrap();
     fs::set_permissions(&note, fs::Permissions::from_mode(0o400)).unwrap();
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     fs::set_permissions(&note, fs::Permissions::from_mode(0o600)).unwrap();
     fs::write(&note, "two!").unwrap();
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "two!");
     let _ = fs::remove_dir_all(&base);
 }
@@ -81,13 +81,28 @@ fn a_held_note_waits_for_the_next_copy() {
     let (base, real, stage, locks) = folders("held");
     let note = real.join("n.md");
     fs::write(&note, "one").unwrap();
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     fs::write(&note, "two").unwrap();
     let held = crate::atomic::lock(&locks, &note).unwrap();
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "one");
     drop(held);
-    mirror(&real, &stage, &locks, &HashSet::new()).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "two");
+    let _ = fs::remove_dir_all(&base);
+}
+
+// WRITE-23, FAIL-2 (B4B-33): a write that a crash stopped left the note half written and its
+// backup `name~~` beside it. The stage keeps the copy that it has until the user chooses a version.
+#[test]
+fn a_note_whose_backup_waits_keeps_its_copy() {
+    let (base, real, stage, locks) = folders("backup-waits");
+    let note = real.join("n.md");
+    fs::write(&note, "a whole note").unwrap();
+    mirror(&real, &stage, &locks).unwrap();
+    fs::write(real.join("n.md~~"), "a whole note").unwrap();
+    fs::write(&note, "a who").unwrap();
+    mirror(&real, &stage, &locks).unwrap();
+    assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "a whole note");
     let _ = fs::remove_dir_all(&base);
 }

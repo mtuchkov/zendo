@@ -1527,6 +1527,15 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   the user runs git in the notes repo, reads every note once; each read leaves a lock file in
   `~/.zendo/locks`. Default: accept. (c) ADR 0029 and `notes-repo.md` do not describe the stage;
   a note in each waits for the user. Default: no change to the approved texts.
+  Round 2 of the redo keeps no state but a mark of a pull in progress: zendo fetches, lands the
+  remote changes into the notes under the lock first, and moves the branch only when every note
+  has landed. Words for that note: a conflict ends when the user merges in the notes repo (for
+  example `git pull`) or gives the note the text of the other machine; and while a write holds a
+  note during a pull, `git status` can show the landed remote text as a local change until the
+  next interval.
+  (B4C-10, B4C-13) To keep the highlight out of `update`: (a) the front matter of a chat message
+  shows as a rule and plain lines, not as colored YAML; (b) code in the recap of a note shows
+  plain. Each could be colored from the cache, as the fences of the chat are. Default: plain.
   State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 16 of 21 specifications `implemented` (B4D-7: 8f73963a said 17), four stay `approved` (C45).
 - [x] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of

@@ -2,7 +2,6 @@
 //! is read under the shared lock of the writer of zendo, for the short time of the read (WRITE-17):
 //! the stage holds whole notes only, and git never reads a note that a write changes in place. The
 //! stage is a folder of zendo itself, in `.git/zendo`: no file of the user changes here.
-use std::collections::HashSet;
 use std::fs::{self, FileType, Metadata, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -16,17 +15,18 @@ const RECENT: Duration = Duration::from_secs(2);
 /// The stage folder `stage` gets the content of the folder of notes `real`: each changed file and
 /// link, and no file that `real` does not have. A note that a write holds longer than the tries of
 /// its lock stays as it was for this time. A backup `name~~` of zendo, a `.git` and a repository
-/// inside are not copied, and the copy of a backup in the stage stays (WRITE-24). The notes of
-/// `waiting`, by their path from `real`, keep their copy: they wait for what a pull brought.
-pub(super) fn mirror(real: &Path, stage: &Path, locks: &Path, waiting: &HashSet<PathBuf>) -> io::Result<()> {
+/// inside are not copied, and the copy of a backup in the stage stays (WRITE-24). A note whose
+/// backup waits may be half written: its copy stays as it is until the user chooses a version
+/// (WRITE-23, B4B-33).
+pub(super) fn mirror(real: &Path, stage: &Path, locks: &Path) -> io::Result<()> {
     // The folder is in the stage also with no note: git adds it as nothing, not as a name that
     // matches no file.
     fs::create_dir_all(stage)?;
-    prune(real, stage, waiting)?;
-    let changed: Vec<(PathBuf, FileType)> = entries(real).into_iter().filter(|(rel, kind)| !kind.is_dir() && !waiting.contains(rel) && !fresh(&real.join(rel), &stage.join(rel), kind)).collect();
+    prune(real, stage)?;
+    let changed: Vec<(PathBuf, FileType)> = entries(real).into_iter().filter(|(rel, kind)| !kind.is_dir() && !fresh(&real.join(rel), &stage.join(rel), kind)).collect();
     changed.iter().try_for_each(|(rel, kind)| copy(&real.join(rel), &stage.join(rel), kind, locks))?;
     // A note that went away during the copies goes from the stage too (B4B-11).
-    prune(real, stage, waiting)
+    prune(real, stage)
 }
 
 /// The entries below `root` by their path from it: not the backups of zendo, a `.git`, or a
@@ -44,12 +44,10 @@ fn entries(root: &Path) -> Vec<(PathBuf, FileType)> {
         .collect()
 }
 
-/// Each entry of the stage that the folder of notes does not have as the same kind goes, but a
-/// note that waits and its folders.
-fn prune(real: &Path, stage: &Path, waiting: &HashSet<PathBuf>) -> io::Result<()> {
+/// Each entry of the stage that the folder of notes does not have as the same kind goes.
+fn prune(real: &Path, stage: &Path) -> io::Result<()> {
     let same = |rel: &Path, kind: &FileType| fs::symlink_metadata(real.join(rel)).is_ok_and(|m| kind_of(&m.file_type()) == kind_of(kind));
-    let waits = |rel: &Path| waiting.iter().any(|w| w.starts_with(rel));
-    let gone: Vec<PathBuf> = entries(stage).into_iter().filter(|(rel, kind)| !same(rel, kind) && !waits(rel)).map(|(rel, _)| stage.join(rel)).collect();
+    let gone: Vec<PathBuf> = entries(stage).into_iter().filter(|(rel, kind)| !same(rel, kind)).map(|(rel, _)| stage.join(rel)).collect();
     gone.iter().try_for_each(|path| found(remove(path)))
 }
 
@@ -102,6 +100,10 @@ fn copy(real: &Path, stage: &Path, kind: &FileType, locks: &Path) -> io::Result<
     let Some(held) = crate::atomic::hold(locks, real)? else {
         return Ok(());
     };
+    // Under the lock no write runs: a backup beside the note is of a write that did not end.
+    if fs::symlink_metadata(crate::atomic::backup_for(real)).is_ok() {
+        return Ok(());
+    }
     let read = fs::read(real).and_then(|bytes| Ok((bytes, fs::metadata(real)?)));
     drop(held);
     match read {

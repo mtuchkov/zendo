@@ -15,7 +15,7 @@ mod git;
 mod land;
 mod lock;
 mod mirror;
-mod settle;
+mod pull;
 mod stage;
 mod syncer;
 

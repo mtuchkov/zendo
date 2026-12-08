@@ -90,12 +90,14 @@ pub enum State {
     Failed(String),
     /// At exit, another zendo held the sync lock: this folder syncs at the next start.
     Busy(String),
+    /// A write of zendo held a note that the pull brought: the branch waits for the next interval.
+    Behind(String),
 }
 
 impl State {
     pub fn label(&self) -> Option<String> {
         match self {
-            State::Starting | State::Synced => None,
+            State::Starting | State::Synced | State::Behind(_) => None,
             State::Offline(_) => Some("notes: offline, will sync".into()),
             State::Local => Some("notes: no remote, local only".into()),
             State::Conflict(e) => Some(format!("notes: sync stopped (conflict): {e}")),
@@ -110,9 +112,9 @@ pub fn pull_push(repo: &Path) -> State {
     pull_push_in(repo, &crate::atomic::user_locks())
 }
 
-/// Pull with rebase, then push. The pull runs in the stage of the sync, and zendo lands what it
-/// brought in the notes under the lock files in `locks` (`land`): no git reads or writes a note.
-/// A conflict aborts the rebase and stops, and the notes stay as they are (NOTESREP-3).
+/// Pull with rebase, then push. Zendo lands what the pull brought in the notes under the lock files
+/// in `locks` before the branch moves in the stage (`pull.rs`): no git reads or writes a note. A
+/// conflict stops, and the notes stay as they are (NOTESREP-3).
 pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
     let net = Duration::from_secs(30);
     if git(repo, &["remote"], Duration::from_secs(5)).is_ok_and(|r| r.is_empty()) {
@@ -126,7 +128,7 @@ pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
         Err(e) => return State::Offline(e),
     };
     if !heads.is_empty()
-        && let Err(state) = pull(repo, locks, &branch) {
+        && let Err(state) = super::pull::pull(repo, locks, &branch) {
             return state;
         }
     if git(repo, &["rev-parse", "-q", "--verify", "HEAD"], Duration::from_secs(5)).is_err() {
@@ -136,23 +138,6 @@ pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
         Ok(_) => State::Synced,
         Err(e) => State::Offline(e),
     }
-}
-
-/// The pull into the stage, and the notes get what it brought.
-fn pull(repo: &Path, locks: &Path, branch: &str) -> Result<(), State> {
-    let stage = Stage::of(repo).map_err(State::Failed)?;
-    stage.follow().map_err(State::Failed)?;
-    stage.settle(locks)?;
-    if let Err(e) = stage.run_for(&["pull", "-q", "--rebase", "--autostash", "origin", branch], Duration::from_secs(30)) {
-        if repo.join(".git/rebase-merge").exists() || repo.join(".git/rebase-apply").exists() {
-            // The notes that both sides changed, for the status (NOTESREP-3).
-            let both = stage.git(&["diff", "--name-only", "--diff-filter=U"]).map(|o| String::from_utf8_lossy(&o).lines().collect::<Vec<_>>().join(", "));
-            let _ = stage.git(&["rebase", "--abort"]);
-            return Err(State::Conflict(both.ok().filter(|b| !b.is_empty()).map_or(e, |b| format!("{b} changed here and on another machine: pull and merge them in the notes repo"))));
-        }
-        return Err(State::Offline(e));
-    }
-    stage.settle(locks)
 }
 
 /// True when the branch has commits that the remote does not have, or no upstream yet.

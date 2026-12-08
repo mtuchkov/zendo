@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 const LIMIT: Duration = Duration::from_secs(30);
 
 /// A changed path between two commits, as `git diff-tree --raw` gives it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub(super) struct Change {
     pub(super) old_mode: String,
     pub(super) new_mode: String,
@@ -36,8 +36,8 @@ impl Change {
 pub(super) enum Landed {
     /// The note holds the new text.
     Done,
-    /// A write of zendo holds the note longer than the tries of its lock, or its backup waits:
-    /// the next interval tries again.
+    /// A write of zendo holds the note longer than the tries of its lock: the next interval tries
+    /// again.
     Busy,
     /// The note changed here too: it keeps its text (NOTESREP-3).
     Conflict,
@@ -48,20 +48,6 @@ pub(super) enum Landed {
 pub(super) fn diff(repo: &Path, from: &str, to: &str) -> Result<Vec<Change>, String> {
     let raw = run(repo, &["diff-tree", "-r", "-z", "--no-renames", "--raw", from, to], LIMIT)?;
     Ok(changes(&raw).into_iter().filter(|c| !c.kept()).collect())
-}
-
-/// The mode and the id of each file of the commit `id`, by its path.
-pub(super) fn tree(repo: &Path, id: &str) -> Result<HashMap<OsString, (String, String)>, String> {
-    let raw = run(repo, &["ls-tree", "-r", "-z", "--full-tree", id], LIMIT)?;
-    // Each entry is `mode type id`, a tab, the path, a zero byte.
-    let entry = |e: &[u8]| {
-        let tab = e.iter().position(|b| *b == b'\t')?;
-        let head = String::from_utf8_lossy(&e[..tab]).into_owned();
-        let mut f = head.split(' ').map(str::to_string);
-        let (mode, id) = (f.next()?, f.nth(1)?);
-        Some((OsStr::from_bytes(&e[tab + 1..]).to_owned(), (mode, id)))
-    };
-    Ok(raw.split(|b| *b == 0).filter_map(entry).collect())
 }
 
 /// The notes of `repo` get `changes`, each under the lock of the writer: what became of each.
@@ -144,10 +130,8 @@ fn settle(repo: &Path, locks: &Path, change: &Change, old: Option<&[u8]>, new: O
         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(Landed::Busy),
         locked => locked?,
     };
-    let now = match locked.read() {
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(Landed::Busy),
-        now => now?,
-    };
+    // A backup that waits is a failure that names it: the user chooses a version first (WRITE-23).
+    let now = locked.read()?;
     if let Some(landed) = compare(now.as_deref(), old, new) {
         return Ok(landed);
     }

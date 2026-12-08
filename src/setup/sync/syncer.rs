@@ -55,8 +55,8 @@ impl Worker {
         self.dir.display().to_string()
     }
 
-    /// One interval: commit, then pull and push when there is a reason to. A conflict stays until
-    /// the user resolves it, and each interval checks it again (NOTESREP-3). A busy sync lock skips
+    /// One interval: commit, then pull and push when there is a reason to. A conflict stops the
+    /// commits until the user resolves it, and each interval pulls to check it (NOTESREP-3). A busy sync lock skips
     /// the interval (NOTESREP-15); an index.lock of another git shows only when it stays
     /// (NOTESREP-16); a commit that works clears an earlier failure (NOTESREP-17); while offline,
     /// each interval tries the remote again, also with nothing to push (NOTESREP-19).
@@ -65,12 +65,16 @@ impl Worker {
         let Some(_lock) = SyncLock::try_take(&self.lock, &self.who()) else {
             return;
         };
+        // While the sync stops on a conflict, nothing commits; the pull says when it is resolved.
+        if matches!(state, State::Conflict(_)) {
+            return self.set(pull_push_in(&self.repo, &self.locks));
+        }
         match commit_step(&self.repo, &self.dir, &self.message, &self.locks) {
             Err(State::Failed(e)) if e.contains("index.lock") && self.index_fails < QUIET_INDEX_FAILS => self.index_fails += 1,
             Err(stopped) => self.set(stopped),
             Ok(made) => {
                 self.index_fails = 0;
-                let unsure = matches!(state, State::Starting | State::Failed(_) | State::Offline(_) | State::Conflict(_));
+                let unsure = matches!(state, State::Starting | State::Failed(_) | State::Offline(_) | State::Behind(_));
                 if made || unsure || ahead(&self.repo) && !matches!(state, State::Local) {
                     self.set(pull_push_in(&self.repo, &self.locks));
                 }
