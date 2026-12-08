@@ -42,7 +42,7 @@ async fn every_action_gets_a_time() {
     let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-time-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
-    let t0 = Instant::now();
+    let t0 = ahead(&a);
     alt_in_10_ms(&mut a, 'a', t0);
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 30);
@@ -67,7 +67,7 @@ async fn an_action_waits_for_the_work_that_it_started() {
     a.focus_on(zendo::core::app::Focus::Claude);
     typ(&mut a, "a slow question");
     draw(&mut a, 140, 30);
-    let t0 = Instant::now();
+    let t0 = ahead(&a);
     a.drawn_at(t0);
     a.input_at(t0);
     key(&mut a, KeyCode::Enter);
@@ -146,7 +146,7 @@ async fn the_time_starts_at_the_read_of_the_event() {
     let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-read-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
-    let read = Instant::now();
+    let read = ahead(&a);
     a.drawn_at(read);
     // The loop takes the key 400 ms after the input thread read it.
     let key = ratatui::crossterm::event::Event::Key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));

@@ -26,7 +26,7 @@ fn counting(name: &str) -> (PathBuf, PathBuf, App) {
 /// The events of `pane` and `action` with `trigger` that wait in memory, after the draw of the
 /// screen: an action gets its event when its screen is drawn (RESP-1).
 fn count(a: &mut App, pane: Pane, action: &str, trigger: Trigger) -> usize {
-    a.drawn_at(Instant::now());
+    a.drawn_at(a.now().instant);
     a.telemetry().waiting().iter().filter(|e| e.pane == pane && e.action == action && e.trigger == trigger).count()
 }
 
@@ -118,7 +118,7 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
     alt(&mut a, 'b');
     alt(&mut a, 'b');
     // The screen of the two actions is drawn: their events are there for the write.
-    a.drawn_at(Instant::now());
+    a.drawn_at(a.now().instant);
     a.telemetry_mut().tick(Instant::now() + Duration::from_secs(16));
     assert_eq!(a.status.flash().as_ref().map(|f| f.0.clone()), None, "no message");
     assert_eq!(draw(&mut a, 120, 40), before, "the screen is as before");

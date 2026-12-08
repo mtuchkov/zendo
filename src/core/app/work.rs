@@ -22,6 +22,21 @@ pub struct Work {
     diffs: Vec<Diffed>,
     /// The key of the input whose diff failed: it is not asked for again (FAIL-1).
     diff_failed: Option<u64>,
+    /// The rows of the recaps of notes with no theme, under the key of their text and width, the
+    /// newest last: the head of a note takes them, and the view renders none (VIEW-4, S81-121).
+    recaps: Vec<(u64, Vec<crate::text::ink::Row>)>,
+    /// The recaps that the model laid so far: a test sees that a key lays none (BUDGET-1).
+    recaps_laid: usize,
+}
+
+/// The recaps whose rows the model keeps: the note that shows, at its widths, and the preview.
+const RECAPS: usize = 8;
+
+/// The key of the rows of the recap `text` at `width`.
+fn recap_key(text: &str, width: usize) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&(text, width), &mut h);
+    std::hash::Hasher::finish(&h)
 }
 
 /// The diffs that the model names: the last one of the document that shows, and of the one before.
@@ -37,6 +52,31 @@ pub struct Diffed {
 }
 
 impl Work {
+    /// The rows of the recap `text` at `width`, when the model laid them.
+    pub fn recap_rows(&self, text: &str, width: usize) -> Option<&[crate::text::ink::Row]> {
+        let key = recap_key(text, width);
+        self.recaps.iter().find(|(k, _)| *k == key).map(|(_, rows)| rows.as_slice())
+    }
+
+    /// Lay the rows of the recap `text` at `width`, with the two columns of its bar taken, when the
+    /// model has none (S81-121).
+    fn lay_recap(&mut self, text: &str, width: usize) {
+        if self.recap_rows(text, width).is_some() {
+            return;
+        }
+        let rows = crate::text::markdown::inked(&crate::text::markdown::plain(text), width.saturating_sub(2), false).lines;
+        self.recaps.push((recap_key(text, width), rows));
+        self.recaps_laid += 1;
+        if self.recaps.len() > RECAPS {
+            self.recaps.remove(0);
+        }
+    }
+
+    /// The recaps that the model laid so far.
+    pub fn recaps_laid(&self) -> usize {
+        self.recaps_laid
+    }
+
     pub fn delta_open(&self) -> bool {
         self.delta_open
     }

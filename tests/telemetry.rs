@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
@@ -20,7 +20,7 @@ async fn an_action_becomes_one_event() {
     let mut a = measured_app(&root);
     a.set_telemetry(Telemetry::start(&data, std::process::id()));
     draw(&mut a, 140, 30);
-    let t0 = Instant::now();
+    let t0 = ahead(&a);
     a.drawn_at(t0);
     a.input_at(t0);
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));

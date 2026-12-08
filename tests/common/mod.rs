@@ -172,3 +172,10 @@ pub fn read_view_is(app: &App, model: &[String], when: &str) {
     assert_eq!(shown.total, model.len(), "{when}: as many rows as the model");
     assert_eq!(shown.text[..], model[shown.rows()], "{when}: the rows of the window are the rows of the model");
 }
+
+/// A time ahead of the clock of the driver, for a test that marks its own times of the input and
+/// of the draw: the steps between the marks take the time of the last message, so no message of
+/// the test goes before an earlier one, however long the steps take under load (B4D-1).
+pub fn ahead(a: &App) -> Instant {
+    a.now().instant + Duration::from_secs(60)
+}

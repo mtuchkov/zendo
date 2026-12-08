@@ -211,15 +211,19 @@ fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
     // nothing itself (the marks are split, so that these lines do not count).
     let tests = code(&["tests"]);
     // The allowed forms: a step calls a function of zendo, and `arrange` writes one path of the
-    // model, once in a line. Any other form can hide a write.
+    // model, once in a line, each as a method call with no turbofish. Any other form can hide a
+    // write.
     let step = regex::Regex::new(r"\.(?:step|alone)\(|step::run\(&mut \w+, ").unwrap();
     let calls = regex::Regex::new(r"^(\|\w+, \w+\| )?zendo::").unwrap();
     let world = regex::Regex::new(r"^\|app\| app\.").unwrap();
+    // A call of a step or of `arrange` as a path (`Driver::arrange(&mut a, …)`) or with a turbofish
+    // (`a.step::<()>(…)`) has neither form: it is refused (B4D-2).
+    let other = regex::Regex::new(r"(?:\.|::)(?:arrange|step|alone)\s*::\s*<|::(?:arrange|step|alone)\s*\(").unwrap();
     let mark = concat!(".arr", "ange(");
     let bad = |line: &str| {
         let steps = step.find_iter(line).any(|m| !calls.is_match(&line[m.end()..]));
         let worlds = line.matches(mark).count() > 1 || line.match_indices(mark).any(|(at, _)| !world.is_match(&line[at + mark.len()..]));
-        steps || worlds
+        steps || worlds || other.is_match(line)
     };
     let blocks: Vec<String> = tests.iter().flat_map(|(path, text)| text.lines().filter(|line| bad(line)).map(move |line| format!("{}: {}", path.display(), line.trim()))).collect();
     assert!(blocks.is_empty(), "a step that is no call of zendo, or an `arrange` that is no write of one path: {blocks:#?}");
@@ -373,13 +377,10 @@ const RENDERERS: [&str; 13] = [
     "highlight::file_pieces", "highlight::start", "delta::compute", "delta::rows", "delta::unified",
 ];
 
-// VIEW-4 (S81-83): the view calls no renderer: it takes the rows of markdown, of code and of a
-// diff from the model or the cache of the view. A file of the view that names one is here with
-// its reason.
+// VIEW-4 (S81-83, S81-121): the view calls no renderer: it takes the rows of markdown, of code and
+// of a diff from the model or the cache of the view.
 #[test]
 fn the_view_names_no_renderer() {
-    let named = [("src/core/ui/read.rs", "the recap of the note: the draw renders it at a miss of the memo of the view, once for each text and width (VIEW-6); no command makes it yet")];
     let found = lines_with(&code(&["src/core/ui"]), &RENDERERS);
-    let listed: Vec<(String, usize)> = named.iter().map(|(file, _)| ((*file).to_string(), 1)).collect();
-    assert_eq!(found, listed, "a file of the view names a renderer");
+    assert!(found.is_empty(), "a file of the view names a renderer: {found:?}");
 }

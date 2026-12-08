@@ -15,9 +15,10 @@ pub struct Note {
     pub modified: DateTime<Local>,
     /// The text: read only, so that the hash made of it stays the hash of it.
     body: String,
-    /// The hash of `body`, made on the first ask: a new text comes in a new note, so a draw of the
-    /// note reads its text once (BUDGET-1).
-    hash: std::sync::OnceLock<String>,
+    /// The hash of `body`, made with the note: a new text comes in a new note, so a draw of the
+    /// note reads no text (BUDGET-1), and the note holds no cell that a draw fills (MODEL-3,
+    /// B4D-4).
+    hash: String,
     /// The lines of `body`, counted once: the view of a code file reads it on each draw (BUDGET-1).
     lines: usize,
 }
@@ -26,7 +27,8 @@ impl Note {
     /// The note `path` with the title `title` and the text `body`, with no read of the file.
     pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: String) -> Note {
         let lines = body.bytes().filter(|b| *b == b'\n').count() + usize::from(!body.is_empty() && !body.ends_with('\n'));
-        Note { path, title, created, modified, body, hash: std::sync::OnceLock::new(), lines }
+        let hash = crate::setup::state::hash(&body);
+        Note { path, title, created, modified, body, hash, lines }
     }
 
     /// The lines of the text, as `body().lines().count()`, with no read of the text.
@@ -53,7 +55,7 @@ impl Note {
 
     /// The hash of the text, as the recap keeps it of the text that it read.
     pub fn text_hash(&self) -> &str {
-        self.hash.get_or_init(|| crate::setup::state::hash(&self.body))
+        &self.hash
     }
 
     pub fn tags(&self) -> Vec<String> {

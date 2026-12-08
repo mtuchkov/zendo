@@ -3,11 +3,20 @@ use super::*;
 use crate::core::app::{App, Cmd, Msg};
 use crate::runtime::perform::Context;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-/// The held writes go when this is true.
-static GO: AtomicBool = AtomicBool::new(false);
+/// The gates that the tests opened: a held write `held:<gate>` goes once its gate is here. Each
+/// test has a gate of its own, so no test opens the gate of another (B4D-6).
+static OPEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Let the held writes of `gate` go.
+fn open_gate(gate: &str) {
+    OPEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(gate.to_string());
+}
+
+fn is_open(gate: &str) -> bool {
+    OPEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|open| open == gate)
+}
 
 /// The paths of the writes of documents that the fake disk got; each test counts the writes of a
 /// name of its own (S76-13).
@@ -18,9 +27,9 @@ fn writes_of(name: &str) -> usize {
     WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().filter(|path| path.to_string_lossy().contains(name)).count()
 }
 
-/// A write of a document: "held" waits for `GO`, "never" does not end in the time of a test,
-/// "fails" fails; a move to a name with "never" does not end either; the other commands give
-/// nothing.
+/// A write of a document: "held:<gate>" waits for its gate, "never" does not end in the time of a
+/// test, "fails" fails; a move to a name with "never" does not end either; the other commands
+/// give nothing.
 fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     if let Cmd::File(crate::core::app::FileOp::Move { target, .. }) = &command {
         if target.to_string_lossy().contains("never") {
@@ -31,8 +40,11 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
     WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.clone());
     match body.as_str() {
-        "held\n" => (0..500).take_while(|_| !GO.load(Ordering::SeqCst)).for_each(|_| std::thread::sleep(Duration::from_millis(10))),
         "never\n" => std::thread::sleep(Duration::from_secs(30)),
+        held if held.starts_with("held:") => {
+            let gate = held.trim_start_matches("held:").trim_end();
+            (0..500).take_while(|_| !is_open(gate)).for_each(|_| std::thread::sleep(Duration::from_millis(10)));
+        }
         _ => {}
     }
     let result = if body.contains("fails") { Err("a.md: no room".to_string()) } else { Ok(body) };
@@ -79,14 +91,14 @@ async fn the_exit_waits_for_the_writes() {
     // WRITE-7: the exit ends after the write that it waits for, and the screen draws while it
     // waits; a write that never ends holds the exit only to the time limit, and the executor
     // ends with no wait for it.
-    let (mut app, mut executor, mut answers) = quitting("held\n");
+    let (mut app, mut executor, mut answers) = quitting("held:exit-waits\n");
     std::thread::spawn(|| {
         std::thread::sleep(Duration::from_millis(200));
-        GO.store(true, Ordering::SeqCst);
+        open_gate("exit-waits");
     });
     let (left, frames, took) = leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await;
     assert_eq!(left, Left::Ends);
-    assert!(frames.len() >= 2 && took < Duration::from_secs(4), "{} frames in {took:?}", frames.len());
+    assert!(frames.len() >= 2 && took >= Duration::from_millis(200) && took < Duration::from_secs(4), "the exit waits for the write: {} frames in {took:?}", frames.len());
     assert!(frames[0].contains("saving…"), "{}", frames[0]);
     assert!(crate::core::app::cli::writes_done(&app));
     end(&mut app, &mut executor, Duration::from_secs(1), |_: &mut App, _: &Executor| {});
@@ -184,12 +196,12 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
 async fn saving_shows_over_a_message() {
     // WRITE-7 (S76-4): "saving…" shows while the exit waits, also over a message of the status
     // bar.
-    let (mut app, _executor, _answers) = quitting("held\n");
+    let (mut app, _executor, _answers) = quitting("held:saving-shows\n");
     crate::core::app::info::flash(&mut app, "a message of the last seconds");
     drop(crate::core::app::step::update(&mut app, Msg::Resize { width: 100, height: 20 }, crate::runtime::clock::now()));
     let shown = screen(&app);
     assert!(shown.contains("saving…"), "{shown}");
-    GO.store(true, Ordering::SeqCst);
+    open_gate("saving-shows");
 }
 
 /// The whole exit with the limit `limit`, counting the calls of the quit steps; the result and the

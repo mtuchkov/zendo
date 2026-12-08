@@ -158,3 +158,32 @@ fn recap_prompt(path: &std::path::Path, input: &RecapInput) -> String {
 fn agent_free(app: &App) -> bool {
     app.agent.link().running() && app.agent.link().ready() && app.agent.jobs().free()
 }
+
+/// The model lays the rows of each recap that a head of a note shows, before the fit lays the
+/// heads: the note on the screen, in read mode and in write mode, and the note of the preview of
+/// find, each at its width. The view takes the rows and renders none (VIEW-4, S81-121).
+pub(crate) fn lay_recaps(app: &mut App, cmds: &mut crate::core::app::Commands) {
+    use crate::core::editor::Pass;
+    if !app.state.show_recap {
+        return;
+    }
+    let mut wanted: Vec<(std::path::PathBuf, usize)> = Vec::new();
+    if let Some(note) = crate::core::app::info::note(app) {
+        for pass in [Pass::Screen, Pass::Front] {
+            let lay = crate::core::ui::layout(app, pass);
+            let read = crate::core::ui::read_area(app, lay.note_area().unwrap_or_else(|| lay.main())).1.width;
+            let written = crate::core::app::fit::written_column(app, pass).width;
+            wanted.extend([read, written].map(|width| (note.path.clone(), usize::from(width))));
+        }
+    }
+    let find = app.docs.files().find();
+    wanted.extend(find.preview().zip(find.preview_rows()).map(|(note, (kept, _))| (note.path.clone(), kept.width())));
+    let texts: Vec<(String, usize)> = wanted
+        .into_iter()
+        .filter_map(|(path, width)| app.state.files.get(&crate::core::app::info::rel(app, &path)).and_then(|f| f.recap.as_ref()).map(|r| (r.text.clone(), width)))
+        .filter(|(text, width)| app.docs.work().recap_rows(text, *width).is_none())
+        .collect();
+    for (text, width) in texts {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::LayRecap { text, width }));
+    }
+}

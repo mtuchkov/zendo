@@ -70,7 +70,10 @@ fn the_view_calls_no_renderer() {
         assert_eq!(crate::text::markdown::renders(), before, "the draw of {what} rendered nothing");
         term.backend().buffer().content().iter().map(ratatui::buffer::Cell::symbol).collect::<String>()
     };
-    for (file, text) in [(note.clone(), "paragraph"), (code, "shown")] {
+    // The note has a recap: the model lays its rows, and the head shows them (S81-121).
+    let recap = crate::setup::state::Recap { text: "- **done** a recapped thing".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+    a.arrange(|app| app.state.files.entry("docs/notes/2026-11-20-a.md".into()).or_default().recap = Some(recap));
+    for (file, text) in [(note.clone(), "done a recapped thing"), (note.clone(), "paragraph"), (code, "shown")] {
         a.open_file(file);
         assert!(drawn(&a, text).contains(text), "the file shows: {text}");
     }

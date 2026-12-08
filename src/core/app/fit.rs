@@ -29,6 +29,8 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
     app.side.update(crate::core::side::Msg::Follow(overlays::sides_now(app)));
+    // The heads of the notes that the fit and the draw lay take the rows of their recaps.
+    crate::core::work::lay_recaps(app, cmds);
     // The screen is corrected with the note pane as its editor, also behind a float (FLOAT-8).
     fit_screen(app, cmds, Pass::Screen);
     if app.docs.writer().float().is_some() {
@@ -125,7 +127,7 @@ pub(crate) fn margin(height: usize) -> usize {
 pub(crate) const FITS: usize = 8;
 
 /// The column of write mode as the screen has it now, with no rows made.
-fn written_column(app: &App, pass: Pass) -> Rect {
+pub(crate) fn written_column(app: &App, pass: Pass) -> Rect {
     let lay = crate::core::ui::layout(app, pass);
     crate::core::ui::write_columns(app, pass, lay.editor_area().unwrap_or_else(|| lay.main())).1
 }

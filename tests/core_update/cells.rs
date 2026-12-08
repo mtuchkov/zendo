@@ -97,13 +97,76 @@ pub fn of(text: &str) -> Vec<String> {
     held.0
 }
 
-/// The cells of the core outside the view, each with its file.
+/// The cells of the core outside the view, each with its file, and the cells of the types from
+/// outside the core that the model holds (B4D-4).
 pub fn of_the_core() -> Vec<String> {
     let mut files = Vec::new();
     super::sources(Path::new("src/core"), &mut files);
     files.sort();
-    let outside = files.iter().filter(|file| !file.starts_with(VIEW));
-    outside.flat_map(|file| of(&std::fs::read_to_string(file).unwrap()).into_iter().map(move |what| format!("{}: {what}", file.display()))).collect()
+    let core: Vec<(&std::path::PathBuf, String)> = files.iter().filter(|file| !file.starts_with(VIEW)).map(|file| (file, std::fs::read_to_string(file).unwrap())).collect();
+    let mut found: Vec<String> = core.iter().flat_map(|(file, text)| of(text).into_iter().map(move |what| format!("{}: {what}", file.display()))).collect();
+    // The code of zendo outside the core and the runtime, where the types of the model can come
+    // from: the documents, the text, the setup, the agent, the sessions.
+    let mut others = Vec::new();
+    super::sources(Path::new("src"), &mut others);
+    others.sort();
+    let others: Vec<(String, String)> = others.iter().filter(|file| !["src/core", "src/runtime", "src/tea_demo"].iter().any(|dir| file.starts_with(dir))).map(|file| (file.display().to_string(), std::fs::read_to_string(file).unwrap())).collect();
+    let core_texts: Vec<&str> = core.iter().map(|(_, text)| text.as_str()).collect();
+    let others: Vec<(&str, &str)> = others.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect();
+    found.extend(held_outside(&core_texts, &others));
+    found
+}
+
+/// The structs and the enums of a file, each with the names of the types that its fields name.
+fn field_types(text: &str) -> Vec<(syn::Ident, Vec<String>)> {
+    struct Names(Vec<String>);
+    impl<'ast> Visit<'ast> for Names {
+        fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+            self.0.push(segment.ident.to_string());
+            syn::visit::visit_path_segment(self, segment);
+        }
+    }
+    let names = |fields: &mut dyn Iterator<Item = &syn::Field>| {
+        let mut found = Names(Vec::new());
+        fields.for_each(|field| found.visit_type(&field.ty));
+        found.0
+    };
+    syn::parse_file(text).unwrap().items.iter().filter_map(|item| match item {
+        syn::Item::Struct(s) => Some((s.ident.clone(), names(&mut s.fields.iter()))),
+        syn::Item::Enum(e) => Some((e.ident.clone(), names(&mut e.variants.iter().flat_map(|v| v.fields.iter())))),
+        _ => None,
+    }).collect()
+}
+
+/// The cells in the fields of the types of `outside` (file, text) that the model holds: a type
+/// that a field of a type of `core` names, or a field of such a type, and so on. A name that the
+/// core declares itself is the type of the core (`Out`, `Threads`, `Side`).
+fn held_outside(core: &[&str], outside: &[(&str, &str)]) -> Vec<String> {
+    let core_types: Vec<(syn::Ident, Vec<String>)> = core.iter().flat_map(|text| field_types(text)).collect();
+    let own: std::collections::BTreeSet<String> = core_types.iter().map(|(owner, _)| owner.to_string()).collect();
+    let mut held: std::collections::BTreeSet<String> = core_types.into_iter().flat_map(|(_, names)| names).filter(|name| !own.contains(name)).collect();
+    let types: Vec<(syn::Ident, Vec<String>)> = outside.iter().flat_map(|(_, text)| field_types(text)).collect();
+    loop {
+        let more: Vec<String> = types.iter().filter(|(owner, _)| held.contains(&owner.to_string())).flat_map(|(_, names)| names.iter()).filter(|name| !held.contains(*name) && !own.contains(*name)).cloned().collect();
+        if more.is_empty() {
+            break;
+        }
+        held.extend(more);
+    }
+    outside
+        .iter()
+        .flat_map(|(file, text)| {
+            let mut cells = Held::default();
+            for item in &syn::parse_file(text).unwrap().items {
+                match item {
+                    syn::Item::Struct(s) if held.contains(&s.ident.to_string()) => cells.fields(&s.ident, &s.fields),
+                    syn::Item::Enum(e) if held.contains(&e.ident.to_string()) => e.variants.iter().for_each(|v| cells.fields(&v.ident, &v.fields)),
+                    _ => {}
+                }
+            }
+            cells.0.into_iter().map(move |what| format!("{file}: {what}"))
+        })
+        .collect()
 }
 
 #[test]
@@ -131,4 +194,18 @@ fn a_cell_in_a_public_static_a_variant_a_lock_or_an_atomic_counts() {
         static SHARED: std::sync::atomic::AtomicUsize = AtomicUsize::new(0);
         static NAME: &str = \"\";";
     assert_eq!(of(code), ["static M7A", "static LAST", "A._", "B.held", "M7b.lock", "M7b.count", "M7b.shared", "M7b.once", "static SHARED"]);
+}
+
+#[test]
+fn a_cell_in_a_type_from_outside_the_core_that_the_model_holds_counts() {
+    // MODEL-3 (B4D-4): the model holds `Note` of `src/docs` in a `Latest<Vec<Note>>`, and `Note`
+    // holds `Body`: a cell in either counts. A type that the model does not hold, a type with the
+    // name of a type of the core, and a static outside the core do not.
+    let core = ["pub struct Files { notes: Latest<Vec<Note>>, n: usize, out: Out } pub enum Out { A }"];
+    let outside = [
+        ("src/docs/notes.rs", "pub struct Note { hash: std::sync::OnceLock<String>, body: Body } static CACHE: OnceLock<u8> = OnceLock::new();"),
+        ("src/docs/body.rs", "pub struct Body { seen: std::cell::Cell<bool> }"),
+        ("src/text/other.rs", "pub struct Worker { seq: AtomicU64 } pub struct Out { found: RefCell<u8> }"),
+    ];
+    assert_eq!(held_outside(&core, &outside), ["src/docs/notes.rs: Note.hash", "src/docs/body.rs: Body.seen"]);
 }

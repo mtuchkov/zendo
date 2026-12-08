@@ -66,4 +66,6 @@ parent_doors = 26
 # geometry made by each change of read mode (plan 6.4.5). Left: a counter of a test: the static `WALKED`
 # (`shared/items_index.rs`). No model: `Wanted` (`find_list.rs`), the paths that one build of the
 # find list asks the runtime for. Left by design: neither is a model that `update` changes.
+# Since B4D-4 the fields of the types from outside the core that the model holds count too:
+# `Note.hash` (`src/docs/notes.rs`), a `OnceLock` that a draw filled, is made with the note now.
 model_cells = 2

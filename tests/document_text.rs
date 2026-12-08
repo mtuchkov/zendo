@@ -1711,8 +1711,9 @@ async fn the_view_takes_no_live_block_of_another_cursor_line() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// VIEW-4, VIEW-6, BUDGET-1 (D24-1): the recap in the head of a note is laid once for its text and
-// the width; keys in read mode and in write mode, with their draws, only color its rows.
+// VIEW-4, VIEW-6, BUDGET-1 (D24-1, S81-121): the model lays the recap in the head of a note once
+// for its text and the width; keys in read mode and in write mode, with their draws, only color
+// its rows.
 #[tokio::test]
 async fn the_recap_is_laid_once_for_its_text_and_width() {
     let root = repo("doc-text-recap-once", &[(A, "# A\n\nfirst paragraph\n\nsecond paragraph\n")]);
@@ -1726,15 +1727,15 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
     a.focus_on(Focus::Note);
     let screen = draw(&mut a, 80, 50).join("\n");
     assert!(screen.contains("RECAP") && screen.contains("Decides 0"), "the recap shows: {screen}");
-    let laid = zendo::core::ui::made("recap");
+    let laid = a.docs.work().recaps_laid();
     for code in [KeyCode::Down, KeyCode::Down, KeyCode::Char('i'), KeyCode::Down, KeyCode::Char('x')] {
         key(&mut a, code);
         draw(&mut a, 80, 50);
     }
-    assert_eq!(zendo::core::ui::made("recap"), laid, "no key lays the recap again");
+    assert_eq!(a.docs.work().recaps_laid(), laid, "no key lays the recap again");
     a.send(Msg::Resize { width: 50, height: 50 });
     draw(&mut a, 50, 50);
-    assert!(zendo::core::ui::made("recap") > laid, "a new width lays it again");
+    assert!(a.docs.work().recaps_laid() > laid, "a new width lays it again");
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -21,10 +21,16 @@ fn the_stack_keeps_the_order_of_opening() {
 /// A model of 120 × 30 with the tips open first, then the window of the change of a key of the
 /// read view.
 fn tips_then_key_float() -> (App, At) {
+    key_float(true)
+}
+
+/// A model of 120 × 30 with the window of the change of a key of the read view, over the tips
+/// when `tips`.
+fn key_float(tips: bool) -> (App, At) {
     let at = crate::runtime::clock::now();
     let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::core::app::new::tests::app() };
     crate::core::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
-    app.tips.update(crate::core::tips::Msg::Loaded(true));
+    app.tips.update(crate::core::tips::Msg::Loaded(tips));
     app.tips.update(crate::core::tips::Msg::MusicWaits(false));
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     let key = crate::keys::Key::parse("j").expect("a key");
@@ -37,11 +43,21 @@ fn press(app: &mut App, code: KeyCode, at: At) {
     crate::core::app::step::update(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), at);
 }
 
-/// The screen of `app` as text.
-fn screen(app: &App, at: At) -> String {
+/// The cells of the screen of `app`.
+fn cells(app: &App, at: At) -> ratatui::buffer::Buffer {
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).expect("a terminal");
     terminal.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).expect("a draw");
-    terminal.backend().buffer().content().iter().map(|cell| cell.symbol()).collect()
+    terminal.backend().buffer().clone()
+}
+
+/// The screen of `app` as text.
+fn screen(app: &App, at: At) -> String {
+    cells(app, at).content().iter().map(|cell| cell.symbol()).collect()
+}
+
+/// The area of the layer of `overlay` on the screen of `app`.
+fn area_of(app: &App, overlay: Overlay) -> ratatui::layout::Rect {
+    crate::core::ui::layout(app, crate::core::editor::Pass::Screen).layers.iter().find(|layer| layer.overlay == overlay).map(|layer| layer.area).expect("the layer shows")
 }
 
 #[test]
@@ -53,6 +69,16 @@ fn the_top_overlay_gets_the_keys_and_is_drawn_on_top() {
     press(&mut app, KeyCode::Enter, at);
     assert!(app.tips.open(), "the tips under the window did not take the key");
     assert!(screen(&app, at).contains("change a key"), "the window is on top of the tips");
+    // OVERLAY-2 (B4D-5): where the window covers the tips, each cell is the cell of the window, as
+    // it is with no tips under it.
+    let window = area_of(&app, Overlay::KeyFloat);
+    let both = window.intersection(area_of(&app, Overlay::Tips));
+    assert!(both.area() > 0, "the window covers a part of the tips: {window:?}");
+    let (mut alone, _) = key_float(false);
+    press(&mut alone, KeyCode::Enter, at);
+    let (over, under) = (cells(&app, at), cells(&alone, at));
+    let differ: Vec<(u16, u16)> = both.positions().filter(|p| over[(p.x, p.y)].symbol() != under[(p.x, p.y)].symbol()).map(|p| (p.x, p.y)).collect();
+    assert!(differ.is_empty(), "the tips show through the window at {differ:?}");
 }
 
 #[test]

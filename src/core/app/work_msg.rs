@@ -38,6 +38,8 @@ pub enum Msg {
     StartVisit(Option<PathBuf>),
     EndVisit,
     VisitMoved { old: PathBuf, new: PathBuf },
+    /// The head of a note shows the recap `text` at `width`: the model lays its rows (S81-121).
+    LayRecap { text: String, width: usize },
 }
 
 /// What the delta and the visit tell their parent.
@@ -100,25 +102,24 @@ impl Work {
                 self.diff_failed(key);
                 None
             }
-            Msg::Interact(n) => {
-                self.interact(n);
-                None
-            }
-            Msg::Edited => {
-                self.mark_edited();
-                None
-            }
-            Msg::StartVisit(path) => {
-                self.start_visit(path);
-                None
-            }
-            Msg::EndVisit => self.take_visit().map(Out::Ended),
-            Msg::VisitMoved { old, new } => {
-                self.visit_moved(&old, &new);
-                None
-            }
+            other => self.visit_update(other),
         };
         out.into_iter().collect()
+    }
+
+    /// The messages of the visit that counts, and of the recaps of the heads.
+    fn visit_update(&mut self, msg: Msg) -> Option<Out> {
+        match msg {
+            Msg::Interact(n) => self.interact(n),
+            Msg::Edited => self.mark_edited(),
+            Msg::StartVisit(path) => self.start_visit(path),
+            Msg::EndVisit => return self.take_visit().map(Out::Ended),
+            Msg::VisitMoved { old, new } => self.visit_moved(&old, &new),
+            Msg::LayRecap { text, width } => self.lay_recap(&text, width),
+            // The messages of the delta pane are taken in `update`.
+            _ => {}
+        }
+        None
     }
 }
 

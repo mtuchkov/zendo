@@ -10,7 +10,7 @@ mod title;
 pub(crate) use image_names::{name_image, on_image_event};
 pub(crate) use meta::ask_for_meta;
 pub(crate) use names::{name_at, names_said};
-pub(crate) use recap::{job_ended, recap_at, recap_done, recap_input, recap_tick, recaps_said};
+pub(crate) use recap::{job_ended, lay_recaps, recap_at, recap_done, recap_input, recap_tick, recaps_said};
 pub(crate) use meta::meta_said;
 pub(crate) use review::reviews_said;
 pub use review::*;
