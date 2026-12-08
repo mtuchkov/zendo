@@ -21,9 +21,9 @@ pub struct Docs {
     conflicts: crate::core::app::conflicts::Conflicts,
     /// The delta and the visit that counts.
     work: Work,
-    /// The load that waited when the model asked for the last write of each path: only that load
-    /// can have read the file before the write (WRITE-31, S75-4).
-    load_before: std::collections::HashMap<std::path::PathBuf, crate::core::app::Ticket>,
+    /// For each write that the runtime has not answered, the load that waited when the model
+    /// asked for it (WRITE-31, S75-4, S75-9).
+    load_before: loads::Loads,
     /// The tabs of the note pane of each agent session (TABS-3).
     tabs: std::collections::BTreeMap<usize, crate::core::tabs::Tabs>,
 }
@@ -130,10 +130,10 @@ impl Docs {
         &self.conflicts
     }
 
-    /// A load that waited when the model asked for a write of `path` still waits: it may have
-    /// read the file before the write ended (WRITE-31, S75-4).
-    pub fn load_from_before(&self, path: &std::path::Path) -> bool {
-        self.load_before.get(path).is_some_and(|ticket| self.files.waiting_load() == Some(*ticket))
+    /// The load that waited when the model asked for the write of `text` to `path` still waits:
+    /// it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
+    pub fn load_from_before(&self, path: &std::path::Path, text: &str) -> bool {
+        self.load_before.before(path, text).is_some_and(|ticket| self.files.waiting_load() == Some(ticket))
     }
 
     /// A text of zendo that waits for the choice of a version and that no file holds: its path
@@ -169,10 +169,6 @@ impl Docs {
         // The whole texts, with their new lines at the end: the base is the hash of the bytes of
         // the file (WRITE-13).
         let known = self.files.body_of(&path).map(str::to_string);
-        match self.files.waiting_load() {
-            Some(ticket) => drop(self.load_before.insert(path.clone(), ticket)),
-            None => drop(self.load_before.remove(&path)),
-        }
         let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
         let held = outs.contains(&WritesOut::Held);
         let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
@@ -185,6 +181,7 @@ impl Docs {
         if held {
             return backups::conflicts_msg(self, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
         }
+        self.load_before.asked(&path, &body, self.files.waiting_load());
         vec![Out::Write { path, body, base: base.text, queued: base.queued }]
     }
 
@@ -198,6 +195,7 @@ impl Docs {
         let text = merged.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
+        self.load_before.asked(&path, &merged, self.files.waiting_load());
         Some(vec![Out::Write { path, body: merged, base: Some(disk), queued: false }])
     }
 
@@ -227,7 +225,9 @@ impl Docs {
         let mut said = Vec::new();
         if editors {
             said.extend(crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(Out::Editor));
-            said.extend(self.writes.update(crate::core::app::WritesMsg::Renamed { old: old.clone(), new: new.clone() }).into_iter().map(Out::Writes));
+            let renamed = crate::core::app::WritesMsg::Renamed { old: old.clone(), new: new.clone() };
+            self.load_before.answered(&renamed);
+            said.extend(self.writes.update(renamed).into_iter().map(Out::Writes));
         }
         said.extend(self.work.update(crate::core::app::WorkMsg::VisitMoved { old, new }).into_iter().map(Out::Work));
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
@@ -267,7 +267,10 @@ impl Docs {
                 self.tabs.values_mut().for_each(rename);
                 vec![]
             }
-            Msg::Writes(msg) => self.writes.update(msg).into_iter().map(Out::Writes).collect(),
+            Msg::Writes(msg) => {
+                self.load_before.answered(&msg);
+                self.writes.update(msg).into_iter().map(Out::Writes).collect()
+            }
             Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
             Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
@@ -280,6 +283,7 @@ impl Docs {
 }
 
 mod backups;
+mod loads;
 
 #[cfg(test)]
 #[path = "docs_tests.rs"]

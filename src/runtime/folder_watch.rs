@@ -12,12 +12,16 @@ use notify::{RecursiveMode, Watcher};
 const QUIET: Duration = Duration::from_millis(100);
 /// ...but at most this long after the change, in a folder that changes all the time.
 const CAP: Duration = Duration::from_secs(1);
+/// Two wakes are at least this far apart: a writer that pauses longer than `QUIET` wakes the look
+/// about once a second, and so the loads that follow it (S75-11).
+const GAP: Duration = Duration::from_secs(1);
 
 /// What the watcher tells.
 enum Told {
     Change,
-    /// A watched folder itself went: its watch ended (S75-2).
-    Gone(PathBuf),
+    /// A watched folder itself went, or was renamed away: its watch ended or follows the moved
+    /// folder (S75-2, S75-8).
+    Gone,
 }
 
 #[derive(Default)]
@@ -29,6 +33,8 @@ pub(super) struct FolderWatch {
     /// Why a watch did not start, until the source tells it (S75-7).
     failure: Option<String>,
     told: bool,
+    /// The last wake of the look.
+    woke: Option<Instant>,
 }
 
 impl FolderWatch {
@@ -41,14 +47,18 @@ impl FolderWatch {
         }
         if self.on.is_none() {
             self.watched.clear();
-            self.on = self.start().map_err(|why| self.fail(why)).ok();
+            self.on = self.start().map_err(|why| self.fail(format!("the folders of the documents ({why})"))).ok();
         }
         let Some((watcher, _)) = &mut self.on else { return };
-        let new: Vec<PathBuf> = self.folders.iter().filter(|f| !self.watched.contains(f) && f.is_dir()).cloned().collect();
-        for folder in new {
+        let new: Vec<(usize, PathBuf)> = self.folders.iter().cloned().enumerate().filter(|(_, f)| !self.watched.contains(f) && f.is_dir()).collect();
+        for (at, folder) in new {
             match watcher.watch(&folder, RecursiveMode::NonRecursive) {
                 Ok(()) => self.watched.push(folder),
-                Err(why) => self.failure = self.failure.take().or(Some(format!("{}: {why}", folder.display()))),
+                Err(why) => {
+                    // The notes folder is the first one (`folders_of`).
+                    let what = if at == 0 { "the notes folder" } else { "the folder of the open document" };
+                    self.failure = self.failure.take().or(Some(format!("{what} {} ({})", folder.display(), reason(&why))));
+                }
             }
         }
     }
@@ -57,11 +67,9 @@ impl FolderWatch {
         let (tell, told) = channel();
         let folders = self.folders.clone();
         let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-            let gone = event.as_ref().ok().filter(|e| e.kind.is_remove()).and_then(|e| e.paths.iter().find(|p| folders.contains(p)).cloned());
-            let told = match gone {
-                Some(folder) => Some(Told::Gone(folder)),
-                None => changes(event).then_some(Told::Change),
-            };
+            let went = |e: &&notify::Event| e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(notify::event::ModifyKind::Name(_)));
+            let gone = event.as_ref().ok().filter(went).is_some_and(|e| e.paths.iter().any(|p| folders.contains(p)));
+            let told = if gone { Some(Told::Gone) } else { changes(event).then_some(Told::Change) };
             told.into_iter().for_each(|told| drop(tell.send(told)));
         });
         Ok((watcher.map_err(|why| why.to_string())?, told))
@@ -84,7 +92,9 @@ impl FolderWatch {
     }
 
     /// Waits until a change of a watched folder, or `most`; true when a change came. The look
-    /// waits until the folder is quiet, at most `CAP` (S75-1).
+    /// waits until the folder is quiet, at most `CAP` (S75-1), and at least `GAP` after the last
+    /// wake (S75-11). A watched folder that went ends the watcher: the next `follow` watches the
+    /// folders at their paths again (S75-8).
     pub fn wait(&mut self, most: Duration) -> bool {
         let Some((_, told)) = self.on.as_ref().filter(|_| !self.watched.is_empty()) else {
             std::thread::sleep(most);
@@ -98,16 +108,32 @@ impl FolderWatch {
                 return false;
             }
         };
-        let (end, mut gone) = (Instant::now() + CAP, vec![first]);
+        let (end, mut all) = (Instant::now() + CAP, vec![first]);
         while let Some(left) = end.checked_duration_since(Instant::now()) {
             match told.recv_timeout(QUIET.min(left)) {
-                Ok(more) => gone.push(more),
+                Ok(more) => all.push(more),
                 Err(_) => break,
             }
         }
-        let gone: Vec<PathBuf> = gone.into_iter().filter_map(|t| if let Told::Gone(folder) = t { Some(folder) } else { None }).collect();
-        self.watched.retain(|folder| !gone.contains(folder));
+        let earliest = self.woke.map(|woke| woke + GAP);
+        while let Some(left) = earliest.and_then(|at| at.checked_duration_since(Instant::now())) {
+            all.extend(told.recv_timeout(left).ok());
+        }
+        self.woke = Some(Instant::now());
+        if all.iter().any(|told| matches!(told, Told::Gone)) {
+            self.on = None;
+        }
         true
+    }
+}
+
+/// Why a folder could not be watched, with no path: the message names the folder (S75-7).
+fn reason(why: &notify::Error) -> String {
+    match &why.kind {
+        notify::ErrorKind::Io(error) => error.to_string(),
+        notify::ErrorKind::Generic(text) => text.clone(),
+        notify::ErrorKind::MaxFilesWatch => "the system watches as many folders as it can".to_string(),
+        other => format!("{other:?}"),
     }
 }
 

@@ -2367,3 +2367,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-07 15:48 fix review of e2a9ab22: S76-1, 4..8, S73-12 accepted; S76-2 rejected (limit restarts per exit call with a terminal session), S76-3 rejected (one stop for all documents: b.md lost); new low S76-9..11; 7.2d review (part7): S77-1..8 low; queued after the diff3 batch
 - 12-07 15:55 diff3 batch (S74-15..23, S74-6 behavior) committed as 0.140.65 (my own full check green)
 - 12-07 16:33 S76-2/3/9..11, S77-1..8 committed as 0.140.66 (my own full check green); next: S75-8..11
+- 12-07 16:41 fix review of b7566102: S74-15 (again), 16 (again), 20..23 accepted; S74-19 rejected (ADR accuracy); new S74-24 medium (blank-line anchor: zendo merges where git asks, 28..122 per set), S74-25..28 low (S74-27 already fixed by f9063226 S76-3); queued after S75-8..11
+- 12-07 16:50 S75-8..11 + S75-7 wording committed as 0.140.67 (my check: clippy clean, 2505 passed, doc ok); defaults: 1 s gap between wakes, own resend records no load

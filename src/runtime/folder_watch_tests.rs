@@ -186,3 +186,103 @@ fn a_watch_that_does_not_start_is_told_once() {
     watch.follow(std::slice::from_ref(&shut));
     assert!(watch.failure().is_none(), "once");
 }
+
+// WRITE-16 (S75-8): a watched folder that is renamed away is gone for the watch: the new folder
+// at its path is watched, and the moved folder wakes nothing.
+#[test]
+fn a_folder_renamed_away_is_watched_again_at_its_path() {
+    let dir = folder("renamed");
+    let notes = dir.join("notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let mut watch = FolderWatch::default();
+    watch.follow(std::slice::from_ref(&notes));
+    assert!(watch.is_on());
+    std::fs::rename(&notes, dir.join("notes.old")).unwrap();
+    std::fs::create_dir_all(&notes).unwrap();
+    watch.wait(Duration::from_millis(500));
+    watch.follow(std::slice::from_ref(&notes));
+    std::fs::write(notes.join("a.md"), "one\n").unwrap();
+    assert!(watch.wait(Duration::from_secs(5)), "the new folder at the path is watched");
+    std::fs::write(dir.join("notes.old").join("b.md"), "two\n").unwrap();
+    assert!(!watch.wait(Duration::from_millis(1500)), "the moved folder wakes nothing");
+}
+
+// WRITE-16 (S75-10, X4): a watcher whose thread ended is started again at the next follow: the
+// look does not spin, and a change wakes it.
+#[test]
+fn a_watcher_whose_thread_ended_starts_again() {
+    let dir = folder("ended");
+    let mut watch = watching(&dir);
+    let (_, closed) = channel();
+    let idle = notify::recommended_watcher(|_: notify::Result<notify::Event>| {}).unwrap();
+    watch.on = Some((idle, closed));
+    assert!(!watch.wait(Duration::from_millis(200)));
+    watch.follow(std::slice::from_ref(&dir));
+    let start = std::time::Instant::now();
+    assert!(!watch.wait(Duration::from_millis(300)), "no change");
+    assert!(start.elapsed() >= Duration::from_millis(300), "the look waits, it does not spin: {:?}", start.elapsed());
+    std::fs::write(dir.join("a.md"), "one\n").unwrap();
+    assert!(watch.wait(Duration::from_secs(5)), "the new watcher sees the change");
+}
+
+// FAIL-1 (S75-10, X5): a folder that is not there yet, as the notes folder of a new repository,
+// is no failure of the watch.
+#[test]
+fn a_folder_that_is_not_there_is_no_failure() {
+    let dir = folder("absent");
+    let mut watch = FolderWatch::default();
+    watch.follow(&[dir.join("notes"), dir.clone()]);
+    assert_eq!(watch.failure(), None);
+}
+
+// FAIL-1, FAIL-6 (S75-7): the failure names the folder once, in a readable form, and says whether
+// it is the notes folder or the folder of the open document.
+#[test]
+fn the_failure_names_the_folder_once() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = folder("named");
+    let shut = dir.join("shut");
+    std::fs::create_dir_all(&shut).unwrap();
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let mut open = FolderWatch::default();
+    open.follow(&[dir.clone(), shut.clone()]);
+    let mut notes = FolderWatch::default();
+    notes.follow(std::slice::from_ref(&shut));
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (open, notes) = (open.failure().unwrap_or_default(), notes.failure().unwrap_or_default());
+    let path = shut.display().to_string();
+    assert!(open.starts_with(&format!("the folder of the open document {path} (")) && open.matches(&path).count() == 1, "{open}");
+    assert!(notes.starts_with(&format!("the notes folder {path} (")) && notes.matches(&path).count() == 1, "{notes}");
+}
+
+/// The wakes of the look in `long`, while `path` is written each `every`.
+fn wakes_while_written(dir: &Path, every: Duration, long: Duration) -> usize {
+    let mut watch = watching(dir);
+    let writer = writes(dir.join("a.md"), every, long);
+    let end = std::time::Instant::now() + long;
+    let mut wakes = 0;
+    while std::time::Instant::now() < end {
+        wakes += usize::from(watch.wait(end.saturating_duration_since(std::time::Instant::now())));
+    }
+    writer.join().unwrap();
+    wakes
+}
+
+// WRITE-16 (S75-11): a writer whose pauses are longer than the quiet time wakes the look about
+// once a second, not at each write; a single change after a quiet second still wakes it at once.
+#[test]
+fn a_writer_with_pauses_wakes_the_look_about_once_a_second() {
+    let dir = folder("pauses");
+    for every in [150, 400] {
+        let wakes = wakes_while_written(&dir, Duration::from_millis(every), Duration::from_secs(4));
+        assert!((2..=5).contains(&wakes), "a write each {every} ms for 4 s: {wakes} wakes");
+    }
+    let mut watch = watching(&dir);
+    std::fs::write(dir.join("b.md"), "zero\n").unwrap();
+    assert!(watch.wait(Duration::from_secs(5)));
+    std::thread::sleep(Duration::from_millis(1100));
+    let start = std::time::Instant::now();
+    std::fs::write(dir.join("b.md"), "one\n").unwrap();
+    assert!(watch.wait(Duration::from_secs(5)));
+    assert!(start.elapsed() < Duration::from_millis(400), "a single change shows at once: {:?}", start.elapsed());
+}

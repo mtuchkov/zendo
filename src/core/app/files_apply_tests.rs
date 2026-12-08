@@ -156,3 +156,76 @@ fn a_load_asked_after_a_write_is_not_read_again() {
     let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
     assert!(load_in(&after).is_none(), "{after:?}");
 }
+
+#[test]
+fn the_ticket_of_a_load_is_kept_for_each_write() {
+    // WRITE-31 (S75-9): writes W1, then a load L, then W2 of one file. The end of W1 asks for no
+    // load: L runs after W1 in the ordered lane. The end of W2, while L waits, asks for one: L can
+    // have read the file before W2.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\nmore\n".into());
+    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&asked).is_some(), "a load waits");
+    crate::core::app::files::note_written(&mut app, &mut cmds, path.clone(), Ok("# A\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_none(), "the first write asks no load: {after:?}");
+    crate::core::app::files::note_written(&mut app, &mut cmds, path, Ok("# A\nmore\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_some(), "the second write asks a load: {after:?}");
+}
+
+#[test]
+fn a_load_that_starts_after_a_look_takes_its_change() {
+    // WRITE-16 (S75-9): a look sees a change while a load L1 waits; a load L2 that starts after
+    // the look reads that change: its answer asks no third load.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let first = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("L1");
+    let files = |msg| crate::core::docs::Msg::Files(msg);
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, files(crate::core::app::FilesMsg::ReloadSoon));
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let second = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("L2");
+    let loaded = |ticket| files(crate::core::app::FilesMsg::Loaded { ticket, notes: Vec::new(), gone: Vec::new(), waiting: Vec::new(), busy: Vec::new() });
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, loaded(first));
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, loaded(second));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_none(), "no third load: {after:?}");
+}
+
+#[test]
+fn a_failed_load_takes_the_next_one_that_a_look_asked() {
+    // WRITE-16, FAIL-1 (S75-10, X6): a look sees a change while a load waits; the load fails, and
+    // the next load goes at once.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let first = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("L1");
+    let files = |msg| crate::core::docs::Msg::Files(msg);
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, files(crate::core::app::FilesMsg::ReloadSoon));
+    assert!(load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).is_none(), "the look waits for the load");
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, files(crate::core::app::FilesMsg::LoadFailed { ticket: first, error: "no disk".into() }));
+    assert!(load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).is_some(), "the next load goes");
+}
+
+#[test]
+fn an_answered_write_keeps_no_load() {
+    // WRITE-31 (S75-9): a write that ended has its load no more: a later write of the same text,
+    // asked while a load waits, asks for a load at its end.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    crate::core::app::files::note_written(&mut app, &mut cmds, path.clone(), Ok("# A\n".into()));
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "# A\n".into());
+    let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&asked).is_some(), "a load waits");
+    crate::core::app::files::note_written(&mut app, &mut cmds, path, Ok("# A\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_some(), "the load can have read the file before the write: {after:?}");
+}

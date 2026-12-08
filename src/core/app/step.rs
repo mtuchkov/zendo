@@ -132,7 +132,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NoteWritten { path, result } => crate::core::app::files::note_written(app, cmds, path, result),
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
-        Msg::WatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of the folders of the notes did not start ({why}): changes show within a second")),
+        Msg::WatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of {why} did not start: changes show within a second")),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),

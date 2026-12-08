@@ -115,7 +115,7 @@ pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, re
             // WRITE-31: a load that waited when the write was asked may have read the file before
             // it: it is old, and the documents are read again. A load asked later reads after the
             // write in the ordered lane (S75-4).
-            if app.docs.load_from_before(&path) {
+            if app.docs.load_from_before(&path, &disk) {
                 reload(app, cmds);
             }
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Stir)));

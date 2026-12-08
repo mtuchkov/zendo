@@ -208,6 +208,9 @@ impl Files {
     /// (TICKET-1). The load goes to the parent.
     #[must_use]
     fn reload(&mut self) -> Effect {
+        // A look that asked for a load after the one that waits: this load reads its change
+        // (S75-9).
+        self.disk.take_again();
         let (ticket, _) = self.notes.start();
         Effect::Load { ticket, dir: self.store.dir.clone(), extra: self.extra.clone() }
     }
