@@ -252,12 +252,24 @@ impl Executor {
         (!self.writer.settle(Some(end))).then_some("the write of a document")
     }
 
+    /// The writes of documents that a step asked for after `finish`, as a save that the answer of
+    /// its move released in the end of a way out: the writer does them now, until `until`; true
+    /// when they ended (B4B-120).
+    pub fn write_late(&self, commands: Vec<Cmd>, until: std::time::Instant) -> bool {
+        for command in commands {
+            if let Cmd::WriteNote { path, .. } = &command {
+                let _number = self.writer.expect(path);
+            }
+            self.writer.push(command);
+        }
+        self.writer.settle(Some(until))
+    }
+
     /// The exit ends at its time limit: the drop does not wait for a command that still runs
     /// (WRITE-7).
     pub fn give_up(&mut self) {
         self.given_up = true;
     }
-
 }
 
 /// Each way out of the loop ends the executor: also an error of the draw and a panic do the

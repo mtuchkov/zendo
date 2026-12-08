@@ -15,7 +15,7 @@ pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, fo
     conflicts_msg(app, cmds, ConflictsMsg::Found { path: path.clone(), found });
     // A keep that fails after the quit stayed for its text: the message keeps the words of the
     // quit (WRITE-7, S74-26).
-    if failed && !app.quit && app.docs.writes().stopped_for(&path) && app.docs.text_in_no_file().as_ref() == Some(&path) {
+    if failed && !app.quit && app.docs.writes().stopped_for(&path) && app.docs.texts_in_no_file().contains(&path) {
         let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
         crate::core::app::info::flash(app, format!("{said} · zendo stays open: quit again to leave without it"));
     }

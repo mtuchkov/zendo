@@ -87,7 +87,7 @@ pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, draw: impl F
 /// exit gave up, also on the screen.
 fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let moves = moves_of(app, change);
-    told(app, executor, given_up(app, change, moves), draw)
+    told(app, executor, given_up(app, change, moves, &[]), draw)
 }
 
 /// The message `why` of what the exit gave up, also on the screen; the executor gives up what
@@ -106,13 +106,15 @@ fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: i
 /// What the exit gave up: the writes that run, the moves that wait, or else the change of the
 /// command in order that did not end. When the commands in order all ended, a move that went to
 /// the runtime is done and only a held move is not. Only a write leaves a backup (S76-38).
-fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
-    // A write that waits for the answer of a move never went to the runtime: no backup holds its
-    // text, which is not saved (B4B-91).
+fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[std::path::PathBuf]) -> Option<String> {
+    // A write that waits for the answer of a move, or that the end of a way out did not send,
+    // never went to the runtime: no backup holds its text, which is not saved (B4B-91, B4B-120).
     let held = app.docs.writes_held_by_moves();
-    let mut names: Vec<String> = app.docs.writes().running_paths().iter().filter(|p| !held.iter().any(|(path, _)| path == *p)).map(|p| p.display().to_string()).collect();
+    let not_sent = |p: &std::path::PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
+    let mut names: Vec<String> = app.docs.writes().running_paths().iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
     names.sort();
-    let held: Vec<String> = held.iter().map(|(path, (old, new))| format!("the text of {} is not saved: it waited for the move of {} to {}", path.display(), old.display(), new.display())).collect();
+    let mut held: Vec<String> = held.iter().map(|(path, (old, new))| format!("the text of {} is not saved: it waited for the move of {} to {}", path.display(), old.display(), new.display())).collect();
+    held.extend(unsent.iter().map(|path| format!("the text of {} is not saved: zendo ended before its write", path.display())));
     let ended = ended_before(names, change, moves);
     match (ended, held.is_empty()) {
         (ended, true) => ended,
@@ -140,7 +142,7 @@ fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
 
 /// What a way out gave up, and the texts whose write failed or that a backup stopped, which are
 /// not saved (FAIL-2, B4B-40, B4B-60).
-fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
+fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[std::path::PathBuf]) -> Option<String> {
     let names = |paths: Vec<std::path::PathBuf>| {
         let mut names: Vec<String> = paths.iter().map(|path| path.display().to_string()).collect();
         names.sort();
@@ -151,7 +153,7 @@ fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>) ->
     let stopped = names(app.docs.texts_in_no_file());
     let not_saved: Vec<String> = [failed.map(|f| format!("the write of {f} failed: its text is not saved")), stopped.map(|s| format!("the text of {s} waits for the choice of a version: it is not saved"))].into_iter().flatten().collect();
     let not_saved = (!not_saved.is_empty()).then(|| not_saved.join("; "));
-    match (given_up(app, change, moves), not_saved) {
+    match (given_up(app, change, moves, unsent), not_saved) {
         (Some(ended), Some(not_saved)) => Some(format!("{ended}; {not_saved}")),
         (ended, not_saved) => ended.or(not_saved.map(|not_saved| format!("zendo ended, and {not_saved}"))),
     }
@@ -170,25 +172,49 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
             let ((), saves) = crate::core::app::step::run(app, crate::core::app::input::quit);
             saves.into_iter().for_each(|command| executor.run(command));
         }
+        let end = std::time::Instant::now() + super::EXIT_LIMIT;
         let change = executor.finish(super::EXIT_LIMIT);
         // The moves that wait now: the answer of a move can release a held move, whose command no
         // executor takes any more, so the moves are read before the model takes the answers
         // (B4B-41). Each answer goes to the model, also of a new note on its free name and of a
-        // backup that stops a write (B4B-60); the commands of their steps have no executor to go
-        // to: it ends.
-        // The held moves before the answers, which can release them to no executor; after the
+        // backup that stops a write (B4B-60). The held moves before the answers; after the
         // answers, the sent moves that still wait, when a command did not end (B4B-80).
         let held = moves_of(app, None);
-        std::iter::from_fn(|| results.try_recv().ok()).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
+        let late = drained(app, results);
+        // A save that an answer released goes to the writer now, within the one limit (B4B-120).
+        let unsent = late_writes(app, executor, results, late, end);
         // A held move that went back with a refusal waits no more: the words after the exit name
         // the refusal (B4B-95).
         let waiting = moves_of(app, Some("a command"));
         let mut moves: Vec<String> = held.into_iter().filter(|move_| waiting.contains(move_)).collect();
         moves.extend(moves_of(app, change).into_iter().filter(|still| !moves.contains(still)).collect::<Vec<_>>());
-        let why = way_out_words(app, change, moves);
+        let why = way_out_words(app, change, moves, &unsent);
         *given_up = told(app, executor, why, |_, _| {});
     }
     result
+}
+
+/// The answers that wait go to the model; the commands of their steps.
+fn drained(app: &mut App, results: &mut UnboundedReceiver<Msg>) -> Vec<crate::core::app::Cmd> {
+    std::iter::from_fn(|| results.try_recv().ok()).flat_map(|msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now())).collect()
+}
+
+/// The writes among `late`, the commands of the steps of the answers after the end of the
+/// executor: a save that the answer of its move released (B4B-120). The writer does them until
+/// `end`, and their answers go to the model, a few rounds at most; the other commands have no
+/// executor to go to. The paths of the writes that did not go.
+fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiver<Msg>, mut late: Vec<crate::core::app::Cmd>, end: std::time::Instant) -> Vec<std::path::PathBuf> {
+    let write = |cmd: &crate::core::app::Cmd| matches!(cmd, crate::core::app::Cmd::WriteNote { .. });
+    for _ in 0..4 {
+        let writes: Vec<crate::core::app::Cmd> = late.into_iter().filter(write).collect();
+        if writes.is_empty() || std::time::Instant::now() >= end {
+            late = writes;
+            break;
+        }
+        executor.write_late(writes, end);
+        late = drained(app, results);
+    }
+    late.iter().filter_map(|cmd| if let crate::core::app::Cmd::WriteNote { path, .. } = cmd { Some(path.clone()) } else { None }).collect()
 }
 
 /// What the terminal shows after an exit that gave up `why`: the notes sync waits for the next

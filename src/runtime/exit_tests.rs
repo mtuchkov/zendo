@@ -973,3 +973,60 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
     let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
     assert!(said.contains("probe-q-bk-1.md") && said.contains("probe-q-bk-2.md"), "{said}");
 }
+
+#[tokio::test]
+async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
+    // FAIL-2, WRITE-7 (B4B-120, B4B-91): the first move ended, and the second ends during the way
+    // out: the save that waited for it is written within the limit of the way out, and no words
+    // claim a backup.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-late-save");
+    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    // The answer of the first move: the held move goes to the runtime.
+    while !app.docs.moves_waiting(false).is_empty() {
+        let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answer of the first move") };
+        crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    let found = texts(&root, &["a.md", "b.md", "c.md"]);
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
+    assert!(!given.as_deref().unwrap_or_default().contains("backup"), "{given:?}");
+}
+
+#[test]
+fn a_way_out_writes_a_save_that_a_refusal_in_its_drain_sends_back() {
+    // FAIL-2, WRITE-7 (B4B-120, B4B-91): `b.md` is there; the first move is refused during the way
+    // out: the save that waited goes to the file of the note within the limit, and no words claim
+    // a backup.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-refused-late-save");
+    let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    let found = texts(&root, &["a.md", "b.md", "c.md"]);
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(found, [Some("# A\nmore\n".to_string()), Some("other\n".to_string()), None]);
+    assert!(!given.as_deref().unwrap_or_default().contains("backup"), "{given:?}");
+}
+
+#[tokio::test]
+async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
+    // WRITE-7, FAIL-6, S74-26 (B4B-121): two texts that waiting backups stopped keep zendo open
+    // at the quit; a keep of the second that fails keeps the words of the quit too.
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    write_of(&mut app, &executor, "p15-bk-1.md", "backup one\n");
+    write_of(&mut app, &executor, "p15-bk-2.md", "backup two\n");
+    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(500), answers.recv()).await {
+        crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
+    quit(&mut app, &executor);
+    assert!(!app.quit);
+    let found = crate::core::app::conflicts::Found::Failed("no room".into());
+    drop(crate::core::app::step::update(&mut app, Msg::Backup { path: PathBuf::from("/exit/p15-bk-2.md"), found }, crate::runtime::clock::now()));
+    let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    assert!(said.contains("p15-bk-2.md") && said.contains("zendo stays open"), "{said}");
+}

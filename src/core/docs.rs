@@ -136,8 +136,6 @@ impl Docs {
         self.load_before.before(path, text, self.files.waiting_load())
     }
 
-    /// A text of zendo that waits for the choice of a version and that no file holds: its path
-    /// (S74-20).
     /// The writes that wait for the answer of a move, each with the move, as its old and new names:
     /// the exit names them when it gives them up (B4B-91).
     pub fn writes_held_by_moves(&self) -> Vec<(std::path::PathBuf, (std::path::PathBuf, std::path::PathBuf))> {
@@ -149,6 +147,8 @@ impl Docs {
         &self.moving.2
     }
 
+    /// A text of zendo that waits for the choice of a version and that no file holds: its path
+    /// (S74-20); the first of `texts_in_no_file`.
     pub fn text_in_no_file(&self) -> Option<std::path::PathBuf> {
         self.texts_in_no_file().into_iter().next()
     }
