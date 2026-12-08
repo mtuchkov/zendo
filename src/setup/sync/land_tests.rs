@@ -687,3 +687,53 @@ fn a_conflict_ends_offline_when_the_note_holds_the_fetched_text() {
     assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x from b");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A pull that a kill stopped after it wrote `x.md` (the mark names it; the user then set it back
+/// to its old text), and an edit here of `gone.md`, which the other machine deleted: the first
+/// interval of the worker of `a` opens a conflict on `gone.md`.
+fn a_conflict_beside_a_stopped_pull(name: &str) -> (PathBuf, PathBuf, Worker) {
+    let (base, a, b, locks) = two_clones(name);
+    b_changes_the_notes(&b, &locks);
+    git(&a, &["fetch", "-q", "origin"], T).unwrap();
+    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
+    assert_eq!(read(&a.join("a/~/x.md")), "# x\n", "the undo of the landed text");
+    std::fs::write(a.join("a/~/gone.md"), "# gone, edited here\n").unwrap();
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks);
+    w.step();
+    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("gone.md")), "{:?}", w.state());
+    (base, a, w)
+}
+
+// FAIL-1, NOTESREP-3 (B4B-160): offline, a conflict ends beside a pull that a kill stopped. The
+// note that the stopped pull wrote and that the user set back keeps the text of the user.
+#[test]
+fn an_offline_end_of_a_conflict_keeps_a_note_of_a_stopped_pull() {
+    let (base, a, mut w) = a_conflict_beside_a_stopped_pull("offline-mark");
+    std::fs::rename(base.join("remote.git"), base.join("away.git")).unwrap();
+    std::fs::remove_file(a.join("a/~/gone.md")).unwrap();
+    w.step();
+    assert!(matches!(w.state(), State::Offline(_)), "{:?}", w.state());
+    assert_eq!(read(&a.join("a/~/x.md")), "# x\n");
+    std::fs::rename(base.join("away.git"), base.join("remote.git")).unwrap();
+    w.step();
+    assert_eq!(w.state(), State::Synced);
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, NOTESREP-3 (B4B-160): the remote goes during a conflict beside a pull that a kill
+// stopped. The end of the conflict stays, and the notes are committed.
+#[test]
+fn the_end_of_a_conflict_with_no_remote_stays() {
+    let (base, a, mut w) = a_conflict_beside_a_stopped_pull("no-remote-mark");
+    git(&a, &["remote", "remove", "origin"], T).unwrap();
+    std::fs::write(a.join("a/~/other.md"), "# other\n").unwrap();
+    let states: Vec<State> = (0..4).map(|_| {
+        w.step();
+        w.state()
+    }).collect();
+    assert!(states.iter().all(|s| *s == State::Local), "{states:?}");
+    assert_eq!(git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(), "# other");
+    assert_eq!(git(&a, &["show", "HEAD:a/~/gone.md"], T).unwrap(), "# gone, edited here");
+    let _ = std::fs::remove_dir_all(&base);
+}

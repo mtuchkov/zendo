@@ -24,9 +24,12 @@ pub(super) fn recheck(repo: &Path, locks: &Path) {
     }
 }
 
-/// With no remote, the notes stay on this machine: an open conflict ends (B4B-131).
+/// With no remote, the notes stay on this machine as they are: an open conflict ends, and so
+/// does a pull that a kill stopped, so that neither opens the conflict again; the notes go into
+/// the next commit (B4B-131, B4B-160).
 pub(super) fn no_remote(repo: &Path) -> Result<(), String> {
-    Stage::of(repo)?.conflict_ended()
+    let stage = Stage::of(repo)?;
+    stage.pulling(None).and_then(|()| stage.conflict_ended())
 }
 
 impl Stage {
@@ -51,6 +54,8 @@ impl Stage {
     /// of the remote that the last pull fetched: the notes and the branch get it as a pull does
     /// (B4B-131). Each other result of that pull is the result.
     pub(super) fn recheck(&self, locks: &Path) -> Result<(), State> {
+        // A pull that a kill stopped ends first, with the notes that it wrote, as online (B4B-160).
+        self.end_pull(locks)?;
         match self.read_conflict() {
             Some((Some(up), _)) => self.integrate(locks, &up, Default::default()),
             _ => Ok(()),
