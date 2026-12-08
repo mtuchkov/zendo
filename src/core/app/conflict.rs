@@ -102,8 +102,9 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }
-    // A text whose write failed gets one more try, while its document is there (WRITE-7, S76-12).
-    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().filter(|(path, _)| app.docs.files().body_of(path).is_some()).map(|(path, text)| (path.clone(), text.clone())).collect();
+    // A text whose write failed gets one more try; a deleted document has none (WRITE-7, S76-12,
+    // S76-16).
+    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text)| (path.clone(), text.clone())).collect();
     unsaved.into_iter().for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
     if let Some(path) = app.docs.text_in_no_file().filter(|path| !app.docs.writes().stopped_for(path)) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();

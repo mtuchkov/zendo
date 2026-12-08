@@ -33,6 +33,8 @@ pub enum Msg {
     Unknown(PathBuf),
     /// A write of the path failed during an exit: zendo stays open this time (WRITE-7).
     ExitStopped(PathBuf),
+    /// The document was deleted in zendo (S76-16).
+    Deleted(PathBuf),
 }
 
 /// What the writes tell their parent.
@@ -80,6 +82,10 @@ impl Writes {
             Msg::Unknown(path) => self.unknown(&path),
             Msg::ExitStopped(path) => {
                 self.stop_exit(path);
+                None
+            }
+            Msg::Deleted(path) => {
+                self.deleted(&path);
                 None
             }
         };

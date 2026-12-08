@@ -57,7 +57,9 @@ fn a_step_goes_on_after_the_last_write() {
     writes.ask(path(), "x", Some("y"));
     writes.then(path(), AfterWrite::Redo);
     writes.failed(path());
-    assert!(writes.is_empty(), "a failed write drops its steps");
+    assert!(writes.none_runs(), "a failed write drops its steps");
+    assert!(!writes.then(path(), AfterWrite::Undo), "S76-14: no write runs after a failure: the step goes at once");
+    assert_eq!(writes.unsaved().map(|(_, text)| text.as_str()).collect::<Vec<_>>(), ["x"], "the failed text waits for one more try");
 }
 
 #[test]

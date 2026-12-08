@@ -91,6 +91,9 @@ fn notes_came(app: &mut App, cmds: &mut Commands) {
 /// The thread, the session and the history of a deleted file go with it: its name is free
 /// for a new note (NOTE-35).
 fn file_deleted(app: &mut App, cmds: &mut Commands, key: String) {
+    // A text whose write failed goes with its document (S76-16).
+    let path = app.cfg.root.join(&key);
+    docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::Deleted(path)));
     app.state.forget_note(&key);
     app.state.files.remove(&key);
     app.state.recent.retain(|opened| opened.path != key);

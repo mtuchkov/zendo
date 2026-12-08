@@ -728,3 +728,91 @@ async fn edits_that_make_the_version_that_stays_say_nothing() {
     assert!(!flash(&a).contains("edits since the question"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A note A with " mine" written into its first line in write mode, and a save that fails: the
+/// notes folder takes no file while it saves. The folder takes files again after it.
+fn failed_save(root: &Path, leave: bool) -> App {
+    use std::os::unix::fs::PermissionsExt;
+    let notes = root.join("docs/notes");
+    let mut a = writes_first_line(root);
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if leave {
+        key(&mut a, KeyCode::Esc);
+    } else {
+        a.save();
+    }
+    let said = flash(&a);
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(said.contains("not saved"), "{said}");
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A\n\nfirst\n"), "the write failed");
+    a
+}
+
+// WRITE-7, WRITE-3 (S76-15): a write that failed in read mode is written at the quit, on the file
+// that the failed write did not change.
+#[tokio::test]
+async fn a_failed_write_is_written_at_the_quit() {
+    let root = repo("failed-quit", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    a.quit();
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-3 (S76-15): in write mode, the save after a failed save writes the text.
+#[tokio::test]
+async fn the_save_after_a_failed_save_writes_the_text() {
+    let root = repo("failed-save-again", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, false);
+    a.save();
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    assert_eq!(a.docs.writer().editor().text(), "# A mine\n\nfirst");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-12, WRITE-7 (S76-14): a change from outside after a failed write: the quit writes the
+// failed text merged with it; nothing of either version is lost.
+#[tokio::test]
+async fn a_change_from_outside_after_a_failed_write_merges_at_the_quit() {
+    let root = repo("failed-outside", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    std::fs::write(root.join(A), "# A\n\nfirst\ntheirs\n").unwrap();
+    a.reload();
+    a.quit();
+    let (file, kept) = (read(&root.join(A)).unwrap_or_default(), read(&backup(&root.join(A))).unwrap_or_default());
+    assert!(file.contains("theirs"), "the version from outside stays: {file:?}");
+    assert!(file.contains("# A mine") || kept.contains("# A mine"), "the failed text stays: {file:?} {kept:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-7 (S76-16, Q3): a document deleted after its write failed is not written again at the
+// quit, also when a file of its name comes back from outside.
+#[tokio::test]
+async fn a_deleted_document_is_not_written_at_the_quit() {
+    let root = repo("failed-deleted", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    let path = root.join(A);
+    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path: path.clone() })]);
+    assert!(!path.exists(), "the delete");
+    a.quit();
+    assert!(!path.exists(), "the deleted document comes back");
+    std::fs::write(&path, "# A other\n").unwrap();
+    a.reload();
+    a.quit();
+    assert_eq!(read(&path).as_deref(), Some("# A other\n"), "the file from outside stays");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-7, FILES-13 (S76-16, Q4): a document renamed after its write failed gets the text at the
+// quit under its new name.
+#[tokio::test]
+async fn a_renamed_document_gets_its_failed_text_at_the_quit() {
+    let root = repo("failed-renamed", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    let (path, target) = (root.join(A), root.join("docs/notes/2026-11-20-b.md"));
+    a.perform_now(vec![zendo::core::app::Cmd::File(zendo::core::app::FileOp::Move { old: path.clone(), target: target.clone(), done: Some("renamed") })]);
+    a.quit();
+    assert_eq!(read(&target).as_deref(), Some("# A mine\n\nfirst\n"));
+    assert!(!path.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

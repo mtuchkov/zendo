@@ -163,12 +163,12 @@ impl Docs {
         self.tabs.iter().map(|(session, tabs)| (*session, tabs))
     }
 
-    /// A message of the writes: the writes of a path that they hold no more have their loads no
-    /// more (WRITE-31, S75-12).
+    /// A message of the writes: the writes of a path of which no write runs any more have their
+    /// loads no more (WRITE-31, S75-12).
     fn writes_update(&mut self, msg: crate::core::app::WritesMsg) -> Vec<crate::core::app::WritesOut> {
         let path = self.load_before.answered(&msg).cloned();
         let outs = self.writes.update(msg);
-        path.filter(|path| self.writes.text_of(path).is_none()).into_iter().for_each(|path| self.load_before.forget(&path));
+        path.filter(|path| !self.writes.runs(path)).into_iter().for_each(|path| self.load_before.forget(&path));
         outs
     }
 

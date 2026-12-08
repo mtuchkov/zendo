@@ -466,6 +466,8 @@ fn the_loop_draws_and_leaves_through_the_exit() {
     let turn = body.iter().position(|line| *line == "loop {").expect("the turn of the loop");
     assert!(kept < turn, "the deadline lives across the turns");
     assert!(body.iter().any(|line| line.contains("leaves(") && line.contains("&mut exit_deadline")), "the turn hands the deadline over");
+    let uses: Vec<&&str> = body.iter().filter(|line| line.contains("exit_deadline")).collect();
+    assert_eq!(uses.len(), 2, "only the declaration and the exit touch the deadline: {uses:?}");
     let leaves = function("async fn leaves(");
     assert!(leaves.iter().any(|line| line.contains("exit::leaving(app, executor, results, (deadline, EXIT_LIMIT)")), "{leaves:?}");
 }

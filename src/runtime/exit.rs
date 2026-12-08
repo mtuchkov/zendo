@@ -80,7 +80,7 @@ pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: D
 /// terminal after the exit (FAIL-6, S76-5).
 pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let change = executor.finish(limit)?;
-    let mut names: Vec<String> = app.docs.writes().waiting_paths().iter().map(|p| p.display().to_string()).collect();
+    let mut names: Vec<String> = app.docs.writes().running_paths().iter().map(|p| p.display().to_string()).collect();
     names.sort();
     let what = if names.is_empty() { change.to_string() } else { format!("the write of {}", names.join(", ")) };
     let why = format!("zendo ended before {what} ended: a file written in place keeps its backup name~~ for the next start");

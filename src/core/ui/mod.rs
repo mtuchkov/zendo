@@ -112,7 +112,7 @@ pub fn draw<'d>(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass,
 /// S76-4).
 fn draw_saving(f: &mut Frame, app: &App) {
     let area = f.area();
-    if !app.quit || app.docs.writes().is_empty() || area.height == 0 {
+    if !app.quit || app.docs.writes().none_runs() || area.height == 0 {
         return;
     }
     let t = crate::core::app::info::theme(app);
