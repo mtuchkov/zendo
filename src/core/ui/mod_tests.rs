@@ -46,8 +46,9 @@ fn a_group_of_keys_has_one_label() {
     assert_eq!(group_label(&["a", "^b"]), "a/^b");
 }
 
-// VIEW-4, ASYNC-4: the view calls no renderer: a draw of a large markdown note shows the rows that
-// `update` and its commands rendered, and the renderer of markdown has no call in the draw.
+// VIEW-4, ASYNC-4 (S81-72, S81-83): the view calls no renderer: a draw of a large markdown note,
+// and of a code file, shows the rows that `update` and its commands rendered. The counter counts
+// the renderer of markdown, the rows and the highlight of code, and the diff; the draw calls none.
 #[test]
 fn the_view_calls_no_renderer() {
     let root = crate::runtime::test_folder::temp("zendo-view-no-renderer");
@@ -56,16 +57,20 @@ fn the_view_calls_no_renderer() {
     std::fs::create_dir_all(note.parent().unwrap()).unwrap();
     let paragraphs: String = (0..3000).map(|i| format!("paragraph **{i}** with `code`\n\n")).collect();
     std::fs::write(&note, format!("# A\n\n{paragraphs}")).unwrap();
+    let code = root.join("main.rs");
+    std::fs::write(&code, "fn main() {\n    println!(\"shown\");\n}\n").unwrap();
     let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
     let mut a = crate::runtime::Driver::new(config).unwrap();
     a.send(crate::core::app::Msg::Resize { width: 100, height: 40 });
-    a.open_file(note);
-    let before = crate::text::markdown::renders();
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
-    let decor = std::sync::Mutex::default();
-    term.draw(|f| drop(crate::core::app::fit::draw(&a, f, crate::runtime::clock::now(), &decor.lock().unwrap()))).unwrap();
-    let shown: String = term.backend().buffer().content().iter().map(ratatui::buffer::Cell::symbol).collect();
-    assert!(shown.contains("paragraph"), "the note shows");
-    assert_eq!(crate::text::markdown::renders(), before, "the draw rendered no markdown");
+    for (file, text) in [(note, "paragraph"), (code, "shown")] {
+        a.open_file(file);
+        let before = crate::text::markdown::renders();
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+        let decor = std::sync::Mutex::default();
+        term.draw(|f| drop(crate::core::app::fit::draw(&a, f, crate::runtime::clock::now(), &decor.lock().unwrap()))).unwrap();
+        let shown: String = term.backend().buffer().content().iter().map(ratatui::buffer::Cell::symbol).collect();
+        assert!(shown.contains(text), "the file shows: {text}");
+        assert_eq!(crate::text::markdown::renders(), before, "the draw of {text} rendered nothing");
+    }
     let _ = std::fs::remove_dir_all(&root);
 }

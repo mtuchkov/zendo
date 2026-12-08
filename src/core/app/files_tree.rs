@@ -1,6 +1,6 @@
 //! The file tree of the files: the app reads the tree, and changes it only through these methods.
 use super::Files;
-use crate::core::app::Cmd;
+use crate::core::app::{Cmd, Ticket};
 use crate::docs::tree::Scanned;
 use crate::docs::structure::Structure;
 use crate::docs::notes::Note;
@@ -157,9 +157,20 @@ impl Files {
         }
     }
 
-    /// The files that changed since the last visit that counted: they get a mark in the tree.
-    pub(super) fn mark_changed(&mut self, changed: BTreeSet<PathBuf>) {
-        self.tree.changed = changed;
+    /// The ticket of a new ask for the marks of the tree.
+    pub(super) fn mark_ticket(&mut self) -> Ticket {
+        self.marks.start().0
+    }
+
+    /// The files that changed since the last visit that counted, as the answer of the ask
+    /// `ticket` told: they get a mark in the tree. An older answer is discarded (TICKET-1).
+    pub(super) fn mark_changed(&mut self, ticket: Ticket, changed: BTreeSet<PathBuf>) {
+        self.marks.resolve(ticket, changed);
+    }
+
+    /// The files with a mark in the tree (Δ).
+    pub fn marked(&self) -> &BTreeSet<PathBuf> {
+        self.marks.value()
     }
 
     /// The selection goes to row `i` of the rows on screen.

@@ -5,11 +5,13 @@ use std::ops::Range;
 
 #[cfg(test)]
 thread_local! {
-    /// The renders of markdown on this thread: a test sees that the view calls none (VIEW-4).
+    /// The renders of markdown, of code and of diffs on this thread: a test sees that the view
+    /// calls none (VIEW-4).
     static RENDERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The renders of markdown and of code on this thread so far, for a test (VIEW-4, S81-83).
+/// The renders of markdown, of code and of diffs on this thread so far, for a test (VIEW-4,
+/// S81-83).
 #[cfg(test)]
 pub(crate) fn renders() -> usize {
     RENDERS.with(std::cell::Cell::get)

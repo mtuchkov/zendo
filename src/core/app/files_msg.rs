@@ -70,8 +70,11 @@ pub enum Msg {
     KeepAsIs(PathBuf),
     /// The label of the sync of the notes repository.
     Sync(Option<String>),
-    /// The files that changed, for the marks of the tree.
-    Marked(std::collections::BTreeSet<PathBuf>),
+    /// Ask for the files of `known` (path from `root`, hash of the text) that changed, for the
+    /// marks of the tree.
+    Mark { root: PathBuf, known: Vec<(String, String)> },
+    /// The files that changed, for the marks of the tree: the answer of the ask `ticket`.
+    Marked { ticket: crate::core::app::Ticket, marks: std::collections::BTreeSet<PathBuf> },
     /// The folder of the typed path of the open question, when its folders are not known and not
     /// asked for: it counts as asked.
     WantFolders,
@@ -110,6 +113,7 @@ impl Files {
                 return [Some(Effect::Seen(changed)), load].into_iter().flatten().collect();
             }
             Msg::Peek(msg) => self.peek.update(msg).map(Effect::Peek),
+            Msg::Mark { root, known } => Some(Effect::Hash { ticket: self.mark_ticket(), root, known }),
             Msg::TakePlace => self.place.take().map(Effect::Place),
             Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
             Msg::Branches(wanted) => Some(Effect::Unknown(self.unknown_branches(wanted))),
@@ -162,8 +166,8 @@ impl Files {
             Msg::Moved { old, new } => self.moved(&old, &new),
             Msg::ShowNote(i) => self.show_note(i),
             Msg::KeepAsIs(path) => self.keep_as_is(path),
-            Msg::Sync(label) => self.set_sync(label),
-            Msg::Marked(changed) => self.mark_changed(changed),
+            Msg::Sync(label) => self.sync = label,
+            Msg::Marked { ticket, marks } => self.mark_changed(ticket, marks),
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
             Msg::HasText { path, body, at } => self.has_text(path, &body, at),
             Msg::Today(date) => self.today = date,

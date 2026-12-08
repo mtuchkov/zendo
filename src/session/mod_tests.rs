@@ -206,6 +206,29 @@ fn a_nohup_child_of_the_program_survives_the_end() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// SESSIONS-19, C46 (S81-110): a program that ignores the hang-up is killed at the end of the limit,
+// and the kill does not reach the `nohup` child in its group.
+#[test]
+fn the_kill_of_a_program_spares_its_nohup_child() {
+    let dir = folder("nohup-child-of-a-live-program");
+    let pid_file = dir.join("child.pid");
+    let script = format!("trap '' HUP; nohup sleep 1000 >/dev/null 2>&1 & echo $! > {}; exec sleep 1000", pid_file.display());
+    let mut s = Sessions::default();
+    s.slots[0] = Some(Cli::of_script(&script));
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while std::fs::read_to_string(&pid_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    s.finish(std::time::Instant::now());
+    let survived = alive(child);
+    if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)) {
+        let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    }
+    assert!(survived, "the kill of the program reached its nohup child");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // SESSIONS-19 (S81-104): a foreground group that is in another session is no job of the terminal:
 // the end does not kill it.
 #[test]

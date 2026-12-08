@@ -59,6 +59,7 @@ fn each_timer_has_a_test_of_its_wake() {
         ("held input", "the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer (tests/core_messages.rs)"),
         ("tree hint", "the_end_of_the_view_hint_is_a_wake (tests/tree_views.rs)"),
         ("quiet", "a_turn_with_no_news_wakes_when_it_gets_quiet"),
+        ("status room", "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/activity.rs)"),
         ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/write_conflicts.rs)"),
     ];
     // These need a turn of the agent that runs: no test waits for their wake yet.

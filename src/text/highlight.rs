@@ -178,6 +178,8 @@ pub fn file_pieces(lang: &str, lines: &[String]) -> Option<Rows> {
 }
 
 fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Rows> {
+    #[cfg(test)]
+    crate::text::markdown::rendered();
     let e = engine();
     let syntax = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name))?;
     let mut h = std::collections::hash_map::DefaultHasher::new();

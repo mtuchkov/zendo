@@ -45,6 +45,8 @@ pub enum Effect {
     /// Ask the runtime for the documents of load `ticket`: the notes of `dir` and the files
     /// `extra` (TICKET-1). The docs group passes it on as a command.
     Load { ticket: super::Ticket, dir: PathBuf, extra: Vec<PathBuf> },
+    /// Ask the runtime which files of `known` changed, for the marks of the tree (TICKET-4).
+    Hash { ticket: super::Ticket, root: PathBuf, known: Vec<(String, String)> },
 }
 
 impl Effect {

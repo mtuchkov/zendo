@@ -64,7 +64,7 @@ pub fn fill(place: Place, now: Option<Instant>, key: impl Fn(&str) -> Option<Str
 const STEP_AT_LEAST: usize = 6;
 
 /// The line lays again at each message and wake; its numbers keep room for this much more time
-/// (S81-80).
+/// (S81-80), and a wake comes before the room runs out (`room_ends_at`, S81-102).
 const GROWTH: Duration = Duration::from_secs(3600);
 
 /// The digits of `n`.
@@ -97,6 +97,22 @@ fn fit_status(step: String, w: usize, secs: u64, mins: Option<u64>) -> (Option<S
 /// way to the time since the last news (ACT-2).
 pub(crate) fn quiet_at(th: &Thread) -> Option<Instant> {
     th.busy.map(|start| th.news.unwrap_or(start) + NO_NEWS)
+}
+
+/// The time at which the numbers of the status line of the turn of `th`, laid at `now`, need more
+/// room: the seconds of the turn, and the minutes without news once the turn is quiet, each one
+/// `GROWTH` before it gets one more digit. A wake lays the line again then (ACT-2, S81-102).
+pub(crate) fn room_ends_at(th: &Thread, now: Instant) -> Option<Instant> {
+    let start = th.busy?;
+    // The time since `since` at which its count of `unit` plus the growth gets one more digit.
+    let grows = |since: Instant, unit: u64| {
+        let (n, growth) = (now.saturating_duration_since(since).as_secs() / unit, GROWTH.as_secs() / unit);
+        let more = 10u64.checked_pow(u32::try_from(digits(n + growth)).ok()?)?;
+        Some(since + Duration::from_secs((more - growth).checked_mul(unit)?))
+    };
+    let quiet = quiet_at(th).is_some_and(|at| now >= at);
+    let mins = quiet.then(|| grows(th.news.unwrap_or(start), 60)).flatten();
+    grows(start, 1).into_iter().chain(mins).min()
 }
 
 /// The status of a turn that runs at the width `w` and the time `now`: the step that runs now, or

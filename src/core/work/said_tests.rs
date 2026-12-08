@@ -74,3 +74,21 @@ fn the_root_does_what_the_docs_group_tells() {
     crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::NotWritten(path)));
     assert!(app.docs.writer().editor().dirty, "the text is not saved");
 }
+
+// TICKET-1, TICKET-2 (S81-103): two asks for the marks of the tree run on threads of their own
+// and answer in the other order: the older answer does not take the place of the newer marks.
+#[test]
+fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
+    use crate::core::app::{Cmd, Msg};
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    mark_tree(&mut app, &mut cmds);
+    mark_tree(&mut app, &mut cmds);
+    let asked = crate::core::app::step::finish(&mut app, cmds);
+    let tickets: Vec<_> = asked.iter().filter_map(|c| if let Cmd::HashFiles { ticket, .. } = c { Some(*ticket) } else { None }).collect();
+    let [older, newer] = tickets[..] else { panic!("two asks: {asked:?}") };
+    let at = crate::runtime::clock::now();
+    crate::core::app::step::update(&mut app, Msg::FilesMarked { ticket: newer, marks: [std::path::PathBuf::from("new.md")].into() }, at);
+    crate::core::app::step::update(&mut app, Msg::FilesMarked { ticket: older, marks: [std::path::PathBuf::from("old.md")].into() }, at);
+    assert_eq!(app.docs.files().marked(), &[std::path::PathBuf::from("new.md")].into(), "the marks of the newer ask stay");
+}

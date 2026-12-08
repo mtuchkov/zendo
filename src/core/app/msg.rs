@@ -146,8 +146,8 @@ pub enum Msg {
     DiskSeen(Box<crate::docs::disk::Seen>),
     /// `project-structure.toml` as it is now.
     StructureLoaded(Box<crate::docs::disk::StructureNow>),
-    /// The files whose text differs from the last visit that counted.
-    FilesMarked(std::collections::BTreeSet<PathBuf>),
+    /// The files whose text differs from the last visit that counted, for the ask `ticket`.
+    FilesMarked { ticket: Ticket, marks: std::collections::BTreeSet<PathBuf> },
     /// The answer to a scan of the file tree.
     TreeScanned(Box<crate::docs::tree::Scanned>),
     /// A file operation ended. A new file comes with its first text.
@@ -234,7 +234,7 @@ impl Msg {
             Msg::RecapInput { .. } => "RecapInput",
             Msg::DiskSeen(_) => "DiskSeen",
             Msg::StructureLoaded(_) => "StructureLoaded",
-            Msg::FilesMarked(_) => "FilesMarked",
+            Msg::FilesMarked { .. } => "FilesMarked",
             Msg::TreeScanned(_) => "TreeScanned",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",

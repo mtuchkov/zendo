@@ -28,8 +28,6 @@ pub fn gutter(n: usize) -> u16 {
 /// The rows of a file: each line wrapped at `width`, in pieces of a kind. `rows` has the first row of
 /// each line, and `starts` the line and the char where each row starts.
 pub fn render(lines: &[String], lang: &str, width: usize, t: &Theme) -> Rendered {
-    #[cfg(test)]
-    crate::text::markdown::rendered();
     inked(lines, lang, width).themed(t)
 }
 
@@ -41,6 +39,8 @@ pub fn inked(lines: &[String], lang: &str, width: usize) -> Inked {
 /// The rows of the lines `lines` with their pieces of a kind `pieces`, as `render` makes them: a
 /// part of a file renders as in the whole file with the pieces that the whole file gives it.
 pub fn rows(lines: &[String], pieces: Option<&highlight::Rows>, width: usize) -> Inked {
+    #[cfg(test)]
+    crate::text::markdown::rendered();
     let mut out = Inked { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
     for (i, line) in lines.iter().enumerate() {
         out.rows.push(out.lines.len());

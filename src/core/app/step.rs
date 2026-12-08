@@ -155,7 +155,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::RecapInput { auto, input } => crate::core::work::recap_input(app, cmds, auto, input.map(|input| *input)),
         Msg::DiskSeen(seen) => crate::core::app::files::disk_seen(app, cmds, *seen),
         Msg::StructureLoaded(now) => crate::core::app::files::structure_loaded(app, cmds, *now),
-        Msg::FilesMarked(changed) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked(changed))),
+        Msg::FilesMarked { ticket, marks } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked { ticket, marks })),
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }

@@ -186,3 +186,30 @@ async fn a_long_quiet_turn_shows_its_time_whole() {
     assert!(line.contains("· 6100 s · no news for 101 min"), "{line}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ACT-2, VIEW-11 (S81-102): a turn that stays quiet for hours wakes when the room of the digits
+// of its numbers runs out, so the frames with no message after the last wake still show the time
+// since the last update whole, as at 10,161 s.
+#[tokio::test]
+async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
+    let (root, mut a) = busy_chat("act-hours");
+    let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
+    a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
+    let start = a.agent.threads().get(&session_key(0)).and_then(|t| t.busy).expect("the turn runs");
+    a.pass(Duration::from_secs(61));
+    let _ = draw(&mut a, 400, 40);
+    let end = start + Duration::from_secs(10_161);
+    // The loop of the program with no input: a timer message at each wake before the end.
+    for _ in 0..200 {
+        let Some(wake) = zendo::core::app::wake::next_wake(&a).filter(|wake| *wake <= end) else { break };
+        let at = wake.max(a.now.instant);
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at));
+    }
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(400, 40)).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::at(end)))).unwrap();
+    let buf = term.backend().buffer().clone();
+    let rows: Vec<String> = (0..40).map(|y| (0..400).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
+    let line = rows.iter().find(|row| row.contains("10161 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· 10161 s · no news for 169 min"), "{line}");
+    let _ = std::fs::remove_dir_all(&root);
+}

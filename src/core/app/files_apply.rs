@@ -239,6 +239,7 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) | Effect::WantFolders(_) | Effect::Unknown(_) | Effect::Peek(_) => {}
         // The docs group gives a load as a command (`Out::Cmd`).
         Effect::Load { .. } => {}
+        Effect::Hash { ticket, root, known } => cmds.push(Cmd::HashFiles { ticket, root, known }),
         Effect::MadeFolder(path) => {
             crate::core::app::info::scan_tree(app, cmds);
             let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();

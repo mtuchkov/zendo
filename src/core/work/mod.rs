@@ -73,7 +73,8 @@ pub fn end_visit(app: &mut App, cmds: &mut crate::core::app::Commands) {
 /// Δ marks for the tree: files whose text differs from the last visit that counted.
 pub fn mark_tree(app: &mut App, cmds: &mut crate::core::app::Commands) {
     let known: Vec<(String, String)> = app.state.files.iter().filter_map(|(rel, f)| f.seen.as_ref().map(|s| (rel.clone(), s.hash.clone()))).collect();
-    cmds.push(crate::core::app::Cmd::HashFiles { root: app.cfg.root.clone(), known });
+    let mark = crate::core::app::FilesMsg::Mark { root: app.cfg.root.clone(), known };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(mark));
 }
 
 // ----- delta -------------------------------------------------------------

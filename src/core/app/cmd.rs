@@ -119,8 +119,9 @@ pub enum Cmd {
     LookAtDisk(crate::docs::disk::Look),
     /// Read `project-structure.toml` of `root`.
     LoadStructure { root: PathBuf },
-    /// Tell which files of `known` (path from `root`, hash of the text) have a different text now.
-    HashFiles { root: PathBuf, known: Vec<(String, String)> },
+    /// Tell which files of `known` (path from `root`, hash of the text) have a different text now;
+    /// the answer returns `ticket` (TICKET-4).
+    HashFiles { ticket: Ticket, root: PathBuf, known: Vec<(String, String)> },
     /// Walk the files of the view of the file tree, or ask git for the changes of a worktree.
     ScanTree(crate::docs::tree::Scan),
     /// One operation on a file of the repository; the answer gives the operation back.

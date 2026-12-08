@@ -34,7 +34,7 @@ Each stage and side item of this plan is done except 8.4. What is left, in this 
 1. Fix reviews of the commits that no critic has seen: `fd6885d9` (0.140.118: S81-16, S81-90,
    S75-14, S74-36) and `a61b4f9c` (0.140.119: S81-100, S81-101, S81-104).
 2. The findings that a critic rejected or that are new, in `2026-12-07-tea-stage8-part1`:
-   S81-74 (the reasons of `TreeScanned` and `Found`; a question to the user about TICKET-2),
+   S81-74 (the reasons of `TreeScanned` and `Found`; a question to the user about TICKET-2, now in the open items),
    S81-83 (the render count also in `code::inked`, `highlight::file_pieces` and the diff),
    S81-102 (the time without news is cut after an hour with no message), S81-103 (four reasons of
    the answers with no ticket do not hold; `HashFiles` needs a ticket or the lane).
@@ -1508,6 +1508,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   sign. Proposed text for the user: "While a write runs or waits for longer than 300 ms, or while
   the quit waits for writes, the status bar shall show it." Default: keep the 300 ms; the text of
   WRITE-4 waits for the user.
+  (S81-74, S81-103) TICKET-2: the file tree (`TreeScanned`) and find (`Found`) drop an old answer
+  by their own numbers (`pending`, `seq`), not by a shared `Latest` field. Question: is that
+  enough, or should both move to `Latest`? Default: keep it; both are named exceptions in
+  `each_answer_of_the_runtime_has_a_ticket_or_a_reason`, and `tickets-and-cancellations.md` stays
+  as it is. Also: two quick clicks on the files of two steps (`WasRead(Why::Step)`) can open the
+  earlier file last. Default: keep it (a named TICKET-1 exception).
   State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 17 of 21 specifications `implemented`, four stay `approved` (C45).
 - [x] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of

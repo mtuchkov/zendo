@@ -59,8 +59,8 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
     assert!(matches!(&recap[..], [Msg::RecapInput { auto: true, input: None }, _]) && told(&recap), "{recap:?}");
     let dropped = failed(Cmd::DroppedFiles { text: "a.md".into() });
     assert!(matches!(&dropped[..], [Msg::Dropped { text, files: None }, _] if text == "a.md") && told(&dropped), "{dropped:?}");
-    let more = [failed(Cmd::HashFiles { root: "/r".into(), known: Vec::new() }), failed(Cmd::FindMeta { paths: Vec::new() })];
-    assert!(matches!(&more[0][..], [Msg::FilesMarked(_), _]) && matches!(&more[1][..], [Msg::FindMeta(_), _]), "{more:?}");
+    let more = [failed(Cmd::HashFiles { ticket: crate::core::app::Latest::<()>::default().start().0, root: "/r".into(), known: Vec::new() }), failed(Cmd::FindMeta { paths: Vec::new() })];
+    assert!(matches!(&more[0][..], [Msg::FilesMarked { .. }, _]) && matches!(&more[1][..], [Msg::FindMeta(_), _]), "{more:?}");
     let structure = failed(Cmd::LoadStructure { root: "/r".into() });
     assert!(matches!(&structure[..], [Msg::StructureLoaded(now)] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))), "{structure:?}");
 }

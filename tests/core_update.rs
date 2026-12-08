@@ -372,26 +372,10 @@ fn tickets_outside_a_latest(file: &Path) -> Vec<String> {
     struct Fields<'a>(&'a Path, Vec<String>);
     impl<'ast> Visit<'ast> for Fields<'_> {
         fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-            let names_a_ticket = |ty: &syn::Type| {
-                let mut found = TicketIn(false);
-                found.visit_type(ty);
-                found.0
-            };
             for field in item.fields.iter().filter(|field| item.ident != "Latest" && names_a_ticket(&field.ty)) {
                 let name = field.ident.as_ref().map_or("_".into(), ToString::to_string);
                 self.1.push(format!("{}: {}.{name}", self.0.display(), item.ident));
             }
-        }
-    }
-    struct TicketIn(bool);
-    impl<'ast> Visit<'ast> for TicketIn {
-        fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
-            // A `Latest<…>` holds its own ticket: the type inside it does not count.
-            if segment.ident == "Latest" {
-                return;
-            }
-            self.0 |= segment.ident == "Ticket";
-            syn::visit::visit_path_segment(self, segment);
         }
     }
     let mut fields = Fields(file, Vec::new());
@@ -433,26 +417,106 @@ fn answers_of_the_runtime() -> Vec<String> {
     names
 }
 
-/// The variants of `Msg` that carry a ticket: the core takes their answer only for its latest
-/// request (TICKET-1, TICKET-2).
-fn ticketed_messages() -> Vec<String> {
-    let file = parse(Path::new("src/core/app/msg.rs"));
-    let mut names = Vec::new();
-    for item in &file.items {
-        let syn::Item::Enum(e) = item else { continue };
-        if e.ident != "Msg" {
-            continue;
+/// Finds a `Ticket` in a type.
+struct TicketIn(bool);
+
+impl<'ast> Visit<'ast> for TicketIn {
+    fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+        // A `Latest<…>` holds its own ticket: the type inside it does not count.
+        if segment.ident == "Latest" {
+            return;
         }
-        names.extend(e.variants.iter().filter(|v| v.fields.iter().any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket"))).map(|v| v.ident.to_string()));
+        self.0 |= segment.ident == "Ticket";
+        syn::visit::visit_path_segment(self, segment);
     }
-    names
+}
+
+/// Whether the type `ty` names a `Ticket` itself, outside a `Latest`.
+fn names_a_ticket(ty: &syn::Type) -> bool {
+    let mut found = TicketIn(false);
+    found.visit_type(ty);
+    found.0
+}
+
+/// The names of the types of the core that the type `ty` names: a name alone, which `msg.rs`
+/// takes from the core, or a path of `crate::core`; `Box<Why>` names `Box` and `Why`, and
+/// `crate::docs::grep::Out` names none.
+fn type_names(ty: &syn::Type) -> Vec<String> {
+    struct Names(Vec<String>);
+    impl<'ast> Visit<'ast> for Names {
+        fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
+            let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            if segments.len() == 1 || segments.starts_with(&["crate".into(), "core".into()]) {
+                self.0.extend(segments.last().cloned());
+            }
+            syn::visit::visit_type_path(self, path);
+        }
+    }
+    let mut names = Names(Vec::new());
+    names.visit_type(ty);
+    names.0
+}
+
+/// The types of the core that hold a `Ticket` in a field: a struct with no parts, an enum with
+/// each of its variants and whether the variant holds one.
+fn types_with_a_ticket() -> std::collections::BTreeMap<String, Vec<(String, bool)>> {
+    let mut files = Vec::new();
+    sources(Path::new("src/core"), &mut files);
+    let holds = |fields: &syn::Fields| fields.iter().any(|f| names_a_ticket(&f.ty));
+    let mut types = std::collections::BTreeMap::new();
+    for item in files.iter().flat_map(|file| parse(file).items) {
+        match item {
+            syn::Item::Struct(s) if holds(&s.fields) => {
+                types.insert(s.ident.to_string(), Vec::new());
+            }
+            syn::Item::Enum(e) if e.variants.iter().any(|v| holds(&v.fields)) => {
+                types.insert(e.ident.to_string(), e.variants.iter().map(|v| (v.ident.to_string(), holds(&v.fields))).collect());
+            }
+            _ => {}
+        }
+    }
+    types
+}
+
+/// The parts of each variant of `Msg` that carry no ticket, by the name of the variant: none for
+/// a variant with a ticket in a field, also inside the type of a field, as `Why::Peek` in
+/// `WasRead`; `Variant(Type::Part)` for each part with no ticket of a field whose enum has other
+/// parts with one; the variant alone for a variant with no ticket (TICKET-1, TICKET-2).
+fn parts_without_a_ticket() -> std::collections::BTreeMap<String, Vec<String>> {
+    let types = types_with_a_ticket();
+    let file = parse(Path::new("src/core/app/msg.rs"));
+    let variants = file.items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter());
+    variants
+        .map(|v| {
+            let name = v.ident.to_string();
+            let direct = v.fields.iter().any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket") || names_a_ticket(&f.ty));
+            let inner: Vec<(&String, &Vec<(String, bool)>)> = v.fields.iter().flat_map(|f| type_names(&f.ty)).filter_map(|t| types.get_key_value(&t)).collect();
+            let parts = match () {
+                () if direct || inner.iter().any(|(_, parts)| parts.is_empty()) => Vec::new(),
+                () if inner.is_empty() => vec![name.clone()],
+                () => inner.iter().flat_map(|(ty, parts)| parts.iter().filter(|(_, holds)| !holds).map(|(part, _)| format!("{name}({ty}::{part})")).collect::<Vec<_>>()).collect(),
+            };
+            (name, parts)
+        })
+        .collect()
+}
+
+#[test]
+fn a_ticket_inside_the_type_of_a_field_counts() {
+    // TICKET-1 (S81-103): `WasRead` carries the tickets of peek and of the head of the delta in
+    // `Why`; its other reads carry none. A variant with a field named `ticket` has a ticket.
+    let parts = parts_without_a_ticket();
+    assert_eq!(parts["WasRead"], ["WasRead(Why::Step)", "WasRead(Why::Tab)"]);
+    assert!(parts["FindPreview"].is_empty() && parts["FilesMarked"].is_empty(), "{parts:?}");
+    assert_eq!(parts["Tick"], ["Tick"]);
 }
 
 #[test]
 fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
-    // TICKET-1, TICKET-2 (S81-74): an answer that a newer request can overtake carries a ticket,
-    // and its field takes only the latest one; each other answer of the runtime is named here with
-    // the reason why no older answer can take the place of a newer one.
+    // TICKET-1, TICKET-2 (S81-74, S81-103): an answer that a newer request can overtake carries a
+    // ticket, and its field takes only the latest one; each other answer of the runtime, or the
+    // part of it with no ticket, is named here with the reason why no older answer can take the
+    // place of a newer one, or as an exception to TICKET-2 that waits for the user.
     let event = "the news of a service, not the answer of a request";
     let change = "the end of a change that the core asked for: each is applied once";
     let once = "asked once, at the start or by one key: no second request overtakes it";
@@ -460,15 +524,22 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let named: [(&str, &str); 42] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Board", event),
-        ("Clipboard", once), ("CommandFailed", change), ("ConfigSet", change), ("DeltaTold", keyed), ("DiffFailed", keyed), ("Diffed", keyed),
-        ("DiskSeen", ordered), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed), ("FilesMarked", ordered), ("FindMeta", ordered),
-        ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once), ("Found", "matched by the `seq` of the search of the find panel (TICKET-1)"), ("Highlighted", keyed), ("KeysWritten", change),
-        ("MusicOutput", event), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("RecapInput", keyed),
-        ("Screens", event), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("TermFailed", change), ("Terms", event),
-        ("TipsLoaded", once), ("TreeScanned", "matched by the `pending` and `watched` of the tree (TICKET-1)"), ("WasRead", once), ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),
+        ("Clipboard", once), ("CommandFailed", change),
+        ("ConfigSet", change),
+        ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
+        ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
+        ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
+        ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once),
+        ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
+        ("Highlighted", keyed), ("KeysWritten", change), ("MusicOutput", event), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("RecapInput", keyed),
+        ("Screens", event), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("TermFailed", change), ("Terms", event), ("TipsLoaded", once),
+        ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
+        ("WasRead(Why::Step)", "exception to TICKET-1 that waits for the user (S81-103): each click on the file of a step opens that file; the answer of an earlier click that comes last opens its file last"),
+        ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
+        ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),
     ];
-    let ticketed = ticketed_messages();
-    let without: Vec<String> = answers_of_the_runtime().into_iter().filter(|name| !ticketed.contains(name)).collect();
+    let parts = parts_without_a_ticket();
+    let without: Vec<String> = answers_of_the_runtime().iter().flat_map(|name| parts.get(name).cloned().unwrap_or_else(|| vec![name.clone()])).collect();
     let listed: Vec<String> = named.iter().map(|(name, _)| (*name).to_string()).collect();
     assert_eq!(without, listed, "an answer of the runtime with no ticket needs its reason in this list");
 }

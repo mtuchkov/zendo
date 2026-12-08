@@ -50,6 +50,8 @@ pub fn computed() -> usize {
 
 pub fn compute(old: &str, new: &str, context: usize) -> Delta {
     COMPUTED.set(COMPUTED.get() + 1);
+    #[cfg(test)]
+    crate::text::markdown::rendered();
     let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_lines(old, new);
     let mut rows = Vec::new();
     let (mut added, mut removed) = (0, 0);
@@ -108,6 +110,8 @@ pub const ADD_EM: f32 = 0.40;
 /// The rows of the delta at `width` columns, with no theme (MODEL-7): line numbers, full-width
 /// rows of the removed and the added lines, and the changed words in a stronger color (WORK-5).
 pub fn rows(d: &Delta, width: usize) -> Vec<crate::text::ink::Row> {
+    #[cfg(test)]
+    crate::text::markdown::rendered();
     let num_w = d.rows.iter().filter_map(|r| r.new.or(r.old)).max().unwrap_or(1).to_string().len().max(3);
     let text_w = width.saturating_sub(num_w + 3).max(10);
     let mut out = Vec::new();
@@ -149,6 +153,8 @@ fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<crate::tex
 
 /// A unified diff as text, for prompts.
 pub fn unified(old: &str, new: &str, label: &str) -> String {
+    #[cfg(test)]
+    crate::text::markdown::rendered();
     TextDiff::from_lines(old, new).unified_diff().context_radius(2).header(&format!("{label} (before)"), &format!("{label} (now)")).to_string()
 }
 

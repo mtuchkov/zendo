@@ -75,6 +75,13 @@ fn quiet_at(app: &App) -> Option<Instant> {
     crate::core::transcript::lay::after::quiet_at(th).filter(|at| *at > app.now.instant).map(|at| at + MOMENT)
 }
 
+/// The time at which the numbers of the status line of the turn of the chat that shows need more
+/// room: the line is laid again then (ACT-2, S81-102).
+fn room_at(app: &App) -> Option<Instant> {
+    let th = app.agent.threads().get(&crate::core::app::info::key(app))?;
+    crate::core::transcript::lay::after::room_ends_at(th, app.now.instant)
+}
+
 /// The time of the next change of the model that no other message brings; none: the model
 /// waits for no time. The runtime sends `Msg::Tick` at that time.
 pub fn next_wake(app: &App) -> Option<Instant> {
@@ -83,7 +90,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 17] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 18] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
@@ -113,6 +120,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 17] {
         ("held input", app.held.until()),
         ("tree hint", hint),
         ("quiet", quiet_at(app)),
+        ("status room", room_at(app)),
         ("saving", w.writing.map(|since| since + SAVING_AFTER).filter(|at| *at > now)),
     ]
 }

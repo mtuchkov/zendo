@@ -51,6 +51,8 @@ pub struct Files {
     /// Files opened from the tree outside the notes folder.
     extra: Vec<PathBuf>,
     tree: Tree,
+    /// The files that changed since the last visit that counted: the marks of the tree (Δ).
+    marks: Latest<std::collections::BTreeSet<PathBuf>>,
     /// The selected row when the wheel scrolled the tree last: the fit leaves the selection off the
     /// screen until the selection changes, or a key or a reveal of the tree comes (FILES-90).
     wheeled: Option<usize>,
@@ -167,11 +169,6 @@ impl Files {
 
     pub fn peek(&self) -> &Peek {
         &self.peek
-    }
-
-    /// The runtime told what the notes sync wants the user to know, if anything.
-    fn set_sync(&mut self, label: Option<String>) {
-        self.sync = label;
     }
 
     /// What the notes sync wants the user to know, if anything.

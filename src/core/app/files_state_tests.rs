@@ -332,8 +332,9 @@ fn the_tree_changes_through_the_files() {
     f.scroll_tree(true, 50);
     assert_eq!(f.tree().scroll, 0);
 
-    f.mark_changed([PathBuf::from("docs/a.md")].into());
-    assert!(f.tree().changed.contains(Path::new("docs/a.md")));
+    let ticket = f.mark_ticket();
+    f.mark_changed(ticket, [PathBuf::from("docs/a.md")].into());
+    assert!(f.marked().contains(Path::new("docs/a.md")));
 
     f.select_row(1);
     let name = f.next_view(Instant::now());
