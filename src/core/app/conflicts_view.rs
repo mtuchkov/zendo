@@ -34,12 +34,41 @@ impl Conflicts {
         self.asking().map_or(0, |(_, waiting)| waiting.scroll)
     }
 
-    /// The list moves by `by` rows, within its rows.
-    pub(super) fn scroll(&mut self, by: isize) -> Vec<Out> {
+    /// The list moves by `by` rows, no further than its last window in `room` rows (S77-1).
+    pub(super) fn scroll(&mut self, by: isize, room: usize) -> Vec<Out> {
         let Some(path) = self.asking().map(|(path, _)| path.clone()) else { return Vec::new() };
         let waiting = self.waiting.get_mut(&path).expect("the question that shows");
-        let last = rows(&waiting.lost).len().saturating_sub(1);
-        waiting.scroll = waiting.scroll.saturating_add_signed(by).min(last);
+        let last = last_scroll(rows(&waiting.lost).len(), room);
+        waiting.scroll = waiting.scroll.min(last).saturating_add_signed(by).min(last);
         Vec::new()
     }
+}
+
+/// The part of a list that shows in its rows: the first row and the number of rows that show,
+/// and whether a row of more shows above them and below them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Window {
+    pub start: usize,
+    pub len: usize,
+    pub above: bool,
+    pub below: bool,
+}
+
+/// The part of a list of `n` rows that shows in `room` rows from the scroll `scroll` (S77-2): the
+/// rows of more take rows of their own, and a row of the list shows in each room of a row or more.
+pub fn window(n: usize, room: usize, scroll: usize) -> Window {
+    if n <= room {
+        return Window { start: 0, len: n, above: false, below: false };
+    }
+    let start = scroll.min(last_scroll(n, room));
+    let above = start > 0 && room >= 2;
+    let rest = room - usize::from(above);
+    let below = start + rest < n && rest >= 2;
+    Window { start, len: rest - usize::from(below), above, below }
+}
+
+/// The last scroll of a list of `n` rows in `room` rows: its last row shows, under the row of
+/// more above (S77-1).
+pub fn last_scroll(n: usize, room: usize) -> usize {
+    if n <= room { 0 } else { n - room.saturating_sub(1).max(1) }
 }

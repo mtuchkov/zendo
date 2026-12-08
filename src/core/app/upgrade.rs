@@ -8,12 +8,7 @@ pub fn version_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::version
     for out in app.update.update(msg) {
         match out {
             Out::Flash(text) => crate::core::app::info::flash(app, text),
-            Out::Quit => {
-                if app.docs.writer().mode() == Mode::Write {
-                    crate::core::app::files::save(app, cmds);
-                }
-                app.quit = true;
-            }
+            Out::Quit => crate::core::app::conflict::quit(app, cmds),
         }
     }
 }

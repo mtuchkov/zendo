@@ -1,7 +1,7 @@
 //! The lane of the commands in order: one thread does them one by one (WRITE-1). The exit closes
 //! the lane within a time limit, and no command that changes something is lost for the limit
 //! (WRITE-7): a command that only gives an answer is not done at the exit, and when one of them
-//! holds the thread, the caller does the commands behind it.
+//! holds the thread, a thread of its own does the commands behind it.
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
@@ -110,9 +110,10 @@ impl Lane {
     }
 
     /// The exit: the commands that wait are done, within `limit`. After the limit, a command
-    /// that only gives an answer holds the lane no more: this thread does the commands behind
-    /// it. A command that changes something is not given up: its name comes back, and the
-    /// caller tells the user and calls `wait`.
+    /// that only gives an answer holds the lane no more: a thread of its own does the commands
+    /// behind it, within the same limit. When a command that changes something still runs at the
+    /// limit, its name comes back for the message of the caller, and the program ends with no
+    /// more wait: a file written in place keeps its backup name~~ (WRITE-7, FAIL-7).
     pub fn close(&mut self, limit: Duration) -> Option<&'static str> {
         let (shared, end) = (Arc::clone(&self.shared), Instant::now() + limit);
         let mut state = shared.lock();
@@ -134,44 +135,30 @@ impl Lane {
         None
     }
 
-    /// After `close` named a command: wait for the lane with no limit.
-    pub fn wait(&mut self) {
-        let shared = Arc::clone(&self.shared);
-        let mut state = shared.lock();
-        while !state.ended && !self.gone() {
-            state = shared.changed.wait_timeout(state, LOOK).unwrap_or_else(|e| e.into_inner()).0;
-        }
-        self.take(state);
-    }
-
     /// The commands that the thread of the lane left, in their order, on a thread of their own
-    /// that the exit waits for until `end` (S76-2): the name of the change that still runs then.
+    /// that the exit waits for until `end` (S76-2): the name of the change that still runs then
+    /// (S76-11).
     fn take_until(&mut self, mut state: MutexGuard<'_, State>, end: Instant) -> Option<&'static str> {
-        state.taken = true;
-        let rest: Vec<Cmd> = state.queue.drain(..).filter(|command| change_of(command).is_some()).collect();
-        drop(state);
-        self.shared.changed.notify_all();
-        self.worker = None;
-        let first = rest.first().and_then(change_of)?;
-        let (done, ended) = std::sync::mpsc::channel();
-        let work = Arc::clone(&self.work);
-        std::thread::spawn(move || {
-            rest.into_iter().for_each(|command| work(command));
-            let _ = done.send(());
-        });
-        ended.recv_timeout(end.saturating_duration_since(Instant::now())).is_err().then_some(first)
-    }
-
-    /// This thread does the commands that the thread of the lane left, in their order.
-    fn take(&mut self, mut state: MutexGuard<'_, State>) -> Option<&'static str> {
         state.taken = true;
         let rest: Vec<Cmd> = state.queue.drain(..).filter(|command| change_of(command).is_some()).collect();
         drop(state);
         self.shared.changed.notify_all();
         // A thread that a command still holds is not waited for.
         self.worker = None;
-        rest.into_iter().for_each(|command| (self.work)(command));
-        None
+        let running = Arc::new(Mutex::new(rest.first().and_then(change_of)));
+        let (done, ended) = std::sync::mpsc::channel();
+        let (work, theirs) = (Arc::clone(&self.work), Arc::clone(&running));
+        std::thread::spawn(move || {
+            for command in rest {
+                *theirs.lock().unwrap_or_else(|e| e.into_inner()) = change_of(&command);
+                work(command);
+            }
+            let _ = done.send(());
+        });
+        match ended.recv_timeout(end.saturating_duration_since(Instant::now())) {
+            Ok(()) => None,
+            Err(_) => *running.lock().unwrap_or_else(|e| e.into_inner()),
+        }
     }
 }
 

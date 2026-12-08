@@ -184,7 +184,7 @@ async fn main() -> Result<()> {
     // A write that the exit gave up may still run: the last sync of the notes waits for the next
     // start, which reconciles the backup first (WRITE-7, S76-5, S76-7).
     if let Some(why) = &start.given_up {
-        eprintln!("zendo: {why}; the notes sync at the next start");
+        eprintln!("{}", zendo::runtime::exit::last_words(why, start.syncer.is_some()));
     } else if let Some(s) = start.syncer.take()
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");

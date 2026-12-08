@@ -201,13 +201,11 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::term
     }
 }
 
-/// zendo quits: the text of write mode is saved, the visit of the open document ends, and
-/// the state keeps the place in the last document of the session (FILES-54). The runtime
-/// does these writes before the program ends (WRITE-7).
+/// zendo quits: the visit of the open document ends, and the state keeps the place in the last
+/// document of the session (FILES-54). The text of write mode was saved by the quit, before the
+/// exit waited for its write (S76-9). The runtime does these writes before the program ends
+/// (WRITE-7).
 fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.docs.writer().mode() == Mode::Write {
-        crate::core::app::files::save(app, cmds);
-    }
     crate::core::work::end_visit(app, cmds);
     crate::core::app::find::track_recent(app, cmds);
     crate::core::app::chat::save_drafts(app, cmds);

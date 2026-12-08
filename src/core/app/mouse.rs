@@ -24,10 +24,9 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
             // A click off the float closes it, as `esc` does (PANES-47).
             Overlay::Float if off => return crate::core::app::float::close_float(app, cmds),
             // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
-            Overlay::ChipView => {
-                let by = match p.kind { MouseEventKind::ScrollUp => -1, MouseEventKind::ScrollDown => 1, _ => return };
-                return crate::core::app::chip_keys::scroll_chip_view(app, cmds, crate::core::app::ChipMove::Rows(by));
-            }
+            Overlay::ChipView => return wheel_rows(&p).into_iter().for_each(|by| crate::core::app::chip_keys::scroll_chip_view(app, cmds, crate::core::app::ChipMove::Rows(by))),
+            // The wheel moves the list of the changes of the question of a backup (S77-3).
+            Overlay::Conflict if !down => return wheel_rows(&p).into_iter().for_each(|by| super::conflict::scroll_conflict(app, cmds, by)),
             Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
             _ if !down => return,
             question => {
@@ -72,6 +71,11 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp),
         _ => {}
     }
+}
+
+/// The rows that a turn of the wheel moves a window: one, up or down; none for another event.
+fn wheel_rows(p: &Pointed) -> Option<isize> {
+    [(MouseEventKind::ScrollUp, -1), (MouseEventKind::ScrollDown, 1)].into_iter().find_map(|(kind, by)| (p.kind == kind).then_some(by))
 }
 
 pub fn pane_key(f: Focus) -> Option<&'static str> {

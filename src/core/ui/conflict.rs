@@ -2,6 +2,7 @@
 //! of the backup that the file loses, which scrolls, and the two answers. It fits the screen: the
 //! answers always show, and the list takes the rows that are left (S74-9).
 use super::*;
+use crate::core::app::conflicts::Row;
 
 /// The widest the question gets.
 const WIDTH: u16 = 72;
@@ -21,9 +22,31 @@ pub(super) fn conflict_rect(app: &App, t: &Theme, area: Rect) -> Rect {
     super::layers::centered(area, w, (want as u16).min(area.height))
 }
 
+/// The rows of the words that show and the rows of the list, in a question whose inside is
+/// `height` rows high, with `words` rows of words and `n` rows of the list (S77-5): the answers
+/// and a blank row before them stay; the words get their rows first, and the list, after a blank
+/// row, gets the rows that are left, at least one.
+fn split(words: usize, height: usize, n: usize) -> (usize, usize) {
+    let room = height.saturating_sub(2);
+    if n == 0 {
+        return (words.min(room), 0);
+    }
+    let kept = words.min(room.saturating_sub(2));
+    (kept, room.saturating_sub(kept + 1).min(n))
+}
+
+/// The rows of the list of the question on the screen as it is now, for the keys that move it
+/// (S77-1, S77-3).
+pub(crate) fn conflict_list_room(app: &App) -> usize {
+    let t = *crate::core::app::info::theme(app);
+    let r = conflict_rect(app, &t, Rect::new(0, 0, app.screen.width, app.screen.height));
+    let n = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
+    let text = crate::core::app::conflict::question(app).1;
+    split(words(&t, r.width, &text).len(), r.height.saturating_sub(2) as usize, n).1
+}
+
 /// The question in the area `r`; the rects of the two answers.
 pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> Option<(Rect, Rect)> {
-    use crate::core::app::conflicts::Row;
     let (keep, text) = crate::core::app::conflict::question(app);
     let (yes, no) = super::overlays::answers(app, &keep, "keep the file");
     f.render_widget(Clear, r);
@@ -31,32 +54,12 @@ pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> Opt
     let inner = block.inner(r);
     f.render_widget(block, r);
     let rows = app.docs.conflicts().lost_rows().unwrap_or_default();
-    // The rows from the bottom: the answers and a blank row; the list takes what the words leave,
-    // and at least a few rows.
-    let room = inner.height.saturating_sub(2) as usize;
-    let list_want = if rows.is_empty() { 0 } else { rows.len() + 1 };
     let mut lines = words(t, r.width, &text);
-    lines.truncate(room.saturating_sub(list_want.min(5)));
-    let window = room.saturating_sub(lines.len()).saturating_sub(1).min(rows.len());
-    if window > 0 {
+    let (kept, room) = split(lines.len(), inner.height as usize, rows.len());
+    lines.truncate(kept);
+    if room > 0 {
         lines.push(Line::raw(""));
-        let start = app.docs.conflicts().lost_scroll().min(rows.len() - window);
-        let width = inner.width.saturating_sub(4) as usize;
-        let style = |row: Row| Style::new().fg(match row {
-            Row::At => t.dim,
-            Row::Lost => t.del,
-            Row::File => t.add,
-        });
-        let shown = rows.iter().enumerate().skip(start).take(window);
-        lines.extend(shown.map(|(i, (row, text))| {
-            let below = rows.len() - start - window;
-            let text = match () {
-                _ if i + 1 == start + window && below > 0 => format!("↓ {below} more rows"),
-                _ if i == start && start > 0 => format!("↑ {start} rows above"),
-                _ => cut(text, width),
-            };
-            Line::from(vec![Span::raw("  "), Span::styled(text, style(*row))])
-        }));
+        lines.extend(list(t, &rows, room, app.docs.conflicts().lost_scroll(), inner.width.saturating_sub(4) as usize));
     }
     f.render_widget(Paragraph::new(lines), inner);
     let y = inner.bottom().saturating_sub(1);
@@ -66,10 +69,32 @@ pub(super) fn draw_conflict(f: &mut Frame, app: &App, t: &Theme, r: Rect) -> Opt
     Some((button(x, &yes), button(x + yes.width() as u16 + 3, &no)))
 }
 
-/// `text` cut to `width` chars, with "…" at the cut.
+/// The rows of the list that show in `room` rows from `scroll`, each cut to `width` cells, with
+/// the rows of more that count the rows that do not show (S77-2).
+fn list(t: &Theme, rows: &[(Row, String)], room: usize, scroll: usize, width: usize) -> Vec<Line<'static>> {
+    let w = crate::core::app::conflicts::window(rows.len(), room, scroll);
+    let style = |row: Row| Style::new().fg(match row {
+        Row::At => t.dim,
+        Row::Lost => t.del,
+        Row::File => t.add,
+    });
+    let line = |text: String, style: Style| Line::from(vec![Span::raw("  "), Span::styled(text, style)]);
+    let more = |n: usize, before: &str, after: &str| line(format!("{before} {n} {} {after}", if n == 1 { "row" } else { "rows" }).trim_end().to_string(), Style::new().fg(t.dim));
+    let above = w.above.then(|| more(w.start, "↑", "above"));
+    let below = w.below.then(|| more(rows.len() - w.start - w.len, "↓", "more"));
+    let shown = rows[w.start..w.start + w.len].iter().map(|(row, text)| line(cut(text, width), style(*row)));
+    above.into_iter().chain(shown).chain(below).collect()
+}
+
+/// `text` cut to `width` cells, with "…" at the cut (S77-4).
 fn cut(text: &str, width: usize) -> String {
-    match text.char_indices().nth(width.saturating_sub(1)) {
-        Some((at, _)) if text.chars().count() > width => format!("{}…", &text[..at]),
-        _ => text.to_string(),
+    if text.width() <= width {
+        return text.to_string();
     }
+    let mut used = 0;
+    let kept: String = text.chars().take_while(|c| {
+        used += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+        used < width
+    }).collect();
+    format!("{kept}…")
 }

@@ -184,10 +184,10 @@ impl Executor {
         self.services.borrow_mut().poll()
     }
 
-    /// At the exit: the log of the actions is written, and the commands in order that still wait
-    /// are done, within `limit` (WRITE-7, TELEM-9). No command that changes something is lost for
-    /// the limit: when one still runs after it, its name comes back; the caller tells the user
-    /// and calls `wait`.
+    /// At the exit: the log of the actions is written, and the commands in order and the writes of
+    /// documents that still wait are done, within `limit` (WRITE-7, TELEM-9). When one that
+    /// changes something still runs after the limit, its name comes back for the message of the
+    /// caller, which then gives up: a file written in place keeps its backup name~~ (FAIL-7).
     pub fn finish(&mut self, limit: Duration) -> Option<&'static str> {
         let end = std::time::Instant::now() + limit;
         if !std::mem::replace(&mut self.finished, true) {
@@ -205,11 +205,6 @@ impl Executor {
         self.given_up = true;
     }
 
-    /// After `finish` named a command that still runs: wait for it with no limit.
-    pub fn wait(&mut self) {
-        self.lane.wait();
-        self.writer.settle(None);
-    }
 }
 
 /// Each way out of the loop ends the executor: also an error of the draw and a panic do the

@@ -64,12 +64,7 @@ pub struct Start {
     pub syncer: Option<crate::setup::sync::Syncer>,
 }
 
-pub async fn run(
-    term: &mut ratatui::DefaultTerminal,
-    app: &mut App,
-    keys: &mut mpsc::UnboundedReceiver<Input>,
-    start: &mut Start,
-) -> Result<()> {
+pub async fn run(term: &mut ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start) -> Result<()> {
     // The services of the runtime are asked for their news this often; the core hears of a
     // change only (SUB-3).
     let mut poll = tokio::time::interval(POLL);
@@ -94,13 +89,15 @@ pub async fn run(
     let mut animates = false;
     // A terminal printed: its screen comes to the model at this time, at most each `SCREEN_GAP`.
     let (mut screens_at, mut screened) = (None, ticked);
+    // The end of the time limit of a quit that runs (WRITE-7, S76-2).
+    let mut exit_deadline = None;
     loop {
         if std::mem::take(&mut dirty) {
             let why = if std::mem::take(&mut animates) { Redraw::Frame } else { Redraw::Messages };
-            draw(term, app, &executor, why)?;
+            crate::runtime::exit::way_out(draw(term, app, &executor, why), app, &mut executor, &mut start.given_up)?;
             frame_at = crate::core::app::wake::frame_wait(app).map(|wait| tokio::time::Instant::now() + wait);
         }
-        if leaves(term, app, &mut executor, &mut results, &mut start.given_up).await {
+        if leaves(term, app, &mut executor, &mut results, (&mut start.given_up, &mut exit_deadline)).await {
             return Ok(());
         }
         if dirty {
@@ -249,11 +246,14 @@ const RESULTS_AT_ONCE: usize = 256;
 /// screen draws, then the steps of the quit, then the rest of the commands in order (WRITE-7). A
 /// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
 /// gave up, for the terminal after it (S76-5).
-async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, given_up: &mut Option<String>) -> bool {
+async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<std::time::Instant>)) -> bool {
     executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
     if !app.quit {
+        *deadline = None;
         return false;
     }
+    // One limit for one quit, also when the steps of the quit make the loop call the exit again.
+    let until = *deadline.get_or_insert_with(|| std::time::Instant::now() + EXIT_LIMIT);
     let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
     let settle = |app: &mut App, executor: &Executor| {
         let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
@@ -261,7 +261,7 @@ async fn leaves(term: &mut ratatui::DefaultTerminal, app: &mut App, executor: &m
         quits
     };
     let paint = |app: &mut App, executor: &Executor| drop(draw(term, app, executor, Redraw::Messages));
-    match crate::runtime::exit::exit(app, executor, results, EXIT_LIMIT, (step, settle), paint).await {
+    match crate::runtime::exit::exit(app, executor, results, until, (step, settle), paint).await {
         crate::runtime::exit::Exit::Stays => false,
         crate::runtime::exit::Exit::Ends(why) => {
             *given_up = why;

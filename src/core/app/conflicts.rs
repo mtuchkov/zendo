@@ -150,8 +150,9 @@ pub enum Msg {
     Again { path: PathBuf, text: String },
     /// A change of the file `path` waits for the choice: the question comes again (S74-7).
     Show(PathBuf),
-    /// The list of the changes of the question that shows moves by rows (WRITE-20).
-    Scroll(isize),
+    /// The list of the changes of the question that shows moves by `by` rows; it shows in `room`
+    /// rows of the screen (WRITE-20, S77-1).
+    Scroll { by: isize, room: usize },
 }
 
 /// What the backups tell their parent.
@@ -182,7 +183,7 @@ impl Conflicts {
             Msg::Found { path, found } => self.found(path, found),
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),
-            Msg::Scroll(by) => self.scroll(by),
+            Msg::Scroll { by, room } => self.scroll(by, room),
             Msg::Show(path) => {
                 self.waiting.get_mut(&path).into_iter().for_each(|waiting| waiting.later = false);
                 Vec::new()
@@ -229,6 +230,7 @@ pub use text::{Lost, Row, rows};
 
 #[path = "conflicts_view.rs"]
 mod view;
+pub use view::window;
 #[path = "conflicts_found.rs"]
 mod found;
 

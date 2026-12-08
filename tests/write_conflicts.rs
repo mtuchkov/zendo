@@ -604,3 +604,83 @@ async fn a_save_that_meets_a_foreign_backup_marks_the_text_not_saved() {
     assert!(a.docs.writer().editor().dirty, "the text of zendo is not saved");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A file and a backup that differ in each of 12 paragraphs: 36 rows in the list of the changes.
+fn twelve_changes(name: &str) -> (PathBuf, App) {
+    let text = |who: &str| format!("# A\n\n{}", (0..12).map(|n| format!("paragraph {n} {who}\n\n")).collect::<String>());
+    let root = repo(name, &[(A, &text("theirs")), (&format!("{A}~~"), &text("mine"))]);
+    let mut a = app(&root);
+    a.tick();
+    (root, a)
+}
+
+/// The rows of the question on a screen of `w` x `h`, inside its border: from its title to its
+/// answers.
+fn question_rows(a: &mut App, w: u16, h: u16) -> Vec<String> {
+    let rows = draw(a, w, h);
+    let top = rows.iter().position(|row| row.contains("two versions")).expect("the question");
+    let bottom = rows.iter().position(|row| row.contains("keep the file")).expect("the answers");
+    let inner = |row: &String| row.split('│').nth(1).unwrap_or_default().trim().to_string();
+    rows[top + 1..bottom].iter().map(inner).collect()
+}
+
+/// The rows of the list that show, and the counts of the rows of more above and below.
+fn list_of(rows: &[String]) -> (Vec<String>, usize, usize) {
+    let count = |mark: &str| rows.iter().find_map(|row| row.strip_prefix(mark)?.split(' ').next()?.parse().ok()).unwrap_or(0);
+    let shown = rows.iter().filter(|row| row.starts_with("line ") || row.starts_with("− ") || row.starts_with("+ ")).cloned().collect();
+    (shown, count("↑ "), count("↓ "))
+}
+
+// WRITE-20 (S77-1, S77-2, S77-3, S77-8): the rows of more count each row that does not show; the
+// page, top and bottom keys and the wheel move the list; one `up` at the end moves it.
+#[tokio::test]
+async fn the_list_of_the_changes_moves_by_pages_and_counts_the_rest() {
+    let (root, mut a) = twelve_changes("conflict-pages");
+    let (shown, above, below) = list_of(&question_rows(&mut a, 80, 24));
+    assert_eq!((above, shown.len() + below), (0, 36), "{shown:?}");
+    assert_eq!(shown[0], "line 3");
+    key(&mut a, KeyCode::End);
+    let (end, above, below) = list_of(&question_rows(&mut a, 80, 24));
+    assert_eq!((above + end.len(), below), (36, 0), "{end:?}");
+    assert_eq!(end.last().map(String::as_str), Some("+ paragraph 11 theirs"));
+    key(&mut a, KeyCode::Up);
+    let (up, above_up, _) = list_of(&question_rows(&mut a, 80, 24));
+    assert_eq!(above_up, above - 1, "one up at the end moves the list: {up:?}");
+    key(&mut a, KeyCode::Home);
+    key(&mut a, KeyCode::PageDown);
+    let (page, above, _) = list_of(&question_rows(&mut a, 80, 24));
+    assert_eq!(above, shown.len(), "a page is the rows that showed: {page:?}");
+    use ratatui::crossterm::event::{KeyModifiers, MouseEvent, MouseEventKind};
+    a.on_mouse(MouseEvent { kind: MouseEventKind::ScrollDown, column: 40, row: 12, modifiers: KeyModifiers::NONE });
+    let (_, wheeled, _) = list_of(&question_rows(&mut a, 80, 24));
+    assert_eq!(wheeled, above + 1, "the wheel moves the list");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-20 (S77-4, S77-8): a long row and a row of wide chars end in "…" inside the question.
+#[tokio::test]
+async fn a_long_row_of_the_list_is_cut() {
+    let wide = "漢".repeat(40);
+    let long = "word ".repeat(30);
+    let root = repo("conflict-cut", &[(A, "# A\n"), (&format!("{A}~~"), &format!("# A\n\n{wide}\n\n{long}\n"))]);
+    let mut a = app(&root);
+    a.tick();
+    let rows = question_rows(&mut a, 80, 24);
+    let cut: Vec<&String> = rows.iter().filter(|row| row.starts_with("− ")).collect();
+    assert_eq!(cut.len(), 2, "{rows:?}");
+    // A cell of the screen is one char of a row: a wide char and the blank of its second cell.
+    assert!(cut.iter().all(|row| row.ends_with('…') && row.chars().count() <= 68), "{cut:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-20, OVERLAY-2 (S77-5, S77-8): on a small screen the words of the question keep their
+// rows, the list gets the rows that are left, and the answers show.
+#[tokio::test]
+async fn the_words_of_the_question_stay_on_a_small_screen() {
+    let (root, mut a) = twelve_changes("conflict-small-words");
+    let shown = question_rows(&mut a, 80, 12).join(" ");
+    assert!(shown.contains("Which version stays?") && shown.contains("12 changes of"), "{shown}");
+    let (list, _, below) = list_of(&question_rows(&mut a, 80, 12));
+    assert!(!list.is_empty() && list.len() + below == 36, "{list:?} {below}");
+    let _ = std::fs::remove_dir_all(&root);
+}

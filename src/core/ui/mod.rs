@@ -46,6 +46,7 @@ use chat::*;
 pub use chat_plan::*;
 pub use chip_view::CHIP_DIM;
 pub(crate) use chip_view::chip_view_cells;
+pub(crate) use conflict::conflict_list_room;
 use chip_view::*;
 pub(crate) use cli::blink;
 use cli::*;

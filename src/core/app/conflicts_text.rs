@@ -19,7 +19,7 @@ pub(super) fn question(name: &str, waiting: &Waiting) -> String {
         _ => String::new(),
     };
     let lost = match waiting.lost.len() {
-        0 => format!(" The file has each line of {name}~~."),
+        0 => format!(" The file has each line of {name}~~ that is not empty."),
         1 => format!(" 1 change of {name}~~ is lost with the version from outside:"),
         n => format!(" {n} changes of {name}~~ are lost with the version from outside:"),
     };
@@ -37,13 +37,20 @@ pub struct Lost {
 }
 
 /// The changes of `backup` that `file` does not have: each run of lines of the backup that the
-/// file has not, with the lines of the file in its place.
+/// file has not, with the lines of the file in its place. Blank lines are no change (S77-7), and a
+/// run of as many lines on both sides is a change for each line, so that each lost line has its
+/// own line of the file in its place (S77-6).
 pub(super) fn lost(file: &str, backup: &str) -> Vec<Lost> {
-    let (f, b): (Vec<&str>, Vec<&str>) = (file.lines().collect(), backup.lines().collect());
-    let ops = similar::capture_diff_slices(similar::Algorithm::Patience, &f, &b);
-    let owned = |lines: &[&str]| lines.iter().map(|l| l.to_string()).collect::<Vec<_>>();
+    let with_text = |text: &str| -> Vec<(usize, String)> { text.lines().enumerate().filter(|(_, line)| !line.trim().is_empty()).map(|(i, line)| (i, line.to_string())).collect() };
+    let (f, b) = (with_text(file), with_text(backup));
+    let texts = |lines: &[(usize, String)]| lines.iter().map(|(_, line)| line.clone()).collect::<Vec<_>>();
+    let ops = similar::capture_diff_slices(similar::Algorithm::Patience, &texts(&f), &texts(&b));
     let changes = ops.into_iter().filter(|op| !matches!(op, similar::DiffOp::Equal { .. }) && !op.new_range().is_empty());
-    changes.map(|op| Lost { at: op.new_range().start + 1, backup: owned(&b[op.new_range()]), file: owned(&f[op.old_range()]) }).collect()
+    let pairs = changes.flat_map(|op| {
+        let (old, new) = (op.old_range(), op.new_range());
+        if old.len() == new.len() { old.zip(new).map(|(o, n)| (o..o + 1, n..n + 1)).collect() } else { vec![(old, new)] }
+    });
+    pairs.map(|(old, new)| Lost { at: b[new.start].0 + 1, backup: texts(&b[new]), file: texts(&f[old]) }).collect()
 }
 
 /// One row of the list of the changes: the line of a change, a line that is lost, a line of the

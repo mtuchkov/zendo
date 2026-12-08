@@ -9,10 +9,14 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 /// The held writes go when this is true.
 static GO: AtomicBool = AtomicBool::new(false);
 
+/// The writes of documents that the fake disk got.
+static WRITES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// A write of a document: "held" waits for `GO`, "never" does not end in the time of a test,
 /// "fails" fails; the other commands give nothing.
 fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
+    WRITES.fetch_add(1, Ordering::SeqCst);
     match body.as_str() {
         "held\n" => (0..500).take_while(|_| !GO.load(Ordering::SeqCst)).for_each(|_| std::thread::sleep(Duration::from_millis(10))),
         "never\n" => std::thread::sleep(Duration::from_secs(30)),
@@ -184,7 +188,7 @@ async fn exit_now(app: &mut App, executor: &mut Executor, answers: &mut Unbounde
         settled += 1;
         true
     };
-    let exit = exit(app, executor, answers, limit, (step, settle), |_: &mut App, _: &Executor| {}).await;
+    let exit = exit(app, executor, answers, std::time::Instant::now() + limit, (step, settle), |_: &mut App, _: &Executor| {}).await;
     (exit, settled, start.elapsed())
 }
 
@@ -208,4 +212,170 @@ async fn the_exit_keeps_one_limit_and_names_what_it_gave_up() {
     assert!(took < Duration::from_millis(700), "one limit for the whole exit: {took:?}");
     let Exit::Ends(Some(why)) = exit else { panic!("the exit gave up: {exit:?}") };
     assert!(why.contains("a.md"), "{why}");
+}
+
+/// A write of `body` to `/exit/<name>` that the executor runs.
+fn write_of(app: &mut App, executor: &Executor, name: &str, body: &str) {
+    let path = PathBuf::from(format!("/exit/{name}"));
+    let ((), cmds) = crate::core::app::step::run(app, |app, cmds| crate::core::app::files::write_doc(app, cmds, path, body.into()));
+    cmds.into_iter().for_each(|c| executor.run(c));
+}
+
+fn quit(app: &mut App, executor: &Executor) {
+    let ((), cmds) = crate::core::app::step::run(app, crate::core::app::input::quit);
+    cmds.into_iter().for_each(|c| executor.run(c));
+}
+
+#[tokio::test]
+async fn the_stop_of_the_exit_is_for_each_document() {
+    // WRITE-7, WRITE-3 (S76-3): after a stop for a.md, a failed write of b.md at a later exit stops
+    // it again; a write of b.md that ends does not clear the stop of a.md, whose same text then
+    // leaves.
+    let (mut app, executor, mut answers) = quitting("fails\n");
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await.0, Left::Stays);
+    quit(&mut app, &executor);
+    write_of(&mut app, &executor, "b.md", "fails too\n");
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await.0, Left::Stays, "b.md stops the exit too");
+    write_of(&mut app, &executor, "b.md", "ok\n");
+    let answer = tokio::time::timeout(Duration::from_secs(5), answers.recv()).await.unwrap().unwrap();
+    crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    quit(&mut app, &executor);
+    write_of(&mut app, &executor, "a.md", "fails\n");
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await.0, Left::Ends, "the stop of a.md stays");
+}
+
+#[tokio::test]
+async fn one_limit_holds_across_the_calls_of_the_exit() {
+    // WRITE-7 (S76-2): the steps of the quit wait once (a terminal tells its facts): the loop calls
+    // the exit again, and the limit of the first call holds.
+    let (mut app, mut executor, mut answers) = quitting("never\n");
+    let deadline = std::time::Instant::now() + Duration::from_millis(500);
+    let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    let start = std::time::Instant::now();
+    let first = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
+    assert_eq!(first, Exit::Stays);
+    let second = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
+    assert!(matches!(second, Exit::Ends(Some(_))), "{second:?}");
+    assert!(start.elapsed() < Duration::from_millis(800), "one limit: {:?}", start.elapsed());
+}
+
+/// The exit with the steps of the quit of the program (`settle_quit`).
+async fn exit_settled(app: &mut App, executor: &mut Executor, answers: &mut UnboundedReceiver<Msg>) -> Exit {
+    let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    let settle = |app: &mut App, executor: &Executor| {
+        let (quits, cmds) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
+        cmds.into_iter().for_each(|c| executor.run(c));
+        quits
+    };
+    exit(app, executor, answers, std::time::Instant::now() + Duration::from_secs(5), (step, settle), |_: &mut App, _: &Executor| {}).await
+}
+
+#[tokio::test]
+async fn the_quit_saves_once_before_the_wait() {
+    // WRITE-7 (S76-9): the quit saves the text before the exit waits for the writes; the steps of
+    // the quit save nothing again.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.notes_dir = PathBuf::from("/exit/notes");
+    let key = |app: &mut App, executor: &Executor, k: KeyEvent| crate::core::app::step::update(app, Msg::Key(k), crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::float::open_float);
+    cmds.into_iter().for_each(|c| executor.run(c));
+    "a note".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
+    key(&mut app, &executor, KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+    assert_eq!(exit, Exit::Ends(None));
+    assert_eq!(WRITES.load(Ordering::SeqCst), 1, "one write of the note");
+}
+
+#[tokio::test]
+async fn the_quit_from_the_find_panel_saves_first() {
+    // WRITE-7, FAIL-1 (S76-9): a quit key with no modifier, which the find panel hears, quits as
+    // the other quit keys do; the save of the note of write mode (at the open of the panel, and at
+    // the quit) fails, and zendo stays open.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.notes_dir = PathBuf::from("/exit/notes");
+    let run = |app: &mut App, executor: &Executor, f: &dyn Fn(&mut App, &mut crate::core::app::Commands)| {
+        let ((), cmds) = crate::core::app::step::run(app, |app, cmds| f(app, cmds));
+        cmds.into_iter().for_each(|c| executor.run(c));
+    };
+    run(&mut app, &executor, &|app, cmds| crate::core::app::files::start_write(app, cmds, true));
+    let key = |app: &mut App, executor: &Executor, k: KeyEvent| crate::core::app::step::update(app, Msg::Key(k), crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    "fails".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
+    // A quit key with ctrl goes as a global key over the panel; one with no modifier is the
+    // panel's own.
+    let cfg: crate::keys::KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
+    app.keys = crate::keys::Keymap::new(None, &cfg).0;
+    run(&mut app, &executor, &|app, cmds| crate::core::app::find::open_find(app, cmds));
+    assert_eq!(app.overlays.top(), Some(crate::core::app::overlays::Overlay::Find), "the find panel is open");
+    key(&mut app, &executor, KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE));
+    assert!(app.quit, "the quit key of the find panel quits");
+    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
+}
+
+#[test]
+fn a_way_out_with_no_exit_names_what_it_gave_up() {
+    // WRITE-7 (S76-10): an error of the draw ends the loop with no exit; a write that does not
+    // end in the limit fills `given_up`, so that the last sync of the notes waits for the next
+    // start.
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    write_of(&mut app, &executor, "drawn.md", "never\n");
+    std::thread::sleep(Duration::from_millis(50));
+    let mut given_up = None;
+    let broken: Result<(), &str> = Err("no terminal");
+    assert_eq!(way_out(broken, &mut app, &mut executor, &mut given_up), Err("no terminal"));
+    assert!(given_up.as_deref().is_some_and(|why| why.contains("drawn.md")), "{given_up:?}");
+    let start = std::time::Instant::now();
+    drop(executor);
+    assert!(start.elapsed() < Duration::from_millis(300), "the drop waits no more: {:?}", start.elapsed());
+}
+
+#[test]
+fn a_way_out_with_no_error_changes_nothing() {
+    // WRITE-7 (S76-10): a draw that works leaves the executor alone.
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut given_up = None;
+    let drawn: Result<u8, &str> = Ok(1);
+    assert_eq!(way_out(drawn, &mut crate::core::app::new::tests::app(), &mut executor, &mut given_up), Ok(1));
+    assert_eq!(given_up, None);
+}
+
+#[test]
+fn the_last_words_name_the_sync_only_with_a_notes_repo() {
+    // WRITE-7, FAIL-6 (S76-5): the terminal tells of the notes sync only when a notes repo is set.
+    let why = "zendo ended before the write of a.md ended";
+    assert_eq!(last_words(why, true), format!("zendo: {why}; the notes sync at the next start"));
+    assert_eq!(last_words(why, false), format!("zendo: {why}"));
+}
+
+#[tokio::test]
+async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
+    // WRITE-7, FAIL-1 (S76-9): a quit key with no modifier, which the theme picker hears, saves
+    // the note of write mode; a write that fails keeps zendo open.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.notes_dir = PathBuf::from("/exit/notes");
+    let run = |app: &mut App, executor: &Executor, f: &dyn Fn(&mut App, &mut crate::core::app::Commands)| {
+        let ((), cmds) = crate::core::app::step::run(app, |app, cmds| f(app, cmds));
+        cmds.into_iter().for_each(|c| executor.run(c));
+    };
+    run(&mut app, &executor, &|app, cmds| crate::core::app::files::start_write(app, cmds, true));
+    let key = |app: &mut App, executor: &Executor, k: KeyEvent| crate::core::app::step::update(app, Msg::Key(k), crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    "fails".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
+    let cfg: crate::keys::KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
+    app.keys = crate::keys::Keymap::new(None, &cfg).0;
+    run(&mut app, &executor, &|app, cmds| crate::core::app::modes::picker_msg(app, cmds, crate::core::picker::Msg::Open));
+    assert!(app.picker.open(), "the theme picker is open");
+    key(&mut app, &executor, KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE));
+    assert!(app.quit, "the quit key of the theme picker quits");
+    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
 }

@@ -129,7 +129,7 @@ pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, re
         Err(error) => {
             // WRITE-7, FAIL-1: a write that fails during the exit keeps zendo open, once for its
             // text (S76-3).
-            let stop = app.quit && !app.docs.writes().exit_stopped();
+            let stop = app.quit && !app.docs.writes().stopped_for(&path);
             if stop {
                 writes(app, cmds, crate::core::app::WritesMsg::ExitStopped(path.clone()));
             }

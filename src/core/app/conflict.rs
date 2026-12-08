@@ -20,19 +20,37 @@ pub(crate) fn backups_seen(app: &mut App, cmds: &mut Commands, backups: std::col
 }
 
 /// A key while the question of a backup shows: `yes` keeps the backup, `no` keeps the file, and
-/// `esc` decides later (WRITE-29, WRITE-26).
+/// `esc` decides later (WRITE-29, WRITE-26). The keys that scroll a window move the list of the
+/// changes: a row, a page of the rows that show, the top or the bottom (WRITE-20, S77-3).
 pub(crate) fn key_conflict(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    use crate::keys::QuestionAct;
-    let answer = match (app.keys.get::<QuestionAct>(&k), app.keys.get::<crate::keys::ListAct>(&k)) {
-        (Some(QuestionAct::Yes), _) => Some(Side::Backup),
-        (Some(QuestionAct::No), _) => Some(Side::File),
-        // The list of the changes scrolls (WRITE-20).
-        (_, Some(crate::keys::ListAct::Down)) => return conflicts_msg(app, cmds, ConflictsMsg::Scroll(1)),
-        (_, Some(crate::keys::ListAct::Up)) => return conflicts_msg(app, cmds, ConflictsMsg::Scroll(-1)),
+    use crate::keys::{ChipAct, ListAct, QuestionAct};
+    let answer = match (app.keys.get::<QuestionAct>(&k), app.keys.get::<ListAct>(&k), app.keys.get::<ChipAct>(&k)) {
+        (Some(QuestionAct::Yes), ..) => Some(Side::Backup),
+        (Some(QuestionAct::No), ..) => Some(Side::File),
+        (_, Some(ListAct::Down), _) | (_, _, Some(ChipAct::Down)) => return scroll_conflict(app, cmds, 1),
+        (_, Some(ListAct::Up), _) | (_, _, Some(ChipAct::Up)) => return scroll_conflict(app, cmds, -1),
+        (.., Some(ChipAct::PageDown)) => return scroll_conflict(app, cmds, page(app)),
+        (.., Some(ChipAct::PageUp)) => return scroll_conflict(app, cmds, -page(app)),
+        (.., Some(ChipAct::Top)) => return scroll_conflict(app, cmds, isize::MIN),
+        (.., Some(ChipAct::Bottom)) => return scroll_conflict(app, cmds, isize::MAX),
         _ if k.code == KeyCode::Esc => None,
         _ => return,
     };
     conflicts_msg(app, cmds, ConflictsMsg::Answer(answer));
+}
+
+/// The list of the changes of the question moves by `by` rows, within the rows that it has on
+/// the screen (WRITE-20, S77-1).
+pub(crate) fn scroll_conflict(app: &mut App, cmds: &mut Commands, by: isize) {
+    let room = crate::core::ui::conflict_list_room(app);
+    conflicts_msg(app, cmds, ConflictsMsg::Scroll { by, room });
+}
+
+/// A page of the list of the changes: the rows of the list that show now.
+fn page(app: &App) -> isize {
+    let rows = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
+    let shown = crate::core::app::conflicts::window(rows, crate::core::ui::conflict_list_room(app), app.docs.conflicts().lost_scroll());
+    shown.len.max(1) as isize
 }
 
 /// A click on an answer of the question of a backup (WRITE-29, S74-12).

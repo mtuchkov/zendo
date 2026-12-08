@@ -123,7 +123,7 @@ fn key_question(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
         Overlay::FilePrompt => crate::core::app::files_apply::key_file_prompt(app, cmds, k),
         _ if global == Some(GlobalAct::Quit) => {
             crate::core::app::count::did(app, cmds, Pane::Global, "quit");
-            app.quit = true;
+            quit(app, cmds);
         }
         _ => crate::core::app::find::key_find(app, cmds, k),
     }
@@ -202,8 +202,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         }
         if app.keys.get::<crate::keys::GlobalAct>(&k) == Some(crate::keys::GlobalAct::Quit) {
             crate::core::app::count::did(app, cmds, Pane::Global, "quit");
-            app.quit = true;
-            return;
+            return quit(app, cmds);
         }
         return super::modes::key_theme(app, cmds, k);
     }

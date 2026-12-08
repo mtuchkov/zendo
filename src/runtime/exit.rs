@@ -27,12 +27,14 @@ pub enum Exit {
     Ends(Option<String>),
 }
 
-/// The exit in its order (WRITE-7): the writes of documents end first, within `limit`, while the
+/// The exit in its order (WRITE-7): the writes of documents end first, before `deadline`, which
+/// the loop keeps across the calls of one quit (S76-2), while the
 /// screen draws; a write that fails keeps zendo open before the steps of the quit stop anything
 /// (S76-6); then `settle`, the steps of the quit, which can keep zendo open too; then the commands
 /// in order get the rest of the one limit (S76-2). `step` gives a message to the core and does its
 /// commands.
-pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, limit: Duration, (mut step, mut settle): (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), mut draw: impl FnMut(&mut App, &Executor)) -> Exit {
+pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, deadline: std::time::Instant, (mut step, mut settle): (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), mut draw: impl FnMut(&mut App, &Executor)) -> Exit {
+    let limit = deadline.saturating_duration_since(std::time::Instant::now());
     let started = std::time::Instant::now();
     let shared: &Executor = executor;
     let left = leave(app, results, limit, |app: &mut App, msg: Msg| step(app, shared, msg), |app: &mut App| draw(app, shared)).await;
@@ -75,6 +77,23 @@ pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, mut draw: im
     draw(app, executor);
     executor.give_up();
     Some(why)
+}
+
+/// A way out of the loop with no exit, as an error of the draw: the executor ends within the
+/// time limit, and `given_up` gets what it gave up, so that the last sync of the notes waits for
+/// the next start (WRITE-7, S76-10). A result with no error changes nothing.
+pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, given_up: &mut Option<String>) -> Result<T, E> {
+    if result.is_err() {
+        *given_up = end(app, executor, super::EXIT_LIMIT, |_, _| {});
+    }
+    result
+}
+
+/// What the terminal shows after an exit that gave up `why`: the notes sync waits for the next
+/// start only when a notes repo is set (S76-5).
+pub fn last_words(why: &str, notes: bool) -> String {
+    let sync = if notes { "; the notes sync at the next start" } else { "" };
+    format!("zendo: {why}{sync}")
 }
 
 #[cfg(test)]

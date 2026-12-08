@@ -158,7 +158,7 @@ fn the_exit_does_not_start_a_read_whose_answer_nobody_takes() {
 #[test]
 fn the_exit_does_not_give_up_a_write_that_runs() {
     // WRITE-7: a write that still runs after the limit is not lost: the exit names it, so that
-    // the screen can say it, and `wait` returns when the writes are done.
+    // the screen can say it, and the drop waits for it within the limit.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::default(), results);
     executor.run(write(800));
@@ -167,7 +167,8 @@ fn the_exit_does_not_give_up_a_write_that_runs() {
     assert_eq!(executor.finish(Duration::from_millis(100)), Some("the write of the state of zendo"));
     assert!(asked.elapsed() < Duration::from_millis(700), "the limit is over after {:?}", asked.elapsed());
     assert!(answered(&mut answers).is_empty(), "the write still runs");
-    executor.wait();
+    // The drop waits for them within the limit.
+    drop(executor);
     assert_eq!(answered(&mut answers), ["800", "0"]);
 }
 
@@ -314,7 +315,7 @@ fn an_ordered_command_waits_for_the_writes_of_documents_before_it() {
 #[test]
 fn the_exit_waits_for_the_writes_of_documents() {
     // WRITE-7: the writes of documents run in queues of their own; `finish` waits for them, and
-    // names one that still runs after the limit; `wait` waits for it.
+    // names one that still runs after the limit; the drop waits for it within the limit.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(slow_notes, Context::default(), results);
     executor.run(write_note("a", 200));
@@ -327,7 +328,8 @@ fn the_exit_waits_for_the_writes_of_documents() {
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(executor.finish(Duration::from_millis(100)), Some("the write of a document"));
     assert!(answers_now(&mut answers).is_empty(), "the write still runs");
-    executor.wait();
+    // The drop waits for them within the limit.
+    drop(executor);
     assert_eq!(answers_now(&mut answers), ["a:900"]);
 }
 

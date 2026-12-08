@@ -1,5 +1,6 @@
 //! The backups that wait, alone (COMP-4).
 use super::*;
+use super::view::{Window, last_scroll};
 use std::time::{Duration, SystemTime};
 
 fn path() -> PathBuf {
@@ -230,21 +231,73 @@ fn the_question_shows_each_lost_change() {
     assert!(lost("x\nnew from outside\n", "x\n").is_empty(), "a line that only the file has loses nothing of name~~");
 }
 
-// WRITE-20: the list of the changes scrolls within its rows; a new read of the files starts it at
-// the top.
+// WRITE-20 (S77-1): the list of the changes scrolls within its rows, no further than its last
+// full window; a new read of the files starts it at the top.
 #[test]
 fn the_list_of_the_changes_scrolls() {
     let mut c = kept();
+    assert_eq!(c.lost_rows().unwrap().len(), 3);
     assert_eq!(c.lost_scroll(), 0);
-    c.update(Msg::Scroll(1));
+    c.update(Msg::Scroll { by: 1, room: 2 });
     assert_eq!(c.lost_scroll(), 1);
-    c.update(Msg::Scroll(100));
-    assert_eq!(c.lost_scroll(), c.lost_rows().unwrap().len() - 1, "not past the last row");
-    c.update(Msg::Scroll(-100));
-    assert_eq!(c.lost_scroll(), 0);
-    c.update(Msg::Scroll(1));
+    c.update(Msg::Scroll { by: 100, room: 2 });
+    assert_eq!(c.lost_scroll(), 2, "the last window of 2 rows: the row of more and the last row");
+    c.update(Msg::Scroll { by: 1, room: 3 });
+    assert_eq!(c.lost_scroll(), 0, "the whole list fits: no scroll");
+    c.update(Msg::Scroll { by: 1, room: 2 });
     c.update(Msg::Found { path: path(), found: both(text("zendo\nagain\n"), text("zendo\nmine\n")) });
     assert_eq!(c.lost_scroll(), 0);
+}
+
+// WRITE-20 (S77-1, S77-2): each row of the list can show in each room, the rows of more count the
+// rows that do not show, and the last scroll shows the last row with no row of more below.
+#[test]
+fn the_window_of_the_list_shows_each_row_and_counts_the_rest() {
+    for (n, room, scroll) in (0..30).flat_map(|n| (0..12).flat_map(move |room| (0..34).map(move |scroll| (n, room, scroll)))) {
+        let w = window(n, room, scroll);
+        let case = format!("{n} rows, room {room}, scroll {scroll}: {w:?}");
+        assert!(w.len + usize::from(w.above) + usize::from(w.below) <= room, "{case}");
+        assert_eq!(w.above, w.start > 0 && room >= 2, "a row of more above when rows are above: {case}");
+        assert!(!w.below || w.start + w.len < n, "{case}");
+        assert!(w.below || w.start + w.len == n || room < 3, "a row of more below when rows are below: {case}");
+        assert!(w.start <= last_scroll(n, room) && w.start + w.len <= n, "{case}");
+        assert!(room == 0 || n == 0 || w.len >= 1, "a row of the list shows: {case}");
+        let last = window(n, room, last_scroll(n, room));
+        assert!(room == 0 || last.start + last.len == n, "the last scroll shows the last row: {case}");
+    }
+    assert_eq!(window(36, 10, 0), Window { start: 0, len: 9, above: false, below: true });
+    assert_eq!(window(36, 10, 100), Window { start: 27, len: 9, above: true, below: false });
+    assert_eq!(window(36, 10, 5), Window { start: 5, len: 8, above: true, below: true });
+}
+
+// WRITE-20 (S77-6): when each paragraph changed on both sides, each lost paragraph has its own
+// paragraph of the file in its place.
+#[test]
+fn each_lost_paragraph_has_its_paragraph_in_its_place() {
+    let text = |who: &str| -> String { format!("# A\n\n{}", (0..12).map(|n| format!("paragraph {n} {who}\n\n")).collect::<String>()) };
+    let changes = lost(&text("theirs"), text("mine").trim_end());
+    assert_eq!(changes.len(), 12, "{changes:?}");
+    for (n, change) in changes.iter().enumerate() {
+        assert_eq!(change, &Lost { at: 3 + 2 * n, backup: vec![format!("paragraph {n} mine")], file: vec![format!("paragraph {n} theirs")] });
+    }
+}
+
+// WRITE-20 (S77-7): a blank line is no lost change: a backup with one blank line more loses
+// nothing to read, and the question says that the file has each line with text.
+#[test]
+fn a_blank_line_is_no_lost_change() {
+    assert_eq!(lost("# A\nfirst\n", "# A\n\nfirst\n\n"), Vec::new());
+    assert_eq!(lost("# A\n\nfirst\n", "# A\n\nfirst\n\nsecond\n"), vec![Lost { at: 5, backup: vec!["second".into()], file: Vec::new() }]);
+    let mut c = Conflicts::default();
+    c.update(Msg::Found { path: path(), found: both(text("# A\nfirst\n"), text("# A\n\nfirst\n")) });
+    assert!(c.shown().unwrap().1.contains("The file has each line of a.md~~ that is not empty."), "{:?}", c.shown());
+}
+
+// WRITE-20 (S77-8, Q12): a line that each text has once, as the title, holds its place: the lost
+// change is the line around it that the file has not, not the title.
+#[test]
+fn a_line_that_each_text_has_once_holds_its_place() {
+    assert_eq!(lost("# A\nend\nend\n", "end\n# A\n"), vec![Lost { at: 1, backup: vec!["end".into()], file: Vec::new() }]);
 }
 
 // WRITE-19 (S74-21): a keep that failed and goes again with a later text keeps that text as the

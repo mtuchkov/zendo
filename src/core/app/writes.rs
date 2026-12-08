@@ -59,7 +59,7 @@ pub struct Writes {
     /// A write of this path with this text failed during an exit, and zendo stayed open: the next
     /// exit does not stop for it. A new text of the path or a write that ends clears it (WRITE-7,
     /// S76-3).
-    exit_stopped: Option<(PathBuf, String)>,
+    exit_stopped: Vec<(PathBuf, String)>,
 }
 
 impl Writes {
@@ -67,9 +67,7 @@ impl Writes {
     /// Gives the base of the command: what the file holds when the command runs, if nothing
     /// changes it from outside. That is the text of the request before this one, while one waits.
     fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Base {
-        if self.exit_stopped.as_ref().is_some_and(|(stopped, was)| stopped == path && was != text) {
-            self.exit_stopped = None;
-        }
+        self.exit_stopped.retain(|(stopped, was)| stopped != path || was == text);
         match self.waiting.get_mut(path) {
             Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text.to_string())), queued: true },
             None => {
@@ -95,7 +93,7 @@ impl Writes {
     /// The runtime wrote: the file holds `disk`. Gives the steps that go on now, when that was
     /// the last request for the path.
     fn written(&mut self, path: &Path, disk: &str) -> Vec<AfterWrite> {
-        self.exit_stopped = None;
+        self.exit_stopped.retain(|(stopped, _)| stopped != path);
         let Some(waiting) = self.waiting.get_mut(path) else { return Vec::new() };
         waiting.disk = Some(disk.to_string());
         if waiting.latest != disk {
@@ -192,7 +190,7 @@ impl Writes {
 
     /// The exit stopped once for the text of `path` that waits now (S74-20).
     pub fn stopped_for(&self, path: &Path) -> bool {
-        self.exit_stopped.as_ref().is_some_and(|(stopped, text)| stopped == path && self.waiting.get(path).is_some_and(|w| w.latest == *text))
+        self.exit_stopped.iter().any(|(stopped, text)| stopped == path && self.waiting.get(path).is_some_and(|w| w.latest == *text))
     }
 
     /// No write waits for an answer of the runtime: the writes that wait for the choice of a
@@ -201,15 +199,12 @@ impl Writes {
         self.waiting.keys().all(|path| self.held.contains(path))
     }
 
-    /// A write failed during an exit, and zendo stayed open once.
-    pub fn exit_stopped(&self) -> bool {
-        self.exit_stopped.is_some()
-    }
 
     /// A write of `path` failed during an exit, which stopped for it (S76-3).
     fn stop_exit(&mut self, path: PathBuf) {
         let text = self.waiting.get(&path).map(|w| w.latest.clone()).unwrap_or_default();
-        self.exit_stopped = Some((path, text));
+        self.exit_stopped.retain(|(stopped, _)| *stopped != path);
+        self.exit_stopped.push((path, text));
     }
 
     pub fn is_empty(&self) -> bool {
