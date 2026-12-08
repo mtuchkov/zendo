@@ -210,15 +210,15 @@ fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
     }
 }
 
-/// The name of a waiting move that `op` would reach before the move: the file of that name is
-/// not there yet (S76-36), and a file that took the name first would make the move fail (S76-37).
+/// The name of a waiting move, or the folder of one, that `op` would reach before the move: the
+/// file of that name is not there yet (S76-36), and a file or a folder that took the name first,
+/// or a folder that moved or went, would make the move fail (S76-37, S76-40).
 fn waits_for_a_move(app: &App, op: &FileOp) -> Option<PathBuf> {
-    let path = match op {
-        FileOp::Delete { path } | FileOp::Make { path, .. } => path,
-        FileOp::Move { old, target, .. } => [old, target].into_iter().find(|path| app.docs.moves_into(path))?,
-        FileOp::MakeFolder { .. } => return None,
+    let names = match op {
+        FileOp::Delete { path } | FileOp::Make { path, .. } | FileOp::MakeFolder { path } => vec![path],
+        FileOp::Move { old, target, .. } => vec![old, target],
     };
-    app.docs.moves_into(path).then(|| path.clone())
+    names.into_iter().find(|path| app.docs.moves_under(path)).cloned()
 }
 
 /// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,

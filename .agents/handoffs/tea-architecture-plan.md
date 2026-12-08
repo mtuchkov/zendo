@@ -725,6 +725,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C32, 2026-12-07, found in the D28-12 fix) Enter at column 0 of an indented code line
     doubles the indent: "    fn two() {" becomes "" and "        fn two() {" (`src/text/editor/
     fence.rs`). An editor defect outside this branch's scope; to fix with a test after stage 7.
+    Fixed in 127a9076: the new line gets only the indent before the cursor; S81-51 keeps a tab
+    indent as tabs. Open question (S81-52): FILES-23 says only that a new line gets the indent of
+    the line before it, and the rule of a code block in `text-formatting.md` has no ID; what Enter
+    inside the indent does needs requirement text from the user. Default: the behavior of
+    127a9076, with the tests named FILES-23 until the user words it.
     (C33, 2026-12-07, W2R-15) The first wrap of a 1 MB line of emoji with skin tones and combining
     marks in the chip window takes about 12 ms, once per line and width (cached after); over the
     8 ms of BUDGET-1; a rework of the cluster path; to look at with 8.2.
@@ -1267,6 +1272,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   Again on 2026-12-07 at 0.140.73: one SIGSEGV in
   `text::decor::tests::one_cache_across_edits_gives_the_colors_of_the_whole` (syntect) while a
   critic ran release probes beside it; 5 runs of the test and the next full run were clean.
+  Worse on 2026-12-08 04:40-04:50 at load 34-38: a test binary on disk (chat_flows) crashed in
+  every test at one code offset until it was linked again (kernel: segfault error 15 at the same
+  offset in each process), a syntect test failed with "corrupt deflate stream" of its embedded
+  data, and two more runs each had one unrelated crash; `git fsck` was clean and the next full
+  run passed. The machine corrupts data in memory under load: the user should test or lower the
+  RAM profile. Until then: a red run is repeated, a binary that crashes at once is linked again.
   6.4.4 done (under review): the diff of the delta pane is a command (`Cmd::Diff` on
   `Msg::Frame` while the pane shows, a cheap key of path, base identity, editor version and
   width; one ask in flight); the runtime computes theme-free rows (new hues `AddBg`, `AddEm`,

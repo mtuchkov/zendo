@@ -56,7 +56,8 @@ impl Editor {
             self.split_line(true);
         } else {
             self.split_line(false);
-            self.insert_str(&indent);
+            // The indent goes as it is: a tab stays a tab (S81-51).
+            indent.chars().for_each(|c| self.insert(c));
         }
         // The closing fence is the line after the cursor.
         self.touch(self.row..self.row + 2);

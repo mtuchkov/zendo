@@ -71,8 +71,9 @@ fn code_in_a_line_marks_backticks() {
     assert_eq!(e.text(), "call run now");
 }
 
-// TEXT-7 (C32): Enter at the start of an indented line of code, or inside its indent, moves the
-// line down with its indent as it is: the new line gets only the indent before the cursor.
+// FILES-23 (C32, S81-52): Enter at the start of an indented line of code, or inside its indent,
+// moves the line down with its indent as it is: the new line gets only the indent before the
+// cursor. The same holds in a code block of prose, whose rule has no ID yet.
 #[test]
 fn enter_in_the_indent_of_code_keeps_the_indent_once() {
     for (prose, text, row) in [(false, "fn one() {}\n    fn two() {", 1), (true, "```\n    fn two() {\n```", 1)] {
@@ -85,4 +86,19 @@ fn enter_in_the_indent_of_code_keeps_the_indent_once() {
             assert_eq!((e.row, e.col), (row + 1, col), "the cursor before the text of the line");
         }
     }
+}
+
+// FILES-23 (S81-51): a new line in code gets the indent of the line before it as it is: a tab stays
+// a tab, as a recipe of a Makefile needs.
+#[test]
+fn enter_keeps_a_tab_indent() {
+    let mut e = Editor::new("all:\n\techo hi");
+    (e.row, e.col) = (1, "\techo hi".chars().count());
+    e.enter(false);
+    e.insert('x');
+    assert_eq!(e.text(), "all:\n\techo hi\n\tx");
+    let mut inside = Editor::new("\t\tfn two() {");
+    (inside.row, inside.col) = (0, 1);
+    inside.enter(false);
+    assert_eq!(inside.text(), "\t\n\t\tfn two() {", "Enter inside a tab indent");
 }

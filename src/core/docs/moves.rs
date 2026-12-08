@@ -78,6 +78,11 @@ impl Moves {
         self.0.iter().any(|ask| ask.new == path)
     }
 
+    /// A waiting move goes to the name `path`, or to a name inside the folder `path`.
+    pub(super) fn goes_under(&self, path: &Path) -> bool {
+        self.0.iter().any(|ask| ask.new.starts_with(path))
+    }
+
     /// The name where the waiting moves take the file of `path`, one after the other; none when
     /// they take it nowhere else.
     pub(super) fn to(&self, path: &Path) -> Option<PathBuf> {
@@ -118,6 +123,12 @@ impl Docs {
     /// A move that the core asked for goes to `path` and waits for its answer (S76-35).
     pub(crate) fn moves_into(&self, path: &std::path::Path) -> bool {
         self.moving.goes_to(path)
+    }
+
+    /// A move that the core asked for goes to `path`, or into the folder `path`, and waits for its
+    /// answer: a file or a folder operation there would make it fail (S76-37, S76-40).
+    pub(crate) fn moves_under(&self, path: &std::path::Path) -> bool {
+        self.moving.goes_under(path)
     }
 
     /// The moves that wait for the move to `path`, in order (S76-34).

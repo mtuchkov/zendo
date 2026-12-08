@@ -601,3 +601,17 @@ fn a_rename_of_a_note_whose_move_waits_waits_for_it() {
     assert!(!goes(&mut app, FileOp::Move { old: c, target: PathBuf::from("/r/docs/notes/d.md"), done: Some("renamed") }), "the rename waits for the move");
     assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
 }
+
+#[test]
+fn a_folder_operation_on_the_names_of_a_waiting_move_waits_for_it() {
+    // FILES-13 (S76-40): a new folder at the target of a held move, or a rename or a delete of the
+    // folder that holds the names of the moves, would make the held move fail: they wait too.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let mut app = moving_twice(&a, &b, &c);
+    let notes = PathBuf::from("/r/docs/notes");
+    assert!(!goes(&mut app, FileOp::MakeFolder { path: c.clone() }), "a folder at the target");
+    assert!(!goes(&mut app, FileOp::Move { old: notes.clone(), target: PathBuf::from("/r/docs/n2"), done: Some("renamed") }), "a rename of the folder");
+    assert!(!goes(&mut app, FileOp::Delete { path: notes }), "a delete of the folder");
+    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(goes(&mut app, FileOp::MakeFolder { path: PathBuf::from("/r/docs/notes-old") }), "a folder with a longer name goes");
+}
