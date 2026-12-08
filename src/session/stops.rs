@@ -1,8 +1,9 @@
 //! The stop of the programs of the terminals (SESSIONS-19, TERM-18, S81-53): the thread that waits
 //! for each program stops it off the loop. At the end of the exit, what did not end within its limit
-//! is killed: the program with its process group, and the group in the foreground of its terminal
-//! when that group is still in the session of the program (S81-70, S81-81). A job that the user put
-//! out of the hang-up in a group of its own stays.
+//! is killed: the program while its waiter has not reaped it, and the group in the foreground of its
+//! terminal when that is not the group of the program and is still in its session, the job of an
+//! interactive shell (S81-70, S81-81, S81-100). The group of the program is not killed: it holds what
+//! the user keeps, such as a server that a tool started with `nohup` (C46).
 use super::{Cli, Sessions};
 use rustix::process::{Pid, Signal};
 use std::os::fd::OwnedFd;
@@ -39,23 +40,20 @@ impl Stopped {
         (ours && Some(group) != self.pid()).then_some(group)
     }
 
-    /// Something of it is still there: the program, a process of its group, or its group in the
-    /// foreground. A stop with nothing left keeps no id, so an id that the system gives again
-    /// later is never killed (S81-81).
+    /// Something of it is still there to kill: the program, or a job in the foreground of its
+    /// terminal. A stop with nothing left keeps no id, so an id that the system gives again later
+    /// is never killed (S81-81, S81-100).
     fn left(&self) -> bool {
-        let group = self.pid().is_some_and(|pid| rustix::process::test_kill_process_group(pid).is_ok());
-        !self.ended() || group || self.foreground().is_some()
+        !self.ended() || self.foreground().is_some()
     }
 
-    /// Kill what is left: the group in the foreground of the terminal, the group of the program, and
-    /// the program while its waiter has not reaped it, so its pid is still the program's.
+    /// Kill what is left: the job in the foreground of the terminal, and the program while its
+    /// waiter has not reaped it, so its pid is still the program's.
     fn kill(&self) {
         if let Some(group) = self.foreground() {
             let _ = rustix::process::kill_process_group(group, Signal::KILL);
         }
-        let Some(pid) = self.pid() else { return };
-        let _ = rustix::process::kill_process_group(pid, Signal::KILL);
-        if !self.ended() {
+        if let Some(pid) = self.pid().filter(|_| !self.ended()) {
             let _ = rustix::process::kill_process(pid, Signal::KILL);
         }
     }
@@ -80,6 +78,7 @@ impl Sessions {
         while self.stopped.iter().any(|program| !program.ended()) && Instant::now() < until {
             std::thread::sleep(LOOK);
         }
+        self.stopped.retain(Stopped::left);
         self.stopped.drain(..).for_each(|program| program.kill());
     }
 }

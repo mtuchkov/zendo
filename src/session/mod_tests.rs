@@ -150,14 +150,46 @@ async fn the_end_kills_the_foreground_command_of_a_terminal() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// SESSIONS-19, TERM-18 (S81-71): the end of the limit kills the group of the program: a child in
-// that group, which ignores the hang-up, ends though the program itself ended at the hang-up and
-// no shell runs it as a job of its own.
+/// A process of the test in a session and a group of its own, as a program of the system that is
+/// no program of zendo; its pid.
+fn stranger() -> std::process::Child {
+    use std::os::unix::process::CommandExt;
+    let mut sleep = std::process::Command::new("sleep");
+    sleep.arg("1000");
+    // SAFETY: `setsid` is async-signal-safe; the closure allocates nothing.
+    unsafe {
+        sleep.pre_exec(|| rustix::process::setsid().map(drop).map_err(std::io::Error::from));
+    }
+    sleep.spawn().expect("a process of the test")
+}
+
+/// The process `pid` is there and not a zombie, after a moment for a kill to land.
+fn alive(pid: u32) -> bool {
+    std::thread::sleep(Duration::from_millis(150));
+    !gone(pid)
+}
+
+// SESSIONS-19 (S81-100): the end does not kill the group of a program that its waiter reaped: an
+// unrelated process that has the same id now survives.
 #[test]
-fn the_end_kills_the_group_of_the_program() {
-    let dir = folder("program-group");
+fn the_end_kills_no_group_of_a_reaped_program() {
+    let mut other = stranger();
+    let mut s = Sessions::default();
+    s.stopped.push(stops::Stopped { pid: Some(other.id()), master: None, foreground: None, reaped: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)) });
+    s.finish(std::time::Instant::now());
+    let survived = alive(other.id());
+    let _ = other.kill();
+    let _ = other.wait();
+    assert!(survived, "the end killed a group that is not the program's any more");
+}
+
+// SESSIONS-19, C46 (S81-100, S81-82): a child that the program put out of the hang-up in its own
+// group, as a server that a tool starts with `nohup`, survives the quit.
+#[test]
+fn a_nohup_child_of_the_program_survives_the_end() {
+    let dir = folder("nohup-child");
     let pid_file = dir.join("child.pid");
-    let script = format!("sh -c 'trap \"\" HUP; echo $$ > {}; while :; do sleep 0.1; done' & exec sleep 1000", pid_file.display());
+    let script = format!("nohup sleep 1000 >/dev/null 2>&1 & echo $! > {}; exec sleep 1000", pid_file.display());
     let mut s = Sessions::default();
     s.slots[0] = Some(Cli::of_script(&script));
     let until = std::time::Instant::now() + Duration::from_secs(10);
@@ -165,20 +197,28 @@ fn the_end_kills_the_group_of_the_program() {
         std::thread::sleep(Duration::from_millis(20));
     }
     let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
-    s.stop_all();
-    // The program ends at the hang-up; its child does not.
-    std::thread::sleep(Duration::from_millis(500));
-    s.finish(std::time::Instant::now());
-    let until = std::time::Instant::now() + Duration::from_millis(300);
-    while !gone(child) && std::time::Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let left = !gone(child);
-    if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)).filter(|_| left) {
+    s.finish(std::time::Instant::now() + Duration::from_secs(2));
+    let survived = alive(child);
+    if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)) {
         let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
     }
-    assert!(!left, "the child in the group of the program outlived the end");
+    assert!(survived, "the end killed the nohup child of the program");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// SESSIONS-19 (S81-104): a foreground group that is in another session is no job of the terminal:
+// the end does not kill it.
+#[test]
+fn the_end_kills_no_foreground_group_of_another_session() {
+    let mut other = stranger();
+    let mut s = Sessions::default();
+    let foreground = i32::try_from(other.id()).ok();
+    s.stopped.push(stops::Stopped { pid: Some(std::process::id()), master: None, foreground, reaped: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)) });
+    s.finish(std::time::Instant::now());
+    let survived = alive(other.id());
+    let _ = other.kill();
+    let _ = other.wait();
+    assert!(survived, "the end killed a group of another session");
 }
 
 // SESSIONS-19 (S81-81): a stop whose program and groups are all gone keeps no id: a later end does

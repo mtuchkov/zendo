@@ -781,8 +781,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C46, 2026-12-08, S81-70) What a quit stops: zendo hangs up each terminal and kills its program
     if it ignores the hang-up; a background job of a shell that ignores the hang-up, a foreground
     job that ignores it, and a child of a direct program that ignores it survive the quit.
-    Default: at the end of the exit limit also kill the foreground process group of each terminal
-    and the group of its program; background jobs that the user put out of the hang-up stay.
+    Default: at the end of the exit limit also kill the program while it is not reaped and the
+    foreground process group of each terminal when that is not the group of the program; the group
+    of the program is not killed (S81-100, S81-101), so a `nohup` child of a tool stays.
     (C43, 2026-12-08) A critic saw zendo ignore every key from 04:22 on, in tmux, with one HOME and
     repo shared by many runs, at 2d2b34d7 and at ffc703b7: the tips frame stayed, ctrl-q did
     nothing, the input thread read plain keys. Two replays of the critic's sessions on a fresh HOME
@@ -1455,12 +1456,21 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   "not written yet" in their approved text, though the tests exist now; and `internals.md` is
   `implemented` while four of its children stay `approved`. Correction (S81-75): `internals.md` has
   no requirement rows of its own, so nothing tests it; with four children `approved`, it is set back
-  to `approved` until they are implemented. The words "not written yet" wait for the user. (C46, S81-70, S81-81) At the end of the exit limit zendo kills the group of each program
-  and the group in the foreground of its terminal, read again at the end and only while it is in
-  the session of the program; a stop whose program and groups are gone keeps no id. A job that the
-  user put out of the hang-up in a group of its own stays after zendo. Default: as now. Open for
-  the user (S81-82): a command that ignores the hang-up in a shell with `set +m`, or a child of a
-  program script in a group of its own (a tool of Claude Code), survives the quit. Default: accept.
+  to `approved` until they are implemented. The words "not written yet" wait for the user. (C46, S81-70, S81-81, S81-100, S81-101) At the end of the exit limit zendo kills each program
+  that its waiter has not reaped, and the group in the foreground of its terminal, read again at
+  the end, only while it is in the session of the program and is not the group of the program; a
+  stop whose program ended and that has no such group keeps no id. zendo does not kill the group of
+  the program: a reaped pid can be given again, and the group holds what a tool keeps, such as a
+  server under `nohup`. What survives the quit: a child that ignores the hang-up in the group of
+  the program (`nohup cmd &` of a tool, or a command of a shell with `set +m` that ignores it), and
+  a job in a group of its own. What ends: the program, and the foreground job of an interactive
+  shell. Default: as now. Open for the user (S81-101): should a `nohup` child of a tool outlive
+  zendo? Default: yes.
+  (S76-55) WRITE-4 says "While a write runs or waits, the status bar shall show it." Outside the
+  quit, "saving…" shows only after a write has run or waited 300 ms, so a short write shows no
+  sign. Proposed text for the user: "While a write runs or waits for longer than 300 ms, or while
+  the quit waits for writes, the status bar shall show it." Default: keep the 300 ms; the text of
+  WRITE-4 waits for the user.
 - [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.
