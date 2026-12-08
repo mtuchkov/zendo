@@ -1,9 +1,11 @@
 //! FAIL-2: zendo writes user data only through `zendo::atomic`, so a write is complete or does not
 //! happen. The writer of the documents is the writer of the runtime (`runtime/writer.rs`, one
 //! queue for each path), which writes in place with a backup through `atomic::lock` and
-//! `Locked::write` (ADR 0029, WRITE-8); the config and the setup write through `atomic::write`. A
-//! file of `src` may write a file in another way only when it is in `OWN`: it writes a file of
-//! zendo itself, not user data.
+//! `Locked::write` (ADR 0029, WRITE-8); the config, the keymap, doctor, setup and the fonts write
+//! the same way through `atomic::in_place`, under the locks of the runtime (WRITE-17). A file of
+//! `src` may write a file in another way only when it is in `OWN`: it writes a file of zendo itself,
+//! not user data. The write by a temporary file and a rename (`atomic::write`) puts a new file in
+//! place of the old one, so it is only for the files of `RENAMES` (ADR 0029, WRITE-5).
 
 use std::path::{Path, PathBuf};
 
@@ -36,6 +38,18 @@ const OWN: [(&str, &str); 22] = [
 /// The calls that write a file.
 const WRITES: [&str; 3] = ["fs::write(", "File::create(", "OpenOptions::new("];
 
+/// The files of `src` that write a file by a temporary file and a rename, with what they write:
+/// files of zendo itself, and a link that becomes a file.
+const RENAMES: [(&str, &str); 4] = [
+    ("src/board/beats.rs", "the heartbeats of the sessions on the message board"),
+    ("src/board/journal.rs", "the compaction of the journal of the message board (ADR 0021)"),
+    ("src/setup/doctor/fix.rs", "the copy of the structure file in the data folder of zendo, before a fix"),
+    ("src/setup/sync/", "the files of the notes sync in its folders and in `.git/zendo`, and a link of the notes that the remote made a file: the link becomes a file, and the file that it named stays"),
+];
+
+/// The calls of the write by a temporary file and a rename.
+const RENAME_WRITES: [&str; 3] = ["atomic::write(", "atomic::write_with(", "atomic::replace("];
+
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
@@ -47,29 +61,47 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The files of `src`, from the root of the crate, that call a write of `WRITES`.
-fn writers() -> Vec<String> {
+/// The files of `src`, from the root of the crate, that call a write of `calls`.
+fn writers(calls: &[&str]) -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
     let mut out: Vec<String> = files
         .iter()
-        .filter(|p| WRITES.iter().any(|w| std::fs::read_to_string(p).unwrap().contains(w)))
+        .filter(|p| calls.iter().any(|w| std::fs::read_to_string(p).unwrap().contains(w)))
         .map(|p| p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"))
         .collect();
     out.sort();
     out
 }
 
-fn own(file: &str) -> bool {
-    OWN.iter().any(|(p, _)| if p.ends_with('/') { file.starts_with(p) } else { file == *p })
+/// `file` is in `list`: its name, or a folder that ends with `/`.
+fn listed(list: &[(&str, &str)], file: &str) -> bool {
+    list.iter().any(|(p, _)| if p.ends_with('/') { file.starts_with(p) } else { file == *p })
+}
+
+/// The entries of `list` that no file of `writers` matches.
+fn stale<'a>(list: &[(&'a str, &str)], writers: &[String]) -> Vec<&'a str> {
+    list.iter().map(|(p, _)| *p).filter(|p| !writers.iter().any(|f| listed(&[(p, "")], f))).collect()
 }
 
 #[test]
 fn user_data_goes_through_the_atomic_write() {
-    let writers = writers();
-    let direct: Vec<&String> = writers.iter().filter(|f| !own(f)).collect();
+    let writers = writers(&WRITES);
+    let direct: Vec<&String> = writers.iter().filter(|f| !listed(&OWN, f)).collect();
     assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (Cmd::WriteNote, atomic::Locked::write), other user data through zendo::atomic, or add the file to OWN when it writes a file of zendo itself:\n{direct:#?}");
-    let stale: Vec<&str> = OWN.iter().map(|(p, _)| *p).filter(|p| !writers.iter().any(|f| if p.ends_with('/') { f.starts_with(p) } else { f == p })).collect();
+    let stale = stale(&OWN, &writers);
     assert!(stale.is_empty(), "these entries of OWN write no file any more; remove them:\n{stale:#?}");
+}
+
+// FAIL-2, WRITE-5, WRITE-8, ADR 0029: user data goes in place, with a backup, under the lock:
+// the config, the keymap, doctor, setup and the fonts too. Only the files of `RENAMES` write by a
+// temporary file and a rename.
+#[test]
+fn user_data_is_written_in_place() {
+    let writers = writers(&RENAME_WRITES);
+    let renames: Vec<&String> = writers.iter().filter(|f| !listed(&RENAMES, f)).collect();
+    assert!(renames.is_empty(), "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to RENAMES when it writes a file of zendo itself:\n{renames:#?}");
+    let stale = stale(&RENAMES, &writers);
+    assert!(stale.is_empty(), "these entries of RENAMES write no file by a rename any more; remove them:\n{stale:#?}");
 }

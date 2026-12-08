@@ -187,3 +187,31 @@ fn init_outside_a_repository_fails() {
     let written: Vec<PathBuf> = zendo_files(&root, &home).into_iter().filter(|f| f.exists()).collect();
     assert!(written.is_empty(), "init writes no file: {written:?}\n{out}");
 }
+
+// WRITE-17, ADR 0029, CMD-16: the command line takes the locks of the files of the user in the
+// folder of the runtime, `~/.zendo/locks`: while a zendo holds the lock of `CLAUDE.md`, `zendo
+// init` does not write it, and says so.
+#[test]
+fn init_waits_for_the_lock_of_the_runtime() {
+    let (root, home) = repo("init-lock");
+    let held = zendo::atomic::lock(&home.join(".zendo/locks"), &root.join("CLAUDE.md")).unwrap();
+    let (ok, out) = zendo(&root, &home, &["init"]);
+    drop(held);
+    assert!(!ok && out.contains("cannot write") && out.contains("CLAUDE.md"), "{out}");
+    assert!(!root.join("CLAUDE.md").exists(), "{out}");
+    assert!(root.join("project-structure.toml").exists(), "the other files are written: {out}");
+}
+
+// WRITE-5, ADR 0029, STRUCT-2: the fix of zendo goes in place into the structure file, so a second
+// hard link sees it.
+#[cfg(unix)]
+#[test]
+fn the_fix_of_zendo_keeps_the_identity_of_the_file() {
+    let (root, home) = repo("quick-in-place");
+    let (file, link) = (root.join("project-structure.toml"), root.parent().unwrap().join("second.toml"));
+    std::fs::write(&file, "# mine\n[[entry]]\npath = \"./docs\"\ndescription = \"Docs.\"\n").unwrap();
+    std::fs::hard_link(&file, &link).unwrap();
+    let (ok, out) = doctor(&root, &home, &["--fix"]);
+    assert!(ok && out.contains("zendo fixed"), "{out}");
+    assert!(std::fs::read_to_string(&link).unwrap().contains("about = \"Docs.\""), "the second link sees the fix: {out}");
+}

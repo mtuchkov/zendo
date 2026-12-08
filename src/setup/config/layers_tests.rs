@@ -306,7 +306,7 @@ fn setup_writes_the_settings_into_the_profile_file() {
     let mut cfg = load(&config, Some("work")).cfg;
     let before = cfg.copy();
     cfg.notes = Some(super::super::Notes::Repo(super::super::NotesRepo { path: "/work".into(), machine: "m".into(), sync_seconds: 15 }));
-    save_into(&settings_file(&config, Some("work")), &before, &cfg).unwrap();
+    save_into(&config.with_file_name("locks"), &settings_file(&config, Some("work")), &before, &cfg).unwrap();
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", "the config stays");
     let l = load(&config, Some("work"));
     assert_eq!((l.cfg.notes_repo().cloned().map(|n| n.path.display().to_string()), l.env.map(|e| e["A"].clone())), (Some("/work".into()), Some("1".into())));
@@ -322,7 +322,7 @@ fn setup_writes_notes_false_into_a_new_profile_file() {
     let mut cfg = load(&config, Some("work")).cfg;
     let before = cfg.copy();
     cfg.notes = Some(super::super::Notes::Off);
-    save_into(&file, &before, &cfg).unwrap();
+    save_into(&config.with_file_name("locks"), &file, &before, &cfg).unwrap();
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(text.starts_with("# zendo config.") && text.trim_end().ends_with("notes = false"), "{text}");
     assert!(load(&config, Some("work")).cfg.notes_repo().is_none());
@@ -358,7 +358,7 @@ fn a_torn_table_changes_as_a_whole() {
         let mut cfg = load(&config, Some("work")).cfg;
         let before = cfg.copy();
         cfg.notes = Some(super::super::Notes::Off);
-        save_into(&file, &before, &cfg).unwrap();
+        save_into(&config.with_file_name("locks"), &file, &before, &cfg).unwrap();
         let after = std::fs::read_to_string(&file).unwrap();
         let (read, problems) = super::super::read::read_text(&after);
         assert!(matches!(read.notes, Some(super::super::Notes::Off)) && problems.is_empty(), "{after}: {problems:?}");

@@ -54,7 +54,7 @@ line = '"{{font}}"'
     );
     let recipes = Recipes::parse(&toml).unwrap();
     let run = mock("'Fira Code 13'\n");
-    let escape = recipes.get("demo").unwrap().set("Iosevka Term", &run).unwrap();
+    let escape = recipes.get("demo").unwrap().set(&d.join("locks"), "Iosevka Term", &run).unwrap();
     assert_eq!(std::fs::read_to_string(&conf).unwrap(), "theme = dark\nfont-family = \"Iosevka Term\"\nfont-size = 13\n");
     assert_eq!(escape.as_deref(), Some("\x1b]50;Iosevka Term\x07"));
     let ran = run.ran.borrow();
@@ -62,7 +62,7 @@ line = '"{{font}}"'
     assert_eq!(ran[1], ["gsettings", "set", "x", "font", "Iosevka Term 13"], "one argument, no shell");
     assert_eq!(ran[2], ["pkill", "-USR1", "demo"], "the reload last");
     assert_eq!(ran.len(), 3);
-    recipes.get("cosmic").unwrap().set("Iosevka Term", &mock("")).unwrap();
+    recipes.get("cosmic").unwrap().set(&d.join("locks"), "Iosevka Term", &mock("")).unwrap();
     assert_eq!(std::fs::read_to_string(&whole).unwrap(), "\"Iosevka Term\"");
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -74,7 +74,7 @@ fn a_missing_line_goes_to_the_end_of_the_file() {
     let conf = d.join("kitty.conf");
     std::fs::write(&conf, "font_size 12").unwrap();
     let r = Recipe { file: Some(conf.display().to_string()), prefix: Some("font_family".into()), line: Some("font_family {font}".into()), ..Recipe::default() };
-    r.set("Fira Code", &mock("")).unwrap();
+    r.set(&d.join("locks"), "Fira Code", &mock("")).unwrap();
     assert_eq!(std::fs::read_to_string(&conf).unwrap(), "font_size 12\nfont_family Fira Code\n");
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -84,7 +84,7 @@ fn a_missing_line_goes_to_the_end_of_the_file() {
 fn a_size_without_a_number_sets_nothing() {
     let r = Recipe { command: Some(vec!["set".into(), "{font} {size}".into()]), size: Some(vec!["get".into()]), ..Recipe::default() };
     let run = mock("'Monospace'");
-    let err = r.set("Fira Code", &run).unwrap_err();
+    let err = r.set(&PathBuf::new(), "Fira Code", &run).unwrap_err();
     assert!(err.contains("size"), "{err}");
     assert_eq!(run.ran.borrow().len(), 1, "only the size command ran");
 }
@@ -111,7 +111,7 @@ fn the_font_that_was_set_stays_in_the_recipe() {
     let d = folder("remember");
     let path = d.join("terminal-fonts.toml");
     std::fs::write(&path, "# by the agent\n[ghostty]\nfile = \"~/.config/ghostty/config\"\nline = 'font-family = \"{font}\"'\n\n[kitty]\ncommand = [\"kitten\"]\n").unwrap();
-    remember(&path, "ghostty", "Fira Code").unwrap();
+    remember(&d.join("locks"), &path, "ghostty", "Fira Code").unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.starts_with("# by the agent\n[ghostty]") && text.contains("[kitty]"), "{text}");
     let recipes = Recipes::load(&path).unwrap();
@@ -136,4 +136,29 @@ fn the_current_terminal_comes_from_the_environment() {
     assert_eq!(name(&[("TERM", "xterm-256color")]), "xterm-256color");
     assert_eq!(name(&[("TERM_PROGRAM", ""), ("TERM", "xterm")]), "xterm", "an empty variable counts as not set");
     assert_eq!(name(&[]), "unknown");
+}
+
+// ADR 0029, WRITE-5, WRITE-17, FONT-35, FONT-40: the file of the terminal and the file of the
+// recipes are written in place, so a second hard link sees the font; while a second zendo holds the
+// lock of the file of the terminal, the font is not set and the file stays.
+#[cfg(unix)]
+#[test]
+fn the_font_is_written_in_place_under_the_lock() {
+    let d = folder("in-place");
+    let (conf, conf_link, locks) = (d.join("kitty.conf"), d.join("second.conf"), d.join("locks"));
+    std::fs::write(&conf, "font_family Menlo\n").unwrap();
+    std::fs::hard_link(&conf, &conf_link).unwrap();
+    let r = Recipe { file: Some(conf.display().to_string()), prefix: Some("font_family".into()), line: Some("font_family {font}".into()), ..Recipe::default() };
+    let held = crate::atomic::lock(&locks, &conf).unwrap();
+    assert!(r.set(&locks, "Fira Code", &mock("")).unwrap_err().contains("kitty.conf"), "a second zendo holds the lock");
+    assert_eq!(std::fs::read_to_string(&conf).unwrap(), "font_family Menlo\n", "the file stays");
+    drop(held);
+    r.set(&locks, "Fira Code", &mock("")).unwrap();
+    assert_eq!(std::fs::read_to_string(&conf_link).unwrap(), "font_family Fira Code\n", "the second link sees the font");
+    let (recipes, recipes_link) = (d.join("terminal-fonts.toml"), d.join("second.toml"));
+    std::fs::write(&recipes, "[kitty]\ncommand = [\"kitten\"]\n").unwrap();
+    std::fs::hard_link(&recipes, &recipes_link).unwrap();
+    remember(&locks, &recipes, "kitty", "Fira Code").unwrap();
+    assert!(std::fs::read_to_string(&recipes_link).unwrap().contains("font = \"Fira Code\""), "the second link sees the font");
+    let _ = std::fs::remove_dir_all(&d);
 }

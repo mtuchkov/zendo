@@ -51,6 +51,8 @@ impl Trust {
 #[derive(Clone, Copy)]
 pub struct Owner<'a> {
     pub config: &'a Path,
+    /// The folder of the lock files of the writes (WRITE-17): `atomic::user_locks` in the program.
+    pub locks: &'a Path,
     pub home: Option<&'a Path>,
     pub user: Option<&'a str>,
 }
@@ -168,7 +170,7 @@ fn settle(who: Owner, missing: &[PathBuf], t: Terminal, saves: bool) -> Result<(
     let (wide, kept): (Vec<PathBuf>, Vec<PathBuf>) = missing.iter().cloned().partition(|f| who.home.is_some_and(|home| home.starts_with(f)));
     let saved = match who.user.filter(|u| !u.is_empty()) {
         _ if !saves => Err("zendo doctor writes no file".to_string()),
-        Some(user) => super::trust_save::save(who.config, &kept, user),
+        Some(user) => super::trust_save::save(who.locks, who.config, &kept, user),
         None => Err("zendo does not know the user (USER or HOME is not set)".to_string()),
     };
     let said = saved.err().map(|e| format!("{e}: the answer counts for this run only"));

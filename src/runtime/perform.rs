@@ -78,12 +78,12 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::SetConfig { config, profile, setting } => {
             let file = config::layers::file_for(&config, profile.as_deref(), setting.key());
-            let failure = UserConfig::update(&file, |user| setting.apply(user)).err();
+            let failure = UserConfig::update(&context.locks, &file, |user| setting.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
         Cmd::WriteKeys { config, profile, target, keys, word } => {
             let file = profile.as_deref().map(|n| config::layers::profile_file(&config, n));
-            let result = config::write_keys(&config, file.as_deref(), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&config, profile.as_deref(), path)));
+            let result = config::write_keys(&context.locks, &config, file.as_deref(), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&config, profile.as_deref(), path)));
             vec![Msg::KeysWritten { word, result }]
         }
         other => return Err(Box::new(other)),
@@ -171,7 +171,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Board(crate::core::board_link::Cmd { dir, at, asks, .. }) => vec![Msg::Board(Box::new(board(&dir, at, asks)))],
         Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
         Cmd::SetFont { recipes, terminal, family, name } => {
-            let result = set_font(&recipes, &terminal, &family);
+            let result = set_font(&context.locks, &recipes, &terminal, &family);
             vec![Msg::FontSet { family, name, result }]
         }
         Cmd::FindApi { kind, names, hints, env } => {
@@ -246,12 +246,12 @@ fn fonts_seen(dirs: &[PathBuf], recipes: &std::path::Path, terminal: &str) -> Ms
 
 /// Set the font by the recipe of the terminal, and keep it in the file of the recipes; the
 /// escape sequence that the terminal has to get, if the recipe has one (FONT-35).
-fn set_font(recipes: &std::path::Path, terminal: &str, family: &str) -> Result<Option<String>, String> {
+fn set_font(locks: &Path, recipes: &Path, terminal: &str, family: &str) -> Result<Option<String>, String> {
     use crate::setup::fonts::recipe;
     let all = recipe::Recipes::load(recipes)?;
     let own = all.get(terminal).ok_or_else(|| format!("no font recipe for {terminal}"))?;
-    let escape = own.set(family, &recipe::System)?;
-    recipe::remember(recipes, terminal, family)?;
+    let escape = own.set(locks, family, &recipe::System)?;
+    recipe::remember(locks, recipes, terminal, family)?;
     Ok(escape)
 }
 

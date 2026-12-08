@@ -44,9 +44,9 @@ fn the_zendo_section_is_replaced_and_the_rest_stays() {
 fn doctor_sets_up_the_repository_once() {
     let root = repo("setup", &["docs/notes"], &["README.md"]);
     std::fs::write(root.join(".gitignore"), "/target\n").unwrap();
-    let paths = Paths { root: root.clone(), notes_dir: root.join("docs/notes"), repo_notes: root.join("docs/notes"), env: Default::default(), agents_off: None, settings: PathBuf::new() };
+    let paths = Paths { root: root.clone(), notes_dir: root.join("docs/notes"), repo_notes: root.join("docs/notes"), env: Default::default(), agents_off: None, settings: PathBuf::new(), locks: root.join(".zendo/locks") };
     let mut o = Out::new();
-    apply(project_changes(&paths.root, "npx @agentclientprotocol/claude-agent-acp"), &mut o);
+    apply(&paths.locks, project_changes(&paths.root, "npx @agentclientprotocol/claude-agent-acp"), &mut o);
     assert!(root.join(FILE).exists());
     let claude = std::fs::read_to_string(root.join("CLAUDE.md")).unwrap();
     assert!(claude.contains("<!-- zendo -->") && claude.contains("project-structure.toml"), "{claude}");
@@ -56,7 +56,7 @@ fn doctor_sets_up_the_repository_once() {
     let ignore = std::fs::read_to_string(root.join(".gitignore")).unwrap();
     assert!(ignore.starts_with("/target\n") && ignore.contains("\n.zendo/\n"), "{ignore}");
     let before: Vec<String> = [FILE, "CLAUDE.md", ".gitignore"].iter().map(|f| std::fs::read_to_string(root.join(f)).unwrap()).collect();
-    apply(project_changes(&paths.root, "npx @agentclientprotocol/claude-agent-acp"), &mut o);
+    apply(&paths.locks, project_changes(&paths.root, "npx @agentclientprotocol/claude-agent-acp"), &mut o);
     let after: Vec<String> = [FILE, "CLAUDE.md", ".gitignore"].iter().map(|f| std::fs::read_to_string(root.join(f)).unwrap()).collect();
     assert_eq!(before, after, "a second run changes nothing");
     let _ = std::fs::remove_dir_all(&root);
@@ -71,13 +71,13 @@ fn doctor_writes_the_zendo_section_of_the_user() {
     let (claude, codex) = (home.join(".claude").join("CLAUDE.md"), home.join(".codex").join("AGENTS.md"));
     std::fs::write(&codex, "# Mine\n").unwrap();
     let mut o = Out::new();
-    apply(user_changes(&[claude.clone(), codex.clone()]), &mut o);
+    apply(&home.join(".zendo/locks"), user_changes(&[claude.clone(), codex.clone()]), &mut o);
     let text = std::fs::read_to_string(&claude).unwrap();
     assert!(text.starts_with("<!-- zendo -->") && text.contains("If zendo runs your session"), "{text}");
     assert!(text.contains("follow the instructions of the MCP server `zendo`"), "{text}");
     let other = std::fs::read_to_string(&codex).unwrap();
     assert!(other.starts_with("# Mine\n") && other.contains("MCP server `zendo`"), "{other}");
-    apply(user_changes(&[claude.clone(), codex.clone()]), &mut o);
+    apply(&home.join(".zendo/locks"), user_changes(&[claude.clone(), codex.clone()]), &mut o);
     assert_eq!(std::fs::read_to_string(&claude).unwrap(), text, "a second run changes nothing");
     assert_eq!(std::fs::read_to_string(&codex).unwrap(), other);
     let _ = std::fs::remove_dir_all(&home);
@@ -89,7 +89,7 @@ fn doctor_writes_the_zendo_section_of_the_user() {
 fn doctor_makes_the_file_but_no_folder_for_the_user_section() {
     let home = repo("user-section-none", &[".codex"], &[]);
     let (claude, codex) = (home.join(".claude").join("CLAUDE.md"), home.join(".codex").join("AGENTS.md"));
-    apply(user_changes(&[claude, codex.clone()]), &mut Out::new());
+    apply(&home.join(".zendo/locks"), user_changes(&[claude, codex.clone()]), &mut Out::new());
     assert!(!home.join(".claude").exists());
     assert!(std::fs::read_to_string(&codex).unwrap().contains("MCP server `zendo`"));
     let _ = std::fs::remove_dir_all(&home);
@@ -103,7 +103,28 @@ fn the_changes_of_a_repository_are_listed_without_a_write() {
     let labels: Vec<&str> = changes.iter().map(|c| c.label).collect();
     assert_eq!(labels, ["structure", "agents", "gitignore"]);
     assert!(!root.join(FILE).exists() && !root.join("CLAUDE.md").exists() && !root.join(".gitignore").exists());
-    apply(changes, &mut Out::new());
+    apply(&root.join(".zendo/locks"), changes, &mut Out::new());
     assert!(project_changes(&root, "npx @agentclientprotocol/claude-agent-acp").is_empty(), "nothing is left after the writes");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// ADR 0029, WRITE-5, WRITE-17, CMD-15: doctor writes a file of the user in place, so a second hard
+// link sees the zendo section; while a second zendo holds the lock of the file, the write fails,
+// doctor says so, and the file stays.
+#[cfg(unix)]
+#[test]
+fn doctor_writes_in_place_under_the_lock() {
+    let home = repo("in-place", &[".claude"], &[]);
+    let (claude, link, locks) = (home.join(".claude/CLAUDE.md"), home.join("second.md"), home.join(".zendo/locks"));
+    std::fs::write(&claude, "# Mine\n").unwrap();
+    std::fs::hard_link(&claude, &link).unwrap();
+    let held = crate::atomic::lock(&locks, &claude).unwrap();
+    let mut o = Out::new();
+    apply(&locks, user_changes(std::slice::from_ref(&claude)), &mut o);
+    assert!(o.failed, "the write failed");
+    assert_eq!(std::fs::read_to_string(&claude).unwrap(), "# Mine\n", "the file stays");
+    drop(held);
+    apply(&locks, user_changes(std::slice::from_ref(&claude)), &mut Out::new());
+    assert!(std::fs::read_to_string(&link).unwrap().starts_with("# Mine\n") && std::fs::read_to_string(&link).unwrap().contains("MCP server `zendo`"), "the second link sees the section");
+    let _ = std::fs::remove_dir_all(&home);
 }

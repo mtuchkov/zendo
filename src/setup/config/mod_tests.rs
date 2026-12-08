@@ -30,10 +30,10 @@ fn the_json_config_becomes_toml_once() {
     std::fs::create_dir_all(&legacy).unwrap();
     std::fs::write(legacy.join("config.json"), "{\"agent\": \"node /x/agent/index.js\"}").unwrap();
     // The folders are arguments: a test must not change `HOME` of the process, which the tests share.
-    assert_eq!(json_config_to_toml(&legacy, &config), Some((legacy.join("config.json"), config.clone())));
+    assert_eq!(json_config_to_toml(&base.join("locks"), &legacy, &config), Some((legacy.join("config.json"), config.clone())));
     assert!(!legacy.exists(), "the JSON config became TOML, and its folder is gone");
     assert!(std::fs::read_to_string(&config).unwrap().contains("node /x/agent/index.js"));
-    assert_eq!(json_config_to_toml(&legacy, &config), None, "the config moves only once");
+    assert_eq!(json_config_to_toml(&base.join("locks"), &legacy, &config), None, "the config moves only once");
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -45,7 +45,7 @@ fn sound_goes_into_the_config_and_back() {
     assert_eq!(UserConfig::default().sound, None, "no setting: the default");
     let path = crate::runtime::test_folder::temp("zendo-sound").join("config.toml");
     let c = UserConfig { sound: Some(true), ..Default::default() };
-    c.save_to(&path).unwrap();
+    c.save_to(&path.with_file_name("locks"), &path).unwrap();
     assert!(std::fs::read_to_string(&path).unwrap().contains("sound = true"));
     assert_eq!(UserConfig::load_from(&path).sound, Some(true));
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
@@ -80,7 +80,7 @@ fn a_saved_setting_keeps_a_linked_config_a_link() {
     let before = UserConfig::load_from(&path);
     let mut after = UserConfig::load_from(&path);
     after.sound = Some(false);
-    after.save_changes(&path, &before).unwrap();
+    after.save_changes(&base.join("locks"), &path, &before).unwrap();
     assert!(std::fs::symlink_metadata(&path).unwrap().file_type().is_symlink(), "the link stays");
     assert_eq!(std::fs::read_to_string(base.join("dotfiles/config.toml")).unwrap(), "# my settings\nsound = false\n");
     let _ = std::fs::remove_dir_all(&base);
@@ -95,4 +95,34 @@ fn stats_false_turns_the_stats_off() {
     assert!(!stats("stats = false"));
     assert!(!stats("usage = false"), "the old name");
     assert!(stats("stats = true\nusage = false"), "the new name wins");
+}
+
+// ADR 0029, WRITE-5, WRITE-8, WRITE-17, WRITE-26, FAIL-2: a saved setting goes in place into the
+// config, which keeps its identity: a second hard link sees the change. The write waits for the
+// lock of a second zendo and fails after its tries, and a backup `config.toml~~` that waits stops
+// it; the file keeps its content each time.
+#[cfg(unix)]
+#[test]
+fn a_saved_setting_goes_in_place_under_the_lock() {
+    use std::os::unix::fs::MetadataExt;
+    let base = crate::runtime::test_folder::temp("zendo-config-in-place");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let (path, link, locks) = (base.join("config.toml"), base.join("second.toml"), base.join("locks"));
+    std::fs::write(&path, "# mine\nsound = true\n").unwrap();
+    std::fs::hard_link(&path, &link).unwrap();
+    let inode = std::fs::metadata(&path).unwrap().ino();
+    UserConfig::update(&locks, &path, |u| u.sound = Some(false)).unwrap();
+    assert_eq!(std::fs::read_to_string(&link).unwrap(), "# mine\nsound = false\n", "the second link sees the change");
+    assert_eq!(std::fs::metadata(&path).unwrap().ino(), inode, "the same file");
+    assert!(!crate::atomic::backup_of(&path).exists(), "the backup went after the write");
+    let held = crate::atomic::lock(&locks, &path).unwrap();
+    let err = UserConfig::update(&locks, &path, |u| u.sound = Some(true)).expect_err("a second zendo holds the lock");
+    assert!(err.contains("config.toml"), "{err}");
+    drop(held);
+    std::fs::write(crate::atomic::backup_of(&path), "# mine\nsound = true\n").unwrap();
+    assert!(UserConfig::update(&locks, &path, |u| u.sound = Some(true)).is_err(), "a backup that waits stops the write");
+    assert!(UserConfig { sound: Some(true), ..Default::default() }.save_to(&locks, &path).is_err(), "also of the whole file");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "# mine\nsound = false\n");
+    let _ = std::fs::remove_dir_all(&base);
 }

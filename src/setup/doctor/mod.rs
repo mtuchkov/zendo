@@ -43,6 +43,9 @@ pub struct Paths {
     /// The file that `zendo setup` and `zendo doctor --fix` write: the profile file with
     /// `--profile`, else the config (PROFILE-17).
     pub settings: PathBuf,
+    /// The folder of the lock files of the writes of user data (WRITE-17): `atomic::user_locks`,
+    /// the folder of the runtime too.
+    pub locks: PathBuf,
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).

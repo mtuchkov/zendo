@@ -18,7 +18,7 @@ use zendo::setup::config::UserConfig;
 fn app_with(name: &str, music: Option<bool>, output: Output) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-14-a.md", "# A\n\n- one\n")]);
     let config = root.join("config.toml");
-    UserConfig { music, ..Default::default() }.save_to(&config).unwrap();
+    UserConfig { music, ..Default::default() }.save_to(&root.join(".zendo/locks"), &config).unwrap();
     let mut a = App::new(zendo::core::app::Config { user_config: config.clone(), ..common::config(&root) }).unwrap();
     a.music_msg(zendo::core::music::Msg::Start(output));
     on_branch(&mut a, "main");

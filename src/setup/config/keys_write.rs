@@ -8,8 +8,9 @@ use crate::keys::{Key, KeySpec, Pane};
 use std::path::{Path, PathBuf};
 
 /// Write `keys` as the keys of `action` of `pane`; an empty list is no key. Only the line of the
-/// action changes. `profile`: the profile file of the run. Returns the file that changed.
-pub fn write_keys(cfg: &Path, profile: Option<&Path>, pane: Pane, action: &str, keys: &[Key]) -> Result<PathBuf, String> {
+/// action changes. `profile`: the profile file of the run; `locks`: the folder of the lock files of
+/// the writes (WRITE-17). Returns the file that changed.
+pub fn write_keys(locks: &Path, cfg: &Path, profile: Option<&Path>, pane: Pane, action: &str, keys: &[Key]) -> Result<PathBuf, String> {
     // Without a config file, no keymap file beside it in the current folder.
     if cfg.as_os_str().is_empty() {
         return Err("no config file".into());
@@ -22,23 +23,24 @@ pub fn write_keys(cfg: &Path, profile: Option<&Path>, pane: Pane, action: &str, 
     let user = UserConfig::load_from(cfg);
     let in_keys = over.as_ref().filter(|(_, o)| sets(o)).map(|(p, _)| *p).or(sets(&user).then_some(cfg));
     if let Some(file) = in_keys {
-        UserConfig::update(file, |u| drop(u.keys.entry(pane.name().into()).or_default().insert(action.into(), KeySpec::Many(specs))))?;
+        UserConfig::update(locks, file, |u| drop(u.keys.entry(pane.name().into()).or_default().insert(action.into(), KeySpec::Many(specs))))?;
         return Ok(file.to_path_buf());
     }
     if let Some(file) = over.and_then(|(_, o)| o.keymap_path()) {
-        return edit_file(&file, pane, action, &specs).map(|()| file);
+        return edit_file(locks, &file, pane, action, &specs).map(|()| file);
     }
     let named = user.keymap_path();
     let file = named.clone().unwrap_or_else(|| cfg.with_file_name("keymap.toml"));
-    edit_file(&file, pane, action, &specs)?;
+    edit_file(locks, &file, pane, action, &specs)?;
     if named.is_none() {
-        UserConfig::update(cfg, |u| u.keymap = Some(tilde(&file)))?;
+        UserConfig::update(locks, cfg, |u| u.keymap = Some(tilde(&file)))?;
     }
     Ok(file)
 }
 
-/// The keymap file with the new keys of one action: the comments and the other lines stay.
-fn edit_file(file: &Path, pane: Pane, action: &str, specs: &[String]) -> Result<(), String> {
+/// The keymap file with the new keys of one action: the comments and the other lines stay. It is
+/// written in place, with a backup, under its lock in `locks` (ADR 0029).
+fn edit_file(locks: &Path, file: &Path, pane: Pane, action: &str, specs: &[String]) -> Result<(), String> {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -55,7 +57,7 @@ fn edit_file(file: &Path, pane: Pane, action: &str, specs: &[String]) -> Result<
         }
         None => drop(table.insert(action, toml_edit::value(new))),
     }
-    crate::atomic::write(file, doc.to_string()).map_err(|e| format!("cannot write {}: {e}", file.display()))
+    crate::atomic::in_place(locks, file, doc.to_string()).map_err(|e| format!("cannot write {}: {e}", file.display()))
 }
 
 fn first_line(e: &impl std::fmt::Display) -> String {

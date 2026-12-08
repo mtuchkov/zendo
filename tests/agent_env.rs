@@ -79,7 +79,7 @@ async fn agent_env_reaches_every_agent() {
     let want = |dir: &str| format!("probe={dir}:1:{home}");
     // As `main` builds it: in a trusted folder, without a terminal.
     let run = config::trust::Command { checks: false, saves: true };
-    let env_of = |flag| config::trust::run_env(&cfg, config::trust::Owner { config: &config_file, home: Some(Path::new(&home)), user: Some("tester") }, &wt, flag, run, None).unwrap();
+    let env_of = |flag| config::trust::run_env(&cfg, config::trust::Owner { config: &config_file, locks: &base.join("locks"), home: Some(Path::new(&home)), user: Some("tester") }, &wt, flag, run, None).unwrap();
     assert!(env_of(None).vars.get("CLAUDE_CONFIG_DIR").is_some_and(|v| v == "A"), "without a profile, .envrc");
     let env = env_of(Some("work"));
 

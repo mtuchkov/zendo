@@ -9,7 +9,7 @@ fn env_off(keys: &[&str]) -> config::AgentEnv {
 /// The paths of a doctor run with `env`, whose agents are off for `agents_off`.
 fn paths(env: config::AgentEnv, agents_off: Option<String>) -> Paths {
     let p = std::path::PathBuf::from("/r");
-    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml") }
+    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml"), locks: p.join("locks") }
 }
 
 /// The decision about the agents for `env`, with `answer` typed in a terminal, or no terminal.

@@ -109,7 +109,7 @@ fn an_upgrade_ends_with_doctor_fix() {
 // run; without the setting, the agent environment as it is.
 #[test]
 fn the_system_ca_of_the_config_counts_in_the_same_run() {
-    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new() };
+    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new(), locks: PathBuf::new() };
     let on = UserConfig { system_ca: Some(true), ..Default::default() };
     assert!(agent_vars(&on, &paths)["NODE_OPTIONS"].contains(SYSTEM_CA));
     assert!(!agent_vars(&UserConfig::default(), &paths).contains_key("NODE_OPTIONS"));
@@ -152,6 +152,6 @@ fn setup_checks_the_settings_that_it_saved() {
     std::fs::write(dir.join("profiles/work.toml"), "notes = false\n").unwrap();
     let env = config::AgentEnv { profile: Some("work".into()), off: [("notes".to_string(), "notes: broken".to_string())].into(), ..Default::default() };
     let p = std::path::PathBuf::from("/r");
-    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml") };
+    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml"), locks: dir.join("locks") };
     assert!(setup::with_saved(&paths, &config).env.off.is_empty());
 }

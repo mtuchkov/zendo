@@ -39,13 +39,13 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
         cfg.agent = keep; // use the installed adapter
     }
 
-    if let Err(e) = config::layers::save_into(&paths.settings, &before, &cfg) {
+    if let Err(e) = config::layers::save_into(&paths.locks, &paths.settings, &before, &cfg) {
         o.fail("config", e);
         return false;
     }
 
     // The zendo section in the instructions of the user (SESSIONS-22).
-    apply(user_changes(&user_files(&env)), &mut o);
+    apply(&paths.locks, user_changes(&user_files(&env)), &mut o);
 
     // 4. Check the whole path, with the settings as setup saved them.
     let saved = with_saved(paths, &config::config_path());
@@ -80,7 +80,7 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
         return true;
     }
     let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
-    install_adapter(profile, &env, system_ca, &mut cfg, o).await && config::layers::save_into(&paths.settings, &before, &cfg).is_ok()
+    install_adapter(profile, &env, system_ca, &mut cfg, o).await && config::layers::save_into(&paths.locks, &paths.settings, &before, &cfg).is_ok()
 }
 
 /// `paths` with the errors of the strict settings of the files as they are now: a save of setup can

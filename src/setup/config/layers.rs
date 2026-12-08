@@ -152,7 +152,7 @@ pub fn settings_file(config: &Path, flag: Option<&str>) -> PathBuf {
 /// Save in the file `path` each setting that differs from `before` to `after`, the settings of a
 /// run, as a whole: a profile file reads each of its settings alone, so a table there has all its
 /// keys (PROFILE-17). Every other line of the file stays (CMD-19).
-pub fn save_into(path: &Path, before: &UserConfig, after: &UserConfig) -> Result<(), String> {
+pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserConfig) -> Result<(), String> {
     let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
     let (old, new) = (table(before), table(after));
     let changed: Vec<String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).cloned().collect();
@@ -172,7 +172,7 @@ pub fn save_into(path: &Path, before: &UserConfig, after: &UserConfig) -> Result
         }
     }
     let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
-    mine.save_over(path, bytes, &own)
+    mine.save_over(locks, path, bytes, &own)
 }
 
 /// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config

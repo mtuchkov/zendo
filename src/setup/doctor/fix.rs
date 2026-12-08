@@ -69,7 +69,7 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
     // 1. What needs no judgement.
     let mut problem = problem;
     if let Some((fixed, changed)) = quick {
-        match crate::atomic::write(&target, &fixed) {
+        match crate::atomic::in_place(&paths.locks, &target, &fixed) {
             Ok(()) => {
                 o.ok("zendo fixed", format!("{} thing{}", changed.len(), if changed.len() == 1 { "" } else { "s" }));
                 o.more(changed.join("\n"));

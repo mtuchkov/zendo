@@ -21,7 +21,7 @@ fn the_keymap_file_gets_the_keys_and_keeps_its_comments() {
     std::fs::write(&file, "# my keys\n[global]\n# the tree\ntoggle_tree = [\"alt-b\", \"ctrl-shift-b\"]  # file tree\nhelp = [\"f1\"]\n").unwrap();
     let cfg = d.join("config.toml");
     std::fs::write(&cfg, format!("keymap = \"{}\"\n", file.display())).unwrap();
-    let got = write_keys(&cfg, None, Pane::Global, "toggle_tree", &keys(&["alt-t", "ctrl-shift-b"])).expect("written");
+    let got = write_keys(&d.join("locks"), &cfg, None, Pane::Global, "toggle_tree", &keys(&["alt-t", "ctrl-shift-b"])).expect("written");
     assert_eq!(got, file);
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(text.contains("toggle_tree = [\"alt-t\", \"ctrl-shift-b\"]  # file tree"), "{text}");
@@ -37,7 +37,7 @@ fn a_new_pane_comes_into_the_keymap_file() {
     std::fs::write(&file, "[global]\nhelp = [\"f1\"]\n").unwrap();
     let cfg = d.join("config.toml");
     std::fs::write(&cfg, format!("keymap = \"{}\"\n", file.display())).unwrap();
-    write_keys(&cfg, None, Pane::Read, "ask", &keys(&["alt-a"])).expect("written");
+    write_keys(&d.join("locks"), &cfg, None, Pane::Read, "ask", &keys(&["alt-a"])).expect("written");
     let text = std::fs::read_to_string(&file).unwrap();
     let parsed: KeyConfig = toml::from_str(&text).expect("toml");
     assert_eq!(parsed["read"]["ask"], KeySpec::Many(vec!["alt-a".into()]));
@@ -50,7 +50,7 @@ fn keys_of_the_config_change_in_the_config() {
     let d = dir("config");
     let cfg = d.join("config.toml");
     std::fs::write(&cfg, "# mine\nwidth = 80\n\n[keys.read]\nask = \"x\" # ask\n").unwrap();
-    let got = write_keys(&cfg, None, Pane::Read, "ask", &keys(&["alt-x"])).expect("written");
+    let got = write_keys(&d.join("locks"), &cfg, None, Pane::Read, "ask", &keys(&["alt-x"])).expect("written");
     assert_eq!(got, cfg);
     let text = std::fs::read_to_string(&cfg).unwrap();
     assert!(text.starts_with("# mine\nwidth = 80\n"), "{text}");
@@ -64,7 +64,7 @@ fn without_a_keymap_file_a_new_one_comes() {
     let d = dir("new");
     let cfg = d.join("config.toml");
     std::fs::write(&cfg, "width = 80\n").unwrap();
-    let got = write_keys(&cfg, None, Pane::Global, "toggle_tree", &keys(&["alt-t"])).expect("written");
+    let got = write_keys(&d.join("locks"), &cfg, None, Pane::Global, "toggle_tree", &keys(&["alt-t"])).expect("written");
     assert_eq!(got, d.join("keymap.toml"));
     let user = UserConfig::load_from(&cfg);
     assert_eq!(user.width, Some(80));
@@ -78,7 +78,7 @@ fn without_a_keymap_file_a_new_one_comes() {
 fn no_key_is_an_empty_list() {
     let d = dir("empty");
     let cfg = d.join("config.toml");
-    write_keys(&cfg, None, Pane::Read, "peek_disk", &[]).expect("written");
+    write_keys(&d.join("locks"), &cfg, None, Pane::Read, "peek_disk", &[]).expect("written");
     let file = UserConfig::load_from(&cfg).keymap_file().expect("readable").expect("named");
     assert_eq!(file["read"]["peek_disk"], KeySpec::Many(Vec::new()));
 }
@@ -89,7 +89,7 @@ fn a_failed_write_says_why() {
     let d = dir("fail");
     let cfg = d.join("config.toml");
     std::fs::write(&cfg, format!("keymap = \"{}\"\n", d.join("no/such/dir/keymap.toml").display())).unwrap();
-    let err = write_keys(&cfg, None, Pane::Read, "ask", &keys(&["alt-a"])).expect_err("no folder");
+    let err = write_keys(&d.join("locks"), &cfg, None, Pane::Read, "ask", &keys(&["alt-a"])).expect_err("no folder");
     assert!(err.contains("keymap.toml"), "{err}");
 }
 
@@ -109,20 +109,41 @@ fn a_new_key_goes_where_the_profile_sets_it() {
     let (cfg, profile) = (d.join("config.toml"), d.join("profiles/work.toml"));
     std::fs::write(&cfg, "[keys.read]\nask = [\"alt-a\"]\n").unwrap();
     std::fs::write(&profile, "[keys.read]\nask = [\"alt-w\"]\n").unwrap();
-    assert_eq!(write_keys(&cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-x"])).unwrap(), profile);
+    assert_eq!(write_keys(&d.join("locks"), &cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-x"])).unwrap(), profile);
     assert!(std::fs::read_to_string(&profile).unwrap().contains("ask = [\"alt-x\"]"));
     assert_eq!(std::fs::read_to_string(&cfg).unwrap(), "[keys.read]\nask = [\"alt-a\"]\n", "the config stays");
     std::fs::write(&cfg, "width = 80\n").unwrap();
     let mine = d.join("work-keys.toml");
     std::fs::write(&profile, format!("keymap = \"{}\"\n", mine.display())).unwrap();
-    assert_eq!(write_keys(&cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-y"])).unwrap(), mine);
+    assert_eq!(write_keys(&d.join("locks"), &cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-y"])).unwrap(), mine);
     assert!(std::fs::read_to_string(&mine).unwrap().contains("ask = [\"alt-y\"]"));
     // `[keys]` of the config goes over the keymap file of the profile: the key goes there.
     std::fs::write(&cfg, "[keys.global]\ntoggle_tree = [\"alt-b\"]\n").unwrap();
-    assert_eq!(write_keys(&cfg, Some(&profile), Pane::Global, "toggle_tree", &keys(&["alt-t"])).unwrap(), cfg);
+    assert_eq!(write_keys(&d.join("locks"), &cfg, Some(&profile), Pane::Global, "toggle_tree", &keys(&["alt-t"])).unwrap(), cfg);
     assert!(std::fs::read_to_string(&cfg).unwrap().contains("toggle_tree = [\"alt-t\"]"));
     std::fs::write(&profile, "width = 90\n").unwrap();
     std::fs::write(&cfg, "[keys.read]\nask = [\"alt-a\"]\n").unwrap();
-    assert_eq!(write_keys(&cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-z"])).unwrap(), cfg);
+    assert_eq!(write_keys(&d.join("locks"), &cfg, Some(&profile), Pane::Read, "ask", &keys(&["alt-z"])).unwrap(), cfg);
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), "width = 90\n", "the profile stays");
+}
+
+// ADR 0029, WRITE-5, WRITE-17, REKEY-27: the keymap file gets the keys in place, so a second hard
+// link sees them; while a second zendo holds the lock of the file, the write fails, says why, and
+// the file stays.
+#[cfg(unix)]
+#[test]
+fn the_keymap_file_is_written_in_place_under_the_lock() {
+    let d = dir("in-place");
+    let (file, link, locks) = (d.join("keymap.toml"), d.join("second.toml"), d.join("locks"));
+    std::fs::write(&file, "[read]\nask = [\"alt-a\"]\n").unwrap();
+    std::fs::hard_link(&file, &link).unwrap();
+    let cfg = d.join("config.toml");
+    std::fs::write(&cfg, format!("keymap = \"{}\"\n", file.display())).unwrap();
+    write_keys(&locks, &cfg, None, Pane::Read, "ask", &keys(&["alt-x"])).expect("written");
+    assert_eq!(std::fs::read_to_string(&link).unwrap(), "[read]\nask = [\"alt-x\"]\n", "the second link sees the keys");
+    let held = crate::atomic::lock(&locks, &file).unwrap();
+    let err = write_keys(&locks, &cfg, None, Pane::Read, "ask", &keys(&["alt-y"])).expect_err("a second zendo holds the lock");
+    assert!(err.contains("keymap.toml"), "{err}");
+    drop(held);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "[read]\nask = [\"alt-x\"]\n", "the file stays");
 }

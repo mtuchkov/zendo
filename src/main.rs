@@ -73,7 +73,7 @@ fn parse() -> Result<Run> {
     }
     let agents_off = matches!(a.sub, "doctor" | "setup" | "notes").then(|| doctor::agents_off_here(&env, a.sub == "doctor")).flatten();
     let settings = config::layers::settings_file(&config::config_path(), a.profile.as_deref());
-    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings };
+    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings, locks: zendo::atomic::user_locks() };
     Ok(match a.sub {
         "setup" if a.fonts => Run::Fonts(env),
         "setup" => Run::Setup(paths, a.agent, a.notes_repo),
@@ -117,7 +117,7 @@ fn run_env(user: &UserConfig, dir: &Path, home: Option<&Path>, profile: Option<&
     let terminal = (stdin.is_terminal() && err.is_terminal()).then_some(config::trust::Terminal { input: &mut input, out: &mut err });
     // TRUST-9: the trust belongs to the user of the run.
     let name = ["USER", "LOGNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
-    let who = config::trust::Owner { config: &config::config_path(), home, user: name.as_deref() };
+    let who = config::trust::Owner { config: &config::config_path(), locks: &zendo::atomic::user_locks(), home, user: name.as_deref() };
     config::trust::run_env(user, who, dir, profile, cmd, terminal).map_err(anyhow::Error::msg)
 }
 

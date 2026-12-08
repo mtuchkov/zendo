@@ -339,3 +339,22 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
     assert_eq!((std::fs::read_to_string(&note).unwrap(), std::fs::read_to_string(&title).unwrap()), ("# C mine\n".to_string(), "# A\n".to_string()));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+// WRITE-17, ADR 0029: a setting of the config takes the lock of the config in the folder of the
+// locks of the runtime, the folder of the command line too: while a second zendo holds it, the
+// setting fails and the config stays; then it goes in place into the config.
+#[test]
+fn a_setting_takes_the_lock_of_the_runtime() {
+    use crate::core::app::Setting;
+    let dir = folder("set-config");
+    let config = dir.join("config.toml");
+    std::fs::write(&config, "sound = true\n").unwrap();
+    let context = context(&dir);
+    let set = || perform(Cmd::SetConfig { config: config.clone(), profile: None, setting: Setting::Sound(false) }, &context);
+    let held = crate::atomic::lock(&context.locks, &config).unwrap();
+    assert!(matches!(&set()[..], [Msg::ConfigSet { failure: Some(_), .. }]), "a second zendo holds the lock");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = true\n", "the config stays");
+    drop(held);
+    assert!(matches!(&set()[..], [Msg::ConfigSet { failure: None, .. }]));
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = false\n");
+}

@@ -31,8 +31,9 @@ impl Record<'_> {
 }
 
 /// Add a record of `user` for each of `folders` to `trusted_dirs` in the config file `path`, with
-/// the time of now; all other content stays (TRUST-5, TRUST-9).
-pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
+/// the time of now; all other content stays (TRUST-5, TRUST-9). The write is in place, with a
+/// backup, under the lock of the file in `locks` (ADR 0029).
+pub(super) fn save(locks: &Path, path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
     let before = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -64,7 +65,7 @@ pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), S
     }
     let write = || {
         path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
-        crate::atomic::write(path, text)
+        crate::atomic::in_place(locks, path, text)
     };
     write().map_err(|e| format!("cannot write {}: {e}", path.display()))
 }

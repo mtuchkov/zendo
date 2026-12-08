@@ -49,8 +49,8 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
 async fn repair(paths: &Paths, agent_flag: Option<String>, agent: &str, claude: bool, o: &mut Out) -> bool {
     // An agent command of the user is not the pinned adapter: zendo installs nothing for it.
     let adapter = agent_flag.is_some() || fix_adapter(paths, o).await;
-    apply(user_changes(&user_files(&paths.env.vars)), o);
-    apply(project_changes(&paths.root, agent), o);
+    apply(&paths.locks, user_changes(&user_files(&paths.env.vars)), o);
+    apply(&paths.locks, project_changes(&paths.root, agent), o);
     let structure = match structure_problem(&paths.root) {
         Some(problem) => fix_structure(paths, agent_flag, problem, claude, o).await || !claude,
         None => true,

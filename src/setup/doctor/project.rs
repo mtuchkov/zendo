@@ -122,10 +122,11 @@ pub fn user_changes(files: &[PathBuf]) -> Vec<Change> {
     files.iter().filter(|f| f.parent().is_some_and(Path::is_dir)).filter_map(section).collect()
 }
 
-/// Write each change and report it (CMD-15, CMD-16).
-pub(super) fn apply(changes: Vec<Change>, o: &mut Out) {
+/// Write each change and report it (CMD-15, CMD-16): in place, with a backup, under the lock of
+/// the file in `locks` (ADR 0029, WRITE-17).
+pub(super) fn apply(locks: &Path, changes: Vec<Change>, o: &mut Out) {
     for c in changes {
-        match crate::atomic::write(&c.path, &c.text) {
+        match crate::atomic::in_place(locks, &c.path, &c.text) {
             Ok(()) => o.ok(c.label, format!("wrote {}", c.what)),
             Err(e) => o.fail(c.label, format!("cannot write {}: {e}", c.path.display())),
         }
@@ -146,7 +147,7 @@ pub fn init(paths: &Paths, agent_flag: Option<String>) -> bool {
     if changes.is_empty() {
         o.ok("repo", "the repository is up to date");
     }
-    apply(changes, &mut o);
+    apply(&paths.locks, changes, &mut o);
     println!();
     !o.failed
 }

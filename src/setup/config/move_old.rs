@@ -164,8 +164,9 @@ fn with_env(text: &str, vars: &toml_edit::Table) -> Result<String, String> {
 
 /// Move the tables `[profiles.<name>]` of the config file `config` into `[env]` of their profile
 /// files, and remove their lines from the config (PROFILE-18). A table stays when zendo cannot
-/// write its profile file, or cannot move each of its lines as it is.
-pub fn move_profiles(config: &Path) -> Moved {
+/// write its profile file, or cannot move each of its lines as it is. The writes are in place,
+/// under the locks of the files in `locks` (ADR 0029, WRITE-17).
+pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
     let Ok(bytes) = std::fs::read(config) else { return Moved::default() };
     let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
@@ -185,7 +186,7 @@ pub fn move_profiles(config: &Path) -> Moved {
         }
         let file = profile_file(config, &o.name);
         let write = file_text(&file).and_then(|t| with_env(&t, &o.vars)).and_then(|t| {
-            std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| crate::atomic::write(&file, t)).map_err(|e| format!("cannot write {}: {e}", file.display()))
+            std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| crate::atomic::in_place(locks, &file, t)).map_err(|e| format!("cannot write {}: {e}", file.display()))
         });
         match write {
             Ok(()) => {
@@ -196,7 +197,7 @@ pub fn move_profiles(config: &Path) -> Moved {
             Err(e) => kept.push((o.name, e)),
         }
     }
-    if !moved.is_empty() && remove_lines(config, &bytes, &gone).is_err() {
+    if !moved.is_empty() && remove_lines(locks, config, &bytes, &gone).is_err() {
         kept.extend(moved.drain(..).map(|n| (n, format!("cannot write {}", config.display()))));
     }
     Moved { moved, kept }
@@ -247,8 +248,8 @@ fn cut(bytes: &[u8], gone: &[Line]) -> Vec<u8> {
 }
 
 /// Write `bytes` without the lines that `gone` marks.
-fn remove_lines(config: &Path, bytes: &[u8], gone: &[Line]) -> std::io::Result<()> {
-    crate::atomic::write(config, cut(bytes, gone))
+fn remove_lines(locks: &Path, config: &Path, bytes: &[u8], gone: &[Line]) -> std::io::Result<()> {
+    crate::atomic::in_place(locks, config, cut(bytes, gone))
 }
 
 /// `bytes` without the lines of the settings `keys`, but their comments: a table from its header to
@@ -280,7 +281,7 @@ pub fn move_old_settings() {
         eprintln!("zendo: moved {} to {}", old.display(), new.display());
     }
     let config = super::config_path();
-    let m = move_profiles(&config);
+    let m = move_profiles(&crate::atomic::user_locks(), &config);
     if !m.moved.is_empty() {
         eprintln!("zendo: moved the profile(s) {} into {}", m.moved.join(", "), super::config_dir().join("profiles").display());
     }

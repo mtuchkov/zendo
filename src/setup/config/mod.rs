@@ -171,22 +171,24 @@ impl UserConfig {
     }
 
     /// Change settings in `path` with `change` and save them: only their lines change (CMD-19).
-    pub fn update(path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
+    /// `locks`: the folder of the lock files of the writes (WRITE-17), `atomic::user_locks` in the
+    /// program.
+    pub fn update(locks: &Path, path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
         let mut cfg = Self::load_from(path);
         let before = cfg.copy();
         change(&mut cfg);
-        cfg.save_changes(path, &before)
+        cfg.save_changes(locks, path, &before)
     }
 
     /// Save in `path` the settings that differ from `before`: only their lines change, every other
     /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first.
-    pub fn save_changes(&self, path: &Path, before: &Self) -> Result<(), String> {
-        self.save_over(path, read_file(path)?, before)
+    pub fn save_changes(&self, locks: &Path, path: &Path, before: &Self) -> Result<(), String> {
+        self.save_over(locks, path, read_file(path)?, before)
     }
 
     /// Save in `path`, whose text is `bytes` (None: no file), the settings that differ from
-    /// `before`.
-    pub(super) fn save_over(&self, path: &Path, bytes: Option<Vec<u8>>, before: &Self) -> Result<(), String> {
+    /// `before`: in place, with a backup, under the lock of the file in `locks` (ADR 0029).
+    pub(super) fn save_over(&self, locks: &Path, path: &Path, bytes: Option<Vec<u8>>, before: &Self) -> Result<(), String> {
         if path.as_os_str().is_empty() {
             return Err("no config file".into());
         }
@@ -198,19 +200,19 @@ impl UserConfig {
             if let Some(dir) = path.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            crate::atomic::write(path, [head, &write::edit_bytes(&bytes, before, self)].concat())
+            crate::atomic::in_place(locks, path, [head, &write::edit_bytes(&bytes, before, self)].concat())
         };
         write().map_err(|e| format!("cannot write {}: {e}", path.display()))
     }
 
-    /// Write the whole file: only for a new file. To change a file of the user, use `update` or
-    /// `save_changes` (CMD-19).
-    pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
+    /// Write the whole file, in place under its lock in `locks` (ADR 0029): only for a new file. To
+    /// change a file of the user, use `update` or `save_changes` (CMD-19).
+    pub fn save_to(&self, locks: &Path, path: &Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
-        crate::atomic::write(path, format!("{CONFIG_HEAD}{text}"))
+        crate::atomic::in_place(locks, path, format!("{CONFIG_HEAD}{text}"))
     }
 }
 

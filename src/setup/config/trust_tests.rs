@@ -30,7 +30,7 @@ fn run(path: &Path, root: &Path, checks: bool, answer: Option<&str>) -> (Result<
 }
 
 fn run_of(path: &Path, root: &Path, cmd: Command, answer: Option<&str>) -> (Result<AgentEnv, String>, String) {
-    run_as(Owner { config: path, home: Some(Path::new("/usr")), user: Some("u") }, root, cmd, answer)
+    run_as(Owner { config: path, locks: &path.with_file_name("locks"), home: Some(Path::new("/usr")), user: Some("u") }, root, cmd, answer)
 }
 
 /// A run of the user `who`.
@@ -178,7 +178,7 @@ fn the_trust_of_the_home_folder_is_not_saved() {
     std::fs::write(home.join(".envrc"), "FROM_ENVRC=1\n").unwrap();
     let path = t.join("config.toml");
     let at = |dir: &Path, answer: Option<&str>| {
-        run_as(Owner { config: &path, home: Some(&home), user: Some("u") }, dir, Command { checks: false, saves: true }, answer)
+        run_as(Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(&home), user: Some("u") }, dir, Command { checks: false, saves: true }, answer)
     };
     for dir in [&home, &t.join("real"), &t] {
         let (env, said) = at(dir, Some("y\n"));
@@ -186,18 +186,18 @@ fn the_trust_of_the_home_folder_is_not_saved() {
         assert!(!path.exists(), "zendo did not save the trust of {}", dir.display());
     }
     // A home folder that is not there, behind a link: its real folders above are not saved too.
-    let ghost = Owner { config: &path, home: Some(&home.join("ghost")), user: Some("u") };
+    let ghost = Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(&home.join("ghost")), user: Some("u") };
     let (env, said) = run_as(ghost, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
     assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
     // So is a home folder that is a link to nothing.
     std::os::unix::fs::symlink(t.join("real/nope"), t.join("dangle")).unwrap();
-    let dangle = Owner { config: &path, home: Some(&t.join("dangle")), user: Some("u") };
+    let dangle = Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(&t.join("dangle")), user: Some("u") };
     let (env, said) = run_as(dangle, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
     assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
     // Without a home folder, the config file is not the file of a user: no record counts, and
     // zendo saves none.
     std::fs::write(&path, record(&t)).unwrap();
-    let nobody = Owner { config: &path, home: None, user: Some("u") };
+    let nobody = Owner { config: &path, locks: &path.with_file_name("locks"), home: None, user: Some("u") };
     assert!(run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, None).0.is_err(), "a record without a home folder");
     let (free, said) = run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, Some("y\n"));
     assert!(free.is_ok() && said.contains("this run") && dirs(&path) == [t.display().to_string()], "{said}");
@@ -229,7 +229,7 @@ fn the_trust_belongs_to_the_user() {
     let t = fresh("owner");
     let (main, _) = repository(&t);
     let path = t.join("config.toml");
-    let as_user = |user: Option<&str>, answer: Option<&str>| run_as(Owner { config: &path, home: Some(Path::new("/usr")), user }, &main, Command { checks: false, saves: true }, answer);
+    let as_user = |user: Option<&str>, answer: Option<&str>| run_as(Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(Path::new("/usr")), user }, &main, Command { checks: false, saves: true }, answer);
     let (first, _) = as_user(Some("ann"), Some("y\n"));
     assert!(first.is_ok_and(|e| e.trusted.is_empty()), "a new answer is no record that zendo found");
     let saved = UserConfig::load_from(&path).trusted_dirs;
@@ -275,7 +275,7 @@ fn a_record_without_a_user_trusts_nothing() {
     assert!(env.trusted[0].contains(&format!("the record of {}", t.display())) && env.trusted[0].contains("by u"), "{:?}", env.trusted);
     // A new answer goes into a file with records in this form, and the old record stays.
     let other = fresh("nobody-other");
-    let outside = Owner { config: &path, home: Some(Path::new("/usr")), user: Some("u") };
+    let outside = Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(Path::new("/usr")), user: Some("u") };
     assert!(run_as(outside, &other, Command { checks: false, saves: true }, Some("y\n")).0.is_ok());
     assert_eq!(dirs(&path), [t.display().to_string(), other.display().to_string()]);
 }
@@ -586,4 +586,23 @@ fn a_torn_older_profile_turns_its_run_off() {
     assert_eq!(env.profile.as_deref(), Some("home"), "{:?}", env.problems);
     assert!(env.agents_error().is_some_and(|(k, m)| k == "env" && m.contains("does not read")), "{:?}", env.off);
     assert!(!env.vars.contains_key("B"));
+}
+
+// ADR 0029, WRITE-5, WRITE-17, TRUST-5: a record of the trust goes in place into the config, so a
+// second hard link sees it; while a second zendo holds the lock of the config, the save fails and
+// the config stays.
+#[test]
+fn a_record_goes_in_place_under_the_lock() {
+    let t = fresh("in-place");
+    let (path, link, locks) = (t.join("config.toml"), t.join("second.toml"), t.join("locks"));
+    std::fs::write(&path, "sound = true\n").unwrap();
+    std::fs::hard_link(&path, &link).unwrap();
+    super::super::trust_save::save(&locks, &path, &[t.join("a")], "u").unwrap();
+    assert!(std::fs::read_to_string(&link).unwrap().contains(&t.join("a").display().to_string()), "the second link sees the record");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let held = crate::atomic::lock(&locks, &path).unwrap();
+    let err = super::super::trust_save::save(&locks, &path, &[t.join("b")], "u").expect_err("a second zendo holds the lock");
+    assert!(err.contains("config.toml"), "{err}");
+    drop(held);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "the config stays");
 }

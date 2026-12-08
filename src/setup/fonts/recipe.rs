@@ -51,14 +51,14 @@ impl Recipes {
 impl Recipe {
     /// Set the font: the file, the command, the reload; the escape sequence comes back, for the
     /// caller to write to the terminal (FONT-29, FONT-40, FONT-41).
-    pub fn set(&self, family: &str, run: &dyn Run) -> Result<Option<String>, String> {
+    pub fn set(&self, locks: &Path, family: &str, run: &dyn Run) -> Result<Option<String>, String> {
         if !self.has_way() {
             return Err("the recipe has no way to set a font".into());
         }
         let size = if self.texts().any(|t| t.contains("{size}")) { Some(self.current_size(run)?) } else { None };
         let fill = |t: &str| t.replace("{font}", family).replace("{size}", size.as_deref().unwrap_or(""));
         if let (Some(file), Some(line)) = (&self.file, &self.line) {
-            write_line(&expand(file), self.prefix.as_deref(), self.whole, &fill(line))?;
+            write_line(locks, &expand(file), self.prefix.as_deref(), self.whole, &fill(line))?;
         }
         if let Some(cmd) = &self.command {
             run.run(&cmd.iter().map(|a| fill(a)).collect::<Vec<_>>())?;
@@ -109,11 +109,12 @@ fn expand(path: &str) -> PathBuf {
 }
 
 /// Replace the first line that starts with `prefix`, or add the line at the end; with `whole`,
-/// the line is the whole file (FONT-40).
-fn write_line(path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Result<(), String> {
+/// the line is the whole file (FONT-40). The write is in place, under the lock of the file in
+/// `locks` (ADR 0029).
+fn write_line(locks: &Path, path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     if whole {
-        return crate::atomic::write(path, line).map_err(fail);
+        return crate::atomic::in_place(locks, path, line).map_err(fail);
     }
     let prefix = prefix.ok_or("the recipe has a file without a `prefix`")?;
     let text = std::fs::read_to_string(path).map_err(fail)?;
@@ -135,16 +136,17 @@ fn write_line(path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Res
         out.push_str(line);
         out.push('\n');
     }
-    crate::atomic::write(path, out).map_err(fail)
+    crate::atomic::in_place(locks, path, out).map_err(fail)
 }
 
-/// Keep the font that zendo set in the recipe of the terminal; the rest of the file stays.
-pub fn remember(path: &Path, terminal: &str, family: &str) -> Result<(), String> {
+/// Keep the font that zendo set in the recipe of the terminal; the rest of the file stays. The
+/// write is in place, under the lock of the file in `locks` (ADR 0029).
+pub fn remember(locks: &Path, path: &Path, terminal: &str, family: &str) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
     let table = doc.get_mut(terminal).and_then(|t| t.as_table_mut()).ok_or_else(|| format!("no recipe for {terminal}"))?;
     table["font"] = toml_edit::value(family);
-    crate::atomic::write(path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
+    crate::atomic::in_place(locks, path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The variables that terminals set, where `TERM_PROGRAM` is not set (FONT-42).
