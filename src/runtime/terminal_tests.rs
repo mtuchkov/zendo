@@ -127,7 +127,8 @@ async fn the_end_of_the_writer_wakes_the_loop() {
     assert!(ended.is_err(), "the loop ends with the failure");
 }
 
-/// The data folder of the telemetry of `begin_stats`, one for each process of a test.
+/// The data folder of the telemetry of `begin_stats`, one for each process of a test; the tests
+/// that use it are serial.
 static STATS: std::sync::LazyLock<std::path::PathBuf> = std::sync::LazyLock::new(|| crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-loop-stats-{}", crate::runtime::test_folder::tag()))));
 
 /// The executor of a test with the telemetry on, in `STATS`.
@@ -154,5 +155,67 @@ async fn the_last_slow_write_is_in_the_telemetry() {
     assert!(begun.elapsed() < Duration::from_secs(2), "the quit does not wait for the terminal: {:?}", begun.elapsed());
     let records: Vec<serde_json::Value> = crate::telemetry::read(&STATS).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert!(records.iter().any(|record| record["ended"] == false), "{records:?}");
+    let _ = std::fs::remove_dir_all(&*STATS);
+}
+
+/// A key with `modifiers`, read now.
+fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
+    Input { event: Event::Key(KeyEvent::new(code, modifiers)), read: Instant::now() }
+}
+
+// FRAME-1: a terminal that blocks its write does not stop the loop: three keys come to `update`,
+// and the model has their changes, while the write of the first frame still blocks.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_blocked_terminal_does_not_stop_the_loop() {
+    let mut app = crate::core::app::new::tests::app();
+    let tree = app.state.tree;
+    let mut start = Start::default();
+    let (keys_tx, mut keys) = mpsc::unbounded_channel();
+    (0..3).for_each(|_| keys_tx.send(key_of(KeyCode::Char('b'), KeyModifiers::ALT)).unwrap());
+    keys_tx.send(quit_key()).unwrap();
+    let begun = Instant::now();
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(10), false)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
+    let ended = tokio::time::timeout(Duration::from_secs(5), run).await.expect("the loop does not wait for the terminal");
+    assert!(ended.is_ok(), "{ended:?}");
+    assert!(begun.elapsed() < Duration::from_secs(3), "the write still blocks: {:?}", begun.elapsed());
+    assert_eq!(app.state.tree, !tree, "three toggles of the tree came to the model");
+}
+
+/// The executor of a test with the telemetry on, in `STATS`, and a budget of zero: each cycle and
+/// each `update` gets a record with its time.
+fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    let executor = begin_stats(app, start, results);
+    executor.set_budget(crate::runtime::budget::Budget::with_limit(Duration::ZERO));
+    executor
+}
+
+// BUDGET-2, FRAME-5, FRAME-9: with a terminal that takes 50 ms for each write, the time of a cycle
+// is the time of the core to the filled buffer, not the write; the 50 ms of each write are in
+// their own measurement, the digest of the writes.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_slow_terminal_is_not_in_the_budget() {
+    let _ = std::fs::remove_dir_all(&*STATS);
+    let mut app = crate::core::app::new::tests::app();
+    let mut start = Start::default();
+    let (keys_tx, mut keys) = mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        let _ = keys_tx.send(key_of(KeyCode::Down, KeyModifiers::NONE));
+        std::thread::sleep(Duration::from_millis(300));
+        let _ = keys_tx.send(quit_key());
+        std::thread::sleep(Duration::from_secs(5));
+    });
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(50), false)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
+    let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
+    assert!(ended.is_ok(), "{ended:?}");
+    let records = crate::telemetry::read(&STATS);
+    let of = |kind: &str| records.iter().filter(|record| record["kind"] == kind).collect::<Vec<_>>();
+    let cycles: Vec<u64> = of("slow_cycle").iter().filter_map(|record| record["micros"].as_u64()).collect();
+    assert!(!cycles.is_empty() && cycles.iter().all(|micros| *micros < 50_000), "no cycle has the write: {cycles:?}");
+    assert!(of("slow_cycle").iter().any(|record| record["messages"]["Key"]["count"] == 1), "the cycle of the key has its `update`");
+    let digests = of("frame_writes");
+    let means: Vec<f64> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| centroid[0].as_f64()).collect();
+    assert!(!means.is_empty() && means.iter().all(|mean| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
     let _ = std::fs::remove_dir_all(&*STATS);
 }

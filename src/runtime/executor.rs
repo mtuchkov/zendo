@@ -33,6 +33,8 @@ pub struct Executor {
     gate: std::cell::RefCell<AgentGate>,
     /// The sources of the subscriptions of the core.
     sources: std::cell::RefCell<super::sources::Sources>,
+    /// The time budget of the cycle that runs (BUDGET-2).
+    budget: std::cell::RefCell<super::budget::Budget>,
     /// `finish` ended the services.
     finished: bool,
     /// The exit gave up the commands that did not end in its time limit (WRITE-7).
@@ -63,7 +65,7 @@ impl Executor {
         });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, finished: false, given_up: false }
+        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), finished: false, given_up: false }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
@@ -171,6 +173,23 @@ impl Executor {
     /// One record of a measurement of the runtime in the telemetry (BUDGET-7, FRAME-8).
     pub fn measure(&self, record: serde_json::Value) {
         self.services.borrow_mut().telemetry.measure(record);
+    }
+
+    /// The `update` of a message of the type `kind` took `took` (BUDGET-2, BUDGET-6).
+    pub fn updated(&self, kind: &'static str, took: std::time::Duration) {
+        let record = self.budget.borrow_mut().updated(kind, took);
+        record.into_iter().for_each(|record| self.measure(record));
+    }
+
+    /// The `view` filled the buffer of the frame in `view`: the cycle ends (BUDGET-2, BUDGET-3).
+    pub fn viewed(&self, view: std::time::Duration) {
+        let (_, record) = self.budget.borrow_mut().viewed(view);
+        record.into_iter().for_each(|record| self.measure(record));
+    }
+
+    /// The budget of the cycles, for a test that makes each cycle slow.
+    pub fn set_budget(&self, budget: super::budget::Budget) {
+        *self.budget.borrow_mut() = budget;
     }
 
     /// The log of the actions of the user that the start of the program opened.

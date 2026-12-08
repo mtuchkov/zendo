@@ -162,7 +162,7 @@ fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::
 /// of its actions starts there (RESP-1, MSG-3).
 fn on_input(app: &mut App, executor: &Executor, input: Input) {
     let msg = message(input.event, &mut shown().mouse);
-    executor_run(executor, crate::core::app::step::update(app, msg, clock::at(input.read)));
+    send_at(app, executor, msg, clock::at(input.read));
 }
 
 /// The message of an event of the terminal (MSG-1). A mouse event names the elements that the
@@ -181,7 +181,16 @@ pub fn message(event: Event, mouse: &mut crate::runtime::pointer::Mouse) -> Msg 
 
 /// A message of the runtime itself, with the time of now.
 fn send(app: &mut App, executor: &Executor, msg: Msg) {
-    executor_run(executor, crate::core::app::step::update(app, msg, clock::now()));
+    send_at(app, executor, msg, clock::now());
+}
+
+/// A message with its time: each `update` of the loop goes through here, the one place that
+/// measures it (BUDGET-2).
+fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: crate::core::app::At) {
+    let (kind, started) = (msg.kind(), Instant::now());
+    let commands = crate::core::app::step::update(app, msg, at);
+    executor.updated(kind, started.elapsed());
+    executor_run(executor, commands);
 }
 
 /// The most results that the loop takes before it draws again.

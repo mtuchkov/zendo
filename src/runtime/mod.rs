@@ -1,6 +1,8 @@
 //! The runtime: what does the IO for the core (chapter 1 of the zendo book). It gives each event
 //! to `update` as a message with its time, and does the commands that `update` returns.
 pub mod clock;
+pub mod budget;
+pub mod digest;
 mod agent_gate;
 mod driver;
 mod driver_msgs;
