@@ -24,14 +24,27 @@ pub(crate) fn click_step(app: &mut App, cmds: &mut Commands) {
         toggle_step(app, cmds);
         return;
     };
-    // The runtime tells whether the place is a file here; the file opens with its answer, and the
-    // output of the step goes with it for a line past the end of the file (INTER-15).
-    let source = crate::docs::disk::Source::File(app.cfg.root.join(&place));
-    cmds.push(Cmd::Read { why: Why::Step { place, line, output }, source });
+    open_step_file(app, cmds, place, line, output);
 }
 
-/// The file of a step was read: it opens at its line, or the place is no file here.
-pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, (place, line, output): (String, Option<u32>, Option<StepOutput>), there: bool) {
+/// Opens the file `place` of a step at its `line`, as a click on it does (INTER-9). The runtime
+/// tells whether the place is a file here; the file opens with its answer, and the output of the
+/// step goes with it for a line past the end of the file (INTER-15). A new click replaces the read
+/// of the one before, which is cancelled: only the latest click opens its file (TICKET-1,
+/// TICKET-6, S81-74).
+pub fn open_step_file(app: &mut App, cmds: &mut Commands, place: String, line: Option<u32>, output: Option<StepOutput>) {
+    let (ticket, replaced) = app.step_read.start();
+    Cmd::cancel(crate::core::app::Task::Step, replaced).into_iter().for_each(|cancel| cmds.push(cancel));
+    let source = crate::docs::disk::Source::File(app.cfg.root.join(&place));
+    cmds.push(Cmd::Read { why: Why::Step { place, line, output, ticket }, source });
+}
+
+/// The file of a step was read: it opens at its line, or the place is no file here. The answer of
+/// a click that a later click replaced changes nothing (TICKET-1, S81-74).
+pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, (place, line, output, ticket): (String, Option<u32>, Option<StepOutput>, Ticket), there: bool) {
+    if !app.step_read.resolve(ticket, ()) {
+        return;
+    }
     if !there {
         return crate::core::app::info::flash(app, format!("{place} is not a file here"));
     }

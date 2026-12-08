@@ -285,3 +285,23 @@ async fn a_step_with_a_long_output_gives_its_last_200_lines_to_the_question() {
     assert_eq!((outs.len(), outs.first().copied(), outs.last().copied()), (200, Some("> out 100"), Some("> out 299")), "{ctx}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// INTER-9, TICKET-1, TICKET-6 (S81-74): two quick clicks on the files of two steps: the file of the
+// latest click opens, also when the answer of the earlier click comes last, and the second click
+// cancels the read of the first.
+#[test]
+fn the_latest_click_on_the_file_of_a_step_wins() {
+    use zendo::core::app::{Cmd, Msg, step};
+    let root = repo("inter-two-clicks", &[("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")]);
+    let (mut core, _) = zendo::core::app::new::init(common::config(&root), &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
+    let mut click = |place: &str| step::run(&mut core, |app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), Some(1), None)).1;
+    let (first, second) = (click("docs/a.md"), click("docs/b.md"));
+    let why = |cmds: &[Cmd]| cmds.iter().find_map(|c| if let Cmd::Read { why, .. } = c { Some(why.clone()) } else { None }).expect("a read of the file");
+    let now = zendo::runtime::clock::now();
+    step::update(&mut core, Msg::WasRead { why: why(&second), text: Some("# B\n".into()) }, now);
+    step::update(&mut core, Msg::WasRead { why: why(&first), text: Some("# A\n".into()) }, now);
+    let shown = core.docs.files().opening().or(core.docs.files().current()).cloned();
+    assert_eq!(shown, Some(root.join("docs/b.md")), "the file of the latest click");
+    assert!(second.iter().any(|c| matches!(c, Cmd::Cancel(..))), "the second click cancels the read of the first: {second:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}

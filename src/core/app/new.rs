@@ -101,6 +101,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         wakes: Default::default(),
         held: Default::default(),
         link_wait: Default::default(),
+        step_read: Default::default(),
         write_failed: Vec::new(),
     };
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).

@@ -704,7 +704,7 @@ async fn place_applies_at_close(off: Option<String>) {
     draw(&mut a, 140, 40);
     assert!(a.docs.writer().view().scroll() > 0, "the note pane scrolled first");
     alt(&mut a, 'n');
-    a.send(zendo::core::app::Msg::WasRead { why: zendo::core::app::Why::Step { place: NOTE.into(), line: Some(1), output: None }, text: Some("x".into()) });
+    open_step(&mut a, NOTE, Some(1));
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
     assert_eq!(a.docs.files().current_path(), Some(root.join(NOTE).as_path()));

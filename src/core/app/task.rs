@@ -21,6 +21,8 @@ pub enum Task {
     Link,
     /// The file of a chip of the agent session: each session has its own tickets.
     Chip(usize),
+    /// The file of a step that a click opens (INTER-9).
+    Step,
 }
 
 impl Cmd {
@@ -32,6 +34,7 @@ impl Cmd {
             Cmd::FindPreview { ticket, .. } => Some((Task::Preview, *ticket)),
             Cmd::Read { why: Why::Peek(_, ticket), .. } => Some((Task::Peek, *ticket)),
             Cmd::Read { why: Why::DeltaHead(_, ticket), .. } => Some((Task::Head, *ticket)),
+            Cmd::Read { why: Why::Step { ticket, .. }, .. } => Some((Task::Step, *ticket)),
             Cmd::FindLink { ticket, .. } => Some((Task::Link, *ticket)),
             Cmd::OpenChip { session, ticket, .. } => Some((Task::Chip(*session), *ticket)),
             _ => None,

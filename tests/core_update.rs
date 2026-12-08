@@ -505,10 +505,10 @@ fn parts_without_a_ticket() -> std::collections::BTreeMap<String, Vec<String>> {
 
 #[test]
 fn a_ticket_inside_the_type_of_a_field_counts() {
-    // TICKET-1 (S81-103): `WasRead` carries the tickets of peek and of the head of the delta in
-    // `Why`; its other reads carry none. A variant with a field named `ticket` has a ticket.
+    // TICKET-1 (S81-103, S81-74): `WasRead` carries the tickets of peek, of the head of the delta
+    // and of the file of a step in `Why`; the read of a tab carries none. A variant with a field named `ticket` has a ticket.
     let parts = parts_without_a_ticket();
-    assert_eq!(parts["WasRead"], ["WasRead(Why::Step)", "WasRead(Why::Tab)"]);
+    assert_eq!(parts["WasRead"], ["WasRead(Why::Tab)"]);
     assert!(parts["FindPreview"].is_empty() && parts["FilesMarked"].is_empty(), "{parts:?}");
     assert_eq!(parts["Tick"], ["Tick"]);
 }
@@ -525,7 +525,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 59] = [
+    let named: [(&str, &str); 58] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Board", event),
         ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once), ("CommandFailed", change),
@@ -542,7 +542,6 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Screens", event), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
         ("UpdateFound", "asked once, at the start: the check for a newer zendo"),
-        ("WasRead(Why::Step)", "exception to TICKET-1 that waits for the user (S81-103): each click on the file of a step opens that file; the answer of an earlier click that comes last opens its file last"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
         ("WatchFailed", "the news of the source of the disk: a watch that does not start is told once"),
         ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),

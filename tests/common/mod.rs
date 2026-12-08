@@ -179,3 +179,11 @@ pub fn read_view_is(app: &App, model: &[String], when: &str) {
 pub fn ahead(a: &App) -> Instant {
     a.now().instant + Duration::from_secs(60)
 }
+
+/// A click on the file `place` of a step, at its `line` (INTER-9): the read of the file and its
+/// answer, with the ticket of the click (S81-74).
+#[allow(dead_code)]
+pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
+    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), line, None));
+    a.settle();
+}
