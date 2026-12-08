@@ -102,7 +102,7 @@ impl<'a> Shown<'a> {
     /// The asks for the highlight of the code of the held messages of the rows `rows` (ASYNC-4).
     pub fn asks(&self, rows: Range<usize>) -> Vec<Ask> {
         let local = |laid: &Laid, i: usize| rows.start.saturating_sub(laid.first(i))..rows.end.saturating_sub(laid.first(i));
-        self.laid.into_iter().flat_map(|laid| laid.items_in(rows.clone()).filter_map(move |i| Some(laid.rows_of(i)?.code.asks(chat_doc(i), local(laid, i))))).flatten().collect()
+        self.laid.into_iter().flat_map(|laid| laid.items_in(rows.clone()).filter_map(move |i| Some(laid.rows_of(i)?.code.asks(chat_doc(self.items, i), local(laid, i))))).flatten().collect()
     }
 
     /// The same rows with the names `names` of the keys of the fit in their places, for the steps
@@ -208,7 +208,7 @@ impl<'a> Shown<'a> {
                 let (first, count, r) = (laid.first(i), laid.count_at(i), self.rows_of(i));
                 let inside = |r: &usize| rows.contains(&(r + first));
                 let shown = rows.start.max(first) - first..(rows.end - first).min(count + 1);
-                let lit = self.decor.filter(|_| !r.code.is_empty()).map(|decor| r.code.lit(decor, chat_doc(i), shown.clone()));
+                let lit = self.decor.filter(|_| !r.code.is_empty()).map(|decor| r.code.lit(decor, chat_doc(self.items, i), shown.clone()));
                 out.lines.extend(shown.map(|k| item_row(self, &r, i, k).map_or_else(Line::default, |row| color(&r.painted(lit.as_ref(), k, row)))));
                 out.blocks.extend(r.blocks.iter().filter(|(a, ..)| inside(a)).map(|(a, z, c)| (a + first, z + first, c.clone())));
                 out.steps.extend(r.steps.iter().filter(|(row, _)| inside(row)).map(|(row, u)| (row + first, i, *u)));

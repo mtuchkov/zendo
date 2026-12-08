@@ -30,3 +30,16 @@ fn the_model_lays_the_rows_of_a_recap() {
     assert!(w.recap_rows("- one", 40).is_none(), "the oldest goes");
     assert!(w.recap_rows(&format!("- {}", super::super::RECAPS - 1), 40).is_some());
 }
+
+// ASYNC-4, VIEW-4 (B4C-13): the lay of a recap in `update` highlights no line of its fences: its code
+// shows plain.
+#[test]
+fn the_lay_of_a_recap_highlights_no_line() {
+    let mut w = Work::default();
+    let code: String = (0..200).map(|i| format!("let x{i} = \"s\"; // n\n")).collect();
+    let text = format!("- the recap\n\n```rust\n{code}```\n");
+    let parsed = crate::text::highlight::parsed();
+    w.update(Msg::LayRecap { text: text.clone(), width: 60 });
+    assert_eq!(crate::text::highlight::parsed(), parsed, "the lay highlights no line");
+    assert!(w.recap_rows(&text, 60).is_some_and(|rows| rows.len() > 200), "the rows are laid");
+}

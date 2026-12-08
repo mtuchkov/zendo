@@ -64,7 +64,8 @@ impl Work {
         if self.recap_rows(text, width).is_some() {
             return;
         }
-        let rows = crate::text::markdown::inked(&crate::text::markdown::plain(text), width.saturating_sub(2), false).lines;
+        // No highlight in `update`: the code of a recap shows plain (ASYNC-4).
+        let rows = crate::text::markdown::inked_light(&crate::text::markdown::plain(text), width.saturating_sub(2)).lines;
         self.recaps.push((recap_key(text, width), rows));
         self.recaps_laid += 1;
         if self.recaps.len() > RECAPS {

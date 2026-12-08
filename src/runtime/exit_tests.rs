@@ -635,3 +635,50 @@ fn a_way_out_after_the_quit_saves_no_second_time() {
     assert_eq!(writes_of("way-out-quit"), 1, "one write");
     assert_eq!(given, None, "{given:?}");
 }
+
+#[test]
+fn a_way_out_names_a_write_that_failed() {
+    // FAIL-2, WRITE-7 (B4B-40): the write of a way out fails: the way out names the text that is
+    // not saved, for the terminal after it.
+    let (mut app, mut executor, mut answers) = typed("way out fails");
+    let broken: Result<(), &str> = Err("no terminal");
+    let mut given = None;
+    let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    assert_eq!(writes_of("way-out-fails"), 1);
+    let why = given.expect("the way out names the failed write");
+    assert!(why.contains("way-out-fails") && why.contains("not saved"), "{why}");
+}
+
+#[test]
+fn a_way_out_names_a_held_move_that_it_did_not_do() {
+    // WRITE-7, FAIL-6 (S76-38, B4B-41): two moves of a note on real files, the second held behind
+    // the first, then a way out: the answer of the first releases the second, whose command no
+    // executor takes any more; the way out names it.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-moves");
+    let _ = std::fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let (a, b, c) = (notes.join("a.md"), notes.join("b.md"), notes.join("c.md"));
+    std::fs::write(&a, "# A\n").unwrap();
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start(Context::new(root.clone()), results);
+    let mut app = crate::core::app::new::tests::app();
+    let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let note = crate::docs::notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
+    drop(crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note], &[], Vec::new())));
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files_apply::move_file(app, cmds, &a, &b);
+        crate::core::app::files_apply::move_file(app, cmds, &b, &c);
+    });
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    let broken: Result<(), &str> = Err("no terminal");
+    let mut given = None;
+    let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    let (moved, why) = (b.exists() && !c.exists(), given.unwrap_or_default());
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(moved, "the note is in b.md");
+    assert!(why.contains(&format!("the move of {} to {}", b.display(), c.display())), "{why}");
+}

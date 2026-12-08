@@ -39,9 +39,12 @@ impl ItemInks {
     }
 }
 
-/// The identity of the item `i` of a thread for the last kinds of its code (VIEW-7).
-pub fn chat_doc(i: usize) -> u64 {
-    crate::core::ui::stamp(("chat", i))
+/// The identity of the item `i` of the items `items` of a thread for the last kinds of its code
+/// (VIEW-7): the number of the list of its thread and its place there, which an item that goes before
+/// the first one does not change.
+pub fn chat_doc(items: Option<&crate::core::shared::Items>, i: usize) -> u64 {
+    let (number, fronts) = items.map_or((0, 0), |items| (items.number(), items.fronts()));
+    crate::core::ui::stamp(("chat", number, i as i64 - fronts as i64))
 }
 
 /// The rows of an item at the width `w`. The row of a run of tools keeps a place for its time.

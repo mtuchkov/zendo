@@ -75,10 +75,11 @@ pub fn inked(src: &[(String, Mark)], width: usize, skip_title: bool) -> Inked {
 }
 
 /// `src` with no theme and no colors of code, as the geometry of a document has none: the rows of
-/// a message of the chat, with the start of each row of code, whose code the view paints from the
-/// cache of the view (DOC-3, ASYNC-4).
+/// a message of the chat or of a recap, with the start of each row of code, whose code the view
+/// paints from the cache of the view (DOC-3, ASYNC-4). It has no front matter, whose pieces a
+/// highlight makes: a first `---` is a rule.
 pub fn inked_light(src: &[(String, Mark)], width: usize) -> Inked {
-    split::render_from(src, width, split::Parse::start(false).light(), None, false).0
+    split::render_from(src, width, split::Parse { front: false, ..split::Parse::start(false).light() }, None, false).0
 }
 
 /// Write mode of `src` with no theme, with the line `raw` as source: the rows that `render_live`

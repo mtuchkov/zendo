@@ -85,8 +85,15 @@ pub fn end(app: &mut App, executor: &mut Executor, limit: Duration, draw: impl F
 
 /// The end after the executor finished with `change` that did not end: the message of what the
 /// exit gave up, also on the screen.
-fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
-    let why = given_up(app, change)?;
+fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
+    let moves = moves_of(app, change);
+    told(app, executor, given_up(app, change, moves), draw)
+}
+
+/// The message `why` of what the exit gave up, also on the screen; the executor gives up what
+/// still runs.
+fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
+    let why = why?;
     // The commands of this step have no executor to go to: it ends.
     let ((), _late) = crate::core::app::step::run(app, |app, _| crate::core::app::info::flash(app, why.clone()));
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
@@ -99,10 +106,9 @@ fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, m
 /// What the exit gave up: the writes that run, the moves that wait, or else the change of the
 /// command in order that did not end. When the commands in order all ended, a move that went to
 /// the runtime is done and only a held move is not. Only a write leaves a backup (S76-38).
-fn given_up(app: &App, change: Option<&'static str>) -> Option<String> {
+fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
     let mut names: Vec<String> = app.docs.writes().running_paths().iter().map(|p| p.display().to_string()).collect();
     names.sort();
-    let moves = app.docs.moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display()));
     let writes = (!names.is_empty()).then(|| format!("the write of {}", names.join(", ")));
     let named: Vec<String> = writes.clone().into_iter().chain(moves).collect();
     let what = if named.is_empty() { change?.to_string() } else { named.join(" and ") };
@@ -111,12 +117,29 @@ fn given_up(app: &App, change: Option<&'static str>) -> Option<String> {
     Some(format!("zendo ended before {what} ended{words}"))
 }
 
+/// The moves that the exit gives up, with their two names: when the commands in order all ended,
+/// only a held move (S76-38).
+fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
+    app.docs.moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display())).collect()
+}
+
+/// What a way out gave up, and the texts whose write failed, which are not saved (FAIL-2, B4B-40).
+fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
+    let mut failed: Vec<String> = app.docs.writes().unsaved().map(|(path, ..)| path.display().to_string()).collect();
+    failed.sort();
+    let failed = (!failed.is_empty()).then(|| format!("the write of {} failed: its text is not saved", failed.join(", ")));
+    match (given_up(app, change, moves), failed) {
+        (Some(ended), Some(failed)) => Some(format!("{ended}; {failed}")),
+        (ended, failed) => ended.or(failed.map(|failed| format!("zendo ended, and {failed}"))),
+    }
+}
+
 /// A way out of the loop with no exit, as an error of the draw: the text that waits for its
 /// autosave and the text of a failed write go to the writer, as at a quit (B4B-2), unless the quit
 /// asked for its writes already (B4B-21); the executor ends within the time limit, and the model
 /// takes the answers of the writes from `results`, so that `given_up` gets only what the exit gave
-/// up, and the last sync of the notes waits for the next start only then (WRITE-7, S76-10,
-/// B4B-20). A result with no error changes nothing. A panic does no step of the model, which the
+/// up, with the moves that waited and the texts whose write failed, and the last sync of the notes
+/// waits for the next start only then (WRITE-7, FAIL-2, S76-10, B4B-20, B4B-40, B4B-41). A result with no error changes nothing. A panic does no step of the model, which the
 /// panic can have left half changed: the executor does the writes that were asked before it.
 pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, given_up: &mut Option<String>) -> Result<T, E> {
     if result.is_err() {
@@ -125,9 +148,14 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
             saves.into_iter().for_each(|command| executor.run(command));
         }
         let change = executor.finish(super::EXIT_LIMIT);
-        // The commands of these steps have no executor to go to: it ends.
-        std::iter::from_fn(|| results.try_recv().ok()).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
-        *given_up = ended(app, executor, change, |_, _| {});
+        // The moves that wait now: a step of another answer can release a held move, whose command
+        // no executor takes any more (B4B-41). Only the answers of the writes go to the model; the
+        // commands of their steps have no executor to go to: it ends.
+        let moves = moves_of(app, change);
+        let writes = |msg: &Msg| matches!(msg, Msg::NoteWritten { .. } | Msg::WritesEnded { .. } | Msg::NoteOutside { .. });
+        std::iter::from_fn(|| results.try_recv().ok()).filter(writes).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
+        let why = way_out_words(app, change, moves);
+        *given_up = told(app, executor, why, |_, _| {});
     }
     result
 }

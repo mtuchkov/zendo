@@ -115,9 +115,10 @@ pub struct Decor {
     ends: Lru<Option<u64>>,
     carries: Lru<Carry>,
     kinds: Lru<ChunkKinds>,
-    /// The last kinds of each line under its language, its document and its text, and under its
-    /// language, its document and its place.
+    /// The last kinds of each line under its language, its document and its text.
     last: Lru<Kinds>,
+    /// The last kinds of each line under its language, its document and its place, with its text.
+    places: Lru<(String, Kinds)>,
     off: BTreeSet<(String, bool)>,
     /// The parse that runs for each run, and the number of the last frame that asked.
     runs: BTreeMap<u64, run::Runner>,
@@ -153,7 +154,7 @@ fn weight(lines: &[Kinds]) -> usize {
 
 impl Decor {
     const fn empty() -> Decor {
-        Decor { ends: Lru::new(ENDS), carries: Lru::new(CARRIES), kinds: Lru::new(KINDS), last: Lru::new(LAST), off: BTreeSet::new(), runs: BTreeMap::new(), frame: 0, diffs: std::collections::VecDeque::new() }
+        Decor { ends: Lru::new(ENDS), carries: Lru::new(CARRIES), kinds: Lru::new(KINDS), last: Lru::new(LAST), places: Lru::new(LAST), off: BTreeSet::new(), runs: BTreeMap::new(), frame: 0, diffs: std::collections::VecDeque::new() }
     }
 
     /// The cache with the bounds `ends`, `carries` and `kinds` (in bytes): a test of the bounds.

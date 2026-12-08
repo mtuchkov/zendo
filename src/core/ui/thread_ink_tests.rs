@@ -18,7 +18,8 @@ const LINES: [&str; 24] = [
 /// theme whose panel is the page.
 fn agent_lines(s: &str, t: &Theme, w: usize) -> Vec<Line<'static>> {
     let on_panel = Theme { panel: t.bg, ..*t };
-    markdown::render(&markdown::plain(s.trim_end()), w, &on_panel, false).lines
+    // A message of the chat has no front matter: a first `---` is a rule.
+    markdown::render_chat(&markdown::plain(s.trim_end()), w, &on_panel).lines
 }
 
 fn text() -> impl Strategy<Value = String> {

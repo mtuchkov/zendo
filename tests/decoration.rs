@@ -366,3 +366,41 @@ fn a_streamed_fence_highlights_no_line_in_the_loop() {
     assert!(italic > 100, "the comments of the fence have their color: {italic} cells");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ASYNC-4, BUDGET-1 (B4C-10): a message of the agent that starts with `---` is no front matter in
+// the chat: while it streams, no event, no frame and no draw highlights a line in the loop.
+#[test]
+fn a_streamed_message_with_a_rule_first_highlights_no_line_in_the_loop() {
+    let (root, mut a) = chat("decor-chat-rule");
+    let key = zendo::core::app::info::key(&a);
+    let events = std::iter::once("---\n".to_string()).chain((0..40).map(|i| format!("key{i}: \"value {i}\" # a note\n")));
+    for text in events {
+        let (parsed, now) = (zendo::text::highlight::parsed(), zendo::runtime::clock::now());
+        let mut cmds = a.commands_of(Msg::Agent(zendo::agent::Event::Text { key: key.clone(), text }), now);
+        cmds.extend(a.commands_of(Msg::Frame, now));
+        let _ = cells(&a, &a.decor().lock().unwrap());
+        assert_eq!(zendo::text::highlight::parsed(), parsed, "the loop highlights no line");
+        a.perform_now(cmds);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// VIEW-7, DOC-6 (B4C-12): a line that a paste puts above other lines has no colors of the line that
+// moved down from its place: it shows plain until its own kinds come.
+#[test]
+fn a_pasted_line_takes_no_colors_of_the_line_below() {
+    let (root, mut a) = opened("decor-pasted-line", CODE, &commented(600));
+    key_drawn(&mut a, KeyCode::Char('i'));
+    let italic = |buf: &Buffer, y: usize| (0..buf.area.width).filter(|x| buf[(*x, y as u16)].modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    let now = zendo::runtime::clock::now();
+    let mut cmds = a.commands_of(Msg::Paste("let fresh_value_here = 2;\n".into()), now);
+    cmds.extend(a.commands_of(Msg::Frame, now));
+    let after = cells(&a, &a.decor().lock().unwrap());
+    let rows = text(&after);
+    let y = rows.iter().position(|row| row.contains("let fresh_value_here = 2;")).expect("the pasted line shows");
+    assert!(rows[y + 1].contains("// a comment 0"), "the comment moved down: {}", rows[y + 1]);
+    assert_eq!(italic(&after, y), 0, "the pasted line shows plain before its answer");
+    assert!(italic(&after, y + 1) > 10, "the line that moved keeps its colors");
+    a.perform_now(cmds);
+    let _ = std::fs::remove_dir_all(&root);
+}

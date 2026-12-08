@@ -26,14 +26,15 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     if let Some((kept, line)) = app.docs.files().find().preview_rows() {
         out.extend(asks(kept, near(kept.row_of_line(line))));
     }
-    // The code of the messages of the chat: around the window of the chat pane, or at the end of
-    // the thread in the session view that waits (DOC-3, ASYNC-4).
-    let rows = app.agent.view().rows(app.agent.threads()).drawn();
-    let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
-    if app.agent.view().shown() {
+    // The code of the messages of the chat: at the end of the thread that the session view that
+    // waits draws, else around the window of the chat pane (DOC-3, ASYNC-4, HANDOFF-1).
+    if crate::core::ui::layout(app, Pass::Front).base == crate::core::ui::Base::Hold {
+        let tail = app.agent.view().tail(&crate::core::app::info::key(app), app.agent.threads(), app.now);
+        out.extend(tail.asks(tail.len().saturating_sub(2 * h)..tail.len()));
+    } else if app.agent.view().shown() {
+        let rows = app.agent.view().rows(app.agent.threads()).drawn();
+        let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
         out.extend(rows.asks(near(app.agent.view().start_rows(&rows, h, on))));
-    } else if crate::core::ui::layout(app, Pass::Front).base == crate::core::ui::Base::Hold {
-        out.extend(rows.asks(rows.len().saturating_sub(2 * h)..rows.len()));
     }
     // The asks of a frame name each run that a window wants, also none: a parse of a run that no
     // window wants stops (TICKET-10).

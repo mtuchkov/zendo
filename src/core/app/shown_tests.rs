@@ -141,3 +141,18 @@ fn the_rows_that_wait_do_not_count_the_counts_that_arrive() {
     assert_ne!(old.len() + 3, live.len(), "the guesses of the frozen rows are no counts of the live ones");
     assert_eq!(live.new_below(&old), 3, "the two rows of the new item and the empty row after it");
 }
+
+// VIEW-7 (B4C-6): the last kinds of the code of a message are of its thread and its item: two
+// threads with an item at the same index have two identities, and an item that goes before the
+// first one changes the identity of no other item.
+#[test]
+fn the_code_of_a_message_is_of_its_thread_and_its_item() {
+    use crate::core::transcript::lay::chat_doc;
+    let (mut one, mut two) = (Items::new(1), Items::new(2));
+    one.push(block("a", 1));
+    two.push(block("b", 1));
+    assert_ne!(chat_doc(Some(&one), 0), chat_doc(Some(&two), 0), "two threads");
+    let before = chat_doc(Some(&one), 0);
+    one.insert(0, block("c", 1));
+    assert_eq!(chat_doc(Some(&one), 1), before, "the item keeps its identity");
+}

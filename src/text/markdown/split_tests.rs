@@ -292,7 +292,8 @@ proptest! {
     #[test]
     fn the_count_of_the_rows_is_the_count_of_the_render(lines in prop::collection::vec(chat_line(), 0..60), width in 4usize..120, theme in 0usize..2) {
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), super::render(&src, width, &THEMES[theme], false).lines.len());
+        prop_assert_eq!(count_rows(&src, width), super::render_chat(&src, width, &THEMES[theme]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), super::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }
 
@@ -315,8 +316,8 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    // VIEW-6, BUDGET-1: the count of the rows of a message that starts with front matter is the
-    // count of the rows of its render: a long line of the front matter wraps by its pieces in both.
+    // VIEW-6, BUDGET-1 (B4C-10): a message of the chat that starts with `---` has no front matter:
+    // the count of its rows is the count of the rows that the chat lays and of its render.
     #[test]
     fn the_count_of_front_matter_is_the_count_of_the_render(front in prop::collection::vec(front_line(), 1..4), closed in any::<bool>(), width in 18usize..160) {
         let mut lines = vec!["---".to_string()];
@@ -325,6 +326,7 @@ proptest! {
             lines.extend(["---".to_string(), "Text after.".to_string()]);
         }
         let src: Vec<(String, Mark)> = lines.into_iter().map(|l| (l, Mark::None)).collect();
-        prop_assert_eq!(count_rows(&src, width), super::render(&src, width, &THEMES[0], false).lines.len());
+        prop_assert_eq!(count_rows(&src, width), super::render_chat(&src, width, &THEMES[0]).lines.len());
+        prop_assert_eq!(count_rows(&src, width), super::inked_light(&src, width).lines.len(), "the rows that the chat lays");
     }
 }

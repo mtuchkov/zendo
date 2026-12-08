@@ -32,7 +32,7 @@ impl Decor {
         let chunks = self.chunks(lang, every, hashes);
         let now = |i: usize| chunks.get(i / CHUNK).copied().flatten().and_then(|chunk| chunk.get(i % CHUNK)).map(|k| (k, true));
         let last = |i: usize| self.last(lang, every, doc, text(i)).map(|k| (k, false));
-        let at = |i: usize| self.last_at(lang, every, doc, first + i).map(|k| (k, false));
+        let at = |i: usize| self.last_at(lang, every, doc, (first + i, text(i))).map(|k| (k, false));
         want.filter_map(|i| now(i).or_else(|| last(i)).or_else(|| at(i)).map(|k| (first + i, k))).collect()
     }
 }

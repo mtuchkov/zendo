@@ -420,3 +420,43 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     let tr = app.agent.view().transcript();
     assert_eq!(tr.row_text(row, &app.agent.view().rows(app.agent.threads())), line, "the row that the cursor reads");
 }
+
+/// The cache of the view after the parses of the asks of a frame of `app` at `at`, as the runtime
+/// makes them (DOC-3, ASYNC-4).
+fn answered(app: &mut App, at: At) -> crate::text::decor::Decor {
+    let decor = std::sync::Mutex::new(crate::text::decor::Decor::default());
+    for cmd in crate::core::app::step::update(app, crate::core::app::Msg::Frame, at) {
+        if let crate::core::app::Cmd::Highlight(h) = cmd
+            && let crate::text::decor::Highlight::Frame(asks) = *h
+        {
+            asks.iter().for_each(|ask| {
+                let _ = crate::text::decor::fill(&decor, ask);
+            });
+        }
+    }
+    decor.into_inner().unwrap_or_default()
+}
+
+// HANDOFF-1, DOC-3, VIEW-7 (B4C-11): the session view that waits colors the code at the end of the
+// thread, also after the chat pane scrolled up: the frame asks for the rows that the view draws.
+#[test]
+fn the_session_view_that_waits_colors_its_code() {
+    let (mut app, at) = long_app(300);
+    let k = crate::core::app::info::key(&app);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Frame, at);
+    app.agent.update(crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up: true, n: 400 }), at.instant);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Frame, at);
+    let code: String = (0..20).map(|i| format!("// the waiting comment {i}\n")).collect();
+    app.agent.threads_mut().entry_in_test(&k).push(Item::Agent(format!("Code:\n\n```rust\n{code}```")), at.instant);
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
+    let start = crate::core::hold::Msg::Start { n: app.state.session, at: at.instant };
+    crate::core::app::step::run(&mut app, |a, c| crate::core::app::events::agent_msg(a, c, crate::core::agent::Msg::Hold(start)));
+    assert!(crate::core::ui::layout(&app, crate::core::editor::Pass::Front).base == crate::core::ui::Base::Hold, "the session view waits");
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Frame, at);
+    let decor = answered(&mut app, at);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
+    term.draw(|f| drop(crate::core::ui::draw(f, &app, at, crate::core::editor::Pass::Screen, &decor))).expect("a draw");
+    assert!(screen_text(&term).contains("the waiting comment 19"), "the view shows the code:\n{}", screen_text(&term));
+    let italic = term.backend().buffer().content().iter().filter(|c| c.modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    assert!(italic > 100, "the comments have their color: {italic} cells");
+}

@@ -208,13 +208,11 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
 }
 
 /// The rows of `src` as `render` gives them, with no colors of code: the count of the rows of a
-/// message of the chat that no draw shows yet (VIEW-6, BUDGET-1). The front matter wraps by its
-/// pieces, as in the render.
+/// message of the chat that no draw shows yet (VIEW-6, BUDGET-1). A message has no front matter: a
+/// first `---` is a rule, as `inked_light` lays it.
 pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
-    let at = Parse::start(false);
-    let logicals = join(src, at.front, false);
-    let front = front_pieces(&logicals);
-    render_logicals(&logicals, src, width, &at, (None, false), front).0.lines.len()
+    let at = Parse { front: false, ..Parse::start(false) };
+    render_logicals(&join(src, false, false), src, width, &at, (None, false), HashMap::new()).0.lines.len()
 }
 
 /// The words of `src` from the state `at` of the model, as `render_from` counts them, and the state

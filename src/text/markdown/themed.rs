@@ -20,6 +20,13 @@ pub fn render(src: &[(String, Mark)], width: usize, t: &Theme, skip_title: bool)
     inked(src, width, skip_title).themed(t)
 }
 
+/// A message of the chat in the colors of `t` with the highlight of its code, which the view paints
+/// on the rows of `inked_light`: for a test.
+#[cfg(test)]
+pub(crate) fn render_chat(src: &[(String, Mark)], width: usize, t: &Theme) -> Rendered {
+    split::render_from(src, width, split::Parse { front: false, ..split::Parse::start(false) }, None, false).0.themed(t)
+}
+
 /// Write mode: the same look and wrap as read mode, with the start of each row in the source. The
 /// line `raw` (the cursor line) shows as source where read mode shows nothing of it, and in a
 /// table. The title is not in it: the head of the note shows it.
