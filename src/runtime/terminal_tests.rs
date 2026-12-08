@@ -57,8 +57,11 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
 }
 
-/// A terminal whose writes take a time, and then panic or draw.
-struct Odd(TestBackend, Duration, bool);
+/// The frames that a terminal of a test got: the time and the text of each.
+type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String)>>>;
+
+/// A terminal whose writes take a time, and then panic or draw; it keeps the time of each frame.
+struct Odd(TestBackend, Duration, bool, Flushes);
 
 impl ratatui::backend::Backend for Odd {
     type Error = <TestBackend as ratatui::backend::Backend>::Error;
@@ -93,6 +96,8 @@ impl ratatui::backend::Backend for Odd {
         self.0.window_size()
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
+        let text = self.0.buffer().content().iter().map(Cell::symbol).collect();
+        self.3.lock().unwrap().push((Instant::now(), text));
         self.0.flush()
     }
 }
@@ -107,7 +112,7 @@ async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
     // No key comes: the end of the writer wakes the loop (S81-12).
     let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
     let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, true)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, true, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
     let ended = tokio::time::timeout(EXIT_LIMIT + Duration::from_secs(3), run).await.expect("the loop ends");
     assert!(ended.is_err(), "the loop ends with the failure");
     assert!(begun.elapsed() < EXIT_LIMIT + Duration::from_millis(1500), "{:?}", begun.elapsed());
@@ -122,7 +127,7 @@ async fn the_end_of_the_writer_wakes_the_loop() {
     let mut app = crate::core::app::new::tests::app();
     let mut start = Start::default();
     let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(500), true)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(500), true, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
     let ended = tokio::time::timeout(Duration::from_secs(3), run).await.expect("the loop ends when its writer ends");
     assert!(ended.is_err(), "the loop ends with the failure");
 }
@@ -149,7 +154,7 @@ async fn the_last_slow_write_is_in_the_telemetry() {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     keys_tx.send(quit_key()).unwrap();
     let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(3), false)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_stats);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(3), false, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_stats);
     let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
     assert!(begun.elapsed() < Duration::from_secs(2), "the quit does not wait for the terminal: {:?}", begun.elapsed());
@@ -175,7 +180,7 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
     (0..3).for_each(|_| keys_tx.send(key_of(KeyCode::Char('b'), KeyModifiers::ALT)).unwrap());
     keys_tx.send(quit_key()).unwrap();
     let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(10), false)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(10), false, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
     let ended = tokio::time::timeout(Duration::from_secs(5), run).await.expect("the loop does not wait for the terminal");
     assert!(ended.is_ok(), "{ended:?}");
     assert!(begun.elapsed() < Duration::from_secs(3), "the write still blocks: {:?}", begun.elapsed());
@@ -206,7 +211,7 @@ async fn a_slow_terminal_is_not_in_the_budget() {
         let _ = keys_tx.send(quit_key());
         std::thread::sleep(Duration::from_secs(5));
     });
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(50), false)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(50), false, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
     let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
     let records = crate::telemetry::read(&STATS);
@@ -217,5 +222,89 @@ async fn a_slow_terminal_is_not_in_the_budget() {
     let digests = of("frame_writes");
     let means: Vec<f64> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| centroid[0].as_f64()).collect();
     assert!(!means.is_empty() && means.iter().all(|mean| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
+    let _ = std::fs::remove_dir_all(&*STATS);
+}
+
+/// Services and a disk that answer each request after 5 seconds: the agent, git, the board and
+/// the files, as the commands of the executor reach them.
+fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
+    std::thread::sleep(Duration::from_secs(5));
+    Vec::new()
+}
+
+/// The executor of a test whose services are `slow`, with a budget of zero: each cycle gets a
+/// record with its time.
+fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    let executor = Executor::start_with(slow, Context::default(), results);
+    executor_run(&executor, std::mem::take(&mut start.first));
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&STATS, 9));
+    executor.set_budget(crate::runtime::budget::Budget::with_limit(Duration::ZERO));
+    executor
+}
+
+/// An app with the notes a and b in its library, and a open.
+fn two_notes() -> App {
+    let mut app = crate::core::app::new::tests::app();
+    let (a, b) = (std::path::PathBuf::from("/loop/docs/notes/2026-11-20-a.md"), std::path::PathBuf::from("/loop/docs/notes/2026-11-21-b.md"));
+    let note = |path: &std::path::Path, body: &str| crate::docs::notes::Note::of(path, body.to_string(), chrono::Local::now());
+    let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note(&b, "# B\n\nbeta\n"), note(&a, "# A\n\none\ntwo\nthree\n")], &[], Vec::new()));
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::open_file(app, cmds, a));
+    // The question of the music at the first start was answered.
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
+    // b was open before: the find panel offers it first.
+    app.cfg.root = std::path::PathBuf::from("/loop");
+    app.cfg.notes_dir = std::path::PathBuf::from("/loop/docs/notes");
+    app.state.recent = vec![crate::setup::state::Opened { path: "docs/notes/2026-11-21-b.md".into(), at: chrono::Local::now() }];
+    app
+}
+
+// BUDGET-1, FRAME-1: with services that answer each request after 5 seconds, keys that start a
+// search, move the cursor and open a file each change the screen: the frame after each key comes
+// at once, built within the budget, and no key waits for a service.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn keys_change_the_screen_while_services_are_slow() {
+    let _ = std::fs::remove_dir_all(&*STATS);
+    let mut app = two_notes();
+    let mut start = Start::default();
+    let flushes = Flushes::default();
+    let (keys_tx, mut keys) = mpsc::unbounded_channel();
+    let plain = |code| key_of(code, KeyModifiers::NONE);
+    // Each key, and a text that the frame after it shows; none for the cursor, whose place is no
+    // text.
+    let steps = [(plain(KeyCode::Char('/')), Some("FIND")), (plain(KeyCode::Char('b')), Some("/ b")), (plain(KeyCode::Esc), Some("READ")), (plain(KeyCode::Char('j')), None), (plain(KeyCode::Char('/')), Some("FIND")), (key_of(KeyCode::BackTab, KeyModifiers::SHIFT), Some("2026-11-21-b.md")), (plain(KeyCode::Enter), Some("READ"))];
+    let wants: Vec<Option<&str>> = steps.iter().map(|(_, want)| *want).collect();
+    let sent: std::sync::Arc<std::sync::Mutex<Vec<Instant>>> = std::sync::Arc::default();
+    let stamps = std::sync::Arc::clone(&sent);
+    std::thread::spawn(move || {
+        for (input, _) in steps {
+            std::thread::sleep(Duration::from_millis(200));
+            stamps.lock().unwrap().push(Instant::now());
+            let _ = keys_tx.send(input);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        let _ = keys_tx.send(quit_key());
+        std::thread::sleep(Duration::from_secs(10));
+    });
+    let terminal = ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, false, std::sync::Arc::clone(&flushes))).unwrap();
+    let run = run_on((terminal, std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_slow);
+    let ended = tokio::time::timeout(Duration::from_secs(15), run).await.expect("the loop ends");
+    assert!(ended.is_ok(), "{ended:?}");
+    let flushes = flushes.lock().unwrap().clone();
+    // A frame that was on its way when the key came can come first; the frame of the key comes
+    // within a second, long before a service answers.
+    for (key, want) in sent.lock().unwrap().iter().zip(wants) {
+        let shown = flushes.iter().find(|(flush, text)| flush >= key && want.is_none_or(|want| text.contains(want)));
+        let after = shown.map(|(at, _)| at.duration_since(*key));
+        assert!(after.is_some_and(|after| after < Duration::from_secs(1)), "the frame that shows {want:?} came after {after:?}");
+    }
+    assert!(flushes.last().is_some_and(|(_, text)| text.contains("/loop/docs/notes/2026-11-21-b.md")), "the file opens while its service answers");
+    // The cycles of the keys, from the first message to the filled buffer; a build with debug
+    // checks is slower than the budget allows the program.
+    let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 5 } else { 1 };
+    let cycles: Vec<u64> = crate::telemetry::read(&STATS).iter().filter(|record| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0)).filter_map(|record| record["micros"].as_u64()).collect();
+    assert!(cycles.len() >= 7 && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros()), "{cycles:?}");
     let _ = std::fs::remove_dir_all(&*STATS);
 }
