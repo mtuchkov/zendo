@@ -13,13 +13,16 @@
 
 mod git;
 mod lock;
+mod stage;
 mod syncer;
 
 pub use git::*;
 pub use lock::*;
+pub use stage::*;
 pub use syncer::*;
 
 use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};

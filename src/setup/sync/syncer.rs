@@ -15,6 +15,8 @@ pub struct Worker {
     dir: PathBuf,
     message: String,
     lock: PathBuf,
+    /// The folder of the lock files of the writes of zendo, which a commit holds off (WRITE-17).
+    locks: PathBuf,
     state: Arc<Mutex<State>>,
     index_fails: u32,
     /// Hears each new label of the state, once a `Syncer` has one.
@@ -22,11 +24,18 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// `lock` is the sync lock of the user: `lock_path()`, or a file of a test.
+    /// `lock` is the sync lock of the user: `lock_path()`, or a file of a test. The commits hold
+    /// off the writes of zendo with the lock files of the user (`atomic::user_locks`).
     pub fn new(repo: PathBuf, dir: PathBuf, machine: &str, lock: PathBuf) -> Self {
         let rel = dir.strip_prefix(repo.join(machine)).unwrap_or(&dir).display().to_string();
         let message = format!("notes: {machine} {rel}");
-        Self { repo, dir, message, lock, state: Arc::new(Mutex::new(State::Starting)), index_fails: 0, tell: Arc::default() }
+        let locks = crate::atomic::user_locks();
+        Self { repo, dir, message, lock, locks, state: Arc::new(Mutex::new(State::Starting)), index_fails: 0, tell: Arc::default() }
+    }
+
+    /// The worker with the lock files of the writes in `locks`: a folder of a test.
+    pub fn with_locks(self, locks: PathBuf) -> Self {
+        Self { locks, ..self }
     }
 
     pub fn state(&self) -> State {
@@ -58,7 +67,7 @@ impl Worker {
         let Some(_lock) = SyncLock::try_take(&self.lock, &self.who()) else {
             return;
         };
-        match commit(&self.repo, &self.dir, &self.message) {
+        match commit_in(&self.repo, &self.dir, &self.message, &self.locks) {
             Err(e) if e.contains("index.lock") && self.index_fails < QUIET_INDEX_FAILS => self.index_fails += 1,
             Err(e) => self.set(State::Failed(e)),
             Ok(made) => {
@@ -81,7 +90,7 @@ impl Worker {
         let Some(_lock) = SyncLock::take_within(&self.lock, &self.who(), wait) else {
             return State::Busy(holder(&self.lock).unwrap_or_else(|| "pid unknown".into()));
         };
-        match commit(&self.repo, &self.dir, &self.message) {
+        match commit_in(&self.repo, &self.dir, &self.message, &self.locks) {
             Ok(_) if ahead(&self.repo) || matches!(state, State::Starting | State::Failed(_)) => pull_push(&self.repo),
             Ok(_) => state,
             Err(e) => State::Failed(e),

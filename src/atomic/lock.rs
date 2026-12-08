@@ -72,12 +72,36 @@ pub fn backup_waits(path: &Path) -> Option<io::Error> {
     Some(super::in_place::waits(&shown))
 }
 
-fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
-    let (name, real) = lock_file(locks, path);
+/// The shared lock of zendo on a file of the user: while it is held, no write of zendo changes
+/// the file, and the reads of zendo go on (WRITE-17). The sync of the notes holds it while git
+/// reads the file (B4B-1).
+pub struct Held {
+    _lock: File,
+}
+
+/// The shared lock of `path` in `locks`; none when a write of zendo holds the lock of the file
+/// longer than the tries of the lock. A lock folder that does not work is an error (FAIL-1).
+pub fn hold(locks: &Path, path: &Path) -> io::Result<Option<Held>> {
+    let file = open_lock(locks, &lock_file(locks, path).0)?;
+    match take(&file, File::try_lock_shared, LOCK_TRIES) {
+        Ok(()) => Ok(Some(Held { _lock: file })),
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// The lock file `name` in the folder `locks`, made when it is not there. The message of a folder
+/// that does not work names it (FAIL-6, S71-18).
+fn open_lock(locks: &Path, name: &Path) -> io::Result<File> {
     let folder = |error: io::Error| io::Error::new(error.kind(), format!("the lock folder {} does not work ({error}): make it a folder that zendo can write", locks.display()));
     fs::create_dir_all(locks).map_err(folder)?;
     // Read and write: on NFS an exclusive `flock` needs a file open for writing (flock(2)).
-    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name).map_err(folder)?;
+    OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name).map_err(folder)
+}
+
+fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
+    let (name, real) = lock_file(locks, path);
+    let file = open_lock(locks, &name)?;
     take(&file, File::try_lock, tries)?;
     let near = path.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
     Ok(Locked::new(target(path), backup_of(&real), near.as_deref() != real.parent(), file))

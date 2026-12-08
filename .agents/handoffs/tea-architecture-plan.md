@@ -1514,6 +1514,12 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   `each_answer_of_the_runtime_has_a_ticket_or_a_reason`, and `tickets-and-cancellations.md` stays
   as it is. Also: two quick clicks on the files of two steps (`WasRead(Why::Step)`) can open the
   earlier file last. Default: keep it (a named TICKET-1 exception).
+  (B4B-1) The notes sync now stages only the changed notes, each under the shared lock of the
+  writer, so git never commits a note that a write holds halfway. git can still die by a signal
+  (seen as SIGBUS of `git status` on a 1 MB note under constant writes) or by the 10 s limit and
+  leave `.git/index.lock`; then each later sync fails until the lock goes. Question: should zendo
+  delete an `index.lock` that a git it started left behind? Default: no; NOTESREP-16 and
+  NOTESREP-18 retry and report it in the status and in `zendo doctor`.
   State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 16 of 21 specifications `implemented` (B4D-7: 8f73963a said 17), four stay `approved` (C45).
 - [x] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of

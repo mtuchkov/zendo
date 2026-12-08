@@ -1,13 +1,19 @@
-//! Git for the notes repo: no prompts, a time limit, commit, pull and push.
+//! Git for the notes repo: no prompts, a time limit, pull and push.
 use super::*;
 
 pub fn is_work_tree(dir: &Path) -> bool {
     git(dir, &["rev-parse", "--is-inside-work-tree"], Duration::from_secs(5)).is_ok_and(|o| o == "true")
 }
 
-/// Run git in `repo` with no prompts, and kill it after `limit`. Threads read its output while it
-/// runs: an output larger than the pipe buffer would else block git until the limit.
+/// Run git in `repo` with no prompts, and kill it after `limit`: its output, trimmed.
 pub fn git(repo: &Path, args: &[&str], limit: Duration) -> Result<String, String> {
+    run(repo, args, limit).map(|out| String::from_utf8_lossy(&out).trim().to_string())
+}
+
+/// Run git in `repo` with no prompts, and kill it after `limit`: its output as git gives it.
+/// Threads read its output while it runs: an output larger than the pipe buffer would else block
+/// git until the limit. A git that fails with no message says how it ended (FAIL-6).
+pub(super) fn run<S: AsRef<OsStr>>(repo: &Path, args: &[S], limit: Duration) -> Result<Vec<u8>, String> {
     let mut child = Command::new("git")
         .arg("-C")
         .arg(repo)
@@ -19,6 +25,7 @@ pub fn git(repo: &Path, args: &[&str], limit: Duration) -> Result<String, String
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("git: {e}"))?;
+    let name = args.iter().map(|a| a.as_ref().to_string_lossy()).find(|a| !a.starts_with('-')).unwrap_or_default();
     let (stdout, stderr) = (drain(child.stdout.take()), drain(child.stderr.take()));
     let end = Instant::now() + limit;
     let status = loop {
@@ -27,14 +34,20 @@ pub fn git(repo: &Path, args: &[&str], limit: Duration) -> Result<String, String
             Ok(None) if Instant::now() >= end => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("git {} took more than {} s", args.first().copied().unwrap_or(""), limit.as_secs()));
+                return Err(format!("git {name} took more than {} s", limit.as_secs()));
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(10)),
             Err(e) => return Err(e.to_string()),
         }
     };
-    let text = |h: std::thread::JoinHandle<Vec<u8>>| String::from_utf8_lossy(&h.join().unwrap_or_default()).trim().to_string();
-    if status.success() { Ok(text(stdout)) } else { Err(first_line(&text(stderr))) }
+    let bytes = |h: std::thread::JoinHandle<Vec<u8>>| h.join().unwrap_or_default();
+    if status.success() {
+        return Ok(bytes(stdout));
+    }
+    match first_line(String::from_utf8_lossy(&bytes(stderr)).trim()) {
+        e if e.is_empty() => Err(format!("git {name} ended with {status}")),
+        e => Err(e),
+    }
 }
 
 /// A thread that reads `pipe` to its end.
@@ -50,27 +63,6 @@ fn drain(pipe: Option<impl std::io::Read + Send + 'static>) -> std::thread::Join
 
 pub(super) fn first_line(s: &str) -> String {
     s.lines().find(|l| !l.trim().is_empty() && !l.starts_with("hint:")).unwrap_or(s).to_string()
-}
-
-/// Commit the changes inside `dir`. Returns true when it made a commit. A backup `name~~` of
-/// zendo, of a write that runs or of one that did not end, goes into no commit (WRITE-24, FAIL-7,
-/// S73-3).
-pub fn commit(repo: &Path, dir: &Path, message: &str) -> Result<bool, String> {
-    let rel = dir.strip_prefix(repo).unwrap_or(dir).to_string_lossy().into_owned();
-    let rel = if rel.is_empty() { ".".to_string() } else { rel };
-    let t = Duration::from_secs(10);
-    // `add` with an exclude takes no new folder: the backups leave the index after the add. A
-    // reset, not a removal from the index: a backup that an earlier commit has stays tracked with
-    // its change not staged, which the autostash of the pull keeps (S73-10).
-    git(repo, &["add", "-A", "--", &rel], t)?;
-    let backups = format!(":(glob){}**/*~~", if rel == "." { String::new() } else { format!("{rel}/") });
-    git(repo, &["reset", "-q", "--", &backups], t)?;
-    let paths = ["--", rel.as_str(), ":(exclude,glob)**/*~~"];
-    if git(repo, &[&["diff", "--cached", "--quiet"][..], &paths].concat(), t).is_ok() {
-        return Ok(false);
-    }
-    git(repo, &[&["commit", "-q", "-m", message][..], &paths].concat(), t)?;
-    Ok(true)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -141,3 +133,7 @@ pub(super) fn ahead(repo: &Path) -> bool {
         Err(_) => git(repo, &["rev-parse", "HEAD"], Duration::from_secs(5)).is_ok(),
     }
 }
+
+#[cfg(test)]
+#[path = "git_tests.rs"]
+mod tests;

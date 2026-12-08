@@ -60,8 +60,8 @@ fn two_machines_sync_their_own_folders() {
     for (repo, dir, m) in [(&a, &da, "a"), (&b, &db, "b")] {
         prepare(dir, &Location { machine: m.into(), path: "/h/src/x".into(), origin: Some("github.com/o/x".into()) }).unwrap();
         std::fs::write(dir.join("idea.md"), format!("# idea from {m}\n")).unwrap();
-        assert_eq!(commit(repo, dir, "notes"), Ok(true));
-        assert_eq!(commit(repo, dir, "notes"), Ok(false), "nothing new");
+        assert_eq!(commit_in(repo, dir, "notes", &base.join("locks")), Ok(true));
+        assert_eq!(commit_in(repo, dir, "notes", &base.join("locks")), Ok(false), "nothing new");
         assert_eq!(pull_push(repo), State::Synced);
     }
     assert_eq!(pull_push(&a), State::Synced);
@@ -81,9 +81,9 @@ fn the_sync_commits_no_backup_of_zendo() {
     prepare(&dir, &Location { machine: "a".into(), path: "/h/src/x".into(), origin: None }).unwrap();
     std::fs::write(dir.join("idea.md"), "# idea\n").unwrap();
     std::fs::write(dir.join("idea.md~~"), "# before\n").unwrap();
-    assert_eq!(commit(&a, &dir, "notes"), Ok(true));
+    assert_eq!(commit_in(&a, &dir, "notes", &base.join("locks")), Ok(true));
     std::fs::write(dir.join("other.md~~"), "# other\n").unwrap();
-    assert_eq!(commit(&a, &dir, "notes"), Ok(false), "a backup alone is nothing new");
+    assert_eq!(commit_in(&a, &dir, "notes", &base.join("locks")), Ok(false), "a backup alone is nothing new");
     let files = std::process::Command::new("git").args(["ls-files"]).current_dir(&a).output().unwrap();
     let files = String::from_utf8_lossy(&files.stdout);
     assert!(files.contains("idea.md") && !files.contains("~~"), "{files}");
@@ -105,11 +105,11 @@ fn a_committed_backup_does_not_stop_the_sync() {
     assert_eq!(pull_push(&b), State::Synced);
     std::fs::create_dir_all(b.join("n")).unwrap();
     std::fs::write(b.join("n/y.md"), "# y\n").unwrap();
-    commit(&b, &b.join("n"), "notes").unwrap();
+    commit_in(&b, &b.join("n"), "notes", &base.join("locks")).unwrap();
     assert_eq!(pull_push(&b), State::Synced);
     std::fs::write(a.join("m/x.md"), "# x more\n").unwrap();
     std::fs::write(a.join("m/x.md~~"), "# newer\n").unwrap();
-    assert_eq!(commit(&a, &a.join("m"), "notes"), Ok(true));
+    assert_eq!(commit_in(&a, &a.join("m"), "notes", &base.join("locks")), Ok(true));
     assert_eq!(pull_push(&a), State::Synced, "the pull passes");
     assert!(!a.join(".git/rebase-merge").exists());
     assert_eq!(std::fs::read_to_string(a.join("m/x.md~~")).unwrap(), "# newer\n", "the backup keeps its text");
@@ -131,7 +131,7 @@ fn a_conflict_stops_and_keeps_the_files() {
     for (repo, text) in [(&a, "from a\n"), (&b, "from b\n")] {
         std::fs::create_dir_all(repo.join("m/~")).unwrap();
         std::fs::write(repo.join("m/~/same.md"), text).unwrap();
-        commit(repo, &repo.join("m"), "notes").unwrap();
+        commit_in(repo, &repo.join("m"), "notes", &base.join("locks")).unwrap();
     }
     assert_eq!(pull_push(&a), State::Synced);
     assert!(matches!(pull_push(&b), State::Conflict(_)));
@@ -145,7 +145,7 @@ fn syncer_commits_on_its_own_and_at_exit() {
     let (base, a, _) = two_machines("syncer");
     let dir = a.join("a/~");
     prepare(&dir, &Location { machine: "a".into(), path: "/h".into(), origin: None }).unwrap();
-    let s = Syncer::start(Worker::new(a.clone(), dir.clone(), "a", base.join("notes-sync.lock")), Duration::from_millis(300));
+    let s = Syncer::start(Worker::new(a.clone(), dir.clone(), "a", base.join("notes-sync.lock")).with_locks(base.join("locks")), Duration::from_millis(300));
     std::fs::write(dir.join("one.md"), "# one\n").unwrap();
     std::thread::sleep(Duration::from_millis(1500));
     assert_eq!(s.state(), State::Synced);
@@ -162,7 +162,7 @@ fn worker_with_a_note(name: &str) -> (PathBuf, PathBuf, Worker) {
     let dir = a.join("a/~");
     prepare(&dir, &Location { machine: "a".into(), path: "/h".into(), origin: None }).unwrap();
     std::fs::write(dir.join("one.md"), "# one\n").unwrap();
-    let w = Worker::new(a.clone(), dir, "a", base.join("notes-sync.lock"));
+    let w = Worker::new(a.clone(), dir, "a", base.join("notes-sync.lock")).with_locks(base.join("locks"));
     (base, a, w)
 }
 
@@ -226,7 +226,7 @@ fn offline_clears_when_the_network_comes_back() {
     let (base, a, mut w) = worker_with_a_note("online");
     w.step();
     assert_eq!(w.state(), State::Synced);
-    let mut w = Worker::new(a.clone(), a.join("a/~"), "a", base.join("notes-sync.lock"));
+    let mut w = Worker::new(a.clone(), a.join("a/~"), "a", base.join("notes-sync.lock")).with_locks(base.join("locks"));
     std::fs::rename(base.join("remote.git"), base.join("away.git")).unwrap();
     w.step();
     assert!(matches!(w.state(), State::Offline(_)), "{:?}", w.state());

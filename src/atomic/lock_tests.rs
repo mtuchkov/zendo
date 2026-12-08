@@ -272,3 +272,27 @@ fn the_backup_of_another_editor_is_no_write_halfway() {
     assert_eq!(read_past_the_tries(&d, &locks, |_| ()).unwrap(), b"whole");
     assert_eq!(fs::read_to_string(d.join("note.md~")).unwrap(), "emacs");
 }
+
+#[test]
+fn a_held_file_keeps_the_writes_out_and_lets_the_reads_in() {
+    // WRITE-17 (B4B-1): while the sync of the notes holds a file, a write of zendo waits for it and
+    // a read of zendo goes on; while a write holds the file, the hold gives up after its tries.
+    let (d, locks) = dirs("held");
+    let file = d.join("note.md");
+    fs::write(&file, "one").unwrap();
+    let held = hold(&locks, &file).unwrap().expect("no write holds the file");
+    assert!(hold(&locks, &file).unwrap().is_some(), "two holds go together");
+    assert_eq!(read(&locks, &file).unwrap(), b"one", "a read goes on");
+    let (path, folder) = (file.clone(), locks.clone());
+    let writer = waits(move || in_place(&folder, &path, "two"));
+    assert_eq!(text(&file), "one");
+    drop(held);
+    writer.join().unwrap().unwrap();
+    assert_eq!(text(&file), "two");
+    let write = lock(&locks, &file).unwrap();
+    let start = Instant::now();
+    assert!(hold(&locks, &file).unwrap().is_none(), "a write holds the file");
+    assert!(start.elapsed() >= Duration::from_millis(500), "the hold tried for a while");
+    drop(write);
+    assert!(hold(&locks, &file).unwrap().is_some());
+}
