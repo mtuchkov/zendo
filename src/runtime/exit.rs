@@ -123,10 +123,13 @@ fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
     app.docs.moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display())).collect()
 }
 
-/// What a way out gave up, and the texts whose write failed, which are not saved (FAIL-2, B4B-40).
+/// What a way out gave up, and the texts whose write failed or that a backup stopped, which are
+/// not saved (FAIL-2, B4B-40, B4B-60).
 fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>) -> Option<String> {
-    let mut failed: Vec<String> = app.docs.writes().unsaved().map(|(path, ..)| path.display().to_string()).collect();
+    let unsaved = app.docs.writes().unsaved().map(|(path, ..)| path.clone()).chain(app.docs.text_in_no_file());
+    let mut failed: Vec<String> = unsaved.map(|path| path.display().to_string()).collect();
     failed.sort();
+    failed.dedup();
     let failed = (!failed.is_empty()).then(|| format!("the write of {} failed: its text is not saved", failed.join(", ")));
     match (given_up(app, change, moves), failed) {
         (Some(ended), Some(failed)) => Some(format!("{ended}; {failed}")),
@@ -148,12 +151,13 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
             saves.into_iter().for_each(|command| executor.run(command));
         }
         let change = executor.finish(super::EXIT_LIMIT);
-        // The moves that wait now: a step of another answer can release a held move, whose command
-        // no executor takes any more (B4B-41). Only the answers of the writes go to the model; the
-        // commands of their steps have no executor to go to: it ends.
+        // The moves that wait now: the answer of a move can release a held move, whose command no
+        // executor takes any more, so the moves are read before the model takes the answers
+        // (B4B-41). Each answer goes to the model, also of a new note on its free name and of a
+        // backup that stops a write (B4B-60); the commands of their steps have no executor to go
+        // to: it ends.
         let moves = moves_of(app, change);
-        let writes = |msg: &Msg| matches!(msg, Msg::NoteWritten { .. } | Msg::WritesEnded { .. } | Msg::NoteOutside { .. });
-        std::iter::from_fn(|| results.try_recv().ok()).filter(writes).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
+        std::iter::from_fn(|| results.try_recv().ok()).for_each(|msg| drop(crate::core::app::step::update(app, msg, crate::runtime::clock::now())));
         let why = way_out_words(app, change, moves);
         *given_up = told(app, executor, why, |_, _| {});
     }

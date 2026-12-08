@@ -41,6 +41,17 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.clone());
     match body.as_str() {
         "never\n" => std::thread::sleep(Duration::from_secs(30)),
+        // A new note whose name a file holds goes to the next free name, as `write_note` does.
+        placed if placed.contains("placed") => {
+            let at = path.with_file_name(format!("{}-2.md", path.file_stem().unwrap_or_default().to_string_lossy()));
+            return vec![Msg::NotePlaced { asked: path, at: at.clone() }, Msg::NoteWritten { path: at, result: Ok(body) }];
+        }
+        // A backup that waits for the choice of the user stops the write (WRITE-26).
+        stopped if stopped.contains("backup") => {
+            use crate::core::app::conflicts::{Found, Version, Versions};
+            let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
+            return vec![Msg::Backup { path, found: Found::Both(versions) }];
+        }
         held if held.starts_with("held:") => {
             let gate = held.trim_start_matches("held:").trim_end();
             (0..500).take_while(|_| !is_open(gate)).for_each(|_| std::thread::sleep(Duration::from_millis(10)));
@@ -681,4 +692,28 @@ fn a_way_out_names_a_held_move_that_it_did_not_do() {
     let _ = std::fs::remove_dir_all(&root);
     assert!(moved, "the note is in b.md");
     assert!(why.contains(&format!("the move of {} to {}", b.display(), c.display())), "{why}");
+}
+
+#[test]
+fn a_way_out_follows_a_new_note_to_its_free_name() {
+    // WRITE-7, NOTE-35 (B4B-60): the new note of a way out goes to the next free name: the write
+    // ended, and nothing is given up.
+    let (mut app, mut executor, mut answers) = typed("way out placed");
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    assert_eq!(writes_of("way-out-placed"), 1);
+    assert_eq!(given, None, "a write that ended under its free name is not given up");
+}
+
+#[test]
+fn a_way_out_names_a_write_that_a_backup_stopped() {
+    // FAIL-2, WRITE-26 (B4B-60): a backup that waits stops the write of a way out: the text is not
+    // saved, and the way out names it so.
+    let (mut app, mut executor, mut answers) = typed("way out backup");
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    drop(executor);
+    let why = given.expect("the way out names the text");
+    assert!(why.contains("way-out-backup") && why.contains("not saved") && !why.contains("ended before"), "{why}");
 }
