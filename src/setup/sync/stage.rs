@@ -36,6 +36,7 @@ pub(super) fn commit_step(repo: &Path, dir: &Path, message: &str, locks: &Path) 
     // The copy goes below the stage, never over the notes.
     let rel = dir.strip_prefix(repo).map_err(|_| State::Failed(format!("{} is not inside the notes repo {}", dir.display(), repo.display())))?;
     let stage = Stage::of(repo).map_err(State::Failed)?;
+    super::killed::clear_killed(repo).map_err(State::Failed)?;
     stage.ready().and_then(|()| stage.follow()).map_err(State::Failed)?;
     // A pull that did not end goes first: until it ends, no landed note goes into a commit.
     // While a conflict is open, nothing commits (NOTESREP-3, B4B-111).

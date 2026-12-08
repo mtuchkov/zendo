@@ -226,3 +226,42 @@ fn an_empty_folder_is_nothing_to_commit() {
     assert_eq!(commit_in(&repo, &repo.join("b"), "notes", &locks), Ok(false));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// NOTESREP-16, NOTESREP-18 (answer of the user of 2026-12-08 on B4B-1): zendo ends its own git at
+// the time limit while a hook runs, and the git leaves `.git/index.lock`. The next interval removes
+// that lock and commits.
+#[test]
+fn the_lock_of_a_git_that_zendo_ends_goes_at_the_next_interval() {
+    let (base, repo, locks) = notes_repo("killed-lock");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
+    // `commit -a` holds the lock of the index while its hook runs.
+    let ended = run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700));
+    assert!(ended.as_ref().is_err_and(|e| e.contains("took more than")), "{ended:?}");
+    assert!(repo.join(".git/index.lock").exists(), "the git that zendo ended left its lock");
+    git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n again\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert!(!repo.join(".git/index.lock").exists());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, NOTESREP-18: a lock of the index that zendo did not cause stays, and the commit
+// says why it fails.
+#[test]
+fn a_lock_that_zendo_did_not_make_stays() {
+    let (base, repo, locks) = notes_repo("foreign-lock");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    std::fs::write(repo.join(".git/index.lock"), "").unwrap();
+    let made = commit_in(&repo, &repo.join("a"), "notes", &locks);
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(repo.join(".git/index.lock").exists(), "the lock of another program stays");
+    let _ = std::fs::remove_dir_all(&base);
+}

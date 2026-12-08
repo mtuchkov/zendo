@@ -10,25 +10,6 @@ use std::io::Write;
 /// After this time without a change, a `.git/index.lock` is not git at work.
 const STALE_INDEX_LOCK: Duration = Duration::from_secs(60);
 
-/// A program that a thread of this process starts holds a copy of each open file of the process
-/// from its fork to its exec, and with it the `flock` of the sync lock: a lock that is busy is
-/// asked again this many times, this long apart, before it counts as busy (B4B-161).
-const BUSY_TRIES: u32 = 5;
-const BUSY_PAUSE: Duration = Duration::from_millis(10);
-
-/// The lock of `file`, asked again while a start of a program may hold a copy of it.
-fn try_lock(file: &File) -> Result<(), TryLockError> {
-    let mut result = file.try_lock();
-    for _ in 1..BUSY_TRIES {
-        if !matches!(result, Err(TryLockError::WouldBlock)) {
-            break;
-        }
-        std::thread::sleep(BUSY_PAUSE);
-        result = file.try_lock();
-    }
-    result
-}
-
 /// The sync lock of this user.
 pub fn lock_path() -> PathBuf {
     crate::setup::config::config_dir().join("notes-sync.lock")
@@ -40,13 +21,24 @@ pub struct SyncLock {
     _file: Option<File>,
 }
 
+/// A program that a thread of this process starts holds a copy of each open file of the process
+/// from its fork to its exec, and `flock` lets go only when the last copy closes: the lock is let
+/// go by name, for every copy, when it drops (B4B-161).
+impl Drop for SyncLock {
+    fn drop(&mut self) {
+        if let Some(file) = &self._file {
+            let _ = file.unlock();
+        }
+    }
+}
+
 impl SyncLock {
     /// The lock, or None when another process holds it. `who` goes into the file after the pid.
     pub fn try_take(path: &Path, who: &str) -> Option<Self> {
         let Some(mut file) = open(path) else {
             return Some(Self { _file: None });
         };
-        match try_lock(&file) {
+        match file.try_lock() {
             Ok(()) => {
                 let _ = file.set_len(0).and_then(|_| writeln!(file, "pid {} · {who}", std::process::id()));
                 Some(Self { _file: Some(file) })
@@ -81,12 +73,14 @@ fn open(path: &Path) -> Option<File> {
 /// Who holds the sync lock now, as its file says. None when nobody holds it.
 pub fn holder(path: &Path) -> Option<String> {
     let file = File::open(path).ok()?;
-    match try_lock(&file) {
+    match file.try_lock() {
         Err(TryLockError::WouldBlock) => {
             let text = std::fs::read_to_string(path).unwrap_or_default().trim().to_string();
             Some(if text.is_empty() { "pid unknown".into() } else { text })
         }
-        _ => None,
+        // The test took the lock: it goes by name, also for a copy that a start of a program holds.
+        Ok(()) => file.unlock().ok().and(None),
+        Err(TryLockError::Error(_)) => None,
     }
 }
 

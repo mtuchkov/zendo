@@ -545,7 +545,7 @@ fn the_mark_names_a_note_only_after_its_write() {
         calls.borrow_mut().push(note.cloned());
         Ok(())
     };
-    let landed = land(&a, &changes, &locks, &HashSet::new(), &mark).unwrap();
+    let landed = land(&a, &changes, &locks, (&HashSet::new(), false), &mark).unwrap();
     assert!(landed.iter().all(|l| *l == Landed::Wrote), "{landed:?}");
     assert_eq!(calls.borrow().len(), 4);
     assert_eq!(calls.borrow()[0], None);
@@ -735,5 +735,67 @@ fn the_end_of_a_conflict_with_no_remote_stays() {
     assert!(states.iter().all(|s| *s == State::Local), "{states:?}");
     assert_eq!(git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(), "# other");
     assert_eq!(git(&a, &["show", "HEAD:a/~/gone.md"], T).unwrap(), "# gone, edited here");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, NOTESREP-2, FAIL-1 (B4B-180): with no remote, a pull that a kill stopped ends with no
+// network: the branch takes its commit, so the notes that it wrote are no changes of this machine.
+// When the remote comes back with a newer text of such a note, it lands with no conflict.
+#[test]
+fn a_stopped_pull_ends_with_no_remote_and_the_remote_comes_back() {
+    let (base, a, b, locks) = two_clones("no-remote-ends-pull");
+    b_changes_the_notes(&b, &locks);
+    git(&a, &["fetch", "-q", "origin"], T).unwrap();
+    let up = git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap();
+    mark(&a, &up, &["a/~/x.md"]);
+    std::fs::write(a.join("a/~/x.md"), "# x from b\n").unwrap();
+    std::fs::write(a.join("a/~/gone.md"), "# gone, edited here\n").unwrap();
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.step();
+    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("gone.md")), "{:?}", w.state());
+    let url = git(&a, &["remote", "get-url", "origin"], T).unwrap();
+    git(&a, &["remote", "remove", "origin"], T).unwrap();
+    for _ in 0..3 {
+        w.step();
+        assert_eq!(w.state(), State::Local);
+    }
+    assert!(git(&a, &["merge-base", "--is-ancestor", &up, "HEAD"], T).is_ok(), "the branch has the commit of the stopped pull");
+    assert_eq!(git(&a, &["show", "HEAD:a/~/gone.md"], T).unwrap(), "# gone, edited here", "the edit here stays");
+    std::fs::remove_file(a.join("a/~/gone.md")).unwrap();
+    std::fs::write(b.join("a/~/x.md"), "# x from b 2\n").unwrap();
+    assert_eq!(commit_in(&b, &b, "b again", &locks), Ok(true));
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    git(&a, &["remote", "add", "origin", &url], T).unwrap();
+    git(&a, &["fetch", "-q", "origin"], T).unwrap();
+    git(&a, &["branch", "-q", "--set-upstream-to=origin/main"], T).unwrap();
+    std::fs::write(a.join("a/~/new.md"), "# new\n").unwrap();
+    for _ in 0..2 {
+        w.step();
+    }
+    assert_eq!(w.state(), State::Synced);
+    assert_eq!(read(&a.join("a/~/x.md")), "# x from b 2\n");
+    assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
+    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/new.md"], T).unwrap(), "# new");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, ASYNC-1 (answer of the user of 2026-12-08): each interval during a conflict tells the
+// conflict again, also with the same text, because another message may have taken its place.
+#[test]
+fn each_interval_of_a_conflict_tells_it_again() {
+    let (base, a, b, locks) = two_clones("told-again");
+    b_changes_the_notes(&b, &locks);
+    std::fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
+    let w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.set(pull_push_in(&a, &locks));
+    assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
+    let s = Syncer::start(w, Duration::from_millis(200));
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let heard = Arc::clone(&told);
+    s.tell(Box::new(move |label| heard.lock().unwrap().push(label)));
+    std::thread::sleep(Duration::from_millis(1500));
+    drop(s.finish());
+    let conflicts = told.lock().unwrap().iter().filter(|l| l.as_deref().is_some_and(|l| l.contains("conflict"))).count();
+    assert!(conflicts >= 3, "the conflict is told at each interval: {:?}", told.lock().unwrap());
     let _ = std::fs::remove_dir_all(&base);
 }

@@ -76,6 +76,25 @@ makes the changes; a new requirement text goes to the user for review before it 
 | W20-1 | yes | Build the action "explain the lost changes" (Claude explains the changes that a choice of a version would lose); no key is bound for now; the action shows as a button in the box of the question, so that it can be used with no key. |
 | Conflict of the sync | report on every attempt | Each sync interval during a conflict shows the conflict again in the status, also when the text is the same, because another message may have replaced it. |
 
+### Work from the answers (order of 2026-12-08)
+
+(A1) Requirement texts approved by the user: WRITE-4 with the 300 ms; the new requirement of
+S74-6 with an ID in its specification; "not written yet" removed where the tests exist; the new
+requirement of W4 (the chat draws only its visible part). (A2) C45: the four acceptance tests and
+the four specifications `implemented`. (A3) E73-1: config, keymap, doctor, setup and fonts write
+through `zendo::atomic`. (A4) The sync: `index.lock` deleted only after zendo's own git timeout
+(draft text for the user), and the conflict shown at every interval. (A5) S81-74: the latest of
+two clicks on the files of steps wins (a ticket). (A6) W2R-3: step output kept up to at least
+10 MB a file in memory, the rest on disk (measure; draft text for the user). (A7) W20-1: the
+action "explain the lost changes" as a button in the box of the question. Each part gets a
+critic review; 8.4 then closes.
+
+Drafts for the review of the user (no ID until approved):
+- (A4, NOTESREP) "If the system ends its own git of the notes sync at the time limit, and the lock
+  file of the index that this git left is unchanged at the next interval, then the system shall
+  delete that lock file and sync. The system shall not delete a lock file of the index that any
+  other process left."
+
 ## Global Constraints
 
 

@@ -25,6 +25,7 @@ pub(super) fn fed<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8
 
 /// As `fed`, with the environment variables `env` for git: an index of its own, for example.
 pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, env: &[(&str, &OsStr)], limit: Duration) -> Result<Vec<u8>, String> {
+    let started = std::time::SystemTime::now();
     let mut child = Command::new("git")
         .arg("-C")
         .arg(repo)
@@ -49,6 +50,10 @@ pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
             Ok(None) if Instant::now() >= end => {
                 let _ = child.kill();
                 let _ = child.wait();
+                // A git with the index of the repo may leave its lock: zendo records it (`killed.rs`).
+                if env.is_empty() {
+                    super::killed::killed(repo, child.id(), started);
+                }
                 return Err(format!("git {name} took more than {} s", limit.as_secs()));
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(10)),
@@ -124,7 +129,7 @@ pub fn pull_push(repo: &Path) -> State {
 pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
     let net = Duration::from_secs(30);
     if git(repo, &["remote"], Duration::from_secs(5)).is_ok_and(|r| r.is_empty()) {
-        return super::conflict::no_remote(repo).map_or_else(State::Failed, |()| State::Local);
+        return super::conflict::no_remote(repo, locks).err().unwrap_or(State::Local);
     }
     // `symbolic-ref` also names the branch of a repo without commits.
     let branch = git(repo, &["symbolic-ref", "--short", "HEAD"], Duration::from_secs(5)).unwrap_or_else(|_| "main".into());

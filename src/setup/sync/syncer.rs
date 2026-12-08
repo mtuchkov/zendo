@@ -42,11 +42,14 @@ impl Worker {
         self.state.lock().unwrap().clone()
     }
 
-    /// The state is `s`: a new label goes to the one that hears it (ASYNC-1).
+    /// The state is `s`: a new label goes to the one that hears it (ASYNC-1). A conflict is told at
+    /// each interval, also with the same text: another message may have taken the place of its
+    /// label (answer of the user of 2026-12-08).
     pub(super) fn set(&self, s: State) {
         let label = s.label();
+        let again = matches!(s, State::Conflict(_));
         let old = std::mem::replace(&mut *self.state.lock().unwrap(), s).label();
-        if label != old {
+        if label != old || again {
             self.tell.lock().unwrap().iter().for_each(|tell| tell(label.clone()));
         }
     }

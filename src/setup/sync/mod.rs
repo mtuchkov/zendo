@@ -13,6 +13,7 @@
 
 mod conflict;
 mod git;
+mod killed;
 mod land;
 mod lock;
 mod meet;

@@ -21,7 +21,7 @@ pub(super) struct Met {
 
 /// The changes since the last common commit of `head` and the commit `up` of the remote.
 /// `written` names the notes that a stopped pull wrote.
-pub(super) fn meet(repo: &Path, locks: &Path, head: Option<&str>, up: &str, written: &HashSet<OsString>) -> Result<Met, State> {
+pub(super) fn meet(repo: &Path, locks: &Path, head: Option<&str>, up: &str, (written, here): (&HashSet<OsString>, bool)) -> Result<Met, State> {
     let failed = State::Failed;
     // Two histories with no common commit (two machines that began the notes repo) start from
     // the empty tree.
@@ -35,8 +35,9 @@ pub(super) fn meet(repo: &Path, locks: &Path, head: Option<&str>, up: &str, writ
     // A note of the list of a stopped pull that this branch changed: the edit is on top of it.
     let both: Vec<&Change> = theirs.iter().filter(|c| same(c) == Some(false) && !written.contains(&c.path)).collect();
     let holds = holding(repo, &both, locks).map_err(failed)?;
-    let open: Vec<Change> = both.iter().zip(&holds).filter(|(_, h)| !**h).map(|(c, _)| (*c).clone()).collect();
-    let theirs_kept = both.iter().map(|c| c.path.clone()).collect();
+    // With `here`, a note that does not hold the text of the remote keeps the text of this branch.
+    let open: Vec<Change> = both.iter().zip(&holds).filter(|(_, h)| !**h && !here).map(|(c, _)| (*c).clone()).collect();
+    let theirs_kept = both.iter().zip(&holds).filter(|(_, h)| **h).map(|(c, _)| c.path.clone()).collect();
     let theirs = theirs.into_iter().filter(|c| same(c).is_none()).collect();
     Ok(Met { base, theirs, theirs_kept, open })
 }
