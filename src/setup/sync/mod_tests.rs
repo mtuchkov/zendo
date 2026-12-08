@@ -265,3 +265,22 @@ fn a_large_output_does_not_hang_git() {
     assert_eq!(out.map(|o| o.len()), Ok(big.trim().len()));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// NOTESREP-17, ASYNC-1 (8.5): the sync tells the label of its state by itself when it changes, so
+// the loop asks for no news: a repo with no remote says that it stays local, once.
+#[test]
+fn the_sync_tells_its_label_when_it_changes() {
+    let (base, a, w) = worker_with_a_note("label");
+    sh(&a, &["remote", "remove", "origin"]);
+    let s = Syncer::start(w, Duration::from_millis(200));
+    let labels = Arc::new(Mutex::new(Vec::new()));
+    let heard = Arc::clone(&labels);
+    s.tell(Box::new(move |label| heard.lock().unwrap().push(label)));
+    std::thread::sleep(Duration::from_millis(800));
+    // A second commit comes to the same state: no new label.
+    std::fs::write(a.join("a/~/two.md"), "# two\n").unwrap();
+    std::thread::sleep(Duration::from_millis(800));
+    assert_eq!(s.finish(), State::Local);
+    assert_eq!(*labels.lock().unwrap(), [Some("notes: no remote, local only".to_string())]);
+    let _ = std::fs::remove_dir_all(&base);
+}

@@ -184,3 +184,19 @@ fn a_measurement_is_one_event_with_its_kind() {
     assert!(off.measured.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// TELEM-8, ASYNC-1 (8.5): the log tells when its events are due to the writer, so that the loop
+// wakes only then: none while nothing waits, the interval after the last write while events wait.
+#[test]
+fn the_log_tells_when_its_events_are_due() {
+    let dir = data("due");
+    let mut t = Telemetry::start(&dir, 3);
+    assert_eq!(t.due(), None, "nothing waits");
+    let t0 = Instant::now();
+    t.record(event("copy", Some(5)));
+    let due = t.due().expect("the event is due");
+    assert!(due <= t0 + EVERY + Duration::from_secs(1) && due + Duration::from_secs(1) >= t0 + EVERY, "about one interval from now");
+    t.tick(due);
+    assert_eq!(t.due(), None, "the event went to the writer");
+    let _ = std::fs::remove_dir_all(&dir);
+}

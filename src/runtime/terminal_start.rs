@@ -107,11 +107,12 @@ where
     screen
 }
 
-/// The news of the services that the loop asks: the states of the terminals, and what the notes
-/// sync wants the user to know when it changed.
-pub(super) fn runtime_news(executor: &Executor, start: &Start, synced: &mut Option<String>) -> Vec<Msg> {
-    let label = start.syncer.as_ref().map(|syncer| syncer.state().label());
-    let sync = label.filter(|label| std::mem::replace(synced, label.clone()) != *label).map(Msg::SyncLabel);
-    executor.term_news().into_iter().chain(sync).collect()
+/// What the notes sync wants the user to know comes to the core by itself when it changes
+/// (NOTESREP-17, ASYNC-1).
+pub(super) fn tell_the_sync(start: &Start, results: &mpsc::UnboundedSender<Msg>) {
+    if let Some(syncer) = &start.syncer {
+        let told = results.clone();
+        syncer.tell(Box::new(move |label| drop(told.send(Msg::SyncLabel(label)))));
+    }
 }
 

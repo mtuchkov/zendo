@@ -58,7 +58,7 @@ fn the_synth_follows_the_control() {
     // The runtime gives what the model asked to the player.
     let mut player = Player::default();
     asks.into_iter().for_each(|ask| player.ask(ask));
-    assert_eq!(player.news(), Some(true), "the output of a test plays");
+    assert!(player.control().open(), "the output of a test plays");
     assert!(player.control().playing());
     let mut s = synth::Synth::new(8000, 1);
     let mut seen = 0;
@@ -85,4 +85,18 @@ fn a_failure_is_not_overwritten_by_a_late_open() {
     c.report(false);
     c.report(true);
     assert!(c.failed() && !c.open());
+}
+
+// LOFI-3, ASYNC-1 (8.5): the player tells by itself when its output opens or dies, once for each
+// change: the loop asks for no news.
+#[test]
+fn the_player_tells_each_change_of_its_output() {
+    let told = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let heard = Arc::clone(&told);
+    let mut player = Player::telling(Arc::new(move |open| heard.lock().unwrap().push(open)));
+    player.ask(Ask::Start(Output::Test));
+    player.control().report(false);
+    player.control().report(false);
+    player.ask(Ask::Start(Output::Missing));
+    assert_eq!(*told.lock().unwrap(), [true, false], "open, then gone; an output that never opened tells nothing");
 }

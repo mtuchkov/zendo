@@ -6,6 +6,9 @@ const QUIET_INDEX_FAILS: u32 = 2;
 /// How long the exit waits for another zendo to finish its sync.
 const EXIT_WAIT: Duration = Duration::from_secs(3);
 
+/// Hears the label of the state of the sync when it changes (ASYNC-1).
+pub type Tell = Box<dyn Fn(Option<String>) + Send>;
+
 /// The work of one interval for one location folder. The thread of a `Syncer` owns it.
 pub struct Worker {
     repo: PathBuf,
@@ -14,6 +17,8 @@ pub struct Worker {
     lock: PathBuf,
     state: Arc<Mutex<State>>,
     index_fails: u32,
+    /// Hears each new label of the state, once a `Syncer` has one.
+    tell: Arc<Mutex<Option<Tell>>>,
 }
 
 impl Worker {
@@ -21,15 +26,20 @@ impl Worker {
     pub fn new(repo: PathBuf, dir: PathBuf, machine: &str, lock: PathBuf) -> Self {
         let rel = dir.strip_prefix(repo.join(machine)).unwrap_or(&dir).display().to_string();
         let message = format!("notes: {machine} {rel}");
-        Self { repo, dir, message, lock, state: Arc::new(Mutex::new(State::Starting)), index_fails: 0 }
+        Self { repo, dir, message, lock, state: Arc::new(Mutex::new(State::Starting)), index_fails: 0, tell: Arc::default() }
     }
 
     pub fn state(&self) -> State {
         self.state.lock().unwrap().clone()
     }
 
+    /// The state is `s`: a new label goes to the one that hears it (ASYNC-1).
     pub(super) fn set(&self, s: State) {
-        *self.state.lock().unwrap() = s;
+        let label = s.label();
+        let old = std::mem::replace(&mut *self.state.lock().unwrap(), s).label();
+        if label != old {
+            self.tell.lock().unwrap().iter().for_each(|tell| tell(label.clone()));
+        }
     }
 
     fn who(&self) -> String {
@@ -82,13 +92,14 @@ impl Worker {
 /// Background sync of one location folder.
 pub struct Syncer {
     state: Arc<Mutex<State>>,
+    tell: Arc<Mutex<Option<Tell>>>,
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<Worker>>,
 }
 
 impl Syncer {
     pub fn start(mut worker: Worker, every: Duration) -> Self {
-        let state = worker.state.clone();
+        let (state, tell) = (worker.state.clone(), worker.tell.clone());
         let stop = Arc::new(AtomicBool::new(false));
         let st = stop.clone();
         let thread = std::thread::spawn(move || {
@@ -103,7 +114,7 @@ impl Syncer {
             }
             worker
         });
-        Self { state, stop, thread: Some(thread) }
+        Self { state, tell, stop, thread: Some(thread) }
     }
 
     /// The sync of a location folder with the sync lock of the user (NOTESREP-15).
@@ -113,6 +124,16 @@ impl Syncer {
 
     pub fn state(&self) -> State {
         self.state.lock().unwrap().clone()
+    }
+
+    /// `tell` hears the label of the state now, when it has one, and each new label after it:
+    /// the loop asks for no news (ASYNC-1).
+    pub fn tell(&self, tell: Tell) {
+        let mut slot = self.tell.lock().unwrap();
+        if let Some(label) = self.state().label() {
+            tell(Some(label));
+        }
+        *slot = Some(tell);
     }
 
     /// At exit: stop the loop, then the last commit and push of the worker.

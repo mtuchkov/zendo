@@ -39,17 +39,21 @@ const OPEN: u8 = 1;
 /// The output did not open, or it died, as a sound server that restarts (LOFI-3).
 const FAILED: u8 = 2;
 
+/// Hears that the output plays now, or does not (LOFI-3).
+pub type Tell = Arc<dyn Fn(bool) + Send + Sync>;
+
 /// The commands from zendo to the audio thread, and the state of the output back: lock-free, so
-/// no side waits (LOFI-4).
+/// no side waits (LOFI-4). Each change of the output is told at once (ASYNC-1).
 pub struct Control {
     playing: AtomicBool,
     chimes: AtomicU32,
     status: AtomicU8,
+    tell: Option<Tell>,
 }
 
 impl Default for Control {
     fn default() -> Self {
-        Control { playing: AtomicBool::new(false), chimes: AtomicU32::new(0), status: AtomicU8::new(OPENING) }
+        Control { playing: AtomicBool::new(false), chimes: AtomicU32::new(0), status: AtomicU8::new(OPENING), tell: None }
     }
 }
 
@@ -67,10 +71,9 @@ impl Control {
     /// The output thread reports that the output plays, or that it has none. Only an opening
     /// output can become open: a failure that came first stays.
     pub(crate) fn report(&self, open: bool) {
-        if open {
-            let _ = self.status.compare_exchange(OPENING, OPEN, Ordering::Relaxed, Ordering::Relaxed);
-        } else {
-            self.status.store(FAILED, Ordering::Relaxed);
+        let was = if open { self.status.compare_exchange(OPENING, OPEN, Ordering::Relaxed, Ordering::Relaxed).unwrap_or_else(|now| now) } else { self.status.swap(FAILED, Ordering::Relaxed) };
+        if (was == OPEN) != self.open() {
+            self.tell.iter().for_each(|tell| tell(self.open()));
         }
     }
 
@@ -111,18 +114,23 @@ pub enum Ask {
 #[derive(Default)]
 pub struct Player {
     control: Arc<Control>,
-    /// Whether the output plays, as the player told last.
-    told: bool,
+    /// Hears each change of the output.
+    tell: Option<Tell>,
 }
 
 impl Player {
+    /// A player that tells `tell` when its output opens or dies (LOFI-3, ASYNC-1).
+    pub fn telling(tell: Tell) -> Self {
+        Player { control: Arc::new(Control { tell: Some(Arc::clone(&tell)), ..Control::default() }), tell: Some(tell) }
+    }
+
     pub fn ask(&mut self, ask: Ask) {
         match ask {
             // The system output opens on its own thread and does not keep the screen waiting
             // (LOFI-4).
             Ask::Start(output) => {
                 let playing = self.control.playing();
-                self.control = Arc::new(Control::default());
+                self.control = Arc::new(Control { tell: self.tell.clone(), ..Control::default() });
                 self.control.playing.store(playing, Ordering::Relaxed);
                 match output {
                     Output::System => output::start(self.control.clone()),
@@ -133,12 +141,6 @@ impl Player {
             Ask::Play(on) => self.control.playing.store(on, Ordering::Relaxed),
             Ask::Chime => drop(self.control.chimes.fetch_add(1, Ordering::Relaxed)),
         }
-    }
-
-    /// The output plays now, or does not, when that is new since the last call (LOFI-3).
-    pub fn news(&mut self) -> Option<bool> {
-        let open = self.control.open();
-        (std::mem::replace(&mut self.told, open) != open).then_some(open)
     }
 
     /// The commands of the player, for the audio thread.

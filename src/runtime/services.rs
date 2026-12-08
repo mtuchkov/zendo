@@ -33,7 +33,10 @@ pub struct Services {
 
 impl Services {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, wake: Arc::new(Notify::new()), finder: None, walk: crate::docs::grep::walk, agent: None, terms: Sessions::default(), telemetry: Default::default(), player: Default::default() }
+        // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
+        let told = sink.clone();
+        let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
+        Self { sink, wake: Arc::new(Notify::new()), finder: None, walk: crate::docs::grep::walk, agent: None, terms: Sessions::default(), telemetry: Default::default(), player }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -92,12 +95,9 @@ impl Services {
     }
 
     /// Each tick of the loop, at the time `now`: the log of the actions goes to its writer when
-    /// it is due (TELEM-8), and the core hears when the output of the music changed (LOFI-3).
+    /// it is due (TELEM-8).
     pub fn tick(&mut self, now: std::time::Instant) {
         self.telemetry.tick(now);
-        if let Some(open) = self.player.news() {
-            let _ = self.sink.send(Msg::MusicOutput(open));
-        }
     }
 
     /// At the exit: the log of the actions is written (TELEM-9).

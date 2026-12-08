@@ -141,6 +141,13 @@ impl Telemetry {
         &self.waiting
     }
 
+    /// When the events that wait are due to the writer: one interval after the last write; none
+    /// while nothing waits, so that the loop wakes for the log only then (TELEM-8, ASYNC-1).
+    pub fn due(&self) -> Option<Instant> {
+        let waits = !self.waiting.is_empty() || !self.measured.is_empty() || self.writer.as_ref().is_some_and(log::Writer::lost);
+        (self.writer.is_some() && waits).then(|| self.sent + EVERY)
+    }
+
     /// Give the events to the writer when the last write is 15 seconds old, also to write again
     /// what a failed write kept (TELEM-8, TELEM-11).
     pub fn tick(&mut self, now: Instant) {

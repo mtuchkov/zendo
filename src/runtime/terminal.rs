@@ -20,7 +20,7 @@ mod start;
 pub use modes::{kitty, terminal_off, terminal_on};
 pub use panic::Restore;
 pub use start::{Input, Start, spawn_input};
-use start::{begin, open_screen, runtime_news, started, told_the_terminal};
+use start::{begin, open_screen, started, tell_the_sync, told_the_terminal};
 use effects::run as executor_run;
 use frame::{Redraw, Screen, draw, shown, written};
 
@@ -48,12 +48,11 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
     let mut poll = polled();
     start.first.extend(started(app));
     let (results_tx, mut results) = mpsc::unbounded_channel();
+    tell_the_sync(start, &results_tx);
     let size = term.size().ok();
     let mut screen = open_screen((term, out, hold));
     let mut executor = begin(app, start, results_tx);
     told_the_terminal(app, &executor, size);
-    // What the notes sync wanted the user to know when the model heard of it last.
-    let mut synced: Option<String> = None;
     // A service of the runtime has messages: the find panel has results (ADR 0017).
     let served = executor.wake();
     let printed = executor.printed();
@@ -94,7 +93,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
                 dirty = send_all(app, &executor, executor.screens());
             },
             _ = served.notified() => dirty = send_all(app, &executor, executor.service_messages()),
-            _ = poll.tick() => dirty = send_all(app, &executor, runtime_news(&executor, start, &mut synced)),
+            _ = poll.tick() => dirty = send_all(app, &executor, executor.term_news()),
             // The model waits for this time: one timer message (VIEW-11, KEYMAP-9).
             _ = tokio::time::sleep_until(wake.unwrap_or(ticked)), if wake.is_some() => {
                 ticked = tokio::time::Instant::now();

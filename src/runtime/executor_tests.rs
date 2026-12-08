@@ -204,14 +204,12 @@ async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
 }
 
 #[tokio::test]
-async fn the_tick_of_the_loop_asks_the_services_for_their_news() {
-    // LOFI-3, TELEM-8: the loop ticks the services through `term_news`: the core hears that the
-    // output of the music opened.
+async fn the_music_output_comes_to_the_core_by_itself() {
+    // LOFI-3, ASYNC-1 (8.5): the core hears that the output of the music opened, with no tick of
+    // the loop.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::default(), results);
     executor.run(Cmd::Music(crate::music::Ask::Start(crate::music::Output::Test)));
-    assert!(answers.try_recv().is_err(), "the player tells nothing by itself");
-    let _ = executor.term_news();
     let told = answers.try_recv().ok();
     executor.finish(LIMIT);
     assert!(matches!(told, Some(Msg::MusicOutput(true))), "{told:?}");
