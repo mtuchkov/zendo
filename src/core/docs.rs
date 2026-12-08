@@ -248,7 +248,7 @@ impl Docs {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
             Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, busy, .. }) => {
-                loads::seen_failed(self, ticket, &notes);
+                loads::seen_failed(self, ticket, (&notes, &busy));
                 let mut waiting = self.writes.waiting_paths();
                 waiting.extend(busy.iter().cloned());
                 let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting, busy });
@@ -278,6 +278,7 @@ impl Docs {
                 self.tabs.values_mut().for_each(rename);
                 vec![]
             }
+            Msg::Writes(crate::core::app::WritesMsg::Ended { path, done }) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
             Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),

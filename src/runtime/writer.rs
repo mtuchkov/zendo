@@ -139,13 +139,13 @@ impl Shared {
             let answers = (self.does)(command);
             let failed = failure(&path, &answers).filter(|_| write);
             self.answer(answers);
-            next = self.next(&path, stands, failed);
+            next = self.next(&path, (stands, write), failed);
         }
     }
 
-    /// A write of `path` that stood for `stands` requests ended; the request that waits, or the
-    /// end of the queue.
-    fn next(&self, path: &std::path::Path, stands: u64, failed: Option<String>) -> Option<(Cmd, u64)> {
+    /// A command of `path` that stood for `stands` requests ended (`write`: a write of a
+    /// document); the request that waits, or the end of the queue.
+    fn next(&self, path: &std::path::Path, (stands, write): (u64, bool), failed: Option<String>) -> Option<(Cmd, u64)> {
         let mut paths = self.lock();
         let queue = paths.entry(path.to_path_buf()).or_default();
         queue.done += stands;
@@ -153,6 +153,11 @@ impl Shared {
             queue.failed.push((queue.done + 1 - stands..=queue.done, why));
             let old = queue.failed.len().saturating_sub(FAILURES);
             queue.failed.drain(..old);
+        }
+        // The core counts the requests that the runtime ended, also the ones that a later request
+        // took the place of (WRITE-2, S76-21); before a wait for the writes ends.
+        if write {
+            self.answer(vec![Msg::WritesEnded { path: path.to_path_buf(), done: queue.done }]);
         }
         let next = queue.waiting.pop_front();
         queue.busy = next.is_some();

@@ -108,6 +108,17 @@ impl Driver {
     }
 }
 
+impl Driver {
+    /// After a write of a document, the message of the writer of the program: the writes of its
+    /// path ended up to this one (S76-21).
+    pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<Msg> {
+        let Cmd::WriteNote { path, .. } = command else { return None };
+        let done = self.ended.entry(path.clone()).or_default();
+        *done += 1;
+        Some(Msg::WritesEnded { path: path.clone(), done: *done })
+    }
+}
+
 /// A step that a test takes with no key: the function of the state after `=`, and then each
 /// command that it asked for, as after a message.
 macro_rules! settled {

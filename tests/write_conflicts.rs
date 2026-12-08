@@ -830,7 +830,8 @@ async fn a_document_deleted_outside_after_a_failed_write_is_written_again_and_to
     a.reload();
     a.quit();
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst\n"), "the text goes to its path again");
-    let said = flash(&a);
+    // S76-22: the words go to the terminal after the exit, which clears the screen.
+    let said = zendo::core::app::conflict::exit_words(&a).unwrap_or_default().to_string();
     assert!(said.contains("written again") && said.contains("2026-11-20-a.md") && said.contains("deleted outside"), "{said}");
     let _ = std::fs::remove_dir_all(&root);
 }

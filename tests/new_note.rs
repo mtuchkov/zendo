@@ -395,11 +395,13 @@ async fn a_new_note_written_again_takes_a_free_name() {
     std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
     let theirs = notes.join(format!("{}-fresh.md", today()));
     assert!(!theirs.exists(), "the first write failed");
+    a.reload();
     std::fs::write(&theirs, "# Other\n").unwrap();
     a.quit();
     assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "# Other\n", "the other file is as it was");
     let mine = notes.join(format!("{}-fresh-2.md", today()));
     assert!(std::fs::read_to_string(&mine).is_ok_and(|text| text.contains("mine")), "the note has the next free name");
     assert!(!notes.join(format!("{}-fresh.md~~", today())).exists(), "no backup");
+    assert_eq!(zendo::core::app::conflict::exit_words(&a), None, "S76-22: a new note had no file that another program deleted");
     let _ = std::fs::remove_dir_all(&root);
 }

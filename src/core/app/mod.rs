@@ -254,6 +254,8 @@ pub struct App {
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     pub responsiveness: crate::responsiveness::Responsiveness,
     pub quit: bool,
+    /// The words for the terminal after the exit: the screen is gone when the exit ends (S76-22).
+    exit_words: Option<String>,
     /// The bell and the blinking buttons when a turn ends, and the sound button (ATTN-1 to ATTN-11).
     pub attention: Attention,
     /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).

@@ -39,7 +39,7 @@ impl Loads {
                 self.0.remove(old).into_iter().for_each(|asked| drop(self.0.insert(new.clone(), asked)));
                 Some(new)
             }
-            WritesMsg::Written { path, .. } | WritesMsg::Failed(path) | WritesMsg::Release { path, .. } | WritesMsg::Unknown(path) | WritesMsg::Hold { path, .. } | WritesMsg::Outside { path, .. } => Some(path),
+            WritesMsg::Written { path, .. } | WritesMsg::Ended { path, .. } | WritesMsg::Failed(path) | WritesMsg::Release { path, .. } | WritesMsg::Unknown(path) | WritesMsg::Hold { path, .. } | WritesMsg::Outside { path, .. } => Some(path),
             _ => None,
         }
     }
@@ -51,14 +51,27 @@ impl Loads {
     }
 }
 
-/// The newest load, `ticket`, tells whether the files of failed writes are there (S76-17).
-pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, notes: &[crate::docs::notes::Note]) {
+/// The newest load, `ticket`, tells whether the files of failed writes are there: in its notes, or
+/// busy (S76-17, S76-22).
+pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, (notes, busy): (&[crate::docs::notes::Note], &[PathBuf])) {
     if docs.files.waiting_load() != Some(ticket) {
         return;
     }
     let failed: Vec<PathBuf> = docs.writes.unsaved().map(|(path, ..)| path.clone()).collect();
     for path in failed {
-        let there = notes.iter().any(|note| note.path == path);
+        // A file that the load could not read is there (S76-22).
+        let there = notes.iter().any(|note| note.path == path) || busy.contains(&path);
         docs.writes_update(WritesMsg::Seen { path, there });
     }
+}
+
+/// The runtime ended the requests of `path` up to its request `done`: the text that waits goes on
+/// the file that an answer told, when none is out any more (S76-19, S76-21).
+pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out> {
+    let outs = docs.writes_update(WritesMsg::Ended { path: path.clone(), done });
+    let write = |out| match out {
+        crate::core::app::WritesOut::Again { body, base } => super::Out::Write { path: path.clone(), body, base, queued: false, new: false },
+        out => super::Out::Writes(out),
+    };
+    outs.into_iter().map(write).collect()
 }

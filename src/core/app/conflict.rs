@@ -62,6 +62,11 @@ fn page(app: &App, up: bool) -> isize {
     (if up { room.saturating_sub(2) } else { shown.len }).max(1) as isize
 }
 
+/// The words for the terminal after the exit, when the quit has some (S76-22).
+pub fn exit_words(app: &App) -> Option<&str> {
+    app.exit_words.as_deref()
+}
+
 /// A click on an answer of the question of a backup (WRITE-29, S74-12).
 pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if let Some(keep) = p.find(|t| if let Target::ConflictAnswer(keep) = t { Some(*keep) } else { None }) {
@@ -108,9 +113,8 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     // A file that another program deleted meanwhile is written again: the quit says so (S76-17).
     let gone: Vec<String> = unsaved.iter().filter(|(.., gone)| *gone).map(|(path, ..)| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
     unsaved.into_iter().for_each(|(path, text, _)| crate::core::app::files::write_doc(app, cmds, path, text));
-    if !gone.is_empty() {
-        crate::core::app::info::flash(app, format!("written again: {}, deleted outside", gone.join(", ")));
-    }
+    // The exit ends when the write ends: the words go to the terminal after it (S76-22).
+    app.exit_words = (!gone.is_empty()).then(|| format!("written again: {}, deleted outside", gone.join(", ")));
     if let Some(path) = app.docs.text_in_no_file().filter(|path| !app.docs.writes().stopped_for(path)) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::ExitStopped(path)));

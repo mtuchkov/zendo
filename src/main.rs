@@ -189,6 +189,9 @@ async fn main() -> Result<()> {
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");
         }
+    if let Some(words) = zendo::core::app::conflict::exit_words(&app) {
+        eprintln!("zendo: {words}");
+    }
     result?;
     if app.update.upgrade_now() {
         upgrade_and_restart(exe).await;

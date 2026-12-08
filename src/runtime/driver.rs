@@ -39,6 +39,8 @@ pub struct Driver {
     sent: bool,
     /// A step of the core alone changed the model with no message: the next draw corrects it.
     touched: bool,
+    /// The writes of each path that the driver did, as the writer of the program counts them.
+    ended: std::collections::HashMap<PathBuf, u64>,
 }
 
 impl Driver {
@@ -52,7 +54,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, super::machine(), at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default() };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -117,7 +119,8 @@ impl Driver {
                 std::thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
                 continue;
             }
-            for msg in perform(command, &self.context) {
+            let ended = self.ended_of(&command);
+            for msg in perform(command, &self.context).into_iter().chain(ended) {
                 waiting.extend(crate::core::app::step::update(&mut self.app, msg, at));
             }
         }

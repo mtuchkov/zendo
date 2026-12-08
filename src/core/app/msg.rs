@@ -51,6 +51,9 @@ pub enum Msg {
     CommandFailed { command: String, error: String },
     /// The write of a document ended: the text that the file holds now, or the failure.
     NoteWritten { path: PathBuf, result: Result<String, String> },
+    /// The writer of the runtime ended the writes of `path` up to its request `done`, counted from
+    /// the start, with the requests that a later one took the place of (WRITE-2, S76-21).
+    WritesEnded { path: PathBuf, done: u64 },
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     QuestionNotSent { key: String, why: String },
@@ -190,6 +193,7 @@ impl Msg {
             Msg::Frame => "Frame",
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
+            Msg::WritesEnded { .. } => "WritesEnded",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",
             Msg::WatchFailed(_) => "WatchFailed",

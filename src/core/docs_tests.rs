@@ -131,6 +131,38 @@ fn the_loads_of_the_writes_go_with_the_writes() {
     d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: "one\n".into() }));
     assert!(!d.load_before.is_empty(), "a write of a.md still waits");
     d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a, disk: "two\n".into() }));
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(b)));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(b.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: b, done: 1 }));
     assert!(d.load_before.is_empty());
+}
+
+// WRITE-7 (S76-22): a load that lists the file of a failed write as busy finds it there: no word of
+// a file deleted outside.
+#[test]
+fn a_busy_file_of_a_failed_write_is_not_gone() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![path.clone()] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "a file that the load does not list is gone");
+}
+
+// WRITE-7 (S76-22): a new note whose first write failed never had a file: a load that does not list
+// it finds nothing deleted.
+#[test]
+fn a_new_note_of_a_failed_write_is_not_gone() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/fresh.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "# Fresh\n".into(), known: None });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path, done: 1 }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
 }

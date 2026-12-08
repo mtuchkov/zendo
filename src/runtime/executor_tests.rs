@@ -290,6 +290,7 @@ fn write_note(name: &str, millis: u64) -> Cmd {
 /// The answers that are there now: the body of a write of a document, the text of another write.
 fn answers_now(answers: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<String> {
     std::iter::from_fn(|| answers.try_recv().ok())
+        .filter(|msg| !matches!(msg, Msg::WritesEnded { .. }))
         .map(|msg| match msg {
             Msg::NoteWritten { path, result: Ok(body) } => format!("{}:{body}", path.file_stem().unwrap_or_default().to_string_lossy()),
             other => text(Some(other)),

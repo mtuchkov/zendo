@@ -37,6 +37,8 @@ pub enum Msg {
     Deleted(PathBuf),
     /// A load found the file `path` (`there`), or did not (S76-17).
     Seen { path: PathBuf, there: bool },
+    /// The runtime ended the requests of `path` up to its request `done` (S76-21).
+    Ended { path: PathBuf, done: u64 },
 }
 
 /// What the writes tell their parent.
@@ -94,6 +96,7 @@ impl Writes {
                 self.seen(&path, there);
                 None
             }
+            Msg::Ended { path, done } => self.ended(&path, done),
         };
         out.into_iter().collect()
     }

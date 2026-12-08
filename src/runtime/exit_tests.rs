@@ -404,12 +404,10 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     run(&mut app, &executor, &|app, cmds| crate::core::app::files::start_write(app, cmds, true));
     "fails in read".chars().for_each(|c| step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE))));
     run(&mut app, &executor, &|app, cmds| crate::core::app::files::finish_write(app, cmds));
-    while let Ok(Some(msg)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await {
-        let failed = matches!(&msg, Msg::NoteWritten { result: Err(_), .. });
+    // The failure, and the end of the requests of the path, which makes the path failed.
+    while app.docs.writes().unsaved().next().is_none() {
+        let Ok(Some(msg)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answers of the write") };
         step(&mut app, &executor, msg);
-        if failed {
-            break;
-        }
     }
     assert_eq!(writes_of("fails-in-read"), 1);
     assert_ne!(app.docs.writer().mode(), crate::core::app::Mode::Write, "read mode");
@@ -480,8 +478,10 @@ async fn a_failed_write_is_no_write_that_runs() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
     write_of(&mut app, &executor, "failed.md", "fails\n");
-    let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answer of the write") };
-    crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    while app.docs.writes().unsaved().next().is_none() {
+        let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answers of the write") };
+        crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
     app.quit = true;
     drop(crate::core::app::step::update(&mut app, Msg::Resize { width: 100, height: 20 }, crate::runtime::clock::now()));
     assert!(!screen(&app).contains("saving"), "a failed write runs no more");
@@ -489,4 +489,35 @@ async fn a_failed_write_is_no_write_that_runs() {
     assert!(screen(&app).contains("saving"));
     let why = end(&mut app, &mut executor, Duration::from_millis(200), |_, _| {}).expect("the exit gives up");
     assert!(why.contains("runs.md") && !why.contains("failed.md"), "{why}");
+}
+
+/// A disk whose writes fail; a body that starts with "slow" takes 300 ms first.
+fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
+    let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
+    if body.starts_with("slow") {
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    vec![Msg::NoteWritten { path, result: Err("no room".into()) }]
+}
+
+#[tokio::test]
+async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
+    // WRITE-2, WRITE-7 (S76-21): three saves while the first write runs: the writer does the last
+    // of the two that wait in their place, so two answers come for three requests. When they
+    // fail, no write runs, and the text waits for the quit.
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(failing_disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    write_of(&mut app, &executor, "replaced.md", "slow one\n");
+    std::thread::sleep(Duration::from_millis(50));
+    write_of(&mut app, &executor, "replaced.md", "two\n");
+    write_of(&mut app, &executor, "replaced.md", "three\n");
+    let end = std::time::Instant::now() + Duration::from_secs(3);
+    while !app.docs.writes().none_runs() && std::time::Instant::now() < end {
+        let Ok(Some(msg)) = tokio::time::timeout(Duration::from_millis(100), answers.recv()).await else { continue };
+        crate::core::app::step::update(&mut app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
+    assert!(app.docs.writes().none_runs(), "no write runs after the answers");
+    let unsaved: Vec<String> = app.docs.writes().unsaved().map(|(_, text, _)| text.clone()).collect();
+    assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
 }

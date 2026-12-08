@@ -78,9 +78,10 @@ fn after(path: &Path, body: &str, before: &str) -> Cmd {
     Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: Some(BaseHash::of(before)), queued: true, new: false }
 }
 
-/// The bodies of the answers that are there now.
+/// The bodies of the answers that are there now; the counts of the ended requests aside.
 fn answered(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
     std::iter::from_fn(|| answers.try_recv().ok())
+        .filter(|msg| !matches!(msg, Msg::WritesEnded { .. }))
         .map(|msg| match msg {
             Msg::NoteWritten { result: Ok(body), .. } => body,
             other => panic!("not the answer of a write: {other:?}"),
@@ -249,4 +250,20 @@ fn a_command_of_a_backup_goes_behind_a_write_that_waits() {
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let bodies: Vec<String> = disk.started(4).into_iter().map(|(_, body, _)| body).collect();
     assert_eq!(bodies, ["held one", "two", "reconcile", "three"]);
+}
+
+// WRITE-2 (S76-21): the writer tells the core how many requests of a path ended, also the ones
+// that a later request took the place of.
+#[test]
+fn the_writer_counts_the_requests_that_ended() {
+    let (disk, writer, mut answers) = writer();
+    let note = Path::new("/notes/counted.md");
+    writer.push(write(note, "held A", None));
+    disk.started(1);
+    writer.push(after(note, "B", "held A"));
+    writer.push(after(note, "C", "B"));
+    disk.let_go();
+    assert!(writer.settle(Some(Instant::now() + LONG)));
+    let ends: Vec<u64> = std::iter::from_fn(|| answers.try_recv().ok()).filter_map(|msg| if let Msg::WritesEnded { done, .. } = msg { Some(done) } else { None }).collect();
+    assert_eq!(ends, [1, 3], "two writes for three requests");
 }

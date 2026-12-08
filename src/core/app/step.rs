@@ -130,6 +130,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
         Msg::CommandFailed { command, error } => crate::core::app::info::flash(app, format!("zendo: {command} failed: {error}")),
         Msg::NoteWritten { path, result } => crate::core::app::files::note_written(app, cmds, path, result),
+        Msg::WritesEnded { path, done } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::Ended { path, done })),
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
         Msg::WatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of {why} did not start: changes show within a second")),

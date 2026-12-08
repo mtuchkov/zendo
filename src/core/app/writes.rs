@@ -51,8 +51,12 @@ struct Waiting {
     /// The last write failed: no write runs, and the file still holds `disk`. The exit gives the
     /// text one more try, and the next write goes on `disk` (WRITE-3, WRITE-7, S76-14, S76-15).
     failed: bool,
-    /// The requests of the path that the runtime has not answered (S76-19).
-    out: usize,
+    /// The last answer of a write of the path was a failure: when the runtime has ended each
+    /// request of the path, the path is failed (S76-21).
+    last_failed: bool,
+    /// An answer told the file that the model knew: when the runtime has ended each request of
+    /// the path, the text that waits goes on that file (S76-19).
+    known: bool,
     /// The last load did not find the file of a failed write: another program deleted it (S76-17).
     gone: bool,
 }
@@ -67,6 +71,8 @@ pub struct Writes {
     /// exit does not stop for it. A new text of the path or a write that ends clears it (WRITE-7,
     /// S76-3).
     exit_stopped: Vec<(PathBuf, String)>,
+    /// The requests of each path that the runtime has ended (S76-21).
+    ends: ends::Ends,
 }
 
 impl Writes {
@@ -76,10 +82,10 @@ impl Writes {
     fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Base {
         self.exit_stopped.retain(|(stopped, was)| stopped != path || was == text);
         // A held write goes to no runtime (WRITE-26).
-        let goes = usize::from(!self.held.contains(path));
-        let base = self.base_of(path, text, known);
-        self.waiting.get_mut(path).expect("the write that waits").out += goes;
-        base
+        if !self.held.contains(path) {
+            self.ends.send(path);
+        }
+        self.base_of(path, text, known)
     }
 
     /// The base of a new request of `text` to `path`.
@@ -92,7 +98,7 @@ impl Writes {
             }
             Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text.to_string())), queued: true },
             None => {
-                self.waiting.insert(path.to_path_buf(), Waiting { disk: known.map(str::to_string), latest: text.to_string(), after: Vec::new(), unknown: false, failed: false, out: 0, gone: false });
+                self.waiting.insert(path.to_path_buf(), Waiting { disk: known.map(str::to_string), latest: text.to_string(), after: Vec::new(), unknown: false, failed: false, last_failed: false, known: false, gone: false });
                 Base { text: known.map(str::to_string), queued: false }
             }
         }
@@ -116,7 +122,7 @@ impl Writes {
     fn written(&mut self, path: &Path, disk: &str) -> Vec<AfterWrite> {
         self.exit_stopped.retain(|(stopped, _)| stopped != path);
         let Some(waiting) = self.waiting.get_mut(path) else { return Vec::new() };
-        (waiting.disk, waiting.out) = (Some(disk.to_string()), waiting.out.saturating_sub(1));
+        (waiting.disk, waiting.last_failed) = (Some(disk.to_string()), false);
         if waiting.latest != disk {
             return Vec::new();
         }
@@ -126,22 +132,28 @@ impl Writes {
     /// The runtime did not write: the file holds `disk`, which no request of the model made.
     /// Gives the text to write over it: the last request with the change from outside merged in;
     /// or, when the change meets that request, the request, which no merge changes (WRITE-18).
-    /// None when the model knows this change already, from the answer to an earlier request, and
-    /// a request is still out; with none out, the text that waits goes on that file (S76-19). A
-    /// text to write is a request that starts.
+    /// None when the model knows this change already, from the answer to an earlier request: the
+    /// text that waits goes on that file when the runtime has ended each request of the path
+    /// (S76-19). None while a backup of the path waits: no write starts (WRITE-26, S76-23). A text
+    /// to write is a request that starts.
     fn outside(&mut self, path: &Path, disk: &str) -> Option<Result<String, String>> {
-        let waiting = self.waiting.get_mut(path)?;
-        waiting.out = waiting.out.saturating_sub(1);
+        let held = self.held.contains(path);
+        let waiting = self.waiting.get_mut(path).filter(|_| !held)?;
+        // An answer that is no failure: the last one of the path did not fail.
+        waiting.last_failed = false;
         let told = match std::mem::take(&mut waiting.unknown) {
             true if waiting.latest == disk => Ok(disk.to_string()),
             true => Err(waiting.latest.clone()),
-            false if waiting.disk.as_deref() == Some(disk) && waiting.out > 0 => return None,
-            false if waiting.disk.as_deref() == Some(disk) => Ok(waiting.latest.clone()),
+            false if waiting.disk.as_deref() == Some(disk) => {
+                waiting.known = true;
+                return None;
+            }
             false => crate::text::merge3::merge3(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk).ok_or_else(|| waiting.latest.clone()),
         };
         waiting.disk = Some(disk.to_string());
         if let Ok(text) = &told {
-            (waiting.latest, waiting.out, waiting.failed) = (text.clone(), waiting.out + 1, false);
+            waiting.latest = text.clone();
+            self.ends.send(path);
         }
         Some(told)
     }
@@ -150,10 +162,14 @@ impl Writes {
     /// does yet, on the file that holds `disk` (WRITE-26).
     fn hold(&mut self, path: PathBuf, text: Option<String>, disk: Option<String>) {
         if let Some(latest) = text.filter(|_| !self.waiting.contains_key(&path)) {
-            self.waiting.insert(path.clone(), Waiting { disk: disk.clone(), latest, after: Vec::new(), unknown: false, failed: false, out: 0, gone: false });
+            self.waiting.insert(path.clone(), Waiting { disk: disk.clone(), latest, after: Vec::new(), unknown: false, failed: false, last_failed: false, known: false, gone: false });
         }
         if let (Some(waiting), Some(disk)) = (self.waiting.get_mut(&path), disk) {
             waiting.disk = Some(disk);
+        }
+        // The writes wait for the choice, not for one more try (S76-21).
+        if let Some(waiting) = self.waiting.get_mut(&path) {
+            waiting.last_failed = false;
         }
         self.held.insert(path);
     }
@@ -173,46 +189,9 @@ impl Writes {
             self.waiting.remove(path);
             return None;
         }
-        (waiting.out, waiting.failed) = (waiting.out + 1, false);
+        waiting.failed = false;
+        self.ends.send(path);
         Some(writes_msg::Out::Again { body: waiting.latest.clone(), base: waiting.disk.clone() })
-    }
-
-    /// The write of `path` failed: its text waits, with no write that runs, on the file as it was;
-    /// the steps after it are gone (WRITE-3, S76-14).
-    fn failed(&mut self, path: &Path) {
-        // While another request is out, it runs: the path is not failed (S76-19).
-        if let Some(waiting) = self.waiting.get_mut(path) {
-            waiting.out = waiting.out.saturating_sub(1);
-            if waiting.out == 0 {
-                (waiting.failed, waiting.after) = (true, Vec::new());
-            }
-        }
-    }
-
-    /// The document `path` was deleted in zendo: a text whose write failed goes with it (S76-16).
-    fn deleted(&mut self, path: &Path) {
-        if self.waiting.get(path).is_some_and(|waiting| waiting.failed) {
-            self.waiting.remove(path);
-        }
-    }
-
-    /// The last write of `path` failed and found no file: the next one is of a new note, which
-    /// a file that came meanwhile does not take (NOTE-35, S76-18).
-    pub fn new_again(&self, path: &Path) -> bool {
-        self.waiting.get(path).is_some_and(|waiting| waiting.failed && waiting.disk.is_none())
-    }
-
-    /// The texts whose last write failed, by path, and whether the last load found their file
-    /// gone (WRITE-7, S76-12, S76-17).
-    pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &String, bool)> {
-        self.waiting.iter().filter(|(_, waiting)| waiting.failed).map(|(path, waiting)| (path, &waiting.latest, waiting.gone))
-    }
-
-    /// A load found the file of `path` (`there`), or did not (S76-17).
-    fn seen(&mut self, path: &Path, there: bool) {
-        if let Some(waiting) = self.waiting.get_mut(path).filter(|waiting| waiting.failed) {
-            waiting.gone = !there;
-        }
     }
 
     /// The backup of `path` went with no choice of this zendo: the text that waits goes on no
@@ -220,7 +199,8 @@ impl Writes {
     fn unknown(&mut self, path: &Path) -> Option<writes_msg::Out> {
         self.held.remove(path);
         let waiting = self.waiting.get_mut(path)?;
-        (waiting.unknown, waiting.out, waiting.failed) = (true, waiting.out + 1, false);
+        (waiting.unknown, waiting.failed) = (true, false);
+        self.ends.send(path);
         Some(writes_msg::Out::Again { body: waiting.latest.clone(), base: None })
     }
 
@@ -278,6 +258,9 @@ impl Writes {
         self.waiting.is_empty()
     }
 }
+
+#[path = "writes_ends.rs"]
+mod ends;
 
 #[path = "writes_msg.rs"]
 pub(crate) mod writes_msg;
