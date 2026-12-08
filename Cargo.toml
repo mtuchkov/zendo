@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.140.89"
+version = "0.140.90"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -15,7 +15,9 @@ globset = "0.4.21"
 grep-regex = "0.1.14"
 grep-searcher = "0.1.17"
 ignore = "0.4.34"
-ratatui = "0.30.2"
+# `unstable-backend-writer`: the test of the terminal of the writer of the frames reads the writer of
+# its backend (S81-35).
+ratatui = { version = "0.30.2", features = ["unstable-backend-writer"] }
 regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

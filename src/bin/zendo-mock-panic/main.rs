@@ -38,12 +38,13 @@ fn writer_panics(terminal: ratatui::DefaultTerminal) -> ! {
     std::process::exit(101);
 }
 
-/// How the writer of the frames writes to this terminal: its hold, whether its output can
-/// block, and whether stdout can (S81-14).
+/// How the writer of the frames writes to this terminal: its hold, whether the output of its
+/// bytes and the output of its frames can block, and whether stdout can (S81-14, S81-35).
 fn tell_the_writer() {
-    let (_terminal, out, hold) = zendo::runtime::tty::writer_terminal(&zendo::runtime::terminal::Restore::given()).expect("the terminal of the writer");
+    let (terminal, out, hold) = zendo::runtime::tty::writer_terminal(&zendo::runtime::terminal::Restore::given()).expect("the terminal of the writer");
+    let frames = terminal.backend().writer().get_ref().blocks();
     let stdout = rustix::fs::fcntl_getfl(std::io::stdout()).is_ok_and(|flags| !flags.contains(rustix::fs::OFlags::NONBLOCK));
-    print!("writer: {hold:?}, its output blocks: {}, stdout blocks: {stdout}\r\n", out.blocks());
+    print!("writer: {hold:?}, its output blocks: {}, its frames block: {frames}, stdout blocks: {stdout}\r\n", out.blocks());
 }
 
 fn main() {

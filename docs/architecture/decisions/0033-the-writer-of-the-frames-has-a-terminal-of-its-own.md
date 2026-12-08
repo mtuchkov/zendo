@@ -46,9 +46,11 @@ The writer of the frames shall write through the terminal of stdout, opened agai
 lock that the writer and the way back share, and shall write nothing once the terminal went back.
 A write that the terminal does not take now shall wait outside the lock and try again.
 
-The way back shall set the flag first, take the same lock, and write its sequences in one write
-to stdout: CAN, which drops a sequence that a cut frame left open, the modes of zendo off, and
-the cursor shown. Then the alternate screen goes, and the failure prints.
+The way back shall set the flag first, wait at most 500 ms for the same lock, and write its
+sequences in one write to stdout: CAN, which drops a sequence that a cut frame left open, the
+modes of zendo off, and the cursor shown. Then the alternate screen goes, and the failure prints.
+With the terminal of its own, the writer holds the lock for one write call that does not block,
+so the wait ends at once. When the lock does not come in 500 ms, the way back writes without it.
 
 Where the terminal cannot be opened by its name, the writer shall write to stdout and hold the
 lock for each frame, as the first writer did.
@@ -57,8 +59,9 @@ lock for each frame, as the first writer did.
 
 1. **The fallback to stdout.** When stdout is not a terminal that zendo can open again (another
    user's terminal after `su`, a terminal with no name), the writer holds the lock for each frame.
-   Then a panic while that terminal blocks can still put a part of a frame after the way back.
-   Default: keep the fallback; a zendo with no frames is worse than this rare case.
+   Then a panic while that terminal blocks waits 500 ms for the lock, writes the way back without
+   it, and can still put a part of a frame after the way back. Default: keep the fallback; a
+   zendo with no frames is worse than this rare case.
 2. **A terminal that never reads.** The way back writes its sequences to stdout and waits until
    the terminal takes them. A terminal that never reads again keeps zendo from its end, as any
    program that writes to it. Default: accept; the sequences must reach the terminal for the
