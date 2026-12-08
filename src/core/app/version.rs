@@ -25,6 +25,14 @@ pub fn session_path(app: &App, p: &Path) -> PathBuf {
     }
 }
 
+/// The checkout of agent session `session` holds the file `p`: its worktree, or the main checkout
+/// while it has none; a file outside the repo is in each of them.
+fn holds(app: &App, session: usize, p: &Path) -> bool {
+    let Some(doc) = doc_rel(app, p) else { return true };
+    let checkout = app.docs.files().worktree_of(session).map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt));
+    checkout.join(doc) == p
+}
+
 /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
 /// notes repo outside the repo stay there (FILES-49).
 pub fn new_note_path(app: &App, title: &str) -> PathBuf {
@@ -100,11 +108,17 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
     }
 }
 
-/// A rename or a move in zendo: the sessions whose last document it was keep it (FILES-53).
+/// A rename or a move in zendo: the sessions whose last document it was keep it (FILES-53), and
+/// their tabs follow it (TABS-14). Only a session whose checkout holds the file had it: the file
+/// of the same name in another checkout did not move (B4A-1).
 pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
+    let moved = app.cfg.root.join(old);
+    let known = app.state.session_docs.keys().copied().chain(app.docs.all_tabs().map(|(session, _)| session));
+    let sessions: Vec<usize> = known.filter(|session| holds(app, *session, &moved)).collect();
     let (old, new) = (doc_key(app, old), doc_key(app, new));
-    app.state.session_docs.values_mut().filter(|d| d.path == old).for_each(|d| d.path = new.clone());
-    app.docs.update(crate::core::docs::Msg::TabsRenamed { old, new });
+    let docs = app.state.session_docs.iter_mut().filter(|(session, d)| sessions.contains(session) && d.path == old);
+    docs.for_each(|(_, d)| d.path = new.clone());
+    app.docs.update(crate::core::docs::Msg::TabsRenamed { old, new, sessions });
     crate::core::app::note_tabs::keep_tabs(app);
 }
 

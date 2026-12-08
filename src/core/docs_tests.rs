@@ -259,3 +259,33 @@ fn a_written_text_ends_the_writes_asked_before_it() {
     d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: text(498) }));
     assert_eq!(d.load_before.len(&a), 2, "the written text and the one after it stay");
 }
+
+// WRITE-7, TICKET-1 (S76-17, B4A-5): only the newest load marks the file of a failed write: an
+// older load that found the file changes no mark, and a newer one that could not look at it keeps
+// the mark that it had.
+#[test]
+fn only_the_newest_load_marks_the_file_of_a_failed_write() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "the file is gone");
+    let (older, newer) = (load(&mut d), load(&mut d));
+    d.update(Msg::Files(FilesMsg::Loaded { ticket: older, notes: vec![note("/r/docs/notes/a.md", "disk\n")], gone: vec![], waiting: vec![], busy: vec![] }));
+    d.update(Msg::Files(FilesMsg::Loaded { ticket: newer, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "the mark of the newest load stays");
+}
+
+// TICKET-6 (B4A-2): a load that replaces one that waits gives the cancel of the older one.
+#[test]
+fn a_new_load_cancels_the_load_that_waits() {
+    let mut d = Docs::default();
+    let first = load(&mut d);
+    let outs = d.update(Msg::Files(FilesMsg::Reload));
+    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cmd(Cmd::Cancel(crate::core::app::Task::Notes, t)) = o { Some(*t) } else { None }).collect();
+    assert_eq!(cancelled, [first], "{outs:?}");
+    assert!(outs.iter().any(|o| matches!(o, Out::Cmd(Cmd::LoadNotes { .. }))), "the new load goes");
+}

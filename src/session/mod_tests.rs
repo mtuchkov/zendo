@@ -259,3 +259,37 @@ fn a_stop_with_nothing_left_keeps_no_id() {
     s.stop_all();
     assert!(s.stopped.is_empty(), "the program and its group are gone: no id stays");
 }
+
+// SESSIONS-19 (S81-100, B4B-5): the end kills the job in the foreground of the terminal of a stop
+// that its waiter reaped, and not the pid of the program: the system can give it to another
+// process, here a stranger in its own session that has the job.
+#[test]
+fn the_end_kills_no_reaped_pid() {
+    use std::os::unix::process::CommandExt;
+    let dir = folder("reaped-pid");
+    let job_file = dir.join("job.pid");
+    let mut sh = std::process::Command::new("sh");
+    sh.args(["-c", &format!("set -m; sleep 1000 & echo $! > {}; exec sleep 1000", job_file.display())]);
+    // SAFETY: `setsid` is async-signal-safe; the closure allocates nothing.
+    unsafe {
+        sh.pre_exec(|| rustix::process::setsid().map(drop).map_err(std::io::Error::from));
+    }
+    let mut leader = sh.spawn().expect("a process of the test");
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while std::fs::read_to_string(&job_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let job: i32 = std::fs::read_to_string(&job_file).unwrap().trim().parse().unwrap();
+    let mut s = Sessions::default();
+    s.stopped.push(stops::Stopped { pid: Some(leader.id()), master: None, foreground: Some(job), reaped: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)) });
+    s.finish(std::time::Instant::now());
+    let (survived, job_gone) = (alive(leader.id()), gone(u32::try_from(job).unwrap()));
+    let _ = leader.kill();
+    let _ = leader.wait();
+    if let Some(pid) = rustix::process::Pid::from_raw(job) {
+        let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(job_gone, "the job in the foreground is killed");
+    assert!(survived, "the end killed a pid that its waiter reaped");
+}

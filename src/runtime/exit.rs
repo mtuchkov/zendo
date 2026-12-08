@@ -105,11 +105,16 @@ fn given_up(app: &App, change: Option<&'static str>) -> Option<String> {
     Some(format!("zendo ended before {what} ended{words}"))
 }
 
-/// A way out of the loop with no exit, as an error of the draw: the executor ends within the
-/// time limit, and `given_up` gets what it gave up, so that the last sync of the notes waits for
-/// the next start (WRITE-7, S76-10). A result with no error changes nothing.
+/// A way out of the loop with no exit, as an error of the draw: the text that waits for its
+/// autosave and the text of a failed write go to the writer, as at a quit (B4B-2); the executor
+/// ends within the time limit, and `given_up` gets what it gave up, so that the last sync of the
+/// notes waits for the next start (WRITE-7, S76-10). A result with no error changes nothing. A
+/// panic does no step of the model, which the panic can have left half changed: the executor
+/// does the writes that were asked before it.
 pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, given_up: &mut Option<String>) -> Result<T, E> {
     if result.is_err() {
+        let ((), saves) = crate::core::app::step::run(app, crate::core::app::input::quit);
+        saves.into_iter().for_each(|command| executor.run(command));
         *given_up = end(app, executor, super::EXIT_LIMIT, |_, _| {});
     }
     result

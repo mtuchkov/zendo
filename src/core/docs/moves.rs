@@ -147,7 +147,7 @@ impl Docs {
         };
         let effect = self.moved(effect);
         let moves = held.into_iter().map(|(old, target)| Out::Cmd(crate::core::app::Cmd::File(crate::core::app::FileOp::Move { old, target, done: None })));
-        std::iter::once(loads::said(self, effect)).chain(moves).collect()
+        loads::said(self, effect).into_iter().chain(moves).collect()
     }
 
     /// A file that moved: an editor that holds the document follows it, so its next save goes

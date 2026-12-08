@@ -383,3 +383,22 @@ async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
     assert!(!flash(&a).contains("is not here"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TABS-4, TICKET-1 (B4A-4): the answer about the file of a tab counts only while that tab is the
+// active one: the user passed over the tab of a missing file to another tab before the answer
+// came, and no "is not here" shows for a tab that does not show.
+#[tokio::test]
+async fn a_late_answer_about_a_tab_that_is_not_active_says_nothing() {
+    let root = scratch("late-tab-answer");
+    let mut a = on_a(&root);
+    click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
+    alt(&mut a, ',');
+    std::fs::remove_file(root.join("docs/b.md")).unwrap();
+    let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::ALT)), clock::now());
+    let why = cmds.iter().find_map(|c| if let Cmd::Read { why: why @ zendo::core::app::Why::Tab(_), .. } = c { Some(why.clone()) } else { None }).expect("the tab asks whether its file is there");
+    alt(&mut a, ',');
+    assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
+    a.send(Msg::WasRead { why, text: None });
+    assert!(!flash(&a).contains("is not here"), "{}", flash(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}

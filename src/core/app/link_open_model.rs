@@ -24,7 +24,9 @@ pub enum WaitMsg {
 /// What the search that waits tells.
 #[derive(Debug, PartialEq, Eq)]
 pub enum WaitOut {
-    Ticket(Ticket),
+    /// The ticket of the new search, and the ticket of the search that it replaces, which is
+    /// cancelled (TICKET-6).
+    Ticket(Ticket, Option<Ticket>),
     /// The answer counts: it is of the latest search, and the user did not go elsewhere.
     Counts(bool),
 }
@@ -33,9 +35,9 @@ impl LinkWait {
     pub fn update(&mut self, msg: WaitMsg) -> WaitOut {
         match msg {
             WaitMsg::Ask(here) => {
-                let (ticket, _) = self.latest.start();
+                let (ticket, replaced) = self.latest.start();
                 *self.latest.edit() = Some(here);
-                WaitOut::Ticket(ticket)
+                WaitOut::Ticket(ticket, replaced)
             }
             WaitMsg::Answer(ticket, here) => {
                 let asked = self.latest.value().clone();
@@ -44,3 +46,7 @@ impl LinkWait {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "link_open_model_tests.rs"]
+mod tests;

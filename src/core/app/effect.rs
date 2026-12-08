@@ -44,7 +44,11 @@ pub enum Effect {
     Place(super::Place),
     /// Ask the runtime for the documents of load `ticket`: the notes of `dir` and the files
     /// `extra` (TICKET-1). The docs group passes it on as a command.
-    Load { ticket: super::Ticket, dir: PathBuf, extra: Vec<PathBuf> },
+    /// The load that it replaces, `replaces`, is cancelled (TICKET-6).
+    Load { ticket: super::Ticket, replaces: Option<super::Ticket>, dir: PathBuf, extra: Vec<PathBuf> },
+    /// The request `ticket` of the field `task` is old: its task is cancelled (TICKET-6,
+    /// TICKET-7). The docs group passes it on as a command.
+    Cancel(super::Task, super::Ticket),
     /// Ask the runtime which files of `known` changed, for the marks of the tree (TICKET-4).
     Hash { ticket: super::Ticket, root: PathBuf, known: Vec<(String, String)> },
 }

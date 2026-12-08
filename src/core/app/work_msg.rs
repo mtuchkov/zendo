@@ -49,6 +49,9 @@ pub enum Out {
     Open(bool),
     /// Read the text of `rel` in git HEAD for `ticket`.
     Head { rel: String, ticket: Ticket },
+    /// The read of the text in git HEAD with this ticket is old: a new one replaced it, or the
+    /// pane closed (TICKET-6, TICKET-7).
+    Cancel(Ticket),
     /// The visit ended.
     Ended(Visit),
 }
@@ -56,10 +59,14 @@ pub enum Out {
 impl Work {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
-            Msg::Toggle => Some(Out::Open(self.toggle_delta())),
+            Msg::Toggle => {
+                let open = self.toggle_delta();
+                let ended = if open { None } else { self.end_head() };
+                return [Some(Out::Open(open)), ended.map(Out::Cancel)].into_iter().flatten().collect();
+            }
             Msg::Close => {
                 self.close_delta();
-                None
+                self.end_head().map(Out::Cancel)
             }
             Msg::Scroll { up, n } => {
                 self.scroll_delta(up, n);
@@ -81,7 +88,10 @@ impl Work {
                 self.switch_base();
                 None
             }
-            Msg::AskHead(rel) => self.ask_head(&rel).map(|ticket| Out::Head { rel, ticket }),
+            Msg::AskHead(rel) => {
+                let Some((ticket, replaced)) = self.ask_head(&rel) else { return Vec::new() };
+                return replaced.map(Out::Cancel).into_iter().chain([Out::Head { rel, ticket }]).collect();
+            }
             Msg::HeadAgain => {
                 self.head_again();
                 None

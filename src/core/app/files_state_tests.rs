@@ -32,7 +32,7 @@ fn repo(name: &str) -> (PathBuf, Files) {
 /// Answers the load `ask` that the files asked for, as the runtime does: the notes of the folder
 /// and the files from outside it that are there.
 fn load(f: &mut Files, ask: Effect) {
-    let Effect::Load { ticket, dir, extra } = ask else { panic!("no load asked") };
+    let Effect::Load { ticket, dir, extra, .. } = ask else { panic!("no load asked") };
     let mut notes = Store::new(PathBuf::new(), dir.clone()).load_all(&dir.join(".locks")).unwrap();
     notes.extend(extra.iter().filter_map(|p| crate::docs::notes::load(p).ok()));
     let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
@@ -332,7 +332,7 @@ fn the_tree_changes_through_the_files() {
     f.scroll_tree(true, 50);
     assert_eq!(f.tree().scroll, 0);
 
-    let ticket = f.mark_ticket();
+    let (ticket, _) = f.mark_ticket();
     f.mark_changed(ticket, [PathBuf::from("docs/a.md")].into());
     assert!(f.marked().contains(Path::new("docs/a.md")));
 

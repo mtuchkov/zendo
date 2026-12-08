@@ -106,7 +106,7 @@ impl Services {
     /// exit (S81-53), and the log of the actions is written (TELEM-9).
     pub fn finish(&mut self, until: std::time::Instant) {
         self.terms.finish(until);
-        self.telemetry.finish();
+        self.telemetry.finish_until(until);
     }
 
     /// The text on the screen of the terminal in slot `n` as it is now in the service: for a

@@ -112,8 +112,15 @@ impl Files {
                 let load = changed.came.then(|| self.reload());
                 return [Some(Effect::Seen(changed)), load].into_iter().flatten().collect();
             }
-            Msg::Peek(msg) => self.peek.update(msg).map(Effect::Peek),
-            Msg::Mark { root, known } => Some(Effect::Hash { ticket: self.mark_ticket(), root, known }),
+            Msg::Peek(msg) => {
+                let (read, cancel) = self.peek.update(msg);
+                return read.map(Effect::Peek).into_iter().chain(cancel.map(|ticket| Effect::Cancel(crate::core::app::Task::Peek, ticket))).collect();
+            }
+            Msg::Mark { root, known } => {
+                let (ticket, replaced) = self.mark_ticket();
+                let cancel = replaced.map(|old| Effect::Cancel(crate::core::app::Task::Marks, old));
+                return cancel.into_iter().chain([Effect::Hash { ticket, root, known }]).collect();
+            }
             Msg::TakePlace => self.place.take().map(Effect::Place),
             Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
             Msg::Branches(wanted) => Some(Effect::Unknown(self.unknown_branches(wanted))),

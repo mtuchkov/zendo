@@ -45,7 +45,8 @@ fn the_tick_writes_the_recorded_events_at_their_interval() {
     assert_eq!(services.telemetry.waiting().len(), 1, "the interval is not over");
     services.tick(start + EVERY + Duration::from_secs(1));
     assert!(services.telemetry.waiting().is_empty(), "the event went to the writer");
-    services.finish(std::time::Instant::now());
+    // The exit has a limit that covers the last write of the telemetry (WRITE-7, B4B-3).
+    services.finish(std::time::Instant::now() + Duration::from_secs(1));
     let written = crate::telemetry::read(&data);
     let _ = std::fs::remove_dir_all(&data);
     assert_eq!(written.len(), 1, "{written:?}");

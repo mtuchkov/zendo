@@ -88,7 +88,7 @@ impl Docs {
         let outs = self.writes_update(WritesMsg::Unknown(path.clone()));
         match outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None }) {
             Some((body, base)) => vec![super::loads::write(self, path, body, (base, false, false))],
-            None => self.files.update(FilesMsg::Reload).into_iter().map(|effect| said(self, effect)).collect(),
+            None => self.files.update(FilesMsg::Reload).into_iter().flat_map(|effect| said(self, effect)).collect(),
         }
     }
 
@@ -151,7 +151,7 @@ impl Docs {
     /// The user kept a file with no text: the text that waits stays in the editor, not saved.
     fn no_text_chosen(&mut self, path: PathBuf, waited: bool) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
-        let mut told: Vec<Out> = self.files.update(FilesMsg::Reload).into_iter().map(|effect| said(self, effect)).collect();
+        let mut told: Vec<Out> = self.files.update(FilesMsg::Reload).into_iter().flat_map(|effect| said(self, effect)).collect();
         if waited {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));

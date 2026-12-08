@@ -591,3 +591,22 @@ async fn a_held_move_is_named_when_the_move_before_it_ended() {
     assert!(why.contains("the move of /exit/q.md to /exit/r.md") && !why.contains("p.md"), "{why}");
     assert!(!why.contains("backup"), "{why}");
 }
+
+#[test]
+fn a_way_out_with_no_exit_writes_the_text_that_waits() {
+    // WRITE-7 (B4B-2): the text of the float waits for its autosave when an error of the draw ends
+    // the loop with no exit: the way out writes it, as the quit does.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::float::open_float);
+    cmds.into_iter().for_each(|c| executor.run(c));
+    for c in "way out typed".chars() {
+        crate::core::app::step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)), crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
+    let broken: Result<(), &str> = Err("no terminal");
+    assert_eq!(way_out(broken, &mut app, &mut executor, &mut None), Err("no terminal"));
+    drop(executor);
+    assert_eq!(writes_of("way-out-typed"), 1, "the text that waited is written");
+}

@@ -159,6 +159,7 @@ pub(crate) fn work_said(app: &mut App, cmds: &mut crate::core::app::Commands, ou
             cmds.push(crate::core::app::Cmd::Read { why: crate::core::app::Why::DeltaHead(rel, ticket), source });
         }
         WorkOut::Ended(v) => visit_ended(app, cmds, v),
+        WorkOut::Cancel(ticket) => cmds.push(crate::core::app::Cmd::Cancel(crate::core::app::Task::Head, ticket)),
     }
 }
 

@@ -188,7 +188,13 @@ impl Telemetry {
 
     /// At the exit: give the events to the writer, and wait at most one second (TELEM-9).
     pub fn finish(&mut self) {
-        let until = Instant::now() + LAST_WRITE;
+        self.finish_until(Instant::now() + LAST_WRITE);
+    }
+
+    /// The same, within the limit of the exit too: the wait ends at `end` at the latest (WRITE-7,
+    /// B4B-3).
+    pub fn finish_until(&mut self, end: Instant) {
+        let until = end.min(Instant::now() + LAST_WRITE);
         let Some(w) = &mut self.writer else { return };
         w.settle(until);
         if !self.waiting.is_empty() || !self.measured.is_empty() || w.lost() {

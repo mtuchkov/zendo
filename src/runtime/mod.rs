@@ -3,6 +3,7 @@
 pub mod clock;
 pub mod budget;
 pub mod digest;
+mod abort;
 mod agent_gate;
 mod driver;
 mod driver_msgs;

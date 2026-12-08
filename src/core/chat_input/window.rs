@@ -42,6 +42,9 @@ pub enum Out {
     Fetch { ticket: Ticket, label: String, path: PathBuf, image: bool },
     /// A line for the status bar.
     Flash(String),
+    /// The open of a file with this ticket is old: a new one replaced it, or the window closed
+    /// (TICKET-6, TICKET-7).
+    Cancel(Ticket),
 }
 
 /// The update of the window of a chip.
@@ -70,11 +73,12 @@ impl Composer {
             Msg::Opened { .. } => {}
             Msg::Show { label, lines } => {
                 // An open of a chip file that is still on its way does not replace this text.
-                self.open_view();
+                let (_, replaced) = self.open_view();
                 self.view = Some(ChipView::new(label, lines.into_iter().map(|l| (l, false)).collect(), 1));
+                return replaced.map(Out::Cancel).into_iter().collect();
             }
             Msg::Scroll { by, width } => self.scroll_view(by, width),
-            Msg::Close => self.close_view(),
+            Msg::Close => return self.close_view().map(Out::Cancel).into_iter().collect(),
             Msg::ToggleDoc { id, stamp } => self.toggle_doc(&id, stamp),
             Msg::SyncDoc { id, stamp } => self.sync_doc(&id, stamp),
         }
@@ -103,8 +107,8 @@ impl Composer {
     fn open_source(&mut self, name: String, attach: Option<Attachment>, context: Option<String>) -> Vec<Out> {
         if let Some(a) = attach {
             let image = matches!(a, Attachment::Image(_));
-            let ticket = self.open_view();
-            return vec![Out::Fetch { ticket, label: name, path: a.path().to_path_buf(), image }];
+            let (ticket, replaced) = self.open_view();
+            return replaced.map(Out::Cancel).into_iter().chain([Out::Fetch { ticket, label: name, path: a.path().to_path_buf(), image }]).collect();
         }
         let style = usize::from(name.starts_with(CHAT_MARK));
         let lines = context.map(|ctx| context_lines(&chips::unescape(&ctx))).unwrap_or_default();

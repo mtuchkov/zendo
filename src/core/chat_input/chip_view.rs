@@ -53,13 +53,17 @@ impl Composer {
         self.view.as_ref()
     }
 
-    pub(in crate::core::chat_input) fn close_view(&mut self) {
+    /// The window closes: the open of a file that waits ends; its ticket, which is cancelled
+    /// (TICKET-7).
+    pub(in crate::core::chat_input) fn close_view(&mut self) -> Option<Ticket> {
         self.view = None;
+        self.opening.cancel()
     }
 
-    /// The ticket for the file of a chip that the runtime opens now (TICKET-4).
-    pub(in crate::core::chat_input) fn open_view(&mut self) -> Ticket {
-        self.opening.start().0
+    /// The ticket for the file of a chip that the runtime opens now (TICKET-4), and the ticket of
+    /// the open that it replaces, which is cancelled (TICKET-6).
+    pub(in crate::core::chat_input) fn open_view(&mut self) -> (Ticket, Option<Ticket>) {
+        self.opening.start()
     }
 
     /// The answer for the file of a chip: true when it is for the chip that was opened last

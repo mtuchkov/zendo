@@ -89,14 +89,17 @@ pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, (notes, gone, busy): 
 
 /// What the library said goes on; a load goes on as a command, built here for each load of the
 /// docs group: it also looks whether the files of failed writes are there, so that its answer
-/// names the ones that are gone (S76-22).
-pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> super::Out {
+/// names the ones that are gone (S76-22). The load that a new one replaces is cancelled, and so
+/// is each request that the library ends (TICKET-6, TICKET-7).
+pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> Vec<super::Out> {
+    use crate::core::app::{Cmd, Effect, Task};
     match effect {
-        crate::core::app::Effect::Load { ticket, dir, mut extra } => {
+        Effect::Load { ticket, replaces, dir, mut extra } => {
             extra.extend(docs.writes.unsaved().map(|(path, ..)| path.clone()).filter(|path| !extra.contains(path)).collect::<Vec<_>>());
-            super::Out::Cmd(crate::core::app::Cmd::LoadNotes { ticket, dir, extra })
+            Cmd::cancel(Task::Notes, replaces).into_iter().chain([Cmd::LoadNotes { ticket, dir, extra }]).map(super::Out::Cmd).collect()
         }
-        effect => super::Out::Files(effect),
+        Effect::Cancel(task, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task, ticket))],
+        effect => vec![super::Out::Files(effect)],
     }
 }
 

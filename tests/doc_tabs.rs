@@ -473,6 +473,13 @@ async fn a_tab_of_a_document_missing_in_the_session_stays() {
     a.look();
     a.tick();
     assert!(tabs(&a).0.contains(&"docs/b.md".to_string()), "{:?}", tabs(&a).0);
+    // B4A-3: while the active tab is missing only in the session, another document from the tree
+    // goes into a tab of its own, and the tab of the missing document stays.
+    a.focus_on(Focus::Tree);
+    a.open_file(root.join(".worktrees/1/docs/c.md"));
+    a.tick();
+    let (names, _) = tabs(&a);
+    assert!(names.contains(&"docs/b.md".to_string()) && names.contains(&"docs/c.md".to_string()), "{names:?}");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -702,5 +709,47 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/z.md".into(), "docs/c.md".into()], 2));
     drop(a);
     assert_eq!(tabs(&app(&root)).0, ["docs/a.md", "docs/z.md", "docs/c.md"], "the state file has the new path");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-14, FILES-53 (B4A-1): a rename in the checkout of one session renames the tabs and the last
+// document of the sessions whose checkout holds the file, not those of a session whose file of the
+// same name did not move.
+#[tokio::test]
+async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
+    let d = scratch("rename-worktree");
+    let root = d.join("repo");
+    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(&root).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "docs"]);
+    git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    session_key(&mut a, 1);
+    a.look();
+    a.tick();
+    a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
+    a.tick();
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(".worktrees/1/docs/b.md".into()), 'r'), works: false });
+    for _ in 0..60 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "z.md");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(root.join(".worktrees/1/docs/z.md").exists() && root.join("docs/b.md").exists() && !root.join("docs/z.md").exists(), "the file of session 1 moved");
+    assert!(tabs(&a).0.contains(&"docs/z.md".to_string()), "session 1 follows its file: {:?}", tabs(&a).0);
+    session_key(&mut a, 0);
+    a.look();
+    a.tick();
+    let (names, _) = tabs(&a);
+    assert!(names.contains(&"docs/b.md".to_string()) && !names.contains(&"docs/z.md".to_string()), "the tabs of session 0: {names:?}");
+    assert!(!current(&a).ends_with("docs/z.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&d);
 }

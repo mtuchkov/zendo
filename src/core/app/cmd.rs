@@ -20,6 +20,8 @@ pub enum Cmd {
     NoteFollowed { asked: PathBuf },
     /// A command of a backup `name~~` that waits, in the queue of the path of its file (WRITE-23).
     Reconcile(crate::core::app::conflicts::Reconcile),
+    /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6, TICKET-7).
+    Cancel(Task, Ticket),
     /// Read the notes of the folder `dir` and the files `extra` from outside it.
     LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
@@ -270,7 +272,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::FindLink { .. } => true,
-            Cmd::OpenOutside(_) | Cmd::Annotation { .. } => false,
+            Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) => false,
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
@@ -285,8 +287,7 @@ impl Cmd {
             Cmd::StopGroup { .. } | Cmd::Log(_) => true,
             Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
-            Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } => true,
-            Cmd::LoadStructure { .. } => true,
+            Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } | Cmd::LoadStructure { .. } => true,
         }
     }
 }
@@ -295,5 +296,3 @@ impl Cmd {
 pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
     cmds.push(Cmd::Write { file: Own::State, text: app.state.text() });
 }
-
-

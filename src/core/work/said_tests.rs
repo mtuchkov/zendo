@@ -87,6 +87,8 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     let asked = crate::core::app::step::finish(&mut app, cmds);
     let tickets: Vec<_> = asked.iter().filter_map(|c| if let Cmd::HashFiles { ticket, .. } = c { Some(*ticket) } else { None }).collect();
     let [older, newer] = tickets[..] else { panic!("two asks: {asked:?}") };
+    // TICKET-6 (B4A-2): the newer ask cancels the task of the older one.
+    assert!(asked.iter().any(|c| matches!(c, Cmd::Cancel(crate::core::app::Task::Marks, t) if *t == older)), "{asked:?}");
     let at = crate::runtime::clock::now();
     crate::core::app::step::update(&mut app, Msg::FilesMarked { ticket: newer, marks: [std::path::PathBuf::from("new.md")].into() }, at);
     crate::core::app::step::update(&mut app, Msg::FilesMarked { ticket: older, marks: [std::path::PathBuf::from("old.md")].into() }, at);

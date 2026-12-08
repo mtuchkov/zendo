@@ -109,6 +109,7 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
         FindOut::List => crate::core::app::find::find_list::make_find_list(app, cmds),
         FindOut::Preview { ticket, path, line, size: (width, height) } => cmds.push(Cmd::FindPreview { ticket, path, line, width, height }),
         FindOut::Titles(paths) => cmds.push(Cmd::FindMeta { paths }),
+        FindOut::Cancel(ticket) => cmds.push(Cmd::Cancel(crate::core::app::Task::Preview, ticket)),
         FindOut::Back => {
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
             app.focus = focus;

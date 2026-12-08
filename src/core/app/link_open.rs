@@ -55,7 +55,8 @@ fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: 
     let mut dirs: Vec<PathBuf> = doc.and_then(Path::parent).map(Path::to_path_buf).into_iter().collect();
     dirs.push(session_root(app));
     let notes = crate::core::app::version::session_path(app, &app.docs.files().store().dir);
-    let WaitOut::Ticket(ticket) = app.link_wait.update(WaitMsg::Ask(here(app))) else { return false };
+    let WaitOut::Ticket(ticket, replaced) = app.link_wait.update(WaitMsg::Ask(here(app))) else { return false };
+    Cmd::cancel(crate::core::app::Task::Link, replaced).into_iter().for_each(|cancel| cmds.push(cancel));
     cmds.push(Cmd::FindLink { ticket, or, ask: Box::new(LinkAsk { found, dirs, notes, doc: doc.map(Path::to_path_buf) }) });
     true
 }

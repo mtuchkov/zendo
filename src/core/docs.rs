@@ -46,8 +46,9 @@ pub enum Msg {
     Tabs { session: usize, msg: crate::core::tabs::Msg },
     /// The tabs of the saved state came, at the start (TABS-13).
     TabsLoaded(std::collections::BTreeMap<usize, crate::setup::doc_tabs::Tabs>),
-    /// A rename or a move in zendo: the tabs of each session follow it (TABS-14).
-    TabsRenamed { old: String, new: String },
+    /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds
+    /// the file, follow it (TABS-14).
+    TabsRenamed { old: String, new: String, sessions: Vec<usize> },
     /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
     Field { at: FieldAt, msg: FieldMsg },
     /// Write `body` to the document `path` at `at`: the library has the text at once, and the
@@ -203,7 +204,7 @@ impl Docs {
                 waiting.extend(busy.iter().cloned());
                 let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting, busy });
                 let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
-                effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain([loads::said(self, e)]).collect::<Vec<_>>()).collect()
+                effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain(loads::said(self, e)).collect::<Vec<_>>()).collect()
             }
             Msg::Write { path, body, at, new } => loads::save(self, (path, body, new), at),
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
@@ -230,9 +231,9 @@ impl Docs {
                 self.tabs = saved.iter().map(|(session, tabs)| (*session, tabs.into())).collect();
                 vec![]
             }
-            Msg::TabsRenamed { old, new } => {
+            Msg::TabsRenamed { old, new, sessions } => {
                 let rename = |tabs: &mut crate::core::tabs::Tabs| drop(tabs.update(crate::core::tabs::Msg::Rename { old: old.clone(), new: new.clone() }));
-                self.tabs.values_mut().for_each(rename);
+                self.tabs.iter_mut().filter(|(session, _)| sessions.contains(session)).for_each(|(_, tabs)| rename(tabs));
                 vec![]
             }
             Msg::Writes(crate::core::app::WritesMsg::Ended { path, done }) => loads::ended(self, path, done),

@@ -584,3 +584,85 @@ async fn the_end_writes_the_count_of_the_dropped_records() {
     assert_eq!(dropped.iter().map(|record| record["dropped"].as_u64()).collect::<Vec<_>>(), [Some(3)], "{dropped:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_whole_exit_keeps_one_limit() {
+    // WRITE-7, TELEM-9 (B4B-3): a telemetry whose write takes 3 s and a write of 5 s in the lane:
+    // the exit ends within its one limit, not a limit for each part after the telemetry.
+    let dir = crate::runtime::test_folder::temp("zendo-exit-one-limit");
+    let _ = std::fs::remove_dir_all(&dir);
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_with(slow, Context::default(), results);
+    executor.set_telemetry(crate::telemetry::Telemetry::writing(&dir, 1, |_, _| {
+        std::thread::sleep(Duration::from_secs(3));
+        Ok(())
+    }));
+    executor.measure(serde_json::json!({ "kind": "probe" }));
+    executor.run(write(5000));
+    std::thread::sleep(Duration::from_millis(50));
+    let asked = Instant::now();
+    let _ = executor.finish(Duration::from_millis(300));
+    assert!(asked.elapsed() < Duration::from_millis(700), "the exit took {:?}", asked.elapsed());
+    executor.give_up();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The previews that the fake service started, by the line that each asks for.
+static PREVIEWS: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+
+/// A preview of find that takes 200 ms, and a write as `slow`: a fake slow service.
+fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
+    match command {
+        Cmd::FindPreview { ticket, line, .. } => {
+            PREVIEWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line);
+            std::thread::sleep(Duration::from_millis(200));
+            vec![Msg::FindPreview { ticket, note: None, kept: None }]
+        }
+        Cmd::LoadNotes { dir, .. } => {
+            PREVIEWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(dir.to_string_lossy().len());
+            Vec::new()
+        }
+        other => slow(other, context),
+    }
+}
+
+fn preview(ticket: crate::core::app::Ticket, line: usize) -> Cmd {
+    Cmd::FindPreview { ticket, path: "a.md".into(), line, width: 80, height: 20 }
+}
+
+#[tokio::test]
+async fn a_cancelled_request_gives_no_answer() {
+    // TICKET-6, TICKET-8 (B4A-2): the cancel of a request that a newer one replaced aborts its
+    // task: the task that runs gives no answer, and the newer one answers.
+    let mut tickets = crate::core::app::Latest::<()>::default();
+    let ((first, _), (second, replaced)) = (tickets.start(), tickets.start());
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(slow_preview, Context::default(), results);
+    executor.run(preview(first, 7001));
+    std::thread::sleep(Duration::from_millis(50));
+    executor.run(Cmd::cancel(crate::core::app::Task::Preview, replaced).expect("the replaced ticket"));
+    executor.run(preview(second, 7002));
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let answered: Vec<_> = std::iter::from_fn(|| answers.try_recv().ok()).filter_map(|msg| if let Msg::FindPreview { ticket, .. } = msg { Some(ticket) } else { None }).collect();
+    assert_eq!(answered, [second], "only the newer request answers");
+    assert_eq!(executor.aborts.len(), 0, "the ended tasks leave no handle");
+}
+
+#[test]
+fn a_cancelled_request_that_waits_does_not_start() {
+    // TICKET-7, TICKET-8 (B4A-2): a task that waits in the lane behind a write, whose request
+    // ended, does not start.
+    let mut tickets = crate::core::app::Latest::<()>::default();
+    let (ticket, _) = tickets.start();
+    let (results, _answers) = unbounded_channel();
+    let executor = Executor::start_with(slow_preview, Context::default(), results);
+    executor.run(write(300));
+    // A folder whose name has 7,003 chars names this load in the list of the fake service.
+    let dir = std::path::PathBuf::from("/".repeat(7003));
+    executor.run(Cmd::LoadNotes { ticket, dir, extra: Vec::new() });
+    executor.run(Cmd::cancel(crate::core::app::Task::Notes, tickets.cancel()).expect("the ticket that waits"));
+    // The lane does the write, then comes to the load.
+    std::thread::sleep(Duration::from_millis(600));
+    assert!(!PREVIEWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&7003), "the load did not start");
+    assert_eq!(executor.aborts.len(), 0, "the load left no handle");
+}

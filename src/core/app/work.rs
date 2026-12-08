@@ -99,12 +99,23 @@ impl Work {
     }
 
     /// A ticket to ask for the text of `rel` in git HEAD, when the model did not ask for it yet.
-    fn ask_head(&mut self, rel: &str) -> Option<Ticket> {
+    /// The ask that it replaces, whose ticket comes too, is cancelled (TICKET-6).
+    fn ask_head(&mut self, rel: &str) -> Option<(Ticket, Option<Ticket>)> {
         if self.head_asked.as_deref() == Some(rel) {
             return None;
         }
         self.head_asked = Some(rel.to_string());
-        Some(self.head.start().0)
+        Some(self.head.start())
+    }
+
+    /// The pane closed: the read of the text in git HEAD that waits ends, and the pane asks
+    /// again when it opens; the ticket of the read, which is cancelled (TICKET-7).
+    fn end_head(&mut self) -> Option<Ticket> {
+        let ended = self.head.cancel();
+        if ended.is_some() {
+            self.head_asked = None;
+        }
+        ended
     }
 
     /// The next step of the model asks for the head again: the file or git can be different.

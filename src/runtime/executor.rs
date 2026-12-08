@@ -41,6 +41,8 @@ pub struct Executor {
     finished: bool,
     /// The exit gave up the commands that did not end in its time limit (WRITE-7).
     given_up: bool,
+    /// The abort handles of the tasks of requests with a ticket (TICKET-8).
+    aborts: super::abort::Aborts,
 }
 
 impl Executor {
@@ -54,7 +56,8 @@ impl Executor {
         // A command that panics gives its failure, and the lane does the next one (FAIL-1).
         let does: Does = Arc::new(move |command| guarded(perform, command, &cx));
         let writer = Writer::start(Arc::clone(&does), results.clone());
-        let (to_writer, out) = (writer.clone(), results.clone());
+        let (to_writer, out, aborts) = (writer.clone(), results.clone(), super::abort::Aborts::default());
+        let lane_aborts = aborts.clone();
         // The lane gives each write of a document to the queue of its path, and does each other
         // command when the writes asked before it are done: a move, a read or a look for a link
         // sees the file as the writes left it (WRITE-1, FILES-13, JUMP-3).
@@ -62,16 +65,21 @@ impl Executor {
             note @ (Cmd::WriteNote { .. } | Cmd::Reconcile(_)) => to_writer.push(note),
             other => {
                 to_writer.settle(None);
-                send(&out, does(other));
+                send(&out, super::abort::unless_aborted(&lane_aborts, other, |command| does(command)));
             }
         });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), minutes: Default::default(), finished: false, given_up: false }
+        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), minutes: Default::default(), finished: false, given_up: false, aborts }
     }
 
     /// Starts one command and returns at once (COMMAND-6).
     pub fn run(&self, command: Cmd) {
+        // A cancel sets the abort handle of the task of its request (TICKET-8).
+        if let Cmd::Cancel(task, ticket) = command {
+            return self.aborts.abort(task, ticket);
+        }
+        self.aborts.keep(&command);
         let Some(command) = self.gated(command) else { return };
         let Some(command) = self.services.borrow_mut().take(command) else { return };
         // A look of the core is in the sequence of the facts of the source of the disk (SUB-3).
@@ -94,8 +102,8 @@ impl Executor {
         }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
-        let (perform, cx, out) = (self.perform, Arc::clone(&self.context), self.results.clone());
-        std::thread::spawn(move || send(&out, guarded(perform, command, &cx)));
+        let (perform, cx, out, aborts) = (self.perform, Arc::clone(&self.context), self.results.clone(), self.aborts.clone());
+        std::thread::spawn(move || send(&out, super::abort::unless_aborted(&aborts, command, |command| guarded(perform, command, &cx))));
     }
 
     /// A write of a document gets its number; a command for the agent goes, or waits for the
@@ -162,12 +170,6 @@ impl Executor {
     /// The screens of the terminals that changed.
     pub fn screens(&self) -> Option<Msg> {
         self.services.borrow_mut().screens()
-    }
-
-    /// What is new in the terminals, as a message: for the driver of the tests, which asks; the
-    /// loop gets it with the messages of the services (ASYNC-1).
-    pub fn term_news(&self) -> Option<Msg> {
-        self.services.borrow_mut().term_news()
     }
 
     /// One record of a measurement of the runtime in the telemetry (BUDGET-7, FRAME-8).
@@ -242,7 +244,9 @@ impl Executor {
             last.into_iter().chain(dropped).for_each(|record| self.measure(record));
             self.services.borrow_mut().finish(end);
         }
-        if let Some(change) = self.lane.close(limit) {
+        // The lane gets the rest of the one limit of the exit, after the terminals and the
+        // telemetry (B4B-3).
+        if let Some(change) = self.lane.close(end.saturating_duration_since(std::time::Instant::now())) {
             return Some(change);
         }
         (!self.writer.settle(Some(end))).then_some("the write of a document")

@@ -208,8 +208,8 @@ impl Files {
         // A look that asked for a load after the one that waits: this load reads its change
         // (S75-9).
         self.disk.take_again();
-        let (ticket, _) = self.notes.start();
-        Effect::Load { ticket, dir: self.store.dir.clone(), extra: self.extra.clone() }
+        let (ticket, replaces) = self.notes.start();
+        Effect::Load { ticket, replaces, dir: self.store.dir.clone(), extra: self.extra.clone() }
     }
 
     /// The answer to `reload`: `loaded` is sorted, the newest first, and `gone` are the files

@@ -56,6 +56,9 @@ pub enum Out {
     Titles(Vec<PathBuf>),
     /// The screen under the panel comes back (FIND-12).
     Back,
+    /// The read of the preview with this ticket is old: a newer one replaced it, or the panel
+    /// closed (TICKET-6, TICKET-7).
+    Cancel(Ticket),
     /// `path` is the most recent file (FIND-4).
     Recent(PathBuf),
     /// What a key did in the query.
@@ -157,13 +160,14 @@ impl Find {
             return Vec::new();
         }
         self.previewed = wanted.clone();
-        let (ticket, _) = self.preview.start();
+        let (ticket, replaced) = self.preview.start();
+        let cancel = replaced.map(Out::Cancel);
         match wanted {
-            Some((path, line)) => vec![Out::Preview { ticket, path, line, size }],
+            Some((path, line)) => cancel.into_iter().chain([Out::Preview { ticket, path, line, size }]).collect(),
             None => {
                 self.preview.resolve(ticket, None);
                 self.rows = None;
-                Vec::new()
+                cancel.into_iter().collect()
             }
         }
     }

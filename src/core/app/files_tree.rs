@@ -157,9 +157,10 @@ impl Files {
         }
     }
 
-    /// The ticket of a new ask for the marks of the tree.
-    pub(super) fn mark_ticket(&mut self) -> Ticket {
-        self.marks.start().0
+    /// The ticket of a new ask for the marks of the tree, and the ticket of the ask that it
+    /// replaces, which is cancelled (TICKET-6).
+    pub(super) fn mark_ticket(&mut self) -> (Ticket, Option<Ticket>) {
+        self.marks.start()
     }
 
     /// The files that changed since the last visit that counted, as the answer of the ask

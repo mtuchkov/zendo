@@ -57,27 +57,32 @@ pub enum Msg {
 }
 
 impl Peek {
-    /// The ticket of the read of the other version, when the message starts one.
-    pub fn update(&mut self, msg: Msg) -> Option<Ticket> {
+    /// The ticket of the read of the other version, when the message starts one, and the ticket
+    /// of the read that it makes old, which the caller cancels (TICKET-6, TICKET-7).
+    pub fn update(&mut self, msg: Msg) -> (Option<Ticket>, Option<Ticket>) {
         match msg {
             Msg::Hold { other, at, doc } => {
                 self.last = Some(at);
                 if self.on == Some(other) {
                     self.repeated = true;
-                    return None;
+                    return (None, None);
                 }
                 *self.note.edit() = None;
                 (self.on, self.repeated) = (Some(other), false);
-                doc.then(|| self.note.start().0)
+                if !doc {
+                    return (None, self.note.cancel());
+                }
+                let (ticket, replaced) = self.note.start();
+                (Some(ticket), replaced)
             }
             Msg::Read { ticket, note } => {
                 self.note.resolve(ticket, note.map(|note| *note));
-                None
+                (None, None)
             }
             Msg::End => {
                 self.on = None;
                 *self.note.edit() = None;
-                None
+                (None, self.note.cancel())
             }
         }
     }
@@ -108,3 +113,7 @@ impl Peek {
         self.on.is_some() && self.last.is_none_or(|last| now.since(last) > self.wait())
     }
 }
+
+#[cfg(test)]
+#[path = "peek_tests.rs"]
+mod tests;

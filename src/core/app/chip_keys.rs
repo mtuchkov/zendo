@@ -12,6 +12,7 @@ pub(crate) fn chip_msg(app: &mut App, cmds: &mut crate::core::app::Commands, ses
         match out {
             Out::Fetch { ticket, label, path, image } => cmds.push(Cmd::OpenChip { session, ticket, label, path, image }),
             Out::Flash(text) => crate::core::app::info::flash(app, text),
+            Out::Cancel(ticket) => cmds.push(Cmd::Cancel(crate::core::app::Task::Chip(session), ticket)),
         }
     }
 }

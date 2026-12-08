@@ -238,7 +238,7 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         // The callers of the looks and of the place read them (`files::files`).
         Effect::Look(_) | Effect::Watched | Effect::Seen(_) | Effect::Place(_) | Effect::WantFolders(_) | Effect::Unknown(_) | Effect::Peek(_) => {}
         // The docs group gives a load as a command (`Out::Cmd`).
-        Effect::Load { .. } => {}
+        Effect::Load { .. } | Effect::Cancel(..) => {}
         Effect::Hash { ticket, root, known } => cmds.push(Cmd::HashFiles { ticket, root, known }),
         Effect::MadeFolder(path) => {
             crate::core::app::info::scan_tree(app, cmds);
