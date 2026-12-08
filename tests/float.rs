@@ -577,11 +577,14 @@ async fn the_key_float_shows_over_the_float() {
 /// the screen lies partly outside the float.
 fn float_right_of_a_wide_tree(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &files());
+    // The tree of an earlier run is 50 columns wide.
+    saved(&root, |state| {
+        state.widths.insert("tree".into(), 50);
+    });
     let mut a = app(&root);
     a.send(zendo::core::app::Msg::Resize { width: 200, height: 40 });
     a.open_file(root.join(NOTE));
     a.toggle_tree();
-    a.arrange(|app| app.state.widths.insert("tree".into(), 50));
     a.send(zendo::core::app::Msg::Tick);
     alt(&mut a, 'n');
     (root, a)
@@ -604,7 +607,9 @@ fn click_on(a: &mut App, want: &zendo::core::app::Target) -> ratatui::layout::Re
 async fn a_question_over_the_float_takes_an_answer_outside_it() {
     use zendo::core::app::Target;
     let (root, mut a) = float_right_of_a_wide_tree("float-music-wide");
-    a.arrange(|app| app.music.asking = true);
+    // The first start with no music setting: the question opens once the output plays (LOFI-12).
+    a.music_msg(zendo::core::music::Msg::Start(zendo::music::Output::Test));
+    assert!(a.music.asking, "the question of the first start");
     let at = click_on(&mut a, &Target::MusicAnswer(true));
     assert!(!a.music.asking && a.docs.writer().float().is_some(), "the music answer at {at:?}: asking {}, float {}", a.music.asking, a.docs.writer().float().is_some());
     let _ = std::fs::remove_dir_all(&root);

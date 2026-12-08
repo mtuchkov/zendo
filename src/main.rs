@@ -236,11 +236,10 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)>
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
     // The message board between the sessions, in the folder of the user (ADR 0021).
     let board = zendo::board::default_dir().map(|dir| (dir, zendo::board::repo_of(&cfg.root)));
-    let machine = zendo::core::app::Machine { fonts, board, ..zendo::runtime::machine() };
-    let (mut app, first) = zendo::core::app::new::init(cfg, &user, machine, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
     let stats = zendo::setup::config::UserConfig::load().stats();
+    let machine = zendo::core::app::Machine { fonts, board, measured: stats, ..zendo::runtime::machine() };
+    let (mut app, first) = zendo::core::app::new::init(cfg, &user, machine, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
-    app.responsiveness = zendo::responsiveness::Responsiveness::for_process(stats);
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
     let off: Vec<String> = app.cfg.agent_env.off.values().cloned().collect();

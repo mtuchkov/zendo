@@ -29,8 +29,9 @@ fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
 /// The app of `app_with`, offline when `offline`.
 fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
-    let mut a = App::new(zendo::core::app::Config { offline, ..common::config(&root) }).unwrap();
-    a.arrange(|app| app.font_tip.update(zendo::core::app::FontMsg::Place { dirs: fonts(&root, with), recipes: root.join("terminal-fonts.toml"), terminal: "test-term".into() }));
+    // The machine of the test: its font folders, its recipes and its terminal, as a start finds them.
+    let machine = zendo::core::app::Machine { fonts: (fonts(&root, with), root.join("terminal-fonts.toml"), "test-term".into()), ..zendo::runtime::machine() };
+    let a = App::on_machine(zendo::core::app::Config { offline, ..common::config(&root) }, machine).unwrap();
     if let Some(r) = recipe {
         std::fs::write(a.font_tip.recipes(), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
     }

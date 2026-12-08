@@ -25,9 +25,9 @@ fn app_on(root: &Path, dir: &Path) -> App {
 
 /// The app of `app_on`, with the programs of the terminals of the test.
 fn app_on_with(root: &Path, dir: &Path, programs: zendo::core::app::Programs) -> App {
-    let mut a = App::new(zendo::core::app::Config { programs, ..common::config(root) }).unwrap();
-    a.arrange(|app| app.agent.update(zendo::core::agent::Msg::Board(zendo::core::board_link::Msg::Open { dir: dir.to_path_buf(), repo: zendo::board::repo_of(root) }), app.now.instant));
-    a
+    // The machine of the test has its own board folder, which the start opens.
+    let machine = zendo::core::app::Machine { board: Some((dir.to_path_buf(), zendo::board::repo_of(root))), ..zendo::runtime::machine() };
+    App::on_machine(zendo::core::app::Config { programs, ..common::config(root) }, machine).unwrap()
 }
 
 /// The MCP server of session `s` of the repository of `a`. It waits for the choice of the user
@@ -219,6 +219,8 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     let root = repo("board-fuse", &[("README.txt", "x\n")]);
     let dir = board_dir("fuse");
     let mut a = app_on(&root, &dir);
+    // Arranged (S13a): the fuse counts `FUSE` turns in a row; a real chain of them takes the
+    // test over 10 s with the turns of the mock agent, so the test starts at the fuse.
     a.arrange(|app| app.agent.board_mut().turns = zendo::board::FUSE);
     tool(&server(&a, 3), "ask", json!({ "to": "session:2", "text": "again" }));
     let t0 = Instant::now();

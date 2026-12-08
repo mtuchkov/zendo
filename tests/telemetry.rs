@@ -6,7 +6,6 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 use std::time::{Duration, Instant};
-use zendo::responsiveness::Responsiveness;
 use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
@@ -18,9 +17,8 @@ async fn an_action_becomes_one_event() {
     let root = repo("telemetry-event", &[(NOTE, "# A\n\nBefore the table there is text.\n")]);
     let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-telemetry-data-event-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
-    let mut a = app(&root);
+    let mut a = measured_app(&root);
     a.set_telemetry(Telemetry::start(&data, std::process::id()));
-    a.arrange(|app| app.responsiveness = Responsiveness::on());
     draw(&mut a, 140, 30);
     let t0 = Instant::now();
     a.drawn_at(t0);

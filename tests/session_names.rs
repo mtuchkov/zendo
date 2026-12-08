@@ -207,15 +207,24 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
             s.names.insert(format!("id-{n}"), format!("abcdefghijk{n}"));
         }
     });
-    let mut a = app(&root);
-    a.switch_session(0);
-    a.arrange(|app| app.state.widths.insert("chat".into(), 100));
+    // The width of the chat that the user gave it in an earlier run, as the next start reads it.
+    let with_chat = |width: u16| {
+        common::saved(&root, |s| {
+            s.widths.insert("chat".into(), width);
+        });
+        let mut a = app(&root);
+        a.switch_session(0);
+        a
+    };
+    let mut a = with_chat(100);
     let wide = buttons(&mut a, 220);
     assert!(!wide.contains('\n') && wide.contains("F6 abcdefghijk0") && wide.contains("F10 abcdefghijk4"), "one row: {wide}");
-    a.arrange(|app| app.state.widths.insert("chat".into(), 60));
+    a.stop_all();
+    let mut a = with_chat(60);
     let narrow = buttons(&mut a, 160);
     assert!(narrow.contains("F6 abc") && !narrow.contains("abcdefghijk0") && narrow.contains("F10 abc"), "shorter: {narrow}");
-    a.arrange(|app| app.state.widths.insert("chat".into(), 40));
+    a.stop_all();
+    let mut a = with_chat(40);
     let screen = draw(&mut a, 160, 30);
     assert!(on_the_side(&screen) && !screen.join("\n").contains("F6 abc"), "on the side: {screen:#?}");
     done(&root, &mut a);

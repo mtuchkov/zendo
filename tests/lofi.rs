@@ -161,7 +161,8 @@ fn lofi_chime_in_place_of_the_bell() {
 #[test]
 fn a_dead_output_rings_the_bell_again() {
     let (root, mut a) = app_with("lofi-dead", Some(true), Output::Test);
-    a.arrange(|app| app.music.lose_output());
+    // The player tells that its output died.
+    a.send(zendo::core::app::Msg::MusicOutput(false));
     assert_eq!(a.music.state(), State::Unavailable);
     a.on_agent(Event::TurnEnd { key: session_key(3), stop: "end_turn".into() });
     assert_eq!((a.attention.bells(), a.music.chimes()), (1, 0));

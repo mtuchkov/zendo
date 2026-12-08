@@ -72,6 +72,11 @@ pub fn app_with_keys_of(cfg: zendo::core::app::Config, keys: &str) -> App {
     App::new(cfg).unwrap()
 }
 
+/// `app` on a machine whose start measures the actions (`stats` of the user, RESP-1).
+pub fn measured_app(root: &Path) -> App {
+    App::on_machine(config(root), zendo::core::app::Machine { measured: true, ..zendo::runtime::machine() }).unwrap()
+}
+
 pub fn app(root: &Path) -> App {
     App::new(config(root)).unwrap()
 }

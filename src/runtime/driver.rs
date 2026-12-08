@@ -48,21 +48,22 @@ impl Driver {
     /// `init` gives the first model, and each first command is done before this returns. No
     /// agent starts: a test starts it with its first question.
     pub fn new(config: Config) -> anyhow::Result<Self> {
+        Self::on_machine(config, super::machine())
+    }
+
+    /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
+    /// gets them from the system.
+    pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
         let user = crate::setup::config::layers::load(&config.user_config, config.agent_env.profile.as_deref()).cfg;
         crate::text::highlight::init(user.highlight.as_ref());
         let context = Context::new(config.root.clone());
         let at = clock::now();
-        let (app, first) = crate::core::app::new::init(config, &user, super::machine(), at, super::app_identity(), false);
+        let (app, first) = crate::core::app::new::init(config, &user, machine, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
         let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default() };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
-    }
-
-    /// A test opens files with `opener`, not in the program of the system.
-    pub fn set_opener(&mut self, opener: fn(&std::path::Path) -> std::io::Result<()>) {
-        self.context.opener = opener;
     }
 
     /// One message with the time of now, and each command that it asks for.

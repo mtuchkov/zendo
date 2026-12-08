@@ -123,8 +123,15 @@ fn the_empty_docs_view_names_the_view_key() {
 // PANES-29: without keys, no hint and no message names a key.
 #[test]
 fn an_action_without_a_key_has_no_hint() {
-    let (root, mut a) = without_notes("hints-none");
-    a.arrange(|app| app.keys = Keymap::default());
+    // A keymap file that takes every key away: each action of each pane has none.
+    let root = repo("hints-none", &[("README.txt", "no notes\n")]);
+    let panes: std::collections::BTreeMap<&str, Vec<&str>> = zendo::keys::ACTIONS.iter().fold(Default::default(), |mut panes, act| {
+        panes.entry(act.pane.name()).or_default().push(act.name);
+        panes
+    });
+    let keymap: String = panes.iter().map(|(pane, names)| format!("[{pane}]\n{}", names.iter().map(|name| format!("{name} = []\n")).collect::<String>())).collect();
+    let mut a = common::app_with_keys(&root, &keymap);
+    assert!(a.keys.keys_of(zendo::keys::Pane::Global, "quit").is_empty(), "no key: {:?}", a.key_help.problems());
     let s = screen(&mut a);
     assert!(!s.contains("Press  ") && !s.contains("Press C"), "{s}");
     assert!(!s.contains(" for keys"), "no help hint without a help key:\n{s}");

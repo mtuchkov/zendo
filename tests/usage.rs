@@ -9,7 +9,6 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
-use zendo::responsiveness::Responsiveness;
 use zendo::telemetry::{Telemetry, Trigger};
 
 const NOTE: &str = "docs/notes/2026-11-14-a.md";
@@ -19,9 +18,8 @@ fn counting(name: &str) -> (PathBuf, PathBuf, App) {
     let root = repo(name, &[(NOTE, "# A\n\nBefore the table there is text.\n\nMore text here.\n")]);
     let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-usage-data-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
-    let mut a = app(&root);
+    let mut a = measured_app(&root);
     a.set_telemetry(Telemetry::start(&data, std::process::id()));
-    a.arrange(|app| app.responsiveness = Responsiveness::on());
     (root, data, a)
 }
 

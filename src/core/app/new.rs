@@ -44,6 +44,9 @@ pub struct Machine {
     /// The folder of the message board of the user, and the repository of this run in it
     /// (ADR 0021); none: this run has no board.
     pub board: Option<(PathBuf, String)>,
+    /// The actions are measured: `stats` of the config of the user, as the start read it
+    /// (TELEM-12, RESP-1).
+    pub measured: bool,
 }
 
 /// The first model, and the commands that bring the rest: the saved state, the documents,
@@ -58,7 +61,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
-    let Machine { version, dates, fonts, board } = machine;
+    let Machine { version, dates, fonts, board, measured } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
@@ -87,7 +90,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         tab_run: Default::default(),
         status: Default::default(),
         red: Default::default(),
-        responsiveness: Default::default(),
+        responsiveness: crate::responsiveness::Responsiveness::for_process(measured),
         quit: false,
         font_tip: Default::default(),
         rekey: Default::default(),

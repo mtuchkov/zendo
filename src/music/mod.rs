@@ -245,11 +245,6 @@ impl Music {
         self.chimes
     }
 
-    /// The output died, as the runtime reports it; the tests call it too (LOFI-3).
-    pub fn lose_output(&mut self) {
-        self.open = false;
-    }
-
     fn sync(&self, asks: &mut Vec<Ask>) {
         asks.push(Ask::Play(self.on && self.focused));
     }

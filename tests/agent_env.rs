@@ -124,21 +124,26 @@ fn save(a: &App, root: &Path) {
     std::fs::write(dir.join("db.json"), a.state.text()).unwrap();
 }
 
+/// The agent of a turn that runs tells its session `id`: zendo keeps it for the thread `key`.
+fn session_told(a: &mut App, key: &str, id: &str) {
+    a.open_panel();
+    ask_slow(a);
+    a.on_agent(zendo::agent::Event::Session { key: key.into(), id: id.into(), resumed: false });
+}
+
 // PROFILE-4, PROFILE-6: `threads are kept per profile`: the thread of a profile resumes only with
 // that profile, and a thread that zendo recorded before profiles is the thread without one.
-#[test]
-fn threads_are_kept_per_profile() {
+#[tokio::test]
+async fn threads_are_kept_per_profile() {
     let root = repo("agent-env-threads", &[("docs/notes/a.md", "# A\n")]);
     let key = session_key(0);
     let with = |profile: Option<&str>| app_in(&root, AgentEnv { profile: profile.map(str::to_string), ..Default::default() });
     let mut old = with(None);
-    let threads = old.cfg.threads_key();
-    old.arrange(|app| app.state.set_session(&threads, &key, "before-profiles".into()));
+    session_told(&mut old, &key, "before-profiles");
     save(&old, &root);
     let mut work = with(Some("work"));
     assert_eq!(work.state.session(&work.cfg.threads_key(), &key), None, "the thread without a profile is not the one of work");
-    let threads = work.cfg.threads_key();
-    work.arrange(|app| app.state.set_session(&threads, &key, "of-work".into()));
+    session_told(&mut work, &key, "of-work");
     save(&work, &root);
     let none = with(None);
     assert_eq!(none.state.session(&none.cfg.threads_key(), &key).as_deref(), Some("before-profiles"));

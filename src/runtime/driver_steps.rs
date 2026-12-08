@@ -3,6 +3,11 @@
 use super::*;
 
 impl Driver {
+    /// A test opens files with `opener`, not in the program of the system.
+    pub fn set_opener(&mut self, opener: fn(&std::path::Path) -> std::io::Result<()>) {
+        self.context.opener = opener;
+    }
+
     /// A step that a test takes with no message: `change` changes the state with the commands
     /// of a step, and each command that it asks for is done, as after a message.
     pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R) -> R {

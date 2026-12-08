@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
-use zendo::responsiveness::Responsiveness;
 use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
@@ -17,9 +16,8 @@ const NOTE: &str = "docs/notes/2026-11-19-a.md";
 /// An app of `root` that records into the data folder `data`.
 fn timing(root: &Path, data: &Path) -> App {
     let _ = std::fs::remove_dir_all(data);
-    let mut a = app(root);
+    let mut a = measured_app(root);
     a.set_telemetry(Telemetry::start(data, std::process::id()));
-    a.arrange(|app| app.responsiveness = Responsiveness::on());
     a
 }
 
@@ -93,11 +91,10 @@ async fn an_action_waits_for_the_work_that_it_started() {
 }
 
 /// The files of `src`, outside the module of the measurements, that use it, with their reason.
-const HOOKS: [(&str, &str); 7] = [
+const HOOKS: [(&str, &str); 6] = [
     ("src/lib.rs", "declares the module"),
-    ("src/main.rs", "turns the measurements and the log on at the start"),
     ("src/core/app/mod.rs", "the field of the app"),
-    ("src/core/app/new.rs", "the start makes the field, with the measurements off"),
+    ("src/core/app/new.rs", "the start makes the field, with the measurements on where the machine of the start says so"),
     ("src/core/app/count.rs", "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background"),
     ("src/runtime/driver.rs", "the driver of the tests: the read of an input event, as the terminal loop marks it"),
     ("src/telemetry/mod.rs", "deletes the old folder `responsiveness/` of the data folder (TELEM-14)"),

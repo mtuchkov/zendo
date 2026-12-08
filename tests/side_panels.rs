@@ -99,21 +99,26 @@ async fn an_ultrawide_screen_shows_the_side_panels_together() {
 // no more panels than the class holds.
 #[tokio::test]
 async fn the_widths_of_the_user_only_lower_the_number_of_side_panels() {
-    let (root, mut a) = opened("side-widths", 150);
-    a.toggle_tree();
-    a.open_panel();
-    a.arrange(|app| app.state.widths.insert("tree".into(), 40));
-    a.arrange(|app| app.state.widths.insert("chat".into(), 55));
-    a.send(Msg::Resize { width: 150, height: 40 });
-    assert_eq!(screen(&mut a).0, [Focus::Tree, Focus::Note, Focus::Claude], "they fit: 40 + 55 + 50");
-    a.arrange(|app| app.state.widths.insert("chat".into(), 80));
-    a.send(Msg::Resize { width: 150, height: 40 });
-    assert_eq!(screen(&mut a).0, [Focus::Note, Focus::Claude], "the tree, opened first, hides");
-    a.arrange(|app| app.state.widths.insert("tree".into(), 20));
-    a.arrange(|app| app.state.widths.insert("chat".into(), 20));
-    a.send(Msg::Resize { width: 100, height: 40 });
-    assert_eq!(screen(&mut a).0.len(), 2, "a narrow screen shows one side panel, whatever the widths");
-    a.stop_all();
+    let root = repo("side-widths", &[(A, "# A\n\nfirst line\n")]);
+    // The widths that the user gave the panels in an earlier run, as the next start reads them;
+    // the panes of the screen of `width` columns.
+    let panes = |(tree, chat): (u16, u16), width: u16| {
+        saved(&root, |state| {
+            state.tree = true;
+            state.widths.extend([("tree".to_string(), tree), ("chat".to_string(), chat)]);
+        });
+        let mut a = app(&root);
+        a.send(Msg::Resize { width, height: 40 });
+        a.open_file(root.join(A));
+        a.open_panel();
+        a.send(Msg::Resize { width, height: 40 });
+        let panes = screen(&mut a).0;
+        a.stop_all();
+        panes
+    };
+    assert_eq!(panes((40, 55), 150), [Focus::Tree, Focus::Note, Focus::Claude], "they fit: 40 + 55 + 50");
+    assert_eq!(panes((40, 80), 150), [Focus::Note, Focus::Claude], "the tree, opened first, hides");
+    assert_eq!(panes((20, 20), 100).len(), 2, "a narrow screen shows one side panel, whatever the widths");
     let _ = std::fs::remove_dir_all(&root);
 }
 
