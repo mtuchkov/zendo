@@ -229,3 +229,76 @@ fn an_answered_write_keeps_no_load() {
     let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
     assert!(load_in(&after).is_some(), "the load can have read the file before the write: {after:?}");
 }
+
+#[test]
+fn a_failure_leaves_no_write_that_hides_a_load() {
+    // WRITE-31 (S75-12, the probe of the critic): writes of A, X and Y; the end of A; a failure,
+    // which answers X and Y; a load L; Y written again while L waits: its end asks for a load.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    for text in ["A\n", "X\n", "Y\n"] {
+        crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), text.into());
+    }
+    crate::core::app::files::note_written(&mut app, &mut cmds, path.clone(), Ok("A\n".into()));
+    crate::core::app::files::note_written(&mut app, &mut cmds, path.clone(), Err("no room".into()));
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
+    assert!(load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).is_some(), "L waits");
+    crate::core::app::files::note_written(&mut app, &mut cmds, path, Ok("Y\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_some(), "L can have read the file before the write: {after:?}");
+}
+
+#[test]
+fn a_write_that_moved_keeps_its_load() {
+    // WRITE-31 (S75-12, X18): a new note got another file name: the write that waits goes with
+    // it, and its end asks for the load that waited when it was asked.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let (asked, at) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-a-1.md"));
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    crate::core::app::files::write_doc(&mut app, &mut cmds, asked.clone(), "A\n".into());
+    crate::core::app::files_apply::note_placed(&mut app, &mut cmds, &asked, &at);
+    assert!(load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).is_some(), "a load waits");
+    crate::core::app::files::note_written(&mut app, &mut cmds, at, Ok("A\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_some(), "the moved write asks for the load: {after:?}");
+}
+
+#[test]
+fn the_write_of_a_merge_keeps_its_load() {
+    // WRITE-31, WRITE-12 (S75-12, X26): a change from outside merges into the write that waits;
+    // the write of the merge, asked while a load waits, asks for that load at its end.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "a\nb\nc\n".into());
+    crate::core::app::files::note_written(&mut app, &mut cmds, path.clone(), Ok("a\nb\nc\n".into()));
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "a mine\nb\nc\n".into());
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    assert!(load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).is_some(), "a load waits");
+    crate::core::app::files::note_outside(&mut app, &mut cmds, path.clone(), "a\nb\nc theirs\n".into());
+    let merged = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(merged.iter().any(|c| matches!(c, Cmd::WriteNote { body, .. } if body == "a mine\nb\nc theirs\n")), "{merged:?}");
+    crate::core::app::files::note_written(&mut app, &mut cmds, path, Ok("a mine\nb\nc theirs\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_some(), "{after:?}");
+}
+
+#[test]
+fn the_last_write_of_a_text_keeps_its_load() {
+    // WRITE-31, WRITE-2 (S75-12): writes of Y, Z, then Y again while a load waits; the runtime does
+    // only the last one: its end asks for the load, also with an earlier write of the same text.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let path = PathBuf::from("/r/docs/notes/2026-11-20-a.md");
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Z\n".into());
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    crate::core::app::files::write_doc(&mut app, &mut cmds, path.clone(), "Y\n".into());
+    assert!(load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).is_some(), "a load waits");
+    crate::core::app::files::note_written(&mut app, &mut cmds, path, Ok("Y\n".into()));
+    let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    assert!(load_in(&after).is_some(), "{after:?}");
+}

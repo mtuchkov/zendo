@@ -116,3 +116,21 @@ fn an_own_write_is_no_busy_read() {
     assert!(!changed(&mut d, &[&path]), "the own write runs");
     assert!(!changed(&mut d, &[]), "its backup went: no change");
 }
+
+// WRITE-31 (S75-12, X17): the loads of the writes of a path go when no write of the path waits
+// any more: after the last write ends, and after a failure.
+#[test]
+fn the_loads_of_the_writes_go_with_the_writes() {
+    let mut d = Docs::default();
+    let (a, b) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
+    let _ = load(&mut d);
+    for text in ["one\n", "two\n"] {
+        d.update(Msg::Write { path: a.clone(), body: text.into(), at: chrono::Local::now() });
+    }
+    d.update(Msg::Write { path: b.clone(), body: "b\n".into(), at: chrono::Local::now() });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: "one\n".into() }));
+    assert!(!d.load_before.is_empty(), "a write of a.md still waits");
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a, disk: "two\n".into() }));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(b)));
+    assert!(d.load_before.is_empty());
+}

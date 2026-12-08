@@ -133,7 +133,7 @@ impl Docs {
     /// The load that waited when the model asked for the write of `text` to `path` still waits:
     /// it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
     pub fn load_from_before(&self, path: &std::path::Path, text: &str) -> bool {
-        self.load_before.before(path, text).is_some_and(|ticket| self.files.waiting_load() == Some(ticket))
+        self.load_before.before(path, text, self.files.waiting_load())
     }
 
     /// A text of zendo that waits for the choice of a version and that no file holds: its path
@@ -163,6 +163,15 @@ impl Docs {
         self.tabs.iter().map(|(session, tabs)| (*session, tabs))
     }
 
+    /// A message of the writes: the writes of a path that they hold no more have their loads no
+    /// more (WRITE-31, S75-12).
+    fn writes_update(&mut self, msg: crate::core::app::WritesMsg) -> Vec<crate::core::app::WritesOut> {
+        let path = self.load_before.answered(&msg).cloned();
+        let outs = self.writes.update(msg);
+        path.filter(|path| self.writes.text_of(path).is_none()).into_iter().for_each(|path| self.load_before.forget(&path));
+        outs
+    }
+
     /// The write starts in the writes and in the library.
     fn write(&mut self, path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
         use crate::core::app::{WritesMsg, WritesOut};
@@ -187,7 +196,7 @@ impl Docs {
 
     fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
         use crate::core::app::{WritesMsg, WritesOut};
-        let outs = self.writes.update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
+        let outs = self.writes_update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
         if let Some(WritesOut::Meets(own)) = outs.first() {
             return Some(backups::keep_both(self, path, own.clone()));
         }
@@ -225,9 +234,7 @@ impl Docs {
         let mut said = Vec::new();
         if editors {
             said.extend(crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Moved { old: old.clone(), new: new.clone() }).into_iter().map(Out::Editor));
-            let renamed = crate::core::app::WritesMsg::Renamed { old: old.clone(), new: new.clone() };
-            self.load_before.answered(&renamed);
-            said.extend(self.writes.update(renamed).into_iter().map(Out::Writes));
+            said.extend(self.writes_update(crate::core::app::WritesMsg::Renamed { old: old.clone(), new: new.clone() }).into_iter().map(Out::Writes));
         }
         said.extend(self.work.update(crate::core::app::WorkMsg::VisitMoved { old, new }).into_iter().map(Out::Work));
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
@@ -267,10 +274,7 @@ impl Docs {
                 self.tabs.values_mut().for_each(rename);
                 vec![]
             }
-            Msg::Writes(msg) => {
-                self.load_before.answered(&msg);
-                self.writes.update(msg).into_iter().map(Out::Writes).collect()
-            }
+            Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
             Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
             Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),

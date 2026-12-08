@@ -108,19 +108,27 @@ impl FolderWatch {
                 return false;
             }
         };
-        let (end, mut all) = (Instant::now() + CAP, vec![first]);
+        let (end, mut all, mut ended) = (Instant::now() + CAP, vec![first], false);
         while let Some(left) = end.checked_duration_since(Instant::now()) {
             match told.recv_timeout(QUIET.min(left)) {
                 Ok(more) => all.push(more),
                 Err(_) => break,
             }
         }
+        // The gap to the last wake; a watcher whose thread ended has nothing more to tell (S75-13).
         let earliest = self.woke.map(|woke| woke + GAP);
         while let Some(left) = earliest.and_then(|at| at.checked_duration_since(Instant::now())) {
-            all.extend(told.recv_timeout(left).ok());
+            match told.recv_timeout(left) {
+                Ok(more) => all.push(more),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => {
+                    ended = true;
+                    break;
+                }
+            }
         }
         self.woke = Some(Instant::now());
-        if all.iter().any(|told| matches!(told, Told::Gone)) {
+        if ended || all.iter().any(|told| matches!(told, Told::Gone)) {
             self.on = None;
         }
         true

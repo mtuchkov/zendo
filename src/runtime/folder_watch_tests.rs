@@ -286,3 +286,20 @@ fn a_writer_with_pauses_wakes_the_look_about_once_a_second() {
     assert!(watch.wait(Duration::from_secs(5)));
     assert!(start.elapsed() < Duration::from_millis(400), "a single change shows at once: {:?}", start.elapsed());
 }
+
+// WRITE-16 (S75-13): a watcher whose thread ended with a change in its channel, right after a
+// wake: the wait does not spin through the gap; the next follow starts a new watcher.
+#[test]
+fn a_watcher_that_ends_in_the_gap_does_not_spin() {
+    let dir = folder("ended-gap");
+    let mut watch = watching(&dir);
+    let (tell, closed) = channel();
+    tell.send(Told::Change).unwrap();
+    drop(tell);
+    let idle = notify::recommended_watcher(|_: notify::Result<notify::Event>| {}).unwrap();
+    (watch.on, watch.woke) = (Some((idle, closed)), Some(std::time::Instant::now()));
+    let start = std::time::Instant::now();
+    assert!(watch.wait(Duration::from_secs(2)), "the change in the channel");
+    assert!(start.elapsed() < Duration::from_millis(500), "no busy wait for the gap: {:?}", start.elapsed());
+    assert!(watch.on.is_none(), "the watcher is started again at the next follow");
+}

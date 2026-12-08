@@ -35,7 +35,7 @@ impl Docs {
         match out {
             ConflictsOut::Ask(r) => vec![Out::Cmd(Cmd::Reconcile(r))],
             ConflictsOut::Hold(path) => {
-                self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: None });
+                self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: None });
                 // A text of zendo that waits and that no file holds is not saved (WRITE-3, S74-20).
                 if self.writes.text_of(&path).is_some_and(|(_, latest)| self.conflicts.text_of_zendo(&path) != Some(latest)) {
                     crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
@@ -70,11 +70,11 @@ impl Docs {
         let latest = self.writes.text_of(&path).map(|(_, latest)| latest.to_string());
         match latest.filter(|latest| Some(latest) != chosen.as_ref()) {
             Some(latest) => {
-                self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: chosen });
+                self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: chosen });
                 self.keep_both(path, latest, true)
             }
             None => {
-                self.writes.update(WritesMsg::Release { path, disk: None, write: false, text: None });
+                self.writes_update(WritesMsg::Release { path, disk: None, write: false, text: None });
                 Vec::new()
             }
         }
@@ -84,7 +84,7 @@ impl Docs {
     /// text that waits goes on no known base, so the runtime answers with the file, and a change
     /// that meets it is a new conflict (S74-2); with no text that waits, the file is read again.
     fn went(&mut self, path: PathBuf) -> Vec<Out> {
-        let outs = self.writes.update(WritesMsg::Unknown(path.clone()));
+        let outs = self.writes_update(WritesMsg::Unknown(path.clone()));
         match outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None }) {
             Some((body, base)) => vec![Out::Write { path, body, base, queued: false }],
             None => self.files.update(FilesMsg::Reload).into_iter().map(files_said).collect(),
@@ -109,7 +109,7 @@ impl Docs {
         let Some((disk, latest)) = waits else { return self.take(path, chosen, at) };
         let base = zendo.or(disk);
         if latest == chosen || base.as_deref() == Some(latest.as_str()) {
-            self.writes.update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
+            self.writes_update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
             return self.take(path, chosen, at);
         }
         if base.as_deref() == Some(chosen.as_str()) {
@@ -124,7 +124,7 @@ impl Docs {
                 said
             }
             None => {
-                self.writes.update(WritesMsg::Hold { path: path.clone(), text: None, disk: Some(chosen) });
+                self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: Some(chosen) });
                 let mut said = self.keep_both(path, latest, true);
                 said.push(Out::Files(Effect::Flash(format!("{name}: the edits since the question meet the version that stays: zendo keeps them in {name}~~ and asks again"))));
                 said
@@ -142,14 +142,14 @@ impl Docs {
 
     /// Write `body` on the file that holds `base`.
     fn write_on(&mut self, path: PathBuf, body: String, base: String, at: DateTime<Local>) -> Vec<Out> {
-        self.writes.update(WritesMsg::Release { path: path.clone(), disk: Some(base.clone()), write: true, text: Some(body.clone()) });
+        self.writes_update(WritesMsg::Release { path: path.clone(), disk: Some(base.clone()), write: true, text: Some(body.clone()) });
         self.files.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
         vec![Out::Write { path, body, base: Some(base), queued: false }]
     }
 
     /// The user kept a file with no text: the text that waits stays in the editor, not saved.
     fn no_text_chosen(&mut self, path: PathBuf, waited: bool) -> Vec<Out> {
-        self.writes.update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
+        self.writes_update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
         let mut said: Vec<Out> = self.files.update(FilesMsg::Reload).into_iter().map(files_said).collect();
         if waited {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -181,7 +181,7 @@ impl Docs {
     /// that the user chose (S74-22).
     fn keep_both(&mut self, path: PathBuf, own: String, chosen: bool) -> Vec<Out> {
         let disk = self.files.body_of(&path).map(str::to_string);
-        self.writes.update(WritesMsg::Hold { path: path.clone(), text: Some(own.clone()), disk });
+        self.writes_update(WritesMsg::Hold { path: path.clone(), text: Some(own.clone()), disk });
         let outs = self.conflicts.update(ConflictsMsg::Keep { path, text: own, chosen });
         outs.into_iter().filter_map(|out| if let ConflictsOut::Ask(r) = out { Some(Out::Cmd(Cmd::Reconcile(r))) } else { None }).collect()
     }
