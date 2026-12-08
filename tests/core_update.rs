@@ -402,16 +402,18 @@ fn each_answer_of_a_command_goes_into_a_latest() {
     assert_eq!(found, listed, "a field with a `Ticket` outside a `Latest` needs its reason in this list");
 }
 
-/// The messages that the runtime sends as the answer of a command or the news of a service: each
-/// `Msg::Name` in the files that do the commands.
+/// The messages that the runtime sends to the core: each `Msg::Name` in each file of
+/// `src/runtime` that is not a test, that names a variant of `Msg` of the core (S81-120). A new
+/// file of the runtime is read by default.
 fn answers_of_the_runtime() -> Vec<String> {
-    let mut names: Vec<String> = ["src/runtime/perform.rs", "src/runtime/perform_files.rs", "src/runtime/perform_backup.rs", "src/runtime/guard.rs", "src/runtime/writer.rs", "src/runtime/services.rs"]
-        .iter()
-        .flat_map(|file| {
-            let text = std::fs::read_to_string(file).unwrap();
-            text.split("Msg::").skip(1).filter_map(|rest| rest.split(|c: char| !c.is_ascii_alphanumeric()).next().filter(|name| name.starts_with(|c: char| c.is_ascii_uppercase())).map(str::to_string)).collect::<Vec<_>>()
-        })
-        .collect();
+    let variants: Vec<String> = parse(Path::new("src/core/app/msg.rs")).items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter().map(|v| v.ident.to_string())).collect();
+    let mut files = Vec::new();
+    sources(Path::new("src/runtime"), &mut files);
+    // `FilesMsg::` is no `Msg::`: the char before the name ends a word.
+    let named = |text: &str| -> Vec<String> {
+        text.match_indices("Msg::").filter(|(at, _)| !text[..*at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')).filter_map(|(at, _)| text[at + 5..].split(|c: char| !c.is_ascii_alphanumeric()).next().map(str::to_string)).collect()
+    };
+    let mut names: Vec<String> = files.iter().flat_map(|file| named(&std::fs::read_to_string(file).unwrap())).filter(|name| variants.contains(name)).collect();
     names.sort();
     names.dedup();
     names
@@ -522,20 +524,27 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let once = "asked once, at the start or by one key: no second request overtakes it";
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
-    let named: [(&str, &str); 42] = [
+    let input = "an input of the terminal or of the loop, not the answer of a request";
+    let named: [(&str, &str); 59] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Board", event),
+        ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once), ("CommandFailed", change),
         ("ConfigSet", change),
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
-        ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
+        ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
-        ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once),
+        ("Focus", input), ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once),
         ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
-        ("Highlighted", keyed), ("KeysWritten", change), ("MusicOutput", event), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("RecapInput", keyed),
-        ("Screens", event), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("TermFailed", change), ("Terms", event), ("TipsLoaded", once),
+        ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("KeysWritten", change), ("MusicOutput", event), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
+        ("Procs", "the news of the source of the processes: one thread scans after another, and each scan is the whole state"),
+        ("Pulse", input), ("QuestionNotSent", change), ("RecapInput", keyed), ("Resize", input),
+        ("ScreenText", "the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
+        ("Screens", event), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
+        ("UpdateFound", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Step)", "exception to TICKET-1 that waits for the user (S81-103): each click on the file of a step opens that file; the answer of an earlier click that comes last opens its file last"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
+        ("WatchFailed", "the news of the source of the disk: a watch that does not start is told once"),
         ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),
     ];
     let parts = parts_without_a_ticket();

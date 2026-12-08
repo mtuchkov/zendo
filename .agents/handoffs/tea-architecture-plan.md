@@ -1514,7 +1514,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   `each_answer_of_the_runtime_has_a_ticket_or_a_reason`, and `tickets-and-cancellations.md` stays
   as it is. Also: two quick clicks on the files of two steps (`WasRead(Why::Step)`) can open the
   earlier file last. Default: keep it (a named TICKET-1 exception).
-  State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 17 of 21 specifications `implemented`, four stay `approved` (C45).
+  State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 16 of 21 specifications `implemented` (B4D-7: 8f73963a said 17), four stay `approved` (C45).
 - [x] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.
@@ -1525,3 +1525,15 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   State 2026-12-08: Done: 8.5a to 8.5c (0.140.104, 0.140.107); `POLL` is gone.
 - [ ] 8.4 A review of the whole branch by a critic with a new context, which checks 8.5 too; then
   one commit on `main`.
+  Started 2026-12-08 at 3f9d860f. R2 covered the branch up to 44ae58ee; 8.4 covers
+  `44ae58ee..HEAD` (143 commits, 532 files of `src` and `tests`). Each commit of it is in a
+  completed or open report, or in the review of the merge of the tabs. Parts, each a critic with a
+  new context in `.worktrees/critic-s0-84<x>`, for what a review of parts cannot see (the seams,
+  tests that later changes made empty, requirements of the internals with no test, dead code,
+  the rules of AGENTS.md): (8.4a) the core: `src/core/app`, `core/work`, `core/ui`,
+  `core/transcript`, `core/editor`, report `tea-84-core`, IDs B4A; (8.4b) the runtime and the
+  services: `src/runtime`, `src/session`, `src/docs`, the writes and the exit (stage 7, 8.1, 8.5),
+  report `tea-84-runtime`, IDs B4B; (8.4c) the text and the caches of the view: `src/text`, 6.4,
+  W2, report `tea-84-text`, IDs B4C; (8.4d) the tests and the rules: `tests/`, traceability, the
+  specifications of the internals, the ratchets, report `tea-84-tests`, IDs B4D. Then the fixes
+  and fix reviews until every finding has an accepted outcome or waits for the user by name.

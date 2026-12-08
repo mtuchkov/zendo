@@ -365,3 +365,21 @@ fn the_shared_types_name_no_component() {
 fn a_component_names_no_neighbor() {
     check("component_neighbors", &neighbors());
 }
+
+/// The calls of the renderers of markdown, of code and of a diff, as the view would name them
+/// (VIEW-4).
+const RENDERERS: [&str; 13] = [
+    "markdown::render", "markdown::inked", "markdown::count_rows", "markdown::diff_lines", "code::render", "code::inked", "code::rows", "highlight::pieces",
+    "highlight::file_pieces", "highlight::start", "delta::compute", "delta::rows", "delta::unified",
+];
+
+// VIEW-4 (S81-83): the view calls no renderer: it takes the rows of markdown, of code and of a
+// diff from the model or the cache of the view. A file of the view that names one is here with
+// its reason.
+#[test]
+fn the_view_names_no_renderer() {
+    let named = [("src/core/ui/read.rs", "the recap of the note: the draw renders it at a miss of the memo of the view, once for each text and width (VIEW-6); no command makes it yet")];
+    let found = lines_with(&code(&["src/core/ui"]), &RENDERERS);
+    let listed: Vec<(String, usize)> = named.iter().map(|(file, _)| ((*file).to_string(), 1)).collect();
+    assert_eq!(found, listed, "a file of the view names a renderer");
+}
