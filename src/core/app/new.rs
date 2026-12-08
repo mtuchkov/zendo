@@ -89,7 +89,6 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         red: Default::default(),
         responsiveness: Default::default(),
         quit: false,
-        exit_words: None,
         font_tip: Default::default(),
         rekey: Default::default(),
         tips: crate::core::tips::Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),

@@ -835,3 +835,41 @@ async fn a_document_deleted_outside_after_a_failed_write_is_written_again_and_to
     assert!(said.contains("written again") && said.contains("2026-11-20-a.md") && said.contains("deleted outside"), "{said}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// WRITE-7 (S76-22): a file that the load cannot read after a failed write is no file that another
+// program deleted: the quit writes the text, and says nothing of a delete.
+#[tokio::test]
+async fn an_unreadable_file_after_a_failed_write_is_not_deleted() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("failed-unreadable", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    let path = root.join(A);
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    a.reload();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    a.quit();
+    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst\n"));
+    assert_eq!(zendo::core::app::conflict::exit_words(&a), None);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-7, FAIL-6 (S76-24): the write of a file deleted outside fails again at the quit, and the
+// second quit leaves: no words say that it was written again.
+#[tokio::test]
+async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("failed-deleted-again", &[(A, "# A\n\nfirst\n")]);
+    let notes = root.join("docs/notes");
+    let mut a = failed_save(&root, true);
+    std::fs::remove_file(root.join(A)).unwrap();
+    a.reload();
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    a.quit();
+    let stays = !a.quit;
+    a.quit();
+    let leaves = a.quit;
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(stays && leaves, "the first quit stays for the failed write, the second leaves");
+    assert_eq!(zendo::core::app::conflict::exit_words(&a), None);
+    let _ = std::fs::remove_dir_all(&root);
+}

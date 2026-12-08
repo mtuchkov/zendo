@@ -194,7 +194,7 @@ impl Docs {
             return backups::conflicts_msg(self, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
         }
         self.load_before.asked(&path, &body, self.files.waiting_load());
-        vec![Out::Write { path, body, base: base.text, queued: base.queued, new }]
+        vec![loads::write(self, path, body, (base.text, base.queued, new))]
     }
 
     fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
@@ -208,7 +208,7 @@ impl Docs {
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
         self.load_before.asked(&path, &merged, self.files.waiting_load());
-        Some(vec![Out::Write { path, body: merged, base: Some(disk), queued: false, new: false }])
+        Some(vec![loads::write(self, path, merged, (Some(disk), false, false))])
     }
 
     /// The history of the editor goes to the store of the histories.
@@ -248,12 +248,12 @@ impl Docs {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
             Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, busy, .. }) => {
-                loads::seen_failed(self, ticket, (&notes, &busy));
+                loads::seen_failed(self, ticket, &gone);
                 let mut waiting = self.writes.waiting_paths();
                 waiting.extend(busy.iter().cloned());
                 let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting, busy });
                 let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
-                effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain([files_said(e)]).collect::<Vec<_>>()).collect()
+                effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain([loads::said(self, e)]).collect::<Vec<_>>()).collect()
             }
             Msg::Write { path, body, at } => self.write(path, body, at),
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
@@ -266,7 +266,7 @@ impl Docs {
             Msg::KeepLog { rel, at } => self.keep_log(rel, at),
             Msg::Files(msg) => {
                 let effects = self.files.update(msg);
-                effects.into_iter().map(|e| self.moved(e)).map(files_said).collect()
+                effects.into_iter().map(|e| { let e = self.moved(e); loads::said(self, e) }).collect()
             }
             Msg::Tabs { session, msg } => vec![Out::Tabs(self.tabs.entry(session).or_default().update(msg))],
             Msg::TabsLoaded(saved) => {

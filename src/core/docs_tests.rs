@@ -136,8 +136,8 @@ fn the_loads_of_the_writes_go_with_the_writes() {
     assert!(d.load_before.is_empty());
 }
 
-// WRITE-7 (S76-22): a load that lists the file of a failed write as busy finds it there: no word of
-// a file deleted outside.
+// WRITE-7 (S76-22): only a load that names the file of a failed write as gone finds it gone: a
+// busy or unreadable file is there.
 #[test]
 fn a_busy_file_of_a_failed_write_is_not_gone() {
     let mut d = Docs::default();
@@ -150,7 +150,10 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
     assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
-    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "a file that the load does not list is gone");
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false], "S76-22: a file that the load could not read is there");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "a file that the load names as gone is gone");
 }
 
 // WRITE-7 (S76-22): a new note whose first write failed never had a file: a load that does not list
@@ -165,4 +168,50 @@ fn a_new_note_of_a_failed_write_is_not_gone() {
     let ticket = load(&mut d);
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
     assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
+}
+
+/// The writes that the outs ask the runtime for.
+fn writes_in(outs: &[Out]) -> usize {
+    outs.iter().filter(|out| matches!(out, Out::Write { .. })).count()
+}
+
+// WRITE-2, WRITE-7 (S76-25): each write that the docs group asks for is a request that the writes
+// count, at each place that starts one: a save, a merge of a change from outside, the text of a
+// choice and the write of a backup that went with no choice.
+#[test]
+fn each_write_that_starts_is_counted() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let mut asked = 0;
+    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a\nb\nc\n".into(), at: chrono::Local::now() }));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: path.clone(), disk: "a\nb\nc\n".into() }));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a mine\nb\nc\n".into(), at: chrono::Local::now() }));
+    asked += writes_in(&d.update(Msg::Outside { path: path.clone(), disk: "a\nb\nc theirs\n".into(), at: chrono::Local::now() }));
+    assert_eq!(asked, 3, "a save, a save, and the merge");
+    assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");
+}
+
+// WRITE-2 (S76-25): the docs group builds each write for the runtime in one place, which counts it:
+// no other code of the core builds one.
+#[test]
+fn each_write_is_built_in_one_place() {
+    let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
+    let files = ["docs.rs", "docs/backups.rs", "docs/loads.rs"];
+    let built: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Out::Write {").count())).collect();
+    assert_eq!(built, [("docs.rs", 0), ("docs/backups.rs", 0), ("docs/loads.rs", 1)]);
+}
+
+// WRITE-7 (S76-22): a load looks whether the files of failed writes are there, so that its answer
+// can name them as gone.
+#[test]
+fn a_load_looks_at_the_files_of_failed_writes() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 0 }));
+    let outs = d.update(Msg::Files(FilesMsg::Reload));
+    let extra = outs.into_iter().find_map(|o| if let Out::Cmd(Cmd::LoadNotes { extra, .. }) = o { Some(extra) } else { None }).expect("a load");
+    assert_eq!(extra, [path]);
 }

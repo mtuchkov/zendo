@@ -62,9 +62,13 @@ fn page(app: &App, up: bool) -> isize {
     (if up { room.saturating_sub(2) } else { shown.len }).max(1) as isize
 }
 
-/// The words for the terminal after the exit, when the quit has some (S76-22).
-pub fn exit_words(app: &App) -> Option<&str> {
-    app.exit_words.as_deref()
+/// The words for the terminal after the exit: the files that another program deleted after their
+/// write failed, which the one more try wrote again (S76-17, S76-22, S76-24). The screen is gone
+/// when the exit ends.
+pub fn exit_words(app: &App) -> Option<String> {
+    let again = app.docs.writes().written_again();
+    let names: Vec<String> = again.iter().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
+    (!names.is_empty()).then(|| format!("written again: {}, deleted outside", names.join(", ")))
 }
 
 /// A click on an answer of the question of a backup (WRITE-29, S74-12).
@@ -109,12 +113,8 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     }
     // A text whose write failed gets one more try; a deleted document has none (WRITE-7, S76-12,
     // S76-16).
-    let unsaved: Vec<(PathBuf, String, bool)> = app.docs.writes().unsaved().map(|(path, text, gone)| (path.clone(), text.clone(), gone)).collect();
-    // A file that another program deleted meanwhile is written again: the quit says so (S76-17).
-    let gone: Vec<String> = unsaved.iter().filter(|(.., gone)| *gone).map(|(path, ..)| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-    unsaved.into_iter().for_each(|(path, text, _)| crate::core::app::files::write_doc(app, cmds, path, text));
-    // The exit ends when the write ends: the words go to the terminal after it (S76-22).
-    app.exit_words = (!gone.is_empty()).then(|| format!("written again: {}, deleted outside", gone.join(", ")));
+    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.clone())).collect();
+    unsaved.into_iter().for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
     if let Some(path) = app.docs.text_in_no_file().filter(|path| !app.docs.writes().stopped_for(path)) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::ExitStopped(path)));

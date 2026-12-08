@@ -4,6 +4,13 @@ use std::path::Path;
 
 const PATH: &str = "/r/docs/a.md";
 
+/// A write of `text` that goes to the runtime: asked, and counted as the docs group counts it.
+fn go(writes: &mut Writes, text: &str, known: Option<&str>) -> Base {
+    let base = writes.ask(path(), text, known);
+    writes.sent(path());
+    base
+}
+
 fn path() -> &'static Path {
     Path::new(PATH)
 }
@@ -51,18 +58,19 @@ fn a_step_goes_on_after_the_last_write() {
     // UNDO-12: the undo waits for the save before it, also when the save met a change.
     let mut writes = Writes::default();
     assert!(!writes.then(path(), AfterWrite::Undo), "no write waits: the caller goes on at once");
-    writes.ask(path(), "mine\n\nend", Some("base\n\nend"));
+    go(&mut writes, "mine\n\nend", Some("base\n\nend"));
     assert!(writes.then(path(), AfterWrite::Undo));
     let merged = writes.outside(path(), "base\n\nend\noutside").expect("a text to write").expect("a merge");
+    writes.sent(path());
     assert_eq!(writes.written(path(), &merged), vec![AfterWrite::Undo]);
-    writes.ask(path(), "x", Some("y"));
+    go(&mut writes, "x", Some("y"));
     writes.then(path(), AfterWrite::Redo);
     writes.failed(path());
     writes.ended(path(), 3);
     assert!(writes.none_runs(), "a failed write drops its steps");
     assert!(!writes.then(path(), AfterWrite::Undo), "S76-14: no write runs after a failure: the step goes at once");
     assert_eq!(writes.unsaved().map(|(_, text, _)| text.as_str()).collect::<Vec<_>>(), ["x"], "the failed text waits for one more try");
-    writes.ask(path(), "x", Some("y"));
+    go(&mut writes, "x", Some("y"));
     assert_eq!(writes.written(path(), "x"), vec![], "S76-20 (M11): the step before the failure went with it");
 }
 
@@ -71,7 +79,7 @@ fn a_change_that_meets_the_text_that_waits_is_no_merge() {
     // WRITE-18: the file changed the line that the text of zendo changed: no merge, and the text
     // of zendo stays for the backup.
     let mut writes = Writes::default();
-    writes.ask(path(), "a\nb mine\nc", Some("a\nb\nc"));
+    go(&mut writes, "a\nb mine\nc", Some("a\nb\nc"));
     assert_eq!(writes.update(super::writes_msg::Msg::Outside { path: path().into(), disk: "a\nb theirs\nc".into() }), vec![super::writes_msg::Out::Meets("a\nb mine\nc".into())]);
     assert!(writes.waits(path()), "the text of zendo still waits");
 }
@@ -114,7 +122,7 @@ fn the_stop_of_a_text_in_no_file_is_for_its_document() {
     // write of another document that fails at the next quit stops the exit too, and a write of
     // another document that ends keeps the stop of `a.md`.
     let mut writes = Writes::default();
-    writes.ask(path(), "mine", Some("base"));
+    go(&mut writes, "mine", Some("base"));
     writes.stop_exit(path().to_path_buf());
     let (b, c) = (Path::new("/r/docs/b.md"), Path::new("/r/docs/c.md"));
     writes.ask(b, "b text", None);
@@ -130,11 +138,11 @@ fn a_failure_while_a_request_is_out_marks_nothing() {
     // runs. A save then waits on write 2, not on the file before the failure, and the path ends
     // with no write that waits.
     let mut writes = Writes::default();
-    writes.ask(path(), "F1", None);
-    writes.ask(path(), "F2", None);
+    go(&mut writes, "F1", None);
+    go(&mut writes, "F2", None);
     writes.failed(path());
     assert!(writes.unsaved().next().is_none(), "write 2 still runs");
-    assert_eq!(writes.ask(path(), "F3", None), Base { text: Some("F2".into()), queued: true });
+    assert_eq!(go(&mut writes, "F3", None), Base { text: Some("F2".into()), queued: true });
     assert_eq!(writes.written(path(), "F2"), vec![]);
     assert_eq!(writes.written(path(), "F3"), vec![]);
     assert!(writes.is_empty());
@@ -146,12 +154,13 @@ fn an_answer_that_the_model_knows_writes_the_text_that_waits() {
     // that the model knows: when the runtime has ended both, the text that waits goes on that
     // file, so the path does not wait forever.
     let mut writes = Writes::default();
-    writes.ask(path(), "F1", Some("O"));
-    writes.ask(path(), "F2", Some("O"));
+    go(&mut writes, "F1", Some("O"));
+    go(&mut writes, "F2", Some("O"));
     writes.failed(path());
-    assert_eq!(writes.ended(path(), 1), None, "write 2 is out");
+    assert_eq!(writes.ended(path(), 1), vec![], "write 2 is out");
     assert_eq!(writes.outside(path(), "O"), None);
-    assert_eq!(writes.ended(path(), 2), Some(super::writes_msg::Out::Again { body: "F2".into(), base: Some("O".into()) }));
+    assert_eq!(writes.ended(path(), 2), vec![super::writes_msg::Out::Resend { path: path().to_path_buf(), body: "F2".into(), base: Some("O".into()) }]);
+    writes.sent(path());
     assert_eq!(writes.written(path(), "F2"), vec![]);
     assert!(writes.is_empty());
 }
@@ -162,13 +171,14 @@ fn a_write_that_starts_on_a_failed_path_runs() {
     // start on a path whose write failed: it runs, and a step waits for it.
     for start in [true, false] {
         let mut writes = Writes::default();
-        writes.ask(path(), "F1", Some("old"));
+        go(&mut writes, "F1", Some("old"));
         writes.failed(path());
         writes.ended(path(), 1);
         assert!(writes.none_runs(), "the path is failed");
         writes.hold(path().to_path_buf(), None, Some("old".into()));
         let again = if start { writes.release(path(), None, true, None) } else { writes.unknown(path()) };
         assert!(again.is_some(), "a write starts");
+        writes.sent(path());
         assert!(!writes.none_runs(), "it runs");
         assert!(writes.then(path(), AfterWrite::Undo), "a step waits for it");
     }
@@ -179,12 +189,12 @@ fn no_write_starts_while_a_backup_waits() {
     // WRITE-26 (S76-23): write 1 meets a change from outside and the model keeps both; write 2,
     // queued on it, finds the same file: no write starts while the backup waits.
     let mut writes = Writes::default();
-    writes.ask(path(), "F1\n", Some("O\n"));
-    writes.ask(path(), "F2\n", Some("O\n"));
+    go(&mut writes, "F1\n", Some("O\n"));
+    go(&mut writes, "F2\n", Some("O\n"));
     assert_eq!(writes.outside(path(), "D\n"), Some(Err("F2\n".into())));
     writes.hold(path().to_path_buf(), None, Some("D\n".into()));
     assert_eq!(writes.outside(path(), "D\n"), None);
-    assert_eq!(writes.ended(path(), 2), None, "no write when the requests end");
+    assert_eq!(writes.ended(path(), 2), vec![], "no write when the requests end");
 }
 
 #[test]
@@ -192,12 +202,13 @@ fn a_held_write_is_no_request_of_the_runtime() {
     // WRITE-26, WRITE-7 (S76-21, O10): a write asked while a backup waits goes to no runtime: after
     // the choice, the write of the text that waited fails, and the path is failed.
     let mut writes = Writes::default();
-    writes.ask(path(), "F1\n", Some("O\n"));
+    go(&mut writes, "F1\n", Some("O\n"));
     assert_eq!(writes.outside(path(), "D\n"), Some(Err("F1\n".into())));
     writes.hold(path().to_path_buf(), None, Some("D\n".into()));
     writes.ended(path(), 1);
     writes.ask(path(), "F2\n", Some("D\n"));
     assert!(writes.release(path(), None, true, None).is_some(), "the text that waited goes");
+    writes.sent(path());
     writes.failed(path());
     writes.ended(path(), 2);
     assert_eq!(writes.unsaved().map(|(_, text, _)| text.as_str()).collect::<Vec<_>>(), ["F2\n"]);
@@ -208,8 +219,8 @@ fn a_failure_before_a_backup_waits_is_no_failed_path() {
     // WRITE-26 (S76-21): write 1 fails and write 2 meets a backup that waits: the text waits for
     // the choice of the user, not for one more try at the quit.
     let mut writes = Writes::default();
-    writes.ask(path(), "F1\n", Some("O\n"));
-    writes.ask(path(), "F2\n", Some("O\n"));
+    go(&mut writes, "F1\n", Some("O\n"));
+    go(&mut writes, "F2\n", Some("O\n"));
     writes.failed(path());
     writes.hold(path().to_path_buf(), None, None);
     writes.ended(path(), 2);
@@ -221,13 +232,27 @@ fn no_write_starts_on_a_held_path_at_any_answer() {
     // WRITE-26 (S76-23): while a backup waits, an answer with a change that merges starts no write,
     // and neither does the end of the requests after an answer that told a known file.
     let mut writes = Writes::default();
-    writes.ask(path(), "a mine\nb\nc\n", Some("a\nb\nc\n"));
+    go(&mut writes, "a mine\nb\nc\n", Some("a\nb\nc\n"));
     writes.hold(path().to_path_buf(), None, None);
     assert_eq!(writes.outside(path(), "a\nb\nc theirs\n"), None);
     let mut writes = Writes::default();
-    writes.ask(path(), "F1\n", Some("O\n"));
-    writes.ask(path(), "F2\n", Some("O\n"));
+    go(&mut writes, "F1\n", Some("O\n"));
+    go(&mut writes, "F2\n", Some("O\n"));
     assert_eq!(writes.outside(path(), "O\n"), None, "write 1 found the file that the model knows");
     writes.hold(path().to_path_buf(), None, None);
-    assert_eq!(writes.ended(path(), 2), None);
+    assert_eq!(writes.ended(path(), 2), vec![]);
+}
+
+#[test]
+fn a_renamed_text_settles_under_its_old_name() {
+    // WRITE-2, FILES-13, NOTE-35 (S76-25): a request sent under the old name of a file ends under
+    // that name; the text, under its new name, settles when it ends: here a failure marks it.
+    let mut writes = Writes::default();
+    go(&mut writes, "F1\n", Some("O\n"));
+    let new = Path::new("/r/docs/b.md");
+    writes.renamed(path(), new);
+    writes.failed(new);
+    assert!(writes.unsaved().next().is_none(), "the request is still out");
+    writes.ended(path(), 1);
+    assert_eq!(writes.unsaved().map(|(path, ..)| path.clone()).collect::<Vec<_>>(), [new.to_path_buf()]);
 }

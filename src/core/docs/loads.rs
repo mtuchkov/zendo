@@ -51,27 +51,47 @@ impl Loads {
     }
 }
 
-/// The newest load, `ticket`, tells whether the files of failed writes are there: in its notes, or
-/// busy (S76-17, S76-22).
-pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, (notes, busy): (&[crate::docs::notes::Note], &[PathBuf])) {
+/// The newest load, `ticket`, tells whether the files of failed writes are there: a file that the
+/// load names as gone is not there; a file that it could not read is (S76-17, S76-22).
+pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, gone: &[PathBuf]) {
     if docs.files.waiting_load() != Some(ticket) {
         return;
     }
     let failed: Vec<PathBuf> = docs.writes.unsaved().map(|(path, ..)| path.clone()).collect();
     for path in failed {
-        // A file that the load could not read is there (S76-22).
-        let there = notes.iter().any(|note| note.path == path) || busy.contains(&path);
+        let there = !gone.contains(&path);
         docs.writes_update(WritesMsg::Seen { path, there });
     }
+}
+
+/// What the library said goes on: a load also looks whether the files of failed writes are there,
+/// so that its answer names the ones that are gone (S76-22).
+pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> super::Out {
+    let effect = match effect {
+        crate::core::app::Effect::Load { ticket, dir, mut extra } => {
+            extra.extend(docs.writes.unsaved().map(|(path, ..)| path.clone()).filter(|path| !extra.contains(path)).collect::<Vec<_>>());
+            crate::core::app::Effect::Load { ticket, dir, extra }
+        }
+        effect => effect,
+    };
+    super::files_said(effect)
 }
 
 /// The runtime ended the requests of `path` up to its request `done`: the text that waits goes on
 /// the file that an answer told, when none is out any more (S76-19, S76-21).
 pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out> {
-    let outs = docs.writes_update(WritesMsg::Ended { path: path.clone(), done });
-    let write = |out| match out {
-        crate::core::app::WritesOut::Again { body, base } => super::Out::Write { path: path.clone(), body, base, queued: false, new: false },
+    let outs = docs.writes_update(WritesMsg::Ended { path, done });
+    let write = |docs: &mut Docs, out| match out {
+        crate::core::app::WritesOut::Resend { path, body, base } => write(docs, path, body, (base, false, false)),
         out => super::Out::Writes(out),
     };
-    outs.into_iter().map(write).collect()
+    outs.into_iter().map(|out| write(docs, out)).collect()
+}
+
+/// A write for the runtime, with its base, whether it waits on the write before it, and whether
+/// it is of a new note: each one is a request that the writes count, here and nowhere else
+/// (S76-25).
+pub(super) fn write(docs: &mut Docs, path: PathBuf, body: String, (base, queued, new): (Option<String>, bool, bool)) -> super::Out {
+    docs.writes_update(WritesMsg::Sent(path.clone()));
+    super::Out::Write { path, body, base, queued, new }
 }

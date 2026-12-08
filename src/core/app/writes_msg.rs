@@ -39,6 +39,8 @@ pub enum Msg {
     Seen { path: PathBuf, there: bool },
     /// The runtime ended the requests of `path` up to its request `done` (S76-21).
     Ended { path: PathBuf, done: u64 },
+    /// A write of `path` goes to the runtime (S76-25).
+    Sent(PathBuf),
 }
 
 /// What the writes tell their parent.
@@ -58,6 +60,9 @@ pub enum Out {
     Held,
     /// Write `body` over the file that holds `base`: the text that waited for the choice.
     Again { body: String, base: Option<String> },
+    /// Write `body` to `path` over the file that holds `base`: the text that waits, on the file
+    /// that an answer told, when no request of it is out (S76-19).
+    Resend { path: PathBuf, body: String, base: Option<String> },
 }
 
 impl Writes {
@@ -96,7 +101,11 @@ impl Writes {
                 self.seen(&path, there);
                 None
             }
-            Msg::Ended { path, done } => self.ended(&path, done),
+            Msg::Ended { path, done } => return self.ended(&path, done),
+            Msg::Sent(path) => {
+                self.sent(&path);
+                None
+            }
         };
         out.into_iter().collect()
     }

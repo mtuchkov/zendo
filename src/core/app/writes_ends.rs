@@ -23,6 +23,12 @@ impl Ends {
         self.ended.insert(path.to_path_buf(), done);
     }
 
+    /// The requests of `path` that went to the runtime.
+    #[cfg(test)]
+    pub(super) fn sent_of(&self, path: &Path) -> u64 {
+        self.sent.get(path).copied().unwrap_or(0)
+    }
+
     /// No request of `path` is out.
     pub(super) fn none_out(&self, path: &Path) -> bool {
         self.sent.get(path).copied().unwrap_or(0) <= self.ended.get(path).copied().unwrap_or(0)
@@ -40,20 +46,43 @@ impl Writes {
         if let Some(waiting) = self.waiting.get_mut(path) {
             waiting.last_failed = true;
         }
-        drop(self.settle(path));
+        // A last answer that failed starts no write.
+        let _ = self.settle(path);
     }
 
-    /// The runtime ended the requests of `path` up to its request `done` (S76-21).
-    pub(super) fn ended(&mut self, path: &Path, done: u64) -> Option<super::writes_msg::Out> {
+    /// A request of `path` goes to the runtime: each write that starts, counted in one place, the
+    /// write that the docs group builds; the path is no longer failed (S76-25).
+    pub(super) fn sent(&mut self, path: &Path) {
+        self.ends.send(path);
+        if let Some(waiting) = self.waiting.get_mut(path) {
+            waiting.failed = false;
+            if !waiting.via.iter().any(|via| via == path) {
+                waiting.via.push(path.to_path_buf());
+            }
+        }
+    }
+
+    /// The requests of `path` that went to the runtime.
+    #[cfg(test)]
+    pub(crate) fn sent_of(&self, path: &Path) -> u64 {
+        self.ends.sent_of(path)
+    }
+
+    /// The runtime ended the requests of the path `path` up to its request `done` (S76-21): each
+    /// text whose requests went under that path settles.
+    pub(super) fn ended(&mut self, path: &Path, done: u64) -> Vec<super::writes_msg::Out> {
         self.ends.end(path, done);
-        self.settle(path)
+        let texts: Vec<PathBuf> = self.waiting.iter().filter(|(key, waiting)| *key == path || waiting.via.iter().any(|via| via == path)).map(|(key, _)| key.clone()).collect();
+        texts.into_iter().filter_map(|key| self.settle(&key)).collect()
     }
 
-    /// When no request of `path` is out: a last answer that failed makes the path failed, and the
-    /// text that waits goes on the file that an answer told (S76-19, S76-21).
+    /// When no request of the text of `path` is out, under any of its paths: a last answer that
+    /// failed makes the path failed, and the text that waits goes on the file that an answer told
+    /// (S76-19, S76-21, S76-25).
     fn settle(&mut self, path: &Path) -> Option<super::writes_msg::Out> {
         let held = self.held.contains(path);
-        let waiting = self.waiting.get_mut(path).filter(|_| self.ends.none_out(path))?;
+        let ends = &self.ends;
+        let waiting = self.waiting.get_mut(path).filter(|waiting| waiting.via.iter().all(|via| ends.none_out(via)))?;
         if std::mem::take(&mut waiting.last_failed) {
             (waiting.failed, waiting.after, waiting.known) = (true, Vec::new(), false);
             return None;
@@ -61,8 +90,7 @@ impl Writes {
         if !std::mem::take(&mut waiting.known) || held || waiting.disk.as_deref() == Some(waiting.latest.as_str()) {
             return None;
         }
-        self.ends.send(path);
-        Some(super::writes_msg::Out::Again { body: waiting.latest.clone(), base: waiting.disk.clone() })
+        Some(super::writes_msg::Out::Resend { path: path.to_path_buf(), body: waiting.latest.clone(), base: waiting.disk.clone() })
     }
 
     /// The document `path` was deleted in zendo: a text whose write failed goes with it (S76-16).
