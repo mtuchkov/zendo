@@ -26,6 +26,9 @@ pub struct Docs {
     load_before: loads::Loads,
     /// The tabs of the note pane of each agent session (TABS-3).
     tabs: std::collections::BTreeMap<usize, crate::core::tabs::Tabs>,
+    /// The moves that the core asked for and the runtime has not answered: the library has the
+    /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
+    moving: std::collections::BTreeMap<std::path::PathBuf, std::path::PathBuf>,
 }
 
 /// A message of the docs group: the message of one child (COMP-5).
@@ -165,30 +168,6 @@ impl Docs {
         outs
     }
 
-    /// The write starts in the writes and in the library.
-    fn write(&mut self, path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
-        use crate::core::app::{WritesMsg, WritesOut};
-        // The whole texts, with their new lines at the end: the base is the hash of the bytes of
-        // the file (WRITE-13).
-        let known = self.files.body_of(&path).map(str::to_string);
-        // A new note whose write failed is still new: its write goes to a free name (S76-18).
-        let new = self.writes.new_again(&path);
-        let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
-        let held = outs.contains(&WritesOut::Held);
-        let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
-        self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
-        // The note pane in read mode that holds the document shows the new text (DOC-1).
-        let text = body.trim_end_matches('\n').to_string();
-        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Rebase { path: path.clone(), text });
-        // A backup of the file waits: the write waits for the choice, and the question comes
-        // again (WRITE-26).
-        if held {
-            return backups::conflicts_msg(self, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
-        }
-        self.load_before.asked(&path, &body, self.files.waiting_load());
-        vec![loads::write(self, path, body, (base.text, base.queued, new))]
-    }
-
     fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
         use crate::core::app::{WritesMsg, WritesOut};
         let outs = self.writes_update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
@@ -220,7 +199,10 @@ impl Docs {
         match &effect {
             crate::core::app::Effect::Moved { old, target, .. } => self.follow(old.clone(), target.clone(), true),
             // The visit followed at the ask; the editors and the writes follow now (S76-26).
-            crate::core::app::Effect::Followed { old, target } => self.follow_writes(old.clone(), target.clone()),
+            crate::core::app::Effect::Followed { old, target } => {
+                self.moving.remove(old);
+                self.follow_writes(old.clone(), target.clone());
+            }
             _ => {}
         }
         effect
@@ -248,17 +230,24 @@ impl Docs {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
             Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, busy, .. }) => {
-                loads::seen_failed(self, ticket, &gone);
+                loads::seen_failed(self, ticket, (&notes, &gone, &busy));
                 let mut waiting = self.writes.waiting_paths();
                 waiting.extend(busy.iter().cloned());
                 let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting, busy });
                 let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
                 effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain([loads::said(self, e)]).collect::<Vec<_>>()).collect()
             }
-            Msg::Write { path, body, at } => self.write(path, body, at),
+            Msg::Write { path, body, at } => loads::save(self, path, body, at),
             Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
             Msg::Conflicts(msg, at) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, editors } => {
+                // A move that the core asks for waits for its answer; its undo after a refusal
+                // ends it (S76-27).
+                if !editors && self.moving.get(&new) == Some(&old) {
+                    self.moving.remove(&new);
+                } else if !editors {
+                    self.moving.insert(old.clone(), new.clone());
+                }
                 self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
                 self.follow(old, new, editors);
                 vec![]

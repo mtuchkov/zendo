@@ -51,17 +51,21 @@ impl Loads {
     }
 }
 
-/// The newest load, `ticket`, tells whether the files of failed writes are there: a file that the
-/// load names as gone is not there; a file that it could not read is (S76-17, S76-22).
-pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, gone: &[PathBuf]) {
+/// The newest load, `ticket`, tells whether the files of failed writes are there: a file that it
+/// read or found busy is there, a file that it names as gone is not, and a file that it could not
+/// look at keeps its mark (S76-17, S76-22, S76-28).
+pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, (notes, gone, busy): (&[crate::docs::notes::Note], &[PathBuf], &[PathBuf])) {
     if docs.files.waiting_load() != Some(ticket) {
         return;
     }
     let failed: Vec<PathBuf> = docs.writes.unsaved().map(|(path, ..)| path.clone()).collect();
-    for path in failed {
-        let there = !gone.contains(&path);
-        docs.writes_update(WritesMsg::Seen { path, there });
-    }
+    let there = |path: &PathBuf| notes.iter().any(|note| &note.path == path) || busy.contains(path);
+    let seen = failed.into_iter().filter_map(|path| match (there(&path), gone.contains(&path)) {
+        (true, _) => Some((path, true)),
+        (false, true) => Some((path, false)),
+        (false, false) => None,
+    });
+    seen.collect::<Vec<_>>().into_iter().for_each(|(path, there)| drop(docs.writes_update(WritesMsg::Seen { path, there })));
 }
 
 /// What the library said goes on; a load goes on as a command, built here for each load of the
@@ -86,6 +90,33 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
         out => super::Out::Writes(out),
     };
     outs.into_iter().map(|out| write(docs, out)).collect()
+}
+
+/// The save of `body` to `path` starts in the writes and in the library. While a move of `path`
+/// that the core asked for waits for its answer, the library has the text under the new name:
+/// the save takes its base there, and the library keeps the new name (S76-27).
+pub(super) fn save(docs: &mut Docs, path: PathBuf, body: String, at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
+    use crate::core::app::WritesOut;
+    let named = docs.moving.get(&path).cloned().unwrap_or_else(|| path.clone());
+    // The whole texts, with their new lines at the end: the base is the hash of the bytes of the
+    // file (WRITE-13).
+    let known = docs.files.body_of(&named).map(str::to_string);
+    // A new note whose write failed is still new: its write goes to a free name (S76-18).
+    let new = docs.writes.new_again(&path);
+    let outs = docs.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
+    let held = outs.contains(&WritesOut::Held);
+    let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
+    docs.files.update(crate::core::app::FilesMsg::HasText { path: named, body: body.clone(), at });
+    // The note pane in read mode that holds the document shows the new text (DOC-1).
+    let text = body.trim_end_matches('\n').to_string();
+    crate::core::editor::update(&mut docs.writer, crate::core::editor::Msg::Rebase { path: path.clone(), text });
+    // A backup of the file waits: the write waits for the choice, and the question comes again
+    // (WRITE-26).
+    if held {
+        return super::backups::conflicts_msg(docs, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
+    }
+    docs.load_before.asked(&path, &body, docs.files.waiting_load());
+    vec![write(docs, path, body, (base.text, base.queued, new))]
 }
 
 /// A write for the runtime, with its base, whether it waits on the write before it, and whether

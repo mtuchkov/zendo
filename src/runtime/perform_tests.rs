@@ -153,6 +153,9 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     // WRITE-7 (S76-22): a load names a file gone only when it is not there; a file in a folder
     // that the load may not look into can be there, and a file that was deleted is gone.
     use std::os::unix::fs::PermissionsExt;
+    // A run that stopped with the folder shut leaves it so: open it before the clean folder.
+    let top = crate::runtime::test_folder::temp("zendo-perform-load-gone");
+    let _ = std::fs::set_permissions(top.join("files/shut"), std::fs::Permissions::from_mode(0o755));
     let dir = folder("load-gone");
     let (shut, deleted) = (dir.join("shut"), dir.join("deleted.md"));
     std::fs::create_dir_all(&shut).unwrap();

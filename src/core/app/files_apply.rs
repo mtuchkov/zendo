@@ -57,8 +57,11 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
     if super::conflict::holds_op(app, cmds, &FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }) {
         return;
     }
-    // The editors and the writes follow when the move is done (`Effect::Followed`, S76-26): until
-    // then the runtime does the writes of the old name, which it answers under that name.
+    // The editors and the writes follow when the move is done (`Effect::Followed`, S76-26). A
+    // write asked before the move runs on the old file, and its answer comes under the old name.
+    // A write asked after `move_file` runs on the new file after the move: its answer comes under
+    // the new name, when the writes moved, and the end of its request under the name that it was
+    // asked under. A save meanwhile takes its base under the new name (S76-27).
     docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), editors: false });
     keys_moved(app, cmds, old, target);
     cmds.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));

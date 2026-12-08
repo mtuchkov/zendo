@@ -218,3 +218,29 @@ fn a_load_looks_at_the_files_of_failed_writes() {
     let extra = outs.into_iter().find_map(|o| if let Out::Cmd(Cmd::LoadNotes { extra, .. }) = o { Some(extra) } else { None }).expect("a load");
     assert_eq!(extra, [path]);
 }
+
+// WRITE-7, FAIL-6 (S76-28): a load that could not look at the file of a failed write neither
+// sets nor clears its mark: a file that a load found gone stays gone until a load finds it.
+#[test]
+fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/other/c.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    let gone = |d: &Docs| d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>();
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    assert_eq!(gone(&d), [true]);
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(gone(&d), [true], "a load that could not look keeps the mark");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![path.clone()] }));
+    assert_eq!(gone(&d), [false], "a file that another zendo writes is there");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/other/c.md", "theirs\n")], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(gone(&d), [false], "a load that found the file clears it");
+}
