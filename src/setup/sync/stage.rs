@@ -24,8 +24,8 @@ pub fn commit_in(repo: &Path, dir: &Path, message: &str, locks: &Path) -> Result
     })
 }
 
-/// The commit of one interval. A rebase or a merge in the notes repo stops it with a message,
-/// and a pull of the sync that a kill stopped halfway ends first (`Stage::ready`, B4B-30). Then the
+/// The commit of one interval. A rebase or a merge in the notes repo stops it with a message
+/// (`Stage::ready`, B4B-30), and a pull of the sync that did not end ends first (B4B-50). Then the
 /// stage follows the index, the changed notes of `dir` go into the stage, each read under the
 /// shared lock of zendo, and git adds and commits the stage. A note that a write holds longer than
 /// the tries of the lock waits for the next commit (WRITE-17, NOTESREP-2); a note that goes away
@@ -37,6 +37,10 @@ pub(super) fn commit_step(repo: &Path, dir: &Path, message: &str, locks: &Path) 
     let rel = dir.strip_prefix(repo).map_err(|_| State::Failed(format!("{} is not inside the notes repo {}", dir.display(), repo.display())))?;
     let stage = Stage::of(repo).map_err(State::Failed)?;
     stage.ready().and_then(|()| stage.follow()).map_err(State::Failed)?;
+    // A pull that did not end goes first: until it ends, no landed note goes into a commit.
+    if let Some(up) = stage.mark() {
+        stage.integrate(locks, &up)?;
+    }
     super::mirror::mirror(dir, &stage.tree().join(rel), locks).map_err(|e| State::Failed(e.to_string()))?;
     commit_stage(&stage, rel, message).map_err(State::Failed)
 }
@@ -88,9 +92,9 @@ impl Stage {
         run(&self.repo, &all, limit)
     }
 
-    /// The stage gets the content of the index: a new stage gets every file, and a file that the
-    /// git of the user changed in the index gets its new content. A file of the stage with the
-    /// content of the index stays as it is.
+    /// The stage gets the content of the index: a new stage gets every file, a file that the git
+    /// of the user changed in the index gets its new content, and a file that the index does not
+    /// have goes. A file of the stage with the content of the index stays as it is.
     pub(super) fn follow(&self) -> Result<(), String> {
         std::fs::create_dir_all(self.tree()).map_err(|e| format!("{}: {e}", self.tree().display()))?;
         // No index, nothing to follow: a notes repo with no commit gets no index here.
@@ -100,7 +104,10 @@ impl Stage {
         // A file whose time alone changed keeps its place in the index, so that it is not written
         // again; a file that differs is written again below.
         let _ = self.git(&["update-index", "-q", "--refresh"]);
-        self.git(&["checkout-index", "-a", "-f", "-u"]).map(drop)
+        self.git(&["checkout-index", "-a", "-f", "-u"])?;
+        // A file of the stage that the index left (a reset of the user) would stop the next move
+        // of the branch; the mirror copies the notes of the folder again (B4B-52).
+        self.git(&["clean", "-f", "-d", "-q"]).map(drop)
     }
 }
 

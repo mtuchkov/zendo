@@ -20,10 +20,16 @@ pub(super) fn run<S: AsRef<OsStr>>(repo: &Path, args: &[S], limit: Duration) -> 
 /// As `run`, with `input` on the standard input of git: no list of paths goes on the command line
 /// (B4B-12).
 pub(super) fn fed<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, limit: Duration) -> Result<Vec<u8>, String> {
+    with_env(repo, args, input, &[], limit)
+}
+
+/// As `fed`, with the environment variables `env` for git: an index of its own, for example.
+pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, env: &[(&str, &OsStr)], limit: Duration) -> Result<Vec<u8>, String> {
     let mut child = Command::new("git")
         .arg("-C")
         .arg(repo)
         .args(args)
+        .envs(env.iter().copied())
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_SSH_COMMAND", std::env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| "ssh -o BatchMode=yes -o ConnectTimeout=5".into()))
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
@@ -84,7 +90,7 @@ pub enum State {
     Offline(String),
     /// No remote: commits stay local.
     Local,
-    /// `git pull --rebase` had a conflict. Sync stopped; the files are as they were.
+    /// A note changed here and on the remote. Sync stopped; the files are as they were.
     Conflict(String),
     /// Another git problem.
     Failed(String),
@@ -107,12 +113,12 @@ impl State {
     }
 }
 
-/// Pull with rebase, then push, with the lock files of zendo of the user (`atomic::user_locks`).
+/// Pull, then push, with the lock files of zendo of the user (`atomic::user_locks`).
 pub fn pull_push(repo: &Path) -> State {
     pull_push_in(repo, &crate::atomic::user_locks())
 }
 
-/// Pull with rebase, then push. Zendo lands what the pull brought in the notes under the lock files
+/// Pull, then push. Zendo lands what the pull brought in the notes under the lock files
 /// in `locks` before the branch moves in the stage (`pull.rs`): no git reads or writes a note. A
 /// conflict stops, and the notes stay as they are (NOTESREP-3).
 pub fn pull_push_in(repo: &Path, locks: &Path) -> State {

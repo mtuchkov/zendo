@@ -25,9 +25,18 @@ pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
 /// Write to `path` what `fill` writes. When `fill` or a later step fails, `path` keeps the content
 /// that it had, and the temporary file goes.
 pub fn write_with(path: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-    let target = target(path);
-    let tmp = temp_beside(&target);
-    let done = put(&target, &tmp, fill);
+    write_at(&target(path), fill)
+}
+
+/// Write `contents` to `path` as a new file in its place, whole or not at all: a link at `path`
+/// becomes a file; the file that it names does not change.
+pub fn replace(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
+    write_at(path, |f| f.write_all(contents.as_ref()))
+}
+
+fn write_at(target: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    let tmp = temp_beside(target);
+    let done = put(target, &tmp, fill);
     if done.is_err() {
         let _ = fs::remove_file(&tmp);
     }

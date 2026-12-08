@@ -1536,6 +1536,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (B4C-10, B4C-13) To keep the highlight out of `update`: (a) the front matter of a chat message
   shows as a rule and plain lines, not as colored YAML; (b) code in the recap of a note shows
   plain. Each could be colored from the cache, as the fences of the chat are. Default: plain.
+  (B4B-50 to B4B-53, round 3 of the sync) The sync starts no rebase of its own: when this machine
+  has commits that the remote lacks and the remote moved, the branch gets a merge commit ("notes:
+  merge the notes of the remote") instead of a straight line. Default: accept.
   State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 16 of 21 specifications `implemented` (B4D-7: 8f73963a said 17), four stay `approved` (C45).
 - [x] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of

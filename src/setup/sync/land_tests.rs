@@ -92,9 +92,9 @@ fn a_note_changed_here_and_there_stops_the_sync() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// WRITE-17, NOTESREP-3 (B4B-32): the pull does not write a note that a write of zendo holds, and
-// the branch waits for it: a commit of the user with `-a` meanwhile keeps the remote edits, and the
-// next interval lands the note.
+// WRITE-17, NOTESREP-3 (B4B-32, B4B-50): a write of zendo holds a note of a pull. No note of the
+// pull lands and the branch waits, so `git status` shows nothing that nobody made; a later edit of
+// the other machine then lands with the rest at the next interval, with no conflict.
 #[test]
 fn a_note_that_a_write_holds_lands_at_the_next_interval() {
     let (base, a, b, locks) = two_clones("held");
@@ -104,17 +104,16 @@ fn a_note_that_a_write_holds_lands_at_the_next_interval() {
     let pulled = pull_push_in(&a, &locks);
     assert!(pulled.label().is_none(), "a note that a write holds is no problem: {pulled:?}");
     assert_eq!(read(&x), "# x\n");
-    assert_eq!(read(&a.join("b/new/y.md")), "# y\n", "the other notes land");
-    let status = git(&a, &["status", "--porcelain"], T).unwrap();
-    assert!(!status.contains("x.md"), "no change of x that nobody made: {status}");
-    git(&a, &["commit", "-q", "-a", "-m", "by hand"], T).unwrap();
+    assert!(!a.join("b/new/y.md").exists() && a.join("a/~/gone.md").exists(), "no note of the pull lands");
+    assert_eq!(git(&a, &["status", "--porcelain"], T).unwrap(), "", "no change that nobody made");
+    std::fs::write(b.join("b/new/y.md"), "# y again\n").unwrap();
+    assert_eq!(commit_in(&b, &b, "b again", &locks), Ok(true));
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
     drop(held);
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
     assert_eq!(read(&x), "# x from b\n");
-    for (path, text) in [("a/~/x.md", "# x from b"), ("b/new/y.md", "# y")] {
-        assert_eq!(git(&a, &["show", &format!("HEAD:{path}")], T).unwrap(), text);
-    }
-    assert!(git(&a, &["show", "HEAD:a/~/gone.md"], T).is_err());
+    assert_eq!(read(&a.join("b/new/y.md")), "# y again\n");
+    assert!(!a.join("a/~/gone.md").exists());
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -194,28 +193,6 @@ fn a_rebase_of_the_user_halfway_stops_the_commit() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-3, FAIL-1 (B4B-30): a pull of the sync that a kill stopped halfway: the next interval
-// ends it, commits the typed note on the branch, and no later interval writes older text over it.
-#[test]
-fn a_pull_of_the_sync_stopped_halfway_ends_at_the_next_interval() {
-    let (base, a, b, locks) = two_clones("sync-rebase");
-    let stage = Stage::of(&a).unwrap();
-    rebase_halfway(&a, &b, &locks, &stage.tree());
-    stage.pulling(true).unwrap();
-    let y = a.join("a/~/y.md");
-    std::fs::write(&y, "# y typed\n").unwrap();
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
-    w.step();
-    w.step();
-    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("a/~/x.md")), "{:?}", w.state());
-    assert!(!a.join(".git/rebase-merge").exists());
-    assert_eq!(git(&a, &["symbolic-ref", "--short", "HEAD"], T).unwrap(), "main");
-    assert_eq!(git(&a, &["show", "HEAD:a/~/y.md"], T).unwrap(), "# y typed");
-    assert_eq!(read(&y), "# y typed\n");
-    assert_eq!(read(&a.join("a/~/x.md")), "# x from a\n");
-    let _ = std::fs::remove_dir_all(&base);
-}
-
 // NOTESREP-2: the entries of `git diff-tree -z --raw` and of `git cat-file --batch` keep each
 // name as it is: a space, a newline.
 #[test]
@@ -224,7 +201,7 @@ fn the_output_of_git_keeps_each_name() {
     let got = changes(raw);
     assert_eq!(got.len(), 2);
     assert_eq!((got[0].old.as_str(), got[0].new.as_str(), got[0].path.as_os_str()), ("aa", "bb", OsStr::new("a/~/x y.md")));
-    assert!(got[1].link() && got[1].path == "a/~/new\nline");
+    assert!(got[1].new_mode == "120000" && got[1].path == "a/~/new\nline");
     let out = b"aa blob 3\nx\ny\nbb blob 0\n\ncc missing\n";
     let blobs = batch(out);
     assert_eq!(blobs.get("aa").map(Vec::as_slice), Some(&b"x\ny"[..]));
@@ -243,5 +220,93 @@ fn a_pulled_note_whose_backup_waits_stops_with_its_name() {
     assert!(matches!(pulled, State::Failed(ref e) if e.contains("x.md~~")), "{pulled:?}");
     assert_eq!(read(&a.join("a/~/x.md")), "# x\n");
     assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x", "the branch waits");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The mark of a pull of the sync to the commit `id`, as a kill leaves it.
+fn mark(a: &Path, id: &str) {
+    std::fs::create_dir_all(a.join(".git/zendo")).unwrap();
+    std::fs::write(a.join(".git/zendo/pulling"), format!("{id}\n")).unwrap();
+}
+
+// NOTESREP-3, FAIL-1 (B4B-50): a kill stopped a pull of the sync after a note landed and before the
+// branch moved. The next interval ends that pull and commits no landed note as a change of this
+// machine, so a later edit of the other machine lands with no conflict.
+#[test]
+fn a_pull_that_a_kill_stopped_ends_at_the_next_interval() {
+    let (base, a, b, locks) = two_clones("killed");
+    b_changes_the_notes(&b, &locks);
+    git(&a, &["fetch", "-q", "origin"], T).unwrap();
+    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap());
+    let x = a.join("a/~/x.md");
+    std::fs::write(&x, "# x from b\n").unwrap();
+    std::fs::write(b.join("a/~/x.md"), "# x again\n").unwrap();
+    assert_eq!(commit_in(&b, &b, "b again", &locks), Ok(true));
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.step();
+    assert_eq!(w.state(), State::Synced);
+    assert_eq!(read(&x), "# x again\n");
+    assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
+    let log = git(&a, &["log", "--format=%s"], T).unwrap();
+    assert!(!log.contains("notes: a"), "no commit of this machine: {log}");
+    assert!(!a.join(".git/zendo/pulling").exists());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, FAIL-2 (B4B-51): the other machine made a link into a long note, and a note into a
+// link. Each lands as what it is now, and the next commit has nothing new.
+#[test]
+fn a_link_and_a_note_that_change_their_kind_land_as_they_are_now() {
+    let (base, a, b, locks) = two_clones("kinds");
+    std::os::unix::fs::symlink("x.md", a.join("a/~/l.md")).unwrap();
+    assert_eq!(commit_in(&a, &a.join("a"), "a", &locks), Ok(true));
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    let long = "# l is a note now\n".repeat(500);
+    std::fs::remove_file(b.join("a/~/l.md")).unwrap();
+    std::fs::write(b.join("a/~/l.md"), &long).unwrap();
+    std::fs::remove_file(b.join("a/~/gone.md")).unwrap();
+    std::os::unix::fs::symlink("x.md", b.join("a/~/gone.md")).unwrap();
+    assert_eq!(commit_in(&b, &b, "kinds", &locks), Ok(true));
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    let l = a.join("a/~/l.md");
+    assert!(std::fs::symlink_metadata(&l).unwrap().is_file() && read(&l) == long, "l.md is a note");
+    assert_eq!(std::fs::read_link(a.join("a/~/gone.md")).unwrap(), Path::new("x.md"));
+    assert_eq!(commit_in(&a, &a.join("a"), "a", &locks), Ok(false));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, FAIL-1 (B4B-52): the user moves the branch back with `git reset HEAD~1` over a pull
+// that brought a note of another folder. The next pulls work.
+#[test]
+fn a_reset_of_the_user_over_a_pull_does_not_stop_the_pulls() {
+    let (base, a, b, locks) = two_clones("reset-pull");
+    b_changes_the_notes(&b, &locks);
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    git(&a, &["reset", "-q", "HEAD~1"], T).unwrap();
+    std::fs::write(b.join("b/new/z.md"), "# z\n").unwrap();
+    assert_eq!(commit_in(&b, &b, "b again", &locks), Ok(true));
+    assert_eq!(pull_push_in(&b, &locks), State::Synced);
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    assert_eq!(pull_push_in(&a, &locks), State::Synced);
+    assert_eq!(read(&a.join("b/new/z.md")), "# z\n");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-3, FAIL-1 (B4B-53): a mark of a pull of the sync stays from a kill, and the user runs a
+// rebase that stops on a conflict. The sync leaves the rebase of the user, commits nothing, and
+// says why.
+#[test]
+fn a_mark_of_the_sync_leaves_a_rebase_of_the_user() {
+    let (base, a, b, locks) = two_clones("mark-rebase");
+    rebase_halfway(&a, &b, &locks, &a);
+    mark(&a, &git(&a, &["rev-parse", "origin/main"], T).unwrap());
+    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    w.step();
+    assert!(matches!(w.state(), State::Failed(ref e) if e.contains("rebase")), "{:?}", w.state());
+    assert!(a.join(".git/rebase-merge").exists(), "the rebase of the user stays");
+    assert!(!git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap().contains("<<<<<<<"));
     let _ = std::fs::remove_dir_all(&base);
 }

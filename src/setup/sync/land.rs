@@ -21,10 +21,6 @@ pub(super) struct Change {
 }
 
 impl Change {
-    fn link(&self) -> bool {
-        self.old_mode == "120000" || self.new_mode == "120000"
-    }
-
     /// A repository inside, or a backup `name~~` of zendo: the sync does not change it (WRITE-26).
     fn kept(&self) -> bool {
         self.old_mode == "160000" || self.new_mode == "160000" || crate::atomic::is_backup(Path::new(&self.path))
@@ -36,6 +32,8 @@ impl Change {
 pub(super) enum Landed {
     /// The note holds the new text.
     Done,
+    /// The note holds the old text: the land writes the new one.
+    Ready,
     /// A write of zendo holds the note longer than the tries of its lock: the next interval tries
     /// again.
     Busy,
@@ -50,24 +48,34 @@ pub(super) fn diff(repo: &Path, from: &str, to: &str) -> Result<Vec<Change>, Str
     Ok(changes(&raw).into_iter().filter(|c| !c.kept()).collect())
 }
 
-/// The notes of `repo` get `changes`, each under the lock of the writer: what became of each.
-pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path) -> Result<Vec<Landed>, String> {
-    let ids: Vec<&str> = changes.iter().flat_map(|c| [c.old.as_str(), c.new.as_str()]).filter(|id| !absent(id)).collect();
+/// The notes of `repo` get `changes`, all or none (B4B-50). First each note is checked under the
+/// lock of the writer; when one is held, changed here, or fails, no note is written. `begin` runs
+/// before the first write: the mark of the pull, under which a note that changed between its check
+/// and its write keeps the notes that were written until the pull ends. What became of each.
+pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, begin: impl FnOnce() -> Result<(), String>) -> Result<Vec<Landed>, String> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
+    let ids: Vec<&str> = changes.iter().flat_map(|c| [c.old.as_str(), c.new.as_str()]).filter(|id| !absent(id)).collect();
     let blobs = blobs(repo, &ids)?;
-    Ok(changes.iter().map(|c| put(repo, locks, c, &blobs).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())))).collect())
+    let each = |write: bool| -> Vec<Landed> { changes.iter().map(|c| put(repo, locks, c, &blobs, write).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())))).collect() };
+    let checked = each(false);
+    let stop = checked.iter().any(|l| !matches!(l, Landed::Done | Landed::Ready));
+    if stop || !checked.contains(&Landed::Ready) {
+        return Ok(checked);
+    }
+    begin()?;
+    Ok(each(true))
 }
 
 /// The note of `change` with the contents of its blobs. A blob that git does not give is a
 /// failure, never an empty note.
-fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>) -> std::io::Result<Landed> {
-    let content = |id: &str| match absent(id) {
+fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>, write: bool) -> std::io::Result<Landed> {
+    let side = |mode: &str, id: &str| match absent(id) {
         true => Ok(None),
-        false => blobs.get(id).map(|b| Some(b.as_slice())).ok_or_else(|| std::io::Error::other(format!("git has no object {id}"))),
+        false => blobs.get(id).map(|b| Some(Entry::of(mode, b))).ok_or_else(|| std::io::Error::other(format!("git has no object {id}"))),
     };
-    settle(repo, locks, change, content(&change.old)?, content(&change.new)?)
+    settle(repo, locks, change, (side(&change.old_mode, &change.old)?, side(&change.new_mode, &change.new)?), write)
 }
 
 /// An id of zeros: no file on that side.
@@ -116,54 +124,67 @@ pub(super) fn batch(out: &[u8]) -> HashMap<String, Vec<u8>> {
     .collect()
 }
 
-/// The note `change.path` gets `new` when it holds `old`, under the lock of the writer.
-fn settle(repo: &Path, locks: &Path, change: &Change, old: Option<&[u8]>, new: Option<&[u8]>) -> std::io::Result<Landed> {
-    let path = repo.join(&change.path);
-    if change.link() || std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
-        return settle_link(&path, old, new);
+/// A note on the disk or in git: a file with its bytes, or a link with its target. A change of
+/// the kind lands as the new kind (B4B-51).
+#[derive(Debug, PartialEq)]
+enum Entry {
+    File(Vec<u8>),
+    Link(Vec<u8>),
+}
+
+impl Entry {
+    fn of(mode: &str, bytes: &[u8]) -> Self {
+        if mode == "120000" { Entry::Link(bytes.to_vec()) } else { Entry::File(bytes.to_vec()) }
     }
+}
+
+/// The note `change.path` gets the new side when it holds the old one, under the lock of the
+/// writer; with `write` false it is only checked.
+fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), write: bool) -> std::io::Result<Landed> {
+    let path = repo.join(&change.path);
     // The folder before the lock: the lock file is named by the real path of the note.
-    if let (Some(_), Some(folder)) = (new, path.parent()) {
+    if let (true, Some(_), Some(folder)) = (write, &new, path.parent()) {
         std::fs::create_dir_all(folder)?;
     }
     let locked = match crate::atomic::lock(locks, &path) {
         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(Landed::Busy),
         locked => locked?,
     };
-    // A backup that waits is a failure that names it: the user chooses a version first (WRITE-23).
-    let now = locked.read()?;
-    if let Some(landed) = compare(now.as_deref(), old, new) {
-        return Ok(landed);
+    let now = match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.file_type().is_symlink() => Some(Entry::Link(std::fs::read_link(&path)?.into_os_string().into_vec())),
+        // A backup that waits is a failure that names it: the user chooses a version first
+        // (WRITE-23).
+        _ => locked.read()?.map(Entry::File),
+    };
+    if now == new {
+        return Ok(Landed::Done);
     }
-    match new {
-        Some(bytes) => locked.write(now.as_deref(), bytes).and_then(|()| mode(&path, &change.new_mode)),
-        None => std::fs::remove_file(&path).map(|()| drop_empty(repo, &path)),
+    if now != old {
+        return Ok(Landed::Conflict);
+    }
+    if !write {
+        return Ok(Landed::Ready);
+    }
+    match (now, new) {
+        (_, None) => std::fs::remove_file(&path).map(|()| drop_empty(repo, &path)),
+        (Some(Entry::Link(_)), Some(Entry::File(bytes))) => crate::atomic::replace(&path, &bytes).and_then(|()| mode(&path, &change.new_mode)),
+        (now, Some(Entry::File(bytes))) => {
+            let old = match now { Some(Entry::File(old)) => Some(old), _ => None };
+            locked.write(old.as_deref(), &bytes).and_then(|()| mode(&path, &change.new_mode))
+        }
+        (_, Some(Entry::Link(target))) => link_over(&path, &target),
     }
     .map(|()| Landed::Done)
 }
 
-/// A note that holds the new text is done, and a note that holds neither text changed here; a
-/// note with the old text gets the new one (none).
-fn compare(now: Option<&[u8]>, old: Option<&[u8]>, new: Option<&[u8]>) -> Option<Landed> {
-    if now == new {
-        Some(Landed::Done)
-    } else if now != old {
-        Some(Landed::Conflict)
-    } else {
-        None
-    }
-}
-
-/// A link of the notes repo: the same rule, with the target of the link as its content.
-fn settle_link(path: &Path, old: Option<&[u8]>, new: Option<&[u8]>) -> std::io::Result<Landed> {
-    let now = std::fs::read_link(path).ok().map(|t| t.into_os_string().into_vec());
-    if let Some(landed) = compare(now.as_deref(), old, new) {
-        return Ok(landed);
-    }
-    if now.is_some() {
-        std::fs::remove_file(path)?;
-    }
-    new.map_or(Ok(()), |target| std::os::unix::fs::symlink(OsStr::from_bytes(target), path)).map(|()| Landed::Done)
+/// The note becomes a link to `target`: a new link beside it takes its name, so that a failure
+/// leaves the note as it was.
+fn link_over(path: &Path, target: &[u8]) -> std::io::Result<()> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let beside = path.with_file_name(format!(".{name}.zendo-{}.link", std::process::id()));
+    let _ = std::fs::remove_file(&beside);
+    std::os::unix::fs::symlink(OsStr::from_bytes(target), &beside)?;
+    std::fs::rename(&beside, path).inspect_err(|_| drop(std::fs::remove_file(&beside)))
 }
 
 /// The note can run when git says so (`100755`), and not when git does not.
