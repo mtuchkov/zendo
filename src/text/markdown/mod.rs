@@ -122,12 +122,7 @@ impl Renderer {
         let (raw, mark) = (&logical.text, logical.mark);
         let dim = Ink::of(Hue::Dim);
         if logical.verbatim {
-            let pieces = match self.code.get(&i) {
-                Some(p) => p.iter().map(|(kind, s)| (s.clone(), Tone { ink: dim, kind: *kind })).collect(),
-                None => vec![piece(raw.clone(), dim)],
-            };
-            self.out.extend(wrap_rows(pieces, width, "", "  "));
-            return;
+            return self.front_line(i, raw, dim);
         }
         let trimmed = raw.trim_start();
         if trimmed.starts_with("```") {
@@ -163,6 +158,24 @@ impl Renderer {
             return;
         }
         self.prose(raw, mark);
+    }
+
+    /// A line of the front matter: wrapped by its words, with no highlight in the wrap, so that the
+    /// rows are the same with the kinds of its highlight and without them (DOC-3). A whole render
+    /// puts the kinds of its pieces on the chars of its rows.
+    fn front_line(&mut self, i: usize, raw: &str, dim: Ink) {
+        let kinds: Option<Vec<Kind>> = self.code.get(&i).map(|p| p.iter().flat_map(|(kind, s)| std::iter::repeat_n(*kind, s.chars().count())).collect());
+        let mut at = 0;
+        for (k, row) in wrap_rows(vec![piece(raw.to_string(), dim)], self.width, "", "  ").into_iter().enumerate() {
+            // The rows after the first start with an indent, which is no char of the line.
+            let (lead, n) = if k == 0 { (0, row.text.chars().count()) } else { (2, row.text.chars().count().saturating_sub(2)) };
+            let row = match &kinds {
+                Some(kinds) => row.with_kinds(&std::iter::repeat_n(Kind::Plain, lead).chain(kinds.iter().skip(at).take(n).copied()).collect::<Vec<_>>()),
+                None => row,
+            };
+            at += n;
+            self.out.push(row);
+        }
     }
 
     fn code_line(&mut self, i: usize, raw: &str, mark: Mark) {

@@ -94,7 +94,7 @@ impl Code {
             let place = (fence.lang.as_str(), fence.every, doc, fence.first);
             lines.extend(decor.lines_of(place, &fence.text.hashes[..end], want, |i| fence.text.line(i).unwrap_or_default()));
         }
-        Lit { code: false, lines }
+        Lit { code: false, lines, front: 0..0 }
     }
 
     /// The row `k` of the message, `row`, with the kinds of its code in `lit`; none when it is no

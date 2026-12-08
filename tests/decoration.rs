@@ -404,3 +404,36 @@ fn a_pasted_line_takes_no_colors_of_the_line_below() {
     a.perform_now(cmds);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A note with a front matter of `n` lines.
+fn long_front(n: usize) -> String {
+    let front: String = (0..n).map(|i| format!("key{i}: \"a value of the line {i}\" # a note\n")).collect();
+    format!("---\n{front}---\n# Front\n\nThe text.\n")
+}
+
+// ASYNC-4, DOC-3, BUDGET-1 (B4C-21): the front matter of a note is decoration too: a key in a front
+// matter of 300 lines highlights no line in `update` or in the draw; the frame asks the runtime
+// for its highlight, and after the answer its comments have their color, with the same rows.
+#[test]
+fn a_key_in_the_front_matter_highlights_no_line_in_the_loop() {
+    let parsed = zendo::text::highlight::parsed();
+    let (root, mut a) = opened("decor-front-key", NOTE, &long_front(300));
+    assert_eq!(zendo::text::highlight::parsed(), parsed, "the open highlights no line");
+    key_drawn(&mut a, KeyCode::Char('i'));
+    key_drawn(&mut a, KeyCode::Down);
+    for code in [KeyCode::Char('x'), KeyCode::Char('y'), KeyCode::Backspace] {
+        let (parsed, now) = (zendo::text::highlight::parsed(), zendo::runtime::clock::now());
+        let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)), now);
+        let frame = a.commands_of(Msg::Frame, now);
+        assert!(frame.iter().any(|c| matches!(c, Cmd::Highlight(_))), "{code:?}: the frame asks for the highlight");
+        let plain = cells(&a, &a.decor().lock().unwrap());
+        assert_eq!(zendo::text::highlight::parsed(), parsed, "{code:?}: the loop highlights no line");
+        cmds.extend(frame);
+        a.perform_now(cmds);
+        let lit = cells(&a, &a.decor().lock().unwrap());
+        assert_eq!(text(&lit), text(&plain), "{code:?}: the highlight moves nothing");
+    }
+    let (rows, italic) = italic_in(&cells(&a, &a.decor().lock().unwrap()), "# a note");
+    assert!(rows > 10 && italic > 100, "the comments of the front matter have their color: {italic} cells on {rows} rows");
+    let _ = std::fs::remove_dir_all(&root);
+}

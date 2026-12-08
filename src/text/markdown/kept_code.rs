@@ -70,7 +70,7 @@ impl Kept {
     }
 
     /// The runs of code whose lines meet the blocks of the rows `rows`, with the lines of each that
-    /// they meet: the code file, or each fence with a language (DOC-3).
+    /// they meet: the code file, or the front matter as YAML and each fence with a language (DOC-3).
     pub fn code_runs(&self, rows: Range<usize>) -> Vec<Run> {
         let blocks = self.blocks_in(rows);
         let (Some(a), Some(b)) = (self.view(blocks.start), blocks.end.checked_sub(1).and_then(|i| self.view(i))) else { return Vec::new() };
@@ -79,6 +79,9 @@ impl Kept {
             return (!lines.is_empty()).then(|| Run { lang: self.lang.clone(), every: true, first: 0, len: self.src.len(), want: lines }).into_iter().collect();
         }
         let front = self.front_end();
+        let body = self.front_lines();
+        let want = lines.start.max(body.start) - body.start..lines.end.min(body.end).saturating_sub(body.start);
+        let yaml = (!want.is_empty()).then(|| Run { lang: "yaml".into(), every: false, first: body.start, len: body.len(), want });
         let is_fence = |i: &usize| *i >= front && self.src[*i].0.trim_start().starts_with("```");
         // A fence is open at the first block after an odd number of fence lines: the last one opens it.
         let (above, last) = (front..lines.start).filter(is_fence).fold((0, None), |(n, _), i| (n + 1, Some(i)));
@@ -88,7 +91,15 @@ impl Kept {
             heads.push(head);
             at = self.fence_end(head) + 1;
         }
-        heads.into_iter().filter_map(|head| self.run_of(head, &lines)).collect()
+        yaml.into_iter().chain(heads.into_iter().filter_map(|head| self.run_of(head, &lines))).collect()
+    }
+
+    /// The lines of the body of the front matter: between its two `---`, or to the end of a front
+    /// matter that no line closes; none without front matter.
+    pub fn front_lines(&self) -> Range<usize> {
+        let front = self.front_end();
+        let closed = front > 1 && self.src[front - 1].0.trim() == "---";
+        if front == 0 { 0..0 } else { 1..front - usize::from(closed) }
     }
 
     /// The run of the fence that the line `head` opens, with the lines of `lines` that it has; none

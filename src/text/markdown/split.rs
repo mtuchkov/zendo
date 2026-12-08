@@ -186,8 +186,9 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, at: Parse, raw_l
     }
     let logicals = join(src, at.front, at.fence.is_some());
     if !at.colors {
-        // The front matter wraps by the pieces of its highlight: it keeps them (DOC-3).
-        let (r, end, open) = render_logicals(&logicals, src, width, &at, (raw_line, live), front_pieces(&logicals));
+        // The front matter wraps by its words as the whole render does, and takes the kinds of its
+        // highlight from the cache of the view, as code does (DOC-3, ASYNC-4).
+        let (r, end, open) = render_logicals(&logicals, src, width, &at, (raw_line, live), HashMap::new());
         return (r, Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end });
     }
     let (code, fence) = code_pieces(&logicals, at.fence.as_deref());

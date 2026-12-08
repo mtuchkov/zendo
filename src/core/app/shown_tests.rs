@@ -156,3 +156,39 @@ fn the_code_of_a_message_is_of_its_thread_and_its_item() {
     one.insert(0, block("c", 1));
     assert_eq!(chat_doc(Some(&one), 1), before, "the item keeps its identity");
 }
+
+/// A thread whose list has the number `number`, with one message of the agent `text`, laid.
+fn thread_of(number: u64, text: &str) -> Frozen {
+    let mut items = Items::new(number);
+    items.push(Item::Agent(text.into()));
+    Frozen::laid_by(items, 40, usize::MAX / 2)
+}
+
+// VIEW-7 (B4C-20): the asks of the view and its paint of the code of a message are of its thread:
+// an edited line of a thread keeps its last colors before its answer, and a thread whose message
+// at the same index has a line one edit away from a line of another thread shows that line plain
+// before its own answer, not in the colors of the other thread.
+#[test]
+fn the_view_keeps_the_code_of_each_thread_apart() {
+    let (one, two) = (thread_of(1, "```rust\n// the comment\n```"), thread_of(2, "```rust\n// the comments\n```"));
+    fn shown(f: &Frozen) -> Shown<'_> {
+        Shown::new(f.laid(), f.items(), &[], None)
+    }
+    let (asked_one, asked_two) = (shown(&one).asks(0..10), shown(&two).asks(0..10));
+    assert_ne!(asked_one[0].doc, asked_two[0].doc, "the asks of two threads");
+    let decor = std::sync::Mutex::new(crate::text::decor::Decor::default());
+    asked_one.iter().for_each(|ask| {
+        let _ = crate::text::decor::fill(&decor, ask);
+    });
+    let decor = decor.into_inner().unwrap_or_default();
+    let theme = &crate::core::ui::theme::THEMES[0];
+    let italic = |f: &Frozen| {
+        let rows = shown(f).lit(&decor);
+        let lines = rows.window(0..rows.len(), |row| row.line(theme)).lines;
+        lines.iter().flat_map(|l| &l.spans).filter(|s| s.style.add_modifier.contains(ratatui::style::Modifier::ITALIC)).count()
+    };
+    assert!(italic(&one) > 0, "the comment of the first thread has its color");
+    let edited = thread_of(1, "```rust\n// the comment!\n```");
+    assert!(italic(&edited) > 0, "an edit of the first thread keeps the colors of its line before its answer");
+    assert_eq!(italic(&two), 0, "the second thread shows its line plain before its answer");
+}
