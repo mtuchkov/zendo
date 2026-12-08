@@ -217,7 +217,10 @@ fn late_writes(app: &mut App, executor: &Executor, results: &mut UnboundedReceiv
         }
         let left = executor.do_late(now, end);
         if !left.is_empty() {
+            // The answers of what the round did go to the model before the moves are named
+            // (B4B-151); what they release has no time left.
             late = left;
+            late.extend(drained(app, results));
             break;
         }
         late = drained(app, results);

@@ -99,6 +99,17 @@ impl Moves {
         })
     }
 
+    /// The name where the writes of the file of `path` are while the moves that went to the
+    /// runtime take it to `path`: a save under the new name goes there, into one queue with the
+    /// saves under the old name, in their order (B4B-153); none when no such move goes to `path`.
+    pub(super) fn sent_source(&self, path: &Path) -> Option<PathBuf> {
+        let at = self.0.iter().rev().filter(|ask| ask.sent).fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.new) {
+            Ok(rest) => under(&ask.old, rest),
+            Err(_) => at,
+        });
+        (at != path).then_some(at)
+    }
+
     /// The write waits for the answer of the move `after`.
     pub(super) fn hold(&mut self, write: HeldWrite, after: (PathBuf, PathBuf)) {
         let asked = write.0.clone();

@@ -121,6 +121,13 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 /// note: it has no base, so it goes to a free name and never over the moved note (NOTE-35).
 pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
     use crate::core::app::WritesOut;
+    // A save under the name that a move which went to the runtime takes the file to goes under the
+    // name where the writes of the file are: one queue keeps the saves of both names in their
+    // order, after the move (B4B-153). A held move holds the save below.
+    let path = match docs.moving.held_over(&path) {
+        None if !new => docs.moving.sent_source(&path).unwrap_or(path),
+        _ => path,
+    };
     let moved = docs.moving.to(&path).filter(|_| !new);
     let named = moved.unwrap_or_else(|| path.clone());
     // The whole texts, with their new lines at the end: the base is the hash of the bytes of the

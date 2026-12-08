@@ -1068,11 +1068,12 @@ async fn held_moves_answered(app: &mut App, executor: &Executor, answers: &mut U
     }
 }
 
-/// The real disk, but a write of a name with "never", or a move to one, does not end in the time
-/// of a test.
+/// The real disk, but a write of a name with "never" or of a text with "slow", or a move to a
+/// name with "never", does not end in the time of a test.
 fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
     let never = |path: &std::path::Path| path.to_string_lossy().contains("never");
-    if matches!(&command, Cmd::WriteNote { path, .. } | Cmd::File(crate::core::app::FileOp::Move { target: path, .. }) if never(path)) {
+    let slow = matches!(&command, Cmd::WriteNote { body, .. } if body.contains("slow"));
+    if slow || matches!(&command, Cmd::WriteNote { path, .. } | Cmd::File(crate::core::app::FileOp::Move { target: path, .. }) if never(path)) {
         std::thread::sleep(Duration::from_secs(30));
         return Vec::new();
     }
@@ -1118,4 +1119,90 @@ async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
     let _ = std::fs::remove_dir_all(&root);
     let why = given.unwrap_or_default();
     assert!(why.contains("a.md is not saved: zendo ended before its write"), "{why}");
+}
+
+#[tokio::test]
+async fn saves_of_both_names_of_a_moving_note_keep_the_newest_text() {
+    // WRITE-1, WRITE-2, S76-27 (B4B-153): while the move of `a.md` to `c.md` runs, a save under the
+    // old name and then a save under the new name: the note holds the newest text, and no text is
+    // only in a backup. The race showed in 2 of 7 runs: the test repeats it.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-saves-of-both-names-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "c.md")], None), false);
+        let notes = root.join("docs/notes");
+        let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
+            crate::core::app::files::write_doc(app, cmds, notes.join("a.md"), "# A\nold name\n".into());
+            crate::core::app::files::write_doc(app, cmds, notes.join("c.md"), "# A\nnew name\n".into());
+            crate::core::app::conflict::quit(app, cmds);
+        });
+        cmds.into_iter().for_each(|cmd| executor.run(cmd));
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, &["a.md", "c.md", "c.md~~", "a.md~~"]);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        assert_eq!(found, [None, Some("# A\nnew name\n".to_string()), None, None], "run {run}");
+    }
+}
+
+/// The moves `moves` of names of the notes folder of `root`, asked now and given to the executor.
+fn moves_now(app: &mut App, executor: &Executor, root: &std::path::Path, moves: &[(&str, &str)]) {
+    let at = |name: &str| root.join("docs/notes").join(name);
+    let ((), cmds) = crate::core::app::step::run(app, |app, cmds| moves.iter().for_each(|(old, new)| crate::core::app::files_apply::move_file(app, cmds, &at(old), &at(new))));
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+}
+
+#[tokio::test]
+async fn a_late_move_that_does_not_end_holds_the_way_out_only_to_its_limit() {
+    // WRITE-7 (B4B-150): the drain of a way out releases a move that never ends: the way out waits
+    // for it only to the end of its limit, and names it.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-late-move-blocked");
+    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "never.md")], Some(("never.md", "# A\nmore\n"))), false);
+    let start = std::time::Instant::now();
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let took = start.elapsed();
+    executor.give_up();
+    drop(executor);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(took < Duration::from_secs(3), "the way out took {took:?}");
+    assert!(given.as_deref().unwrap_or_default().contains("never.md"), "{given:?}");
+}
+
+#[tokio::test]
+async fn a_way_out_names_a_late_move_that_its_slow_round_left() {
+    // WRITE-7, S76-38 (B4B-152, the guard of B4B-41): one round of the drain releases a slow save
+    // and the move of `y.md` to `z.md`, which waits for that write until the limit: the move was
+    // held before the drain, and the way out names it.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-slow-round");
+    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[("x.md", "# X\n")], ("a.md", &[("a.md", "a1.md"), ("a1.md", "b.md")], Some(("b.md", "# A\nslow\n"))), false);
+    held_moves_answered(&mut app, &executor, &mut answers, 0).await;
+    moves_now(&mut app, &executor, &root, &[("x.md", "y.md"), ("y.md", "z.md")]);
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    executor.give_up();
+    drop(executor);
+    let z = root.join("docs/notes/z.md").exists();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(!z, "the move to z.md did not go");
+    assert!(given.as_deref().unwrap_or_default().contains("y.md to "), "{given:?}");
+}
+
+#[tokio::test]
+async fn a_way_out_names_no_late_move_that_ended() {
+    // WRITE-7, FAIL-6, S76-38 (B4B-151): the limit ends in a round of the drain after the move of
+    // `p.md` to `q.md` ended: its answer goes to the model, and the way out does not name it.
+    let root = crate::runtime::test_folder::temp("zendo-way-out-late-move-ended");
+    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[("o.md", "# O\n"), ("x.md", "# X\n")], ("a.md", &[("a.md", "a1.md"), ("a1.md", "b.md")], Some(("b.md", "# A\nslow\n"))), false);
+    moves_now(&mut app, &executor, &root, &[("o.md", "p.md"), ("p.md", "q.md")]);
+    held_moves_answered(&mut app, &executor, &mut answers, 1).await;
+    moves_now(&mut app, &executor, &root, &[("x.md", "y.md"), ("y.md", "z.md")]);
+    let mut given = None;
+    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    executor.give_up();
+    drop(executor);
+    let q = root.join("docs/notes/q.md").exists();
+    let _ = std::fs::remove_dir_all(&root);
+    let why = given.unwrap_or_default();
+    assert!(!q || !why.contains("p.md to "), "q.md is there: {why}");
 }
