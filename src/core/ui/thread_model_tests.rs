@@ -121,7 +121,7 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
     let cost = |items: usize| {
         let (mut app, at) = long_app(items - 20);
         let k = crate::core::app::info::key(&app);
-        (0..20).for_each(|i| app.agent.threads_mut().entry(&k).push(Item::Agent(format!("A short answer {i}.")), at.instant));
+        (0..20).for_each(|i| app.agent.threads_mut().entry_in_test(&k).push(Item::Agent(format!("A short answer {i}.")), at.instant));
         crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
         let ((w, h), t) = (body(&app), *crate::core::app::info::theme(&app));
         let th = &app.agent.threads()[&k];
@@ -292,7 +292,7 @@ fn the_chips_of_a_question_are_where_the_screen_shows_them() {
 fn the_session_view_that_waits_shows_the_rows_of_its_items() {
     let (mut app, at) = chat_app();
     let k = crate::core::app::info::key(&app);
-    let th = app.agent.threads_mut().entry(&k);
+    let th = app.agent.threads_mut().entry_in_test(&k);
     (0..40).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
     crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
     let start = crate::core::hold::Msg::Start { n: app.state.session, at: at.instant };
@@ -313,7 +313,7 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
 fn the_session_view_that_waits_shows_the_status_of_the_turn() {
     let (mut app, at) = chat_app();
     let k = crate::core::app::info::key(&app);
-    let th = app.agent.threads_mut().entry(&k);
+    let th = app.agent.threads_mut().entry_in_test(&k);
     (0..5).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
     th.busy = Some(at.instant);
     crate::core::app::step::update(&mut app, crate::core::app::Msg::Tick, at);
@@ -362,7 +362,7 @@ fn a_draw_changes_nothing_with_a_running_turn() {
     // A chat pane that is wide enough for the whole row of the status.
     app.state.widths.insert(crate::core::app::mouse::pane_key(Focus::Claude).expect("a key").into(), 90);
     let k = crate::core::app::info::key(&app);
-    let th = app.agent.threads_mut().entry(&k);
+    let th = app.agent.threads_mut().entry_in_test(&k);
     th.push(Item::User("why?".into()), at.instant);
     let read = crate::core::app::ToolUse { kind: "read".into(), state: crate::agent::ToolState::Running, info: crate::agent::ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
     th.push(Item::Tools { uses: vec![read], started: at.instant, took: None }, at.instant);
@@ -402,7 +402,7 @@ fn a_draw_changes_nothing_with_a_running_turn() {
 fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     let (mut app, at) = chat_app();
     let k = crate::core::app::info::key(&app);
-    app.agent.threads_mut().entry(&k).push(Item::User("why?".into()), at.instant);
+    app.agent.threads_mut().entry_in_test(&k).push(Item::User("why?".into()), at.instant);
     let fact = crate::session::Fact { state: crate::session::State::Idle, pid: Some(1), busy: false, pending: None, result: None };
     let news = crate::session::News { facts: vec![Some(fact)], ..Default::default() };
     app.agent.update(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::News(Box::new(news))), at.instant);

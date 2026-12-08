@@ -67,6 +67,12 @@ fn components() -> Vec<(String, Vec<PathBuf>)> {
         .collect()
 }
 
+/// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a
+/// model of the program (MODEL-3, COMP-11; plan 8.3).
+fn of_tests(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|attr| attr.path().is_ident("cfg") && attr.parse_args::<syn::Ident>().is_ok_and(|arg| arg == "test"))
+}
+
 fn parse(file: &Path) -> syn::File {
     syn::parse_file(&std::fs::read_to_string(file).unwrap()).unwrap()
 }
@@ -226,11 +232,15 @@ impl<'ast> Visit<'ast> for Changers<'_> {
     }
 
     fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
-        self.check(&function.vis, &function.sig);
+        if !of_tests(&function.attrs) {
+            self.check(&function.vis, &function.sig);
+        }
     }
 
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
-        self.check(&function.vis, &function.sig);
+        if !of_tests(&function.attrs) {
+            self.check(&function.vis, &function.sig);
+        }
     }
 
     fn visit_trait_item_fn(&mut self, function: &'ast syn::TraitItemFn) {
@@ -310,6 +320,19 @@ fn a_function_of_a_model_with_another_name_than_update_is_a_changer() {
     let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn m8_sneak", "fn tree_update"]);
+}
+
+#[test]
+fn a_function_of_the_unit_tests_is_no_changer_and_no_door() {
+    // MODEL-3, COMP-11 (plan 8.3): a function that exists only in the unit tests of the crate is
+    // no way into a model of the program; the same function in the program is one.
+    let code = "pub struct Pointer; impl Pointer { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
+    let models = vec!["Pointer".to_string()];
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    changers.visit_file(&syn::parse_file(code).unwrap());
+    assert_eq!(changers.found, ["fn sneak"]);
+    let code = "pub struct Agent; impl Agent { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
+    assert_eq!(doors::of(&syn::parse_file(code).unwrap(), "Agent"), ["fn sneak"]);
 }
 
 #[test]

@@ -8,9 +8,8 @@ pub const TAB_PAUSE: Duration = Duration::from_secs(2);
 /// The run of `tab`s that goes on.
 #[derive(Clone, Debug, Default)]
 pub struct TabRun {
-    /// The time of the last `tab`, while no other key or click came after it. A test of the
-    /// pause moves it back: no message tells a time in the past yet (plan S13a, step 3).
-    pub at: Option<Instant>,
+    /// The time of the last `tab`, while no other key or click came after it.
+    at: Option<Instant>,
     /// The time of the `tab` before the key that comes now.
     last: Option<Instant>,
     /// The run started in the transcript.

@@ -60,7 +60,7 @@ pub(super) fn chat_app() -> (App, At) {
 pub(super) fn long_app(n: usize) -> (App, At) {
     let (mut app, at) = chat_app();
     let key = crate::core::app::info::key(&app);
-    let th = app.agent.threads_mut().entry(&key);
+    let th = app.agent.threads_mut().entry_in_test(&key);
     (0..n.saturating_sub(2)).for_each(|i| th.push(item(i, at.instant), at.instant));
     let q = crate::agent::Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
     th.push(Item::Question(Box::new(crate::core::app::Ask::new(1, vec![q]))), at.instant);
@@ -119,7 +119,7 @@ fn long_message() -> (App, At, ratatui::Terminal<ratatui::backend::TestBackend>)
     let (mut app, at) = long_app(100);
     let k = crate::core::app::info::key(&app);
     let big: String = (0..60).map(agent_text).collect::<Vec<_>>().join("\n");
-    app.agent.threads_mut().entry(&k).push(Item::Agent(big), at.instant);
+    app.agent.threads_mut().entry_in_test(&k).push(Item::Agent(big), at.instant);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     draw(&mut term, &app, at);
@@ -287,8 +287,8 @@ fn thread_probe_of_an_item_over_the_limit() {
     let (mut app, at) = long_app(10);
     let k = crate::core::app::info::key(&app);
     let big = format!("Here:\n\n```rust\n{}```\n\nDone.", (0..20_000).map(|i| format!("let v{i} = f({i});\n")).collect::<String>());
-    app.agent.threads_mut().entry(&k).push(Item::Agent(big), at.instant);
-    app.agent.threads_mut().entry(&k).push(Item::Info("last".into()), at.instant);
+    app.agent.threads_mut().entry_in_test(&k).push(Item::Agent(big), at.instant);
+    app.agent.threads_mut().entry_in_test(&k).push(Item::Info("last".into()), at.instant);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     key(&mut app, KeyCode::Char('x'), at);
     draw(&mut term, &app, at);
@@ -310,7 +310,7 @@ fn thread_probe_of_a_long_turn() {
     let k = crate::core::app::info::key(&app);
     let out = crate::core::app::Outgoing { question: "next".into(), text: "next".into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
     crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Send { key: k.clone(), out, known: None, now: at.instant });
-    let th = app.agent.threads_mut().entry(&k);
+    let th = app.agent.threads_mut().entry_in_test(&k);
     (0..20_000).for_each(|i| th.push(if i % 2 == 0 { tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     crate::core::app::step::update(&mut app, Msg::Tick, at);

@@ -71,12 +71,18 @@ impl Threads {
     }
 
     /// The thread of `key`; a new one when there is none, with a new number of its list of items.
-    pub fn entry(&mut self, key: &str) -> &mut Thread {
+    pub(in crate::core::transcript) fn entry(&mut self, key: &str) -> &mut Thread {
         let lists = &mut self.lists;
         self.map.entry(key.to_string()).or_insert_with(|| {
             *lists += 1;
             Thread { items: crate::core::shared::Items::new(*lists), ..Thread::default() }
         })
+    }
+
+    /// `entry` for a unit test that builds a thread with chosen items; not in the program.
+    #[cfg(test)]
+    pub(crate) fn entry_in_test(&mut self, key: &str) -> &mut Thread {
+        self.entry(key)
     }
 
     pub(in crate::core::transcript) fn remove(&mut self, key: &str) -> Option<Thread> {

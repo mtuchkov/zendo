@@ -330,7 +330,7 @@ fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
 fn a_view_at_the_end_stays_there_when_its_own_items_get_their_counts() {
     let (mut app, at) = chat_app();
     let key = crate::core::app::info::key(&app);
-    let th = app.agent.threads_mut().entry(&key);
+    let th = app.agent.threads_mut().entry_in_test(&key);
     (0..80).for_each(|i| th.push(if i % 2 == 0 { Item::User(user_text(i)) } else { Item::Agent(format!("Answer {i}.")) }, at.instant));
     budget(&mut app, 0);
     press(&mut app, KeyCode::Char('x'), at);
@@ -415,7 +415,7 @@ fn the_screens_of_replayed_questions_with_context_are_the_whole_render() {
 fn a_fit_settles_its_window_in_as_many_rounds_as_it_needs() {
     let (mut app, at) = chat_app();
     let key = crate::core::app::info::key(&app);
-    let th = app.agent.threads_mut().entry(&key);
+    let th = app.agent.threads_mut().entry_in_test(&key);
     // A link with a long address: 40 rows by its bytes, one row in its render.
     (0..90).for_each(|i| th.push(Item::Agent(format!("[word {i}](https://example.org/{})", "a".repeat(1200))), at.instant));
     budget(&mut app, 0);
@@ -528,7 +528,7 @@ fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
     let key = crate::core::app::info::key(&app);
     assert!((2..=CYCLE).contains(&budget_work(&mut app, 90)), "the first cycle lays the last item and counts its budget");
     assert!(budget_work(&mut app, 90) > 3, "the next cycle counts its budget");
-    let th = app.agent.threads_mut().entry(&key);
+    let th = app.agent.threads_mut().entry_in_test(&key);
     (0..65).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     assert!((2..=CYCLE).contains(&budget_work(&mut app, 90)), "a cycle with 65 new items counts a part of them");
     crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Text { key, text: " more".into(), now: at.instant });
@@ -542,7 +542,7 @@ fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
 fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
     let (mut app, at) = chat_app();
     let key = crate::core::app::info::key(&app);
-    let th = app.agent.threads_mut().entry(&key);
+    let th = app.agent.threads_mut().entry_in_test(&key);
     (0..1000).for_each(|i| th.push(Item::Info(format!("line {i}")), at.instant));
     budget(&mut app, 0);
     let (fit, settle) = (crate::core::transcript::Msg::Fit { key: key.clone(), width: 90 }, crate::core::transcript::Msg::Settle { key: key.clone(), rows: 2..usize::MAX });
@@ -714,7 +714,7 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
 fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
     let (mut app, at) = long_app(300);
     let keys = [0, 1].map(crate::core::transcript::session_key);
-    let th = app.agent.threads_mut().entry(&keys[1]);
+    let th = app.agent.threads_mut().entry_in_test(&keys[1]);
     (0..300).for_each(|i| th.push(super::probe::item(i, at.instant), at.instant));
     let spare = 1000;
     keys.iter().for_each(|key| drop(crate::core::transcript::update(app.agent.threads_mut(), crate::core::transcript::Msg::Spare { key: key.clone(), rows: spare })));

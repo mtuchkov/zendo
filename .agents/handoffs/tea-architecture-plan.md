@@ -1425,6 +1425,15 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 - [ ] 8.3 The specifications of the internals get the status `implemented`; `tests/traceability`
   passes with no new gap; `tests/core-baseline.toml` is gone; the milestone has its completion
   record; ADR 0009, 0017, 0024, 0026 get a note where ADR 0028 changes them.
+  8.3a (2026-12-08): the doors that only tests used went (`Agent::threads_mut` and
+  `Threads::entry` are of the unit tests only, `TabRun.at` is private; the counters of
+  tests/core_update.rs skip a `#[cfg(test)]` item). Numbers left, each named in the file: open
+  item for the user (C44). `parent_doors` 26: the 25 fields of `App` that the view, the runtime
+  and the tests read (private fields need a free function for each reader) and `Agent::board_mut`
+  of the fuse test; `model_changers` 1: `BoardLink.turns` of that test; `test_arrange` 2: the fuse
+  of the board and a tree with no rows while its scan runs; `frame_reads` 3: `fit::draw`, the
+  wrapper of the view; `model_cells` 2: the counter `WALKED` of a test and `Wanted` of the find
+  list, which are no models. Default: keep the file with these reasons; it is not deleted.
 - [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.

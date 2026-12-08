@@ -108,9 +108,9 @@ impl Agent {
         Agent { link, cli, ..Agent::default() }
     }
 
-    /// The threads, for the world of a test that no message makes yet: a turn that runs since a
-    /// chosen time, a thread with chosen items (plan S13a, step 3).
-    pub fn threads_mut(&mut self) -> &mut Threads {
+    /// The threads, for a unit test that builds a thread with chosen items; not in the program.
+    #[cfg(test)]
+    pub(crate) fn threads_mut(&mut self) -> &mut Threads {
         &mut self.threads
     }
 

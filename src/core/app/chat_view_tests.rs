@@ -123,7 +123,7 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
     let mut th = Threads::default();
     let now = std::time::Instant::now();
     // Fifty items of four rows at the width 10, of eight at the width 6.
-    (0..50).for_each(|i| th.entry("a").push(crate::core::app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")), now));
+    (0..50).for_each(|i| th.entry_in_test("a").push(crate::core::app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")), now));
     let fit = |t: &mut ChatView, th: &mut Threads, width: usize| {
         update(th, T::Fit { key: "a".into(), width });
         t.update(Msg::Fit { key: "a".into(), width, height: 10, hold: false, now: crate::runtime::clock::now() }, th);

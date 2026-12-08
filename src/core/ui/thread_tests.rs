@@ -208,7 +208,7 @@ fn a_message_with_front_matter_has_the_rows_of_its_layout() {
 fn update_lays_the_window_before_the_draw() {
     let (mut app, at) = chat_app();
     let k = key(&app);
-    let th = app.agent.threads_mut().entry(&k);
+    let th = app.agent.threads_mut().entry_in_test(&k);
     (0..300).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 48)).expect("a terminal");
     for code in [ratatui::crossterm::event::KeyCode::Char('x'), ratatui::crossterm::event::KeyCode::PageUp, ratatui::crossterm::event::KeyCode::PageUp] {
@@ -239,7 +239,7 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
     let tool = ToolUse { id: "x".into(), title: "Read a.md".into(), kind: "read".into(), state: crate::agent::ToolState::Running, ..Default::default() };
     crate::core::transcript::update(app.agent.threads_mut(), Msg::Tool { key: k, tool, now: at.instant });
     let k = key(&app);
-    let th = app.agent.threads_mut().entry(&k);
+    let th = app.agent.threads_mut().entry_in_test(&k);
     (0..2000).for_each(|i| th.push(if i % 2 == 0 { super::probe::tools(i, at.instant) } else { Item::Agent(format!("a{i}")) }, at.instant));
     let t = theme();
     let walked = crate::core::shared::items::items_walked();

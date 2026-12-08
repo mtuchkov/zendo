@@ -44,7 +44,7 @@ async fn the_frame_after_messages_lays_its_rows_first() {
     crate::core::app::step::update(&mut app, Msg::Resize { width: 120, height: 40 }, at);
     crate::core::app::step::run(&mut app, crate::core::app::chat::toggle_chat);
     let key = crate::core::app::info::key(&app);
-    app.agent.threads_mut().entry(&key).push(crate::core::app::Item::Agent("An answer.".into()), at.instant);
+    app.agent.threads_mut().entry_in_test(&key).push(crate::core::app::Item::Agent("An answer.".into()), at.instant);
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
     let (results, _answers) = tokio::sync::mpsc::unbounded_channel();

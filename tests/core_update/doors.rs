@@ -47,7 +47,7 @@ impl<'ast> Visit<'ast> for Doors {
         let gives_mut = matches!(&function.sig.output, syn::ReturnType::Type(_, ty) if quote_mut(ty));
         let changes = function.sig.receiver().is_some_and(|receiver| receiver.reference.is_some() && receiver.mutability.is_some());
         let door = self.in_the_parent && function.sig.ident != "update" && (gives_mut || changes);
-        if door && !matches!(function.vis, syn::Visibility::Inherited) {
+        if door && !matches!(function.vis, syn::Visibility::Inherited) && !super::of_tests(&function.attrs) {
             self.found.push(format!("fn {}", function.sig.ident));
         }
     }

@@ -131,7 +131,7 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
 fn a_freeze_lays_no_rows() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
     let now = std::time::Instant::now();
-    (0..5000).for_each(|i| th.entry("a").push(Item::Info(format!("message {i}")), now));
+    (0..5000).for_each(|i| th.entry_in_test("a").push(Item::Info(format!("message {i}")), now));
     update(&mut th, Msg::Fit { key: "a".into(), width: 80 });
     view(&mut t, &mut th, ("a", 80), false, &[]);
     on(&mut t, &mut th);
