@@ -366,3 +366,54 @@ fn a_file_of_a_model_of_the_root_holds_no_root_function() {
     let found = root::beside_a_model();
     assert!(found.is_empty(), "a root function in the module of a model of the root:\n{}", found.join("\n"));
 }
+
+/// The fields of a struct of the core that keep a `Ticket` outside a `Latest`, as `file: Struct.field`.
+fn tickets_outside_a_latest(file: &Path) -> Vec<String> {
+    struct Fields<'a>(&'a Path, Vec<String>);
+    impl<'ast> Visit<'ast> for Fields<'_> {
+        fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+            let names_a_ticket = |ty: &syn::Type| {
+                let mut found = TicketIn(false);
+                found.visit_type(ty);
+                found.0
+            };
+            for field in item.fields.iter().filter(|field| item.ident != "Latest" && names_a_ticket(&field.ty)) {
+                let name = field.ident.as_ref().map_or("_".into(), ToString::to_string);
+                self.1.push(format!("{}: {}.{name}", self.0.display(), item.ident));
+            }
+        }
+    }
+    struct TicketIn(bool);
+    impl<'ast> Visit<'ast> for TicketIn {
+        fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+            // A `Latest<…>` holds its own ticket: the type inside it does not count.
+            if segment.ident == "Latest" {
+                return;
+            }
+            self.0 |= segment.ident == "Ticket";
+            syn::visit::visit_path_segment(self, segment);
+        }
+    }
+    let mut fields = Fields(file, Vec::new());
+    fields.visit_file(&parse(file));
+    fields.1
+}
+
+#[test]
+fn each_answer_of_a_command_goes_into_a_latest() {
+    // TICKET-2 (S81-74): a field that the answer of a command fills is a `Latest`, which takes
+    // only the answer of its latest request. A struct that keeps a `Ticket` outside a `Latest` is
+    // here by name, with its reason; the tree keeps no ticket: its scans are matched by
+    // `pending` and `watched` (TICKET-1).
+    let named = [
+        ("src/core/docs/loads.rs: Loads._", "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old"),
+        ("src/core/editor/geometry_notes.rs: Annotated.ticket", "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it"),
+        ("src/core/editor/writer_notes.rs: Asks.asked", "the ask that waits beside its `Latest<()>`, with the version of the text it is for"),
+    ];
+    let mut files = Vec::new();
+    sources(Path::new("src/core"), &mut files);
+    files.sort();
+    let found: Vec<String> = files.iter().filter(|file| !file.to_string_lossy().ends_with("_tests.rs")).flat_map(|file| tickets_outside_a_latest(file)).collect();
+    let listed: Vec<String> = named.iter().map(|(field, _)| (*field).to_string()).collect();
+    assert_eq!(found, listed, "a field with a `Ticket` outside a `Latest` needs its reason in this list");
+}

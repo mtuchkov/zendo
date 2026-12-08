@@ -119,3 +119,33 @@ async fn the_end_stops_a_program_that_ignores_the_hang_up() {
     assert!(gone(killed_late), "the end of the limit killed the program");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// SESSIONS-19, TERM-18 (S81-70, S81-71): the end of the limit also kills the command that runs in
+// the foreground of a terminal, in a group of its own, though its shell ended at the hang-up and
+// the command ignores it.
+#[tokio::test]
+async fn the_end_kills_the_foreground_command_of_a_terminal() {
+    let dir = folder("foreground");
+    let mut s = Sessions::default();
+    let pid_file = dir.join("job.pid");
+    s.open_shell(2, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let job = format!("sh -c 'echo $$ > {}; trap \"\" HUP; while :; do sleep 0.1; done'\r", pid_file.display());
+    s.write(shell(2), job.as_bytes());
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while std::fs::read_to_string(&pid_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let job: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    s.finish(std::time::Instant::now() + Duration::from_millis(500));
+    let until = std::time::Instant::now() + Duration::from_millis(300);
+    while !gone(job) && std::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let left = !gone(job);
+    if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(job).unwrap_or(0)).filter(|_| left) {
+        let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    }
+    assert!(!left, "the foreground command of the terminal outlived the end");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -10,6 +10,8 @@ mod inline;
 mod kept;
 mod spare;
 mod split;
+#[cfg(test)]
+pub(crate) use split::renders;
 mod starts;
 mod table;
 mod themed;

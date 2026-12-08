@@ -2,6 +2,18 @@
 //! again only the blocks that it changed (DOC-7).
 use super::*;
 use std::ops::Range;
+
+#[cfg(test)]
+thread_local! {
+    /// The renders of markdown on this thread: a test sees that the view calls none (VIEW-4).
+    static RENDERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The renders of markdown on this thread so far, for a test (VIEW-4).
+#[cfg(test)]
+pub(crate) fn renders() -> usize {
+    RENDERS.with(std::cell::Cell::get)
+}
 use std::sync::Arc;
 
 /// The blocks of `src`, as ranges of its source lines. A block starts after a blank line, and at an
@@ -159,6 +171,8 @@ pub fn inked_blocks(src: &[(String, Mark)], width: usize, skip_title: bool) -> I
 /// The render of `src` from the state of the parse at its start, and the state at its end
 /// (DOC-16): a block renders as it does in the whole document. The rows have no theme (MODEL-7).
 pub(super) fn render_from(src: &[(String, Mark)], width: usize, at: Parse, raw_line: Option<usize>, live: bool) -> (Inked, Parse) {
+    #[cfg(test)]
+    RENDERS.with(|n| n.set(n.get() + 1));
     if at.code {
         return code_lines(src, width, at);
     }

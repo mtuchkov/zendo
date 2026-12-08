@@ -159,3 +159,16 @@ async fn the_time_without_news_shows_whole_beside_a_long_step() {
     assert!(line.contains("rea") && line.contains('…'), "the step gives way: {line}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ACT-2, ACT-1: in a chat too narrow for the step and the times, the step goes first, and the time
+// since the last update still shows whole: at 160 columns the chat is about 30 columns wide.
+#[tokio::test]
+async fn a_very_narrow_chat_drops_the_step_before_the_time_without_news() {
+    let (root, mut a) = busy_chat("act-very-narrow");
+    a.on_agent(tool("r1", "Read src/parser.rs", "read", ToolState::Running, None, None));
+    a.pass(Duration::from_secs(230));
+    let rows = draw(&mut a, 160, 40);
+    let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· no news for 3 min") || line.contains("· quiet 3 min"), "the time since the last update shows whole: {line}");
+    let _ = std::fs::remove_dir_all(&root);
+}

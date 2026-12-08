@@ -132,6 +132,8 @@ pub enum Place {
     Secs(Instant),
     /// How long no news came since the time, from a minute on; nothing before.
     Quiet(Instant),
+    /// `Quiet` in a short form, for a status line with no room for the long one (ACT-2).
+    QuietShort(Instant),
     /// The name of the key of the action in the keymap of the chat pane.
     Key(&'static str),
 }

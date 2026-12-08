@@ -1,14 +1,17 @@
 //! The stop of the programs of the terminals (SESSIONS-19, TERM-18, S81-53): the thread that waits
 //! for each program stops it off the loop; at the end of the exit, the programs that did not end
-//! within its limit are killed, with their process groups, so that none outlives zendo.
+//! within its limit are killed with their process groups, and so is the command in the foreground
+//! of each terminal (S81-70). A background job of a shell, in a group of its own, stays.
 use super::{Cli, Sessions};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-/// A program that a stop asked to end: its pid, and whether its waiter reaped it.
+/// A program that a stop asked to end: its pid, the group in the foreground of its terminal at the
+/// stop, and whether its waiter reaped it.
 pub struct Stopped {
     pub(super) pid: Option<u32>,
+    pub(super) foreground: Option<i32>,
     pub(super) reaped: Arc<AtomicBool>,
 }
 
@@ -23,6 +26,15 @@ impl Stopped {
         let Some(pid) = self.pid.and_then(|pid| rustix::process::Pid::from_raw(i32::try_from(pid).ok()?)) else { return };
         let _ = rustix::process::kill_process_group(pid, rustix::process::Signal::KILL);
         let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    }
+
+    /// Kill the group in the foreground of the terminal, when it is not the group of the program:
+    /// a command that a shell runs, which the hang-up of the shell does not end (S81-70).
+    fn kill_foreground(&self) {
+        let group = self.foreground.filter(|group| self.pid.is_none_or(|pid| i64::from(*group) != i64::from(pid)));
+        if let Some(group) = group.and_then(rustix::process::Pid::from_raw) {
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
     }
 }
 
@@ -43,7 +55,12 @@ impl Sessions {
         while self.stopped.iter().any(|program| !program.ended()) && Instant::now() < until {
             std::thread::sleep(LOOK);
         }
-        self.stopped.drain(..).filter(|program| !program.ended()).for_each(|program| program.kill());
+        for program in self.stopped.drain(..) {
+            program.kill_foreground();
+            if !program.ended() {
+                program.kill();
+            }
+        }
     }
 }
 

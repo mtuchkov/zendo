@@ -884,3 +884,20 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
     assert_eq!(zendo::core::app::conflict::exit_words(&a), None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// WRITE-4: while a write of a note runs or waits, the status bar shows it, also with no quit; when
+// the write ends, it shows no more. The test holds the command of the write, then lets it go.
+#[tokio::test]
+async fn a_write_that_runs_shows_in_the_status_bar() {
+    let root = repo("write-shows", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    let save = ratatui::crossterm::event::KeyEvent::new(KeyCode::Esc, ratatui::crossterm::event::KeyModifiers::NONE);
+    let commands = a.commands_of(zendo::core::app::Msg::Key(save), zendo::runtime::clock::now());
+    assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the save asks for the write: {commands:?}");
+    let bar = |a: &mut App| status_bar(&draw(a, 120, 30));
+    assert!(bar(&mut a).contains("saving…"), "the write waits: {}", bar(&mut a));
+    a.perform_now(commands);
+    assert!(!bar(&mut a).contains("saving…"), "the write ended: {}", bar(&mut a));
+    assert_eq!(read(&root.join(A)).as_deref(), Some("# A mine\n\nfirst\n"));
+    let _ = std::fs::remove_dir_all(&root);
+}

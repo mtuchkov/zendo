@@ -108,13 +108,14 @@ pub fn draw<'d>(f: &mut Frame, app: &App, now: crate::core::app::At, pass: Pass,
     fr
 }
 
-/// While the exit waits for the writes, "saving…" stands at the right of the bottom row, over each
-/// screen: the status bar with a message, the full-screen terminal, the hold screen (WRITE-7,
-/// S76-4).
+/// While a write runs or waits, "saving…" stands at the right of the bottom row, over each
+/// screen: the status bar with a message, the full-screen terminal, the hold screen (WRITE-4,
+/// WRITE-7, S76-4).
 fn draw_saving(f: &mut Frame, app: &App) {
     let area = f.area();
-    // A move that waits holds the exit too (S76-38).
-    if !app.quit || crate::core::app::cli::writes_done(app) || area.height == 0 {
+    // While a write runs or waits, the status bar shows it, also with no quit (WRITE-4); a move
+    // that waits holds the exit too (S76-38).
+    if crate::core::app::cli::writes_done(app) || area.height == 0 {
         return;
     }
     let t = crate::core::app::info::theme(app);

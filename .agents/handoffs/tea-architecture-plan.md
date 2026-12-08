@@ -1451,6 +1451,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   (`the_runtime_does_only_what_the_core_asks`), `messages` (`each_event_becomes_one_message`), and
   `model` (`a_copy_of_the_model_gives_the_same_screen`: `App` has no `Clone`, and one only for a
   test is a door). Default: they stay `approved` until those tests are written.
+  For the user (S81-75): about 30 acceptance tests of the implemented specifications still say
+  "not written yet" in their approved text, though the tests exist now; and `internals.md` is
+  `implemented` while four of its children stay `approved`. Default: `internals.md` stays
+  `implemented` (its own requirements are tested), and the words "not written yet" wait for the
+  user. (C46, S81-70) At the end of the exit limit zendo also kills the group in the foreground of
+  each terminal, read when the terminal stops; a background job of a shell, in a group of its own,
+  stays after zendo. Default: as now.
 - [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.

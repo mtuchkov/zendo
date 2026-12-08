@@ -37,6 +37,7 @@ fn look(row: &Row) -> String {
         Place::Spin(_) => "{spin}".to_string(),
         Place::Secs(_) => "{secs}".to_string(),
         Place::Quiet(_) => "{quiet}".to_string(),
+        Place::QuietShort(_) => "{quiet short}".to_string(),
         Place::Key(action) => format!("{{key {action}}}"),
     };
     let marks = row.clock.map(|at| (at, "{clock}".to_string())).into_iter().chain(row.places.iter().map(|(at, place)| (*at, name(place))));

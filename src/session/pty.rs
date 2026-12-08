@@ -172,11 +172,13 @@ impl Cli {
     /// Stop the program: the thread that waits for it stops it, so the loop does not wait. What
     /// was stopped comes back for the end of the exit (S81-53).
     pub fn stop(self) -> super::stops::Stopped {
+        // The group in the foreground before the stop changes it.
+        let foreground = self.master.process_group_leader();
         let _ = self.threads.stop.send(());
         if let Some(state) = &self.state_file {
             let _ = std::fs::remove_file(state);
         }
-        super::stops::Stopped { pid: self.pid, reaped: Arc::clone(&self.threads.reaped) }
+        super::stops::Stopped { pid: self.pid, foreground, reaped: Arc::clone(&self.threads.reaped) }
     }
 }
 

@@ -459,23 +459,38 @@ async fn zendo_sets_the_model_and_the_effort_when_the_agent_has_no_command() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// MSG-3, CLAUDE-36: the time comes in the message: two tabs 200 ms apart are one run, and a tab
-// 5 s later starts a new one; the test sets the times and waits for nothing.
-#[tokio::test]
-async fn the_time_comes_in_the_message() {
-    let root = repo("chat-tab-times", &files());
+/// The chat of a new app, with the panel open, in the place where the tabs start.
+fn tab_chat(name: &str) -> (std::path::PathBuf, App) {
+    let root = repo(name, &files());
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.open_panel();
     draw(&mut a, 160, 30);
     assert_eq!(place(&a), "chat");
+    (root, a)
+}
+
+/// A tab with the time `at`, and the place where it goes.
+fn tab_at(a: &mut App, at: std::time::Instant) -> &'static str {
+    a.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)), at);
+    place(a)
+}
+
+// MSG-3, CLAUDE-36 (S81-73): the time comes in the message. From the transcript, a run that goes on
+// takes the tab to the note, and a new run to the chat: a tab with a time 5 s later starts a new run
+// though it comes at once, and a tab with a time 200 ms later goes on with the run though it comes
+// two seconds later. A core that read the clock would do the other in both.
+#[tokio::test]
+async fn the_time_comes_in_the_message() {
+    let (root, mut a) = tab_chat("chat-tab-times");
     let t0 = std::time::Instant::now();
-    let tab = |a: &mut App, at: std::time::Instant| a.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE)), at);
-    tab(&mut a, t0);
-    assert_eq!(place(&a), "transcript", "the first tab of a run goes to the sister pane");
-    tab(&mut a, t0 + std::time::Duration::from_millis(200));
-    assert_eq!(place(&a), "note", "200 ms later: the same run goes around");
-    tab(&mut a, t0 + std::time::Duration::from_millis(5200));
-    assert_eq!(place(&a), "chat", "5 s later: a new run");
+    assert_eq!(tab_at(&mut a, t0), "transcript", "the first tab of a run goes to the sister pane");
+    assert_eq!(tab_at(&mut a, t0 + std::time::Duration::from_millis(5200)), "chat", "5 s later in the message: a new run");
+    let _ = std::fs::remove_dir_all(&root);
+    let (root, mut a) = tab_chat("chat-tab-times-run");
+    let t0 = std::time::Instant::now();
+    assert_eq!(tab_at(&mut a, t0), "transcript");
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+    assert_eq!(tab_at(&mut a, t0 + std::time::Duration::from_millis(200)), "note", "200 ms later in the message: the same run");
     let _ = std::fs::remove_dir_all(&root);
 }

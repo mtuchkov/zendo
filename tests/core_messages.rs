@@ -752,6 +752,12 @@ fn select(a: &mut App, rel: &str) {
     a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(rel)));
 }
 
+/// The notes of the library hold the note `rel`, and the status bar says no delete of it.
+fn has_note(a: &App, root: &std::path::Path, rel: &str) -> bool {
+    let said = a.status.flash().as_ref().is_some_and(|(text, _)| text.contains("deleted"));
+    a.docs.files().notes().iter().any(|note| note.path == root.join(rel)) && !said
+}
+
 /// The tree shows the file `rel`.
 fn shows(a: &App, rel: &str) -> bool {
     a.docs.files().tree().rows().iter().any(|row| row.rel == std::path::Path::new(rel))
@@ -778,6 +784,7 @@ fn a_decision_is_a_command() {
     let deletes: Vec<&zendo::core::app::Cmd> = commands.iter().filter(|c| matches!(c, zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { .. }))).collect();
     assert!(matches!(&deletes[..], [zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path })] if *path == root.join("docs/notes/2026-11-20-a.md")), "{commands:?}");
     assert!(shows(&a, "docs/notes/2026-11-20-a.md"), "the tree still shows the file");
+    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the model keeps the note until the answer comes");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -791,6 +798,7 @@ fn a_key_gives_a_new_model_and_an_order() {
     assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
     assert!(a.docs.files().prompt().is_none(), "the model changed: the question has its answer");
     assert!(root.join("docs/notes/2026-11-20-a.md").exists(), "the core touched no file");
+    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete is not done before its answer");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -802,8 +810,10 @@ fn the_result_of_a_command_comes_back_as_a_message() {
     use std::os::unix::fs::PermissionsExt;
     let (root, mut a) = tree_on("core-result", "docs/notes/2026-11-20-a.md");
     delete_asked(&mut a);
-    a.send(yes());
-    assert!(!shows(&a, "docs/notes/2026-11-20-a.md"), "the first delete is done");
+    let commands = a.commands_of(yes(), clock::now());
+    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete waits for its answer");
+    a.perform_now(commands);
+    assert!(!shows(&a, "docs/notes/2026-11-20-a.md") && !has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the answer of the first delete came");
     let locked = root.join("docs/locked");
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
     select(&mut a, "docs/locked/b.md");

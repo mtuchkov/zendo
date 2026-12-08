@@ -54,18 +54,33 @@ pub fn fill(place: Place, now: Option<Instant>, key: impl Fn(&str) -> Option<Str
         Place::Spin(at) => spin(since(at)).to_string(),
         Place::Secs(at) => since(at).as_secs().to_string(),
         Place::Quiet(at) if since(at) >= NO_NEWS => format!(" · no news for {} min", since(at).as_secs() / 60),
-        Place::Quiet(_) => String::new(),
+        Place::QuietShort(at) if since(at) >= NO_NEWS => format!(" · quiet {} min", since(at).as_secs() / 60),
+        Place::Quiet(_) | Place::QuietShort(_) => String::new(),
         Place::Key(action) => key(action).unwrap_or_default(),
     }
 }
 
-/// The columns that the status line keeps for the parts that the draw fills: the spinner and its
-/// space, the seconds of a turn of up to 999 s, and, once the turn is quiet, the time since the
-/// last news (ACT-2).
-fn filled(quiet: bool) -> usize {
+/// The fewest chars of a step that the status line shows; with less room, the step goes.
+const STEP_AT_LEAST: usize = 6;
+
+/// The columns of the parts of the status line that the draw fills: the spinner and its space, the
+/// seconds of a turn of up to 999 s and their `s`, and, once the turn is quiet, the time since the
+/// last news in its long or its short form (ACT-2).
+fn filled(quiet: Option<&str>) -> usize {
     let spinner = SPIN.iter().map(|phase| phase.chars().count()).max().unwrap_or(1) + 1;
-    let parts = [" · 999 s"].into_iter().chain(quiet.then_some(" · no news for 99 min"));
-    spinner + parts.map(|part| part.chars().count()).sum::<usize>()
+    spinner + "999 s".len() + quiet.map_or(0, |part| part.chars().count())
+}
+
+/// What the status line shows at the width `w`, once the turn is `quiet`: the step with the room
+/// that it has, none when it has too little, and the long or the short form of the time without
+/// news. The step gives way first, then the long form (ACT-2, S81-62).
+fn fit_status(step: String, w: usize, quiet: bool) -> (Option<String>, bool) {
+    let long = quiet.then_some(" · no news for 99 min");
+    let room = w.saturating_sub(filled(long) + " · ".len());
+    if room >= STEP_AT_LEAST || !quiet {
+        return (Some(cut(step, room.max(STEP_AT_LEAST))), false);
+    }
+    (None, w < filled(long))
 }
 
 /// The time at which the turn of `th` has had no news for `NO_NEWS`: the status line then gives
@@ -82,9 +97,11 @@ pub(crate) fn status(th: &Thread, w: usize, now: Instant) -> Option<Row> {
     let start = th.busy?;
     let step = if th.asking().is_some() { "waits for your answer".to_string() } else { running_step(th).map_or_else(|| "thinking".to_string(), step_label) };
     let quiet = quiet_at(th).is_some_and(|at| now >= at);
-    let step = cut(step, w.saturating_sub(filled(quiet)).max(2));
+    let (step, short) = fit_status(step, w, quiet);
     let text = |s: String| Part::Text(piece(s, Ink::default()));
-    let parts = vec![Part::At(Place::Spin(start)), text(format!(" {step} · ")), Part::At(Place::Secs(start)), text(" s".into()), Part::At(Place::Quiet(th.news.unwrap_or(start)))];
+    let news = th.news.unwrap_or(start);
+    let step = step.map_or_else(|| " ".to_string(), |step| format!(" {step} · "));
+    let parts = vec![Part::At(Place::Spin(start)), text(step), Part::At(Place::Secs(start)), text(" s".into()), Part::At(if short { Place::QuietShort(news) } else { Place::Quiet(news) })];
     Some(row_of(parts).filled(Ink::of(Hue::Dim)))
 }
 
