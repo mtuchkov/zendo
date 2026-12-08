@@ -100,3 +100,28 @@ fn the_records_of_the_budget_are_few() {
     assert_eq!(record.expect("the record of the cycle")["dropped"].as_u64(), Some(246));
     assert!(budget.updated("Agent", c.span(1700, 1705)).is_some_and(|record| record.get("dropped").is_none()), "counted once");
 }
+
+// BUDGET-3, BUDGET-7 (S81-90): the record of a slow cycle is never dropped: in a second with 12
+// slow updates, the limit drops updates, and the cycle keeps its record with the count of them.
+#[test]
+fn a_slow_cycle_keeps_its_record_over_the_limit() {
+    let c = Clock(Instant::now());
+    let mut budget = Budget::default();
+    let updates: Vec<serde_json::Value> = (0..12).filter_map(|n| budget.updated("Key", c.span(n * 5, n * 5 + 5))).collect();
+    assert_eq!(updates.len(), 10, "the limit of a second");
+    let (_, cycle) = budget.viewed(c.span(60, 62));
+    let cycle = cycle.expect("the cycle keeps its record");
+    assert_eq!((cycle["kind"].as_str(), cycle["dropped"].as_u64()), (Some("slow_cycle"), Some(2)), "{cycle}");
+}
+
+// BUDGET-7 (S81-90): records that the limit dropped and that no later record counted are one
+// record of their count at the end.
+#[test]
+fn the_dropped_records_are_counted_at_the_end() {
+    let c = Clock(Instant::now());
+    let mut budget = Budget::default();
+    (0..13).for_each(|n| drop(budget.updated("Key", c.span(n * 5, n * 5 + 5))));
+    let last = budget.dropped().expect("a record of the dropped ones");
+    assert_eq!((last["kind"].as_str(), last["dropped"].as_u64()), (Some("slow_dropped"), Some(3)), "{last}");
+    assert!(budget.dropped().is_none(), "counted once");
+}

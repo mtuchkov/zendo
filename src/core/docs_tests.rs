@@ -244,3 +244,18 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
     d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/other/c.md", "theirs\n")], gone: vec![], waiting: vec![], busy: vec![] }));
     assert_eq!(gone(&d), [false], "a load that found the file clears it");
 }
+
+// WRITE-31 (S75-14): while writes of a path overlap, each written text ends the writes asked before
+// it: 500 saves of a path keep only the writes from the last written text on.
+#[test]
+fn a_written_text_ends_the_writes_asked_before_it() {
+    let mut d = Docs::default();
+    let a = PathBuf::from("/r/docs/notes/a.md");
+    let _ = load(&mut d);
+    let text = |n: usize| format!("save {n}\n");
+    for n in 0..500 {
+        d.update(Msg::Write { path: a.clone(), body: text(n), at: chrono::Local::now(), new: false });
+    }
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: text(498) }));
+    assert_eq!(d.load_before.len(&a), 2, "the written text and the one after it stay");
+}

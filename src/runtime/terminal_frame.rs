@@ -60,7 +60,7 @@ impl Screen {
     pub(super) fn finish(&mut self, app: &mut App, executor: &Executor, wait: Duration) {
         let running = self.writer.finish_within(wait);
         while let Ok(frame) = self.reports.try_recv() {
-            written(app, executor, &mut self.writes, frame);
+            written(app, executor, &mut self.writes, frame, chrono::Utc::now());
         }
         if let Some((number, took)) = running {
             slow(executor, &mut self.writes, (number, took), false);
@@ -153,8 +153,9 @@ impl Writes {
 
 /// The writer wrote a frame: the mouse and a selection read the frame that the terminal shows
 /// (MOUSE-1, MOUSE-2); the core hears that a result shows (FRAME-7), and a slow write is a record
-/// in the telemetry, apart from the budget (FRAME-5, FRAME-8).
-pub(super) fn written(app: &mut App, executor: &Executor, writes: &mut Writes, written: Written) {
+/// in the telemetry, apart from the budget (FRAME-5, FRAME-8). The write goes into the digest of the
+/// minute of `utc`, the clock of the loop (FRAME-9, S81-16).
+pub(super) fn written(app: &mut App, executor: &Executor, writes: &mut Writes, written: Written, utc: chrono::DateTime<chrono::Utc>) {
     if let Some((frame, hits)) = writes.wrote(written.number) {
         let mut shown = shown();
         shown.frame = Some(frame);
@@ -165,7 +166,7 @@ pub(super) fn written(app: &mut App, executor: &Executor, writes: &mut Writes, w
     }
     // Each write is in the digest of its minute; the digest of the minute before goes to the
     // telemetry (FRAME-5, FRAME-9).
-    executor.wrote(crate::runtime::digest::minute_of(chrono::Utc::now()), written.took);
+    executor.wrote(crate::runtime::digest::minute_of(utc), written.took);
     slow(executor, writes, (written.number, written.took), true);
 }
 

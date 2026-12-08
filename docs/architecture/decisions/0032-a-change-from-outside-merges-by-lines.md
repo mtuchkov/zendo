@@ -43,7 +43,8 @@ Proposed: option B. This draft waits for the review of the user.
   each side pairs with the same line of the side: each path of the edit graph that leaves the pair
   out is shorter, which tables of the longest common runs, in the band that a shortest diff can
   reach, decide exactly. A blank line is an anchor when it passes this check. So every shortest diff gives the same merge, and zendo never
-  merges where the diff3 of a shortest diff asks.
+  merges where the diff3 of a shortest diff asks. The hunks come from the Myers diff of ,
+  bounded like git's and not always shortest: a longer diff only makes zendo ask more.
 - git does not always take a shortest diff: it leaves out lines that the other text has often,
   and it limits the work of large diffs. So git asks in a few cases that zendo merges, with no
   loss, and zendo asks in many that git merges. The ignored test `the_sets_of_the_adr` builds the
@@ -57,7 +58,7 @@ Proposed: option B. This draft waits for the review of the user.
 - The tables have at most 2,000,000 cells a side. A side with no tables keeps no anchor: its
   hunks and those of the other side form one chunk, which asks unless only one side changes or
   both make the same text; so a note of 20,000 lines asks from about 50 changes a side. Release
-  builds: 5,000 lines with 50 changes a side merge in about 30 ms. The shortest diffs of the hunks have no
+  builds: 5,000 lines with 50 changes a side merge in about 30 ms. The diffs of the hunks have no
   bound: a shuffled text of 300,000 lines takes 3 to 5 s, of 1,000,000 lines 22 s. Notes are far
   smaller; a deadline on the diff, then a question, is the way out if needed.
 - In the editor, the changes of the merge go into the text of zendo as they are, with no second

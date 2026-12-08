@@ -124,7 +124,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
 fn reported(app: &mut App, executor: &Executor, writes: &mut frame::Writes, report: Option<crate::runtime::frames::Written>) -> bool {
     match report {
         Some(frame) => {
-            written(app, executor, writes, frame);
+            written(app, executor, writes, frame, chrono::Utc::now());
             false
         }
         None => true,

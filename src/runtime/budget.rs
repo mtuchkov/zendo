@@ -71,7 +71,7 @@ impl Budget {
         self.start.get_or_insert(from);
         self.since += took;
         let record = (took >= self.limit / 2).then(|| serde_json::json!({ "kind": "slow_update", "message": kind, "micros": micros(took) }));
-        record.and_then(|record| self.limited(record, to))
+        record.and_then(|record| self.limited(record, to, false))
     }
 
     /// The loop waits with no draw: the messages since the start drew nothing, and only their
@@ -94,16 +94,17 @@ impl Budget {
         let messages: serde_json::Map<String, serde_json::Value> = calls.iter().map(|(kind, calls)| ((*kind).to_string(), serde_json::json!({ "count": calls.count, "micros": micros(calls.sum), "longest_micros": micros(calls.longest) }))).collect();
         let view = to.saturating_duration_since(from);
         let record = (cycle > self.limit).then(|| serde_json::json!({ "kind": "slow_cycle", "micros": micros(cycle), "view_micros": micros(view), "messages": messages }));
-        (cycle, record.and_then(|record| self.limited(record, to)))
+        (cycle, record.and_then(|record| self.limited(record, to, true)))
     }
 
     /// At most `RECORDS_A_SECOND` records in a second; the next record after the limit counts the
-    /// ones that it dropped (S81-18).
-    fn limited(&mut self, mut record: serde_json::Value, now: Instant) -> Option<serde_json::Value> {
+    /// ones that it dropped (S81-18). The record of a slow cycle, which BUDGET-3 asks for, is never
+    /// dropped: the records of slow updates give way (S81-90).
+    fn limited(&mut self, mut record: serde_json::Value, now: Instant, kept: bool) -> Option<serde_json::Value> {
         if self.second.is_none_or(|second| now.saturating_duration_since(second) >= Duration::from_secs(1)) {
             (self.second, self.records) = (Some(now), 0);
         }
-        if self.records >= self.most {
+        if self.records >= self.most && !kept {
             self.dropped += 1;
             return None;
         }
@@ -112,6 +113,13 @@ impl Budget {
             record["dropped"] = std::mem::take(&mut self.dropped).into();
         }
         Some(record)
+    }
+
+    /// The count of the records that the limit dropped and that no record after them counted, as
+    /// one record: the end of the run writes it (BUDGET-7, S81-90).
+    pub fn dropped(&mut self) -> Option<serde_json::Value> {
+        let dropped = std::mem::take(&mut self.dropped);
+        (dropped > 0).then(|| serde_json::json!({ "kind": "slow_dropped", "dropped": dropped }))
     }
 }
 

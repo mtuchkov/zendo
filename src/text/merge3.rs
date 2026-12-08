@@ -19,7 +19,8 @@ fn lines(text: &str) -> Vec<&str> {
     text.split_inclusive('\n').collect()
 }
 
-/// The hunks of a shortest diff from `base` to `other`; next hunks are one.
+/// The hunks of the Myers diff of `similar` from `base` to `other`, bounded like the one of git and
+/// not always a shortest diff on hard inputs (S74-36); next hunks are one.
 fn hunks<'a>(base: &[&str], other: &'a [&'a str]) -> Vec<Hunk<'a>> {
     let mut out: Vec<(usize, usize, std::ops::Range<usize>)> = Vec::new();
     for op in capture_diff_slices(Algorithm::Myers, base, other) {

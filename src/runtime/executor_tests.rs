@@ -571,3 +571,16 @@ async fn the_digest_of_a_minute_goes_out_at_the_tick_and_at_the_end() {
     assert_eq!(digests.iter().map(|record| record["count"].as_u64()).collect::<Vec<_>>(), [Some(1), Some(1)], "{digests:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// BUDGET-7 (S81-90): the end of the executor writes the count of the records that the limit dropped
+// and that no later record counted.
+#[tokio::test]
+async fn the_end_writes_the_count_of_the_dropped_records() {
+    let (mut executor, dir) = measured("dropped");
+    let start = std::time::Instant::now();
+    (0..13u32).for_each(|n| executor.updated("Key", (start + Duration::from_millis(u64::from(n) * 5), start + Duration::from_millis(u64::from(n) * 5 + 5))));
+    let _ = executor.finish(Duration::from_secs(2));
+    let dropped = records(&dir, "slow_dropped");
+    assert_eq!(dropped.iter().map(|record| record["dropped"].as_u64()).collect::<Vec<_>>(), [Some(3)], "{dropped:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -237,7 +237,9 @@ impl Executor {
             // Each way out ends here, a panic too: the digest of the minute goes to the log
             // before it ends (FRAME-9, S81-19).
             let last = self.minutes.borrow_mut().flush();
-            last.into_iter().for_each(|record| self.measure(record));
+            // The records that the limit dropped and that no record counted go too (S81-90).
+            let dropped = self.budget.borrow_mut().dropped();
+            last.into_iter().chain(dropped).for_each(|record| self.measure(record));
             self.services.borrow_mut().finish(end);
         }
         if let Some(change) = self.lane.close(limit) {

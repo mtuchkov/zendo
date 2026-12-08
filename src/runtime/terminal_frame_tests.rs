@@ -68,8 +68,8 @@ async fn a_slow_write_of_a_frame_is_a_record() {
     executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 5));
     let mut writes = Writes::default();
     let write = |number, millis| crate::runtime::frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
-    written(&mut app, &executor, &mut writes, write(1, 20));
-    (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150)));
+    written(&mut app, &executor, &mut writes, write(1, 20), chrono::Utc::now());
+    (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150), chrono::Utc::now()));
     let _ = executor.finish(Duration::from_secs(2));
     let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert_eq!(records.len(), 10, "{records:?}");
@@ -129,7 +129,7 @@ async fn a_written_frame_is_the_frame_of_the_mouse() {
     let marked = ratatui::buffer::Buffer::with_lines(["S81-7 shown"]);
     writes.built(41, false, (marked.clone(), Vec::new()));
     assert_ne!(shown().frame.as_ref(), Some(&marked), "not shown before its write");
-    written(&mut app, &executor, &mut writes, crate::runtime::frames::Written { number: 41, shows: 0, took: Duration::ZERO });
+    written(&mut app, &executor, &mut writes, crate::runtime::frames::Written { number: 41, shows: 0, took: Duration::ZERO }, chrono::Utc::now());
     assert_eq!(shown().frame.as_ref(), Some(&marked));
 }
 
@@ -174,4 +174,30 @@ async fn the_frame_shows_the_frame_message_of_its_draw() {
         assert_eq!(written.shows, crate::core::app::count::frames(&app), "the count of the frame messages, this one too");
     }
     assert_eq!(crate::core::app::count::frames(&app), 2);
+}
+
+// FRAME-9, FRAME-10 (S81-16): the writes of one minute make one digest of their times: two writes
+// in one minute, 20 s apart, are one record with their two times; a write of the next minute is the
+// next record. The minute comes from the clock that the loop gives.
+#[tokio::test]
+async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-frame-minutes-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut app = crate::core::app::new::tests::app();
+    let (results, _answers) = tokio::sync::mpsc::unbounded_channel();
+    let mut executor = Executor::start_with(|_, _| Vec::new(), crate::runtime::perform::Context::default(), results);
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&dir, 6));
+    let mut writes = Writes::default();
+    let write = |number, millis| crate::runtime::frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
+    let minute = chrono::DateTime::from_timestamp(1_800_000_000 / 60 * 60 + 10, 0).expect("a time");
+    written(&mut app, &executor, &mut writes, write(1, 30), minute);
+    written(&mut app, &executor, &mut writes, write(2, 120), minute + chrono::Duration::seconds(20));
+    written(&mut app, &executor, &mut writes, write(3, 90), minute + chrono::Duration::seconds(60));
+    let _ = executor.finish(Duration::from_secs(2));
+    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "frame_writes").collect();
+    let means = |record: &serde_json::Value| record["centroids"].as_array().map(|cs| cs.iter().filter_map(|c| c[0].as_f64()).collect::<Vec<f64>>()).unwrap_or_default();
+    assert_eq!(records.len(), 2, "{records:?}");
+    assert_eq!((records[0]["count"].as_u64(), means(&records[0])), (Some(2), vec![30_000.0, 120_000.0]), "{records:?}");
+    assert_eq!((records[1]["count"].as_u64(), means(&records[1])), (Some(1), vec![90_000.0]), "{records:?}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
