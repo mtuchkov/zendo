@@ -21,42 +21,31 @@ impl Sessions {
         }
         let (program, env) = program;
         let program = program.or_else(|| std::env::var("SHELL").ok().filter(|s| !s.is_empty())).unwrap_or_else(|| "/bin/sh".into());
-        let cli = Cli::spawn_shell((&program, env), root, home, size, self.notify.clone())?;
-        cli.watch(self.watched[shell(i)]);
-        self.slots[shell(i)] = Some(cli);
-        self.snapped[shell(i)] = None;
+        let cli = Cli::spawn_shell((&program, env), root, home, size, self.wakes())?;
+        self.took(shell(i), cli);
         Ok(())
     }
 
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
-    /// `enter` (TERM-1, TERM-21).
+    /// `enter` (TERM-1, TERM-21). The thread of the terminal tells when the prompt is ready.
     pub fn put(&mut self, i: usize, command: &str, run: bool) {
         self.pending[shell(i)] = Some((command.to_string(), run));
-        self.write_pending();
-    }
-
-    /// Write the text that waits for a shell whose prompt is ready.
-    pub(super) fn write_pending(&mut self) {
-        let ready: Vec<usize> = (0..self.slots.len()).filter(|n| self.pending[*n].is_some() && self.cli(*n).is_some_and(Cli::ready)).collect();
-        for n in ready {
-            let (Some((text, run)), Some(c)) = (self.pending[n].take(), self.slots[n].as_ref()) else { continue };
-            let bracketed = c.with_screen(|s| s.bracketed_paste());
-            let mut bytes = keys::paste(&crate::text::shell::for_shell(&text, bracketed), bracketed);
-            if run {
-                bytes.push(b'\r');
-                c.with_recorder(|r| r.run(&text));
-            }
-            c.write(&bytes);
+        if let Some(c) = self.cli(shell(i)) {
+            c.want_ready(true);
         }
     }
 
-    /// A shell without marks whose command went in, printed, and is quiet and free again: the
-    /// command ended (TERM-27).
-    pub(super) fn free_shells(&mut self) {
-        for c in self.slots[SESSIONS..].iter().flatten() {
-            let (busy, last) = (c.busy(), c.last_output());
-            c.with_recorder(|r| r.poll_free(busy, last, std::time::Instant::now()));
+    /// The prompt of slot `n` is ready: the text that waits for it goes in.
+    pub(super) fn write_pending(&mut self, n: usize) {
+        self.cli(n).inspect(|c| c.want_ready(false));
+        let (Some((text, run)), Some(c)) = (self.pending[n].take(), self.slots[n].as_ref()) else { return };
+        let bracketed = c.with_screen(|s| s.bracketed_paste());
+        let mut bytes = keys::paste(&crate::text::shell::for_shell(&text, bracketed), bracketed);
+        if run {
+            bytes.push(b'\r');
+            c.with_recorder(|r| r.run(&text));
         }
+        c.write(&bytes);
     }
 }
 

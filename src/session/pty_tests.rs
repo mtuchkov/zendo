@@ -1,4 +1,5 @@
 use super::*;
+use std::time::Duration;
 
 // TERM-76: the terminal of zendo is not a VTE terminal: the shell does not get `VTE_VERSION`, so
 // `/etc/profile.d/vte.sh` adds no marks of its own to the shell.
@@ -36,7 +37,7 @@ fn a_paste_waits_for_a_program_that_does_not_read() {
     let mut b = CommandBuilder::new("sh");
     b.args(["-c", &format!("sleep 2; cat > '{}'", out.display())]);
     b.cwd(&dir);
-    let cli = Cli::start(b, (24, 80), Arc::new(tokio::sync::Notify::new()), PathBuf::new(), true).expect("a program in a terminal");
+    let cli = Cli::start(b, (24, 80), (Arc::new(tokio::sync::Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
     let lines: String = (0..1600).map(|n| format!("line {n:05} of the paste, with some words after it\n")).collect();
     let start = Instant::now();
     cli.write(lines.as_bytes());
@@ -66,7 +67,7 @@ fn the_answer_to_a_question_of_the_program_comes_after_the_input_before_it() {
     let want = paste.len() + 6;
     b.args(["-c", &format!("stty raw -echo; sleep 2; printf '\\033[6n'; head -c {want} > '{}'", got.display())]);
     b.cwd(&dir);
-    let cli = Cli::start(b, (24, 80), Arc::new(tokio::sync::Notify::new()), PathBuf::new(), true).expect("a program in a terminal");
+    let cli = Cli::start(b, (24, 80), (Arc::new(tokio::sync::Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
     // The paste fills the input of the terminal before the question: most of it waits in the
     // queue, and the answer waits behind it (S81-46).
     std::thread::sleep(Duration::from_millis(700));
@@ -91,7 +92,7 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     let start = |script: &str| {
         let mut b = CommandBuilder::new("sh");
         b.args(["-c", script]);
-        let cli = Cli::start(b, (24, 80), Arc::new(tokio::sync::Notify::new()), PathBuf::new(), true).expect("a program in a terminal");
+        let cli = Cli::start(b, (24, 80), (Arc::new(tokio::sync::Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
         cli.write(paste.as_bytes());
         cli
     };
@@ -116,4 +117,81 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     }
     assert_eq!(held, [0, 1, 0], "a stopped terminal, a program that ended and a dropped terminal keep no thread");
     drop(ends);
+}
+
+/// A terminal of `script` whose changes come to the test, keyed `id`; with `hooks`, a session.
+fn told(script: &str, id: u64, hooks: Option<Hooks>) -> (Cli, std::sync::mpsc::Receiver<(u64, super::super::watch::Change)>) {
+    let mut b = CommandBuilder::new("sh");
+    b.args(["-c", script]);
+    let (to, changes) = std::sync::mpsc::channel();
+    let tell = Tell { id, to, wake: Arc::default() };
+    (Cli::start(b, (24, 80), (Arc::default(), tell), hooks).expect("a program in a terminal"), changes)
+}
+
+/// The changes that came within `wait`, until one matches `until`.
+fn changes_until(changes: &std::sync::mpsc::Receiver<(u64, super::super::watch::Change)>, wait: Duration, until: impl Fn(&super::super::watch::Change) -> bool) -> Vec<(u64, super::super::watch::Change)> {
+    let end = Instant::now() + wait;
+    let mut got = Vec::new();
+    while let Ok(change) = changes.recv_timeout(end.saturating_duration_since(Instant::now())) {
+        let done = until(&change.1);
+        got.push(change);
+        if done {
+            break;
+        }
+    }
+    got
+}
+
+// ASYNC-1, BUDGET-1: the stop of a terminal does not wait for its program, also one that does not
+// end at a hang-up: the thread that waits for it ends it, and tells its end with the id of the
+// terminal.
+#[test]
+fn a_stop_does_not_wait_for_the_program() {
+    let (cli, changes) = told("trap '' HUP; sleep 1000", 7, None);
+    let pid = cli.pid().expect("a program");
+    std::thread::sleep(Duration::from_millis(200));
+    let start = Instant::now();
+    cli.stop();
+    assert!(start.elapsed() < crate::runtime::budget::BUDGET, "the stop waited {:?}", start.elapsed());
+    let got = changes_until(&changes, Duration::from_secs(10), |c| matches!(c, super::super::watch::Change::Ended));
+    assert!(matches!(got.last(), Some((7, super::super::watch::Change::Ended))), "{got:?}");
+    let gone = rustix::process::Pid::from_raw(i32::try_from(pid).unwrap_or(0)).is_none_or(|pid| rustix::process::test_kill_process(pid).is_err());
+    assert!(gone, "the program ended");
+}
+
+// ASYNC-1, SESSIONS-17, ATTN-1, CLIMSG-1: the hooks of a session write its state and its messages:
+// the thread of its terminal tells the new state, the end of the turn and the message, with no
+// ask of the loop; the end of the program comes by itself too.
+#[test]
+fn a_session_tells_its_hooks_and_its_end() {
+    let dir = crate::runtime::test_folder::temp("zendo-pty-told");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (state, messages) = (dir.join("1.state"), dir.join("1.messages"));
+    let prompt = r#"{"hook_event_name":"UserPromptSubmit","prompt":"hello"}"#;
+    let script = format!("printf works > '{s}'; sleep 0.5; printf '%s\\n' '{prompt}' >> '{m}'; printf idle > '{s}'; sleep 0.5", s = state.display(), m = messages.display());
+    let hooks = Hooks { state, inbox: Some(Inbox::new(messages)) };
+    let (cli, changes) = told(&script, 3, Some(hooks));
+    let got = changes_until(&changes, Duration::from_secs(15), |c| matches!(c, super::super::watch::Change::Ended));
+    let kinds: Vec<String> = got.iter().map(|(id, c)| format!("{id} {c:?}")).collect();
+    assert!(got.iter().all(|(id, _)| *id == 3), "{kinds:?}");
+    let has = |f: &dyn Fn(&super::super::watch::Change) -> bool| got.iter().any(|(_, c)| f(c));
+    use super::super::watch::Change;
+    assert!(has(&|c| matches!(c, Change::Seen(seen) if seen.state == crate::session::State::Idle)), "{kinds:?}");
+    assert!(has(&|c| matches!(c, Change::Finished)), "{kinds:?}");
+    assert!(has(&|c| matches!(c, Change::Messages(m) if *m == [crate::session::Message::Prompt("hello".into())])), "{kinds:?}");
+    assert!(matches!(got.last(), Some((_, Change::Ended))), "{kinds:?}");
+    drop(cli);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ASYNC-1, BUDGET-1: a terminal whose program is quiet tells nothing: the loop does not wake for it.
+#[test]
+fn a_quiet_terminal_tells_nothing() {
+    let (cli, changes) = told("printf ready; sleep 1000", 1, None);
+    std::thread::sleep(Duration::from_millis(500));
+    let before: Vec<_> = changes.try_iter().collect();
+    let quiet: Vec<_> = changes_until(&changes, Duration::from_millis(1500), |_| false);
+    assert!(quiet.is_empty(), "before {before:?}, then {quiet:?}");
+    cli.stop();
 }

@@ -16,11 +16,17 @@ mod pty;
 mod pty_io;
 mod screen;
 mod shells;
+mod teller;
+mod watch;
 
 pub use facts::{Fact, News, Snap};
 pub use messages::{Message, plain};
 pub use pty::Cli;
 pub use shells::{TERMINALS, shell};
+use watch::{Change, Seen};
+
+/// A change that a terminal told, with its id.
+type Told = (teller::Id, Change);
 
 use crate::core::app::SESSIONS;
 use std::path::Path;
@@ -77,6 +83,15 @@ pub const SLOTS: usize = SESSIONS + TERMINALS;
 pub struct Sessions {
     /// Wakes the terminal loop when a session prints.
     pub notify: Arc<tokio::sync::Notify>,
+    /// Wakes the loop when a terminal told a change (ASYNC-1).
+    pub changed: Arc<tokio::sync::Notify>,
+    /// Where the threads of the terminals send their changes, and the changes, keyed by terminal.
+    to: std::sync::mpsc::Sender<Told>,
+    changes: std::sync::mpsc::Receiver<Told>,
+    /// The id of the next terminal.
+    next: teller::Id,
+    /// What the threads of the terminals told last.
+    seen: Vec<Option<Seen>>,
     slots: Vec<Option<Cli>>,
     /// Text for a shell when its prompt is ready, and whether `enter` runs it.
     pending: Vec<Option<(String, bool)>>,
@@ -93,7 +108,8 @@ impl Default for Sessions {
         fn none<T>() -> Vec<Option<T>> {
             (0..SLOTS).map(|_| None).collect()
         }
-        Sessions { notify: Arc::default(), slots: none(), pending: none(), snapped: none(), told: none(), watched: vec![false; SLOTS] }
+        let (to, changes) = std::sync::mpsc::channel();
+        Sessions { notify: Arc::default(), changed: Arc::default(), to, changes, next: 0, seen: none(), slots: none(), pending: none(), snapped: none(), told: none(), watched: vec![false; SLOTS] }
     }
 }
 
@@ -117,11 +133,23 @@ impl Sessions {
             return Ok(());
         }
         let dir = root.join(".zendo").join("sessions");
-        let cli = Cli::spawn(cmd, resume, root, &dir, n, size, self.notify.clone())?;
+        let cli = Cli::spawn(cmd, resume, (root, &dir), n, size, self.wakes())?;
+        self.took(n, cli);
+        Ok(())
+    }
+
+    /// The wakes of a new terminal: its screen, and its changes with an id of its own.
+    fn wakes(&mut self) -> (Arc<tokio::sync::Notify>, teller::Tell) {
+        self.next += 1;
+        (self.notify.clone(), teller::Tell { id: self.next, to: self.to.clone(), wake: self.changed.clone() })
+    }
+
+    /// Slot `n` has the new terminal `cli`.
+    fn took(&mut self, n: usize, cli: Cli) {
         cli.watch(self.watched[n]);
         self.slots[n] = Some(cli);
         self.snapped[n] = None;
-        Ok(())
+        self.seen[n] = Some(Seen::start(n >= SESSIONS));
     }
 
     /// Input for session `n`: keys, paste. `enter` in a shell starts a command (TERM-27).
@@ -192,15 +220,28 @@ impl Sessions {
     }
 
     /// What the model does not know yet: the facts of the slots, the programs that ended, the
-    /// turns that ended, the messages of Claude Code. None: nothing is new.
+    /// turns that ended, the messages of Claude Code, as the terminals told them. None: nothing
+    /// is new. A change of a terminal that is gone changes nothing.
     pub fn news(&mut self) -> Option<News> {
-        let ended = self.tick();
-        let (messages, finished) = (self.messages(), self.finished());
+        let mut news = News::default();
+        while let Ok((id, change)) = self.changes.try_recv() {
+            let Some(n) = self.slots.iter().position(|c| c.as_ref().is_some_and(|c| c.id() == id)) else { continue };
+            match change {
+                Change::Seen(seen) => self.seen[n] = Some(seen),
+                Change::Finished => news.finished.push(n),
+                Change::Ready => self.write_pending(n),
+                Change::Messages(messages) => news.messages.extend(messages.into_iter().map(|m| (n, m))),
+                Change::Ended => {
+                    (self.slots[n], self.pending[n], self.seen[n]) = (None, None, None);
+                    news.ended.push(n);
+                }
+            }
+        }
         let facts: Vec<Option<Fact>> = (0..SLOTS).map(|n| self.fact(n)).collect();
-        let same = facts == self.told && ended.is_empty() && finished.is_empty() && messages.is_empty();
+        let same = facts == self.told && news.ended.is_empty() && news.finished.is_empty() && news.messages.is_empty();
         (!same).then(|| {
             self.told.clone_from(&facts);
-            News { facts, ended, finished, messages }
+            News { facts, ..news }
         })
     }
 
@@ -211,33 +252,9 @@ impl Sessions {
     }
 
     fn fact(&self, n: usize) -> Option<Fact> {
-        let c = self.cli(n)?;
-        let shell = n >= SESSIONS;
+        let (c, seen) = (self.cli(n)?, self.seen[n].clone()?);
         let pending = self.pending[n].as_ref().map(|(text, _)| text.clone());
-        Some(Fact { state: c.state(), pid: c.pid(), busy: shell && c.busy(), pending, result: shell.then(|| c.with_recorder(|r| r.result())).flatten() })
-    }
-
-    /// Read the states, and take the sessions that ended: their numbers.
-    fn tick(&mut self) -> Vec<usize> {
-        let ended: Vec<usize> = self.slots.iter_mut().enumerate().filter_map(|(n, s)| s.as_mut().is_some_and(Cli::ended).then_some(n)).collect();
-        for n in &ended {
-            self.slots[*n] = None;
-            self.pending[*n] = None;
-        }
-        self.slots.iter_mut().flatten().for_each(Cli::read_state);
-        self.free_shells();
-        self.write_pending();
-        ended
-    }
-
-    /// The prompts and answers of each Claude Code session since the last call (CLIMSG-1).
-    fn messages(&mut self) -> Vec<(usize, Message)> {
-        self.slots[..SESSIONS].iter_mut().enumerate().filter_map(|(n, s)| s.as_mut().map(|c| (n, c))).flat_map(|(n, c)| c.messages().into_iter().map(move |m| (n, m))).collect()
-    }
-
-    /// The sessions whose turn or command ended since the last call (ATTN-1).
-    fn finished(&mut self) -> Vec<usize> {
-        self.slots.iter_mut().enumerate().filter_map(|(n, s)| s.as_mut().is_some_and(Cli::finished).then_some(n)).collect()
+        Some(Fact { state: seen.state, pid: c.pid(), busy: seen.busy, pending, result: seen.result })
     }
 
     /// Stop each session.

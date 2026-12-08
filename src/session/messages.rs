@@ -1,7 +1,7 @@
 //! The messages of a Claude Code session (docs/zendo/cli-messages.md): the hooks of "prompt sent",
-//! "stop" and "session start" append their input to a file of the session, one line each; zendo
-//! takes the new whole lines on each tick. Each input names the transcript of the conversation,
-//! where zendo reads the steps of the turn.
+//! "stop" and "session start" append their input to a file of the session, one line each; the
+//! thread of the terminal takes the new whole lines when the file changed. Each input names the
+//! transcript of the conversation, where zendo reads the steps of the turn.
 
 use super::transcript::Tail;
 use std::io::{Read, Seek, SeekFrom};
@@ -23,10 +23,23 @@ pub enum Message {
     Session { id: String, clear: bool },
 }
 
+/// The size and the time of a file at the last look: a file that keeps both is not read again.
+#[derive(Debug, Default)]
+pub struct Stamp(Option<(u64, std::time::SystemTime)>);
+
+impl Stamp {
+    /// The file at `path` changed since the last call, or came, or went.
+    pub fn changed(&mut self, path: &Path) -> bool {
+        let now = std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().unwrap_or(std::time::UNIX_EPOCH)));
+        now != std::mem::replace(&mut self.0, now)
+    }
+}
+
 /// The file of the messages of a session, and how far zendo read it.
 #[derive(Debug)]
 pub struct Inbox {
     path: PathBuf,
+    stamp: Stamp,
     read: u64,
     /// The transcript that the last hook named.
     transcript: Option<Tail>,
@@ -36,14 +49,14 @@ pub struct Inbox {
 
 impl Inbox {
     pub fn new(path: PathBuf) -> Self {
-        Inbox { path, read: 0, transcript: None, said: Vec::new() }
+        Inbox { path, stamp: Stamp::default(), read: 0, transcript: None, said: Vec::new() }
     }
 
     /// The messages since the last call: the prompts and the new conversations of the hooks, then
     /// the steps of the transcript, then the answers of the hooks. A line that a hook or Claude
-    /// Code still writes waits for the next call.
+    /// Code still writes waits for the next call. A file whose size and time stayed is not read.
     pub fn take(&mut self) -> Vec<Message> {
-        let text = new_lines(&self.path, &mut self.read);
+        let text = if self.stamp.changed(&self.path) { new_lines(&self.path, &mut self.read) } else { String::new() };
         let lines: Vec<serde_json::Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
         let mut steps = self.transcript.as_mut().map(Tail::take).unwrap_or_default();
         lines.iter().for_each(|v| steps.extend(self.follow(v)));

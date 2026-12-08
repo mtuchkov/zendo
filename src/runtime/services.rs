@@ -36,7 +36,9 @@ impl Services {
         // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = sink.clone();
         let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
-        Self { sink, wake: Arc::new(Notify::new()), finder: None, walk: crate::docs::grep::walk, agent: None, terms: Sessions::default(), telemetry: Default::default(), player }
+        // The terminals tell their changes with the wake of the services (ASYNC-1).
+        let terms = Sessions::default();
+        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -167,7 +169,8 @@ impl Services {
 
     /// The messages that the services have now, without a wait.
     pub fn poll(&mut self) -> Vec<Msg> {
-        self.finder.iter().flat_map(Worker::poll).map(Msg::Found).collect()
+        let found = self.finder.iter().flat_map(Worker::poll).map(Msg::Found);
+        found.chain(self.terms.news().map(|news| Msg::Terms(Box::new(news)))).collect()
     }
 
     /// The next message of a service, after a wait of at most `timeout`: for a test.

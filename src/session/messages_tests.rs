@@ -148,3 +148,19 @@ fn an_unknown_transcript_line_gives_nothing() {
     assert_eq!(inbox.take(), vec![Message::Prompt("go".into()), Message::Answer("Done.".into())]);
     let _ = (std::fs::remove_file(&path), std::fs::remove_file(&t));
 }
+
+// ASYNC-1: the thread of a terminal reads a file of the hooks again only when its size or its time
+// changed, or when it came or went.
+#[test]
+fn a_file_that_stayed_is_not_read_again() {
+    let (path, _) = inbox("stamp");
+    let mut stamp = Stamp::default();
+    assert!(!stamp.changed(&path), "no file, as before");
+    append(&path, "one\n");
+    assert!(stamp.changed(&path), "the file came");
+    assert!(!stamp.changed(&path), "the file stayed");
+    append(&path, "two\n");
+    assert!(stamp.changed(&path), "the file grew");
+    std::fs::remove_file(&path).unwrap();
+    assert!(stamp.changed(&path), "the file went");
+}

@@ -40,3 +40,48 @@ async fn only_a_watched_terminal_wakes_the_loop() {
     s.stop_all();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The news of `s` after each wake of its changes, until `done` holds or `wait` passes.
+async fn news_until(s: &mut Sessions, wait: Duration, done: impl Fn(&Sessions, &News) -> bool) -> bool {
+    let end = tokio::time::Instant::now() + wait;
+    loop {
+        let news = s.news().unwrap_or_default();
+        if done(s, &news) {
+            return true;
+        }
+        if tokio::time::timeout_at(end, s.changed.notified()).await.is_err() {
+            return false;
+        }
+    }
+}
+
+// ASYNC-1, TERM-1: the text for a shell goes in when the terminal tells that its prompt is ready,
+// and the end of the shell comes as news with a wake of its own: the loop asks no process.
+#[tokio::test]
+async fn a_shell_tells_its_prompt_and_its_end() {
+    let dir = folder("told");
+    let mut s = Sessions::default();
+    let n = shell(1);
+    s.open_shell(1, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
+    s.put(1, "echo put-$((40+2))", true);
+    assert!(news_until(&mut s, Duration::from_secs(10), |s, _| s.text(n).contains("put-42")).await, "the text went in: {}", s.text(n));
+    s.write(n, b"exit\r");
+    assert!(news_until(&mut s, Duration::from_secs(10), |_, news| news.ended == [n]).await, "the end came");
+    assert!(!s.running(n));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ASYNC-1: a change of a terminal that is gone does not reach the terminal that took its slot.
+#[tokio::test]
+async fn a_change_of_a_gone_terminal_changes_nothing() {
+    let dir = folder("gone");
+    let mut s = Sessions::default();
+    let n = shell(2);
+    s.open_shell(2, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
+    let old = s.cli(n).map(Cli::id).unwrap_or_default() + 1000;
+    s.to.send((old, Change::Ended)).unwrap();
+    let news = s.news().unwrap_or_default();
+    assert!(news.ended.is_empty() && s.running(n), "{news:?}");
+    s.stop_all();
+    let _ = std::fs::remove_dir_all(&dir);
+}

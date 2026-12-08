@@ -23,9 +23,15 @@ fn running(name: &str) -> (std::path::PathBuf, App) {
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
-    // The mock writes the input of the "session start" hook before `tick 1`: one more tick reads it
-    // now. Read later, with the first turn, it would open the transcript after the steps of the turn.
-    a.tick();
+    // The mock writes the input of the "session start" hook before `tick 1`: the thread of the
+    // terminal reads it at its next look, within 100 ms of the output, and the ticks of one second
+    // take it now (ASYNC-1). Read later, with the first turn, it would open the transcript after
+    // the steps of the turn.
+    let end = Instant::now() + Duration::from_secs(1);
+    while Instant::now() < end {
+        a.tick();
+        std::thread::sleep(Duration::from_millis(20));
+    }
     (root, a)
 }
 

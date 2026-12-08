@@ -1,18 +1,17 @@
 //! One Claude Code process in a pseudo terminal, with its screen in a terminal emulator.
 
 use super::output::Recorder;
-use super::messages::{Inbox, Message};
-use super::{Command, Resume, State, hooks};
-use portable_pty::{Child, CommandBuilder, MasterPty, PtySize};
+use super::messages::Inbox;
+use super::teller::{Hooks, Id, Tell, Teller};
+use super::{Command, Resume, hooks};
+use portable_pty::{CommandBuilder, MasterPty, PtySize};
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 /// Lines of the screen kept after they scroll off it.
 const SCROLLBACK: usize = 2000;
-/// A session that reported *works* and printed nothing for this long is idle (SESSIONS-17).
-const QUIET: Duration = Duration::from_secs(3);
 
 /// Answers to the queries of the program: the cursor position and the device attributes; and the
 /// result of the last command of a shell (TERM-23).
@@ -39,24 +38,22 @@ use super::shells::{agent_env_for_shell, for_terminal};
 type Screen = Arc<Shared>;
 
 pub struct Cli {
-    child: Box<dyn Child + Send + Sync>,
-    /// The master of the terminal, for its size and the group of its program only: its open
-    /// file does not block, and the threads of `pty_io` read and write it (S81-45).
+    /// The terminal among the ones that ran: its changes go to it only.
+    id: Id,
+    pid: Option<u32>,
+    /// The master of the terminal, for its size only: its open file does not block, and the
+    /// threads of `pty_io` read and write it (S81-45).
     master: Box<dyn MasterPty + Send>,
-    /// The input of the program, and the flag that keeps the threads of its terminal (S81-37).
-    writer: super::pty_io::Input,
-    alive: Arc<std::sync::atomic::AtomicBool>,
+    /// The input of the program, the flag that keeps the threads of its terminal (S81-37), and the
+    /// stop of the program.
+    threads: super::pty_io::Threads,
     screen: Screen,
     last_output: Arc<Mutex<Instant>>,
-    state_file: PathBuf,
-    reported: Option<State>,
-    /// A shell of a terminal, not Claude Code: no hooks, busy while a command runs.
-    shell: bool,
+    /// The file of the state of a session, which its hooks write; none for a shell.
+    state_file: Option<PathBuf>,
     started: Instant,
-    /// A hook reported *works*, or the shell ran a command, since the last end (ATTN-1, ATTN-6).
-    worked: bool,
-    /// The messages from the hooks of Claude Code (CLIMSG-2); none for a shell.
-    inbox: Option<Inbox>,
+    /// Text waits for the prompt: the thread of the terminal tells when it is ready.
+    wants: Arc<std::sync::atomic::AtomicBool>,
     /// The model watches the screen: only then does output wake the loop (SUB-2).
     watched: Arc<std::sync::atomic::AtomicBool>,
 }
@@ -73,7 +70,7 @@ impl Cli {
     /// Start `cmd`, then `id`, in `cwd`, on a screen of `size`, with the variables of the agents
     /// `env` (ENV-1). Only Claude Code gets the hooks; a tool without them has its state from the
     /// activity of its terminal (CODEXCLI-2, CODEXCLI-3).
-    pub fn spawn((cmd, env): (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, cwd: &Path, dir: &Path, n: usize, size: (u16, u16), notify: Arc<tokio::sync::Notify>) -> std::io::Result<Cli> {
+    pub fn spawn((cmd, env): (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, (cwd, dir): (&Path, &Path), n: usize, size: (u16, u16), wakes: (Arc<tokio::sync::Notify>, Tell)) -> std::io::Result<Cli> {
         std::fs::create_dir_all(dir)?;
         let state_file = dir.join(format!("{}.state", n + 1));
         let _ = std::fs::remove_file(&state_file);
@@ -89,37 +86,46 @@ impl Cli {
         b.args(resume.prompt);
         b.cwd(cwd);
         b.env("TERM", "xterm-256color");
-        let mut cli = Cli::start(b, size, notify, state_file, false)?;
-        cli.inbox = cmd.claude.then(|| Inbox::new(messages));
-        Ok(cli)
-    }
-
-    /// The prompts and answers that the hooks reported since the last call (CLIMSG-1).
-    pub fn messages(&mut self) -> Vec<Message> {
-        self.inbox.as_mut().map(Inbox::take).unwrap_or_default()
+        // The messages come from the hooks of Claude Code (CLIMSG-1).
+        let hooks = Hooks { state: state_file, inbox: cmd.claude.then(|| Inbox::new(messages)) };
+        Cli::start(b, size, wakes, Some(hooks))
     }
 
     /// Start the shell `program` of a terminal in `cwd`, with the variables of the agents `env`
     /// (ENV-1) and with `home` as the home directory if it is given (TERM-12). The shell starts as it
     /// is: zendo gives it no startup file and no variable for its startup files (TERM-77).
-    pub fn spawn_shell((program, env): (&str, &std::collections::BTreeMap<String, String>), cwd: &Path, home: Option<&Path>, size: (u16, u16), notify: Arc<tokio::sync::Notify>) -> std::io::Result<Cli> {
+    pub fn spawn_shell((program, env): (&str, &std::collections::BTreeMap<String, String>), cwd: &Path, home: Option<&Path>, size: (u16, u16), wakes: (Arc<tokio::sync::Notify>, Tell)) -> std::io::Result<Cli> {
         let mut b = CommandBuilder::new(program);
         agent_env_for_shell(&mut b, env);
         for_terminal(&mut b, cwd, home);
-        Cli::start(b, size, notify, PathBuf::new(), true)
+        Cli::start(b, size, wakes, None)
     }
 
-    fn start(b: CommandBuilder, size: (u16, u16), notify: Arc<tokio::sync::Notify>, state_file: PathBuf, shell: bool) -> std::io::Result<Cli> {
+    /// Start the program of `b` in a terminal of `size`: a session with `hooks`, a shell with
+    /// none. Its threads wake the loop with `notify` for its screen, and tell its changes to `tell`.
+    fn start(b: CommandBuilder, size: (u16, u16), (notify, tell): (Arc<tokio::sync::Notify>, Tell), hooks: Option<Hooks>) -> std::io::Result<Cli> {
         let err = |e: anyhow::Error| std::io::Error::other(e.to_string());
         let pair = portable_pty::native_pty_system().openpty(pty_size(size)).map_err(err)?;
         let child = pair.slave.spawn_command(b).map_err(err)?;
         drop(pair.slave);
         let parser = vt100::Parser::new_with_callbacks(nz(size.0), nz(size.1), SCROLLBACK, Replies::default());
         let screen: Screen = Arc::new(Shared { parser: Mutex::new(parser), waiting: Default::default() });
-        let started = Instant::now();
-        let (last_output, watched) = (Arc::new(Mutex::new(started)), Arc::default());
-        let (writer, alive) = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)))?;
-        Ok(Cli { child, master: pair.master, writer, alive, screen, last_output, state_file, reported: None, shell, started, worked: false, inbox: None, watched })
+        let (started, id, pid) = (Instant::now(), tell.id, child.process_id());
+        let (last_output, watched, wants) = (Arc::new(Mutex::new(started)), Arc::default(), Arc::default());
+        let state_file = hooks.as_ref().map(|hooks| hooks.state.clone());
+        let teller = Teller::new((state_file.is_none(), started), tell, hooks, pid, Arc::clone(&wants));
+        let threads = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)), (child, teller))?;
+        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched })
+    }
+
+    /// The terminal among the ones that ran.
+    pub fn id(&self) -> Id {
+        self.id
+    }
+
+    /// Text waits for the prompt, or no more: the thread of the terminal tells when it is ready.
+    pub fn want_ready(&self, on: bool) {
+        self.wants.store(on, std::sync::atomic::Ordering::SeqCst);
     }
 
     /// The model watches the screen of this program, or no more.
@@ -127,23 +133,8 @@ impl Cli {
         self.watched.store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// A shell runs a command: the foreground process group of the terminal is not the shell.
-    pub fn busy(&self) -> bool {
-        #[cfg(unix)]
-        if let (Some(group), Some(pid)) = (self.master.process_group_leader(), self.pid()) {
-            return i64::from(group) != i64::from(pid);
-        }
-        false
-    }
-
-    /// The program printed and then was quiet for a moment: its prompt is ready for input.
-    pub fn ready(&self) -> bool {
-        let last = self.last_output.lock().map(|t| *t).unwrap_or(self.started);
-        (last > self.started && last.elapsed() > Duration::from_millis(150)) || self.started.elapsed() > Duration::from_secs(3)
-    }
-
     pub fn pid(&self) -> Option<u32> {
-        self.child.process_id()
+        self.pid
     }
 
     /// Run `f` with the recorder of the results of the commands.
@@ -164,7 +155,7 @@ impl Cli {
     /// program to read them (S81-33).
     pub fn write(&self, bytes: &[u8]) {
         self.screen.lock().screen_mut().set_scrollback(0);
-        let _ = self.writer.send(bytes.to_vec());
+        let _ = self.threads.input.send(bytes.to_vec());
     }
 
     pub fn scroll(&self, up: bool) {
@@ -178,54 +169,11 @@ impl Cli {
         self.screen.lock().set_size(nz(size.0), nz(size.1));
     }
 
-    pub fn ended(&mut self) -> bool {
-        !matches!(self.child.try_wait(), Ok(None))
-    }
-
-    pub fn read_state(&mut self) {
-        if self.shell {
-            return;
-        }
-        if let Some(s) = hooks::read(&self.state_file) {
-            self.reported = Some(s);
-        }
-    }
-
-    /// The state that a hook reported; without one, *works* while the session prints (SESSIONS-17).
-    pub fn state(&self) -> State {
-        if self.shell {
-            return if self.busy() { State::Works } else { State::Idle };
-        }
-        let quiet = self.last_output.lock().map(|t| t.elapsed()).unwrap_or_default();
-        match self.reported {
-            Some(State::Works) | None if quiet > QUIET => State::Idle,
-            None if quiet > Duration::from_secs(1) => State::Idle,
-            None => State::Works,
-            Some(s) => s,
-        }
-    }
-
-    /// The turn or the command ended since the last call: a hook reported *works* and then *idle* or
-    /// *waits*, or the shell ran a command and is at its prompt again. A state that no hook
-    /// reported does not count (ATTN-1, ATTN-6).
-    pub fn finished(&mut self) -> bool {
-        let (works, stopped) = if self.shell {
-            let busy = self.busy();
-            (busy, !busy)
-        } else {
-            (self.reported == Some(State::Works), matches!(self.reported, Some(State::Idle | State::Waits)))
-        };
-        self.worked |= works;
-        let end = self.worked && stopped;
-        self.worked &= !end;
-        end
-    }
-
-    pub fn stop(mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        if !self.shell {
-            let _ = std::fs::remove_file(&self.state_file);
+    /// Stop the program: the thread that waits for it stops it, so the loop does not wait.
+    pub fn stop(self) {
+        let _ = self.threads.stop.send(());
+        if let Some(state) = &self.state_file {
+            let _ = std::fs::remove_file(state);
         }
     }
 }
@@ -254,14 +202,14 @@ impl Cli {
     /// tells which of them are there still (S81-48).
     #[cfg(test)]
     pub(super) fn threads(&self) -> std::sync::Weak<std::sync::atomic::AtomicBool> {
-        Arc::downgrade(&self.alive)
+        Arc::downgrade(&self.threads.alive)
     }
 }
 
 /// The threads of the terminal end with it, also while its program runs on (S81-37).
 impl Drop for Cli {
     fn drop(&mut self) {
-        self.alive.store(false, std::sync::atomic::Ordering::SeqCst);
+        self.threads.alive.store(false, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
