@@ -700,6 +700,18 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     write mode to read mode takes 82-102 ms and the second and third page down 8-12 ms, with or
     without annotations: over the 8 ms of BUDGET-1; to profile in stage 8 (8.2), or earlier if a
     step touches that path.
+    8.2b (2026-12-08, release, the driver, a rust file, `update` alone): the undo diff of a save
+    (`Op::diff`) took 17-29 ms of `esc` on 100,000 lines: it now scans the bytes in blocks (C31
+    commit). After it: 100,000 lines `esc` 40-60 ms, `i` 20-24 ms, PgDn 0.3-2.3 ms; 30,000 lines
+    `esc` 11 ms, `i` 7.6 ms; 10,000 lines `esc` 2.9 ms, `i` 2.8 ms. What is left on 100,000 lines,
+    each a pass or a copy of the whole text: the start of the editor (`document`: one `String`
+    for each line, 9-18 ms), the read model of `cursor_to_read` (15 ms), the copies of the text
+    in the save (`Writes::ask`, the library, the loads; about 15 ms), `keep_log` (4-6 ms) and
+    the steps around them (about 10 ms). Open question: the design that fits 100,000 lines is
+    one shared text (`Arc<str>`) for the save path (the loglet, the writes, the library), a
+    line index over one buffer in place of a `String` for each line in the editor, and the read
+    model in pieces (as C29). Default: accept the budget up to about 20,000 lines of code, and do
+    that design when a user works on larger files.
     (C32, 2026-12-07, found in the D28-12 fix) Enter at column 0 of an indented code line
     doubles the indent: "    fn two() {" becomes "" and "        fn two() {" (`src/text/editor/
     fence.rs`). An editor defect outside this branch's scope; to fix with a test after stage 7.

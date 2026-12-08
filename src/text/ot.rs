@@ -96,17 +96,23 @@ impl Op {
 
     /// The operation that makes `b` from `a`: the chars between the same start and the same end
     /// go, the new chars come in their place.
+    /// A scan of the bytes, back to the start of a char: no char of a large text is copied (C31).
     pub fn diff(a: &str, b: &str) -> Op {
-        let (ac, bc): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-        let pre = ac.iter().zip(&bc).take_while(|(x, y)| x == y).count();
-        let most = ac.len().min(bc.len()) - pre;
-        let suf = ac.iter().rev().zip(bc.iter().rev()).take(most).take_while(|(x, y)| x == y).count();
-        let text = |c: &[char]| c.iter().collect::<String>();
+        let (x, y) = (a.as_bytes(), b.as_bytes());
+        let mut pre = scan::same_start(x, y);
+        while !(a.is_char_boundary(pre) && b.is_char_boundary(pre)) {
+            pre -= 1;
+        }
+        let most = x.len().min(y.len()) - pre;
+        let mut suf = scan::same_end(&x[x.len() - most..], &y[y.len() - most..]);
+        while !(a.is_char_boundary(x.len() - suf) && b.is_char_boundary(y.len() - suf)) {
+            suf -= 1;
+        }
         let mut op = Op::default();
-        op.retain(pre);
-        op.insert(&text(&bc[pre..bc.len() - suf]));
-        op.delete(&text(&ac[pre..ac.len() - suf]));
-        op.retain(suf);
+        op.retain(a[..pre].chars().count());
+        op.insert(&b[pre..y.len() - suf]);
+        op.delete(&a[pre..x.len() - suf]);
+        op.retain(a[x.len() - suf..].chars().count());
         op
     }
 
@@ -289,3 +295,6 @@ impl Parts {
 #[cfg(test)]
 #[path = "ot_tests.rs"]
 mod tests;
+
+#[path = "ot_scan.rs"]
+mod scan;
