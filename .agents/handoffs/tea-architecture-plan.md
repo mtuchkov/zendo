@@ -770,6 +770,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     that has no limit: every typed or pasted byte stays, in order, until the program reads it.
     Default: accept; a terminal that never reads keeps its queue in memory until zendo ends or the
     program dies.
+    (C42, 2026-12-08, S76-36) A delete or rename in the tree of a name that a waiting move of a
+    note goes to is refused with "the move of <name> waits: try again in a moment" instead of being
+    queued behind the move. Default: keep the refusal; the wait is usually milliseconds.
     (C40, 2026-12-08, C31b; replaced by C41) The cut of a long paragraph into blocks (42c70ea7)
     changed the render: a line break at each cut in every view, and markup that spans a cut shown
     as source (S81-40, S81-41); it did not cover a paragraph that starts at a heading, item or

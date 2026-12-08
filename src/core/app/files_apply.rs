@@ -209,6 +209,10 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Moved { old, target, done } => file_moved(app, cmds, &old, &target, done),
         Effect::MadeFile(path) => file_made(app, cmds, path),
         Effect::Open { ticket, path, text } => crate::core::app::files_open::open_document(app, cmds, ticket, path, text),
+        // The file of a name that a waiting move goes to is not there yet (S76-36).
+        Effect::Do(FileOp::Delete { path } | FileOp::Move { old: path, .. }) if app.docs.moves_into(&path) => {
+            crate::core::app::info::flash(app, format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path)));
+        }
         Effect::Do(op) if !super::conflict::holds_op(app, cmds, &op) => cmds.push(Cmd::File(op)),
         Effect::Do(_) => {}
         // The model follows the file since it asked for the move (`move_file`).

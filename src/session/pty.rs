@@ -40,6 +40,8 @@ type Screen = Arc<Shared>;
 
 pub struct Cli {
     child: Box<dyn Child + Send + Sync>,
+    /// The master of the terminal, for its size and the group of its program only: its open
+    /// file does not block, and the threads of `pty_io` read and write it (S81-45).
     master: Box<dyn MasterPty + Send>,
     /// The input of the program, and the flag that keeps the threads of its terminal (S81-37).
     writer: super::pty_io::Input,

@@ -63,6 +63,11 @@ impl Moves {
         chain
     }
 
+    /// A move waits for its answer.
+    pub(super) fn any(&self) -> bool {
+        !self.0.is_empty()
+    }
+
     /// A waiting move leaves the name `path`.
     pub(super) fn from(&self, path: &Path) -> bool {
         self.0.iter().any(|ask| ask.old == path)
@@ -96,6 +101,11 @@ impl Docs {
     /// A move of `path` that the core asked for waits for its answer (S76-30).
     pub(crate) fn moves_from(&self, path: &std::path::Path) -> bool {
         self.moving.from(path)
+    }
+
+    /// A move that the core asked for waits for its answer: the exit waits for it too (S76-36).
+    pub(crate) fn moves_wait(&self) -> bool {
+        self.moving.any()
     }
 
     /// A move that the core asked for goes to `path` and waits for its answer (S76-35).

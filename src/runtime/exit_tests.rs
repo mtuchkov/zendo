@@ -494,3 +494,34 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     let unsaved: Vec<String> = app.docs.writes().unsaved().map(|(_, text, _)| text.clone()).collect();
     assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
 }
+
+#[tokio::test]
+async fn the_exit_waits_for_a_held_move() {
+    // FILES-13, WRITE-7 (S76-36): the core asks two moves of a note, the second held behind the
+    // first, and quits before the answers, on real files: the exit waits for the moves too, so the
+    // note is in its last file, as its keys name it.
+    let root = crate::runtime::test_folder::temp("zendo-exit-moves");
+    let _ = std::fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let (a, b, c) = (notes.join("a.md"), notes.join("b.md"), notes.join("c.md"));
+    std::fs::write(&a, "# A\n").unwrap();
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start(Context::new(root.clone()), results);
+    let mut app = crate::core::app::new::tests::app();
+    let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::LoadNotes { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("a load");
+    let note = crate::docs::notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
+    drop(crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::notes_loaded(app, cmds, ticket, vec![note], &[], Vec::new())));
+    let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files_apply::move_file(app, cmds, &a, &b);
+        crate::core::app::files_apply::move_file(app, cmds, &b, &c);
+        crate::core::app::conflict::quit(app, cmds);
+    });
+    // The load that the moves ask for reads no notes folder of the app: it does not run here.
+    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::LoadNotes { .. })).for_each(|cmd| executor.run(cmd));
+    assert!(matches!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Ends(None)), "the quit ends");
+    drop(executor);
+    assert_eq!((a.exists(), b.exists(), std::fs::read_to_string(&c).ok().as_deref()), (false, false, Some("# A\n")), "the note is in its last file");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -52,8 +52,9 @@ fn a_paste_waits_for_a_program_that_does_not_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// S81-38: the answer to a question of the program about the cursor goes to its input in order:
-// after the bytes that the terminal sent before the question.
+// S81-38, S81-46: the answer to a question of the program about the cursor goes to its input in
+// order: after the bytes that the terminal sent before the question, also the ones that still wait
+// in the queue of the input.
 #[test]
 fn the_answer_to_a_question_of_the_program_comes_after_the_input_before_it() {
     let dir = crate::runtime::test_folder::temp("zendo-pty-query");
@@ -61,16 +62,21 @@ fn the_answer_to_a_question_of_the_program_comes_after_the_input_before_it() {
     std::fs::create_dir_all(&dir).unwrap();
     let got = dir.join("got");
     let mut b = CommandBuilder::new("sh");
-    b.args(["-c", &format!("stty raw -echo; sleep 2; printf '\\033[6n'; head -c 10 > '{}'", got.display())]);
+    let paste: Vec<u8> = (0..1600).flat_map(|n| format!("line {n:05} of the paste, with some words after it\r").into_bytes()).collect();
+    let want = paste.len() + 6;
+    b.args(["-c", &format!("stty raw -echo; sleep 2; printf '\\033[6n'; head -c {want} > '{}'", got.display())]);
     b.cwd(&dir);
     let cli = Cli::start(b, (24, 80), Arc::new(tokio::sync::Notify::new()), PathBuf::new(), true).expect("a program in a terminal");
+    // The paste fills the input of the terminal before the question: most of it waits in the
+    // queue, and the answer waits behind it (S81-46).
     std::thread::sleep(Duration::from_millis(700));
-    cli.write(b"1234");
+    cli.write(&paste);
     let until = Instant::now() + Duration::from_secs(20);
-    while std::fs::read(&got).map_or(true, |bytes| bytes.len() < 10) && Instant::now() < until {
+    while std::fs::read(&got).map_or(true, |bytes| bytes.len() < want) && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert_eq!(std::fs::read(&got).ok().as_deref(), Some(&b"1234\x1b[1;1R"[..]));
+    let expected = [paste.as_slice(), b"\x1b[1;1R"].concat();
+    assert!(std::fs::read(&got).is_ok_and(|bytes| bytes == expected), "the whole paste, then the answer");
     drop(cli);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -92,7 +98,10 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
         cli.write(paste.as_bytes());
         cli
     };
-    let (stopped, ends, dropped) = (start("sleep 30"), start("sleep 1"), start("sleep 3"));
+    // The dropped terminal runs a program that does not end by itself: only the drop ends its input
+    // (S81-44); the test ends the program after the check.
+    let (stopped, ends, dropped) = (start("sleep 30"), start("sleep 1"), start("sleep 1000"));
+    let left = dropped.pid().expect("the program of the dropped terminal");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(input_threads(), 3, "the pastes wait");
     stopped.stop();
@@ -101,6 +110,10 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     while input_threads() > 0 && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert_eq!(input_threads(), 0, "a stopped terminal, a program that ended and a dropped terminal keep no input");
+    let threads = input_threads();
+    if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(left).unwrap_or(0)) {
+        let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+    }
+    assert_eq!(threads, 0, "a stopped terminal, a program that ended and a dropped terminal keep no input");
     drop(ends);
 }

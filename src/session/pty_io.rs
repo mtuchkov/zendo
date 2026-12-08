@@ -26,6 +26,9 @@ pub(super) fn start(master: &dyn portable_pty::MasterPty, (screen, last): (Arc<S
     // SAFETY: `master` owns the file `raw` and keeps it open during this call; the threads get
     // copies of their own, which they close.
     let output = rustix::io::fcntl_dupfd_cloexec(unsafe { BorrowedFd::borrow_raw(raw) }, 0)?;
+    // The copy shares its open file with the master, so the master does not block either (S81-45):
+    // only these two threads read and write the terminal; the `Cli` uses the master for its size
+    // and for the group of its program, which neither read nor write.
     rustix::fs::fcntl_setfl(&output, rustix::fs::fcntl_getfl(&output)? | rustix::fs::OFlags::NONBLOCK)?;
     let input_file = output.try_clone()?;
     let alive = Arc::new(AtomicBool::new(true));

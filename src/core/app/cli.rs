@@ -134,9 +134,10 @@ pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     true
 }
 
-/// No write of a document waits for its answer: the program can end.
+/// No write of a document and no move of a note waits for its answer: the program can end. A move
+/// held behind another goes to the runtime at the answer of the first (S76-36).
 pub fn writes_done(app: &App) -> bool {
-    app.docs.writes().none_runs()
+    app.docs.writes().none_runs() && !app.docs.moves_wait()
 }
 
 /// True when zendo can quit now. While Claude Code sessions run, the first quit asks, and a

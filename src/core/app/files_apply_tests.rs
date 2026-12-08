@@ -536,3 +536,27 @@ fn a_second_move_goes_when_the_first_is_done() {
     assert_eq!(moves_in(&after), [(b.clone(), c.clone())]);
     assert!(app.docs.moves_from(&b) && !app.docs.moves_from(&a));
 }
+
+#[test]
+fn a_delete_of_a_note_whose_move_waits_waits_for_it() {
+    // FILES-13 (S76-36): the note moves twice, the second move held behind the first, and the tree
+    // asks to delete the note at its last name before the answers: the file is not there yet, so
+    // the delete does not go, and the screen says why; once the moves are done, it goes.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let (mut app, mut cmds) = one_note(&a);
+    super::move_file(&mut app, &mut cmds, &a, &b);
+    super::move_file(&mut app, &mut cmds, &b, &c);
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    let deleted = |app: &mut App| {
+        let mut cmds = crate::core::app::Commands::default();
+        super::files_said(app, &mut cmds, Effect::Do(FileOp::Delete { path: c.clone() }));
+        crate::core::app::step::finish(app, cmds).iter().any(|cmd| matches!(cmd, Cmd::File(FileOp::Delete { .. })))
+    };
+    assert!(!deleted(&mut app), "the delete waits for the move");
+    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    for (old, target) in [(&a, &b), (&b, &c)] {
+        let done = Msg::FileDone { op: FileOp::Move { old: old.clone(), target: target.clone(), done: None }, result: Ok(None) };
+        drop(crate::core::app::step::update(&mut app, done, crate::runtime::clock::now()));
+    }
+    assert!(deleted(&mut app), "the delete goes once the moves are done");
+}
