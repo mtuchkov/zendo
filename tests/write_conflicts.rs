@@ -407,6 +407,7 @@ async fn a_backup_that_was_there_is_not_the_text_of_zendo() {
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine\n\nfirst\n"), "the text of zendo, kept apart");
     let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
     assert!(asked.contains("keeps the text of zendo"), "the question of the text of zendo: {asked}");
+    assert!(asked.contains("keeps the version that you chose"), "S74-28 (M18): {asked}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -452,6 +453,8 @@ async fn edits_that_meet_the_version_that_stays_are_kept() {
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
     assert_eq!(read(&backup(&path)).as_deref(), Some("# A mine too\n\nfirst\n"), "the text of zendo is kept");
     assert!(flash(&a).contains("meet the version that stays"), "{}", flash(&a));
+    let asked = a.docs.conflicts().shown().map(|(_, words)| words).unwrap_or_default();
+    assert!(asked.contains("keeps the version that you chose"), "S74-28 (M13): {asked}");
     assert!(screen(&mut a).contains("two versions"));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -682,5 +685,40 @@ async fn the_words_of_the_question_stay_on_a_small_screen() {
     assert!(shown.contains("Which version stays?") && shown.contains("12 changes of"), "{shown}");
     let (list, _, below) = list_of(&question_rows(&mut a, 80, 12));
     assert!(!list.is_empty() && list.len() + below == 36, "{list:?} {below}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-7, FAIL-6 (S74-26): a keep that failed fails again at the save of the quit: zendo stays
+// open, and the message still says that a second quit leaves without the text.
+#[tokio::test]
+async fn a_failed_keep_at_the_quit_keeps_the_words_of_the_quit() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("conflict-keep-fails-quit", &[(A, "# A\n\nfirst\n")]);
+    let notes = root.join("docs/notes");
+    let mut a = writes_first_line(&root);
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    outside_changes_first_line(&mut a, &root);
+    a.quit();
+    let said = flash(&a);
+    let stays = !a.quit;
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(stays, "zendo stays open");
+    assert!(said.contains("quit again"), "{said}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-18 (S74-28, m22a): edits since the question that make the text of zendo the version that
+// stays go onto nothing: `n` keeps the file and says no word of edits.
+#[tokio::test]
+async fn edits_that_make_the_version_that_stays_say_nothing() {
+    let root = repo("conflict-n-same", &[(A, "# A\n\nfirst\n")]);
+    let mut a = conflict(&root);
+    let path = root.join(A);
+    key(&mut a, KeyCode::Esc);
+    a.editor(zendo::core::editor::Msg::Retitle("# A theirs\n\nfirst".into()));
+    a.save();
+    key(&mut a, KeyCode::Char('n'));
+    assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));
+    assert!(!flash(&a).contains("edits since the question"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }

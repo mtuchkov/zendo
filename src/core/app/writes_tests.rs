@@ -101,3 +101,19 @@ fn a_write_that_waits_for_a_choice_holds_no_exit() {
     writes.ask(Path::new("/r/docs/b.md"), "b", None);
     assert!(!writes.none_runs());
 }
+
+#[test]
+fn the_stop_of_a_text_in_no_file_is_for_its_document() {
+    // WRITE-7 (S74-27): the quit stayed for the text of zendo of `a.md`, which no file holds. A
+    // write of another document that fails at the next quit stops the exit too, and a write of
+    // another document that ends keeps the stop of `a.md`.
+    let mut writes = Writes::default();
+    writes.ask(path(), "mine", Some("base"));
+    writes.stop_exit(path().to_path_buf());
+    let (b, c) = (Path::new("/r/docs/b.md"), Path::new("/r/docs/c.md"));
+    writes.ask(b, "b text", None);
+    writes.ask(c, "c text", None);
+    assert!(!writes.stopped_for(b), "a failed write of b.md keeps zendo open");
+    writes.written(c, "c text");
+    assert!(writes.stopped_for(path()), "the write of c.md clears no stop of a.md");
+}

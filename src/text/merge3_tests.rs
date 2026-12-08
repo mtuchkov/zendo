@@ -75,56 +75,122 @@ fn changes_next_to_each_other_meet() {
     assert_eq!(merge3("a\n\nb\nd\n", "\nb\nd\n", "\ny\n\nb\nd\n"), None);
 }
 
-/// The texts of a small random edit of `base`, from the seed `seed`.
-fn edit(base: &[&str], seed: &mut u64) -> Vec<String> {
-    let mut next = || {
-        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        (*seed >> 33) as usize
-    };
-    let pool = ["a", "b", "c", "", "x", "y"];
-    let mut lines: Vec<String> = base.iter().map(|l| l.to_string()).collect();
-    for _ in 0..1 + next() % 2 {
-        let at = next() % (lines.len() + 1);
-        let line = pool[next() % pool.len()].to_string();
-        match next() % 3 {
-            0 => lines.insert(at, line),
-            1 if at < lines.len() => drop(lines.remove(at)),
-            _ if at < lines.len() => lines[at] = line,
-            _ => lines.push(line),
-        }
+/// The merge of `git merge-file` of `mine` and `theirs` from `base`, in `dir`, with no config of
+/// the user; none when git asks.
+fn git(dir: &std::path::Path, base: &str, mine: &str, theirs: &str) -> Option<String> {
+    for (name, body) in [("base", base), ("mine", mine), ("theirs", theirs)] {
+        std::fs::write(dir.join(name), body).unwrap();
     }
-    lines
+    let mut git = std::process::Command::new("git");
+    let out = git.args(["merge-file", "-p", "mine", "base", "theirs"]).env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_NOSYSTEM", "1").env("HOME", dir).current_dir(dir).output().unwrap();
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-// WRITE-12, WRITE-18 (S74-15): over random small texts, wherever zendo merges, `git merge-file`
-// merges to the same text; zendo may ask where git merges, never merge where git asks.
+/// Random triples of small texts from `seed`: a base of up to 8 lines of a few repeated lines,
+/// blank lines among them, and 1 to 3 edits on each side; each in the form of a file (each line
+/// ends with a new line) or in the form of the editor and of `meet` (no new line at the end).
+fn triples(seed: u64, n: usize) -> Vec<(String, String, String, bool)> {
+    let mut seed = seed;
+    let mut next = move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as usize
+    };
+    let pool = ["a", "b", "c", "", "x", "- item", "# A", "TODO"];
+    let mut out = Vec::new();
+    for _ in 0..n {
+        let base: Vec<String> = (0..next() % 9).map(|_| pool[next() % pool.len()].to_string()).collect();
+        let mut side = |base: &Vec<String>| {
+            let mut lines = base.clone();
+            for _ in 0..1 + next() % 3 {
+                let (at, line) = (next() % (lines.len() + 1), pool[next() % pool.len()].to_string());
+                match next() % 3 {
+                    0 => lines.insert(at, line),
+                    1 if at < lines.len() => drop(lines.remove(at)),
+                    _ if at < lines.len() => lines[at] = line,
+                    _ => lines.push(line),
+                }
+            }
+            lines
+        };
+        let (mine, theirs) = (side(&base), side(&base));
+        let file = |lines: &Vec<String>| lines.iter().map(|l| format!("{l}\n")).collect::<String>();
+        out.push(match next() % 2 {
+            0 => (file(&base), file(&mine), file(&theirs), false),
+            _ => (base.join("\n"), mine.join("\n"), theirs.join("\n"), true),
+        });
+    }
+    out
+}
+
+// WRITE-12, WRITE-18 (S74-15, S74-24): over random small texts with runs of blank lines and
+// repeated lines, of three seeds, in the form of a file and of the editor: wherever zendo merges,
+// `git merge-file` (with no config of the user) merges to the same text, blank lines too; zendo
+// may ask where git merges, never merge where git asks.
 #[test]
 fn a_merge_is_one_that_git_makes() {
-    let dir = crate::runtime::test_folder::temp("zendo-merge3-git");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let text = |lines: &[String]| lines.iter().map(|l| format!("{l}\n")).collect::<String>();
-    let mut seed = 7u64;
-    let (mut merged, mut checked) = (0, 0);
-    for _ in 0..1000 {
-        let base_lines: Vec<String> = edit(&["a", "b", "c", "d"], &mut seed);
-        let base_ref: Vec<&str> = base_lines.iter().map(String::as_str).collect();
-        let (base, mine, theirs) = (text(&base_lines), text(&edit(&base_ref, &mut seed)), text(&edit(&base_ref, &mut seed)));
-        let Some(ours) = merge3(&base, &mine, &theirs) else { continue };
-        checked += 1;
-        for (name, body) in [("base", &base), ("mine", &mine), ("theirs", &theirs)] {
-            std::fs::write(dir.join(name), body).unwrap();
+    let all: Vec<_> = [7, 12345, 31337].into_iter().flat_map(|seed| triples(seed, 3000)).collect();
+    let wrong = std::sync::Mutex::new(Vec::new());
+    let merged = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for (k, part) in all.chunks(all.len() / 8 + 1).enumerate() {
+            let (wrong, merged) = (&wrong, &merged);
+            scope.spawn(move || {
+                let dir = crate::runtime::test_folder::temp(&format!("zendo-merge3-git-{k}"));
+                let _ = std::fs::remove_dir_all(&dir);
+                std::fs::create_dir_all(&dir).unwrap();
+                for (base, mine, theirs, editor) in part {
+                    let Some(ours) = merge3(base, mine, theirs) else { continue };
+                    merged.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    // git gets the texts of the editor as files, with a new line at the end.
+                    let file = |text: &str| if *editor { format!("{text}\n") } else { text.to_string() };
+                    let theirs_git = git(&dir, &file(base), &file(mine), &file(theirs));
+                    if theirs_git.as_deref() != Some(file(&ours).as_str()) {
+                        wrong.lock().unwrap().push(format!("{base:?} {mine:?} {theirs:?}: zendo {ours:?}, git {theirs_git:?}"));
+                    }
+                }
+                let _ = std::fs::remove_dir_all(&dir);
+            });
         }
-        let git = std::process::Command::new("git").args(["merge-file", "-p", "mine", "base", "theirs"]).current_dir(&dir).output().unwrap();
-        assert!(git.status.success(), "git asks where zendo merges: {base:?} {mine:?} {theirs:?} → {ours:?}");
-        assert_eq!(String::from_utf8_lossy(&git.stdout), ours, "{base:?} {mine:?} {theirs:?}");
-        merged += 1;
-    }
-    assert!(checked > 50, "enough merges: {checked}");
-    let _ = (merged, std::fs::remove_dir_all(&dir));
+    });
+    let (wrong, merged) = (wrong.into_inner().unwrap(), merged.into_inner());
+    assert!(wrong.is_empty(), "{} of {merged} merges differ from git:\n{}", wrong.len(), wrong.join("\n"));
+    assert!(merged > 1500, "enough merges: {merged}");
 }
 
+// WRITE-18 (S74-24): git slides a change over a run of blank lines, two diffs can keep either of
+// two lines that a side moved, and a repeated line can have another partner: zendo asks there, as
+// git does. A blank line alone between two paragraphs keeps them apart, as for git.
+#[test]
+fn a_change_that_a_diff_can_put_elsewhere_asks() {
+    let asks = [
+        ("second\n- item\nfirst\n\n\n", "second\n- item\nsecond x\nfirst\n\n", "second\n- item\nfirst\n\n\n- item\n"),
+        ("\na\n\n\n", "\n\n\n", "\n\n\n\n"),
+        ("b\n\nb\n\n", "b\n\n\n", "b\n\n\n\n"),
+        ("TODO\nc\n", "TODO\n\n", "c\nTODO\n\n"),
+        ("a\nTODO\n", "TODO\na\n# A\n", "a\n# A\n"),
+        ("x\nc\nTODO\nb\ny\n", "c\nx\nTODO\n# A\nb\ny\n", "x\nTODO\nb\nc\ny\n"),
+        ("TODO\nb", "b\nTODO\n- item", "TODO\n- item"),
+        ("- item\ny\n", "y\n- item\nc\n", "y\n- item\ny\n"),
+        ("- item\nTODO\n\nTODO\n\n", "- item\nTODO\n\nTODO\nx\n", "- item\n# A\n\nTODO\n# A\nTODO\n\n"),
+        ("- item\n# A\n- item\nb\n- item\na\n", "- item\n# A\n- item\nb\n- item\n# A\na\nTODO\n", "- item\n# A\nb\n- item\n# A\n- item\na\n"),
+    ];
+    for (base, mine, theirs) in asks {
+        assert_eq!(merge3(base, mine, theirs), None, "{base:?} {mine:?} {theirs:?}");
+    }
+    let base = "# A\n\nfirst\n\nlast\n";
+    assert_eq!(merge3(base, "# A\n\nfirst\n\nlast mine\n", "# A\n\nfirst theirs\n\nlast\n").as_deref(), Some("# A\n\nfirst theirs\n\nlast mine\n"));
+    // Each side deletes one of three blank lines: git keeps two, and so does zendo.
+    let (base, mine, theirs) = ("text\n\nTODO\n- item\nTODO\n\n\n\nsecond\n", "text\n\n- item\nTODO\n\n\nsecond\n", "text\n\nTODO\n- item\nTODO\n\n\nsecond\nmore\n");
+    assert_eq!(merge3(base, mine, theirs).as_deref(), Some("text\n\n- item\nTODO\n\n\nsecond\nmore\n"));
+}
 
+// WRITE-12 (S74-28): texts that end with a new line merge as git merges them, here and where
+// only one side ends with one.
+#[test]
+fn a_last_new_line_merges_as_git_merges_it() {
+    assert_eq!(merge3("b\n\n# A\nc\n", "b\n\nc\nc\n", "b\na\n\n# A\nc\n").as_deref(), Some("b\na\n\nc\nc\n"));
+    assert_eq!(merge3("c\n\n", "c\n\n- item\n", "\n").as_deref(), Some("\n- item\n"));
+}
 
 // WRITE-18, WRITE-12 (S74-15): with two equal lines next to each other, a change of one copy and
 // the delete of the other touch: they meet, as in `git merge-file`.
@@ -154,3 +220,4 @@ fn the_changes_for_mine_make_the_merge() {
     }
     assert!(checked > 100, "{checked}");
 }
+

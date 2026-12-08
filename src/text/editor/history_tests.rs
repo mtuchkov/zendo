@@ -180,6 +180,38 @@ fn the_cursor_stays_after_two_changes_from_outside() {
     assert_eq!((e.row, e.col), (2, 10));
 }
 
+// UNDO-13 (S74-16, S74-28 M5): the editor applies the changes of the merge itself: a second diff
+// of the merge puts the end of the line of the cursor on the new line under it.
+#[test]
+fn the_cursor_stays_on_its_line_among_equal_lines_of_a_merge() {
+    let base = "x\na";
+    let mut e = document(base);
+    e.flush(base);
+    (e.row, e.col) = (1, 1);
+    assert!(e.external("x\nx\na\nc"));
+    assert_eq!(e.text(), "x\nx\na\nc");
+    assert_eq!((e.row, e.col), (2, 1), "the cursor stays at the end of its line");
+}
+
+// UNDO-13 (S74-25): a cursor at the start of a line that both sides keep, or on such an empty
+// line, stays on that line when the outside puts new lines right above it.
+#[test]
+fn the_cursor_at_the_start_of_a_kept_line_stays_on_it() {
+    for (cursor, theirs, after) in [((4, 0), "# A\n\nfirst\n\nnew\nsecond", (5, 0)), ((3, 0), "# A\n\nfirst\nnew\n\nsecond", (4, 0))] {
+        let base = "# A\n\nfirst\n\nsecond";
+        let mut e = document(base);
+        e.flush(base);
+        (e.row, e.col) = (0, 3);
+        type_keys(&mut e, " MINE");
+        (e.row, e.col) = cursor;
+        assert!(e.external(theirs));
+        assert_eq!(e.text(), theirs.replace("# A", "# A MINE"));
+        assert_eq!((e.row, e.col), after, "{theirs:?}");
+        type_keys(&mut e, "X");
+        assert!(!e.text().contains("Xnew"), "{:?}", e.text());
+    }
+}
+
 // UNDO-13 (S74-16): over bases of equal and empty lines and each single change from outside that
 // merges by lines, the cursor stays on the line where the user typed, after the typed text.
 #[test]

@@ -11,7 +11,14 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
 
 /// What the runtime found at the file `path` and its backup, or did with them.
 pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
-    conflicts_msg(app, cmds, ConflictsMsg::Found { path, found });
+    let failed = matches!(found, Found::Failed(_));
+    conflicts_msg(app, cmds, ConflictsMsg::Found { path: path.clone(), found });
+    // A keep that fails after the quit stayed for its text: the message keeps the words of the
+    // quit (WRITE-7, S74-26).
+    if failed && !app.quit && app.docs.writes().stopped_for(&path) && app.docs.text_in_no_file().as_ref() == Some(&path) {
+        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        crate::core::app::info::flash(app, format!("{said} · zendo stays open: quit again to leave without it"));
+    }
 }
 
 /// The backups that a look found (WRITE-23, WRITE-28).

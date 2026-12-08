@@ -125,13 +125,16 @@ impl Op {
 
     /// The operation of the changes `edits` of the lines of `text`, each `(first, end, lines)`: the
     /// lines `first..end` become `lines`, in their order; a place in a line that no edit changes
-    /// maps to itself (UNDO-13, S74-16).
+    /// maps to itself, also at the start of a line under new lines (UNDO-13, S74-16, S74-25).
     pub fn of_line_edits(text: &str, edits: &[(usize, usize, Vec<String>)]) -> Op {
         let lines: Vec<&str> = text.split('\n').collect();
         let start = |i: usize| lines[..i].iter().map(|l| l.chars().count() + 1).sum::<usize>();
         let (mut op, mut at) = (Op::default(), 0);
         for (first, end, new) in edits {
             let (from, old, new) = match (*end < lines.len(), new.is_empty()) {
+                // New lines go at the end of the line above them: a place at the start of the
+                // next line stays on that line (S74-25).
+                (true, false) if first == end && *first > 0 => (start(*first) - 1, String::new(), format!("\n{}", new.join("\n"))),
                 (true, _) => (start(*first), lines[*first..*end].iter().map(|l| format!("{l}\n")).collect(), new.iter().map(|l| format!("{l}\n")).collect()),
                 (false, false) if *first < lines.len() => (start(*first), lines[*first..].join("\n"), new.join("\n")),
                 (false, false) => (start(lines.len()) - 1, String::new(), format!("\n{}", new.join("\n"))),
