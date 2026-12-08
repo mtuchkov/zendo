@@ -694,6 +694,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     The fix review of cb2deed2 rejected D28-14 on this ground (first answer after an open 8.2-8.7
     ms, first ask 9.3-9.9 ms, after a 25-35 % gain). Decision: outcome `skipped` for D28-14 under
     C29; to revisit with 8.2 (BUDGET-1) or with the first real source.
+    8.2b (2026-12-08, release, the driver, a rust file of 100,000 lines, 120 by 40, an answer of
+    10,000 annotations of one row each): `update` 7.6-12.5 ms, the draw after it 3.4-5.5 ms; an
+    ask with 10,000 reserved places 1.4-2.3 ms. Of the `update`: the model (`Kept::annotate`:
+    the merge, the blocks, the sums) 2.0-2.3 ms, and the geometry of read mode (`noted`) 4.5-6.9
+    ms, which moves each of its 110,000 rows into new columns once more than 16 blocks changed.
+    No bounded change fits the 8 ms of `update` and `view` together: the rows of the geometry are
+    one flat column for the whole file. Open question: the design that fits is the geometry in
+    pieces of rows (a change touches only its pieces), or an answer applied in parts over cycles,
+    the lines near the screen first. Default: accept until a source answers for a whole file
+    (git blame); no source runs yet.
     (C30) About 6,000 old test lock files lie loose in /tmp from before D27-8; runs of other
     worktrees may hold them, so they stay; the user may delete `/tmp/*.lock` when no test runs.
     (C31, 2026-12-04, fix review of 54bacbd3) On 100,000 lines (release, load 37-63) `esc` from
@@ -718,6 +728,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C33, 2026-12-07, W2R-15) The first wrap of a 1 MB line of emoji with skin tones and combining
     marks in the chip window takes about 12 ms, once per line and width (cached after); over the
     8 ms of BUDGET-1; a rework of the cluster path; to look at with 8.2.
+    8.2b (2026-12-08, release, width 76): the first wrap takes 18.6-19.1 ms; the split into
+    clusters (`unicode-segmentation`) alone is 10.6 ms and the cells about 5 ms. One cluster
+    iterator per row saves 3.5 ms on such a line but costs 4x on Latin text with a few emoji; one
+    cursor per row saves 1 ms. No bounded change fits. Open question: find the row starts of a long
+    line off the loop and cache them, showing the rows near the cursor at once; or a cluster split
+    of its own for the common sequences with a fallback to the full rules. Default: accept; the wrap
+    of such a line is done once per width and kept.
     (C34, 2026-12-07, D28-17 rejected) A change of 100,000 lines with 10,000 annotations: `update`
     28-40 ms (before D28-15: 18-21 ms; the base is over 8 ms already); `follow_all` 10-21 ms.
     Decision: D28-17 outcome `skipped` under C34; to revisit with 8.2 (a bound on the matched range
