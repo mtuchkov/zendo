@@ -13,11 +13,9 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
         starts.extend(crate::text::editor::wrap_line(line, r.width).into_iter().map(|(a, _)| Some((first, a))));
         return;
     }
-    // A line of code is a hard wrap: its rows start where the render cut it.
-    // The rows of code come in order: the ones of this line are the last (BUDGET-1).
-    let code = &r.code_rows[r.code_rows.partition_point(|(row, _)| *row < from)..];
-    if !code.is_empty() {
-        starts.extend(code.iter().map(|(_, ch)| Some((first, *ch))));
+    let cut = cut_rows(r, from);
+    if !cut.is_empty() {
+        starts.extend(cut.iter().map(|(_, ch)| Some((first, *ch))));
         return;
     }
     let shown: Vec<String> = r.out[from..].iter().map(|row| row.text.clone()).collect();
@@ -25,14 +23,23 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
     starts.extend(row_starts(&shown, &lines, first).into_iter().map(Some));
 }
 
-/// The starts of the rows of code `from..` of `out`, the render of the source line `first`, where
-/// the render cut it: read mode has the starts of the rows of code only, for the paint of their
-/// code (DOC-3).
-pub(super) fn code(r: &Renderer, starts: &mut Vec<Option<(usize, usize)>>, from: usize, first: usize) {
+/// The rows `from..` of a line of code or of the front matter, each with the char where the render
+/// cut it: a line of code is a hard wrap, and the rows of a line of the front matter start after
+/// the chars of the rows before them. The rows come in order: the ones of this line are the last
+/// (BUDGET-1). None for another line.
+fn cut_rows(r: &Renderer, from: usize) -> &[(usize, usize)] {
     let code = &r.code_rows[r.code_rows.partition_point(|(row, _)| *row < from)..];
-    if !code.is_empty() {
+    if code.is_empty() { &r.front_rows[r.front_rows.partition_point(|(row, _)| *row < from)..] } else { code }
+}
+
+/// The starts of the rows of code or of the front matter `from..` of `out`, the render of the
+/// source line `first`, where the render cut it: read mode has the starts of these rows only, for
+/// the paint of their kinds (DOC-3).
+pub(super) fn code(r: &Renderer, starts: &mut Vec<Option<(usize, usize)>>, from: usize, first: usize) {
+    let cut = cut_rows(r, from);
+    if !cut.is_empty() {
         starts.resize(from, None);
-        starts.extend(code.iter().map(|(_, ch)| Some((first, *ch))));
+        starts.extend(cut.iter().map(|(_, ch)| Some((first, *ch))));
     }
 }
 

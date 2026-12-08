@@ -239,7 +239,7 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, a
             seen > r
         })
     });
-    let mut r = Renderer { width: width.max(10), skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new() };
+    let mut r = Renderer { width: width.max(10), skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new(), front_rows: Vec::new() };
     let mut rows = Vec::with_capacity(src.len());
     let mut skip_until = 0;
     // The rows of the logical line before: prose or not.

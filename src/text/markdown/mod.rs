@@ -105,6 +105,10 @@ struct Renderer {
     /// The rows of code so far, each with the char of its line where it starts: a row of code is
     /// a hard wrap of its line.
     code_rows: Vec<(usize, usize)>,
+    /// The rows of the front matter so far, each with the char of its line where it starts, by the
+    /// count of the chars of the rows before it: a hard break of a long word can start a row with
+    /// a space, which is a char of the line (B4C-30).
+    front_rows: Vec<(usize, usize)>,
 }
 
 /// The ink of a diff mark on top of an ink.
@@ -173,6 +177,7 @@ impl Renderer {
                 Some(kinds) => row.with_kinds(&std::iter::repeat_n(Kind::Plain, lead).chain(kinds.iter().skip(at).take(n).copied()).collect::<Vec<_>>()),
                 None => row,
             };
+            self.front_rows.push((self.out.len(), at));
             at += n;
             self.out.push(row);
         }

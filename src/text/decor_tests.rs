@@ -448,3 +448,22 @@ fn the_view_finds_the_chunks_of_a_fence_that_the_ask_made() {
     assert_eq!(kinds.len(), 2, "the two lines: {rows:#?}");
     assert_ne!(kinds[0], kinds[1], "the line in the comment has the kinds of the comment");
 }
+
+// DOC-3, NOTE-2 (B4C-30): a word of the front matter longer than a row breaks at any char, so a row
+// can start with the space after it: the view paints each row of the front matter from the char
+// where the row starts, cell by cell as the whole render has it.
+#[test]
+fn a_hard_break_in_the_front_matter_keeps_the_colors_in_place() {
+    let line = format!("k: \"{}\" # tail comment words here", "x".repeat(146));
+    let src = plain(&format!("---\n{line}\n---\n# Title\n\nText.\n"));
+    let theme = &crate::core::ui::theme::THEMES[0];
+    let cells = |rows: &[crate::text::ink::Row]| crate::core::ui::ink::tests::styled_chars(&rows.iter().map(|r| r.line(theme)).collect::<Vec<_>>());
+    for width in 20..120 {
+        let mut k = Kept::new(false);
+        k.update(&src, width, None);
+        let whole = crate::text::markdown::inked(&src, width, false);
+        let rows = painted(&k, &filled(&k));
+        let n = whole.rows[3];
+        assert_eq!(cells(&rows[..n]), cells(&whole.lines[..n]), "the rows of the front matter at the width {width}");
+    }
+}

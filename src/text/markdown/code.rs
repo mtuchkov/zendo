@@ -39,7 +39,8 @@ pub(super) fn code_pieces(logicals: &[Logical], open: Option<&Fence>) -> (Pieces
     }
 }
 
-/// The highlighted pieces of the lines of the front matter, as YAML: a long line wraps by them.
+/// The highlighted pieces of the lines of the front matter, as YAML, for a whole render: the render
+/// puts their kinds on the chars of the rows, which wrap by words with no pieces (DOC-3).
 pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
     let front: Vec<usize> = logicals.iter().enumerate().filter(|(_, l)| l.verbatim && l.text.trim() != "---").map(|(i, _)| i).collect();
     if front.is_empty() {
