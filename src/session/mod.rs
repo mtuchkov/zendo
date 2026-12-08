@@ -16,6 +16,7 @@ mod pty;
 mod pty_io;
 mod screen;
 mod shells;
+mod stops;
 mod teller;
 mod watch;
 
@@ -92,6 +93,8 @@ pub struct Sessions {
     next: teller::Id,
     /// What the threads of the terminals told last.
     seen: Vec<Option<Seen>>,
+    /// The programs that a stop asked to end: the end of the exit waits for them (S81-53).
+    stopped: Vec<stops::Stopped>,
     slots: Vec<Option<Cli>>,
     /// Text for a shell when its prompt is ready, and whether `enter` runs it.
     pending: Vec<Option<(String, bool)>>,
@@ -109,7 +112,7 @@ impl Default for Sessions {
             (0..SLOTS).map(|_| None).collect()
         }
         let (to, changes) = std::sync::mpsc::channel();
-        Sessions { notify: Arc::default(), changed: Arc::default(), to, changes, next: 0, seen: none(), slots: none(), pending: none(), snapped: none(), told: none(), watched: vec![false; SLOTS] }
+        Sessions { notify: Arc::default(), changed: Arc::default(), to, changes, next: 0, seen: none(), stopped: Vec::new(), slots: none(), pending: none(), snapped: none(), told: none(), watched: vec![false; SLOTS] }
     }
 }
 
@@ -255,17 +258,6 @@ impl Sessions {
         let (c, seen) = (self.cli(n)?, self.seen[n].clone()?);
         let pending = self.pending[n].as_ref().map(|(text, _)| text.clone());
         Some(Fact { state: seen.state, pid: c.pid(), busy: seen.busy, pending, result: seen.result })
-    }
-
-    /// Stop each session.
-    pub fn stop_all(&mut self) {
-        self.slots.iter_mut().filter_map(Option::take).for_each(Cli::stop);
-    }
-}
-
-impl Drop for Sessions {
-    fn drop(&mut self) {
-        self.stop_all();
     }
 }
 

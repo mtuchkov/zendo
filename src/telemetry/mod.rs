@@ -13,6 +13,13 @@ use std::time::{Duration, Instant};
 /// The time between two writes of the log (TELEM-8).
 pub const EVERY: Duration = Duration::from_secs(15);
 
+/// The first time `from` plus a whole number of `every` that comes after `now`.
+fn next_after(from: Instant, every: Duration, now: Instant) -> Instant {
+    let every = every.max(Duration::from_millis(1));
+    let past = now.saturating_duration_since(from).as_nanos() / every.as_nanos();
+    from + every * u32::try_from(past + 1).unwrap_or(u32::MAX)
+}
+
 /// How long the exit waits for the last write (TELEM-9).
 const LAST_WRITE: Duration = Duration::from_secs(1);
 
@@ -150,14 +157,23 @@ impl Telemetry {
 
     /// When the events that wait are due to the writer: one interval after the last write; none
     /// while nothing waits, so that the loop wakes for the log only then (TELEM-8, ASYNC-1). A
-    /// write that runs or failed keeps the log due: the tick then sees whether its lines went
-    /// (TELEM-11, S81-50). The writes that ended are taken first, with no wait.
+    /// write that failed keeps the log due: the tick writes its lines again (TELEM-11, S81-50). A
+    /// write that stays open keeps it due at the next time of the interval after now, never in
+    /// the past (S81-55); a writer whose thread is gone turns the log off. The writes that ended
+    /// are taken first, with no wait.
     pub fn due(&mut self) -> Option<Instant> {
-        if let Some(w) = &mut self.writer {
-            w.settle(Instant::now());
+        let now = Instant::now();
+        let w = self.writer.as_mut()?;
+        w.settle(now);
+        if w.gone() {
+            // The log goes off: nothing more waits for a writer that never writes.
+            (self.writer, self.waiting, self.measured) = (None, Vec::new(), Vec::new());
+            return None;
         }
-        let waits = !self.waiting.is_empty() || !self.measured.is_empty() || self.writer.as_ref().is_some_and(log::Writer::unsettled);
-        (self.writer.is_some() && waits).then(|| self.sent + self.every)
+        if !self.waiting.is_empty() || !self.measured.is_empty() || w.lost() {
+            return Some(self.sent + self.every);
+        }
+        w.unsettled().then(|| next_after(self.sent, self.every, now))
     }
 
     /// Give the events to the writer when the last write is 15 seconds old, also to write again

@@ -85,3 +85,37 @@ async fn a_change_of_a_gone_terminal_changes_nothing() {
     s.stop_all();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The process `pid` is gone: no entry, or a zombie that its waiter reaps.
+fn gone(pid: u32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/stat")).map_or(true, |stat| stat.rsplit(')').next().is_some_and(|rest| rest.trim_start().starts_with('Z')))
+}
+
+/// A terminal whose shell ignores the hang-up and keeps a loop running; its pid.
+async fn stubborn(s: &mut Sessions, dir: &std::path::Path, i: usize) -> u32 {
+    s.open_shell(i, dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
+    s.write(shell(i), b"trap '' HUP; while :; do sleep 0.1; done\r");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    s.cli(shell(i)).and_then(Cli::pid).expect("a shell")
+}
+
+// SESSIONS-19, TERM-18 (S81-53): at the end of the exit, a program that ignores the hang-up does
+// not outlive zendo: the end waits for the programs within its limit, and kills the ones left.
+#[tokio::test]
+async fn the_end_stops_a_program_that_ignores_the_hang_up() {
+    let dir = folder("stubborn");
+    let mut s = Sessions::default();
+    let programs = [stubborn(&mut s, &dir, 3).await, stubborn(&mut s, &dir, 4).await];
+    s.finish(std::time::Instant::now() + Duration::from_secs(5));
+    assert!(programs.into_iter().all(gone), "the programs ended within the limit");
+    let mut late = Sessions::default();
+    let killed_late = stubborn(&mut late, &dir, 0).await;
+    late.finish(std::time::Instant::now());
+    // As zendo exits now: the kill comes before the grace of the waiter (200 ms) ends.
+    let until = std::time::Instant::now() + Duration::from_millis(150);
+    while !gone(killed_late) && std::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(gone(killed_late), "the end of the limit killed the program");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1,7 +1,7 @@
-//! The looks of the thread that reads a terminal (ASYNC-1, ASYNC-3, ASYNC-7): at most each `LOOK`
-//! it reads what changed in the terminal, the word of a hook, the messages of Claude Code, the
-//! group of the program and the result of a shell, and sends the changes, keyed by the terminal,
-//! with a wake of the loop. The loop reads no file and asks no process for a terminal.
+//! The looks at a terminal, on a thread of their own beside the one that reads its output
+//! (ASYNC-1, ASYNC-3, ASYNC-7, S81-56): at most each `LOOK` it reads what changed in the terminal,
+//! the word of a hook, the messages of Claude Code, the group of the program and the result of a
+//! shell, and sends the changes, keyed by the terminal, with a wake of the loop. The loop reads no file and asks no process for a terminal.
 use super::messages::{Inbox, Stamp};
 use super::output::Output;
 use super::screen::Shared;
@@ -134,3 +134,7 @@ impl Teller {
         self.result.1.clone()
     }
 }
+
+#[cfg(test)]
+#[path = "teller_tests.rs"]
+mod tests;

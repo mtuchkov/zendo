@@ -238,7 +238,7 @@ impl Executor {
             // before it ends (FRAME-9, S81-19).
             let last = self.minutes.borrow_mut().flush();
             last.into_iter().for_each(|record| self.measure(record));
-            self.services.borrow_mut().finish();
+            self.services.borrow_mut().finish(end);
         }
         if let Some(change) = self.lane.close(limit) {
             return Some(change);

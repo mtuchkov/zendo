@@ -1,5 +1,5 @@
-//! What a terminal tells the loop by itself (ASYNC-1, ASYNC-7): the thread that reads its program
-//! looks at the facts of the terminal on its own wakes, and sends a change only. Times come in as
+//! What a terminal tells the loop by itself (ASYNC-1, ASYNC-7): the thread of the looks of the
+//! terminal looks at its facts on its own wakes, and sends a change only. Times come in as
 //! values, so the rules here are pure.
 use super::output::Output;
 use super::{Message, State};

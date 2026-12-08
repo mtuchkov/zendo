@@ -416,3 +416,36 @@ async fn a_sync_label_comes_while_idle() {
     drop(start.syncer.take().map(crate::setup::sync::Syncer::finish));
     let _ = std::fs::remove_dir_all(&repo);
 }
+
+/// The executor of a test whose log writes 300 ms after a record, and whose each write hangs for
+/// 3 s; each cycle is a record.
+fn begin_hanging_log(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    let executor = begin_never(app, start, results);
+    let hangs = |_: &std::path::Path, _: &str| {
+        std::thread::sleep(Duration::from_secs(3));
+        Ok(())
+    };
+    executor.set_telemetry(crate::telemetry::Telemetry::writing(&IDLE_STATS, 12, hangs).every(Duration::from_millis(300)));
+    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor
+}
+
+// TELEM-8, ASYNC-1 (S81-55): while a write of the log hangs, the loop wakes for the log once each
+// interval at most, not at each turn.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_hanging_log_write_does_not_spin_the_loop() {
+    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+    let mut app = two_notes();
+    let mut start = Start::default();
+    let turns = idle_loop(&mut app, &mut start, begin_hanging_log, |keys| {
+        let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
+        std::thread::sleep(Duration::from_millis(800));
+        let before = TURNS.load(std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(1500));
+        TURNS.load(std::sync::atomic::Ordering::SeqCst) - before
+    })
+    .await;
+    assert!(turns < 20, "the loop woke {turns} times while the write hung");
+    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+}

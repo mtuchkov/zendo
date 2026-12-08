@@ -227,3 +227,41 @@ fn a_failed_write_stays_due() {
     tries.recv_timeout(Duration::from_secs(10)).expect("the kept events went to the writer again");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// TELEM-8, ASYNC-1 (S81-55): a write that stays open longer than the interval keeps the log due
+// at the next time of the interval after now, never in the past: the loop that waits for it does
+// not wake again at once.
+#[test]
+fn a_write_that_hangs_is_due_in_the_future() {
+    let dir = data("due-hangs");
+    let mut t = Telemetry::writing(&dir, 5, |_, _| {
+        std::thread::sleep(Duration::from_secs(2));
+        Ok(())
+    })
+    .every(Duration::from_millis(100));
+    let t0 = Instant::now();
+    t.record(event("copy", Some(2)));
+    t.tick(t0 + Duration::from_millis(100));
+    std::thread::sleep(Duration::from_millis(500));
+    let due = t.due().expect("the open write keeps the log due");
+    assert!(due >= Instant::now(), "due {:?} before now", Instant::now().saturating_duration_since(due));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// TELEM-8, ASYNC-1 (S81-55): a writer whose thread is gone makes the log due no more.
+#[test]
+fn a_gone_writer_is_not_due() {
+    let dir = data("due-gone");
+    let mut t = Telemetry::writing(&dir, 6, |_, _| panic!("the writer goes"));
+    let t0 = Instant::now();
+    t.record(event("copy", Some(2)));
+    t.tick(t0 + EVERY);
+    let until = Instant::now() + Duration::from_secs(10);
+    while t.due().is_some() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(t.due(), None, "the gone writer keeps nothing due");
+    t.record(event("copy", Some(3)));
+    assert_eq!(t.due(), None, "the log is off: a new event waits for no writer");
+    let _ = std::fs::remove_dir_all(&dir);
+}

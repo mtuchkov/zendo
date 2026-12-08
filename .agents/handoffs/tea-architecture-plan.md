@@ -1428,5 +1428,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
 - [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.
+  For the user (S81-57): the open question of ATTN-1 in `docs/zendo/attention.md` still says
+  that zendo reads the state of a terminal each 0.25 s. Since 8.5b the thread of each terminal
+  reads it at most every 100 ms, and tells each change; the question and its number need the
+  user's words (an open question of the user, not changed by an agent).
 - [ ] 8.4 A review of the whole branch by a critic with a new context, which checks 8.5 too; then
   one commit on `main`.

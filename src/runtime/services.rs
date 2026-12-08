@@ -102,8 +102,10 @@ impl Services {
         self.telemetry.tick(now);
     }
 
-    /// At the exit: the log of the actions is written (TELEM-9).
-    pub fn finish(&mut self) {
+    /// At the exit: the programs of the terminals end by `until`, the end of the limit of the
+    /// exit (S81-53), and the log of the actions is written (TELEM-9).
+    pub fn finish(&mut self, until: std::time::Instant) {
+        self.terms.finish(until);
         self.telemetry.finish();
     }
 

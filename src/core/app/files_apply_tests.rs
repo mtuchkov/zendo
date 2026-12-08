@@ -615,3 +615,17 @@ fn a_folder_operation_on_the_names_of_a_waiting_move_waits_for_it() {
     assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
     assert!(goes(&mut app, FileOp::MakeFolder { path: PathBuf::from("/r/docs/notes-old") }), "a folder with a longer name goes");
 }
+
+#[test]
+fn a_name_inside_the_target_of_a_waiting_move_waits_for_it() {
+    // FILES-13 (S76-41): a new folder or file inside the name that a held move goes to, or a move
+    // there, would take a path under that name first, and the held move would then fail.
+    let (a, b, c) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"), PathBuf::from("/r/docs/notes/c.md"));
+    let mut app = moving_twice(&a, &b, &c);
+    assert!(!goes(&mut app, FileOp::MakeFolder { path: c.join("sub") }), "a folder inside the target");
+    assert!(!goes(&mut app, FileOp::Make { path: c.join("x.md"), title: None, template: None }), "a file inside the target");
+    let x = PathBuf::from("/r/docs/notes/x.md");
+    assert!(!goes(&mut app, FileOp::Move { old: x.clone(), target: c.join("y.md"), done: Some("moved") }), "a move inside the target");
+    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert!(goes(&mut app, FileOp::Move { old: x, target: PathBuf::from("/r/docs/notes/c.md.old"), done: Some("renamed") }), "a name beside it goes");
+}

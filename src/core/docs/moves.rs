@@ -78,9 +78,10 @@ impl Moves {
         self.0.iter().any(|ask| ask.new == path)
     }
 
-    /// A waiting move goes to the name `path`, or to a name inside the folder `path`.
+    /// A waiting move goes to the name `path`, or to a name inside the folder `path`, or `path` is
+    /// inside the name that a waiting move goes to (S76-40, S76-41).
     pub(super) fn goes_under(&self, path: &Path) -> bool {
-        self.0.iter().any(|ask| ask.new.starts_with(path))
+        self.0.iter().any(|ask| ask.new.starts_with(path) || path.starts_with(&ask.new))
     }
 
     /// The name where the waiting moves take the file of `path`, one after the other; none when
@@ -125,8 +126,9 @@ impl Docs {
         self.moving.goes_to(path)
     }
 
-    /// A move that the core asked for goes to `path`, or into the folder `path`, and waits for its
-    /// answer: a file or a folder operation there would make it fail (S76-37, S76-40).
+    /// A move that the core asked for goes to `path`, into the folder `path`, or to a name that
+    /// holds `path`, and waits for its answer: a file or a folder operation there would make it
+    /// fail (S76-37, S76-40, S76-41).
     pub(crate) fn moves_under(&self, path: &std::path::Path) -> bool {
         self.moving.goes_under(path)
     }

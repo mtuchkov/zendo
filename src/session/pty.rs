@@ -169,12 +169,14 @@ impl Cli {
         self.screen.lock().set_size(nz(size.0), nz(size.1));
     }
 
-    /// Stop the program: the thread that waits for it stops it, so the loop does not wait.
-    pub fn stop(self) {
+    /// Stop the program: the thread that waits for it stops it, so the loop does not wait. What
+    /// was stopped comes back for the end of the exit (S81-53).
+    pub fn stop(self) -> super::stops::Stopped {
         let _ = self.threads.stop.send(());
         if let Some(state) = &self.state_file {
             let _ = std::fs::remove_file(state);
         }
+        super::stops::Stopped { pid: self.pid, reaped: Arc::clone(&self.threads.reaped) }
     }
 }
 

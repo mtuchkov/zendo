@@ -102,7 +102,7 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     let left = dropped.pid().expect("the program of the dropped terminal");
     let threads = [stopped.threads(), ends.threads(), dropped.threads()];
     std::thread::sleep(Duration::from_millis(300));
-    assert!(threads.iter().all(|t| t.strong_count() == 3), "the terminal and its two threads hold each flag");
+    assert!(threads.iter().all(|t| t.strong_count() == 4), "the terminal and its three threads hold each flag");
     stopped.stop();
     drop(dropped);
     // The terminal that keeps its `Cli` holds its flag still.
@@ -194,4 +194,29 @@ fn a_quiet_terminal_tells_nothing() {
     let quiet: Vec<_> = changes_until(&changes, Duration::from_millis(1500), |_| false);
     assert!(quiet.is_empty(), "before {before:?}, then {quiet:?}");
     cli.stop();
+}
+
+// ASYNC-7, FAIL-1 (S81-56): the thread that reads the output of a program does nothing else: a
+// look at the files of the hooks that blocks, as on a file system that hangs, does not stop the
+// screen of the terminal.
+#[test]
+fn a_look_that_blocks_does_not_stop_the_screen() {
+    let dir = crate::runtime::test_folder::temp("zendo-pty-fifo");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = dir.join("1.state");
+    rustix::fs::mknodat(rustix::fs::CWD, &state, rustix::fs::FileType::Fifo, rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR, 0).expect("a fifo");
+    // Its read blocks: no program writes the fifo.
+    let hooks = Hooks { state: state.clone(), inbox: None };
+    let (cli, _changes) = told("printf first; sleep 0.5; printf second; sleep 30", 9, Some(hooks));
+    let until = Instant::now() + Duration::from_secs(10);
+    while !cli.with_screen(|s| s.contents()).contains("second") && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let shown = cli.with_screen(|s| s.contents());
+    // The blocked look ends: a writer opens the fifo and closes it.
+    drop(std::fs::OpenOptions::new().write(true).open(&state));
+    cli.stop();
+    assert!(shown.contains("second"), "the screen went on: {shown:?}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
