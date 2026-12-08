@@ -33,3 +33,29 @@ fn a_line_follows_its_pair_or_its_place() {
     assert_eq!(follow_all(&lines(&["k", "}", "x", "}"]), &lines(&["k", "}", "y", "z", "}"])), [Some(0), Some(1), Some(2), Some(4)]);
     assert_eq!(follow_all(&lines(&["k", "gone", "m"]), &lines(&["k", "m"])), [Some(0), None, Some(1)]);
 }
+
+// BUDGET-1 (C34): when no line moved, the pairs are the longest run: the run of a change of
+// 100,000 lines is one pass over them, not a search. Measured against the search of the same pairs
+// with one move, at the same time, so that a loaded machine slows both: about 4 ms against 60 ms in a
+// debug build.
+#[test]
+fn the_run_of_pairs_in_order_is_one_pass() {
+    let in_order: Vec<(usize, usize)> = (0..200_000).map(|i| (i, i + 1)).collect();
+    let mut moved = in_order.clone();
+    moved.swap(0, 1);
+    moved.sort_unstable();
+    moved[0].1 = 300_000;
+    let time = |pairs: &Vec<(usize, usize)>| {
+        let start = std::time::Instant::now();
+        let run = increasing(pairs.clone());
+        (start.elapsed(), run)
+    };
+    let (mut pass, mut search) = (std::time::Duration::MAX, std::time::Duration::MAX);
+    for _ in 0..3 {
+        let (took, run) = time(&in_order);
+        assert_eq!(run, in_order);
+        pass = pass.min(took);
+        search = search.min(time(&moved).0);
+    }
+    assert!(pass * 4 < search, "the pass took {pass:?}, the search {search:?}");
+}

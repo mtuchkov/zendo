@@ -722,6 +722,16 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     28-40 ms (before D28-15: 18-21 ms; the base is over 8 ms already); `follow_all` 10-21 ms.
     Decision: D28-17 outcome `skipped` under C34; to revisit with 8.2 (a bound on the matched range
     or matching off the loop).
+    8.2b (2026-12-08, release, `Kept::update` of a code file of 100,000 lines with a limit of 60
+    rows, one line inserted at the top and one at the end): the longest run of the pairs took 7-9
+    ms when no line moved; it is now one pass (C34 commit). `follow_all` 20-27 ms -> 12-14 ms;
+    `update` with 10,000 annotations 38-44 ms -> 30 ms; with no annotation 16-20 ms. What is left:
+    the map of the lines of both sides (11-13 ms, 200,000 lines hashed) and the update with no
+    annotation, which compares and copies the lines of the whole change and is over the budget by
+    itself. Open question: the design that fits is a line diff that finds the two small changes
+    in place of one change from the first to the last changed line, so that the parse, the copy
+    and the anchors see only the changed lines; or the anchors off the loop through a command. Default:
+    accept until a source of annotations runs on such files (as C29).
     (C35, 2026-12-08, S81-18) `slow_cycle` and `slow_update` records have no rate limit; the spec
     limits only slow writes (FRAME-8, 10 a second). A debug run of 5 minutes gave 347 such records
     against 162 usage events, and one cycle can give 256 `slow_update` records. Default: the same

@@ -161,6 +161,10 @@ fn pairs(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<(usize, usize)> 
 
 /// The longest run of `pairs`, in their order, whose second lines grow too.
 fn increasing(pairs: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    // No line moved: the pairs are the run already (C34).
+    if pairs.windows(2).all(|w| w[0].1 < w[1].1) {
+        return pairs;
+    }
     let (mut tails, mut before) = (Vec::<usize>::new(), vec![None; pairs.len()]);
     for (i, &(_, j)) in pairs.iter().enumerate() {
         let k = tails.partition_point(|&t| pairs[t].1 < j);
