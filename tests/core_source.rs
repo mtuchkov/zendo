@@ -10,6 +10,10 @@ use syn::visit::Visit;
 
 #[path = "core_source/paths.rs"]
 mod paths;
+#[path = "core_source/renderers.rs"]
+mod renderers;
+#[path = "core_source/writes.rs"]
+mod writes;
 
 /// The code that becomes the core.
 const CORE: [&str; 1] = ["src/core"];
@@ -207,27 +211,16 @@ fn the_model_holds_no_command() {
 #[test]
 fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
     // MODEL-3: a test changes the model through messages and the steps of the driver; `arrange`
-    // writes the world of a test that no message makes yet, one write a line, and a step writes
-    // nothing itself (the marks are split, so that these lines do not count).
-    let tests = code(&["tests"]);
-    // The allowed forms: a step calls a function of zendo, and `arrange` writes one path of the
-    // model, once in a line, each as a method call with no turbofish. Any other form can hide a
-    // write.
-    let step = regex::Regex::new(r"\.(?:step|alone)\(|step::run\(&mut \w+, ").unwrap();
-    let calls = regex::Regex::new(r"^(\|\w+, \w+\| )?zendo::").unwrap();
-    let world = regex::Regex::new(r"^\|app\| app\.").unwrap();
-    // A call of a step or of `arrange` as a path (`Driver::arrange(&mut a, …)`) or with a turbofish
-    // (`a.step::<()>(…)`) has neither form: it is refused (B4D-2).
-    let other = regex::Regex::new(r"(?:\.|::)(?:arrange|step|alone)\s*::\s*<|::(?:arrange|step|alone)\s*\(").unwrap();
-    let mark = concat!(".arr", "ange(");
-    let bad = |line: &str| {
-        let steps = step.find_iter(line).any(|m| !calls.is_match(&line[m.end()..]));
-        let worlds = line.matches(mark).count() > 1 || line.match_indices(mark).any(|(at, _)| !world.is_match(&line[at + mark.len()..]));
-        steps || worlds || other.is_match(line)
-    };
-    let blocks: Vec<String> = tests.iter().flat_map(|(path, text)| text.lines().filter(|line| bad(line)).map(move |line| format!("{}: {}", path.display(), line.trim()))).collect();
+    // writes the world of a test that no message makes yet, one write a call, and a step writes
+    // nothing itself. The calls are found in the syntax tree, in any form (B4D-2, B4D-11).
+    let mut files = Vec::new();
+    sources(Path::new("tests"), &mut files);
+    files.sort();
+    let writes: Vec<(String, writes::Writes)> = files.iter().map(|path| (path.display().to_string(), writes::of(&std::fs::read_to_string(path).unwrap()))).collect();
+    let blocks: Vec<String> = writes.iter().flat_map(|(path, w)| w.bad.iter().map(move |bad| format!("{path}: {bad}"))).collect();
     assert!(blocks.is_empty(), "a step that is no call of zendo, or an `arrange` that is no write of one path: {blocks:#?}");
-    check("test_arrange", &lines_with(&tests, &[concat!(".arr", "ange(")]));
+    let arranges: Vec<(String, usize)> = writes.iter().filter(|(_, w)| w.arranges > 0).map(|(path, w)| (path.clone(), w.arranges)).collect();
+    check("test_arrange", &arranges);
 }
 
 #[test]
@@ -370,17 +363,15 @@ fn a_component_names_no_neighbor() {
     check("component_neighbors", &neighbors());
 }
 
-/// The calls of the renderers of markdown, of code and of a diff, as the view would name them
-/// (VIEW-4).
-const RENDERERS: [&str; 13] = [
-    "markdown::render", "markdown::inked", "markdown::count_rows", "markdown::diff_lines", "code::render", "code::inked", "code::rows", "highlight::pieces",
-    "highlight::file_pieces", "highlight::start", "delta::compute", "delta::rows", "delta::unified",
-];
-
-// VIEW-4 (S81-83, S81-121): the view calls no renderer: it takes the rows of markdown, of code and
-// of a diff from the model or the cache of the view.
+// VIEW-4 (S81-83, S81-121, B4D-12): the view calls no renderer: it takes the rows of markdown, of
+// code and of a diff from the model or the cache of the view. The renderers are found in the
+// syntax tree: a `use` with braces, a rename or a glob, and a module alias, name them too.
 #[test]
 fn the_view_names_no_renderer() {
-    let found = lines_with(&code(&["src/core/ui"]), &RENDERERS);
-    assert!(found.is_empty(), "a file of the view names a renderer: {found:?}");
+    let mut files = Vec::new();
+    sources(Path::new("src/core/ui"), &mut files);
+    files.sort();
+    let module = renderers::Uses::of(&std::fs::read_to_string("src/core/ui/mod.rs").unwrap());
+    let found: Vec<String> = files.iter().flat_map(|path| renderers::named(&std::fs::read_to_string(path).unwrap(), &module).into_iter().map(move |what| format!("{}: {what}", path.display()))).collect();
+    assert!(found.is_empty(), "a file of the view names a renderer: {found:#?}");
 }

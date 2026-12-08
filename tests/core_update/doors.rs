@@ -11,6 +11,8 @@ struct Doors {
     parent: &'static str,
     /// In an `impl` of the parent: none, or the name of its trait, empty for its own `impl`.
     in_the_parent: Option<String>,
+    /// In an `impl` of another type: the name of its trait, empty for its own `impl` (B4D-13).
+    in_another: Option<String>,
     /// The file is a module right under the module of the parent: a `pub(super)` function in it
     /// stays inside the parent.
     home: bool,
@@ -36,7 +38,7 @@ pub fn of(file: &syn::File, parent: &'static str) -> Vec<String> {
 
 /// The doors of `parent` in `file`, a module right under the module of the parent when `home`.
 fn of_in(file: &syn::File, parent: &'static str, home: bool) -> Vec<String> {
-    let mut doors = Doors { parent, in_the_parent: None, home, found: Vec::new() };
+    let mut doors = Doors { parent, in_the_parent: None, in_another: None, home, found: Vec::new() };
     doors.visit_file(file);
     doors.found
 }
@@ -51,13 +53,24 @@ impl<'ast> Visit<'ast> for Doors {
 
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
         let trait_name = item.trait_.as_ref().map_or_else(String::new, |(_, path, _)| path.segments.last().map_or_else(String::new, |s| s.ident.to_string()));
-        let outer = self.in_the_parent.take();
-        self.in_the_parent = (super::type_name(&item.self_ty).as_deref() == Some(self.parent)).then_some(trait_name);
+        let outer = (self.in_the_parent.take(), self.in_another.take());
+        let of_the_parent = super::type_name(&item.self_ty).as_deref() == Some(self.parent);
+        (self.in_the_parent, self.in_another) = if of_the_parent { (Some(trait_name), None) } else { (None, Some(trait_name)) };
         syn::visit::visit_item_impl(self, item);
-        self.in_the_parent = outer;
+        (self.in_the_parent, self.in_another) = outer;
     }
 
     fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
+        if let Some(trait_name) = self.in_another.clone() {
+            // A function of another type is a way in as a free function is (B4D-13); the function
+            // of a trait is as open as the trait.
+            let of_trait = if trait_name.is_empty() { String::new() } else { format!("impl {trait_name} ") };
+            let open = !trait_name.is_empty() || self.open(&function.vis);
+            if open && self.takes_the_parent(&function.sig) && !super::of_tests(&function.attrs) {
+                self.found.push(format!("{of_trait}fn {}", function.sig.ident));
+            }
+            return;
+        }
         let Some(trait_name) = &self.in_the_parent else { return };
         let gives_mut = matches!(&function.sig.output, syn::ReturnType::Type(_, ty) if quote_mut(ty));
         let changes = function.sig.receiver().is_some_and(|receiver| receiver.reference.is_some() && receiver.mutability.is_some());
@@ -70,18 +83,49 @@ impl<'ast> Visit<'ast> for Doors {
     }
 
     fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
-        // The root functions that take `&mut App` are the design of the root; another parent has
-        // only its `update` as a way in.
-        let takes_the_parent = function.sig.inputs.iter().any(|input| matches!(input, syn::FnArg::Typed(typed) if matches!(&*typed.ty, syn::Type::Reference(r) if r.mutability.is_some() && super::type_name(&r.elem).as_deref() == Some(self.parent))));
-        let door = self.parent != "App" && takes_the_parent && function.sig.ident != "update";
-        let inside = match &function.vis {
-            syn::Visibility::Inherited => true,
-            syn::Visibility::Restricted(to) => self.home && to.path.is_ident("super"),
-            syn::Visibility::Public(_) => false,
-        };
-        if door && !inside && !super::of_tests(&function.attrs) {
+        if self.open(&function.vis) && self.takes_the_parent(&function.sig) && !super::of_tests(&function.attrs) {
             self.found.push(format!("fn {}", function.sig.ident));
         }
+    }
+}
+
+impl Doors {
+    /// A function with this `pub` can be called from outside the parent: a `pub(super)` function
+    /// of a module right under the module of the parent stays inside it.
+    fn open(&self, vis: &syn::Visibility) -> bool {
+        match vis {
+            syn::Visibility::Inherited => false,
+            syn::Visibility::Restricted(to) => !(self.home && to.path.is_ident("super")),
+            syn::Visibility::Public(_) => true,
+        }
+    }
+
+    /// The function takes the parent by `&mut`, also inside another type of a parameter, and is
+    /// not its `update`. The root functions that take `&mut App` are the design of the root;
+    /// another parent has only its `update` as a way in.
+    fn takes_the_parent(&self, sig: &syn::Signature) -> bool {
+        struct MutOf<'p>(&'p str, bool);
+        impl<'ast> Visit<'ast> for MutOf<'_> {
+            fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
+                let named = |ty: &syn::Type| {
+                    let mut names = Named(self.0, false);
+                    names.visit_type(ty);
+                    names.1
+                };
+                self.1 |= reference.mutability.is_some() && named(&reference.elem);
+                syn::visit::visit_type_reference(self, reference);
+            }
+        }
+        struct Named<'p>(&'p str, bool);
+        impl<'ast> Visit<'ast> for Named<'_> {
+            fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+                self.1 |= segment.ident == self.0;
+                syn::visit::visit_path_segment(self, segment);
+            }
+        }
+        let mut found = MutOf(self.parent, false);
+        sig.inputs.iter().for_each(|input| if let syn::FnArg::Typed(typed) = input { found.visit_type(&typed.ty) });
+        self.parent != "App" && sig.ident != "update" && found.1
     }
 }
 
@@ -152,4 +196,20 @@ fn a_free_function_or_a_trait_of_a_parent_that_gives_a_child_is_a_door() {
     std::fs::write(dir.join("docs.rs"), "pub struct Docs { writer: Writer } pub(super) fn out(docs: &mut Docs) {}").unwrap();
     std::fs::write(dir.join("docs/loads.rs"), "pub(super) fn save(docs: &mut Docs) {} pub(crate) fn b4d(docs: &mut Docs) {}").unwrap();
     assert_eq!(of_the_files(&dir, "Docs"), [format!("{}: fn b4d", dir.join("docs/loads.rs").display()), format!("{}: fn out", dir.join("docs.rs").display())]);
+}
+
+#[test]
+fn a_function_of_another_type_that_takes_the_parent_is_a_door() {
+    // COMP-11 (B4D-13): the probe of the review, an associated function of another type that takes
+    // the parent by `&mut`, also inside another type of the parameter; a private one is no door.
+    let code = "pub struct Docs { writer: Writer }
+        impl Writer {
+            pub fn b4d_in(docs: &mut Docs) -> &mut Writer { &mut docs.writer }
+            pub(crate) fn b4d_boxed(docs: Option<&mut Box<Docs>>) {}
+            fn own(docs: &mut Docs) {}
+            pub fn read(docs: &Docs) {}
+        }
+        impl Default for Writer { fn default() -> Self { todo!() } }
+        impl From<&mut Docs> for Writer { fn from(docs: &mut Docs) -> Self { todo!() } }";
+    assert_eq!(of(&syn::parse_file(code).unwrap(), "Docs"), ["fn b4d_in", "fn b4d_boxed", "impl From fn from"]);
 }

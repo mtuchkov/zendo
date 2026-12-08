@@ -98,40 +98,112 @@ pub fn of(text: &str) -> Vec<String> {
 }
 
 /// The cells of the core outside the view, each with its file, and the cells of the types from
-/// outside the core that the model holds (B4D-4).
+/// outside the core that the model holds (B4D-4, B4D-10).
 pub fn of_the_core() -> Vec<String> {
     let mut files = Vec::new();
     super::sources(Path::new("src/core"), &mut files);
     files.sort();
-    let core: Vec<(&std::path::PathBuf, String)> = files.iter().filter(|file| !file.starts_with(VIEW)).map(|file| (file, std::fs::read_to_string(file).unwrap())).collect();
-    let mut found: Vec<String> = core.iter().flat_map(|(file, text)| of(text).into_iter().map(move |what| format!("{}: {what}", file.display()))).collect();
+    let core: Vec<(String, String)> = files.iter().filter(|file| !file.starts_with(VIEW)).map(|file| (file.display().to_string(), std::fs::read_to_string(file).unwrap())).collect();
+    let mut found: Vec<String> = core.iter().flat_map(|(file, text)| of(text).into_iter().map(move |what| format!("{file}: {what}"))).collect();
     // The code of zendo outside the core and the runtime, where the types of the model can come
     // from: the documents, the text, the setup, the agent, the sessions.
     let mut others = Vec::new();
     super::sources(Path::new("src"), &mut others);
     others.sort();
     let others: Vec<(String, String)> = others.iter().filter(|file| !["src/core", "src/runtime", "src/tea_demo"].iter().any(|dir| file.starts_with(dir))).map(|file| (file.display().to_string(), std::fs::read_to_string(file).unwrap())).collect();
-    let core_texts: Vec<&str> = core.iter().map(|(_, text)| text.as_str()).collect();
-    let others: Vec<(&str, &str)> = others.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect();
-    found.extend(held_outside(&core_texts, &others));
+    found.extend(held_outside(&pairs(&core), &pairs(&others)));
     found
 }
 
-/// The structs and the enums of a file, each with the names of the types that its fields name.
-fn field_types(text: &str) -> Vec<(syn::Ident, Vec<String>)> {
-    struct Names(Vec<String>);
-    impl<'ast> Visit<'ast> for Names {
-        fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
-            self.0.push(segment.ident.to_string());
-            syn::visit::visit_path_segment(self, segment);
+/// The files with their texts as pairs of `&str`.
+fn pairs(files: &[(String, String)]) -> Vec<(&str, &str)> {
+    files.iter().map(|(file, text)| (file.as_str(), text.as_str())).collect()
+}
+
+/// The module of a file of `src` from `crate`, with no `crate`: `src/text/markdown/kept.rs` is
+/// `text::markdown::kept`.
+fn module_of(file: &str) -> Vec<String> {
+    let rest = file.trim_start_matches("src/").trim_end_matches(".rs");
+    rest.split('/').filter(|part| *part != "mod").map(str::to_string).collect()
+}
+
+/// A type that a field names: its name, and the module where it is, from `crate`, when its path
+/// or a `use` item tells it; none for a name alone that no `use` names.
+struct Named {
+    module: Option<Vec<String>>,
+    name: String,
+}
+
+/// The names that the `use` items of a file bring, each with its path from `crate`, with no
+/// `crate`; a name of another crate (`std`, `ratatui`) has none.
+fn uses_of(file: &syn::File, module: &[String]) -> Vec<(String, Option<Vec<String>>)> {
+    fn tree(prefix: &[String], tree: &syn::UseTree, out: &mut Vec<(String, Vec<String>)>) {
+        let at = |name: &syn::Ident| prefix.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>();
+        match tree {
+            syn::UseTree::Path(p) => tree_of(&at(&p.ident), &p.tree, out),
+            syn::UseTree::Name(n) if n.ident == "self" => out.push((prefix.last().cloned().unwrap_or_default(), prefix.to_vec())),
+            syn::UseTree::Name(n) => out.push((n.ident.to_string(), at(&n.ident))),
+            syn::UseTree::Rename(r) => out.push((r.rename.to_string(), at(&r.ident))),
+            syn::UseTree::Glob(_) => {}
+            syn::UseTree::Group(g) => g.items.iter().for_each(|item| tree_of(prefix, item, out)),
         }
     }
-    let names = |fields: &mut dyn Iterator<Item = &syn::Field>| {
-        let mut found = Names(Vec::new());
-        fields.for_each(|field| found.visit_type(&field.ty));
-        found.0
+    fn tree_of(prefix: &[String], t: &syn::UseTree, out: &mut Vec<(String, Vec<String>)>) {
+        tree(prefix, t, out);
+    }
+    let mut found = Vec::new();
+    file.items.iter().for_each(|item| if let syn::Item::Use(u) = item { tree(&[], &u.tree, &mut found) });
+    found.into_iter().map(|(name, path)| (name, from_crate(&path, module))).collect()
+}
+
+/// `path` from `crate`, with no `crate`, resolved from the module `module`; none for a path of
+/// another crate.
+fn from_crate(path: &[String], module: &[String]) -> Option<Vec<String>> {
+    match path.first().map(String::as_str)? {
+        "crate" => Some(path[1..].to_vec()),
+        "self" => Some(module.iter().chain(&path[1..]).cloned().collect()),
+        "super" => {
+            let up = path.iter().take_while(|part| *part == "super").count();
+            Some(module[..module.len().saturating_sub(up)].iter().chain(&path[up..]).cloned().collect())
+        }
+        _ => None,
+    }
+}
+
+/// The types that the fields of the structs and the enums of a file name, by the name of their
+/// type: each name with its module when the path or a `use` item tells it.
+fn field_types(file: &str, text: &str) -> Vec<(syn::Ident, Vec<Named>)> {
+    struct Paths(Vec<Vec<String>>);
+    impl<'ast> Visit<'ast> for Paths {
+        fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
+            self.0.push(path.path.segments.iter().map(|s| s.ident.to_string()).collect());
+            syn::visit::visit_type_path(self, path);
+        }
+    }
+    let module = module_of(file);
+    let parsed = syn::parse_file(text).unwrap();
+    let uses = uses_of(&parsed, &module);
+    let resolve = |path: Vec<String>| -> Option<Named> {
+        let (name, middle) = path.split_last()?;
+        let named = |module| Some(Named { module, name: name.clone() });
+        if let Some((_, full)) = uses.iter().find(|(alias, _)| Some(alias) == path.first()) {
+            // A name of another crate, or a path through a module that a `use` names.
+            let full = full.clone()?;
+            return if middle.is_empty() { named(Some(full[..full.len().saturating_sub(1)].to_vec())) } else { named(Some(full.into_iter().chain(middle[1..].iter().cloned()).collect())) };
+        }
+        match from_crate(&path, &module) {
+            Some(full) => named(Some(full[..full.len() - 1].to_vec())),
+            None if middle.is_empty() => named(None),
+            // A path of another crate: `std::cell::Cell`.
+            None => None,
+        }
     };
-    syn::parse_file(text).unwrap().items.iter().filter_map(|item| match item {
+    let names = |fields: &mut dyn Iterator<Item = &syn::Field>| {
+        let mut found = Paths(Vec::new());
+        fields.for_each(|field| found.visit_type(&field.ty));
+        found.0.into_iter().filter_map(resolve).collect::<Vec<_>>()
+    };
+    parsed.items.iter().filter_map(|item| match item {
         syn::Item::Struct(s) => Some((s.ident.clone(), names(&mut s.fields.iter()))),
         syn::Item::Enum(e) => Some((e.ident.clone(), names(&mut e.variants.iter().flat_map(|v| v.fields.iter())))),
         _ => None,
@@ -139,28 +211,41 @@ fn field_types(text: &str) -> Vec<(syn::Ident, Vec<String>)> {
 }
 
 /// The cells in the fields of the types of `outside` (file, text) that the model holds: a type
-/// that a field of a type of `core` names, or a field of such a type, and so on. A name that the
-/// core declares itself is the type of the core (`Out`, `Threads`, `Side`).
-fn held_outside(core: &[&str], outside: &[(&str, &str)]) -> Vec<String> {
-    let core_types: Vec<(syn::Ident, Vec<String>)> = core.iter().flat_map(|text| field_types(text)).collect();
+/// that a field of a type of `core` names, or a field of such a type, and so on. A type is known
+/// by its path (B4D-10): a field type whose path or `use` item names a module outside the core is
+/// the type of that module or of a module under it, which re-exports it. A name alone that no
+/// `use` names is a type of the core when the core declares it (`Out`, `Threads`); in a file
+/// outside the core, it is a type of the same part of the code (`text`, `docs`).
+fn held_outside(core: &[(&str, &str)], outside: &[(&str, &str)]) -> Vec<String> {
+    let core_types: Vec<(syn::Ident, Vec<Named>)> = core.iter().flat_map(|(file, text)| field_types(file, text)).collect();
     let own: std::collections::BTreeSet<String> = core_types.iter().map(|(owner, _)| owner.to_string()).collect();
-    let mut held: std::collections::BTreeSet<String> = core_types.into_iter().flat_map(|(_, names)| names).filter(|name| !own.contains(name)).collect();
-    let types: Vec<(syn::Ident, Vec<String>)> = outside.iter().flat_map(|(_, text)| field_types(text)).collect();
+    // Each type outside the core: its file, its module, its name, and the types that its fields name.
+    let types: Vec<(&str, Vec<String>, syn::Ident, Vec<Named>)> = outside.iter().flat_map(|(file, text)| field_types(file, text).into_iter().map(move |(owner, names)| (*file, module_of(file), owner, names))).collect();
+    let is = |named: &Named, from: Option<&[String]>, (module, owner): (&[String], &syn::Ident)| {
+        owner == &named.name
+            && match (&named.module, from) {
+                (Some(hint), _) => module.starts_with(hint),
+                (None, None) => !own.contains(&named.name),
+                (None, Some(from)) => module.first() == from.first(),
+            }
+    };
+    let mut held: Vec<bool> = types.iter().map(|(_, module, owner, _)| core_types.iter().flat_map(|(_, names)| names).any(|named| is(named, None, (module, owner)))).collect();
     loop {
-        let more: Vec<String> = types.iter().filter(|(owner, _)| held.contains(&owner.to_string())).flat_map(|(_, names)| names.iter()).filter(|name| !held.contains(*name) && !own.contains(*name)).cloned().collect();
+        let more: Vec<usize> = (0..types.len()).filter(|&i| !held[i] && (0..types.len()).any(|j| held[j] && types[j].3.iter().any(|named| is(named, Some(&types[j].1), (&types[i].1, &types[i].2))))).collect();
         if more.is_empty() {
             break;
         }
-        held.extend(more);
+        more.into_iter().for_each(|i| held[i] = true);
     }
     outside
         .iter()
         .flat_map(|(file, text)| {
             let mut cells = Held::default();
+            let held_here = |ident: &syn::Ident| types.iter().zip(&held).any(|((f, _, owner, _), held)| *held && f == file && owner == ident);
             for item in &syn::parse_file(text).unwrap().items {
                 match item {
-                    syn::Item::Struct(s) if held.contains(&s.ident.to_string()) => cells.fields(&s.ident, &s.fields),
-                    syn::Item::Enum(e) if held.contains(&e.ident.to_string()) => e.variants.iter().for_each(|v| cells.fields(&v.ident, &v.fields)),
+                    syn::Item::Struct(s) if held_here(&s.ident) => cells.fields(&s.ident, &s.fields),
+                    syn::Item::Enum(e) if held_here(&e.ident) => e.variants.iter().for_each(|v| cells.fields(&v.ident, &v.fields)),
                     _ => {}
                 }
             }
@@ -201,11 +286,31 @@ fn a_cell_in_a_type_from_outside_the_core_that_the_model_holds_counts() {
     // MODEL-3 (B4D-4): the model holds `Note` of `src/docs` in a `Latest<Vec<Note>>`, and `Note`
     // holds `Body`: a cell in either counts. A type that the model does not hold, a type with the
     // name of a type of the core, and a static outside the core do not.
-    let core = ["pub struct Files { notes: Latest<Vec<Note>>, n: usize, out: Out } pub enum Out { A }"];
+    let core = [("src/core/app/files.rs", "use crate::docs::notes::Note; pub struct Files { notes: Latest<Vec<Note>>, n: usize, out: Out } pub enum Out { A }")];
     let outside = [
         ("src/docs/notes.rs", "pub struct Note { hash: std::sync::OnceLock<String>, body: Body } static CACHE: OnceLock<u8> = OnceLock::new();"),
         ("src/docs/body.rs", "pub struct Body { seen: std::cell::Cell<bool> }"),
         ("src/text/other.rs", "pub struct Worker { seq: AtomicU64 } pub struct Out { found: RefCell<u8> }"),
     ];
     assert_eq!(held_outside(&core, &outside), ["src/docs/notes.rs: Note.hash", "src/docs/body.rs: Body.seen"]);
+}
+
+#[test]
+fn a_type_from_outside_the_core_with_the_name_of_a_type_of_the_core_counts() {
+    // MODEL-3 (B4D-10): the probe of the review: the model holds `text::markdown::Kept`, by a full
+    // path and by a `use` of its module, and the core has a `Kept` of its own; a cell in the `Kept`
+    // of the text counts, and so does a cell in `ink::Row`, which a `use` names. `Threads` of the
+    // sessions, which no field of the model names, does not.
+    let core = [
+        ("src/core/app/frozen.rs", "pub struct Kept { rows: usize }"),
+        ("src/core/app/find_model.rs", "pub struct Find { rows: Option<Box<crate::text::markdown::Kept>>, threads: Threads }"),
+        ("src/core/editor.rs", "use crate::text::markdown; use crate::text::ink::Row; pub struct Shown { kept: markdown::Kept, recaps: Vec<(u64, Vec<Row>)> } pub struct Threads;"),
+    ];
+    let outside = [
+        ("src/text/markdown/kept.rs", "pub struct Kept { probe_cell: std::cell::Cell<u8>, notes: Notes }"),
+        ("src/text/markdown/kept_notes.rs", "pub struct Notes { seen: std::cell::RefCell<u8> }"),
+        ("src/text/ink.rs", "pub struct Row { width: std::sync::OnceLock<usize> }"),
+        ("src/session/pty_io.rs", "pub struct Threads { alive: std::sync::atomic::AtomicBool }"),
+    ];
+    assert_eq!(held_outside(&core, &outside), ["src/text/markdown/kept.rs: Kept.probe_cell", "src/text/markdown/kept_notes.rs: Notes.seen", "src/text/ink.rs: Row.width"]);
 }
