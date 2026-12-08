@@ -263,6 +263,9 @@ open of a 300 KB rust file (1.3 s in the runtime; 6.3(d) part 1).
 
 ## 7. What to do next, in this order
 
+**2026-12-08:** the order of now is the section "State on 2026-12-08" of the plan; the text
+below is of 2026-12-03 and kept for its notes.
+
 **Changed on 2026-12-03** (the plan, "Order of the work from 2026-12-03", and the entries R1,
 R2): W4.0 to W4.4 and the review milestone R1 are done; the order is now W4.5, R2 (the review of
 the whole branch, also the review of stage 5), S13b with the rest of S12, 6.4 with 4.4, W2,

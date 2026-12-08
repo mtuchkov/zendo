@@ -27,6 +27,29 @@ for the source checks.
 book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
 `map-state-events.md`, `map-io.md`, `map-view-input-tests.md` in the folder `tea-architecture` beside this file.
 
+## State on 2026-12-08
+
+Each stage and side item of this plan is done except 8.4. What is left, in this order:
+
+1. Fix reviews of the commits that no critic has seen: `fd6885d9` (0.140.118: S81-16, S81-90,
+   S75-14, S74-36) and `a61b4f9c` (0.140.119: S81-100, S81-101, S81-104).
+2. The findings that a critic rejected or that are new, in `2026-12-07-tea-stage8-part1`:
+   S81-74 (the reasons of `TreeScanned` and `Found`; a question to the user about TICKET-2),
+   S81-83 (the render count also in `code::inked`, `highlight::file_pieces` and the diff),
+   S81-102 (the time without news is cut after an hour with no message), S81-103 (four reasons of
+   the answers with no ticket do not hold; `HashFiles` needs a ticket or the lane).
+3. Set the outcomes of the findings that a critic accepted, and set each report to `completed`:
+   W2R-17; S74-35; S75-12, S75-13; S76-45, S76-46, S76-50; S81-17 to S81-20, S81-60, S81-62,
+   S81-63, S81-70 to S81-73, S81-75, S81-80, S81-84; S81-81 (closed by S81-100 once accepted).
+4. 8.4: the review of the whole branch by a critic with a new context.
+5. By the user only: the answers to the open questions (below), the push, the experiment with a
+   real Claude Code (section 11 of the handoff), the squash into one commit on `main`, the version.
+
+Open questions of the user, each with the default that holds: W2R-3 (no bound on the sum of the
+texts that steps keep), S74-6, C7-1, E73-1, W20-1, C45 (four specifications stay `approved`),
+C46 with S81-82 and S81-101 (a `nohup` child of a tool outlives zendo), S76-55 (the 300 ms of
+"saving…" in WRITE-4), and the earlier W3 T-9, T-12, D18-7, W4.
+
 ## Global Constraints
 
 - Branch `tea-architecture`; small commits, each with a patch version; one squashed commit on
@@ -179,8 +202,9 @@ One task for each class of IO in `map-io.md`. In each: the handler pushes a `Cmd
   stage 2.
 - [x] 4.3 `view(&App, &Layout, &Cache, now) -> Ui<Msg>` with `Ui` and `Hit` copied from the demo;
   each button and row gives its message. `Frame` and count (d) are gone; count (c) is 0.
-- [ ] 4.4 The cache of the view for markdown, the highlight and the diff, filled by commands
+- [x] 4.4 The cache of the view for markdown, the highlight and the diff, filled by commands
   (VIEW-4 to VIEW-7, ASYNC-4).
+  State 2026-12-08: Done through 6.4 (the caches of markdown, the highlight and the diff; VIEW-4 render counter, 0.140.116).
 - [x] 4.5 Tests: `the_view_changes_no_state` (VIEW-1), `a_click_gives_the_message_of_the_
   element_on_top` (MOUSE-1), `a_resize_under_an_overlay_keeps_each_cursor_visible`. The first two
   have the names of the specifications: `the_view_does_not_change_the_model` (`tests/view.rs`)
@@ -271,7 +295,7 @@ Slices, each one or a few commits with the suite green:
   (`field_key`/`field_action` write the `Field` of find, the tree filter and the file question).
   parent; `Effect` and `apply` become `Out` and links. Tests `a_component_runs_alone`,
   `the_parent_routes_an_out_message`.
-- [ ] S12 (order of the work, 2026-12-02): (1) each file of `src/core/app` and `src/core/work` turns
+- [x] S12 (order of the work, 2026-12-02): (1) each file of `src/core/app` and `src/core/work` turns
   its `impl App` methods into free functions `fn name(app: &mut App, ..)` (or `&App`), one file a
   commit, the callers and the tests with it (the tests call them through the driver, which derefs
   to the app until step 3); `app_methods` goes down with each file. (2) The root step returns its
@@ -282,9 +306,11 @@ Slices, each one or a few commits with the suite green:
   `impl Default for At` go: the unit tests build the app with `App::new` and a test config.
   (5) `component_neighbors` to 0 (the models move to their components) and
   `only_update_changes_the_model`.
-- [ ] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
+  State 2026-12-08: Done: `app_methods` = 0 (`tests/core-baseline.toml`).
+- [x] S12 The root as free functions; `App.out`, `take_out`, `App::default()` and
   `impl Default for At` go; `Driver` drops `DerefMut`; `app_methods` 0. Tests
   `a_component_names_no_neighbor`, `only_update_changes_the_model`.
+  State 2026-12-08: Done: `take_out`, `App::default()`, `impl Default for At` and the `DerefMut` of `Driver` are gone; `app_methods` = 0.
 - [x] S14 The side panels (SIDE-1 to SIDE-11), after S9 (the theme becomes a leaf component) and
   before S13: the model keeps the open side panels in the order of their opening; `layout` takes
   the class of the screen from the width and picks the shown panels (SIDE-2 to SIDE-5, SIDE-10,
@@ -303,7 +329,7 @@ Slices, each one or a few commits with the suite green:
   that neither git nor zendo saw may stay two rows. First the requirement text in
   `docs/zendo/files/files-worktree.md` for the review of the user (new IDs only after it), then
   TDD.
-- [ ] W2 The text that a step read, when its line is gone (the user, 2026-12-01: "add to plan,
+- [x] W2 The text that a step read, when its line is gone (the user, 2026-12-01: "add to plan,
   idk where"; it goes after 6.1, before stage 7, so that the review of stage 6 covers it). The
   user approved these texts on 2026-12-01; they go into the specs with the work:
   - ACT-16 (planned as ACT-14, but ACT-14 and ACT-15 are taken in `checklist.md`; the id is the
@@ -332,7 +358,8 @@ Slices, each one or a few commits with the suite green:
   bound on the total of kept outputs in a long session; default: none until the user decides;
   (W2R-4) `a` on a step puts the result into the question as a chip; default: the chip keeps the
   last 200 lines as before W2, the window shows the whole kept output.
-- [ ] S13a The test setup past `update` (`Driver::arrange`, 126 lines; the user, 2026-12-01: "keep
+  State 2026-12-08: Done: 0.140.40; review `2026-12-04-tea-w2` (W2R-3 waits for the user).
+- [x] S13a The test setup past `update` (`Driver::arrange`, 126 lines; the user, 2026-12-01: "keep
   shrinking", with a plan). (1) The program and the settings that a real start reads (the
   Claude Code program, the shell, the config paths, the keymap, sound and music, offline, the
   notes off, the font folders, the light model of the key hints, the measurements; about 60
@@ -343,14 +370,16 @@ Slices, each one or a few commits with the suite green:
   world and screens in between (git branch, worktree, the terminal shown, the music question;
   about 20 lines) come from real repositories of the test and keys, in stage 8. `test_arrange`
   is 0 at 8.4, or each line left names its reason for the user.
+  State 2026-12-08: Done: steps 1 to 4 (0.140.108, 0.140.110); `test_arrange` 126 -> 2, the two left are named (FUSE, the unfilled tree).
 - [x] S13b (done 2026-12-03 at 2a3972f8, reviews `tea-s13b-part1` and `-part2` completed; left by name: the 25 public fields of `App` (a question of the user), the 7 changers of the row cache (W5), the test setup doors (S13a step 3); moved up by the user, 2026-12-03: right after R2, before 6.4, with the rest of
   `model_changers`, 5 today; `parent_doors` is 16) The root opens doors into the parents: the fields of `App` that are not private
   (`app.agent`, `app.docs` and the others) let a root function change a child past its message.
   `parent_doors` (tests/core_update.rs) counts the doors of the parents, not those of `App`; add
   `App` to it, and lower both with messages (the review of part 14, P14-4).
-- [ ] S13 (the aliases are gone: 745268c, 2026-12-01; left: the review of the stage, which R2
+- [x] S13 (the aliases are gone: 745268c, 2026-12-01; left: the review of the stage, which R2
   does) The aliases go (`zendo::app::` becomes `zendo::core::app::` in the tests); the critic
   review of the stage.
+  State 2026-12-08: Done: R2, the review of the whole branch of 2026-12-03, closed at 44ae58ee.
 
 The tests keep `Driver`: an old method becomes a step of `Driver` that sends the message of the
 action (the `settled!` table of `driver_steps.rs`); a field that moves gets a read accessor with
@@ -369,7 +398,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   folds the whole tree: should they first only show the row, like open? Default: they act at
   once.
 
-- [ ] W4 The transcript of the chat draws only the visible part (the user, 2026-12-02: "it seems
+- [x] W4 The transcript of the chat draws only the visible part (the user, 2026-12-02: "it seems
   this chat is huge so this zendo becomes not responsive at all. probably transcript needs
   similar improvements as document read mode. add to current plan"). Priority: next after 6.3
   (before 6.4). The same pattern as 6.3e for the document: the transcript keeps its items with
@@ -434,6 +463,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   hashed on a draw. Change the text of VIEW-6 to allow a key that the model raises with each
   change of its input, or record it as a decision? Default: the stamp key stays, and VIEW-6 is
   unchanged until the user answers.
+  State 2026-12-08: Done: W4.0 to W4.5, reviewed (parts w4-1 to w4-4, R2).
 
 - [x] R1 Review milestone (closed 2026-12-03 at 617f14c8: the reports of part 21, part 22,
   W4 part 1, part 2 and part 3 are completed; the concerns below stay for the user)
@@ -1222,12 +1252,13 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   work on each key in the size of the note: the copy of the lines in `fit_written`, the walk of
   `blocks()` and `Change::of` over all lines, and the geometry of all rows (a key in a 300 KB
   prose note: 15.9 ms against 13.4 ms before 6.3a).
-- [ ] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24). With it,
+- [x] 6.4 The decoration from the cache; annotations (DOC-3, DOC-6, DOC-19 to DOC-24). With it,
   step (g) of 6.1 and the residuals of (e3): the view styles each block from its cache and puts
   together only the rows it shows, so a message in write mode does no work in the size of the
   note (D11-3: 10 ms on 300 KB, release), and the fixed cost of a block (D12-4) is found with a
   profile. 6.1 closed on 2026-12-02: (a)..(e) done with reviews part 1..12; (f) is the
   incremental render of `Kept` (c3); (g) moves here.
+  State 2026-12-08: Done: 6.4.1 to 6.4.6 (0.140.36 and the fixes of parts 25 to 28).
 
 ## Stage 7: the file writes (WRITE-1 to WRITE-33, FAIL-2, FAIL-7, ADR 0029)
 
@@ -1325,7 +1356,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   rows 5.9 → 7.9 MB, all rendered 22.7 → 34.7 MB; DOC-26 counts rows, not bytes. To watch in
   6.4.2/6.4.3: a lighter row (the inks in one shared vector) if the bound must be in bytes.
 
-- [ ] 7.1 The writer of the runtime: a queue for each path, the write in place with the backup,
+- [x] 7.1 The writer of the runtime: a queue for each path, the write in place with the backup,
   the base hash, the lock (copy of `src/tea_demo/runtime/safe_file.rs`, `saver.rs`).
   7.1 done 2026-12-04 (under review): `atomic::lock` (flock on the file), `Locked::write` in place
   with `name~` (WRITE-5, 6, 8, 17, 26, 30, FAIL-2, FAIL-7), `BaseHash` (SHA-256) checked under the
@@ -1355,7 +1386,8 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   of its own in each test), open read-write; the readers of zendo read under its shared lock
   (`atomic::read`); the base is the hash of the bytes; a file that is not UTF-8 is refused;
   `Cmd::WriteNote.queued` tells the writer what a request was built on.
-- [ ] 7.1b COMMAND-7 (user, 2026-12-01): a question to the agent waits for the end of the write of
+  State 2026-12-08: Done: 7.1 and 7.1b reviewed (parts 1 to 2 of stage 7).
+- [x] 7.1b COMMAND-7 (user, 2026-12-01): a question to the agent waits for the end of the write of
   the note that the same action saves. Today the executor sends the agent command at once on the
   loop thread, while the write goes to the ordered thread: the order of `Commands` only orders the
   queue. Test with a slow fake writer: the prompt goes after the write ends.
@@ -1371,7 +1403,8 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   for COMMAND (id assigned by the user): "If the write of a note that a question reads fails, then
   the system shall not send the question, shall name the note and the failure, and shall put the
   question back into the input."
-- [ ] 7.2 The watch and the reload; the conflict as an overlay; the merge (WRITE-12, WRITE-20 to
+  State 2026-12-08: Done: 0.140.46, review part 2 of stage 7 (S72-*); C7-1 waits for the user.
+- [x] 7.2 The watch and the reload; the conflict as an overlay; the merge (WRITE-12, WRITE-20 to
   WRITE-22); the recovery at the start (WRITE-23, WRITE-27, WRITE-28, WRITE-33).
   7.2 split (survey of 2026-12-07): 7.2a WRITE-24 everywhere, WRITE-33 named (done, under review);
   7.2b recovery + conflict overlay (WRITE-18, 19, 23, 26 waits for the choice, 27, 28, 29; tests
@@ -1410,7 +1443,8 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   The requirement text still waits for the user. merge3 (S74-15 rejected again: 50,942 merges
   where git asks, line loss when a side adds the same line elsewhere): rebuild it as the standard
   diff3 of `git merge-file` (adjacent changes conflict), tested against git in the tests.
-- [ ] 7.3 The exit (WRITE-7). Done 2026-12-07 (under review): `runtime/exit.rs` waits for the writes
+  State 2026-12-08: Done: 7.2a to 7.2d (0.140.53, 54, 58, 64), reviews parts 3 to 5 of stage 7.
+- [x] 7.3 The exit (WRITE-7). Done 2026-12-07 (under review): `runtime/exit.rs` waits for the writes
   with the limit (2 s) and draws "saving…"; a write that never ends ends the exit at the limit
   and names it; a failed write at the exit keeps zendo open once (the second quit leaves). Open
   for the user (E73-1): config, keymap, doctor, setup and fonts keep temp + rename (they also run
@@ -1421,14 +1455,17 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   after the terminal is restored. Review (part6): E73-1 is not done until the user decides. `tests/user_data_writes.rs` names the writer. Also (S7-3, S71-15):
   the config and the setup still write by a temporary file and a rename (`atomic::write`); 7.3
   moves them to `Locked::write`, or the user excepts the config files in ADR 0029.
+  State 2026-12-08: Done: 0.140.60, review part 6 of stage 7; E73-1 waits for the user.
 
 ## Stage 8: the frame writer, the budget, the end (FRAME, BUDGET, FAIL-8)
 
-- [ ] 8.1 The writer thread and the measurements (copy of `src/tea_demo/runtime/frames.rs`,
+- [x] 8.1 The writer thread and the measurements (copy of `src/tea_demo/runtime/frames.rs`,
   `telemetry.rs`); `src/tui` is gone; the terminal goes back after a panic.
-- [ ] 8.2 `keys_change_the_screen_while_services_are_slow` (BUDGET-1) with fakes that answer after
+  State 2026-12-08: Done: 8.1a to 8.1d (0.140.77, 79, 80, 84); `src/tui` is gone.
+- [x] 8.2 `keys_change_the_screen_while_services_are_slow` (BUDGET-1) with fakes that answer after
   5 s.
-- [ ] 8.3 The specifications of the internals get the status `implemented`; `tests/traceability`
+  State 2026-12-08: Done: 8.2a (0.140.85) and the fixes to 0.140.101.
+- [x] 8.3 The specifications of the internals get the status `implemented`; `tests/traceability`
   passes with no new gap; `tests/core-baseline.toml` is gone; the milestone has its completion
   record; ADR 0009, 0017, 0024, 0026 get a note where ADR 0028 changes them.
   8.3a (2026-12-08): the doors that only tests used went (`Agent::threads_mut` and
@@ -1471,12 +1508,14 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   sign. Proposed text for the user: "While a write runs or waits for longer than 300 ms, or while
   the quit waits for writes, the status bar shall show it." Default: keep the 300 ms; the text of
   WRITE-4 waits for the user.
-- [ ] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
+  State 2026-12-08: Done: 8.3a to 8.3d (0.140.111 to 0.140.114); 17 of 21 specifications `implemented`, four stay `approved` (C45).
+- [x] 8.5 The services push their news, and `POLL` goes (ASYNC-1, ASYNC-3; S3-2 of the stage 3
   review): the end of a program, the hook state and the messages of Claude Code, the busy state of
   a shell, the music output, the telemetry flush and the sync label.
   For the user (S81-57): the open question of ATTN-1 in `docs/zendo/attention.md` still says
   that zendo reads the state of a terminal each 0.25 s. Since 8.5b the thread of each terminal
   reads it at most every 100 ms, and tells each change; the question and its number need the
   user's words (an open question of the user, not changed by an agent).
+  State 2026-12-08: Done: 8.5a to 8.5c (0.140.104, 0.140.107); `POLL` is gone.
 - [ ] 8.4 A review of the whole branch by a critic with a new context, which checks 8.5 too; then
   one commit on `main`.
