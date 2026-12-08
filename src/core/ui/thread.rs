@@ -11,10 +11,11 @@ pub(crate) use crate::core::transcript::lay::{Blocks, MessageChips, PLAY};
 
 /// The last `n` rows of the thread of the chat in the session view that waits, from the laid rows
 /// of its model and the rows after its items, which the fit laid at the width of the view
-/// (MODEL-7, HANDOFF-1); the draw fills their places at `now` (VIEW-8, KEYMAP-11).
-pub(crate) fn panel_tail(app: &App, t: &Theme, now: crate::core::app::At, n: usize) -> Vec<Line<'static>> {
+/// (MODEL-7, HANDOFF-1); the draw fills their places at `now` (VIEW-8, KEYMAP-11), and paints their
+/// code from the cache of the view `decor` (DOC-3).
+pub(crate) fn panel_tail(app: &App, t: &Theme, (now, decor): (crate::core::app::At, &crate::text::decor::Decor), n: usize) -> Vec<Line<'static>> {
     let key = crate::core::app::info::key(app);
-    let rows = app.agent.view().tail(&key, app.agent.threads(), now).keyed(&app.keys);
+    let rows = app.agent.view().tail(&key, app.agent.threads(), now).keyed(&app.keys).lit(decor);
     rows.window(rows.len().saturating_sub(n)..rows.len(), |row| row.line(t)).lines
 }
 

@@ -51,7 +51,7 @@ impl std::hash::Hash for Fence {
 
 /// The language of the fence that the line `head` opens, and whether it is the fence of a whole
 /// file (`FILE_FENCE`), where every language is on.
-pub(super) fn fence_info(head: &str) -> (String, bool) {
+pub(crate) fn fence_info(head: &str) -> (String, bool) {
     let mut info = head.trim_start().trim_start_matches('`').split_whitespace();
     let lang = info.next().unwrap_or("").to_string();
     (lang, info.next() == Some(super::FILE_FENCE))

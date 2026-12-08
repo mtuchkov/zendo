@@ -27,11 +27,16 @@ mod store;
 mod run;
 #[path = "decor_text.rs"]
 mod text;
+#[path = "decor_last.rs"]
+mod last;
+#[path = "decor_chat.rs"]
+mod chat;
 pub use delta::{DeltaText, Diff, DiffAsk};
 pub use fill::{Filled, fill};
 pub use paint::{BlockRows, Lit};
 pub use run::{Highlight, Running, run};
 pub use text::{Chunks, Text};
+pub use chat::Code;
 
 /// The lines of a chunk: the cache keeps a checkpoint of the highlight every `CHUNK` lines.
 pub const CHUNK: usize = 64;
@@ -78,6 +83,9 @@ pub struct Ask {
     pub every: bool,
     /// The identity of the document of the run: the last kinds of a line are of its document.
     pub doc: u64,
+    /// The line of the document where the run starts: the last kinds of a line are also of its
+    /// place, for the line that an edit changed (VIEW-7).
+    first: usize,
     text: Text,
     /// The chunks that the ask names: up to the last one that a window shows.
     end: usize,
@@ -107,7 +115,8 @@ pub struct Decor {
     ends: Lru<Option<u64>>,
     carries: Lru<Carry>,
     kinds: Lru<ChunkKinds>,
-    /// The last kinds of each line under its language, its document and its text.
+    /// The last kinds of each line under its language, its document and its text, and under its
+    /// language, its document and its place.
     last: Lru<Kinds>,
     off: BTreeSet<(String, bool)>,
     /// The parse that runs for each run, and the number of the last frame that asked.
@@ -183,20 +192,6 @@ impl Decor {
         out
     }
 
-    /// The last kinds of the line `line` of the document `doc` in `lang`: what the view shows on
-    /// it until its new kinds come, also after the line moved (VIEW-7). A line that never had
-    /// kinds in its document has none.
-    pub fn last(&self, lang: &str, every: bool, doc: u64, line: &str) -> Option<&Kinds> {
-        self.last.get(line_key(lang, every, doc, line))
-    }
-
-    /// The kinds `kinds` of the chunk `c` of the ask are the last kinds of its lines.
-    fn keep_last(&mut self, ask: &Ask, c: usize, kinds: ChunkKinds) {
-        for (line, kinds) in ask.lines(c).zip(kinds.iter()) {
-            self.last.put(line_key(&ask.lang, ask.every, ask.doc, line), kinds.clone(), 24 + 16 * kinds.len());
-        }
-    }
-
     /// Whether the cache has each chunk that the ask asks for, with the kinds of the chunks that it
     /// shows; the chain of the chunks and the kinds of the window are used now, so that the bounds
     /// keep them. The kinds of the chunks above the window are not: they go before the kinds of
@@ -218,11 +213,6 @@ impl Decor {
         }
         true
     }
-}
-
-/// The key of the last kinds of the line `line` of the document `doc` in `lang`.
-fn line_key(lang: &str, every: bool, doc: u64, line: &str) -> u64 {
-    crate::core::ui::stamp((lang, every, doc, line))
 }
 
 /// The identity of the run of an ask: its language and the lines of its first chunk. One parse
@@ -250,7 +240,7 @@ pub fn ask(kept: &Kept, run: &Run) -> Ask {
     let text = kept.run_text(run, run.want.end.saturating_sub(1));
     let end = (run.want.end.saturating_sub(1).min(run.len.saturating_sub(1)) / CHUNK + 1).min(text.hashes.len());
     let want = (run.want.start / CHUNK).min(end - 1);
-    Ask { lang: run.lang.clone(), every: run.every, doc: kept.id(), text, end, want }
+    Ask { lang: run.lang.clone(), every: run.every, doc: kept.id(), first: run.first, text, end, want }
 }
 
 /// The asks for the runs of code of the rows `rows` of the document `kept`.

@@ -227,3 +227,142 @@ fn an_inserted_line_keeps_the_colors_of_each_line_below() {
     a.perform_now(cmds);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// VIEW-7, DOC-6 (B4C-2): the line that a key edits keeps the last kinds of its place until its
+// new ones come: at the draw after the key, before the answer of its command, the comment of the
+// edited line is still in its color.
+#[test]
+fn the_edited_line_keeps_its_colors_until_the_new_ones_come() {
+    let (root, mut a) = opened("decor-edited-line", CODE, &commented(600));
+    key_drawn(&mut a, KeyCode::Char('i'));
+    let italic = |buf: &Buffer, y: usize| (0..buf.area.width).filter(|x| buf[(*x, y as u16)].modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    let before = cells(&a, &a.decor().lock().unwrap());
+    let y = text(&before).iter().position(|row| row.contains("// a comment 0")).expect("the first line shows");
+    assert!(italic(&before, y) > 10, "the comment has its color before the key");
+    let now = zendo::runtime::clock::now();
+    let mut cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), now);
+    cmds.extend(a.commands_of(Msg::Frame, now));
+    let after = cells(&a, &a.decor().lock().unwrap());
+    assert!(text(&after)[y].contains("x// a comment 0"), "the key edited the line: {}", text(&after)[y]);
+    assert!(italic(&after, y) > 10, "the edited line keeps its colors before the answer: {} cells", italic(&after, y));
+    a.perform_now(cmds);
+    let lit = cells(&a, &a.decor().lock().unwrap());
+    assert!(italic(&lit, y) > 10, "the edited line has its colors after the answer");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The cells of the rows of `buf` whose text has `part`, and the italic ones of them: the
+/// comments of rust have the italic of their color.
+fn italic_in(buf: &Buffer, part: &str) -> (usize, usize) {
+    let rows = text(buf);
+    let ys: Vec<u16> = (0..buf.area.height).filter(|y| rows[*y as usize].contains(part)).collect();
+    let italic = ys.iter().flat_map(|y| (0..buf.area.width).map(move |x| (x, *y))).filter(|at| buf[*at].modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    (ys.len(), italic)
+}
+
+// DOC-3, DOC-6, FLOAT-2 (B4C-4): while the float is open, the frame asks for the highlight of the
+// float and of the document behind it: the code of a fence in the float and the code of the file
+// behind it, which opened with the float before any draw, have their colors after the answer.
+#[test]
+fn the_code_of_the_float_and_behind_it_gets_its_colors() {
+    let (root, mut a) = opened("decor-float", CODE, &commented(100));
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+    a.on_paste("```rust\n// the float comment one\nlet a = 1;\n// the float comment two\n```\n".to_string());
+    draw(&mut a, 100, 50);
+    let buf = cells(&a, &a.decor().lock().unwrap());
+    let (rows, italic) = italic_in(&buf, "the float comment");
+    assert_eq!(rows, 2, "the float shows its fence");
+    assert!(italic > 20, "the comments of the float have their color: {italic} cells");
+    // The float covers the file behind it but its first chars: the `/` of each comment.
+    let left = buf.content().iter().enumerate().filter(|(k, c)| (*k as u16 % buf.area.width) < 11 && c.symbol() == "/").map(|(_, c)| c).collect::<Vec<_>>();
+    assert!(left.len() > 10, "the comments behind the float show their first char: {}", left.len());
+    let italic = left.iter().filter(|c| c.modifier.contains(ratatui::style::Modifier::ITALIC)).count();
+    assert_eq!(italic, left.len(), "the comments behind the float have their color");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-3, DOC-6, FIND-3 (B4C-4): the frame asks for the highlight of the preview of the find panel:
+// the code of the previewed file has its colors after the answer.
+#[test]
+fn the_code_of_the_find_preview_gets_its_colors() {
+    let root = repo("decor-find-preview", &[(CODE, &commented(40))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 50 });
+    a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
+    typ(&mut a, "long");
+    a.settle_find();
+    // The tabs of the list: the notes, the docs, the code.
+    key(&mut a, KeyCode::Tab);
+    key(&mut a, KeyCode::Tab);
+    a.settle_find();
+    draw(&mut a, 100, 50);
+    let (rows, italic) = italic_in(&cells(&a, &a.decor().lock().unwrap()), "// a comment");
+    assert!(rows > 5, "the preview shows the file: {rows} rows\n{}", text(&cells(&a, &a.decor().lock().unwrap())).join("\n"));
+    assert!(italic > 50, "the comments of the preview have their color: {italic} cells");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-3, VIEW-7 (B4C-4): the asks of a frame cover a screen above and below the window: after a
+// move of a screen down from a settled frame, the code of the new window has its colors before the
+// answer of the next frame.
+#[test]
+fn a_screen_down_shows_colored_code_before_a_new_answer() {
+    let (root, mut a) = opened("decor-near", CODE, &commented(600));
+    draw(&mut a, 100, 50);
+    (0..92).for_each(|_| key(&mut a, KeyCode::Down));
+    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    assert!(frame.iter().any(|c| matches!(c, Cmd::Highlight(_))), "the frame asks: {frame:?}");
+    let buf = cells(&a, &a.decor().lock().unwrap());
+    let rows = text(&buf);
+    assert!(rows.iter().any(|r| r.contains("// a comment 90")), "the page moved past the first chunk\n{}", rows.join("\n"));
+    let plain: Vec<&String> = (0..buf.area.height).filter(|y| rows[*y as usize].contains("// a comment")).filter(|y| (0..buf.area.width).all(|x| !buf[(x, *y)].modifier.contains(ratatui::style::Modifier::ITALIC))).map(|y| &rows[y as usize]).collect();
+    assert!(plain.is_empty(), "each comment has its color: {} plain, the first {:?}", plain.len(), plain.first());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// An app with the chat open on a screen of 100 by 50, and a question in its thread.
+fn chat(name: &str) -> (std::path::PathBuf, App) {
+    let root = repo(name, &[(NOTE, "# N\n\nA note.\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 100, height: 50 });
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
+    let key = zendo::core::app::info::key(&a);
+    a.transcript(zendo::core::transcript::Msg::Item { key, item: zendo::core::app::Item::User("a question".into()), now: std::time::Instant::now() });
+    draw(&mut a, 100, 50);
+    (root, a)
+}
+
+/// The text events of a message of the agent with a fence of `n` lines of rust, a line for each
+/// event.
+fn streamed(n: usize) -> Vec<String> {
+    let lines = (0..n).map(|i| if i % 2 == 0 { format!("// the comment {i}\n") } else { format!("let x{i} = \"s\";\n") });
+    std::iter::once("Here is the code:\n\n```rust\n".to_string()).chain(lines).collect()
+}
+
+// ASYNC-4, DOC-3, BUDGET-1 (B4C-1): the code of the chat is decoration too: while the agent
+// streams a fence, no event, no frame and no draw highlights a line in the loop; the frame asks
+// the runtime for the highlight, and after its answer the comments of the fence have their color.
+#[test]
+fn a_streamed_fence_highlights_no_line_in_the_loop() {
+    let (root, mut a) = chat("decor-chat-stream");
+    let key = zendo::core::app::info::key(&a);
+    let mut asked = false;
+    for text in streamed(40) {
+        let (parsed, now) = (zendo::text::highlight::parsed(), zendo::runtime::clock::now());
+        let mut cmds = a.commands_of(Msg::Agent(zendo::agent::Event::Text { key: key.clone(), text }), now);
+        let frame = a.commands_of(Msg::Frame, now);
+        asked |= frame.iter().any(|c| matches!(c, Cmd::Highlight(_)));
+        let _ = cells(&a, &a.decor().lock().unwrap());
+        assert_eq!(zendo::text::highlight::parsed(), parsed, "the loop highlights no line");
+        cmds.extend(frame);
+        a.perform_now(cmds);
+    }
+    assert!(asked, "the frames ask for the highlight");
+    let _ = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
+    a.perform_now(frame);
+    let (rows, italic) = italic_in(&cells(&a, &a.decor().lock().unwrap()), "// the comment");
+    assert!(rows > 10, "the chat shows the fence: {rows} rows\n{}", text(&cells(&a, &a.decor().lock().unwrap())).join("\n"));
+    assert!(italic > 100, "the comments of the fence have their color: {italic} cells");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -11,11 +11,11 @@ use super::Rows;
 use crate::core::shared::{At, Item, Items};
 use crate::core::transcript::laid::Laid;
 pub use crate::core::transcript::laid::RowPlace;
-use crate::core::transcript::lay::{ItemInks, after::fill, item_inked, steps::shown_time};
+use crate::core::transcript::lay::{ItemInks, after::fill, chat_doc, item_inked, steps::shown_time};
+use crate::text::decor::{Ask, Decor};
 use crate::text::ink::Row;
 use ratatui::text::Line;
-use std::borrow::Cow;
-use std::ops::Range;
+use std::{borrow::Cow, ops::Range};
 
 /// The rows of a transcript: the laid items with the sums of their rows, and the rows after them.
 #[derive(Clone, Copy)]
@@ -33,6 +33,8 @@ pub struct Shown<'a> {
     names: &'a [(&'static str, String)],
     /// A read of an item with no rows lays it for the read: a step of `update`, not the view.
     lays: bool,
+    /// The cache of the view, whose kinds the view puts on the code of the messages (DOC-3).
+    decor: Option<&'a Decor>,
 }
 
 /// The rows of one item as text, with an empty row before them and the empty row after them: a
@@ -69,7 +71,7 @@ impl<'a> Shown<'a> {
     /// The items `items` with their laid rows `laid`, then the rows `after`; a run of tools that
     /// runs shows its time at `now`.
     pub fn new(laid: &'a Laid, items: &'a Items, after: &'a [Row], now: Option<At>) -> Shown<'a> {
-        Shown { laid: Some(laid), items: Some(items), after, now, keys: None, names: &[], lays: false }
+        Shown { laid: Some(laid), items: Some(items), after, now, keys: None, names: &[], lays: false, decor: None }
     }
 
     /// The same rows for a step of `update`: a read of an item with no rows lays it for the read.
@@ -84,12 +86,23 @@ impl<'a> Shown<'a> {
 
     /// Rows that are not of items, with their places at `now`.
     pub fn lines(after: &'a [Row], now: Option<At>) -> Shown<'a> {
-        Shown { laid: None, items: None, after, now, keys: None, names: &[], lays: false }
+        Shown { laid: None, items: None, after, now, keys: None, names: &[], lays: false, decor: None }
     }
 
     /// The same rows with the names of the keys of `keys` in their places (KEYMAP-11).
     pub fn keyed(self, keys: &'a crate::keys::Keymap) -> Shown<'a> {
         Shown { keys: Some(keys), ..self }
+    }
+
+    /// The same rows with the kinds of the code of their messages in `decor` (DOC-3).
+    pub fn lit(self, decor: &'a Decor) -> Shown<'a> {
+        Shown { decor: Some(decor), ..self }
+    }
+
+    /// The asks for the highlight of the code of the held messages of the rows `rows` (ASYNC-4).
+    pub fn asks(&self, rows: Range<usize>) -> Vec<Ask> {
+        let local = |laid: &Laid, i: usize| rows.start.saturating_sub(laid.first(i))..rows.end.saturating_sub(laid.first(i));
+        self.laid.into_iter().flat_map(|laid| laid.items_in(rows.clone()).filter_map(move |i| Some(laid.rows_of(i)?.code.asks(chat_doc(i), local(laid, i))))).flatten().collect()
     }
 
     /// The same rows with the names `names` of the keys of the fit in their places, for the steps
@@ -195,7 +208,8 @@ impl<'a> Shown<'a> {
                 let (first, count, r) = (laid.first(i), laid.count_at(i), self.rows_of(i));
                 let inside = |r: &usize| rows.contains(&(r + first));
                 let shown = rows.start.max(first) - first..(rows.end - first).min(count + 1);
-                out.lines.extend(shown.map(|k| item_row(self, &r, i, k).map_or_else(Line::default, |row| color(&row))));
+                let lit = self.decor.filter(|_| !r.code.is_empty()).map(|decor| r.code.lit(decor, chat_doc(i), shown.clone()));
+                out.lines.extend(shown.map(|k| item_row(self, &r, i, k).map_or_else(Line::default, |row| color(&r.painted(lit.as_ref(), k, row)))));
                 out.blocks.extend(r.blocks.iter().filter(|(a, ..)| inside(a)).map(|(a, z, c)| (a + first, z + first, c.clone())));
                 out.steps.extend(r.steps.iter().filter(|(row, _)| inside(row)).map(|(row, u)| (row + first, i, *u)));
                 out.chips.extend(r.chips.iter().filter(|(row, ..)| inside(row)).map(|(row, x, w, c)| (row + first, *x, *w, c.clone())));
@@ -259,18 +273,6 @@ impl<'a> Shown<'a> {
     /// The text of all rows: for a test.
     pub fn texts(&self) -> Vec<String> {
         (0..self.len()).filter_map(|r| self.text(r)).collect()
-    }
-
-    /// The rows that the items of these rows hold in the model, for a test.
-    #[cfg(test)]
-    pub fn held(&self) -> usize {
-        self.laid.map_or(0, Laid::held)
-    }
-
-    /// The items whose count of rows is a guess, for a test.
-    #[cfg(test)]
-    pub fn guesses(&self) -> usize {
-        self.laid.map_or(0, |laid| (0..laid.len()).filter(|&i| !laid.sure(i)).count())
     }
 
 }

@@ -274,6 +274,8 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, a
         r.line(i, logical);
         if live {
             starts::add(&mut r, &mut starts, from, src, (firsts[i], logical.n), raw_line == Some(i));
+        } else {
+            starts::code(&r, &mut starts, from, firsts[i]);
         }
     }
     if let Some(p) = open.take() {

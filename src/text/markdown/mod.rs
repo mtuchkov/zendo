@@ -25,6 +25,7 @@ pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 use code::*;
 use fence::*;
 pub use code::FILE_FENCE;
+pub(crate) use fence::fence_info;
 pub use inline::*;
 use table::*;
 pub use table::TABLE_STRIPE;
@@ -71,6 +72,13 @@ const EARS: [&str; 6] = ["WHEN", "WHILE", "IF", "THEN", "WHERE", "SHALL"];
 /// Read mode of `src` with no theme (MODEL-7): the rows that `render` styles.
 pub fn inked(src: &[(String, Mark)], width: usize, skip_title: bool) -> Inked {
     split::render_from(src, width, split::Parse::start(skip_title), None, false).0
+}
+
+/// `src` with no theme and no colors of code, as the geometry of a document has none: the rows of
+/// a message of the chat, with the start of each row of code, whose code the view paints from the
+/// cache of the view (DOC-3, ASYNC-4).
+pub fn inked_light(src: &[(String, Mark)], width: usize) -> Inked {
+    split::render_from(src, width, split::Parse::start(false).light(), None, false).0
 }
 
 /// Write mode of `src` with no theme, with the line `raw` as source: the rows that `render_live`

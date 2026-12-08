@@ -45,7 +45,7 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let (now, hold, h) = (fr.now(), transcript_holds(app), body.height as usize);
     let key = crate::core::app::info::key(app);
     let (rows, new) = app.agent.view().drawn((&key, w), hold, app.agent.threads(), now);
-    let rows = rows.keyed(&app.keys);
+    let rows = rows.keyed(&app.keys).lit(fr.decor());
     let start = app.agent.view().start_rows(&rows, h, hold).min(rows.len());
     let window = rows.window(start..start + h, |row| row.line(t));
     fr.transcript_chips = transcript_chip_rects(&window.chips, body, start);

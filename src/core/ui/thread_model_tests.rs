@@ -13,7 +13,9 @@ use std::ops::Range;
 /// The rows `rows` of the items of `th` from its model, in the colors of `t`, with the places
 /// that start in them, in rows of the thread.
 fn model_window(th: &Thread, rows: Range<usize>, t: &Theme, now: At) -> Rows {
-    Shown::new(th.laid(), &th.items, &[], Some(now)).window(rows, |row| row.line(t))
+    let shown = Shown::new(th.laid(), &th.items, &[], Some(now));
+    let decor = super::tests::decor_of(&shown);
+    shown.lit(&decor).window(rows, |row| row.line(t))
 }
 
 /// The rows `rows` of `all`, with the places that start in them.

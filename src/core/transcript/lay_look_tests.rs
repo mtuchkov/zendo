@@ -8,6 +8,17 @@ use crate::core::transcript::Thread;
 use crate::text::highlight::Kind;
 use crate::text::ink::Place;
 
+/// A message of the agent, as the view shows it after the answer of the highlight of its code: for
+/// a test.
+pub(crate) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
+    let (rows, blocks, code) = agent_laid(s, w);
+    let decor = std::sync::Mutex::new(crate::text::decor::Decor::default());
+    code.asks(0, 0..rows.len()).iter().for_each(|ask| { let _ = crate::text::decor::fill(&decor, ask); });
+    let decor = decor.into_inner().unwrap_or_default();
+    let lit = code.lit(&decor, 0, 0..rows.len());
+    (rows.iter().enumerate().map(|(k, row)| code.paint(&lit, k, row).unwrap_or_else(|| row.clone())).collect(), blocks)
+}
+
 /// An ink as words: the slot of the text, the slot of its background, its flags.
 fn ink(i: Ink) -> String {
     let mut out = format!("{:?}", i.fg);

@@ -4,7 +4,9 @@
 use crate::core::shared::Item;
 use crate::text::ink::{Hue, Ink, Piece, Row, piece, width_of};
 use crate::text::markdown;
+use crate::text::decor::{Code, Lit};
 use chips::{chip_inks, chip_places, message_pieces};
+use std::borrow::Cow;
 
 /// The shell blocks of a thread: their first row, the row after them, their command.
 pub(crate) type Blocks = Vec<(usize, usize, String)>;
@@ -25,6 +27,21 @@ pub struct ItemInks {
     pub steps: Vec<(usize, Option<usize>)>,
     /// The chips of a message of the user: the row, the first column, the width, the text.
     pub chips: MessageChips,
+    /// The code of the fences of a message of the agent, which the view paints from the cache of
+    /// the view (DOC-3, ASYNC-4).
+    pub code: Code,
+}
+
+impl ItemInks {
+    /// The row `k` of the item, `row`, with the kinds of its code in `lit`, when it has some.
+    pub fn painted<'r>(&self, lit: Option<&Lit>, k: usize, row: Cow<'r, Row>) -> Cow<'r, Row> {
+        lit.and_then(|lit| self.code.paint(lit, k, &row)).map_or(row, Cow::Owned)
+    }
+}
+
+/// The identity of the item `i` of a thread for the last kinds of its code (VIEW-7).
+pub fn chat_doc(i: usize) -> u64 {
+    crate::core::ui::stamp(("chat", i))
 }
 
 /// The rows of an item at the width `w`. The row of a run of tools keeps a place for its time.
@@ -37,8 +54,8 @@ pub(crate) fn item_inked(it: &Item, w: usize) -> ItemInks {
             ItemInks { rows, chips, ..Default::default() }
         }
         Item::Agent(s) => {
-            let (rows, blocks) = agent_inked(s, w);
-            ItemInks { rows, blocks, ..Default::default() }
+            let (rows, blocks, code) = agent_laid(s, w);
+            ItemInks { rows, blocks, code, ..Default::default() }
         }
         Item::Tools { uses, .. } => {
             let (rows, steps) = steps::tool_rows(uses, w);
@@ -95,12 +112,20 @@ fn put_play(row: &mut Row, w: usize) {
     *row = Row { fill: row.fill, clock: row.clock, ..Row::of(pieces) };
 }
 
+/// A message of the agent, as the view shows it after the answer of the highlight of its code.
+#[cfg(test)]
+pub(crate) use look_tests::agent_inked;
+
 /// A message of the agent: markdown on the page of the chat, so that inline code and code blocks
 /// take the color of the note and stand out from the panel; with a play button on each shell
-/// block, and the rows of the blocks.
-pub(crate) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
+/// block, the rows of the blocks, and the code of its fences. The rows have no colors of code: the
+/// view paints them from the cache of the view, which a command fills away from the loop (DOC-3,
+/// ASYNC-4, BUDGET-1).
+pub(crate) fn agent_laid(s: &str, w: usize) -> (Vec<Row>, Blocks, Code) {
     let src = s.trim_end();
-    let r = markdown::inked(&markdown::plain(src), w, false);
+    let lines = markdown::plain(src);
+    let r = markdown::inked_light(&lines, w);
+    let code = Code::of(&lines, &r);
     let mut rows: Vec<Row> = r.lines.into_iter().map(Row::on_page).collect();
     let n = rows.len();
     let row = |i: usize| r.rows.get(i).copied().unwrap_or(n);
@@ -112,7 +137,7 @@ pub(crate) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
         }
         blocks.push((first, end.min(n), b.command));
     }
-    (rows, blocks)
+    (rows, blocks, code)
 }
 
 /// The count of the rows of an item with no layout of them, when it has such a count: a message

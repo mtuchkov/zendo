@@ -364,7 +364,7 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
         assert_eq!(sums(&app), before, "frame {frame}");
     }
     assert_eq!(screen(&app, at), (first, start), "and the frames show the same rows");
-    let tail = panel_tail(&app, crate::core::app::info::theme(&app), at, 3000);
+    let tail = panel_tail(&app, crate::core::app::info::theme(&app), (at, crate::text::decor::Decor::none()), 3000);
     assert_eq!((tail.len(), sums(&app)), (3000, before.clone()), "the tail leaves the sums too");
     tick(&mut app, at);
     assert!(sums(&app).3 > before.3, "the next fit counts on");

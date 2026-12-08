@@ -4,6 +4,18 @@ use crate::core::shared::ToolUse;
 use crate::core::transcript::Frozen;
 use std::time::{Duration, Instant};
 
+impl Shown<'_> {
+    /// The rows that the items of these rows hold in the model, for a test.
+    pub fn held(&self) -> usize {
+        self.laid.map_or(0, Laid::held)
+    }
+
+    /// The items whose count of rows is a guess, for a test.
+    pub fn guesses(&self) -> usize {
+        self.laid.map_or(0, |laid| (0..laid.len()).filter(|&i| !laid.sure(i)).count())
+    }
+}
+
 /// The width of the rows of the tests.
 pub(crate) const W: usize = 10;
 

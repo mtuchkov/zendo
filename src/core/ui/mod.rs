@@ -153,7 +153,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
     let rows = match &lay.base {
         Base::Hold => {
             fr.regions.clear();
-            draw_hold(f, app, &t, area, fr.now());
+            draw_hold(f, app, &t, area, (fr.now(), fr.decor()));
             return draw_selection(f, app, fr, &t);
         }
         Base::Terminal(n) => {

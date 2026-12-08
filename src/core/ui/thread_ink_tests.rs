@@ -134,8 +134,10 @@ proptest! {
             let (got, want) = (crate::core::ui::ink::lines(&rows, t), agent_lines(&s, t, w));
             prop_assert_eq!(got.len(), want.len());
             let plain = (0..got.len()).filter(|i| !blocks.iter().any(|b| b.0 == *i));
+            // The code of the view is painted on its rows: the same cells, cut into other spans.
+            let cells = crate::core::ui::ink::tests::styled_chars;
             for i in plain {
-                prop_assert_eq!(&got[i], &want[i]);
+                prop_assert_eq!(cells(&got[i..=i]), cells(&want[i..=i]));
             }
             prop_assert!(blocks.iter().all(|b| got[b.0].spans.last().is_some_and(|s| s.content == PLAY && s.style == Style::new().fg(t.add).add_modifier(Modifier::BOLD))));
         }

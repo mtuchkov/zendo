@@ -25,6 +25,17 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
     starts.extend(row_starts(&shown, &lines, first).into_iter().map(Some));
 }
 
+/// The starts of the rows of code `from..` of `out`, the render of the source line `first`, where
+/// the render cut it: read mode has the starts of the rows of code only, for the paint of their
+/// code (DOC-3).
+pub(super) fn code(r: &Renderer, starts: &mut Vec<Option<(usize, usize)>>, from: usize, first: usize) {
+    let code = &r.code_rows[r.code_rows.partition_point(|(row, _)| *row < from)..];
+    if !code.is_empty() {
+        starts.resize(from, None);
+        starts.extend(code.iter().map(|(_, ch)| Some((first, *ch))));
+    }
+}
+
 /// Where each row of one logical line starts: the first row at the start of its first line, the
 /// others at the word that begins them, with the markup before the word.
 fn row_starts(shown: &[String], src: &[&str], first: usize) -> Vec<(usize, usize)> {

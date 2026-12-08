@@ -8,7 +8,7 @@ use crate::core::editor::Pass;
 use crate::text::decor::asks;
 
 /// The asks for the code of the windows of the documents that show: the note pane, the float, and
-/// the preview of the find panel. Each ask carries the text of its run, which the model shares: the
+/// the preview of the find panel; and of the messages of the chat. Each ask carries the text of its run, which the model shares: the
 /// runtime never needs more lines.
 pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     let h = usize::from(app.screen.height).max(1);
@@ -25,6 +25,15 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     }
     if let Some((kept, line)) = app.docs.files().find().preview_rows() {
         out.extend(asks(kept, near(kept.row_of_line(line))));
+    }
+    // The code of the messages of the chat: around the window of the chat pane, or at the end of
+    // the thread in the session view that waits (DOC-3, ASYNC-4).
+    let rows = app.agent.view().rows(app.agent.threads()).drawn();
+    let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
+    if app.agent.view().shown() {
+        out.extend(rows.asks(near(app.agent.view().start_rows(&rows, h, on))));
+    } else if crate::core::ui::layout(app, Pass::Front).base == crate::core::ui::Base::Hold {
+        out.extend(rows.asks(rows.len().saturating_sub(2 * h)..rows.len()));
     }
     // The asks of a frame name each run that a window wants, also none: a parse of a run that no
     // window wants stops (TICKET-10).

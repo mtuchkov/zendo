@@ -62,7 +62,17 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
     let th = &app.agent.threads()[&k];
     let after = crate::core::app::after::thread_after(app, crate::core::editor::Pass::Front, w);
     let rows = Shown::new(th.laid(), &th.items, &after, Some(now)).keyed(&app.keys);
+    let decor = decor_of(&rows);
+    let rows = rows.lit(&decor);
     rows.window(0..rows.len(), |row| row.line(t))
+}
+
+/// The cache of the view with the highlight of the code of each message of `rows`, as the runtime
+/// fills it from the asks of the frames (DOC-3, ASYNC-4).
+pub(super) fn decor_of(rows: &Shown) -> crate::text::decor::Decor {
+    let decor = std::sync::Mutex::new(crate::text::decor::Decor::default());
+    rows.asks(0..rows.len()).iter().for_each(|ask| { let _ = crate::text::decor::fill(&decor, ask); });
+    decor.into_inner().unwrap_or_default()
 }
 
 pub(super) fn assert_same(got: &Rows, want: &Rows, what: &str) {
@@ -169,8 +179,10 @@ fn the_tail_is_the_end_of_the_rows() {
     assert_eq!(all, reference(&app, &t, 70, at).lines);
     let tail = crate::core::app::after::thread_after(&app, crate::core::editor::Pass::Front, 70);
     app.agent.update(crate::core::agent::Msg::View(crate::core::app::ViewMsg::Tail(tail)), at.instant);
+    let th = &app.agent.threads()[&k];
+    let decor = decor_of(&Shown::new(th.laid(), &th.items, &[], None));
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {
-        assert_eq!(panel_tail(&app, &t, at, n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
+        assert_eq!(panel_tail(&app, &t, (at, &decor), n), all[all.len().saturating_sub(n)..].to_vec(), "the last {n} rows");
     }
 }
 
