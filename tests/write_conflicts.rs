@@ -522,9 +522,10 @@ async fn the_question_shows_every_lost_change() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// WRITE-7, WRITE-18 (S74-20, S74-6): a quit while a text of zendo is in no file (it waits for the
-// choice of a version) keeps zendo open once and says so; the second quit leaves. A conflict whose
-// text of zendo is all in `name~~` does not stop the quit.
+// WRITE-34, WRITE-7, WRITE-18 (S74-20, S74-6): a quit while a text of zendo is in no file (it
+// waits for the choice of a version) keeps zendo open once and names the file and the question;
+// the second quit leaves. A conflict whose text of zendo is all in `name~~` does not stop the
+// quit.
 #[tokio::test]
 async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     let root = repo("conflict-quit-apart", &[(A, "# A\n\nfirst\n")]);
@@ -534,7 +535,8 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     key(&mut a, KeyCode::Esc);
     a.quit();
     assert!(!a.quit, "zendo stays open");
-    assert!(flash(&a).contains("in no file") && flash(&a).contains("quit again"), "{}", flash(&a));
+    let said = flash(&a);
+    assert!(said.contains("2026-11-20-a.md") && said.contains("waits for the choice of a version") && said.contains("quit again"), "{said}");
     a.quit();
     assert!(a.quit, "the second quit leaves");
     let _ = std::fs::remove_dir_all(&root);

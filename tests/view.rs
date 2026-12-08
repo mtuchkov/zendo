@@ -132,3 +132,63 @@ async fn the_draw_does_not_change_the_time_of_the_model() {
     assert_eq!(a.now, before, "the draw left the time of the model as it was");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A first model for a repository that is not on the disk, at the time `at`, and the ticket of
+/// its first load of the notes.
+fn first_model(root: &std::path::Path, at: zendo::core::app::At) -> (zendo::core::app::App, zendo::core::app::Ticket) {
+    let config = zendo::core::app::Config { root: root.to_path_buf(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
+    let (core, first) = zendo::core::app::new::init(config, &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), at, zendo::runtime::app_identity(), false);
+    let ticket = first.into_iter().find_map(|c| if let zendo::core::app::Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("the first load");
+    (core, ticket)
+}
+
+/// A visit, played on `core` from its first model with message times after `at`: the notes come
+/// and the newest opens, the user opens the chat and goes back to the note, selects two of its
+/// lines when `select` says so, and the agent answers in the chat.
+fn visit(core: &mut zendo::core::app::App, root: &std::path::Path, (at, ticket): (zendo::core::app::At, zendo::core::app::Ticket), select: bool) {
+    let after = |ms: u64| zendo::core::app::At { instant: at.instant + std::time::Duration::from_millis(ms), local: at.local + chrono::Duration::milliseconds(ms as i64) };
+    let key = |code| Msg::Key(ratatui::crossterm::event::KeyEvent::new(code, ratatui::crossterm::event::KeyModifiers::NONE));
+    let note = zendo::docs::notes::Note::of(&root.join("docs/notes/2026-11-20-a.md"), "# A\n\nfirst line\n\nsecond line\n\nthird line\n".into(), at.local);
+    let mut log = vec![(Msg::Resize { width: 140, height: 30 }, after(1)), (Msg::NotesLoaded { ticket, notes: vec![note], gone: Vec::new(), busy: Vec::new() }, after(2))];
+    // `c` opens the chat, two `tab` go back to the note, `v` starts a selection.
+    let keys = [KeyCode::Char('c'), KeyCode::Tab, KeyCode::Tab, KeyCode::Char('j'), KeyCode::Char(if select { 'v' } else { 'j' }), KeyCode::Char('j')];
+    log.extend(keys.into_iter().enumerate().map(|(i, code)| (key(code), after(100 + 50 * i as u64))));
+    for (msg, at) in log {
+        zendo::core::app::step::update(core, msg, at);
+    }
+    let thread = zendo::core::app::info::key(core);
+    zendo::core::app::step::update(core, Msg::Agent(zendo::agent::Event::Text { key: thread, text: "an answer of the agent".into() }), after(500));
+    zendo::core::app::step::update(core, Msg::Tick, after(3000));
+}
+
+/// The model at the end of a visit, built from the first model and the messages alone.
+fn visited(root: &std::path::Path, at: zendo::core::app::At, select: bool) -> zendo::core::app::App {
+    let (mut core, ticket) = first_model(root, at);
+    visit(&mut core, root, (at, ticket), select);
+    core
+}
+
+/// The screen of `core` at the time `at`, with no cache.
+fn screen_at(core: &zendo::core::app::App, at: zendo::core::app::At) -> ratatui::buffer::Buffer {
+    let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
+    terminal.draw(|f| drop(zendo::core::app::fit::draw(core, f, at, zendo::text::decor::Decor::none()))).unwrap();
+    terminal.backend().buffer().clone()
+}
+
+// MODEL-1: the model holds all the state that the screen shows. A copy of the model at the end of
+// a visit with an open note, a selection and a chat, built from the same first model and the same
+// messages (`App` has no `Clone`), drawn with the same cache at the same time, gives the same
+// screen as the model of the visit.
+#[test]
+fn a_copy_of_the_model_gives_the_same_screen() {
+    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-view-copy-{}", zendo::runtime::test_folder::tag())));
+    let at = zendo::runtime::clock::now();
+    let end = zendo::core::app::At { instant: at.instant + std::time::Duration::from_secs(5), local: at.local + chrono::Duration::seconds(5) };
+    let model = visited(&root, at, true);
+    let screen = screen_at(&model, end);
+    let text: String = screen.content().iter().map(|cell| cell.symbol()).collect();
+    assert!(text.contains("second line") && text.contains("an answer of the agent"), "the note and the chat show: {text}");
+    assert_ne!(screen, screen_at(&visited(&root, at, false), end), "the selection shows");
+    let copy = visited(&root, at, true);
+    assert_eq!(screen_at(&copy, end), screen, "the copy gives the same screen");
+}

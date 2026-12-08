@@ -62,28 +62,28 @@ comparison in `update`.
 
 ### Acceptance tests
 
-**`a_changed_key_changes_no_component`** (unit test, not written yet; verifies KEYMAP-1)
+**`a_changed_key_changes_no_component`** (unit test; verifies KEYMAP-1)
 
 - Given the editor as the active panel, a keymap with `ctrl-s` for `save`, and a second keymap with
   `alt-w` for `save`.
 - When `ctrl-s` comes with the first keymap, and `alt-w` with the second.
 - Then the editor gets the same save message both times.
 
-**`a_key_goes_to_the_active_panel_or_to_the_global_keymap`** (unit test, not written yet; verifies KEYMAP-2)
+**`a_key_goes_to_the_active_panel_or_to_the_global_keymap`** (unit test; verifies KEYMAP-2)
 
 - Given a model with the delete question of the tree, and then with the editor in write mode.
 - When `y` comes in each, and then a key that has no action.
 - Then the tree confirms the delete, the editor adds the letter, and the key with no action
   changes no model and gives no command.
 
-**`a_global_action_works_everywhere`** (unit test, not written yet; verifies KEYMAP-3)
+**`a_global_action_works_everywhere`** (unit test; verifies KEYMAP-3)
 
 - Given each panel, each of its modes, and each overlay, one after the other as the active panel.
 - When the key of each global action comes, with `ctrl` or `alt` where the panel takes text or an
   overlay waits for an answer.
 - Then the core gives the message of the global action each time.
 
-**`a_printable_global_key_needs_ctrl_or_alt_where_text_goes`** (unit test, not written yet; verifies KEYMAP-4)
+**`a_printable_global_key_needs_ctrl_or_alt_where_text_goes`** (unit test; verifies KEYMAP-4)
 
 - Given a keymap with a global action on `?`, and on `alt-?` for the panels that take text.
 - When `?` comes in the file tree, then `?` and `alt-?` come in the editor in write mode.

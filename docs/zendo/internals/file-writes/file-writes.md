@@ -10,7 +10,7 @@ children:
   - "other-writers.md"
   - "write-conflicts.md"
 level: "the write of user data by the runtime: the queue of a path, the write itself, a failure, the saved state, the exit"
-note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it."
+note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it. On 2026-12-08 the user approved the new text of WRITE-4: the 300 ms and the quit that waits for writes."
 ---
 
 # File writes
@@ -44,7 +44,7 @@ the runtime writes C and skips B.
 A write changes only the content of the one file that its command names (FAIL-3). The file keeps
 its identity: its links, its owner and its permissions stay, and a watcher of the file sees the
 change. The cost: a reader can see a partial file during the write, and the backup
-stays on the disk if zendo stops during the write. The recovery uses that backup
+stays if zendo stops during the write. The recovery uses that backup
 (User, 2026-11-21).
 
 ## A failure, the saved state, the exit
@@ -59,7 +59,7 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 | WRITE-1 | Ubiquitous | The runtime shall run at most one write for one path at one time. | User, 2026-11-20 |
 | WRITE-2 | State | While a write of a path runs, the runtime shall keep only the last new request for that path, and shall write it when the running write ends. | User, 2026-11-20 |
 | WRITE-3 | Unwanted | If a write fails, then the runtime shall send the message of the failure, the model shall keep the data marked as not saved, and the status bar shall show the failure. | User, 2026-11-20; FAIL-1 |
-| WRITE-4 | State | While a write runs or waits, the status bar shall show it. | User, 2026-11-20 |
+| WRITE-4 | State | While a write runs or waits for longer than 300 ms, or while the quit waits for writes, the status bar shall show it. | User, 2026-11-20; User, 2026-12-08 |
 | WRITE-5 | Ubiquitous | A write shall keep the identity of the file: its links, its owner and its permissions; its backup shall have the permissions of the file. | User, 2026-11-20; User, 2026-11-28 |
 | WRITE-6 | Unwanted | If the write of the new content fails, then the executor shall restore the file from its backup. | User, 2026-11-20; FAIL-2 |
 | WRITE-7 | Event | When the user exits, the runtime shall complete the waiting writes, with a time limit, and the screen shall draw during that time; a waiting write is a write in the queue, a version that is not saved, also after a write that failed, which gets one more try, and the write of a choice in a conflict. | User, 2026-11-20; User, 2026-11-28 |
@@ -72,7 +72,7 @@ exit waits for the writes, and the screen shows "saving…" (WRITE-7).
 - When the core asks for the writes B and C of the same note, and the test lets the disk go.
 - Then the disk got A and then C, never B, and never two writes of the note at one time.
 
-**`a_failed_write_keeps_the_text_as_not_saved`** (scenario test with fake services, not written yet; verifies WRITE-3, WRITE-4)
+**`a_failed_write_keeps_the_text_as_not_saved`** (scenario test with fake services; verifies WRITE-3, WRITE-4)
 
 - Given a note in write mode, and a fake disk that holds the write and then fails.
 - When the user types a word.

@@ -986,6 +986,30 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
 }
 
 #[tokio::test]
+async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
+    // WRITE-34, WRITE-7 (S74-6, C72-1): a waiting backup stopped the write of a text of zendo, which
+    // no file holds. The first quit stays and names the file and the question; the second quit
+    // leaves, and its exit does not wait for the write that waits for the choice.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    write_of(&mut app, &executor, "probe-q-choice.md", "backup\n");
+    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(500), answers.recv()).await {
+        crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
+    quit(&mut app, &executor);
+    assert!(!app.quit, "the first quit stays");
+    let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    assert!(said.contains("probe-q-choice.md") && said.contains("waits for the choice of a version"), "{said}");
+    quit(&mut app, &executor);
+    assert!(app.quit, "the second quit leaves");
+    let start = std::time::Instant::now();
+    let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+    assert!(matches!(exit, Exit::Ends(_)), "{exit:?}");
+    assert!(start.elapsed() < Duration::from_secs(2), "the exit waited {:?} for a write that waits for a choice", start.elapsed());
+}
+
+#[tokio::test]
 async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
     // FAIL-2, WRITE-7 (B4B-120, B4B-91): the first move ended, and the second ends during the way
     // out: the save that waited for it is written within the limit of the way out, and no words

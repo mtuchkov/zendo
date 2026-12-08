@@ -81,7 +81,7 @@ does not wrap: one line of the text is one row on the screen.
 - When the message of the key `j` comes.
 - Then the cursor is on the second row of the same paragraph.
 
-**`the_highlight_moves_nothing`** (unit test, not written yet; verifies DOC-3)
+**`the_highlight_moves_nothing`** (unit test; verifies DOC-3)
 
 - Given a model with a note that has a code block, and no decoration in the cache.
 - When the view draws, the decoration comes, and the view draws again.

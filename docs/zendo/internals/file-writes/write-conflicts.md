@@ -6,7 +6,7 @@ date: "2026-11-21"
 parent: "file-writes.md"
 prev: "other-writers.md"
 level: "unsaved text and a change of the file from outside: the silent merge, the conflict with its two versions, and the later reconcile"
-note: "From the decisions of the user of 2026-11-21 on conflicts, and from the part Other writers of the chapter File writes and external consistency of the zendo book. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-19, WRITE-20, WRITE-26, WRITE-27, of the prose and of the acceptance tests changed with it."
+note: "From the decisions of the user of 2026-11-21 on conflicts, and from the part Other writers of the chapter File writes and external consistency of the zendo book. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-19, WRITE-20, WRITE-26, WRITE-27, of the prose and of the acceptance tests changed with it. On 2026-12-08 the user approved WRITE-34, the quit while a text of zendo waits for the choice of a version."
 ---
 
 # Write conflicts
@@ -97,5 +97,6 @@ Until that step, each conflict gets the choice between the two versions.
 | -- | ------- | ----------- | ------ |
 | WRITE-19 | Event | When a conflict occurs, the system shall keep the version from outside in the file and the text of zendo in `name~~`, as two separate versions, and shall suggest that the user choose one. | User, 2026-11-21 |
 | WRITE-20 | Event | When the system asks the user to choose a version, the system shall show the changes of `name~~` that are lost with the version from outside, and Claude shall explain them. | User, 2026-11-21 |
+| WRITE-34 | Unwanted | If the user quits while a text of zendo waits for the choice of a version and `name~~` does not hold that text, then the system shall not quit at the first quit, shall name the file and the question in the status bar, and shall quit at a second quit; the exit shall not wait for a write that waits for a choice. | User, 2026-12-08 |
 | WRITE-21 | Optional | Where the file is under git, the system shall give a conflict to the conflict resolution of git. | User, 2026-11-21 |
 | WRITE-22 | Optional | Where the file is not under git, the system shall count the change from outside as made at the modified time of the file, shall split its own operations into those before and those after that time, shall apply as many as it can, and shall show the edits that can be lost before it asks the user. | User, 2026-11-21 |

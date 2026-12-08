@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
@@ -22,7 +22,7 @@ children:
   - "file-writes/file-writes.md"
   - "document/document.md"
 level: "the parts of the TUI and the path of an event through them; one child for each chapter of the zendo book"
-note: "From the zendo book, which the user named the target architecture on 2026-11-20. It takes the place of docs/architecture/tui-architecture."
+note: "From the zendo book, which the user named the target architecture on 2026-11-20. It takes the place of docs/architecture/tui-architecture. It has no requirement of its own: it is implemented since 2026-12-08, when each of its children is."
 ---
 
 # Internals of the TUI

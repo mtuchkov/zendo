@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
@@ -7,7 +7,7 @@ parent: "internals.md"
 prev: "commands.md"
 next: "view.md"
 level: "the model as the one place of the state: what it holds, who changes it, and its shape"
-note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20)."
+note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented."
 ---
 
 # The model
@@ -58,13 +58,13 @@ The model is large, so it is a tree of parts: see [Components](components.md).
 
 ### Acceptance tests
 
-**`a_copy_of_the_model_gives_the_same_screen`** (unit test, not written yet; verifies MODEL-1)
+**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/view.rs`; verifies MODEL-1)
 
 - Given the model at the end of a scenario with an open document, a selection and a chat.
 - When the test copies the model and draws the copy with the same cache and the same time.
 - Then the screen of the copy is equal to the screen of the scenario.
 
-**`the_model_holds_no_handle`** (unit test, not written yet; verifies MODEL-2)
+**`the_model_holds_no_handle`** (unit test; verifies MODEL-2)
 
 - Given the source code of the core.
 - When the test looks in the types of the model for a channel, a handle of a task, a thread or a

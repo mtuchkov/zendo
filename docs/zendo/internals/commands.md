@@ -55,13 +55,13 @@ order: see [Tickets and cancellations](tickets-and-cancellations.md).
 
 ### Acceptance tests
 
-**`a_decision_is_a_command`** (unit test, not written yet; verifies COMMAND-1)
+**`a_decision_is_a_command`** (unit test; verifies COMMAND-1)
 
 - Given a model with the file tree and the file `notes/a.md` selected, and no folder on the disk.
 - When the test gives the messages of the keys of the delete and of its confirmation.
 - Then `update` returns one command, the delete of `notes/a.md`, and the tree still shows the file.
 
-**`the_result_of_a_command_comes_back_as_a_message`** (scenario test with fake services, not written yet; verifies COMMAND-2)
+**`the_result_of_a_command_comes_back_as_a_message`** (scenario test with fake services; verifies COMMAND-2)
 
 - Given the runtime with a fake disk that deletes the first file and fails for the second.
 - When the user deletes two files.

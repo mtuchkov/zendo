@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "checklist.md"
 next: "live-status.md"
 level: "what the transcript of a thread shows around its messages: the time of each message, and the question of the turn in the view at the top of the pane"
-note: "Draft from the request of the user on 2026-11-18 in chat: show the time of each message of the user and of Claude on the right, and keep the question of the user at the top of the transcript. Revision 2: the answers of the user on 2026-11-18 (no time for earlier sessions, the question of the turn in the view, 24-hour time). Revision 3: the checklist of the turn shows above the question at the top (User, 2026-11-18). Approved by the user on 2026-11-18."
+note: "Draft from the request of the user on 2026-11-18 in chat: show the time of each message of the user and of Claude on the right, and keep the question of the user at the top of the transcript. Revision 2: the answers of the user on 2026-11-18 (no time for earlier sessions, the question of the turn in the view, 24-hour time). Revision 3: the checklist of the turn shows above the question at the top (User, 2026-11-18). Approved by the user on 2026-11-18. TRANS-9, the work of a frame that does not grow with the length of the transcript, was approved by the user on 2026-12-08."
 ---
 
 # Transcript
@@ -71,6 +71,7 @@ Tests: `tests/transcript.rs`, with the mock agent and a fixed clock.
 | TRANS-6 | Ubiquitous | The system shall wrap the first line of a message before its time, and shall copy a message without its time. | Design |
 | TRANS-7 | Event      | When the user clicks the question at the top of the transcript, the system shall scroll the transcript to that question. | Design |
 | TRANS-8 | Event      | When the turn at the top line of the transcript changes, the system shall show the question of the new turn at the top, while TRANS-2 applies. | User, 2026-11-18 |
+| TRANS-9 | State      | While the transcript of a thread is longer than its pane, the system shall lay out and draw in each frame only the items of the visible window and a bounded number of other items, so that the work of a frame does not grow with the length of the transcript. | User, 2026-12-08 |
 
 ## Open points
 

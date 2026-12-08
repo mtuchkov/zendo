@@ -58,31 +58,31 @@ The budget finds a slow `update`; it does not prevent it.
 
 ### Acceptance tests
 
-**`a_blocked_terminal_does_not_stop_the_loop`** (scenario test with fake services, not written yet; verifies FRAME-1)
+**`a_blocked_terminal_does_not_stop_the_loop`** (scenario test with fake services; verifies FRAME-1)
 
 - Given the runtime with a fake terminal that blocks its write.
 - When the user pushes three keys.
 - Then `update` gets the three keys, and the model has their changes, while the write still blocks.
 
-**`the_writer_writes_only_the_newest_frame`** (scenario test with fake services, not written yet; verifies FRAME-2)
+**`the_writer_writes_only_the_newest_frame`** (scenario test with fake services; verifies FRAME-2)
 
 - Given a fake terminal that blocks during the write of frame 1.
 - When the loop builds the frames 2, 3 and 4, and then the test lets the terminal go.
 - Then the terminal gets frame 4 next, and never the frames 2 and 3.
 
-**`keys_change_the_screen_while_services_are_slow`** (scenario test with fake services, not written yet; verifies BUDGET-1)
+**`keys_change_the_screen_while_services_are_slow`** (scenario test with fake services; verifies BUDGET-1)
 
 - Given the runtime with fake services that answer each request after 5 seconds.
 - When the user pushes keys that open a file, start a search and move the cursor.
 - Then the frame after each key is built within the budget.
 
-**`a_slow_terminal_is_not_in_the_budget`** (scenario test with fake services, not written yet; verifies BUDGET-2)
+**`a_slow_terminal_is_not_in_the_budget`** (scenario test with fake services; verifies BUDGET-2)
 
 - Given a test clock, and a fake terminal that takes 50 ms for each write.
 - When a cycle with one cursor key takes 1 ms to the filled buffer.
 - Then the time of the cycle is 1 ms, and the 50 ms of the write are in their own measurement.
 
-**`a_slow_cycle_gets_a_record`** (scenario test with fake services, not written yet; verifies BUDGET-3)
+**`a_slow_cycle_gets_a_record`** (scenario test with fake services; verifies BUDGET-3)
 
 - Given a cycle with a paste of 20 ms and two cursor keys of 1 ms each, and a second cycle of 2 ms.
 - When both cycles end.

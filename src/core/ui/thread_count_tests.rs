@@ -93,7 +93,7 @@ fn budget(app: &mut App, bytes: usize) {
 /// the window and of its margin, and of the budget of the fit.
 const CYCLE: usize = 90;
 
-// BUDGET-1, VIEW-4, VIEW-6: the first cycle of a long thread, the first visit of a width, a width
+// TRANS-9, BUDGET-1, VIEW-4, VIEW-6: the first cycle of a long thread, the first visit of a width, a width
 // that comes back and the key after each lay and count a bounded number of items, the same for a
 // thread of 600 items and of 3,000.
 #[test]
@@ -118,7 +118,7 @@ fn the_first_draw_and_a_new_width_cost_a_bounded_part_of_the_thread() {
     }
 }
 
-// BUDGET-1, MODEL-7 (plan W4.5, review W52X-9): the open of a chat with a replay of 1,500
+// TRANS-9, BUDGET-1, MODEL-7 (plan W4.5, review W52X-9): the open of a chat with a replay of 1,500
 // messages: each event lays nothing, each frame and its draw lay and count a bounded number of
 // items, the items of its window, also late in the replay; and the chunks of one message join one
 // item.

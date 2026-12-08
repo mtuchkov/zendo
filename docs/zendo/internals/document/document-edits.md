@@ -63,8 +63,7 @@ identifiers are never reused.
 - Then `update` returns the same open command in both runs, and the model keeps the first note
   until the answer comes.
 
-**`an_open_fence_parses_only_the_visible_part`** (integration test in `tests/document_text.rs`, the
-part with the scroll not written yet; verifies DOC-10, DOC-25)
+**`an_open_fence_parses_only_the_visible_part`** (integration test in `tests/document_text.rs`; verifies DOC-10, DOC-25)
 
 - Given a model with a note of 10,000 lines and a screen of 50 rows.
 - When the user types an opening code fence in the fifth visible row.

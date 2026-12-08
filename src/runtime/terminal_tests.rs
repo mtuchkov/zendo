@@ -33,7 +33,7 @@ fn writing() -> (App, Start) {
 }
 
 /// The quit key, read now.
-fn quit_key() -> Input {
+pub(super) fn quit_key() -> Input {
     Input { event: Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)), read: Instant::now() }
 }
 
@@ -57,11 +57,11 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
 }
 
-/// The frames that a terminal of a test got: the time and the text of each.
-type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String, Option<Position>)>>>;
+/// The frames that a terminal of a test got: the time, the text, the cursor and the cells of each.
+pub(super) type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String, Option<Position>, ratatui::buffer::Buffer)>>>;
 
 /// A terminal whose writes take a time, and then panic or draw; it keeps the time of each frame.
-struct Odd(TestBackend, Duration, bool, Flushes);
+pub(super) struct Odd(pub(super) TestBackend, pub(super) Duration, pub(super) bool, pub(super) Flushes);
 
 impl ratatui::backend::Backend for Odd {
     type Error = <TestBackend as ratatui::backend::Backend>::Error;
@@ -98,7 +98,7 @@ impl ratatui::backend::Backend for Odd {
     fn flush(&mut self) -> Result<(), Self::Error> {
         let text = self.0.buffer().content().iter().map(Cell::symbol).collect();
         let cursor = self.0.cursor_visible().then(|| self.0.cursor_position());
-        self.3.lock().unwrap().push((Instant::now(), text, cursor));
+        self.3.lock().unwrap().push((Instant::now(), text, cursor, self.0.buffer().clone()));
         self.0.flush()
     }
 }
@@ -165,7 +165,7 @@ async fn the_last_slow_write_is_in_the_telemetry() {
 }
 
 /// A key with `modifiers`, read now.
-fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
+pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
     Input { event: Event::Key(KeyEvent::new(code, modifiers)), read: Instant::now() }
 }
 
@@ -261,7 +261,7 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
 }
 
 /// An app with the notes a and b in its library, and a open.
-fn two_notes() -> App {
+pub(super) fn two_notes() -> App {
     let mut app = crate::core::app::new::tests::app();
     let (a, b) = (std::path::PathBuf::from("/loop/docs/notes/2026-11-20-a.md"), std::path::PathBuf::from("/loop/docs/notes/2026-11-21-b.md"));
     let note = |path: &std::path::Path, body: &str| crate::docs::notes::Note::of(path, body.to_string(), chrono::Local::now());
@@ -314,13 +314,13 @@ async fn keys_change_the_screen_while_services_are_slow() {
     // within 250 ms on a loaded machine, long before a service answers (S81-30).
     for (key, want) in sent.lock().unwrap().iter().zip(wants) {
         let row = |cursor: &Option<Position>| cursor.map(|at| at.y);
-        let before = flushes.iter().rfind(|(flush, ..)| flush < key).and_then(|(_, _, cursor)| row(cursor));
+        let before = flushes.iter().rfind(|(flush, ..)| flush < key).and_then(|(_, _, cursor, _)| row(cursor));
         let shows = |text: &String, cursor: &Option<Position>| want.map_or_else(|| before.is_some() && row(cursor) == before.map(|y| y + 1), |want| text.contains(want));
-        let shown = flushes.iter().find(|(flush, text, cursor)| flush >= key && shows(text, cursor));
+        let shown = flushes.iter().find(|(flush, text, cursor, _)| flush >= key && shows(text, cursor));
         let after = shown.map(|(at, ..)| at.duration_since(*key));
         assert!(after.is_some_and(|after| after < Duration::from_millis(250)), "the frame that shows {want:?} came after {after:?}");
     }
-    assert!(flushes.last().is_some_and(|(_, text, _)| text.contains("/loop/docs/notes/2026-11-21-b.md")), "the file opens while its service answers");
+    assert!(flushes.last().is_some_and(|(_, text, ..)| text.contains("/loop/docs/notes/2026-11-21-b.md")), "the file opens while its service answers");
     // The cycles of the keys, from the first message to the filled buffer, with the work of the
     // loop; a build with debug checks is slower than the budget allows the program (S81-34).
     let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };

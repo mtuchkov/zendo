@@ -81,7 +81,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
             continue;
         }
         // The sources follow the subscriptions of the model as it is now (SUB-2).
-        executor.subscribe(&crate::core::app::sub::subscriptions(app));
+        subscribe(app, &executor);
         // The time of the next timed change of the model; two timer messages are never closer
         // than `TIMER_GAP`.
         let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
@@ -117,6 +117,14 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
             executor.waits();
         }
     }
+}
+
+/// The sources follow the subscriptions of the model as it is now (SUB-2).
+fn subscribe(app: &App, executor: &Executor) {
+    let subs = crate::core::app::sub::subscriptions(app);
+    #[cfg(test)]
+    scenario::record(|| scenario::Did::Subs(subs.iter().map(|sub| format!("{sub:?}")).collect()));
+    executor.subscribe(&subs);
 }
 
 /// The writer wrote a frame: no new frame for it (FRAME-6, FRAME-7). A writer that is gone ends
@@ -201,9 +209,15 @@ fn send(app: &mut App, executor: &Executor, msg: Msg) {
 /// A message with its time: each `update` of the loop goes through here, the one place that
 /// measures it (BUDGET-2).
 fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: crate::core::app::At) {
+    #[cfg(test)]
+    let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::screen_of(app)));
     let (kind, started) = (msg.kind(), Instant::now());
     let commands = crate::core::app::step::update(app, msg, at);
     executor.updated(kind, (started, Instant::now()));
+    #[cfg(test)]
+    if let Some((msg, before)) = seen {
+        scenario::record(|| scenario::Did::Update { kind, msg, before, after: scenario::screen_of(app) });
+    }
     executor_run(executor, commands);
 }
 
@@ -243,3 +257,7 @@ async fn leaves(screen: &mut Screen, app: &mut App, executor: &mut Executor, res
 #[cfg(test)]
 #[path = "terminal_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "terminal_scenario_tests.rs"]
+mod scenario;

@@ -54,13 +54,13 @@ stack; then the previous panel is active again.
 
 ### Acceptance tests
 
-**`the_mode_belongs_to_its_panel`** (unit test, not written yet; verifies ACTIVE-1, ACTIVE-2)
+**`the_mode_belongs_to_its_panel`** (unit test; verifies ACTIVE-1, ACTIVE-2)
 
 - Given a model with the editor in write mode as the active panel.
 - When the file tree becomes the active panel, gets a key, and the editor becomes active again.
 - Then only the tree handled the key, and the editor is still in write mode with its text.
 
-**`the_top_overlay_gets_the_keys_and_is_drawn_on_top`** (unit test, not written yet; verifies OVERLAY-1, OVERLAY-2)
+**`the_top_overlay_gets_the_keys_and_is_drawn_on_top`** (unit test; verifies OVERLAY-1, OVERLAY-2)
 
 - Given a model where the tips opened first and the window of the key change opened second, in the
   same cells.
@@ -68,7 +68,7 @@ stack; then the previous panel is active again.
 - Then only the window of the key change handles the key, and the screen shows it on top of the
   tips.
 
-**`a_closed_overlay_gives_the_keys_back`** (unit test, not written yet; verifies OVERLAY-3)
+**`a_closed_overlay_gives_the_keys_back`** (unit test; verifies OVERLAY-3)
 
 - Given the same model.
 - When the window of the key change closes, and then the tips close.

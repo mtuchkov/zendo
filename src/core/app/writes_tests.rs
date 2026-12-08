@@ -106,8 +106,8 @@ fn a_held_write_waits_for_the_choice() {
 
 #[test]
 fn a_write_that_waits_for_a_choice_holds_no_exit() {
-    // WRITE-7 (S74-20): the exit waits for the writes that the runtime answers, not for one that
-    // waits for the choice of a version.
+    // WRITE-34, WRITE-7 (S74-20): the exit waits for the writes that the runtime answers, not for
+    // one that waits for the choice of a version.
     use super::writes_msg::Msg;
     let mut writes = Writes::default();
     writes.update(Msg::Hold { path: path().into(), text: Some("mine\n".into()), disk: Some("theirs\n".into()) });

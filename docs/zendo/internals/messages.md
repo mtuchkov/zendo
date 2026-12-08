@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
@@ -7,7 +7,7 @@ parent: "internals.md"
 prev: "core-and-runtime.md"
 next: "commands.md"
 level: "the message as the one input of the core: what a message is, the time in it, and the replay of messages"
-note: "From the chapter Messages (Msg) of the zendo book, the target architecture (User, 2026-11-20)."
+note: "From the chapter Messages (Msg) of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented."
 ---
 
 # Messages
@@ -49,20 +49,20 @@ gives the same defect on another computer.
 
 ### Acceptance tests
 
-**`each_event_becomes_one_message`** (scenario test with fake services, not written yet; verifies MSG-1, MSG-2)
+**`each_event_becomes_one_message`** (scenario test with fake services, `src/runtime/terminal_scenario_tests.rs`; verifies MSG-1, MSG-2)
 
 - Given the runtime with fake services and a record of the messages that `update` gets.
 - When a key, a paste, a mouse click, a resize, the answer of a command, an event of a subscription
   and a timer occur, one of each.
 - Then the record holds one message for each event, and the model changed only in `update`.
 
-**`the_time_comes_in_the_message`** (unit test, not written yet; verifies MSG-3)
+**`the_time_comes_in_the_message`** (unit test; verifies MSG-3)
 
 - Given a model with a panel that counts a run of `tab`.
 - When the test gives two messages of `tab` with times 200 ms apart, and a third one 5 s later.
 - Then the first two are one run and the third starts a new run, and the test waited for nothing.
 
-**`a_replayed_log_gives_the_same_state`** (unit test, not written yet; verifies MSG-4)
+**`a_replayed_log_gives_the_same_state`** (unit test; verifies MSG-4)
 
 - Given the recorded messages of a scenario with keys, answers of the agent and timers.
 - When the test plays the record two times, each time from the same first model.

@@ -51,6 +51,43 @@ async fn writes_end_in_the_order_of_their_requests() {
     executor.finish(LIMIT);
 }
 
+/// The read of a test lets go of its thread once the test opens this gate, or after 3 seconds.
+static READ_GATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A disk whose read blocks its thread until the test lets it go, and a fake agent that answers
+/// the check of the light model at once.
+fn blocking_read(command: Cmd, _: &Context) -> Vec<Msg> {
+    match command {
+        Cmd::Read { .. } => {
+            let until = Instant::now() + Duration::from_secs(3);
+            while !READ_GATE.load(std::sync::atomic::Ordering::SeqCst) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            vec![Msg::Wrote { file: Own::State, failure: Some("read".into()) }]
+        }
+        Cmd::CheckApi(_) => vec![Msg::ApiChecked(None)],
+        other => panic!("not a command of the test: {other:?}"),
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_blocking_call_does_not_hold_the_executor() {
+    // ASYNC-3: on a runtime with one thread, a read that blocks its thread does not hold the
+    // answer of the agent, which comes to the core while the read still blocks.
+    READ_GATE.store(false, std::sync::atomic::Ordering::SeqCst);
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(blocking_read, Context::default(), results);
+    let file = std::path::PathBuf::from("/blocked/a.md");
+    executor.run(Cmd::Read { why: crate::core::app::Why::Tab(file.clone()), source: crate::docs::disk::Source::IsFile(file) });
+    let api = crate::agent::api::Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
+    executor.run(Cmd::CheckApi(api));
+    let first = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await;
+    assert!(matches!(first, Ok(Some(Msg::ApiChecked(None)))), "the answer of the agent comes first: {first:?}");
+    READ_GATE.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(text(answers.recv().await), "read", "the read ends after the gate opens");
+    executor.finish(LIMIT);
+}
+
 #[test]
 fn the_exit_waits_for_the_writes() {
     // WRITE-7: `finish` returns when each write that was asked for is done.
