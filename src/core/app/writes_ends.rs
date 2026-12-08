@@ -93,11 +93,13 @@ impl Writes {
         Some(super::writes_msg::Out::Resend { path: path.to_path_buf(), body: waiting.latest.clone(), base: waiting.disk.clone() })
     }
 
-    /// The document `path` was deleted in zendo: a text whose write failed goes with it (S76-16).
+    /// The document `path` was deleted in zendo: a text whose write failed goes with it (S76-16),
+    /// and the words of the exit do not name it as written again.
     pub(super) fn deleted(&mut self, path: &Path) {
         if self.waiting.get(path).is_some_and(|waiting| waiting.failed) {
             self.waiting.remove(path);
         }
+        self.again.retain(|again| again != path);
     }
 
     /// The last write of `path` failed and found no file: the next one is of a new note, which

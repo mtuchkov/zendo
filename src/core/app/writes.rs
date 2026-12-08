@@ -106,11 +106,13 @@ impl Writes {
         }
     }
 
-    /// The file of the writes that wait for `old` is `new` now.
+    /// The file of the writes that wait for `old` is `new` now; a file written again has its new
+    /// name in the words of the exit.
     fn renamed(&mut self, old: &Path, new: &Path) {
         if let Some(waiting) = self.waiting.remove(old) {
             self.waiting.insert(new.to_path_buf(), waiting);
         }
+        self.again.iter_mut().filter(|again| *again == old).for_each(|again| *again = new.to_path_buf());
     }
 
     /// `step` goes on when the writes of `path` are done. False when none runs, also after a failed

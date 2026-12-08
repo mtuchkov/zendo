@@ -64,17 +64,17 @@ pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, gone: &[PathBuf]) {
     }
 }
 
-/// What the library said goes on: a load also looks whether the files of failed writes are there,
-/// so that its answer names the ones that are gone (S76-22).
+/// What the library said goes on; a load goes on as a command, built here for each load of the
+/// docs group: it also looks whether the files of failed writes are there, so that its answer
+/// names the ones that are gone (S76-22).
 pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> super::Out {
-    let effect = match effect {
+    match effect {
         crate::core::app::Effect::Load { ticket, dir, mut extra } => {
             extra.extend(docs.writes.unsaved().map(|(path, ..)| path.clone()).filter(|path| !extra.contains(path)).collect::<Vec<_>>());
-            crate::core::app::Effect::Load { ticket, dir, extra }
+            super::Out::Cmd(crate::core::app::Cmd::LoadNotes { ticket, dir, extra })
         }
-        effect => effect,
-    };
-    super::files_said(effect)
+        effect => super::Out::Files(effect),
+    }
 }
 
 /// The runtime ended the requests of `path` up to its request `done`: the text that waits goes on

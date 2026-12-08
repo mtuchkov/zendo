@@ -131,7 +131,7 @@ impl Files {
             // The model follows the file since it asked for the move (`move_file`).
             (FileOp::Move { old, target, done: None }, Ok(_)) => {
                 self.record_move(&old, &target);
-                Effect::Followed(old)
+                Effect::Followed { old, target }
             }
             (FileOp::Make { path, .. }, Ok(body)) => {
                 self.made(&path, &body.unwrap_or_default(), at);

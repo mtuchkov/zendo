@@ -256,3 +256,22 @@ fn a_renamed_text_settles_under_its_old_name() {
     writes.ended(path(), 1);
     assert_eq!(writes.unsaved().map(|(path, ..)| path.clone()).collect::<Vec<_>>(), [new.to_path_buf()]);
 }
+
+#[test]
+fn a_file_written_again_follows_its_rename_and_its_delete() {
+    // WRITE-7 (S76-24 nit): the words of a file written again after another program deleted it
+    // name the file as it is at the exit: a rename takes the name, a delete in zendo takes it out.
+    let mut writes = Writes::default();
+    let new = Path::new("/r/docs/b.md");
+    go(&mut writes, "mine\n", Some("old\n"));
+    writes.failed(path());
+    writes.ended(path(), 1);
+    writes.seen(path(), false);
+    go(&mut writes, "mine\n", None);
+    writes.written(path(), "mine\n");
+    assert_eq!(writes.written_again(), [path()]);
+    writes.renamed(path(), new);
+    assert_eq!(writes.written_again(), [new], "the rename takes the name");
+    writes.deleted(new);
+    assert!(writes.written_again().is_empty(), "a delete in zendo takes it out");
+}

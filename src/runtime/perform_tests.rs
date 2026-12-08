@@ -149,6 +149,23 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
 }
 
 #[test]
+fn a_file_that_cannot_be_looked_at_is_not_gone() {
+    // WRITE-7 (S76-22): a load names a file gone only when it is not there; a file in a folder
+    // that the load may not look into can be there, and a file that was deleted is gone.
+    use std::os::unix::fs::PermissionsExt;
+    let dir = folder("load-gone");
+    let (shut, deleted) = (dir.join("shut"), dir.join("deleted.md"));
+    std::fs::create_dir_all(&shut).unwrap();
+    std::fs::write(shut.join("c.md"), "# C\n").unwrap();
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let ticket = crate::core::shared::Latest::new(()).start().0;
+    let answer = one(&dir, Cmd::LoadNotes { ticket, dir: dir.join("notes"), extra: vec![shut.join("c.md"), deleted.clone()] });
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(matches!(&answer, Msg::NotesLoaded { gone, .. } if *gone == [deleted]), "{answer:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     // BG-3: the groups 0 and 1 are never a background process: no signal goes out, the core
     // hears the refusal, and the log of the agent has it.

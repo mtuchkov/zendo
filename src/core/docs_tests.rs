@@ -200,6 +200,9 @@ fn each_write_is_built_in_one_place() {
     let files = ["docs.rs", "docs/backups.rs", "docs/loads.rs"];
     let built: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Out::Write {").count())).collect();
     assert_eq!(built, [("docs.rs", 0), ("docs/backups.rs", 0), ("docs/loads.rs", 1)]);
+    // S76-22: each load too, so that each looks at the files of failed writes.
+    let loads: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Cmd::LoadNotes {").count())).collect();
+    assert_eq!(loads, [("docs.rs", 0), ("docs/backups.rs", 0), ("docs/loads.rs", 1)]);
 }
 
 // WRITE-7 (S76-22): a load looks whether the files of failed writes are there, so that its answer

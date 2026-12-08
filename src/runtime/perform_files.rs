@@ -192,7 +192,7 @@ pub(super) fn diff(context: &Context, ask: crate::text::decor::DiffAsk) -> Vec<M
 }
 
 /// The notes of `dir` and the files `extra` that can be read, the newest first; the files of
-/// `extra` that are there no more; and the files that a second zendo writes now, whose text the
+/// `extra` that are there no more, not the ones that the load may not look at (S76-22); and the files that a second zendo writes now, whose text the
 /// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
 pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<Loaded, String> {
     let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
@@ -206,7 +206,7 @@ pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<
         }
     }
     all.sort_by_key(|note| std::cmp::Reverse(note.modified));
-    Ok((all, extra.iter().filter(|path| !path.exists()).cloned().collect(), busy))
+    Ok((all, extra.iter().filter(|path| matches!(path.try_exists(), Ok(false))).cloned().collect(), busy))
 }
 
 /// The notes of a load, the files that are gone, and the files whose read was busy.

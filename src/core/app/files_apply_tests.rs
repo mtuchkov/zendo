@@ -302,3 +302,28 @@ fn the_last_write_of_a_text_keeps_its_load() {
     let after = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
     assert!(load_in(&after).is_some(), "{after:?}");
 }
+
+#[test]
+fn a_move_that_the_core_asks_for_takes_its_failed_write() {
+    // WRITE-7, FILES-13, FLOAT-20 (S76-26): the title goes into the note, the note moves to its
+    // name by the title, and the write of the title fails: when the move is done, the text that
+    // waits goes with the file, so the quit writes the renamed note, not the old name.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let (old, new) = (PathBuf::from("/r/docs/notes/2026-11-20-a.md"), PathBuf::from("/r/docs/notes/2026-11-20-title.md"));
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let ticket = load_in(&crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds))).expect("a load");
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![Note::of(&old, "# A\n".to_string(), app_time())], &[], Vec::new());
+    crate::core::app::files::change_doc(&mut app, &mut cmds, old.clone(), "# Title\n".to_string());
+    super::move_file(&mut app, &mut cmds, &old, &new);
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    let at = crate::runtime::clock::now();
+    let answers = [
+        Msg::NoteWritten { path: old.clone(), result: Err("2026-11-20-a.md: no room".into()) },
+        Msg::WritesEnded { path: old.clone(), done: 1 },
+        Msg::FileDone { op: FileOp::Move { old: old.clone(), target: new.clone(), done: None }, result: Ok(None) },
+    ];
+    answers.into_iter().for_each(|msg| drop(crate::core::app::step::update(&mut app, msg, at)));
+    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.clone())).collect();
+    assert_eq!(unsaved, [(new, "# Title\n".to_string())], "the text that waits is under the new name");
+}

@@ -20,8 +20,9 @@ pub enum Effect {
     MadeFolder(PathBuf),
     /// Ask the runtime for an operation on a file; its answer comes as a message.
     Do(super::FileOp),
-    /// The model follows the file `asked` since it asked for the move: the runtime can forget it.
-    Followed(PathBuf),
+    /// The move of `old` to `target` that the model asked for is done: the editors and the writes
+    /// that wait follow the file now, and the runtime can forget the old name (S76-26).
+    Followed { old: PathBuf, target: PathBuf },
     /// The runtime did not do the operation.
     Refused { op: super::FileOp, refusal: super::Refusal },
     /// The documents of the newest load came: the editors and the place of the open document

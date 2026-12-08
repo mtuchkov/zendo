@@ -57,7 +57,8 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
     if super::conflict::holds_op(app, cmds, &FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }) {
         return;
     }
-    // The editors and the writes follow when the runtime answers (`file_done`).
+    // The editors and the writes follow when the move is done (`Effect::Followed`, S76-26): until
+    // then the runtime does the writes of the old name, which it answers under that name.
     docs_msg(app, cmds, crate::core::docs::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf(), editors: false });
     keys_moved(app, cmds, old, target);
     cmds.push(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: None }));
@@ -196,7 +197,7 @@ fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
         Effect::Do(op) if !super::conflict::holds_op(app, cmds, &op) => cmds.push(Cmd::File(op)),
         Effect::Do(_) => {}
         // The model follows the file since it asked for the move (`move_file`).
-        Effect::Followed(asked) => cmds.push(Cmd::NoteFollowed { asked }),
+        Effect::Followed { old, .. } => cmds.push(Cmd::NoteFollowed { asked: old }),
         Effect::Refused { op, refusal } => file_refused(app, cmds, op, refusal),
         Effect::Loaded => notes_came(app, cmds),
         // The callers of the looks and of the place read them (`files::files`).

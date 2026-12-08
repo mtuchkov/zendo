@@ -2,7 +2,8 @@
 //! that meets the text of zendo keeps both (WRITE-18, WRITE-19), the writes of a file whose backup
 //! waits wait too (WRITE-26), and the choice of the user goes to the editors, the library and the
 //! writes (WRITE-29).
-use super::{Docs, Out, files_said};
+use super::loads::said;
+use super::{Docs, Out};
 use crate::core::app::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
 use crate::core::app::{Cmd, Effect, FilesMsg, WritesMsg, WritesOut};
 use chrono::{DateTime, Local};
@@ -87,7 +88,7 @@ impl Docs {
         let outs = self.writes_update(WritesMsg::Unknown(path.clone()));
         match outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None }) {
             Some((body, base)) => vec![super::loads::write(self, path, body, (base, false, false))],
-            None => self.files.update(FilesMsg::Reload).into_iter().map(files_said).collect(),
+            None => self.files.update(FilesMsg::Reload).into_iter().map(|effect| said(self, effect)).collect(),
         }
     }
 
@@ -150,13 +151,13 @@ impl Docs {
     /// The user kept a file with no text: the text that waits stays in the editor, not saved.
     fn no_text_chosen(&mut self, path: PathBuf, waited: bool) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: None, write: false, text: None });
-        let mut said: Vec<Out> = self.files.update(FilesMsg::Reload).into_iter().map(files_said).collect();
+        let mut told: Vec<Out> = self.files.update(FilesMsg::Reload).into_iter().map(|effect| said(self, effect)).collect();
         if waited {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::NotWritten(path));
-            said.push(Out::Files(Effect::Flash(format!("{name}: the version that stays has no text: the text of zendo is only in the editor, not saved"))));
+            told.push(Out::Files(Effect::Flash(format!("{name}: the version that stays has no text: the text of zendo is only in the editor, not saved"))));
         }
-        said
+        told
     }
 
     /// The newest load came: each editor that writes a document takes its change (WRITE-12), but
@@ -186,3 +187,7 @@ impl Docs {
         outs.into_iter().filter_map(|out| if let ConflictsOut::Ask(r) = out { Some(Out::Cmd(Cmd::Reconcile(r))) } else { None }).collect()
     }
 }
+
+#[cfg(test)]
+#[path = "backups_tests.rs"]
+mod tests;
