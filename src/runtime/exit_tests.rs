@@ -471,3 +471,22 @@ fn the_loop_draws_and_leaves_through_the_exit() {
     let leaves = function("async fn leaves(");
     assert!(leaves.iter().any(|line| line.contains("exit::leaving(app, executor, results, (deadline, EXIT_LIMIT)")), "{leaves:?}");
 }
+
+#[tokio::test]
+async fn a_failed_write_is_no_write_that_runs() {
+    // WRITE-7 (S76-20, M7, M8): a failed write is not saved by the exit: "saving…" shows only
+    // while a write runs, and the message at the limit names only the writes that run.
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = crate::core::app::new::tests::app();
+    write_of(&mut app, &executor, "failed.md", "fails\n");
+    let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answer of the write") };
+    crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    app.quit = true;
+    drop(crate::core::app::step::update(&mut app, Msg::Resize { width: 100, height: 20 }, crate::runtime::clock::now()));
+    assert!(!screen(&app).contains("saving"), "a failed write runs no more");
+    write_of(&mut app, &executor, "runs.md", "never\n");
+    assert!(screen(&app).contains("saving"));
+    let why = end(&mut app, &mut executor, Duration::from_millis(200), |_, _| {}).expect("the exit gives up");
+    assert!(why.contains("runs.md") && !why.contains("failed.md"), "{why}");
+}

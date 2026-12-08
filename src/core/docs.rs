@@ -81,8 +81,9 @@ pub enum Out {
     /// What a key did in a field.
     Typed(crate::text::field::Typed),
     /// Ask the runtime to write `body` to `path`; `base`: what the file has before; `queued`: the
-    /// base is the body of the write before it, which waits (WRITE-2).
-    Write { path: std::path::PathBuf, body: String, base: Option<String>, queued: bool },
+    /// base is the body of the write before it, which waits (WRITE-2); `new`: a new note, which a
+    /// file that is there does not take (NOTE-35).
+    Write { path: std::path::PathBuf, body: String, base: Option<String>, queued: bool, new: bool },
     /// A command that the library asks for: a load of the documents, a scan of the tree. It goes
     /// to the runtime after the commands of the root.
     Cmd(crate::core::app::Cmd),
@@ -178,6 +179,8 @@ impl Docs {
         // The whole texts, with their new lines at the end: the base is the hash of the bytes of
         // the file (WRITE-13).
         let known = self.files.body_of(&path).map(str::to_string);
+        // A new note whose write failed is still new: its write goes to a free name (S76-18).
+        let new = self.writes.new_again(&path);
         let outs = self.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
         let held = outs.contains(&WritesOut::Held);
         let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
@@ -191,7 +194,7 @@ impl Docs {
             return backups::conflicts_msg(self, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
         }
         self.load_before.asked(&path, &body, self.files.waiting_load());
-        vec![Out::Write { path, body, base: base.text, queued: base.queued }]
+        vec![Out::Write { path, body, base: base.text, queued: base.queued, new }]
     }
 
     fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
@@ -205,7 +208,7 @@ impl Docs {
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
         self.load_before.asked(&path, &merged, self.files.waiting_load());
-        Some(vec![Out::Write { path, body: merged, base: Some(disk), queued: false }])
+        Some(vec![Out::Write { path, body: merged, base: Some(disk), queued: false, new: false }])
     }
 
     /// The history of the editor goes to the store of the histories.
@@ -245,6 +248,7 @@ impl Docs {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
             Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, busy, .. }) => {
+                loads::seen_failed(self, ticket, &notes);
                 let mut waiting = self.writes.waiting_paths();
                 waiting.extend(busy.iter().cloned());
                 let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting, busy });

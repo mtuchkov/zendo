@@ -85,7 +85,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     write_doc(app, cmds, path.clone(), body.clone());
     // A new note does not take a file that is there (NOTE-35).
     if let Some(Cmd::WriteNote { new: fresh, .. }) = cmds.root.last_mut() {
-        *fresh = new;
+        *fresh |= new;
     }
     // The document of the editor is the open one; the note of a float is not, and the open
     // document of the screen behind stays.

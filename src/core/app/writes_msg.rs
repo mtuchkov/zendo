@@ -35,6 +35,8 @@ pub enum Msg {
     ExitStopped(PathBuf),
     /// The document was deleted in zendo (S76-16).
     Deleted(PathBuf),
+    /// A load found the file `path` (`there`), or did not (S76-17).
+    Seen { path: PathBuf, there: bool },
 }
 
 /// What the writes tell their parent.
@@ -86,6 +88,10 @@ impl Writes {
             }
             Msg::Deleted(path) => {
                 self.deleted(&path);
+                None
+            }
+            Msg::Seen { path, there } => {
+                self.seen(&path, there);
                 None
             }
         };

@@ -778,6 +778,8 @@ async fn a_change_from_outside_after_a_failed_write_merges_at_the_quit() {
     let mut a = failed_save(&root, true);
     std::fs::write(root.join(A), "# A\n\nfirst\ntheirs\n").unwrap();
     a.reload();
+    // S76-20 (M2): the load keeps the failed text, which waits for its write, as the model's.
+    assert_eq!(a.docs.files().body_of(&root.join(A)), Some("# A mine\n\nfirst\n"));
     a.quit();
     let (file, kept) = (read(&root.join(A)).unwrap_or_default(), read(&backup(&root.join(A))).unwrap_or_default());
     assert!(file.contains("theirs"), "the version from outside stays: {file:?}");
@@ -814,5 +816,21 @@ async fn a_renamed_document_gets_its_failed_text_at_the_quit() {
     a.quit();
     assert_eq!(read(&target).as_deref(), Some("# A mine\n\nfirst\n"));
     assert!(!path.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-7 (S76-17): another program deletes a document after its write failed: the quit writes
+// the text to its path again, as a write that runs would, and says so.
+#[tokio::test]
+async fn a_document_deleted_outside_after_a_failed_write_is_written_again_and_told() {
+    let root = repo("failed-deleted-outside", &[(A, "# A\n\nfirst\n")]);
+    let mut a = failed_save(&root, true);
+    let path = root.join(A);
+    std::fs::remove_file(&path).unwrap();
+    a.reload();
+    a.quit();
+    assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst\n"), "the text goes to its path again");
+    let said = flash(&a);
+    assert!(said.contains("written again") && said.contains("2026-11-20-a.md") && said.contains("deleted outside"), "{said}");
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -375,3 +375,31 @@ async fn a_refused_file_is_named_whatever_its_name() {
     assert!(said(&a).starts_with("text: the file is not UTF-8 text"), "{}", said(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// NOTE-35, WRITE-7 (S76-18): the first write of a new note fails; a file of its name comes from
+// outside before the quit: the write of the quit gives the note the next free name, as the
+// first write would, and leaves the other file as it is.
+#[tokio::test]
+async fn a_new_note_written_again_takes_a_free_name() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("new-note-again", &[(A, "# A\n\nfirst\n")]);
+    let notes = root.join("docs/notes");
+    let mut a = app(&root);
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    a.focus_on(Focus::Note);
+    typ(&mut a, "# Fresh");
+    key(&mut a, KeyCode::Enter);
+    typ(&mut a, "mine");
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o555)).unwrap();
+    a.save();
+    std::fs::set_permissions(&notes, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let theirs = notes.join(format!("{}-fresh.md", today()));
+    assert!(!theirs.exists(), "the first write failed");
+    std::fs::write(&theirs, "# Other\n").unwrap();
+    a.quit();
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "# Other\n", "the other file is as it was");
+    let mine = notes.join(format!("{}-fresh-2.md", today()));
+    assert!(std::fs::read_to_string(&mine).is_ok_and(|text| text.contains("mine")), "the note has the next free name");
+    assert!(!notes.join(format!("{}-fresh.md~~", today())).exists(), "no backup");
+    let _ = std::fs::remove_dir_all(&root);
+}

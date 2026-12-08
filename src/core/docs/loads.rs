@@ -2,6 +2,7 @@
 //! that the runtime has not answered, the load that waited when the model asked for it. A load
 //! asked later reads after the write in the ordered lane (S75-4); each write keeps its own load
 //! (S75-9), until no write of its path waits (S75-12).
+use super::Docs;
 use crate::core::app::{Ticket, WritesMsg};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -47,5 +48,17 @@ impl Loads {
     #[cfg(test)]
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+}
+
+/// The newest load, `ticket`, tells whether the files of failed writes are there (S76-17).
+pub(super) fn seen_failed(docs: &mut Docs, ticket: Ticket, notes: &[crate::docs::notes::Note]) {
+    if docs.files.waiting_load() != Some(ticket) {
+        return;
+    }
+    let failed: Vec<PathBuf> = docs.writes.unsaved().map(|(path, ..)| path.clone()).collect();
+    for path in failed {
+        let there = notes.iter().any(|note| note.path == path);
+        docs.writes_update(WritesMsg::Seen { path, there });
     }
 }

@@ -1192,6 +1192,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
   the RAM: the user's RAM runs an overclocked profile with no ECC (User, 2026-12-04), and a linker
   segfault and two rustc internal errors under load did not repeat either; 141 runs of the whole
   binary were clean. Default: a crash under load that does not repeat is not a code defect.
+  Again on 2026-12-07 at 0.140.73: one SIGSEGV in
+  `text::decor::tests::one_cache_across_edits_gives_the_colors_of_the_whole` (syntect) while a
+  critic ran release probes beside it; 5 runs of the test and the next full run were clean.
   6.4.4 done (under review): the diff of the delta pane is a command (`Cmd::Diff` on
   `Msg::Frame` while the pane shows, a cheap key of path, base identity, editor version and
   width; one ask in flight); the runtime computes theme-free rows (new hues `AddBg`, `AddEm`,

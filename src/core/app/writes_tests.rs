@@ -60,7 +60,9 @@ fn a_step_goes_on_after_the_last_write() {
     writes.failed(path());
     assert!(writes.none_runs(), "a failed write drops its steps");
     assert!(!writes.then(path(), AfterWrite::Undo), "S76-14: no write runs after a failure: the step goes at once");
-    assert_eq!(writes.unsaved().map(|(_, text)| text.as_str()).collect::<Vec<_>>(), ["x"], "the failed text waits for one more try");
+    assert_eq!(writes.unsaved().map(|(_, text, _)| text.as_str()).collect::<Vec<_>>(), ["x"], "the failed text waits for one more try");
+    writes.ask(path(), "x", Some("y"));
+    assert_eq!(writes.written(path(), "x"), vec![], "S76-20 (M11): the step before the failure went with it");
 }
 
 #[test]
@@ -119,4 +121,50 @@ fn the_stop_of_a_text_in_no_file_is_for_its_document() {
     assert!(!writes.stopped_for(b), "a failed write of b.md keeps zendo open");
     writes.written(c, "c text");
     assert!(writes.stopped_for(path()), "the write of c.md clears no stop of a.md");
+}
+
+#[test]
+fn a_failure_while_a_request_is_out_marks_nothing() {
+    // WRITE-2, WRITE-3 (S76-19): write 1 runs and write 2 waits on it; write 1 fails, so write 2
+    // runs. A save then waits on write 2, not on the file before the failure, and the path ends
+    // with no write that waits.
+    let mut writes = Writes::default();
+    writes.ask(path(), "F1", None);
+    writes.ask(path(), "F2", None);
+    writes.failed(path());
+    assert!(writes.unsaved().next().is_none(), "write 2 still runs");
+    assert_eq!(writes.ask(path(), "F3", None), Base { text: Some("F2".into()), queued: true });
+    assert_eq!(writes.written(path(), "F2"), vec![]);
+    assert_eq!(writes.written(path(), "F3"), vec![]);
+    assert!(writes.is_empty());
+}
+
+#[test]
+fn an_answer_that_the_model_knows_writes_the_text_that_waits() {
+    // WRITE-10, WRITE-2 (S76-19): the last answer gives the file that the model knows already, and
+    // no request is out: the text that waits goes on that file, so the path does not wait forever.
+    let mut writes = Writes::default();
+    writes.ask(path(), "F1", None);
+    writes.failed(path());
+    writes.ask(path(), "F3", None);
+    writes.written(path(), "F2");
+    assert_eq!(writes.outside(path(), "F2"), Some(Ok("F3".into())));
+    assert_eq!(writes.written(path(), "F3"), vec![]);
+    assert!(writes.is_empty());
+}
+
+#[test]
+fn a_write_that_starts_on_a_failed_path_runs() {
+    // WRITE-7, UNDO-12 (S76-19): the write of a released backup and the write on no known base
+    // start on a path whose write failed: it runs, and a step waits for it.
+    for start in [true, false] {
+        let mut writes = Writes::default();
+        writes.ask(path(), "F1", Some("old"));
+        writes.failed(path());
+        writes.hold(path().to_path_buf(), None, Some("old".into()));
+        let again = if start { writes.release(path(), None, true, None) } else { writes.unknown(path()) };
+        assert!(again.is_some(), "a write starts");
+        assert!(!writes.none_runs(), "it runs");
+        assert!(writes.then(path(), AfterWrite::Undo), "a step waits for it");
+    }
 }

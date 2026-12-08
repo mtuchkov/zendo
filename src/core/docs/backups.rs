@@ -86,7 +86,7 @@ impl Docs {
     fn went(&mut self, path: PathBuf) -> Vec<Out> {
         let outs = self.writes_update(WritesMsg::Unknown(path.clone()));
         match outs.into_iter().find_map(|out| if let WritesOut::Again { body, base } = out { Some((body, base)) } else { None }) {
-            Some((body, base)) => vec![Out::Write { path, body, base, queued: false }],
+            Some((body, base)) => vec![Out::Write { path, body, base, queued: false, new: false }],
             None => self.files.update(FilesMsg::Reload).into_iter().map(files_said).collect(),
         }
     }
@@ -144,7 +144,7 @@ impl Docs {
     fn write_on(&mut self, path: PathBuf, body: String, base: String, at: DateTime<Local>) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: Some(base.clone()), write: true, text: Some(body.clone()) });
         self.files.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
-        vec![Out::Write { path, body, base: Some(base), queued: false }]
+        vec![Out::Write { path, body, base: Some(base), queued: false, new: false }]
     }
 
     /// The user kept a file with no text: the text that waits stays in the editor, not saved.
