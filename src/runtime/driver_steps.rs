@@ -3,6 +3,27 @@
 use super::*;
 
 impl Driver {
+    /// The time of now on the clock of the driver: the clock of the machine and the time that the
+    /// test let pass, so that the messages of a test only go forward (S81-60).
+    pub fn now(&self) -> At {
+        let at = clock::now();
+        At { instant: at.instant + self.passed, local: at.local + chrono::Duration::from_std(self.passed).unwrap_or_default() }
+    }
+
+    /// An event of the terminal that the input thread read at `read`: the time of its actions
+    /// starts there (RESP-1), and its message has that time (MSG-3).
+    pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
+        let msg = crate::runtime::terminal::message(event, &mut self.terminal.mouse);
+        self.send_at(msg, clock::at(read));
+    }
+
+    /// The test lets `time` pass: each later message has a later time, and one timer message
+    /// comes now, as the loop sends one when the time of the model comes.
+    pub fn pass(&mut self, time: std::time::Duration) {
+        self.passed += time;
+        self.send(Msg::Tick);
+    }
+
     /// A test opens files with `opener`, not in the program of the system.
     pub fn set_opener(&mut self, opener: fn(&std::path::Path) -> std::io::Result<()>) {
         self.context.opener = opener;
@@ -13,7 +34,7 @@ impl Driver {
     pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut crate::core::app::Commands) -> R) -> R {
         let mut cmds = crate::core::app::Commands::default();
         let out = change(&mut self.app, &mut cmds);
-        self.finish_at(cmds, clock::now());
+        self.finish_at(cmds, self.now());
         out
     }
 
@@ -35,7 +56,7 @@ impl Driver {
     /// Does the commands `commands`, which a test took from the core with `commands_of`, as
     /// after a message.
     pub fn perform_now(&mut self, commands: Vec<crate::core::app::Cmd>) {
-        self.perform(commands, clock::now());
+        self.perform(commands, self.now());
     }
 
     /// The commands of the steps of the core alone that wait for the next step of the driver.

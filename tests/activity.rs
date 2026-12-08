@@ -3,24 +3,20 @@
 
 mod common;
 use common::*;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 
-/// The chat of session 1 with a turn that runs since `ago` before now. The events of the mock
-/// agent reach the app only when the test takes them, so the turn runs on.
-fn busy_chat_ago(name: &str, ago: Duration) -> (std::path::PathBuf, App) {
+/// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the
+/// app only when the test takes them, so the turn runs on.
+fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n")]);
     let mut a = app(&root);
     a.open_panel();
     a.focus_on(Focus::Claude);
-    ask_slow_ago(&mut a, ago);
+    ask_slow(&mut a);
     (root, a)
-}
-
-fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
-    busy_chat_ago(name, Duration::ZERO)
 }
 
 fn tool(id: &str, title: &str, kind: &str, state: ToolState, place: Option<&str>, error: Option<&str>) -> Event {
@@ -67,13 +63,12 @@ async fn a_step_without_a_file_names_its_title() {
 // ACT-2: after 1 min without news the status line says so and counts up; the next news removes it.
 #[tokio::test]
 async fn a_quiet_turn_shows_the_time_since_the_last_update() {
-    let (root, mut a) = busy_chat_ago("act-quiet", Duration::from_secs(61));
+    let (root, mut a) = busy_chat("act-quiet");
+    // The turn runs, and no news comes: the time of the test passes (S81-60).
+    a.pass(Duration::from_secs(61));
     let s = screen(&mut a);
     assert!(s.contains("thinking · 61 s · no news for 1 min"), "{s}");
-
-    // The last news came 150 s ago.
-    let news = Instant::now().checked_sub(Duration::from_secs(150)).unwrap();
-    a.send_at(zendo::core::app::Msg::Agent(Event::Thought { key: session_key(0) }), zendo::runtime::clock::at(news));
+    a.pass(Duration::from_secs(89));
     assert!(screen(&mut a).contains("no news for 2 min"));
 
     a.on_agent(Event::Text { key: session_key(0), text: "Still here.".into() });
@@ -147,5 +142,20 @@ async fn a_question_away_rings_and_blinks() {
     a.on_agent(Event::Question { key: session_key(0), request: 1, questions: vec![q] });
     assert_eq!(a.attention.bells(), 1, "the bell");
     assert!(zendo::core::app::attention::blink(&a, 0).is_some(), "the blink of its button");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ACT-2, ACT-1 (S81-62): in a narrow chat a long step gives way: the time since the last update
+// shows whole, and the step is cut first.
+#[tokio::test]
+async fn the_time_without_news_shows_whole_beside_a_long_step() {
+    let (root, mut a) = busy_chat("act-narrow");
+    let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
+    a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
+    a.pass(Duration::from_secs(230));
+    let rows = draw(&mut a, 400, 40);
+    let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· 230 s · no news for 3 min"), "{line}");
+    assert!(line.contains("rea") && line.contains('…'), "the step gives way: {line}");
     let _ = std::fs::remove_dir_all(&root);
 }

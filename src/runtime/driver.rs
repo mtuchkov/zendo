@@ -41,6 +41,8 @@ pub struct Driver {
     touched: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
     ended: std::collections::HashMap<PathBuf, u64>,
+    /// The time that a test let pass: the clock of the driver only moves forward (S81-60).
+    pub(super) passed: std::time::Duration,
 }
 
 impl Driver {
@@ -60,7 +62,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, machine, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default() };
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -70,7 +72,8 @@ impl Driver {
     pub fn send(&mut self, msg: Msg) {
         let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_));
         let read = self.read.take_if(|_| input);
-        self.send_at(msg, read.map_or_else(clock::now, clock::at));
+        let at = read.map_or_else(|| self.now(), clock::at);
+        self.send_at(msg, at);
     }
 
     /// One message with a time that the caller gives: a test of what the time changes.
@@ -84,7 +87,7 @@ impl Driver {
     /// Does the commands that a direct call of a test left in the core, as `send` does for a
     /// message.
     pub fn settle(&mut self) {
-        self.settle_at(clock::now());
+        self.settle_at(self.now());
     }
 
     fn settle_at(&mut self, at: At) {
@@ -127,16 +130,9 @@ impl Driver {
         }
     }
 
-    /// An event of the terminal that the input thread read at `read`: the time of its actions
-    /// starts there (RESP-1), and its message has that time (MSG-3).
-    pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
-        let msg = super::terminal::message(event, &mut self.terminal.mouse);
-        self.send_at(msg, clock::at(read));
-    }
-
     /// One frame, at the time of now.
     pub fn draw(&mut self, frame: &mut ratatui::Frame) {
-        self.draw_at(frame, clock::now());
+        self.draw_at(frame, self.now());
     }
 
     /// One frame at `at`, as the loop draws it: the size of the terminal of the test, then, after

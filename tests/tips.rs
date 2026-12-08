@@ -101,11 +101,10 @@ fn the_status_bar_is_one_line_in_every_pane() {
     a.toggle_tree();
     let rule = |rows: &[String]| rows.iter().rposition(|r| r.starts_with("────")).expect("the rule");
     let msg = "toggle_tree: alt-b → alt-t, saved in /home/user/.zendo/keymap.toml";
-    // Each round's tick comes one more hour later, after the flash of the round before.
-    for (round, (focus, flash)) in [Focus::Note, Focus::Tree, Focus::Claude].into_iter().flat_map(|focus| [(focus, false), (focus, true)]).enumerate() {
+    // An hour passes in each round, after the flash of the round before.
+    for (focus, flash) in [Focus::Note, Focus::Tree, Focus::Claude].into_iter().flat_map(|focus| [(focus, false), (focus, true)]) {
         a.focus_on(focus);
-        let hours = std::time::Duration::from_secs(3600) * (u32::try_from(round).unwrap_or(0) + 1);
-        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(std::time::Instant::now() + hours));
+        a.pass(std::time::Duration::from_secs(3600));
         assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
         if flash {
             a.step(|app, _| zendo::core::app::info::flash(app, msg));

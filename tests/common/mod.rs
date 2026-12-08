@@ -140,11 +140,6 @@ fn ask_slow_when(app: &mut App, asked: impl FnOnce() -> Instant) {
     app.focus_on(focus);
 }
 
-/// `ask_slow_at` `ago` before the question goes.
-pub fn ask_slow_ago(app: &mut App, ago: Duration) {
-    ask_slow_when(app, || Instant::now().checked_sub(ago).unwrap_or_else(Instant::now));
-}
-
 /// `ask_slow` from the chat of agent session `n`, and back to the session that showed.
 pub fn ask_slow_in(app: &mut App, n: usize) {
     let shown = app.state.session;

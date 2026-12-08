@@ -215,7 +215,7 @@ fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
     let turn = |items: Vec<Item>, news| {
         let mut th = Thread { busy: Some(now), news, ..Thread::default() };
         items.into_iter().for_each(|it| th.push(it, now));
-        after::status(&th).into_iter().collect::<Vec<_>>()
+        after::status(&th, 80, now).into_iter().collect::<Vec<_>>()
     };
     let read = ToolUse { kind: "read".into(), state: ToolState::Running, info: ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
     let question = Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };

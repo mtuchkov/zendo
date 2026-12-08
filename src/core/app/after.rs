@@ -12,7 +12,7 @@ use crate::text::ink::Row;
 pub(crate) fn thread_after(app: &App, pass: Pass, w: usize) -> Vec<Row> {
     let key = info::key(app);
     let mut out: Vec<Row> = match app.agent.threads().get(&key).filter(|th| !th.items.is_empty() || th.busy.is_some()) {
-        Some(th) => after::status(th).into_iter().chain(after::queue(th, w)).collect(),
+        Some(th) => after::status(th, w, app.now.instant).into_iter().chain(after::queue(th, w)).collect(),
         None => after::said(&empty_thread(app, &info::scope(app, pass)), w),
     };
     out.extend(session_row(app));

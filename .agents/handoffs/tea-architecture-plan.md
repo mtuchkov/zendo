@@ -778,6 +778,11 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C42, 2026-12-08, S76-36) A delete or rename in the tree of a name that a waiting move of a
     note goes to is refused with "the move of <name> waits: try again in a moment" instead of being
     queued behind the move. Default: keep the refusal; the wait is usually milliseconds.
+    (C46, 2026-12-08, S81-70) What a quit stops: zendo hangs up each terminal and kills its program
+    if it ignores the hang-up; a background job of a shell that ignores the hang-up, a foreground
+    job that ignores it, and a child of a direct program that ignores it survive the quit.
+    Default: at the end of the exit limit also kill the foreground process group of each terminal
+    and the group of its program; background jobs that the user put out of the hang-up stay.
     (C43, 2026-12-08) A critic saw zendo ignore every key from 04:22 on, in tmux, with one HOME and
     repo shared by many runs, at 2d2b34d7 and at ffc703b7: the tips frame stayed, ctrl-q did
     nothing, the input thread read plain keys. Two replays of the critic's sessions on a fresh HOME

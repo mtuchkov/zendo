@@ -359,7 +359,8 @@ async fn an_error_of_the_light_model_shows_once() {
     ask(&mut a, 0, "first question").await;
     until(&mut a, |a| a.status.flash().as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
     assert_eq!(zendo::core::work::names::session_name(&a, 0), None);
-    a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(a.now.instant.max(std::time::Instant::now()) + std::time::Duration::from_secs(3600)));
+    // An hour passes: the message of the status bar is over.
+    a.pass(std::time::Duration::from_secs(3600));
     assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     until(&mut a, |_| cli.asked().len() >= 2).await;

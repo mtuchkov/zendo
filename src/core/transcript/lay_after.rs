@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
 /// After this long without an event of the agent, the status line says so (ACT-2).
-const NO_NEWS: Duration = Duration::from_secs(60);
+pub(crate) const NO_NEWS: Duration = Duration::from_secs(60);
 
 /// A part of a row: a piece of text, or a place that the draw fills.
 enum Part {
@@ -59,14 +59,41 @@ pub fn fill(place: Place, now: Option<Instant>, key: impl Fn(&str) -> Option<Str
     }
 }
 
-/// The status of a turn that runs: the step that runs now, or `thinking`, the time of the turn,
-/// and the time since the last news when it is long (ACT-1, ACT-2).
-pub(crate) fn status(th: &Thread) -> Option<Row> {
+/// The columns that the status line keeps for the parts that the draw fills: the spinner and its
+/// space, the seconds of a turn of up to 999 s, and, once the turn is quiet, the time since the
+/// last news (ACT-2).
+fn filled(quiet: bool) -> usize {
+    let spinner = SPIN.iter().map(|phase| phase.chars().count()).max().unwrap_or(1) + 1;
+    let parts = [" · 999 s"].into_iter().chain(quiet.then_some(" · no news for 99 min"));
+    spinner + parts.map(|part| part.chars().count()).sum::<usize>()
+}
+
+/// The time at which the turn of `th` has had no news for `NO_NEWS`: the status line then gives
+/// way to the time since the last news (ACT-2).
+pub(crate) fn quiet_at(th: &Thread) -> Option<Instant> {
+    th.busy.map(|start| th.news.unwrap_or(start) + NO_NEWS)
+}
+
+/// The status of a turn that runs at the width `w` and the time `now`: the step that runs now, or
+/// `thinking`, the time of the turn, and the time since the last news when it is long (ACT-1,
+/// ACT-2). Once the turn is quiet, a long step gives way: the line stays one row, and the time
+/// since the last news shows whole (S81-62). The wake `quiet` lays it again then.
+pub(crate) fn status(th: &Thread, w: usize, now: Instant) -> Option<Row> {
     let start = th.busy?;
     let step = if th.asking().is_some() { "waits for your answer".to_string() } else { running_step(th).map_or_else(|| "thinking".to_string(), step_label) };
+    let quiet = quiet_at(th).is_some_and(|at| now >= at);
+    let step = cut(step, w.saturating_sub(filled(quiet)).max(2));
     let text = |s: String| Part::Text(piece(s, Ink::default()));
     let parts = vec![Part::At(Place::Spin(start)), text(format!(" {step} · ")), Part::At(Place::Secs(start)), text(" s".into()), Part::At(Place::Quiet(th.news.unwrap_or(start)))];
     Some(row_of(parts).filled(Ink::of(Hue::Dim)))
+}
+
+/// `text` in at most `max` chars, its end replaced by `…` when it is longer.
+fn cut(text: String, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text;
+    }
+    text.chars().take(max.saturating_sub(1)).chain(std::iter::once('…')).collect()
 }
 
 /// The last step of the turn that has not ended: the index of the items names its run, with no

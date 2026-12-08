@@ -46,7 +46,7 @@ fn the_rows_of_a_turn_keep_their_count_at_each_time() {
     let mut th = Thread { busy: Some(t0), ..Thread::default() };
     let question = "a question that is longer than the width of the pane".to_string();
     th.queue.push(Outgoing { question, text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false });
-    let status = status(&th).expect("a status row");
+    let status = status(&th, 80, t0).expect("a status row");
     assert_eq!(status.places.len(), 3, "the spinner, the seconds and the minutes with no news");
     for ms in [0, 999, 61_000, 3_600_000] {
         let filled = status.clone().with_places(|p| fill(p, at(t0, ms), no_key));

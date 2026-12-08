@@ -58,6 +58,7 @@ fn each_timer_has_a_test_of_its_wake() {
         ("agent late", "an_agent_that_does_not_answer_is_late_at_a_wake"),
         ("held input", "the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer (tests/core_messages.rs)"),
         ("tree hint", "the_end_of_the_view_hint_is_a_wake (tests/tree_views.rs)"),
+        ("quiet", "a_turn_with_no_news_wakes_when_it_gets_quiet"),
     ];
     // These need a turn of the agent that runs: no test waits for their wake yet.
     let open = ["hold", "recap", "name"];
@@ -166,4 +167,20 @@ fn an_agent_that_does_not_answer_is_late_at_a_wake() {
     }
     assert_eq!(timer(&core, "agent late"), None, "the wakes of the model reach the limit");
     assert!(zendo::core::app::info::agent_late(&core), "the agent is late {:?} after its start", last.duration_since(at.instant));
+}
+
+// VIEW-11, ACT-2 (S81-62): a turn that runs asks for a wake when it has had no news for a minute;
+// at the wake its status line is laid again, and gives way to the time since the last news.
+#[tokio::test]
+async fn a_turn_with_no_news_wakes_when_it_gets_quiet() {
+    let (root, mut a) = chat_app("wakes-quiet");
+    a.open_panel();
+    ask_slow(&mut a);
+    let asked = a.agent.threads().get(&zendo::core::app::info::key(&a)).and_then(|t| t.busy).expect("the turn runs");
+    let at = timer(&a, "quiet").expect("a wake when the turn gets quiet");
+    assert!(at > asked + Duration::from_secs(59) && at <= asked + Duration::from_secs(61), "{:?}", at - asked);
+    a.pass(Duration::from_secs(61));
+    assert_eq!(timer(&a, "quiet"), None, "the turn is quiet: no more wake");
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
 }

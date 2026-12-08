@@ -51,6 +51,13 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
     crate::core::app::files::settle(app, cmds);
 }
 
+/// The time at which the turn of the chat that shows gets quiet, while it is not yet: its status
+/// line is laid again then (ACT-2, S81-62).
+fn quiet_at(app: &App) -> Option<Instant> {
+    let th = app.agent.threads().get(&crate::core::app::info::key(app))?;
+    crate::core::transcript::lay::after::quiet_at(th).filter(|at| *at > app.now.instant).map(|at| at + MOMENT)
+}
+
 /// The time of the next change of the model that no other message brings; none: the model
 /// waits for no time. The runtime sends `Msg::Tick` at that time.
 pub fn next_wake(app: &App) -> Option<Instant> {
@@ -59,7 +66,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 15] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 16] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
@@ -88,6 +95,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 15] {
         ("agent late", crate::core::app::info::agent_late_at(app)),
         ("held input", app.held.until()),
         ("tree hint", hint),
+        ("quiet", quiet_at(app)),
     ]
 }
 
