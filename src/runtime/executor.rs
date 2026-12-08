@@ -203,6 +203,13 @@ impl Executor {
         record.into_iter().for_each(|record| self.measure(record));
     }
 
+    /// The look at the disk and the walk of the find panel of a test: slow services.
+    #[cfg(test)]
+    pub(crate) fn slow_services(&self, look: fn(&crate::docs::disk::Look) -> crate::docs::disk::Seen, walk: crate::docs::grep::Walk) {
+        self.sources.borrow_mut().set_look(look);
+        self.services.borrow_mut().walk = walk;
+    }
+
     /// The budget of the cycles, for a test that makes each cycle slow.
     pub fn set_budget(&self, budget: super::budget::Budget) {
         *self.budget.borrow_mut() = budget;

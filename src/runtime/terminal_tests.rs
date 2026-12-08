@@ -58,7 +58,7 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
 }
 
 /// The frames that a terminal of a test got: the time and the text of each.
-type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String)>>>;
+type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String, Option<Position>)>>>;
 
 /// A terminal whose writes take a time, and then panic or draw; it keeps the time of each frame.
 struct Odd(TestBackend, Duration, bool, Flushes);
@@ -97,7 +97,8 @@ impl ratatui::backend::Backend for Odd {
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
         let text = self.0.buffer().content().iter().map(Cell::symbol).collect();
-        self.3.lock().unwrap().push((Instant::now(), text));
+        let cursor = self.0.cursor_visible().then(|| self.0.cursor_position());
+        self.3.lock().unwrap().push((Instant::now(), text, cursor));
         self.0.flush()
     }
 }
@@ -243,6 +244,16 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 /// record with its time.
 fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(slow, Context::default(), results);
+    // The look at the disk and the walk of the find panel answer after 5 seconds too (S81-31).
+    let look = |_: &crate::docs::disk::Look| {
+        std::thread::sleep(Duration::from_secs(5));
+        crate::docs::disk::Seen::default()
+    };
+    let walk = |_: &[std::path::PathBuf]| {
+        std::thread::sleep(Duration::from_secs(5));
+        Vec::new()
+    };
+    executor.slow_services(look, walk);
     executor_run(&executor, std::mem::take(&mut start.first));
     executor.set_telemetry(crate::telemetry::Telemetry::start(&STATS, 9));
     executor.set_budget(crate::runtime::budget::Budget::each_cycle());
@@ -279,8 +290,7 @@ async fn keys_change_the_screen_while_services_are_slow() {
     let flushes = Flushes::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     let plain = |code| key_of(code, KeyModifiers::NONE);
-    // Each key, and a text that the frame after it shows; none for the cursor, whose place is no
-    // text.
+    // Each key, and what the frame after it shows: a text, or the cursor one row lower (S81-32).
     let steps = [(plain(KeyCode::Char('/')), Some("FIND")), (plain(KeyCode::Char('b')), Some("/ b")), (plain(KeyCode::Esc), Some("READ")), (plain(KeyCode::Char('j')), None), (plain(KeyCode::Char('/')), Some("FIND")), (key_of(KeyCode::BackTab, KeyModifiers::SHIFT), Some("2026-11-21-b.md")), (plain(KeyCode::Enter), Some("READ"))];
     let wants: Vec<Option<&str>> = steps.iter().map(|(_, want)| *want).collect();
     let sent: std::sync::Arc<std::sync::Mutex<Vec<Instant>>> = std::sync::Arc::default();
@@ -301,16 +311,19 @@ async fn keys_change_the_screen_while_services_are_slow() {
     assert!(ended.is_ok(), "{ended:?}");
     let flushes = flushes.lock().unwrap().clone();
     // A frame that was on its way when the key came can come first; the frame of the key comes
-    // within a second, long before a service answers.
+    // within 100 ms, long before a service answers (S81-30).
     for (key, want) in sent.lock().unwrap().iter().zip(wants) {
-        let shown = flushes.iter().find(|(flush, text)| flush >= key && want.is_none_or(|want| text.contains(want)));
-        let after = shown.map(|(at, _)| at.duration_since(*key));
-        assert!(after.is_some_and(|after| after < Duration::from_secs(1)), "the frame that shows {want:?} came after {after:?}");
+        let row = |cursor: &Option<Position>| cursor.map(|at| at.y);
+        let before = flushes.iter().rfind(|(flush, ..)| flush < key).and_then(|(_, _, cursor)| row(cursor));
+        let shows = |text: &String, cursor: &Option<Position>| want.map_or_else(|| before.is_some() && row(cursor) == before.map(|y| y + 1), |want| text.contains(want));
+        let shown = flushes.iter().find(|(flush, text, cursor)| flush >= key && shows(text, cursor));
+        let after = shown.map(|(at, ..)| at.duration_since(*key));
+        assert!(after.is_some_and(|after| after < Duration::from_millis(100)), "the frame that shows {want:?} came after {after:?}");
     }
-    assert!(flushes.last().is_some_and(|(_, text)| text.contains("/loop/docs/notes/2026-11-21-b.md")), "the file opens while its service answers");
-    // The cycles of the keys, from the first message to the filled buffer; a build with debug
-    // checks is slower than the budget allows the program.
-    let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 5 } else { 1 };
+    assert!(flushes.last().is_some_and(|(_, text, _)| text.contains("/loop/docs/notes/2026-11-21-b.md")), "the file opens while its service answers");
+    // The cycles of the keys, from the first message to the filled buffer, with the work of the
+    // loop; a build with debug checks is slower than the budget allows the program (S81-34).
+    let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
     let cycles: Vec<u64> = crate::telemetry::read(&STATS).iter().filter(|record| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0)).filter_map(|record| record["micros"].as_u64()).collect();
     assert!(cycles.len() >= 7 && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros()), "{cycles:?}");
     let _ = std::fs::remove_dir_all(&*STATS);

@@ -199,13 +199,14 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// Start the thread; `wake` tells the event loop that results are there.
-    pub fn start(wake: Arc<Notify>) -> Self {
+    /// Start the thread; `wake` tells the event loop that results are there; `walk` lists the
+    /// files of the roots: `grep::walk`, or a slow one of a test.
+    pub fn start(wake: Arc<Notify>, walk: Walk) -> Self {
         let (jobs, rx) = mpsc::channel();
         let (tx, out) = mpsc::channel();
         let seq = Arc::new(AtomicU64::new(0));
         let g = seq.clone();
-        std::thread::spawn(move || run(&rx, &tx, &g, &wake));
+        std::thread::spawn(move || run(&rx, &tx, &g, (&wake, walk)));
         Self { jobs, out, seq }
     }
 
@@ -236,7 +237,10 @@ impl Worker {
     }
 }
 
-fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, wake: &Notify) {
+/// The walk of the files of roots.
+pub type Walk = fn(&[PathBuf]) -> Vec<PathBuf>;
+
+fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, (wake, walk): (&Notify, Walk)) {
     let mut files = Vec::new();
     let mut pending: Option<(u64, Ask)> = None;
     loop {

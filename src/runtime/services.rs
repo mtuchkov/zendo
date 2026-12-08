@@ -17,8 +17,9 @@ pub struct Services {
     sink: UnboundedSender<Msg>,
     /// The find worker has messages: the loop wakes and takes them.
     wake: Arc<Notify>,
-    /// The worker of the find panel, started with its first command.
+    /// The worker of the find panel, started with its first command, and its walk of the files.
     finder: Option<Worker>,
+    pub(super) walk: crate::docs::grep::Walk,
     /// The process of the agent, while one was started.
     agent: Option<AgentHandle>,
     /// The Claude Code sessions and the shells in their terminals.
@@ -32,7 +33,7 @@ pub struct Services {
 
 impl Services {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, wake: Arc::new(Notify::new()), finder: None, agent: None, terms: Sessions::default(), telemetry: Default::default(), player: Default::default() }
+        Self { sink, wake: Arc::new(Notify::new()), finder: None, walk: crate::docs::grep::walk, agent: None, terms: Sessions::default(), telemetry: Default::default(), player: Default::default() }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -154,8 +155,8 @@ impl Services {
             other => other,
         };
         let Cmd::Find(find) = command else { return Some(command) };
-        let wake = self.wake.clone();
-        let finder = self.finder.get_or_insert_with(|| Worker::start(wake));
+        let (wake, walk) = (self.wake.clone(), self.walk);
+        let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
             FindCmd::Walk(roots) => finder.walk(roots),
             FindCmd::Search { seq, ask } => finder.search(seq, ask),

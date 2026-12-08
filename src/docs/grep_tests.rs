@@ -93,7 +93,7 @@ fn a_stopped_search_gives_nothing() {
 #[test]
 fn the_worker_answers_the_last_query_only() {
     let root = dir("worker", &[("docs/a.md", "# A\n\nalpha\n"), ("docs/b.md", "# B\n\nbeta\n")]);
-    let w = Worker::start(Default::default());
+    let w = Worker::start(Default::default(), walk);
     w.walk(vec![root.clone()]);
     w.search(1, Ask::Text { query: "alpha".into(), regex: false });
     w.search(2, Ask::Text { query: "beta".into(), regex: false });
