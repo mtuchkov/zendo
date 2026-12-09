@@ -351,3 +351,62 @@ fn only_a_git_that_writes_the_index_may_leave_a_lock() {
     assert!(!may(&["commit", "-q"]), "a lock that was there before the git is not zendo's");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The notes repo with a note, and `.git/index.lock` that zendo's own commit left when zendo ended
+/// it at the time limit while its hook ran, as recorded in `.git/zendo/killed-lock`.
+fn a_lock_that_zendo_left(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let (base, repo, locks) = notes_repo(name);
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
+    assert!(run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700)).is_err());
+    git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
+    assert!(repo.join(".git/index.lock").exists() && repo.join(".git/zendo/killed-lock").exists());
+    (base, repo, locks)
+}
+
+// NOTESREP-16, NOTESREP-18, FAIL-1, FAIL-6 (B4B-210): where the system shows no processes (no
+// `/proc`, as on macOS), zendo cannot be sure that no git uses the lock that its own git left: the
+// lock stays, and the failure names it with the step to delete it by hand when no git runs.
+#[test]
+fn with_no_processes_to_see_the_lock_stays_and_the_status_names_it() {
+    let (base, repo, _locks) = a_lock_that_zendo_left("no-proc");
+    assert_eq!(super::super::killed::clear_killed_in(&repo, &base.join("no-proc")), Ok(()));
+    assert!(repo.join(".git/index.lock").exists(), "the lock stays");
+    assert!(repo.join(".git/zendo/killed-lock").exists(), "the record stays for the next interval");
+    let failed = run(&repo, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+    let lock = repo.join(".git/index.lock");
+    assert!(failed.contains("index.lock") && failed.contains("when no git runs") && failed.contains(&format!("delete {} by hand", lock.display())), "{failed}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-211): zendo recorded a lock as the lock of its own git,
+// and a git of the user runs in the repo with no open file of the lock (as a commit that waits
+// for its editor after its own write of the index). The lock stays while that git runs; then the
+// next interval removes it.
+#[test]
+fn a_lock_stays_while_a_git_of_the_user_runs_in_the_repo() {
+    let (base, repo, locks) = a_lock_that_zendo_left("live-git");
+    let bin = base.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    // A program named `git`, as the system shows its name, that holds no file of the repo open.
+    std::os::unix::fs::symlink("/bin/sh", bin.join("git")).unwrap();
+    // It waits on its input with no child, so that its end ends it whole.
+    let mut user = Command::new(bin.join("git")).args(["-c", "read x"]).current_dir(&repo).stdin(std::process::Stdio::piped()).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let dir = repo.join("a");
+    let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), repo.join(".git/index.lock").exists());
+    // The git of the user ends before any check, so that a failed check leaves no process.
+    user.kill().unwrap();
+    user.wait().unwrap();
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(stays, "a git of the user runs in the repo");
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert!(!repo.join(".git/index.lock").exists());
+    let _ = std::fs::remove_dir_all(&base);
+}

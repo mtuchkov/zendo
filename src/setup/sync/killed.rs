@@ -7,9 +7,11 @@
 //!   time and size) right after the kill;
 //! - at the next interval, the lock is still the same, no live process has it open, and no live git
 //!   runs in the repo (a git of the user that waits for its editor keeps the lock with no open
-//!   file). Where the system shows no processes in `/proc`, the lock stays.
+//!   file). Where the system shows no processes in `/proc` (macOS), zendo cannot be sure, and
+//!   the lock stays (B4B-210).
 //!
-//! Any other lock stays, and the status shows it (NOTESREP-16, NOTESREP-18).
+//! Any other lock stays, and the status shows it with the step to delete it by hand when no git
+//! runs (NOTESREP-16, NOTESREP-18, `with_step`).
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -54,11 +56,16 @@ pub(super) fn killed(repo: &Path, pid: u32, started: SystemTime) {
 /// uses it; the record goes with it, or when the lock changed. While a process may use the lock,
 /// both stay for the next interval.
 pub(super) fn clear_killed(repo: &Path) -> Result<(), String> {
+    clear_killed_in(repo, Path::new("/proc"))
+}
+
+/// As `clear_killed`, with the processes of the system in the folder `proc`.
+pub(super) fn clear_killed_in(repo: &Path, proc: &Path) -> Result<(), String> {
     let Some((lock, record)) = lock_of(repo) else { return Ok(()) };
     let Ok(text) = std::fs::read_to_string(&record) else { return Ok(()) };
     let recorded = text.trim().split_once(' ').map(|(_, state)| state.to_string());
     let same = recorded.is_some() && recorded == state(&lock);
-    if same && !free(repo, &lock) {
+    if same && !free(proc, repo, &lock) {
         return Ok(());
     }
     if same {
@@ -67,10 +74,10 @@ pub(super) fn clear_killed(repo: &Path) -> Result<(), String> {
     std::fs::remove_file(&record).map_err(|e| format!("{}: {e}", record.display()))
 }
 
-/// No live process has `lock` open, and no live git runs in `repo`, as `/proc` shows; false when
-/// the system has no `/proc`.
-fn free(repo: &Path, lock: &Path) -> bool {
-    let Ok(processes) = std::fs::read_dir("/proc") else { return false };
+/// No live process has `lock` open, and no live git runs in `repo`, as the folder `proc` of the
+/// processes shows; false when the system has no such folder.
+fn free(proc: &Path, repo: &Path, lock: &Path) -> bool {
+    let Ok(processes) = std::fs::read_dir(proc) else { return false };
     let (repo, lock) = (repo.canonicalize().unwrap_or(repo.to_path_buf()), lock.canonicalize().unwrap_or(lock.to_path_buf()));
     let numbered = processes.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())));
     let busy = |process: &PathBuf| {
@@ -79,4 +86,14 @@ fn free(repo: &Path, lock: &Path) -> bool {
         opened || git
     };
     !numbered.collect::<Vec<_>>().iter().any(busy)
+}
+
+/// The failure `error` of a git of `repo` with the step for the user when it names the lock of the
+/// index that is there: zendo deletes only a lock that it is sure its own git left, so the user
+/// deletes any other by hand when no git runs (NOTESREP-16, FAIL-6, B4B-210).
+pub(super) fn with_step(repo: &Path, error: String) -> String {
+    match lock_of(repo) {
+        Some((lock, _)) if error.contains("index.lock") && lock.exists() => format!("{error} If it stays when no git runs in {}, delete {} by hand.", repo.display(), lock.display()),
+        _ => error,
+    }
 }

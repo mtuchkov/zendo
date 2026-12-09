@@ -68,7 +68,7 @@ pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
     }
     match first_line(String::from_utf8_lossy(&bytes(stderr)).trim()) {
         e if e.is_empty() => Err(format!("git {name} ended with {status}")),
-        e => Err(e),
+        e => Err(super::killed::with_step(repo, e)),
     }
 }
 
