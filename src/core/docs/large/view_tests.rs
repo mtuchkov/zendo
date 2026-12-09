@@ -50,3 +50,25 @@ fn the_wheel_and_a_new_size_keep_the_view_in_the_document() {
     short.moved(Some(Move::End), 30, 10);
     assert_eq!((short.lines(), short.row()), (0..30, 9));
 }
+
+// DOC-28 (A6b), A6W-120: a move to a line past the end waits for that line: a later count that
+// reaches it takes the view there, a count that does not leaves the view, and a move of the user
+// or a new open ends the wait.
+#[test]
+fn a_line_past_the_end_waits_until_a_move() {
+    let mut v = view(30);
+    v.moved(Some(Move::To { top: None, row: 2_500 }), 30, 2_000);
+    assert_eq!((v.row(), v.missed()), (1_999, Some(2_500)));
+    v.moved(None, 30, 2_400);
+    assert_eq!((v.row(), v.missed()), (1_999, Some(2_500)), "the count does not reach it yet");
+    v.moved(None, 30, 3_000);
+    assert_eq!((v.top(), v.row(), v.missed()), (2_497, 2_500, None));
+    for drop in [|v: &mut View| v.moved(Some(Move::Lines(1)), 30, 2_000), View::forget] {
+        let mut v = view(30);
+        v.moved(Some(Move::To { top: None, row: 2_500 }), 30, 2_000);
+        drop(&mut v);
+        v.moved(None, 30, 3_000);
+        assert_eq!(v.missed(), None);
+        assert!(v.row() < 2_000, "{}", v.row());
+    }
+}

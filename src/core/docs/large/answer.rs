@@ -73,7 +73,7 @@ impl super::Large {
         let windows = windows.unwrap_or_else(|| Windows::new(scan.index, self.shape));
         let first = windows.first_reads();
         *self.scanned.edit() = Some(Scanned { windows, sums: scan.sums, stamp: scan.stamp });
-        (self.failed, self.doubt) = (None, None);
+        (self.failed, self.doubt, self.ended) = (None, None, self.scans);
         if again {
             return self.touched();
         }

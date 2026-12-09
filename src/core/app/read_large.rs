@@ -102,17 +102,33 @@ pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
         return send(app, cmds, LargeEvent::Hide);
     }
     let height = height(app);
+    let missed = app.docs.large_view().and_then(crate::core::docs::large::View::missed);
     send(app, cmds, LargeEvent::Fit { height });
-    // The place of the open goes to the view once the scan counted the lines (A6W-92).
+    // A line past the end that a later scan counted: the view went there, and the words that the
+    // file has no such line go (A6W-120).
+    if let Some(line) = missed.filter(|_| app.docs.large_view().is_some_and(|view| view.missed().is_none())) {
+        crate::core::app::files_open::unsay_no_line(app, line);
+    }
+    // The place of the open goes to the view once the scan of the open counted the lines (A6W-92).
     if lines(app).is_some() {
         crate::core::app::files_open::place_when_open(app, cmds);
     }
 }
 
-/// The lines of the large document that the note pane shows, once its scan counted them.
+/// The lines of the large document that the note pane shows, once a scan that started after its
+/// last open counted them (A6W-120).
 pub(crate) fn lines(app: &App) -> Option<usize> {
     let view = app.docs.large_view()?;
-    app.docs.large().get(view.doc())?.lines()
+    app.docs.large().get(view.doc())?.counted()
+}
+
+/// An open of `path` is asked: when the note pane shows it as a large document, its file is
+/// scanned again now, and the place of the open waits for that scan, not for an older one: a line
+/// that the file got since is not said to be past the end (A6W-120).
+pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &std::path::Path) {
+    if let Some(doc) = app.docs.large_view().filter(|view| view.path() == path).map(crate::core::docs::large::View::doc) {
+        send(app, cmds, LargeEvent::Reopen(doc));
+    }
 }
 
 /// The view of the large document that the note pane shows goes to the line `row`, from the line

@@ -25,6 +25,9 @@ pub enum Msg {
     SayEach(Vec<String>, Instant),
     /// The time is `at`: a message whose time is over goes, and the next that waits shows.
     Tick(Instant),
+    /// The message that shows goes when it is this one, no longer true at `at`, and the next that
+    /// waits shows.
+    Unsay(String, Instant),
 }
 
 impl Status {
@@ -45,6 +48,10 @@ impl Status {
                 self.flash = self.later.pop_front().map(|text| (text, at));
             }
             Msg::Tick(_) => {}
+            Msg::Unsay(text, at) if self.flash.as_ref().is_some_and(|(shown, _)| *shown == text) => {
+                self.flash = self.later.pop_front().map(|text| (text, at));
+            }
+            Msg::Unsay(..) => {}
         }
     }
 

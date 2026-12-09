@@ -72,6 +72,12 @@ pub struct Large {
     pub(super) pending: bool,
     /// Write mode, and the edits that are not saved yet (DOC-32).
     pub(super) writing: Option<super::write::Writing>,
+    /// The scans started, the number of the last scan that ended well, and the number of the scan
+    /// that the place of the last open waits for: the first one that starts after the open
+    /// (A6W-120).
+    pub(super) scans: u64,
+    pub(super) ended: u64,
+    pub(super) wanted: u64,
 }
 
 impl Large {
@@ -79,7 +85,7 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Cmd>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], placed: None, view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false, writing: None };
+        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], placed: None, view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false, writing: None, scans: 0, ended: 0, wanted: 0 };
         let cmds = large.scan();
         (large, cmds)
     }
@@ -222,6 +228,7 @@ impl Large {
         let spot = known.as_ref().map(|known| self.spot(known.stamp.len));
         let held = windows.into_iter().chain(self.doubt.clone()).chain(spot).collect();
         let (ticket, old) = self.scanned.start();
+        self.scans += 1;
         cmds.extend(Cmd::cancel(Task::Large(self.doc, Part::Index), old));
         cmds.push(Cmd::Large(LargeCmd::Index { doc: self.doc, ticket, path: self.path.clone(), known, held }));
         cmds

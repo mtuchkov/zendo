@@ -159,6 +159,11 @@ pub fn flash(app: &mut App, s: impl Into<String>) {
     app.status.update(crate::core::status::Msg::Say(s.into(), app.now.instant));
 }
 
+/// The message `s` goes from the status line, if it shows.
+pub(crate) fn unsay(app: &mut App, s: String) {
+    app.status.update(crate::core::status::Msg::Unsay(s, app.now.instant));
+}
+
 /// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
 pub(crate) fn agents_off(app: &App) -> Option<String> {
     app.cfg.agent_env.agents_error().map(|(_, m)| m.clone())

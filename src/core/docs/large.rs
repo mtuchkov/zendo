@@ -30,6 +30,7 @@ mod answer;
 mod draft;
 mod editing;
 mod owner;
+mod place;
 mod registry;
 mod view;
 mod write;

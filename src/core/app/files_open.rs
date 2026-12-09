@@ -5,6 +5,7 @@ use super::*;
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
 /// rows of its screen at the place of the open.
 pub(crate) fn open_document(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, text: Option<String>) {
+    crate::core::app::read::large::opens(app, cmds, &path);
     let (wrap, visible) = (wrap_of(app, &path), visible_of(app));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Asked { ticket, wrap }));
     cmds.files.push(Cmd::OpenDocument { ticket, path, text, wrap, visible });
@@ -122,6 +123,20 @@ pub(crate) fn after_open(app: &mut App, cmds: &mut Commands) {
 /// The end of the message for the line of a step that the file has no more (INTER-15).
 const GONE: &str = " anymore: ¯\\_(ツ)_/¯";
 
+/// The end of the message for the line of a link that the file never had (LINK-10).
+const NEVER: &str = ": it opens at its last line";
+
+/// The words that the file has no line `line`, which end with `said`.
+fn no_line(line: usize, said: &str) -> String {
+    format!("the file has no line {}{said}", line + 1)
+}
+
+/// The status line no longer says that the file has no line `line`: a later scan of the large
+/// document counted it, and the view went there (A6W-120).
+pub(crate) fn unsay_no_line(app: &mut App, line: usize) {
+    [GONE, NEVER].into_iter().for_each(|said| crate::core::app::info::unsay(app, no_line(line, said)));
+}
+
 /// The place of the open applies, when the document shows.
 pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // The place is in the open document: it waits while the float has the view, and while the
@@ -143,7 +158,7 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             to_line(app, cmds, line, GONE);
         }
         Some(Place::LinkLine(line)) => {
-            to_line(app, cmds, line, ": it opens at its last line");
+            to_line(app, cmds, line, NEVER);
         }
         // Past the end of the file, the chip window shows the output that the step kept, over the
         // file (INTER-15).
@@ -180,7 +195,7 @@ fn to_line(app: &mut App, cmds: &mut Commands, line: usize, said: &str) -> bool 
     let shown = large.is_none().then(|| crate::core::app::fit::shown(app, Pass::Front));
     let there = line < large.or(shown.as_ref().map(|shown| shown.rows.len())).unwrap_or(0);
     if !there {
-        crate::core::app::info::flash(app, format!("the file has no line {}{said}", line + 1));
+        crate::core::app::info::flash(app, no_line(line, said));
     }
     let Some(shown) = shown else {
         crate::core::app::read::large::to(app, cmds, None, line);

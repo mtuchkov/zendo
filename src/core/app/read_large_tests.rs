@@ -300,3 +300,60 @@ fn a_line_past_the_end_of_a_large_document_says_so() {
     let top = app.docs.large_view().expect("the view").top();
     shows_at(app, (top, 19_999), "the last line");
 }
+
+/// The words of the status line, if any.
+fn said(app: &App) -> String {
+    app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+}
+
+/// The large document of `app` opens again by `open`: the scans and the reads that the open and
+/// its answer ask.
+fn reopen(app: &mut App, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) -> Vec<LargeCmd> {
+    let mut cmds = Commands::default();
+    let path = PathBuf::from("/r/big.log");
+    open(app, &mut cmds, path.clone());
+    let out = crate::core::app::step::finish(app, cmds);
+    let mut asks_now = asks(&out);
+    if let Some(ticket) = out.iter().find_map(|cmd| if let Cmd::OpenDocument { ticket, .. } = cmd { Some(*ticket) } else { None }) {
+        asks_now.extend(asks(&step(app, Msg::LargeOpened { ticket, path, budget: BUDGET })));
+    }
+    asks_now
+}
+
+/// The scans and the reads that a look at the disk asks for the large document of `app`.
+fn look(app: &mut App) -> Vec<LargeCmd> {
+    let mut cmds = Commands::default();
+    crate::core::app::read::large::touched(app, &mut cmds);
+    asks(&crate::core::app::step::finish(app, cmds))
+}
+
+// DOC-28, INTER-15 (A6b), A6W-120: a large document that grew after its last scan opens again at a
+// line of its new part: the place waits for the scan that starts at that open, not for the scan
+// before it, which still ran at the open and counted the file as it was, and lands on its line with
+// no word that the file has no such line.
+#[test]
+fn an_open_of_a_grown_large_document_waits_for_its_new_scan() {
+    let mut app = read_by(&text(20_000), crate::core::app::files::open_file);
+    let before = look(&mut app);
+    let mut later = reopen(&mut app, at(crate::core::app::Place::Step { line: 25_000, output: None }));
+    for ask in before {
+        later.extend(asks(&step(&mut app, answer(&ask, &text(20_000)))));
+    }
+    assert!(!said(&app).contains("no line"), "the scan before the open: {}", said(&app));
+    answer_all(&mut app, &text(30_000), later);
+    assert!(!said(&app).contains("no line"), "{}", said(&app));
+    shows_at(app, (24_997, 25_000), "the line in the new part");
+}
+
+// DOC-28, INTER-15 (A6b), A6W-120: a line past the end of the scan of the open is said to be past
+// the end; when a later scan of the grown file counts it, the view goes to that line and the words
+// go.
+#[test]
+fn a_line_that_a_later_scan_counts_takes_the_view_there() {
+    let mut app = read_by(&text(20_000), at(crate::core::app::Place::Step { line: 25_000, output: None }));
+    assert!(said(&app).contains("the file has no line 25001"), "{}", said(&app));
+    let scan = look(&mut app);
+    answer_all(&mut app, &text(30_000), scan);
+    assert!(!said(&app).contains("no line"), "{}", said(&app));
+    shows_at(app, (24_997, 25_000), "the line that the later scan counted");
+}

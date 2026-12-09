@@ -25,6 +25,9 @@ pub enum LargeEvent {
     Ahead { doc: u64, lines: Range<usize> },
     /// The watch of the disk tells that the file of `doc` changed.
     Touched(u64),
+    /// The document `doc`, which the view shows, opens again: it is scanned again, and the place
+    /// of the open waits for that scan (A6W-120).
+    Reopen(u64),
     Close(u64),
     /// The note pane shows the large document at `path`, `height` lines high: its owner opens
     /// with the view at the top, unless the view shows that document already.
@@ -99,6 +102,12 @@ impl LargeDocs {
         self.owners.get_mut(&doc).map(Large::touched).unwrap_or_default()
     }
 
+    /// The document `doc` opens again: the place of an older open that waits for a line goes.
+    fn reopen(&mut self, doc: u64) -> Vec<Cmd> {
+        self.view.iter_mut().filter(|view| view.doc() == doc).for_each(View::forget);
+        self.owners.get_mut(&doc).map(Large::reopen).unwrap_or_default()
+    }
+
     /// Does `event`; an open gives its number in the command of its scan.
     pub fn event(&mut self, event: LargeEvent) -> Vec<Out> {
         let cmds = match event {
@@ -109,6 +118,7 @@ impl LargeDocs {
             LargeEvent::Show { doc, view } => self.show(doc, view),
             LargeEvent::Ahead { doc, lines } => self.ahead(doc, lines),
             LargeEvent::Touched(doc) => self.touched(doc),
+            LargeEvent::Reopen(doc) => self.reopen(doc),
             LargeEvent::Close(doc) => self.close(doc),
             LargeEvent::View { path, shape, height } => self.view(path, shape, height),
             LargeEvent::Move { by, height } => self.moved(Some(by), height),
