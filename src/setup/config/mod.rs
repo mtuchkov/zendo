@@ -1,6 +1,8 @@
 //! User config in `~/.zendo/config.toml`, written by `zendo setup`; the user can edit it.
 
 mod agent_env;
+mod change;
+mod cut;
 mod envrc;
 mod keys_write;
 pub mod layers;
@@ -17,6 +19,8 @@ pub mod trust;
 mod trust_save;
 mod write;
 
+pub use change::{failure, left_backup, left_backups};
+pub(crate) use change::{change_file, change_in_folder};
 pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, main_checkout, select_profile};
 pub use envrc::read_envrc;
 pub use keys_write::write_keys;
@@ -171,38 +175,38 @@ impl UserConfig {
     }
 
     /// Change settings in `path` with `change` and save them: only their lines change (CMD-19).
-    /// `locks`: the folder of the lock files of the writes (WRITE-17), `atomic::user_locks` in the
-    /// program.
+    /// The read, the change and the write are under the lock of the file in `locks` (WRITE-17),
+    /// `atomic::user_locks` in the program, so that no change of a second zendo is lost.
     pub fn update(locks: &Path, path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
-        let mut cfg = Self::load_from(path);
-        let before = cfg.copy();
-        change(&mut cfg);
-        cfg.save_changes(locks, path, &before)
+        no_file(path)?;
+        change::change_in_folder(locks, path, |bytes| {
+            let mut cfg = Self::of_bytes(bytes);
+            let before = cfg.copy();
+            change(&mut cfg);
+            Ok(Some(cfg.edited(bytes, &before)))
+        })
     }
 
     /// Save in `path` the settings that differ from `before`: only their lines change, every other
-    /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first.
+    /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first. The
+    /// text is read and written under the lock of the file in `locks` (WRITE-17, ADR 0029).
     pub fn save_changes(&self, locks: &Path, path: &Path, before: &Self) -> Result<(), String> {
-        self.save_over(locks, path, read_file(path)?, before)
+        no_file(path)?;
+        change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before))))
     }
 
-    /// Save in `path`, whose text is `bytes` (None: no file), the settings that differ from
-    /// `before`: in place, with a backup, under the lock of the file in `locks` (ADR 0029).
-    pub(super) fn save_over(&self, locks: &Path, path: &Path, bytes: Option<Vec<u8>>, before: &Self) -> Result<(), String> {
-        if path.as_os_str().is_empty() {
-            return Err("no config file".into());
+    /// The settings of the file text `bytes`; the defaults for no file.
+    pub(super) fn of_bytes(bytes: Option<&[u8]>) -> Self {
+        bytes.map(|b| read::read_text(&String::from_utf8_lossy(b)).0).unwrap_or_default()
+    }
+
+    /// The file text `bytes` (none: no file) with the settings that differ from `before`: only
+    /// their lines change (CMD-19); a new file gets its head comment first.
+    pub(super) fn edited(&self, bytes: Option<&[u8]>, before: &Self) -> Vec<u8> {
+        match bytes {
+            Some(bytes) => write::edit_bytes(bytes, before, self),
+            None => [CONFIG_HEAD.as_bytes(), &write::edit_bytes(&[], before, self)].concat(),
         }
-        let (head, bytes) = match bytes {
-            Some(bytes) => (&[][..], bytes),
-            None => (CONFIG_HEAD.as_bytes(), Vec::new()),
-        };
-        let write = || -> std::io::Result<()> {
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            crate::atomic::in_place(locks, path, [head, &write::edit_bytes(&bytes, before, self)].concat())
-        };
-        write().map_err(|e| format!("cannot write {}: {e}", path.display()))
     }
 
     /// Write the whole file, in place under its lock in `locks` (ADR 0029): only for a new file. To
@@ -270,13 +274,9 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
 #[cfg(test)]
 #[path = "properties_tests.rs"]
 mod properties;
-/// The bytes of the file `path`; None when it is not there.
-pub(super) fn read_file(path: &Path) -> Result<Option<Vec<u8>>, String> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
-    }
+/// A save needs a config file: an empty path is none.
+fn no_file(path: &Path) -> Result<(), String> {
+    if path.as_os_str().is_empty() { Err("no config file".into()) } else { Ok(()) }
 }
 
 #[cfg(test)]

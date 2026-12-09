@@ -11,11 +11,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod backup;
 mod in_place;
 mod lock;
+mod update;
 
 pub use in_place::{Locked, in_place, is_backup};
 #[cfg(test)]
 pub(crate) use in_place::{Step, backup_of, disk};
 pub use lock::{Held, backup_for, backup_waits, hold, lock, read, try_lock, user_locks};
+pub use update::update;
+#[cfg(test)]
+pub(crate) use update::meet_halfway;
 
 /// Write `contents` to `path`: the whole content, or nothing.
 pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {

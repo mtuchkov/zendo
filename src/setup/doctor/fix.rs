@@ -69,12 +69,15 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
     // 1. What needs no judgement.
     let mut problem = problem;
     if let Some((fixed, changed)) = quick {
-        match crate::atomic::in_place(&paths.locks, &target, &fixed) {
-            Ok(()) => {
+        // The fix is of the text that zendo read: a text that changed in the meantime stays.
+        let read = before.as_deref().map(str::as_bytes);
+        match crate::atomic::update(&paths.locks, &target, |now| if now == read { Ok(Some(fixed.as_bytes().to_vec())) } else { Err(()) }) {
+            Ok(Ok(())) => {
                 o.ok("zendo fixed", format!("{} thing{}", changed.len(), if changed.len() == 1 { "" } else { "s" }));
                 o.more(changed.join("\n"));
             }
-            Err(e) => o.fail("zendo fixed", format!("cannot write {}: {e}", target.display())),
+            Ok(Err(())) => o.fail("zendo fixed", format!("cannot write {}: it changed while zendo read it: run the command again", target.display())),
+            Err(e) => o.fail("zendo fixed", config::failure(&paths.locks, &target, &e)),
         }
         match structure_problem(&paths.root) {
             None => return report_fix(paths, before.as_deref(), None, o),

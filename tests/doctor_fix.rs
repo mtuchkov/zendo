@@ -215,3 +215,22 @@ fn the_fix_of_zendo_keeps_the_identity_of_the_file() {
     assert!(ok && out.contains("zendo fixed"), "{out}");
     assert!(std::fs::read_to_string(&link).unwrap().contains("about = \"Docs.\""), "the second link sees the fix: {out}");
 }
+
+// WRITE-23, WRITE-26, FAIL-6, FAIL-7, A3R-2: a write of the config stopped halfway and left the
+// backup `config.toml~~`: the start and `zendo doctor` name the two files and the step, doctor
+// fails its line `config`, and neither file changes.
+#[test]
+fn doctor_names_a_left_backup_of_the_config() {
+    let (root, home) = repo("left-backup");
+    let config = home.join(".zendo/config.toml");
+    let whole = std::fs::read_to_string(&config).unwrap();
+    let backup = home.join(".zendo/config.toml~~");
+    std::fs::write(&config, "# mine\nwid").unwrap();
+    std::fs::write(&backup, &whole).unwrap();
+    let (ok, out) = doctor(&root, &home, &[]);
+    assert!(!ok, "doctor fails: {out}");
+    let named = format!("{} holds the text of {}", backup.display(), config.display());
+    assert!(out.contains(&format!("zendo: {named}")), "the start names it: {out}");
+    assert!(out.lines().any(|l| l.contains("config") && l.contains(&named) && l.contains("then delete")), "the line config names it: {out}");
+    assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(&backup).unwrap()), ("# mine\nwid".to_string(), whole));
+}

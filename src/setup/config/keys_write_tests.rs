@@ -147,3 +147,17 @@ fn the_keymap_file_is_written_in_place_under_the_lock() {
     drop(held);
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "[read]\nask = [\"alt-x\"]\n", "the file stays");
 }
+
+// REKEY-16, WRITE-17, A3R-1: the keys of an action while a second zendo writes the keymap halfway:
+// the edit reads the whole text under the lock, and the keys of the second zendo stay.
+#[test]
+fn a_key_write_keeps_a_change_of_a_keymap_written_halfway() {
+    let d = dir("halfway");
+    let (cfg, keymap, locks) = (d.join("config.toml"), d.join("keymap.toml"), d.join("locks"));
+    std::fs::write(&cfg, format!("keymap = {:?}\n", keymap.display().to_string())).unwrap();
+    std::fs::write(&keymap, "# mine\n[read]\nask = [\"alt-a\"]\n").unwrap();
+    let theirs = b"# mine\n[read]\nask = [\"alt-b\"]\n";
+    crate::atomic::meet_halfway(&locks, &keymap, Some(b"# mine\n"), theirs, || write_keys(&locks, &cfg, None, Pane::Read, "peek_disk", &keys(&["alt-p"]))).expect("written");
+    let text = std::fs::read_to_string(&keymap).unwrap();
+    assert!(text.starts_with("# mine\n[read]\nask = [\"alt-b\"]\n") && text.contains("peek_disk = [\"alt-p\"]"), "{text}");
+}

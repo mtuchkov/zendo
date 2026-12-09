@@ -151,28 +151,34 @@ pub fn settings_file(config: &Path, flag: Option<&str>) -> PathBuf {
 
 /// Save in the file `path` each setting that differs from `before` to `after`, the settings of a
 /// run, as a whole: a profile file reads each of its settings alone, so a table there has all its
-/// keys (PROFILE-17). Every other line of the file stays (CMD-19).
+/// keys (PROFILE-17). Every other line of the file stays (CMD-19). The text is read and written
+/// under the lock of the file in `locks` (WRITE-17, ADR 0029).
 pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserConfig) -> Result<(), String> {
+    if path.as_os_str().is_empty() {
+        return Err("no config file".into());
+    }
     let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
     let (old, new) = (table(before), table(after));
     let changed: Vec<String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).cloned().collect();
-    // A setting whose lines do not read, or a table that becomes a value, goes as a whole, but its
-    // comments (CMD-27).
-    let bytes = super::read_file(path)?.map(|b| {
-        let raw = read_raw(&String::from_utf8_lossy(&b));
-        let whole: Vec<String> = changed.iter().filter(|k| raw.torn.contains_key(*k) || (raw.all.get(*k).is_some_and(toml::Value::is_table) && !new.get(*k).is_some_and(toml::Value::is_table))).cloned().collect();
-        if whole.is_empty() { b } else { super::move_old::cut_settings(&b, &whole) }
-    });
-    let own = bytes.as_ref().map(|b| super::read::read_text(&String::from_utf8_lossy(b)).0).unwrap_or_default();
-    let mut mine = table(&own);
-    for k in &changed {
-        match new.get(k) {
-            Some(v) => drop(mine.insert(k.clone(), v.clone())),
-            None => drop(mine.remove(k)),
+    super::change_in_folder(locks, path, |file| {
+        // A setting whose lines do not read, or a table that becomes a value, goes as a whole, but
+        // its comments (CMD-27).
+        let bytes = file.map(|b| {
+            let raw = read_raw(&String::from_utf8_lossy(b));
+            let whole: Vec<String> = changed.iter().filter(|k| raw.torn.contains_key(*k) || (raw.all.get(*k).is_some_and(toml::Value::is_table) && !new.get(*k).is_some_and(toml::Value::is_table))).cloned().collect();
+            if whole.is_empty() { b.to_vec() } else { super::move_old::cut_settings(b, &whole) }
+        });
+        let own = UserConfig::of_bytes(bytes.as_deref());
+        let mut mine = table(&own);
+        for k in &changed {
+            match new.get(k) {
+                Some(v) => drop(mine.insert(k.clone(), v.clone())),
+                None => drop(mine.remove(k)),
+            }
         }
-    }
-    let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
-    mine.save_over(locks, path, bytes, &own)
+        let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
+        Ok(Some(mine.edited(bytes.as_deref(), &own)))
+    })
 }
 
 /// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config

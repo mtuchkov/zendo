@@ -126,3 +126,33 @@ fn a_saved_setting_goes_in_place_under_the_lock() {
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "# mine\nsound = false\n");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// A clean folder of the test `name` with a config file `text`, and its lock folder.
+fn config_with(name: &str, text: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let dir = crate::runtime::test_folder::temp(&format!("zendo-config-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("config.toml"), text).unwrap();
+    (dir.join("locks"), dir.join("config.toml"))
+}
+
+// CMD-19, WRITE-17, FAIL-3, A3R-1: a save of a setting while a second zendo writes the config in
+// place, halfway: the save waits and edits the whole text, so that no other setting is lost.
+#[test]
+fn a_save_keeps_the_settings_of_a_config_written_halfway() {
+    let (locks, path) = config_with("halfway", "# mine\nwidth = 80\nagent = \"my agent\"\nsound = true\n");
+    let theirs = b"# mine\nwidth = 80\nagent = \"my agent\"\nsound = false\n";
+    let saved = crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\n"), theirs, || UserConfig::update(&locks, &path, |u| u.music = Some(false)));
+    assert_eq!(saved, Ok(()));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text, "# mine\nwidth = 80\nagent = \"my agent\"\nsound = false\nmusic = false\n");
+}
+
+// CMD-19, WRITE-17, A3R-1: two saves of the config at one time: both settings stay.
+#[test]
+fn two_saves_of_the_config_at_one_time_keep_both() {
+    let (locks, path) = config_with("both", "# mine\nsound = true\n");
+    let saved = crate::atomic::meet_halfway(&locks, &path, None, b"# mine\nsound = false\n", || UserConfig::update(&locks, &path, |u| u.music = Some(false)));
+    assert_eq!(saved, Ok(()));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "# mine\nsound = false\nmusic = false\n");
+}

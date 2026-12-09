@@ -606,3 +606,17 @@ fn a_record_goes_in_place_under_the_lock() {
     drop(held);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "the config stays");
 }
+
+// TRUST-5, WRITE-17, A3R-1: a record of the trust while a second zendo writes the config halfway:
+// the record goes into the whole text, read under the lock, and the setting of the second zendo
+// stays.
+#[test]
+fn a_record_keeps_the_settings_of_a_config_written_halfway() {
+    let t = fresh("halfway");
+    let (path, locks) = (t.join("config.toml"), t.join("locks"));
+    std::fs::write(&path, "# mine\nwidth = 80\nsound = true\n").unwrap();
+    let theirs = b"# mine\nwidth = 80\nsound = false\n";
+    crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\n"), theirs, || super::super::trust_save::save(&locks, &path, &[t.join("a")], "u")).unwrap();
+    let cfg = UserConfig::load_from(&path);
+    assert_eq!((cfg.width, cfg.sound, cfg.trusted_dirs.len()), (Some(80), Some(false), 1), "{}", std::fs::read_to_string(&path).unwrap());
+}

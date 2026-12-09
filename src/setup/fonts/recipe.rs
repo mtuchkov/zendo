@@ -109,15 +109,21 @@ fn expand(path: &str) -> PathBuf {
 }
 
 /// Replace the first line that starts with `prefix`, or add the line at the end; with `whole`,
-/// the line is the whole file (FONT-40). The write is in place, under the lock of the file in
-/// `locks` (ADR 0029).
+/// the line is the whole file (FONT-40). The text is read, edited and written in place under the
+/// lock of the file in `locks` (ADR 0029, WRITE-17).
 fn write_line(locks: &Path, path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Result<(), String> {
-    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     if whole {
-        return crate::atomic::in_place(locks, path, line).map_err(fail);
+        return crate::atomic::in_place(locks, path, line).map_err(|e| crate::setup::config::failure(locks, path, &e));
     }
     let prefix = prefix.ok_or("the recipe has a file without a `prefix`")?;
-    let text = std::fs::read_to_string(path).map_err(fail)?;
+    crate::setup::config::change_file(locks, path, |bytes| {
+        let text = std::str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Some(with_line(text, prefix, line).into_bytes()))
+    })
+}
+
+/// `text` with `line` in place of its first line that starts with `prefix`, or at its end.
+fn with_line(text: &str, prefix: &str, line: &str) -> String {
     let mut done = false;
     let mut out: String = text
         .split_inclusive('\n')
@@ -136,17 +142,20 @@ fn write_line(locks: &Path, path: &Path, prefix: Option<&str>, whole: bool, line
         out.push_str(line);
         out.push('\n');
     }
-    crate::atomic::in_place(locks, path, out).map_err(fail)
+    out
 }
 
 /// Keep the font that zendo set in the recipe of the terminal; the rest of the file stays. The
-/// write is in place, under the lock of the file in `locks` (ADR 0029).
+/// text is read, edited and written in place under the lock of the file in `locks` (ADR 0029,
+/// WRITE-17).
 pub fn remember(locks: &Path, path: &Path, terminal: &str, family: &str) -> Result<(), String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-    let table = doc.get_mut(terminal).and_then(|t| t.as_table_mut()).ok_or_else(|| format!("no recipe for {terminal}"))?;
-    table["font"] = toml_edit::value(family);
-    crate::atomic::in_place(locks, path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
+    crate::setup::config::change_file(locks, path, |bytes| {
+        let text = std::str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
+        let table = doc.get_mut(terminal).and_then(|t| t.as_table_mut()).ok_or_else(|| format!("no recipe for {terminal}"))?;
+        table["font"] = toml_edit::value(family);
+        Ok(Some(doc.to_string().into_bytes()))
+    })
 }
 
 /// The variables that terminals set, where `TERM_PROGRAM` is not set (FONT-42).

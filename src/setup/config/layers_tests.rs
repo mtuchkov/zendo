@@ -368,3 +368,18 @@ fn a_torn_table_changes_as_a_whole() {
         }
     }
 }
+
+// PROFILE-17, CMD-19, WRITE-17, A3R-1: `zendo setup` saves while a second zendo writes the config
+// halfway: the save reads the whole text under the lock, and no setting of the file is lost.
+#[test]
+fn a_setup_save_keeps_the_settings_of_a_config_written_halfway() {
+    let config = files("halfway", "# mine\nwidth = 80\nsound = true\n", &[]);
+    let before = load(&config, None).cfg;
+    let mut cfg = before.copy();
+    cfg.music = Some(false);
+    let locks = config.with_file_name("locks");
+    let theirs = b"# mine\nwidth = 80\nsound = false\n";
+    let saved = crate::atomic::meet_halfway(&locks, &config, Some(b"# mine\n"), theirs, || save_into(&locks, &config, &before, &cfg));
+    assert_eq!(saved, Ok(()));
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\nwidth = 80\nsound = false\nmusic = false\n");
+}

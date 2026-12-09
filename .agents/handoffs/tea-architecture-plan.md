@@ -70,7 +70,7 @@ makes the changes; a new requirement text goes to the user for review before it 
 | B4C-10, B4C-13, B4C-21 | ok as is | None: chat fences are colored from the cache; the front matter of a chat message and the code of a recap stay plain. |
 | D18-7 | either is fine | The default holds (exact at once). |
 | T-12 | not answered | The default holds. |
-| W2R-3 | yes, bound it | New work: measure the length of the scroll buffer at which reading the head or the tail from the file is fast enough; keep in memory at least 10 MB for each file (each step output), enough for a scroll and Page Up / Page Down with no stall, and spill the rest to disk; Home and End may read from disk. Check that 10 MB is enough for a flawless scroll (release measurement). Draft the requirement text for the review of the user. |
+| W2R-3 | corrected by the user (2026-12-08): the 10 MB is for the document in the main area and the chat transcript, not for step outputs | First measure (release) whether 10 MB in memory is enough for a smooth scroll, Page Up / Page Down and Home / End of the document and of the transcript; show the numbers to the user before any change. Step outputs stay as ACT-16 says (the last 1 MiB a step, no bound on the sum) unless the user asks for one. |
 | C7-1 | ok | None. |
 | E73-1 | use the one mechanism | Config, keymap, doctor, setup and fonts write through `zendo::atomic` (in place, lock, backup) like the notes; the command line takes the same lock folder. This also keeps a config that is a symlink. Remove the exception from the plan. |
 | W20-1 | yes | Build the action "explain the lost changes" (Claude explains the changes that a choice of a version would lose); no key is bound for now; the action shows as a button in the box of the question, so that it can be used with no key. |
@@ -84,16 +84,28 @@ requirement of W4 (the chat draws only its visible part). (A2) C45: the four acc
 the four specifications `implemented`. (A3) E73-1: config, keymap, doctor, setup and fonts write
 through `zendo::atomic`. (A4) The sync: `index.lock` deleted only after zendo's own git timeout
 (draft text for the user), and the conflict shown at every interval. (A5) S81-74: the latest of
-two clicks on the files of steps wins (a ticket). (A6) W2R-3: step output kept up to at least
-10 MB a file in memory, the rest on disk (measure; draft text for the user). (A7) W20-1: the
+two clicks on the files of steps wins (a ticket). (A6) W2R-3: measure whether 10 MB in memory is enough for a smooth scroll of the document and the
+transcript; numbers to the user first. (A7) W20-1: the
 action "explain the lost changes" as a button in the box of the question. Each part gets a
 critic review; 8.4 then closes.
+
+(A6, decided with the user 2026-12-08 after the measurements) A6a: the read mode of a document
+does the work of PgDn, Down and End in the size of the screen, not of the text (today 36 ms PgDn,
+77 ms End at 10 MB; 879 ms, 1,591 ms at 200 MB; the transcript is already fast: End 67 ms at
+200 MB is fine). A6b: a document, then the chat transcript, keeps in memory three windows, each
+with a margin: the head (Home), the tail (End) and the place of the view; together within
+10 MB; the rest stays on disk and is read by a command off the loop (a read of up to about
+5 MiB fits 8 ms with a cold cache). A draft requirement goes to the user before an ID.
 
 Drafts for the review of the user (no ID until approved):
 - (A4, NOTESREP) "If the system ends its own git of the notes sync at the time limit, and the lock
   file of the index that this git left is unchanged at the next interval, then the system shall
   delete that lock file and sync. The system shall not delete a lock file of the index that any
   other process left."
+- (A3R-2, config) "When zendo starts or `zendo doctor` runs and finds the backup `name~~` of the
+  config or the keymap from a write that did not end, the system shall name the file and the
+  backup and tell the user to compare them, keep the wanted text in the file, and delete the
+  backup."
 
 ## Global Constraints
 

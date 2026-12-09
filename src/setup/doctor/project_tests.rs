@@ -128,3 +128,19 @@ fn doctor_writes_in_place_under_the_lock() {
     assert!(std::fs::read_to_string(&link).unwrap().starts_with("# Mine\n") && std::fs::read_to_string(&link).unwrap().contains("MCP server `zendo`"), "the second link sees the section");
     let _ = std::fs::remove_dir_all(&home);
 }
+
+// CMD-15, WRITE-17, FAIL-6, A3R-1: a second zendo writes a file of the user halfway while doctor
+// writes its section: doctor waits for the lock, sees that the text is not the text that its
+// change was made from, and changes nothing; the message says so with the step.
+#[test]
+fn doctor_does_not_write_over_a_change_made_in_the_meantime() {
+    let home = repo("meantime", &[".claude"], &[]);
+    let (claude, locks) = (home.join(".claude/CLAUDE.md"), home.join(".zendo/locks"));
+    std::fs::write(&claude, "# Mine\n").unwrap();
+    let changes = user_changes(std::slice::from_ref(&claude));
+    let mut o = Out::new();
+    crate::atomic::meet_halfway(&locks, &claude, Some(b"# Mi"), b"# Mine\nMore.\n", || apply(&locks, changes, &mut o));
+    assert!(o.failed && o.text().contains("changed while zendo read it") && o.text().contains("run the command again"), "{}", o.text());
+    assert_eq!(std::fs::read_to_string(&claude).unwrap(), "# Mine\nMore.\n", "the change of the second zendo stays");
+    let _ = std::fs::remove_dir_all(&home);
+}

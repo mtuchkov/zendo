@@ -218,9 +218,9 @@ fn names_that_may_be_one_file_stay() {
     assert_eq!(std::fs::read(profile_file(&config, "work")).unwrap(), b"# caf\xe9\nwidth = 90\n");
 }
 
-// ADR 0029, WRITE-5, WRITE-17, PROFILE-18: the config without the moved table is written in place,
-// so a second hard link sees it; while a second zendo holds the lock of the config, the table
-// stays in the config, with the reason, and the config stays as it was.
+// ADR 0029, WRITE-5, WRITE-17, PROFILE-18, FAIL-6: the config without the moved table is written
+// in place, so a second hard link sees it; while a second zendo holds the lock of the config, the
+// table stays in the config, with the reason and its step, and neither file changes.
 #[cfg(unix)]
 #[test]
 fn the_config_of_a_move_is_written_in_place_under_the_lock() {
@@ -230,9 +230,22 @@ fn the_config_of_a_move_is_written_in_place_under_the_lock() {
     let held = crate::atomic::lock(&locks(&config), &config).unwrap();
     let m = move_profiles(&locks(&config), &config);
     assert!(m.moved.is_empty() && m.kept.len() == 1 && m.kept[0].1.contains("config.toml"), "{m:?}");
+    assert!(m.kept[0].1.contains("a second zendo holds its lock") && m.kept[0].1.contains("then try again"), "the reason and the step: {m:?}");
     assert_eq!(read(&config), "sound = true\n[profiles.work]\nA = \"1\"\n", "the config stays");
+    assert!(!profile_file(&config, "work").exists(), "no profile file while the config waits");
     drop(held);
-    std::fs::remove_file(profile_file(&config, "work")).unwrap();
     assert_eq!(move_profiles(&locks(&config), &config).moved, ["work"]);
     assert_eq!(read(&link), "sound = true\n", "the second link sees the config without the table");
+}
+
+// PROFILE-18, WRITE-17, A3R-1: a move while a second zendo writes the config halfway: the move
+// reads the whole text under the lock, and the setting of the second zendo stays.
+#[test]
+fn a_move_keeps_a_change_of_a_config_written_halfway() {
+    let config = files("halfway", "width = 80\n[profiles.work]\nA = \"1\"\n", &[]);
+    let theirs = b"width = 80\nsound = false\n[profiles.work]\nA = \"1\"\n";
+    let m = crate::atomic::meet_halfway(&locks(&config), &config, Some(b"width = 80\n"), theirs, || move_profiles(&locks(&config), &config));
+    assert_eq!(m.moved, ["work"], "{m:?}");
+    assert_eq!(read(&config), "width = 80\nsound = false\n");
+    assert!(read(&profile_file(&config, "work")).contains("A = \"1\""));
 }

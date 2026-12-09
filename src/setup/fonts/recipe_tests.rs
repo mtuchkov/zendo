@@ -162,3 +162,23 @@ fn the_font_is_written_in_place_under_the_lock() {
     assert!(std::fs::read_to_string(&recipes_link).unwrap().contains("font = \"Fira Code\""), "the second link sees the font");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// FONT-35, FONT-40, WRITE-17, A3R-1: the recipes and the file of a terminal change while a second
+// zendo writes them halfway: each edit reads the whole text under the lock, and the change of the
+// second zendo stays.
+#[test]
+fn a_font_write_keeps_a_change_of_a_file_written_halfway() {
+    let d = folder("halfway");
+    let (path, locks) = (d.join("terminal-fonts.toml"), d.join("locks"));
+    std::fs::write(&path, "# mine\n[ghostty]\ncommand = [\"a\"]\n").unwrap();
+    let theirs = b"# mine\n[ghostty]\ncommand = [\"a\"]\n[kitty]\ncommand = [\"b\"]\n";
+    crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\n"), theirs, || remember(&locks, &path, "ghostty", "Fira Code")).unwrap();
+    let recipes = Recipes::load(&path).unwrap();
+    assert_eq!(recipes.get("ghostty").unwrap().font.as_deref(), Some("Fira Code"));
+    assert!(recipes.get("kitty").is_some(), "the recipe of the second zendo stays");
+    let conf = d.join("config");
+    std::fs::write(&conf, "theme = dark\nfont-family = \"Menlo\"\n").unwrap();
+    let theirs = b"theme = light\nfont-family = \"Menlo\"\n";
+    crate::atomic::meet_halfway(&locks, &conf, Some(b"theme"), theirs, || write_line(&locks, &conf, Some("font-family"), false, "font-family = \"Fira\"")).unwrap();
+    assert_eq!(std::fs::read_to_string(&conf).unwrap(), "theme = light\nfont-family = \"Fira\"\n");
+}

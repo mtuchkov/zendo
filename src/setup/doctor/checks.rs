@@ -68,7 +68,7 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
     check_settings(&cfg, o);
     check_music(&cfg, o);
     check_structure(paths, o);
-    let (cmd, source) = check_config(&cfg, agent_flag, o);
+    let (cmd, source) = check_config(&paths.locks, &cfg, agent_flag, o);
     check_network(&env, o);
     check_node(&cmd, source, &env, o).await;
     let handoff = handoff_key(&cfg);
@@ -170,7 +170,7 @@ fn check_structure(paths: &Paths, o: &mut Out) {
 
 }
 
-fn check_config(cfg: &UserConfig, agent_flag: Option<String>, o: &mut Out) -> (String, Source) {
+fn check_config(locks: &Path, cfg: &UserConfig, agent_flag: Option<String>, o: &mut Out) -> (String, Source) {
     // Config and agent command.
     let cpath = config::config_path();
     // Each line with an error, with its number; zendo reads every other setting (CMD-17, CMD-18).
@@ -181,9 +181,13 @@ fn check_config(cfg: &UserConfig, agent_flag: Option<String>, o: &mut Out) -> (S
             None => o.fail("config", format!("cannot read {}: {}", cpath.display(), p.error)),
         }
     }
+    // A write of the settings that did not end: zendo writes neither file until the user chooses
+    // (WRITE-23, WRITE-26, FAIL-7).
+    let left = config::left_backups(locks, &cpath);
+    left.iter().for_each(|l| o.fail("config", l));
     if !problems.is_empty() {
         o.hint("zendo reads every other setting. Fix these lines by hand.");
-    } else if cpath.exists() {
+    } else if cpath.exists() && left.is_empty() {
         let names: Vec<&str> = cfg.profiles.keys().map(String::as_str).collect();
         o.ok("config", format!("{}{}", cpath.display(), if names.is_empty() { String::new() } else { format!(" · profiles: {}", names.join(", ")) }));
     } else {

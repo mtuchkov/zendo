@@ -2,15 +2,15 @@
 //! happen. The writer of the documents is the writer of the runtime (`runtime/writer.rs`, one
 //! queue for each path), which writes in place with a backup through `atomic::lock` and
 //! `Locked::write` (ADR 0029, WRITE-8); the config, the keymap, doctor, setup and the fonts write
-//! the same way through `atomic::in_place`, under the locks of the runtime (WRITE-17). A file of
-//! `src` may write a file in another way only when it is in `OWN`: it writes a file of zendo itself,
-//! not user data. The write by a temporary file and a rename (`atomic::write`) puts a new file in
+//! the same way through `atomic::update` and `atomic::in_place`, under the locks of the runtime
+//! (WRITE-17). A file of `src` may write a file in another way only when it is in `OWN`: it writes
+//! a file of zendo itself, not user data. The write by a temporary file and a rename (`atomic::write`) puts a new file in
 //! place of the old one, so it is only for the files of `RENAMES` (ADR 0029, WRITE-5).
 
 use std::path::{Path, PathBuf};
 
 /// The files of `src` that write files of zendo itself, with what they write.
-const OWN: [(&str, &str); 22] = [
+const OWN: [(&str, &str); 23] = [
     ("src/atomic.rs", "the atomic write itself, to a temporary file and a rename"),
     ("src/atomic/in_place.rs", "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)"),
     ("src/atomic/lock.rs", "the lock files of zendo itself in the folder of the locks (WRITE-17)"),
@@ -30,25 +30,34 @@ const OWN: [(&str, &str); 22] = [
     ("src/tea_demo/runtime/telemetry.rs", "the telemetry lines of the tea demo"),
     ("src/runtime/test_folder.rs", "the lock file of the folder of a test, in the folder of the locks of the checkout, which a second run of the test waits for"),
     ("src/setup/sync/pull.rs", "the mark of a pull of the notes sync in `.git/zendo/pulling`: each note that it wrote, appended after the write (B4B-100)"),
+    ("src/setup/sync/lock.rs", "the lock file of the notes sync, `~/.zendo/notes-sync.lock`, with the pid and the folder of its holder (NOTESREP-15)"),
     ("src/setup/sync/mirror.rs", "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)"),
     ("src/runtime/tty.rs", "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)"),
     ("src/tea_demo/runtime/test_folder.rs", "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout"),
 ];
 
-/// The calls that write a file.
-const WRITES: [&str; 3] = ["fs::write(", "File::create(", "OpenOptions::new("];
+/// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
+/// with their options on the next lines.
+const WRITES: [&str; 5] = ["fs::write(", "File::create(", "OpenOptions::new(", "File::options(", "fs::copy("];
 
 /// The files of `src` that write a file by a temporary file and a rename, with what they write:
-/// files of zendo itself, and a link that becomes a file.
-const RENAMES: [(&str, &str); 4] = [
+/// files of zendo itself, a link that becomes a file, and a move that the user asks for.
+const RENAMES: [(&str, &str); 10] = [
+    ("src/atomic.rs", "the write by a temporary file and a rename itself, for the files of this list"),
+    ("src/atomic/backup.rs", "the backup that zendo keeps beside a file in a conflict, a whole new file that gets the name of the backup by a rename where the file system has no links (WRITE-19, WRITE-30)"),
+    ("src/runtime/perform_files.rs", "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name"),
+    ("src/runtime/perform.rs", "the files of zendo itself in .zendo: the state and the index of the logs"),
+    ("src/setup/logs.rs", "the index of the logs of zendo"),
+    ("src/setup/fonts/install.rs", "the font files that zendo installs, with a temporary file and a rename"),
     ("src/board/beats.rs", "the heartbeats of the sessions on the message board"),
     ("src/board/journal.rs", "the compaction of the journal of the message board (ADR 0021)"),
     ("src/setup/doctor/fix.rs", "the copy of the structure file in the data folder of zendo, before a fix"),
     ("src/setup/sync/", "the files of the notes sync in its folders and in `.git/zendo`, and a link of the notes that the remote made a file: the link becomes a file, and the file that it named stays"),
 ];
 
-/// The calls of the write by a temporary file and a rename.
-const RENAME_WRITES: [&str; 3] = ["atomic::write(", "atomic::write_with(", "atomic::replace("];
+/// The calls of the write by a temporary file and a rename, and the rename itself, which also
+/// puts a new file in place of a file of the user (A3R-3).
+const RENAME_WRITES: [&str; 4] = ["atomic::write(", "atomic::write_with(", "atomic::replace(", "fs::rename("];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
