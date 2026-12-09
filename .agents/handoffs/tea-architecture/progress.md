@@ -2493,3 +2493,6 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-08 17:23 reviews: 31caaade A5R-10/11 accepted, A5R-20 -> impl-r8b; e11f4342 B4B-210/211 accepted, B4B-230 -> impl-r3b after A3R-20..23. impl-r7b allowed a one-line change in perform.rs:186 and tests/agent_env.rs:105 for A7R-7. No critic running now; six implementers working
 - 12-08 17:41 101198de (0.140.164 A5R-20) accepted; b75a1132 (0.140.165 A5R-30; 2880) accepted; A5R-40 (picker, find) -> impl-r8b as one general rule (a late step answer opens only if the view is unchanged since the click)
 - 12-08 18:24 session restart: all agents stopped. 758d3a99 (0.140.167 B4B-220..224; 2886) committed; A3R-20..23 check rerun. User: A8 link clicks in the transcript (URL and file in a tab) do not work; final phase = merge main, full check, hand-off; resume agents
+- 12-08 18:28 be56e79c (0.140.168 A3R-20..23, B4B-230; 2893) -> critic r44. f577ca2f A12R-20/21 accepted, A12R-30 skipped (deliberate evasion); report a1-a2 completed
+- 12-08 18:29 B4C-5 fixed by a58c46be; report 84-text completed
+- 12-08 18:30 critic r45 on 758d3a99 (missed after the restart). A5R-40 (impl-r8b, general view rule, steps_model.rs) check running in v44; A7R check running in v43

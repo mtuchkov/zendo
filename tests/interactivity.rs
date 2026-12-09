@@ -391,3 +391,75 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+/// The chat of a driver, and a click on the file `docs/a.md` of a step whose read waits until the
+/// next step of the driver; the document on the screen before the click.
+fn click_waits(name: &str) -> (std::path::PathBuf, App, Option<std::path::PathBuf>) {
+    let (root, mut a) = chat(name);
+    let before = a.docs.files().opening().or(a.docs.files().current()).cloned();
+    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, "docs/a.md".into(), Some(1), None));
+    (root, a, before)
+}
+
+/// The document on the screen of a driver, or the one that opens.
+fn driver_doc(a: &App) -> Option<std::path::PathBuf> {
+    a.docs.files().opening().or(a.docs.files().current()).cloned()
+}
+
+// INTER-9, TICKET-1 (A5R-40): the user opens the theme picker after a click on the file of a step;
+// the answer of the read comes after it: the file does not open, and the picker stays open.
+#[tokio::test]
+async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
+    let (root, mut a, before) = click_waits("inter-click-then-picker");
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
+    assert!(a.picker.open(), "the picker stays open");
+    assert_eq!(driver_doc(&a), before, "the file of the step does not open");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// INTER-9, TICKET-1, FIND-12 (A5R-40): the user opens find after a click on the file of a step; the
+// answer of the read comes after it: the file does not open under the find panel.
+#[tokio::test]
+async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
+    let (root, mut a, before) = click_waits("inter-click-then-find");
+    a.open_find();
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find), "find stays open");
+    assert_eq!(driver_doc(&a), before, "the file of the step does not open under find");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A change of the view of a driver.
+type Change = fn(&mut App);
+
+// INTER-9, TICKET-1 (A5R-40): the file of a step click opens only in the view of the click: any
+// panel, overlay, side panel or pane that the user opens or focuses before the answer of the read
+// keeps the screen as it is. With no change, the same answer opens the file.
+#[tokio::test]
+async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_screen() {
+    let changes: [(&str, Change); 8] = [
+        ("help", |a| a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read))),
+        ("find", |a| a.open_find()),
+        ("picker", |a| a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open))),
+        ("notes", |a| a.step(zendo::core::app::modes::open_notes)),
+        ("tree", |a| a.step(zendo::core::app::tree::toggle_tree)),
+        ("delta", |a| a.step(zendo::core::work::toggle_delta)),
+        ("float", |a| a.step(zendo::core::app::float::open_float)),
+        ("focus", |a| a.focus_on(Focus::Note)),
+    ];
+    let opened: Vec<&str> = changes
+        .into_iter()
+        .filter(|(name, change)| {
+            let (root, mut a, before) = click_waits(&format!("inter-click-view-{name}"));
+            change(&mut a);
+            let opened = driver_doc(&a) != before;
+            let _ = std::fs::remove_dir_all(&root);
+            opened
+        })
+        .map(|(name, _)| name)
+        .collect();
+    assert!(opened.is_empty(), "the file of the step opened after: {opened:?}");
+    let (root, mut a, _) = click_waits("inter-click-view-none");
+    a.tick();
+    assert_eq!(driver_doc(&a), Some(root.join("docs/a.md")), "no change: the file opens");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -284,8 +284,9 @@ pub struct App {
     /// The input that waits for an answer of the runtime.
     held: held::Held,
     link_wait: link_open::LinkWait,
-    /// The read of the file of the latest click on a step (INTER-9, TICKET-1, S81-74).
-    step_read: Latest<()>,
+    /// The read of the file of the latest click on a step, and the view of the click (INTER-9,
+    /// TICKET-1, S81-74, A5R-40).
+    step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
 }
