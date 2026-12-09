@@ -69,7 +69,8 @@ fn a_save_writes_the_edited_text_in_place() {
     assert!(scan.sums.len() > 3, "the file has several blocks");
     let inode = fs::metadata(&path).unwrap().ino();
     let (draft, list) = some_edits(&scan);
-    assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Written));
+    let Saved::Written(wrote) = save(&locks, &path, &draft).unwrap() else { panic!("not written") };
+    assert!(wrote.is_of(&scanned(&path)), "the answer names the bytes that the save wrote (A6W-132)");
     assert_eq!(fs::read_to_string(&path).unwrap(), list.join("\n") + "\n");
     assert_eq!(fs::metadata(&path).unwrap().ino(), inode, "the file keeps its identity");
     assert_eq!(names(&folder), ["big.md"], "no backup stays");
@@ -115,7 +116,7 @@ fn edits_over_an_older_scan_are_a_conflict() {
     assert_eq!(fs::read_to_string(&path).unwrap(), outside);
     let (fresh, _) = some_edits(&now);
     assert!(fresh.is_over(&now));
-    assert!(matches!(save(&locks, &path, &fresh).unwrap(), Saved::Written));
+    assert!(matches!(save(&locks, &path, &fresh).unwrap(), Saved::Written(_)));
 }
 
 // A6W-101, WRITE-10: a base whose sums do not cover the whole file, or cover more, is not the base

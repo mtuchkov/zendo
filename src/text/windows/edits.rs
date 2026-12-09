@@ -262,9 +262,13 @@ impl Out<'_> {
         self.end = self.newline.len();
     }
 
-    /// The bytes, with the line end of the last line only when the file ended with one.
+    /// The bytes, with the line end of the last line only when the file ended with one, or when
+    /// the last line is empty: without it the file would have one line less than the document,
+    /// and the scan of the saved file would count other lines than the edits (A6W-133).
     fn end(mut self, newline_at_end: bool) -> Vec<u8> {
-        if !newline_at_end {
+        let kept = self.bytes.len() - self.end;
+        let empty_last = self.end > 0 && (kept == 0 || self.bytes[kept - 1] == b'\n');
+        if !newline_at_end && !empty_last {
             self.bytes.truncate(self.bytes.len() - self.end);
         }
         self.bytes

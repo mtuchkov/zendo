@@ -35,6 +35,7 @@ pub fn save(locks: &Path, path: &Path, draft: &Draft) -> io::Result<Saved> {
 
 /// As `save`, with the steps of the write on `disk`: a test stops the write halfway.
 pub(super) fn save_with(locks: &Path, path: &Path, draft: &Draft, disk: &dyn Fn(Step) -> io::Result<()>) -> io::Result<Saved> {
+    let mut wrote = None;
     let over = under_lock(locks, path, disk, |_| waiting(path), |old| {
         let Some(old) = old.filter(|old| is_base(draft.base(), old)) else { return Ok(Err(())) };
         // A file that is not UTF-8 text keeps its bytes, as a note does (FAIL-5).
@@ -42,13 +43,20 @@ pub(super) fn save_with(locks: &Path, path: &Path, draft: &Draft, disk: &dyn Fn(
             return Err(not_utf8());
         }
         let text = draft.edits().apply(old).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "the edits are not over the lines of the file"))?;
+        wrote = Some(written(&text, draft.base().block()));
         Ok(Ok(Cow::Owned(text)))
     })?;
     Ok(match over {
-        None => Saved::Written,
+        None => Saved::Written(wrote.unwrap_or_else(|| written(&[], draft.base().block()))),
         Some(Over::Disk(())) => Saved::Changed,
         Some(Over::Waits(waiting)) => Saved::Waits(waiting),
     })
+}
+
+/// The bytes `text` that a save writes, as a scan with blocks of `block` bytes sees them (A6W-132).
+fn written(text: &[u8], block: u64) -> crate::core::docs::large::Written {
+    let size = usize::try_from(block.max(1)).unwrap_or(usize::MAX);
+    crate::core::docs::large::Written { len: text.len() as u64, block, sums: text.chunks(size).map(Sum::of).collect() }
 }
 
 /// The backup of `path` that waits, with the bytes and the hash of the two files; none when no

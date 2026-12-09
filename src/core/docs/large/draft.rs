@@ -13,12 +13,29 @@ use crate::text::windows::Edits;
 /// What the save of a draft did (DOC-31).
 #[derive(Debug)]
 pub enum Saved {
-    /// The file holds the edited text.
-    Written,
+    /// The file holds the edited text: the bytes that the save wrote.
+    Written(Written),
     /// The file is not the file that the edits are over, or is gone: nothing is written.
     Changed,
     /// A backup `name~~` waits for the choice of the user: nothing is written (WRITE-26).
     Waits(Waiting),
+}
+
+/// The bytes that a save wrote, as a scan sees them: their length and the sum of each block of
+/// `block` bytes. The draft starts over the scan after the save only when that scan saw these
+/// bytes: a change from outside after the write is a conflict, not a base (A6W-132).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    pub len: u64,
+    pub block: u64,
+    pub sums: Vec<u64>,
+}
+
+impl Written {
+    /// Whether `scan` saw the bytes that the save wrote.
+    pub fn is_of(&self, scan: &Scan) -> bool {
+        scan.stamp.len == self.len && scan.index.block() == self.block && scan.sums == self.sums
+    }
 }
 
 /// A backup that stops a save, without the text of the two files.

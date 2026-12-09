@@ -9,6 +9,12 @@ fn scan_of(text: &str) -> Scan {
     Scan { index, sums, stamp: Stamp { len: text.len() as u64, ..Stamp::default() } }
 }
 
+/// The bytes `text` as the answer of a save that wrote them names them.
+fn written(text: &str) -> Written {
+    let scan = scan_of(text);
+    Written { len: scan.stamp.len, block: scan.index.block(), sums: scan.sums }
+}
+
 fn op(at: usize, removed: &[&str], added: &[&str]) -> Op {
     Op { at, removed: removed.iter().map(ToString::to_string).collect(), added: added.iter().map(ToString::to_string).collect() }
 }
@@ -44,7 +50,7 @@ fn a_save_and_the_scans_after_it() {
     writing.apply(op(1, &["line 1"], &["one"]));
     assert!(writing.start_save().is_none() && writing.saving(), "the second save waits for the first");
     let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).unwrap()).unwrap();
-    assert!(writing.saved(ticket, Some(true), (0, vec!["zero".into()])));
+    assert!(writing.saved(ticket, Told::Written(written(&saved)), (0, vec!["zero".into()])));
     assert_eq!(writing.snapshot(0), Some("zero"));
     writing.scanned(&scan_of(&saved));
     assert!(writing.over && !writing.saving() && writing.due, "the change made during the save is due");
@@ -52,4 +58,48 @@ fn a_save_and_the_scans_after_it() {
     assert!(String::from_utf8(writing.draft.edits().apply(saved.as_bytes()).unwrap()).unwrap().starts_with("zero\none\n"));
     writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
     assert!(writing.conflict() && !writing.over && writing.start_save().is_none());
+}
+
+// A6W-132, WRITE-10, WRITE-18: the scan after a save that sees other bytes than the save wrote, a
+// change from outside after the write, does not take the edits made during the save over it: they
+// are a conflict, and no line of the other program goes in a later save. With no edit made
+// during the save, the draft starts over that scan, as over any file with no edit.
+#[test]
+fn the_scan_after_a_save_must_see_the_written_bytes() {
+    let text: String = (0..20).map(|n| format!("line {n}\n")).collect();
+    let saved_with = |during: bool| {
+        let mut writing = Writing::new(&scan_of(&text));
+        writing.apply(op(0, &["line 0"], &["zero"]));
+        let (ticket, draft) = writing.start_save().expect("a save");
+        if during {
+            writing.apply(op(5, &["line 5"], &["five"]));
+        }
+        let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).unwrap()).unwrap();
+        assert!(writing.saved(ticket, Told::Written(written(&saved)), (0, Vec::new())));
+        (writing, saved)
+    };
+    let (mut writing, saved) = saved_with(true);
+    writing.scanned(&scan_of(&saved.replace("line 1\n", "THEIR\n")));
+    assert!(writing.conflict() && !writing.over && writing.start_save().is_none(), "their line is not overwritten");
+    let (mut writing, saved) = saved_with(false);
+    let theirs = saved.replace("line 1\n", "THEIR\n");
+    writing.scanned(&scan_of(&theirs));
+    assert!(!writing.conflict() && writing.over && !writing.unsaved());
+    assert_eq!(writing.draft.edits().apply(theirs.as_bytes()).unwrap(), theirs.as_bytes());
+}
+
+// A6W-133: in a file with no newline at its end, the edits typed during a save that wrote an
+// empty last line go over the scan of the saved file, with no conflict.
+#[test]
+fn an_empty_last_line_saved_keeps_the_edits_made_during_the_save() {
+    let text: String = (0..20).map(|n| format!("line {n}")).collect::<Vec<_>>().join("\n");
+    let mut writing = Writing::new(&scan_of(&text));
+    writing.apply(op(20, &[], &[""]));
+    let (ticket, draft) = writing.start_save().expect("a save");
+    writing.apply(op(0, &["line 0"], &["zero"]));
+    let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).unwrap()).unwrap();
+    assert!(writing.saved(ticket, Told::Written(written(&saved)), (0, Vec::new())));
+    writing.scanned(&scan_of(&saved));
+    assert!(!writing.conflict() && writing.over && writing.unsaved());
+    assert!(String::from_utf8(writing.draft.edits().apply(saved.as_bytes()).unwrap()).unwrap().starts_with("zero\nline 1\n"));
 }

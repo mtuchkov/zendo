@@ -2496,3 +2496,201 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-08 18:28 be56e79c (0.140.168 A3R-20..23, B4B-230; 2893) -> critic r44. f577ca2f A12R-20/21 accepted, A12R-30 skipped (deliberate evasion); report a1-a2 completed
 - 12-08 18:29 B4C-5 fixed by a58c46be; report 84-text completed
 - 12-08 18:30 critic r45 on 758d3a99 (missed after the restart). A5R-40 (impl-r8b, general view rule, steps_model.rs) check running in v44; A7R check running in v43
+- 12-08 22:19 67e9a22e (0.140.171 A6a; 2908), 7b6acf6b (0.140.172 A8 part 1: markdown links, wrapped addresses; 2906). User: in the real terminal both plain and ctrl click start a selection -> impl-r9 A8 part 2 (real terminal repro). Reviews: A5R-40 accepted (A5R-50 gap -> r8b); A3R-20..23 accepted, B4B-230 rejected -> B4B-240 medium (locale), 241, A3R-30..32 -> r3b; A7R-1..7 accepted, A7R-10/11 -> r7b; B4B-190/220..224 accepted, B4B-242..245 -> r6b. A6b -> r5b
+- 12-08 22:21 critic r48 on 67e9a22e (A6a) in v47. impl-r5b out of context, A6b not started; stages 1-7 written into the plan; stage 1 (Windows) -> impl-r10
+- 12-08 22:37 500c86d7 (0.140.173 A5R-50; 2915) -> critic r49 in v48. A7R-10/11 (r7b) check running in critic-s0-v
+- 12-08 22:38 r3b: B4B-240/241, A3R-30..32 done (2951); asked for a test of the line order (A3R-32); held profile -> refuse (default, to the user)
+- 12-08 22:39 r10: A6b stage 1 Windows done (2951) but the index takes 4 B/line (80 MB at 200 MB of 10-byte lines) -> sent back: sparse index, a checkpoint per 64 KiB block
+- 12-08 22:43 04ea9f2b (0.140.174 A7R-10/11; 2918) -> critic r50 in v49. r3b batch check running (0.140.175)
+- 12-08 22:46 r9 A8: no repro on the branch build; the user ran installed 0.143.2 (main). New test tests/links_terminal.rs (pty, raw SGR). Side: wheel stops partway up in a long transcript message (branch only) + ctrl press shows MOUSE SELECTION label -> impl-r11. r6b: B4B-242..245 done (2953), waits for check after r3b
+- 12-08 22:49 critic r49: A5R-50 accepted (fixed); A5R-60/61 -> r8b. 10d6a39c (0.140.175 B4B-240/241, A3R-30..32; 2925) -> critic r51 in v50. r6b batch check running (0.140.176)
+- 12-08 22:51 r8b: A5R-60 (tree close row), A5R-61 (View.open removed) done; queued after the r6b check
+- 12-08 22:54 r10: sparse index (8 B per 64 KiB, 24 KB at 200 MB) done; queued for the check
+- 12-08 22:55 d38b4204 (0.140.176 B4B-242..245; 2931) -> critic r52 in v51. r8b check running (0.140.177)
+- 12-08 22:55 critic r50: A7R-10/11 accepted (fixed); A7R-20..22 (low) -> r7b. 04ea9f2b reviewed, v49 removed
+- 12-08 23:05 session restart: all agents stopped. Resumed r7b (A7R-20..22), r11 (A8 part 3), critics r48 (A6a, v47), r51 (10d6a39c, v50), r52 (d38b4204, v51); r8b check rerun in critic-s0-v; r10 batch (A6b stage 1) waits for the check
+- 12-08 23:09 critic r51: B4B-240/241, A3R-30..32 accepted (fixed); new low B4B-250/251, A3R-40..42 -> r3b; v50 removed
+- 12-08 23:11 53759a10 (0.140.177 A5R-60/61; 2931) -> critic r53 in v52. A6b stage 1 check running (0.140.178)
+- 12-08 23:18 75edbb09 (0.140.178 A6b stage 1 windows + sparse index; 2951) -> critic r54 in v53. critic r52: B4B-242..244 accepted (fixed), B4B-245 rejected; new B4B-260 (medium, held_after), 261, 262 -> r6b; v51 removed. A6b stage 2 -> impl-r12
+- 12-08 23:24 second restart: resumed r7b (A7R-20..22), r11 (A8 part 3), r6b (B4B-245/260..262), r12 (A6b stage 2), critics r48 (A6a, v47), r53 (53759a10, v52), r54 (75edbb09, v53). r3b round 2 (B4B-250/251, A3R-40..42; 2963) check running (0.140.179)
+- 12-08 23:25 r7b: A7R-20..22 done (2961/2963, 2 flaky passed on rerun: frames new frame, zsh_starts); queued
+- 12-08 23:25 r11: A8 part 3 done — wheel stop also on main (view follows the cursor); fix ViewMsg::Wheel moves view+cursor (PANES-14); ctrl press in unmoved text shows no selection label; queued
+- 12-08 23:27 critic r48 (A6a 67e9a22e): A6R-1 high (after End a new head/resize/Esc walks the whole note, 7-12x slower than parent), A6R-2/3 medium (reader_select underflow, soft_stop), A6R-4 low, A6R-5 low (older), A6R-6 medium (Esc 3x slower; i 10 s, Esc 44 s at 50 MB) -> impl-r13; v47 removed
+- 12-08 23:28 critic r53: A5R-60/61 accepted (fixed); report a5-step-click completed; v52 removed
+- 12-08 23:30 5d78a372 (0.140.179 B4B-250/251, A3R-40..42; 2956) -> critic r55 in v54. A7R-20..22 check running (0.140.180); r11 A8 part 3 next
+- 12-08 23:31 critic r54 (A6b stage 1, 75edbb09): A6W-1 high (want loops when the view does not fit the ring), A6W-2 high (changed file of same/greater length accepted), A6W-3 medium (late read evicts the view, no ticket), A6W-4 medium, A6W-5..9 low. A6W-2/3/9 -> r12 (stage 2 shaped); A6W-1/4..8 -> impl-r14; v53 removed
+- 12-08 23:34 A7R-20..22 check: 2 doc_tabs rename tests failed under load 33 (state file not yet written at 6.8 s), pass alone; full rerun with --no-fail-fast. Flaky under load so far: doc_tabs renames, runtime frames new frame, terminal_output zsh_starts -> a test-hardening task
+- 12-08 23:36 /data0 hit 100% full (target/debug 500 GB: incremental 250 GB + 40k stale deps). Deleted target/debug/incremental (257 GB free now). No truncated file found in src/tests/docs
+- 12-08 23:39 39a41226 (0.140.180 A7R-20..22; 2959 on a full rerun) -> critic r56 in v55. A8 part 3 check running (0.140.181)
+- 12-08 23:40 r6b: B4B-245/261, 260, 262 done (open follows a renamed folder). status.rs holds r11 and r6b hunks: A8 part 3 rechecked with its hunk only; r6b next on top
+- 12-08 23:43 critic r55: B4B-250/251, A3R-40..42 accepted (fixed); new low B4B-270, A3R-50..53 -> r3b; v54 removed
+- 12-08 23:46 63ab7935 (0.140.181 A8 part 3; 2963) -> critic r57 in v56. r6b round check running (0.140.182)
+- 12-08 23:50 r14: A6W-1/4..8 done; queued
+- 12-08 23:52 r12: A6b stage 2 done (Cmd::Large Index/Read, Stamp, owner Large; A6W-2/3 fixed, A6W-9 partly: Line in look.rs still mixes) -> A6W-9 rest to r14; queued after r14
+- 12-08 23:53 906f601d (0.140.182 B4B-245/260..262; 2966) -> critic r58 in v57
+- 12-08 23:55 critic r56 (39a41226): A7R-21 accepted (fixed); A7R-20 rejected (A7R-30 medium: at 60x14/15 a click hides the button and shows nothing; A7R-31 low no test of the cut mark); A7R-22 rejected (ESC+BEL or FE0F flood shows only 'Claude:'); A7R-32 low (wrap_with splits ZWJ) -> r7b. r3b: B4B-270, A3R-50..53 done; r15: doc_tabs failure = failed state write on a full / (92%, /tmp 11 GB, 142k entries), test made diagnosable. Both queued
+- 12-08 23:59 critic r57 (A8): 13 link probes pass; A8R-1 medium (plain press still shows MOUSE SELECTION; PANES-45: only while dragging), A8R-3/4 low -> r11; A8R-2 draft requirement and A8R-5 (retry with the branch build) -> the user; v56 removed
+- 12-09 00:01 d67bdb3c (0.140.183 B4B-270, A3R-50..53, doc_tabs diagnosis; 2969) -> critic r59 in v58
+- 12-09 00:03 r14: A6W-9 rest done (Line::NotRead / Line::Past). Combined A6b check (stage 2 + A6W fixes) running (0.140.184)
+- 12-09 00:06 user: a report of the plan status every 3 minutes (recorded in the plan)
+- 12-09 00:08 reset at 00:04 stopped r13 (A6R), r7b (A7R), r11 (A8R), critics r58 (906f601d), r59 (d67bdb3c); they cannot be resumed -> new agents r13b, r7c, r11b, critics r58b (v57), r59b (v58) continue from the tree and the reports; mutants in v57/v58 restored. The A6b combined check survived and is finishing
+- 12-09 00:09 c33f87bf (0.140.184 A6b stage 2 + A6W-1..9; 2990) -> critic r60 in v59. Stage 3 (Kept over Windows) waits for r13b (A6R, same files)
+- 12-09 00:22 critic r59b: B4B-270, A3R-50..53 accepted (fixed); new low A3R-60/61, B4B-290 -> r3b; v58 removed
+- 12-09 00:24 critic r60 (c33f87bf): A6W-1..9 accepted (fixed); new A6W-20..22 medium (rescan loop on a changing file; read threads not cancelled, outside the budget; coarse mtime), A6W-23..27 low -> r12; v59 removed. Also: 4 runtime::terminal timing tests failed under load
+- 12-09 00:26 r7c: A7R-20/22/30..32 done (button only where the explanation gets a row; graphemes in wrap_with); check running (0.140.185)
+- 12-09 00:28 critic r58b: B4B-245/260/261/262 accepted (fixed); new low B4B-280..285 (281: words stay after the move, enter makes f/n.md in a new folder f) -> r6b; v57 removed
+- 12-09 00:29 r11b: A8R-1/3/4 done (label only for a non-empty selection; wheel during a drag keeps the selection; pty test waits on the badge, exact log); queued
+- 12-09 00:32 5fecf53f (0.140.185 A7R-20/22/30..32; 2992) -> critic r61 in v60. A8R check running (0.140.186)
+- 12-09 00:34 r3b: A3R-60/61, B4B-290 done; queued after the A8R check
+- 12-09 00:39 98ea3b52 (0.140.186 A8R-1/3/4; 2994; status.rs split again) -> critic r62 in v61. Config round 4 check running (0.140.187)
+- 12-09 00:41 r6b: B4B-280..285 done; queued after the config round 4 check
+- 12-09 00:44 67f6dde7 (0.140.187 A3R-60/61, B4B-290; 2996) -> critic r63 in v62. Moves round 3 check running (0.140.188)
+- 12-09 00:48 critic r62 (98ea3b52): A8R-4 accepted (fixed); A8R-1/3 rejected -> A8R-10 medium (emptiness by screen cells: after a scroll back to the press cell the label goes, rows stay, release copies nothing), A8R-11..13 low -> r11b; v61 removed
+- 12-09 00:50 90e8fc1e (0.140.188 B4B-280..285; 2999) -> critic r64 in v63
+- 12-09 00:55 critic r63: A3R-60/61, B4B-290 accepted (fixed); new low A3R-70..72 -> r3b (asked for a closed rule: any libc/rustix fs use needs OWN); v62 removed
+- 12-09 00:57 critic r61: A7R-20/22/30/31/32 accepted (fixed); new low A7R-40/41 -> r7c; v60 removed
+- 12-09 01:05 r3b: A3R-70..72 done (closed rule: a src file that names libc/rustix needs OWN; 7 new OWN entries; settings reads under context.locks); check running (0.140.189)
+- 12-09 01:06 r11b: A8R-10..13 done (selects by text positions; release gets the answer); queued after the config round 5 check
+- 12-09 01:07 config round 5 check: clippy and doc ok; nextest build hit a linker SIGSEGV (machine fault, seen before); nextest rerun
+- 12-09 01:11 r12: A6W-20..27 done (retries, one read in flight, stop flag, ctime+dev+block SHA-256, Past, registry LargeDocs, answers routed, ahead slot); queued after A8R
+- 12-09 01:11 r7c: A7R-40/41 done (kept part for told; wrap_filled only in the conflict box); queued after A6b
+- 12-09 01:12 7a3ec183 (0.140.189 A3R-70..72; 3001 on a rerun after a linker SIGSEGV) -> critic r65 in v64. A8R round 2 check running (0.140.190)
+- 12-09 01:13 critic r64 (90e8fc1e): B4B-280/283/284/285 accepted (fixed); 281, 282 rejected -> B4B-310..313 -> r6b; v63 removed
+- 12-09 01:18 79e4eba7 (0.140.190 A8R-10..13; 3005/3006: two_saves_of_the_config_at_one_time_keep_both failed once, 20/20 alone -> race in committed config code, A3R-75 medium -> r3b) -> critic r66 in v65
+- 12-09 01:18 critic r65 (7a3ec183): A3R-71/72 accepted (fixed); A3R-70 rejected -> A3R-80 medium (OWN exempts the seven files from every write check, also std::fs), A3R-81..83 low -> r3b (with A3R-75); v64 removed
+- 12-09 01:24 2b2289ea (0.140.191 A6W-20..27; 3022) -> critic r67 in v66. A7 round 4 check running (0.140.192)
+- 12-09 01:29 r6b: B4B-310..313 done (cursor moved by home+right actions; a set_at in text/field.rs was blocked by a permission check, not retried); queued after the A7 check
+- 12-09 01:30 9608ed2e (0.140.192 A7R-40/41; 3025) -> critic r68 in v67. Moves round 4 check running (0.140.193)
+- 12-09 01:33 critic r66 (79e4eba7): A8R-1/3/10/12/13 accepted (fixed); A8R-11 rejected -> A8R-20 low (link_click by screen cells: ctrl release after a wheel opens the link that scrolled under), A8R-21 low -> r11b; v65 removed
+- 12-09 01:36 e2bab4d4 (0.140.193 B4B-310..313; 3029) -> critic r69 in v68
+- 12-09 01:40 r3b: A3R-75 (save waits for the lock; refuse only a blind choice), A3R-80 (OWN back to 23; SYSTEM_CALLS with closed item sets; globs fail), A3R-81..83 done; check running (0.140.194)
+- 12-09 01:42 critic r68 (9608ed2e): A7R-40 accepted (fixed); A7R-41 rejected (a CJK token wider than the rest of the name row but at most one row still moves: 25 CJK chars at 60x16 show only 'Claude: …') -> r7c; v67 removed
+- 12-09 01:49 662c4ef5 (0.140.194 A3R-75, A3R-80..83; 3031/3032: runtime::terminal keys_change_the_screen_while_services_are_slow failed on a timing bound under load, 20/20 alone -> r15) -> critic r70 in v69
+- 12-09 01:52 critic r67 (2b2289ea): A6W-21..27 accepted (fixed); A6W-20 rejected -> A6W-30/31 medium (rewrite+append taken as append; a growing file never opens), A6W-32..35 low -> r12; stage 3 waits for A6W-30/31; v66 removed
+- 12-09 01:55 7b5f58c2 (0.140.195 A8R-20/21; 3035) -> critic r71 in v70
+- 12-09 01:57 r13b: A6R-1..6 done (R at end 0.7/1.7 ms at 10/50 MB, resize 0.5/0.4, i 68/388, Esc 159/1248 — below the parent; page_moves g test relaxed to 'at most 1 geometry'); check running (0.140.196)
+- 12-09 01:57 critic r70 (662c4ef5): A3R-70/75/80..83 accepted (fixed); new low A3R-90..92 -> r3b; v69 removed
+- 12-09 01:58 critic r69 (e2bab4d4): B4B-281/282/310..313 accepted (fixed); new low B4B-320..323 (set_at design -> a Field cursor setter in text/field.rs, part of the task) -> r6b; v68 removed
+- 12-09 02:03 936545b9 (0.140.196 A6R-1..6; 3048) -> critic r72 in v71. A6b stage 3 can start once A6W-30/31 are fixed
+- 12-09 02:04 r3b: A3R-90..92 done (target tables; glob guard test; one keymap path with the program's lock folder); check running (0.140.197)
+- 12-09 02:04 critic r71 (7b5f58c2): A8R-11/20/21 accepted (fixed); new low A8R-30 (Shifted sent when the view cannot scroll) -> r11b; v70 removed
+- 12-09 02:09 r6b: B4B-320..323 done (Field::replace_at, one undo step); asked to close the one-char undo merge edge first
+- 12-09 02:09 r15: terminal cycle tests measure without CPU waits (budget::now, /proc/thread-self/schedstat in tests only); 28 terminal tests 30/30 under load; queued
+- 12-09 02:10 594c02cd (0.140.197 A3R-90..92; 3049) -> critic r73 in v72
+- 12-09 02:11 terminal batch check: listing of annotations test binary SIGSEGV (machine fault, corrupt build); cargo clean and full rerun
+- 12-09 02:14 r7c: A7R-41 done (CJK breaks between ideographs, Latin words whole); queued after the terminal check
+- 12-09 02:15 critic r73: A3R-90..92 accepted (fixed); A3R-100 low (doc of the empty lock folder) fixed by me in new.rs and runtime/mod.rs docs, to be checked with the r6b batch; r6b: undo edge closed
+- 12-09 02:16 r11b: A8R-30 done (Shifted only when the text under the pointer changed); to be checked together with A7R-41
+- 12-09 02:18 5ecc8c98 (0.140.198 terminal cycle tests without CPU waits; 3052) -> critic r74 in v73. A7R-41 + A8R-30 check running (0.140.199)
+- 12-09 02:24 63916da4 (0.140.199 A7R-41, A8R-30; 3054) -> critics r75 (A7) and r76 (A8) in v74. Moves round 5 + A3R-100 check running (0.140.200)
+- 12-09 02:25 critic r74 (5ecc8c98): TCK-1 low (schedstat read after Instant::now: a wait between them is subtracted wrongly; clock not monotonic) -> r15; v73 removed
+- 12-09 02:29 r12: A6W-30..35 done (sums of held/last blocks before reuse; growth is no change; own 64-bit block hash 35 ms at 200 MB; LargeEvent route); queued
+- 12-09 02:30 0ea60a98 (0.140.200 B4B-320..323 + A3R-100; 3057) -> critic r77 in v75. A6b round 3 check running (0.140.201)
+- 12-09 02:36 1c204cf1 (0.140.201 A6W-30..35; 3070) -> critic r78 in v76
+- 12-09 02:38 r15: TCK-1 done (budget::start/end, equal wait reads, monotonic per thread); check running (0.140.202)
+- 12-09 02:40 critic r75 (63916da4): A7R-41, A8R-30 accepted (fixed); new low A7R-60 (a row may start with ，。、）」 or small kana: kinsoku) -> r7c; v74 removed
+- 12-09 02:43 critic r77 (0ea60a98): B4B-320/321/323 accepted (fixed); B4B-322 rejected -> B4B-330/331 -> r6b; A3R-100 rejected -> A3R-110 (my runtime::machine doc was wrong: the driver sets the locks) fixed by me in runtime/mod.rs doc, to be checked with the next batch; v75 removed
+- 12-09 02:44 cc5b6b91 (0.140.202 TCK-1; 3074) -> critic r79 in v77
+- 12-09 02:50 critic r72 (936545b9): A6R-1..6 accepted (fixed; probe of 271 cases matches a full render); new A6R-10 low, A6R-11 medium (i compares all lines, Esc hashes all at 50 MB; older), A6R-12 low -> impl-r16; v71 removed
+- 12-09 02:52 r6b: B4B-330/331 done (Editor::end_group, set_text keeps tabs); check with A3R-110 running (0.140.203)
+- 12-09 02:54 r7c: A7R-60 done (NO_START/NO_END kinsoku in wrap_filled); queued
+- 12-09 02:56 critic r79 (cc5b6b91): TCK-1 accepted (fixed); new low TCK-2 (no test of the without_stalls gate), TCK-3 (lifting a start can shorten a span by a time slice; lift only ends) -> r15; v77 removed
+- 12-09 02:57 850dfa0d (0.140.203 B4B-330/331, A3R-110; 3075) -> critic r80 in v78. A7R-60 check running (0.140.204)
+- 12-09 03:02 critic r78 (1c204cf1): A6W-31/32/34/35 accepted (fixed); A6W-20/30/33 rejected -> A6W-40 medium (growing file + unheld rewrite loops scan/read), A6W-41..43 low -> impl-r17 (fresh); stage 3 waits for A6W-40; v76 removed
+- 12-09 03:03 aadd1eb9 (0.140.204 A7R-60; 3077) -> critic r81 in v79
+- 12-09 03:08 critic r80 (850dfa0d): B4B-322/330/331, A3R-100/110 accepted (fixed); A3R-120 low (doc lists no 'measured') fixed by me in runtime/mod.rs doc, to be checked with the next batch; B4B-230 closed as fixed by 10d6a39c (with B4B-240). Open in 84-runtime: none; in a3: A3R-120
+- 12-09 03:09 r15: TCK-2/3 done (start never lifted; gate test); check with A3R-120 running (0.140.205)
+- 12-09 03:14 e7201282 (0.140.205 TCK-2/3, A3R-120; 3078) -> critic r82 in v80
+- 12-09 03:17 critic r81 (aadd1eb9): A7R-60 rejected (a token wider than a row still cut at any cluster when the rest of the row has no allowed break: row starts with 」), A7R-70 low (missing chars in the lists) -> r7c; v79 removed
+- 12-09 03:26 critic r82: TCK-2/3, A3R-120 accepted (fixed). Reports 84-runtime, a3-atomic-config, test-clocks completed and copied to the handoff folder; v80 removed. Open reports: a6a (A6R-10..12), a6b-windows (A6W-20/30/33, 40..43), a7 (A7R-60/70), a8 (A8R-2/5 wait for the user)
+- 12-09 03:27 r16: A6R-10..12 done (i on held text: no copy/compare, 0.1-0.2 ms; Esc hashes nothing; 50 MB Esc ~1.1 s, the rest is the save copy and write); check running (0.140.206). Bug found: wrap_code overflow panic with two fences at the top (fence.rs:78) -> A6R-13 -> r16
+- 12-09 03:31 r7c: A7R-60 (again) and A7R-70 done; queued after the A6R check
+- 12-09 03:33 r17: A6W-20/30/33, 40..43 done (doubt checked, spot check round the file, xxh64 round 20 ms/200 MB, touched no cancel); plan: A6W-41 limit added to the drafts; queued
+- 12-09 03:33 918f58a3 (0.140.206 A6R-10..12; 3083) -> critic r83 in v81. A7R-60/70 check running (0.140.207); r17 batch next
+- 12-09 03:39 0d8b1743 (0.140.207 A7R-60/70; 3084) -> critic r84 in v82. A6b r17 check next
+- 12-09 03:40 r16: A6R-13 done (fence.rs: cursor and one empty line kept, changed range right); queued after the A6b check
+- 12-09 03:45 9c823fb7 (0.140.208 A6W-20/30/33, 40..43; 3095) -> critic r85 in v83. A6R-13 check next
+- 12-09 03:51 9af2106e (0.140.209 A6R-13; 3096 on a rerun after a linker SIGSEGV) -> critic r86 in v84
+- 12-09 03:52 critic r84 (0d8b1743): A7R-60/70 accepted (fixed); new low A7R-80 (an English word inside CJK text is cut: READM|E.md), A7R-81 (more marks) -> r7c; v82 removed
+- 12-09 03:59 critic r86 (9af2106e): A6R-13 accepted (fixed); new low A6R-30 (test misses the cursor at the start of the text) -> r16; v84 removed
+- 12-09 04:03 critic r85 (9c823fb7): A6W-20/30/33/40/42/43 accepted (fixed); A6W-41 rejected -> A6W-50 low, A6W-51..53 low. Stage 3 may start (3a with A6W-51/52 -> impl-r18); A6W-50/53 -> r17. Plan: stage 3 default (write mode refused on a large doc until stage 5) added; v83 removed
+- 12-09 04:06 r7c: A7R-80/81 done (breaks only next to a wide cluster; abcdefgh漢|字 differs from the critic's expectation by UAX #14); queued
+- 12-09 04:08 f2f06aab (0.140.210 A6R-30; 3096); test-only, review by the A7/A6a critic next round. A7R-80/81 check running (0.140.211)
+- 12-09 04:10 critic r87: A6R-30 accepted (fixed); v85 removed. A6a report open: A6R-10..12 (critic r83 on 918f58a3)
+- 12-09 04:12 critic r83 (918f58a3): A6R-10..12 accepted (fixed; skipping the hash is safe); new A6R-20 low, A6R-21 medium (i after a save 212-413 ms at 48 MB: resume_log, flush copy the note), A6R-22 medium (each write-mode draw clones the note 31-36 ms, older), A6R-23 medium (Esc 1-2 s, 0.8 s the save in the core) -> impl-r19; v81 removed
+- 12-09 04:14 9bf10d17 (0.140.211 A7R-80/81; 3098) -> critic r88 in v86
+- 12-09 04:25 critic r88 (9bf10d17): A7R-80/81 accepted (UAX #14 LB31 confirms abcdefgh漢|字); new low A7R-90 (long path then Chinese at 60x16 shows only 'Claude: …') -> r7c. Critic saw 3 runtime::terminal timer tests fail under load -> r15; v86 removed
+- 12-09 04:26 r17: A6W-50/53 done; large_tests.rs shared with r18's unfinished edits -> asked r17 for its exact checked copy
+- 12-09 04:33 73f42fc9 (0.140.212 A6W-50/53; 3103; large_tests.rs staged from r17's checked copy) -> critic r89 in v87
+- 12-09 04:42 ed486956 (0.140.213 A7R-90; 3104) -> critic r90 in v88
+- 12-09 04:45 r15: runtime::terminal failures were shared state under cargo test --lib (static terminal lock; shared telemetry folder), fixed with thread-local test terminal and own stats folders; check running (0.140.214). Next for r15: 3 other tests sharing state under cargo test --lib
+- 12-09 04:47 critic r89 (73f42fc9): A6W-53 accepted (fixed); A6W-41/50 rejected (spot follows the end when the file grows by the budget or more), A6W-60 low (wrap at the length at round start; bound ~2x) -> r17; plan bound updated; v87 removed
+- 12-09 04:49 critic r90 (ed486956): A7R-90 accepted (fixed); new low A7R-100 (test gap: the whole-row check of stuck) -> r7c; v88 removed
+- 12-09 04:51 3b7465b7 (0.140.214 terminal tests own terminal and stats folder; 3105) -> critic r91 in v89
+- 12-09 04:53 r18: stage 3a done (large doc over 10 MiB opens through the owner, plain rows, loading/failed rows, moves over the index, write and many features refused; A6W-51/52; 200 MB open 101 ms, key <=0.12 ms, RSS 30 MB; 1 GB open 532 ms). Files shared with r19/r17 -> asked r18 for a clean patch against HEAD
+- 12-09 04:59 5f5705fd (0.140.215 A7R-100; 3105) -> critic r92 in v90
+- 12-09 05:01 critic r92: A7R-100 accepted (fixed); report a7-explain completed and copied to the handoff folder; v90 removed
+- 12-09 05:02 r17: A6W-60 done (spot wraps at the length at round start; answer_tests.rs); copies in /tmp; check running (0.140.216). r18 to rebase its patch on the commit after
+- 12-09 05:04 r19: A6R-20..23 done (Shared text; 50 MB: i after save 251->0.2 ms, draw 38->1.1, Esc 912->172, autosave 908->157); asked for a clean patch on the A6W-60 commit. Order: A6W-60 -> r19 patch -> r18 patch (rebased)
+- 12-09 05:09 2037bc04 (0.140.216 A6W-41/50/60; 3107; staged from r17's copies) -> critic r93 in v91. r19 patch on 2037bc04 next, then r18
+- 12-09 05:11 critic r91 (3b7465b7): sound; TIS-1 low (hook and drop take GIVEN), TIS-2 low (test names FAIL-8/FRAME-1 without verifying), TIS-3 medium (exit tests: all_answers waits 300 ms of silence, loses answers under load) -> r15; v89 removed
+- 12-09 05:15 critic r93 (2037bc04): A6W-50/60 accepted (fixed); A6W-41 rejected -> A6W-70 low (full scan of a shrunk file keeps round and spot) -> r17 (answer.rs only); v91 removed
+- 12-09 05:17 r19 patch on 2037bc04 (51 files, 4 new); full check running in critic-s0-v (0.140.217)
+- 12-09 05:24 9ed51b36 (0.140.217 A6R-20..23; 3113; committed from the checked tree of r19's patch) -> critic r94 in v92. r18 to rebase on 9ed51b36
+- 12-09 05:29 r17: A6W-70 done (whole scan resets spot and round); check on 9ed51b36 running (0.140.218)
+- 12-09 05:31 r18 patch on 9ed51b36 ready (23 files); to apply after the A6W-70 commit
+- 12-09 05:35 c2701401 (0.140.218 A6W-70; 3114) -> critic r95 in v93. r18 stage-3a patch on c2701401: check running (0.140.219)
+- 12-09 05:41 critic r95 (c2701401): A6W-41/70 accepted (fixed); A6W-80 low (doc of round in owner.rs) -> me after the stage 3a commit; v93 removed
+- 12-09 05:42 360df68a (0.140.219 A6b stage 3a + A6W-51/52; 3127; committed from the checked tree of r18's patch); main tree now equals HEAD. A6W-80 doc fixed by me in owner.rs, check running (0.140.220). Stage 3a critic r96 in v94
+- 12-09 05:43 r15: TIS-1..3 and the shared-state tests done (nohup race, lock fd copied into forked children until exec, pty paste on the stall-free clock with the debug x3 of S81-34, scenario waits on timers); the_look_does_not_wait_for_a_second_zendo still fails 2 of ~25 cargo test --lib runs, cause open; queued after the A6W-80 check
+- 12-09 05:48 b679e13b (0.140.220 A6W-80 doc; 3127). r15 test-isolation batch check running (0.140.221)
+- 12-09 05:53 critic r94 (9ed51b36): A6R-20..23 accepted (fixed; Shared is an immutable Arc<String>); new A6R-40 low, A6R-41 low (WRITE-10/13 wording vs byte compare -> the user, recorded in the plan), A6R-42 medium (a save blocks the loop 85-116 ms at 50 MB) -> impl-r21; v92 removed
+- 12-09 05:55 4d4b2275 (0.140.221 test isolation; 3127/3128: folder_watch a_burst_wakes_the_look_once_when_it_ends failed on 120 ms under load, 20/20 alone -> r20 next) -> critic r97 in v95
+- 12-09 06:15 user: A8R-2 approved (keep the wheel behaviour, write it as a requirement); A8R-5 at the very end (the user checks at the hand-off) -> plan updated; requirement -> impl-r22
+- 12-09 06:17 critic r97 (4d4b2275): TIS-1..3 accepted (fixed; lock file has O_CLOEXEC, no product race); new low TIS-10..13 (13: mock_claude text file busy) -> impl-r23; v95 removed
+- 12-09 06:18 r22: PANES-59 written (State, detailed) + test of the selection part; check running (0.140.222)
+- 12-09 06:19 user: drafts 1 and WRITE-10/13 wording approved; large save = read the whole file under the lock; large docs must be editable (stage 5 before the hand-off). Plan updated
+- 12-09 06:25 dc3c99f2 (0.140.222 PANES-59; 3129) -> critic r98 in v96
+- 12-09 06:28 r24: approved drafts in specs (NOTESREP-20/21; WRITE-35..39 in new child waiting-backup.md; DOC-27..33 in new child large-documents.md, approved; WRITE-10/13 'text of the base'); asked for a clean patch on dc3c99f2. WRITE-14/15 'hash' -> question for the user (plan)
+- 12-09 06:28 critic r98: A8R-2 accepted (fixed); A8R-50/51 low (comments name PANES-59; front matter revision 2, date 12-09) fixed by me; check running (0.140.223); v96 removed
+- 12-09 06:30 user: short A6b (stage 5 and 7 in this branch; 3b, 4, 6 to a later branch). Plan updated
+- 12-09 06:31 user: enough review rounds -> only medium/high and check-breaking failures are fixed; low findings skipped as deferred. Plan updated
+- 12-09 06:32 user: merge main, at most 3 rounds of check and critic. Plan updated
+- 12-09 06:34 user: WRITE-14/15 'hash' -> 'text of the base' approved -> r24 adds it to its patch
+- 12-09 06:35 r23: TIS-13 (mock program written by a separate process), TIS-10/11 done; queued
+- 12-09 06:36 eae170a4 (0.140.223 A8R-50/51; 3129); its critic joins the next critic (AGENTS: a critic before 'fixed'). TIS-13 batch check running (0.140.224)
+- 12-09 06:42 d133f223 (0.140.224 TIS-13, TIS-10/11; 3130) -> critic r99 in v97 (also A8R-50/51 of eae170a4)
+- 12-09 06:43 critic r96 (360df68a, stage 3a): A6W-51/52 accepted; rows correct at 200 MB and 1 GB; A6W-90 high (long lines: the read of the view asked forever), A6W-91 medium (a note that grows past the budget while open drops out; write mode -> conflict and ~~), A6W-92 medium (find hit, link, step line or restored place opens at the top) -> impl-r26; A6W-93..97 low skipped (deferred)
+- 12-09 06:44 r24 patch (19 files, docs + test comments, incl. WRITE-14/15) applied on d133f223; check running (0.140.225)
+- 12-09 06:49 r25 stage-5a patch on d133f223 ready (8 files); queued after the r24 docs check
+- 12-09 06:50 r20: product bug fixed — Locked and Held unlock on drop (a forked child kept the flock until exec); folder_watch burst tests record what the wait heard. Open: a_new_file_in_a_folder_that_is_renamed_waits_for_the_rename flaky; one run lost ~30 tests' temp files (a test removing others' temp files?) -> r20 next. Queued after r24/r25
+- 12-09 06:50 f727c7cd (0.140.225 approved requirements in specs; 3130) -> critic r100 in v98. Stage 5a patch on f727c7cd: check running (0.140.226)
+- 12-09 06:54 critic r100 (f727c7cd): APR-1 medium (DOC-27 'three windows' vs ring of place windows), APR-2 medium (WRITE-13 'text of the base' vs large docs' stamp and block sums), APR-3 medium (DOC-33 bound not approved) -> asked the user with defaults; v98 removed
+- 12-09 06:57 3584cbff (0.140.226 stage 5a; 3142) -> critic r101 in v99. Lock fix (r20) check running (0.140.227)
+- 12-09 06:58 user: APR-1 and APR-2 wording ok; APR-3 asked why
+- 12-09 07:01 user: APR-3 -> no line numbers for large files; <=10 MB re-read as today; DOC-33 retired, new requirement -> impl-r27 (specs APR-1..3 + hide line numbers in the large view)
+- 12-09 07:04 d70af997 (0.140.227 unlock on drop; 3144) -> critic r102 in v100
+- 12-09 07:06 critic r99: TIS-10/11/13, A8R-50/51 accepted (fixed); TIS-20 medium (tests/write_mode_copies.rs:136 failed 1 of 2 full nextest runs) -> r21 (owns that file now); v97 removed. A8 report: only A8R-5 (the user's check at hand-off) open
+- 12-09 07:13 critic r101 (3584cbff, stage 5a): A6W-100 medium (a save over a waiting ~~ sends the whole file and backup as text to the core, diffed on the loop), A6W-101 medium (no test that a base whose sums do not cover the file is refused), A6W-102 medium (edits do not record their scan: a rescan with the same line count lets old line numbers overwrite new text) -> r25; v99 removed
+- 12-09 07:19 critic r102 (d70af997): fix sound; TIS-30 medium (shared read locks still held across a fork: left_backups may miss a config backup), TIS-31 medium (folder-watch test lost the 800 ms lower bound of the cap) -> r20; v100 removed
+- 12-09 07:29 r25: A6W-100..102 patch on d70af997 (8 files; Draft keeps its scan; backup check reads nothing); check running (0.140.228)
+- 12-09 07:29 r26: A6W-90..92 done (patch on d70af997; 100 MB of 512 KiB lines opens in 94 ms; open note that grows stays whole; place of an open waits for the scan). A6W-91 draft requirement -> the user (plan)
+- 12-09 07:35 572195bf (0.140.228 A6W-100..102; 3148) -> critic r103 in v101. r26 patch applied with -3 on 572195bf (clean); check running (0.140.229)
+- 12-09 07:36 r27: APR-1..3 written (DOC-27, DOC-31, WRITE-13; DOC-34 new; DOC-33 retired); large view already shows no line numbers, test added; patch on 3584cbff, queued after the r26 check
+- 12-09 07:42 8d38b7fc (0.140.229 A6W-90..92; 3152) -> critic r104 in v102. r27 spec patch on 8d38b7fc: check running (0.140.230)
+- 12-09 07:45 r20b patch (lock read_held TIS-30, folder_watch TIS-31, rename test answers_until): ready; temp folders were swept from outside the tests (all /tmp/zendo-* recreated after 06:26); open: meet_halfway tests fail ~1 in 25 cargo test --lib runs (1 s lock wait under load). Queued after the r27 check
+- 12-09 07:49 129582f6 (0.140.230 APR-1..3: DOC-27/31, WRITE-13, DOC-34 new, DOC-33 retired; 3153). r20b patch check running (0.140.231)
+- 12-09 07:50 critic r103 (572195bf): A6W-100..102 accepted (fixed); A6W-110 medium (Reconcile Choose/Look/Keep of a large file sends both whole texts to the core: perform_backup.rs:55) -> stage 5b (r28); v101 removed
+- 12-09 07:55 ab2a7d8e (0.140.231 TIS-30/31, rename test; 3155) -> critic r105 in v103 (also APR-1..3 of 129582f6)
+- 12-09 08:02 critic r105: TIS-30/31 and APR-1..3 accepted (fixed); approved-requirements report completed; TIS-40 medium (no test that read_with/read_within use read_held) -> impl-r29; v103 removed
+- 12-09 08:15 critic r104 (8d38b7fc): A6W-90/92 accepted (fixed); A6W-91 rejected -> A6W-121 medium (open note that grows read whole with no limit: 16 MiB 25.8 s 820 MB), A6W-120 medium (reopen of a grown large file: a line past the last scan gives a false 'no line') -> A6W-120 to impl-r30; A6W-121 needs the user (plan); v102 removed
+- 12-09 08:22 74b097fb (0.140.232 TIS-40 test; 3155). r28 (stage 5b) patch applied cleanly on ab2a7d8e in w
+- 12-09 08:26 critic r106 (74b097fb): TIS-40 accepted (fixed); TIS-41 low skipped (deferred). r21 patch: conflict with 5b only in cmd.rs in_order (moved to cmd_order.rs); resolved in v on top of a tmp 5b commit
+- 12-09 08:29 c7d7a9de (0.140.233 stage 5b + A6W-110; 3172) -> critic r107
+- 12-09 08:35 critic r107 (c7d7a9de): A6W-110 accepted (fixed); A6W-130/131 high, 132/133 medium -> impl-r28 (resumed); 134..136 low deferred. r30 patch (A6W-120) waits for r21 commit
+- 12-09 08:40 f67ae327 (0.140.234 A6R-40/41/42, TIS-20; 3183) -> critic r108
+- 12-09 08:46 ebe33fcc (0.140.235 A6W-120; 3187) -> critic r109
+- 12-09 08:47 critic r108 (f67ae327): A6R-40/41/42, TIS-20 accepted (fixed); A6R-50..52 low deferred; a6a-read-mode and test-isolation reports completed
+- 12-09 08:48 old draft reports: W2R-3, S81-82 low deferred; S76-55 no change needed (WRITE-4 approved); w2, stage8-part1, stage7-part6 completed; S74-6 -> critic r110 (WRITE-34)
+- 12-09 08:50 critic r109 (ebe33fcc): A6W-120 accepted (fixed); A6W-140 medium -> impl-r30 (resumed); 141/142 low deferred
+- 12-09 08:52 critic r110: S74-6 accepted (fixed, WRITE-34); stage7-part4 completed. r31 (A6W-130..133) check running (0.140.236)

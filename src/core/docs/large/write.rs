@@ -9,7 +9,7 @@
 //! goes on over them, as an op names lines of the document, not of the file. A scan of other bytes
 //! while the edits are not saved makes them a conflict (A6W-102): they stay, not saved, until a
 //! scan sees the bytes of their base again, or the user drops them.
-use super::{Draft, Scan};
+use super::{Draft, Scan, Written};
 use crate::core::shared::{Latest, Ticket};
 
 /// One change of the lines of the edited document: the lines `at..at + removed.len()` became the
@@ -39,6 +39,17 @@ impl Op {
     }
 }
 
+/// What the save of the draft did, as the write mode takes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Told {
+    /// The file holds these bytes.
+    Written(Written),
+    /// The file changed: nothing is written.
+    Changed,
+    /// Nothing is written for another reason: a backup that waits, a failure.
+    Other,
+}
+
 /// Where the save of the draft is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Saving {
@@ -64,6 +75,8 @@ pub struct Writing {
     since: Vec<Op>,
     /// The lines of the document that the running save writes.
     sent_lines: usize,
+    /// The bytes that the last save wrote, until the scan after it (A6W-132).
+    wrote: Option<Written>,
     save: Latest<()>,
     saving: Saving,
     /// A save was asked while one ran: it goes when the draft is over the saved file.
@@ -91,7 +104,7 @@ impl Writing {
     /// Write mode over the file of `scan`, with no edit.
     pub(super) fn new(scan: &Scan) -> Self {
         let draft = Draft::new(scan);
-        Self { draft, on: true, col: 0, undo: Vec::new(), redo: Vec::new(), since: Vec::new(), sent_lines: 0, save: Latest::new(()), saving: Saving::Idle, again: false, due: false, over: true, conflict: false, snapshot: None, changes: 0, asked: 0, warned: false }
+        Self { draft, on: true, col: 0, undo: Vec::new(), redo: Vec::new(), since: Vec::new(), sent_lines: 0, wrote: None, save: Latest::new(()), saving: Saving::Idle, again: false, due: false, over: true, conflict: false, snapshot: None, changes: 0, asked: 0, warned: false }
     }
 
     pub fn draft(&self) -> &Draft {
@@ -184,21 +197,21 @@ impl Writing {
         Some((self.save.start().0, Box::new(self.draft.clone())))
     }
 
-    /// The answer of the save with `ticket`, `written`: some true when it wrote the file, some
-    /// false when the file changed, none when it did not write for another reason. True when it
+    /// The answer of the save with `ticket`, as `told`. True when it
     /// wrote: the draft waits for the scan of the file, with the lines of the view `snapshot` from
     /// the line `top`. Else the edits stay in the draft, not saved, and the autosave waits for the
     /// next change; after a change of the file they are a conflict (A6W-102).
-    pub(super) fn saved(&mut self, ticket: Ticket, written: Option<bool>, (top, snapshot): (usize, Vec<String>)) -> bool {
+    pub(super) fn saved(&mut self, ticket: Ticket, told: Told, (top, snapshot): (usize, Vec<String>)) -> bool {
         if !self.save.resolve(ticket, ()) {
             return false;
         }
-        if written == Some(true) {
-            self.saving = Saving::Written;
+        let changed = told == Told::Changed;
+        if let Told::Written(written) = told {
+            (self.saving, self.wrote) = (Saving::Written, Some(written));
             self.snapshot = Some((top, snapshot.into_iter().map(|line| line.chars().take(SNAPSHOT_CHARS).collect()).collect()));
             return true;
         }
-        (self.saving, self.conflict) = (Saving::Idle, self.conflict || written == Some(false));
+        (self.saving, self.conflict) = (Saving::Idle, self.conflict || changed);
         self.since.clear();
         false
     }
@@ -219,11 +232,14 @@ impl Writing {
     }
 
     /// The draft over the scan of the file that the save wrote, with the ops made since. A scan
-    /// with other lines than the saved document, which another program changed after the write,
-    /// makes the ops made since a conflict.
+    /// of other bytes than the save wrote, which another program changed after the write, makes
+    /// the ops made since a conflict (A6W-132).
     fn rebase(&mut self, scan: &Scan) {
         let mut draft = Draft::new(scan);
-        let fits = draft.edits().lines() == self.sent_lines || self.since.is_empty();
+        // The ops made during the save count the lines of the bytes that it wrote: only a scan of
+        // those bytes is their base (A6W-132). With no such op, any scan is a base.
+        let wrote = self.wrote.take().is_some_and(|wrote| wrote.is_of(scan));
+        let fits = (wrote && draft.edits().lines() == self.sent_lines) || self.since.is_empty();
         let replayed = fits && self.since.iter().all(|op| draft.edits_mut().replace(op.at..op.at + op.removed.len(), op.added.clone()));
         self.saving = Saving::Idle;
         if !replayed {

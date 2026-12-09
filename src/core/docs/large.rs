@@ -35,7 +35,7 @@ mod registry;
 mod view;
 mod write;
 
-pub use draft::{Base, Draft, Saved, Sized, Waiting};
+pub use draft::{Base, Draft, Saved, Sized, Waiting, Written};
 pub use editing::{CONFLICT, Edit};
 pub use owner::Large;
 pub use write::{Op, Writing};

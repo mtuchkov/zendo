@@ -102,7 +102,9 @@ fn save_of(cmds: &[Cmd], text: &str) -> (String, LargeMsg) {
     let saves: Vec<LargeCmd> = asks(cmds).into_iter().filter(|ask| matches!(ask, LargeCmd::Save { .. })).collect();
     let [LargeCmd::Save { doc, ticket, path, draft }] = &saves[..] else { panic!("one save: {saves:?}") };
     let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).expect("the edits are over the file")).unwrap();
-    (saved, LargeMsg::Saved { doc: *doc, ticket: *ticket, path: path.clone(), answer: Ok(Saved::Written) })
+    let scan = scan_of(&saved);
+    let written = crate::core::docs::large::Written { len: scan.stamp.len, block: scan.index.block(), sums: scan.sums };
+    (saved, LargeMsg::Saved { doc: *doc, ticket: *ticket, path: path.clone(), answer: Ok(Saved::Written(written)) })
 }
 
 /// The answer `msg` with `saved` in place of what the save did.
@@ -298,4 +300,79 @@ fn the_autosave_saves_the_edits_after_a_pause() {
     let (saved, _) = save_of(&cmds, &text);
     assert_eq!(saved, format!("x{text}"));
     assert!(crate::core::app::step::update(&mut app, Msg::Tick, later).iter().all(|cmd| !matches!(cmd, Cmd::Large(LargeCmd::Save { .. }))));
+}
+
+/// The commands of the open of the large document `/r/other.log` in the note pane.
+fn open_other(app: &mut App) -> Vec<Cmd> {
+    let mut cmds = run(app, |app, cmds| crate::core::app::files::open_file(app, cmds, PathBuf::from("/r/other.log")));
+    let ticket = cmds.iter().find_map(|cmd| if let Cmd::OpenDocument { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("the open");
+    cmds.extend(step(app, Msg::LargeOpened { ticket, path: PathBuf::from("/r/other.log"), budget: BUDGET }));
+    cmds
+}
+
+/// The asks among `asks` for the document `doc`.
+fn of(doc: u64, asks: Vec<LargeCmd>) -> Vec<LargeCmd> {
+    asks.into_iter().filter(|ask| matches!(ask.task().0, crate::core::app::Task::Large(of, _) if of == doc)).collect()
+}
+
+/// Answers the scans and reads of the document `doc` among `asks`, and of their answers, with
+/// `text`; the commands of the saves that they ask for.
+fn answer_doc(app: &mut App, doc: u64, text: &str, asks_now: Vec<LargeCmd>) -> Vec<Cmd> {
+    let (mut queue, mut saves) = (of(doc, asks_now), Vec::new());
+    while let Some(ask) = queue.pop() {
+        match answer(&ask, text) {
+            Some(msg) => queue.extend(of(doc, asks(&step(app, msg)))),
+            None => saves.push(Cmd::Large(ask)),
+        }
+    }
+    saves
+}
+
+// A6W-130, WRITE-18: the open of another large document saves the edits of the one in write mode
+// first: none is lost.
+#[test]
+fn another_large_document_saves_the_edits_first() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (saved, _) = save_of(&open_other(&mut app), &text);
+    assert_eq!(saved, format!("a{text}"));
+    assert!(app.docs.large().saving(), "the exit waits for the save");
+}
+
+// A6W-131, WRITE-18: keys typed while a save runs, and then the open of another document: the
+// document stays until the save and the scan after it end, then the second save writes them; it
+// closes when nothing waits.
+#[test]
+fn the_edits_typed_during_a_save_are_saved_after_the_document_closes() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (saved, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    typed(&mut app, "b");
+    assert!(of(doc, asks(&open_other(&mut app))).iter().all(|ask| !matches!(ask, LargeCmd::Save { .. })), "one save runs");
+    assert!(app.docs.large().get(doc).is_some() && app.docs.large().saving(), "the document waits for its save");
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    let saves = answer_doc(&mut app, doc, &saved, scan);
+    let (again, written) = save_of(&saves, &saved);
+    assert!(again.starts_with("abline 000000\n"), "{}", &again[..20]);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    let rest = answer_doc(&mut app, doc, &again, scan);
+    assert!(rest.is_empty() && app.docs.large().get(doc).is_none() && !app.docs.large().saving(), "it closes when its saves end");
+}
+
+// A6W-132, A6W-133, WRITE-18: the scan after a save that sees a change from outside makes the
+// edits typed during the save a conflict, and the status line says so.
+#[test]
+fn a_change_after_the_write_is_a_conflict_with_its_message() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (saved, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    typed(&mut app, "b");
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    answer_all(&mut app, &saved.replacen("line 000001", "THEIR 00001", 1), scan);
+    assert!(app.docs.large().writing().unwrap().conflict());
+    assert!(flash(&app).contains("changed on the disk"), "{}", flash(&app));
 }

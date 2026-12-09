@@ -4,7 +4,7 @@
 //! write mode, with the text of the lines that it changes: no edit copies more than those lines.
 use std::ops::Range;
 
-use super::write::{Op, Writing};
+use super::write::{Op, Told, Writing};
 use super::{LargeCmd, Saved, Scan};
 use crate::core::app::Cmd;
 use crate::text::windows::{Edits, Line, Piece};
@@ -142,17 +142,18 @@ impl super::Large {
     /// file that it wrote, keeping the lines of the view until they are read; or the view shows
     /// the file on the disk, and the edits are a conflict (A6W-102).
     pub(super) fn saved(&mut self, ticket: crate::core::shared::Ticket, answer: &Result<Saved, String>, view: Range<usize>) -> Vec<Cmd> {
-        let written = match answer {
-            Ok(Saved::Written) => Some(true),
-            Ok(Saved::Changed) => Some(false),
-            _ => None,
+        let told = match answer {
+            Ok(Saved::Written(written)) => Told::Written(written.clone()),
+            Ok(Saved::Changed) => Told::Changed,
+            _ => Told::Other,
         };
+        let changed = told == Told::Changed;
         let snapshot: Vec<String> = self.rows(view.clone()).into_iter().map_while(|row| match row {
             super::Row::Text(text) | super::Row::Cut(text) => Some(text.into_owned()),
             _ => None,
         }).collect();
         let Some(writing) = self.writing.as_mut() else { return Vec::new() };
-        if !writing.saved(ticket, written, (view.start, snapshot)) && written != Some(false) {
+        if !writing.saved(ticket, told, (view.start, snapshot)) && !changed {
             return Vec::new();
         }
         self.scan()

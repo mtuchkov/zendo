@@ -125,6 +125,21 @@ fn the_edits_hold_the_added_text_only() {
     assert!(edits.memory() < 100_000 + 4096, "{} bytes", edits.memory());
 }
 
+// A6W-133, DOC-32: in a file with no newline at its end, an empty last line is saved with its
+// newline, so that the saved file has the lines of the document, and the scan of it counts them.
+#[test]
+fn an_empty_last_line_keeps_the_lines_of_the_document() {
+    let mut edits = Edits::new(2);
+    assert!(edits.replace(2..2, vec![String::new()]));
+    assert_eq!(applied("a\nb", &edits), "a\nb\n\n");
+    let mut edits = Edits::new(2);
+    assert!(edits.replace(1..2, vec![String::new()]));
+    assert_eq!(applied("a\r\nb", &edits), "a\r\n\r\n");
+    let mut edits = Edits::new(0);
+    assert!(edits.replace(0..0, vec![String::new()]));
+    assert_eq!(applied("", &edits), "\n");
+}
+
 /// An edit of a document of `n` lines: a range in it and the lines that take its place.
 fn edit_in(n: usize, (at, length, with): &(usize, usize, Vec<String>)) -> (Range<usize>, Vec<String>) {
     let start = at % (n + 1);
@@ -152,7 +167,10 @@ proptest! {
             list.splice(range, with);
         }
         prop_assert_eq!(edits.lines(), list.len());
-        prop_assert_eq!(applied(&text, &edits), joined(&list, text.ends_with('\n')));
+        // An empty last line keeps its newline: else the file would have one line less (A6W-133).
+        let saved = applied(&text, &edits);
+        prop_assert_eq!(&saved, &joined(&list, text.ends_with('\n') || list.last().is_some_and(String::is_empty)));
+        prop_assert_eq!(saved.matches('\n').count() + usize::from(!saved.is_empty() && !saved.ends_with('\n')), list.len());
         let windows = held(&text);
         for (n, line) in list.iter().enumerate() {
             prop_assert_eq!(edits.line(&windows, n), Line::Held(Cow::Borrowed(line.as_str())));

@@ -64,8 +64,9 @@ pub struct LargeDocs {
     owners: BTreeMap<u64, Large>,
     /// The read view of the large document that the note pane shows.
     view: Option<View>,
-    /// The documents that closed while their save ran: the exit waits for them (WRITE-7).
-    closed: std::collections::BTreeSet<u64>,
+    /// The documents that the note pane left while their save ran: each stays, with its draft,
+    /// until its saves and the scans after them end (A6W-131); the exit waits for them (WRITE-7).
+    leaving: std::collections::BTreeSet<u64>,
 }
 
 impl LargeDocs {
@@ -113,14 +114,14 @@ impl LargeDocs {
         let cmds = match event {
             LargeEvent::Write { step, height } => return self.write(step, height),
             LargeEvent::Hide => return self.hide(),
-            LargeEvent::Answer(msg) => self.update(msg),
+            LargeEvent::View { path, shape, height } => return self.view(path, shape, height),
+            LargeEvent::Answer(msg) => return self.answer(msg),
             LargeEvent::Open { path, shape } => self.open(path, shape).1,
             LargeEvent::Show { doc, view } => self.show(doc, view),
             LargeEvent::Ahead { doc, lines } => self.ahead(doc, lines),
             LargeEvent::Touched(doc) => self.touched(doc),
             LargeEvent::Reopen(doc) => self.reopen(doc),
             LargeEvent::Close(doc) => self.close(doc),
-            LargeEvent::View { path, shape, height } => self.view(path, shape, height),
             LargeEvent::Move { by, height } => self.moved(Some(by), height),
             LargeEvent::Fit { height } => self.moved(None, height),
         };
@@ -141,18 +142,18 @@ impl LargeDocs {
     }
 
     /// The view of the document at `path`: a new owner, unless the view shows it already; the
-    /// owner of another view closes.
-    fn view(&mut self, path: PathBuf, shape: Shape, height: usize) -> Vec<Cmd> {
+    /// owner of another view goes as the note pane leaves it, its edits saved first (A6W-130).
+    fn view(&mut self, path: PathBuf, shape: Shape, height: usize) -> Vec<Out> {
         if self.view.as_ref().is_some_and(|view| view.path() == path) {
-            return self.moved(None, height);
+            return self.moved(None, height).into_iter().map(Out::Cmd).collect();
         }
-        let mut cmds = self.view.take().map(|view| self.close(view.doc())).unwrap_or_default();
-        let (doc, scan) = self.open(path.clone(), shape);
+        let mut outs = self.hide();
+        let (doc, mut cmds) = self.open(path.clone(), shape);
         let view = View::new(doc, path, height);
-        cmds.extend(scan);
         cmds.extend(self.show(doc, view.lines()));
         self.view = Some(view);
-        cmds
+        outs.extend(cmds.into_iter().map(Out::Cmd));
+        outs
     }
 
     /// The view after the move `by`, or after a new height of the screen: the owner reads what no
@@ -173,14 +174,29 @@ impl LargeDocs {
     /// An answer of the runtime goes to the owner of its document; an answer for a document that
     /// closed is dropped. The answer of a save gets the lines of the view (`Large::saved`).
     pub fn update(&mut self, msg: LargeMsg) -> Vec<Cmd> {
+        self.answer(msg).into_iter().filter_map(|out| if let Out::Cmd(cmd) = out { Some(cmd) } else { None }).collect()
+    }
+
+    /// `update`, and a document that the note pane left closes once no save of it runs; edits
+    /// that its saves could not write go, and the status line says so (A6W-131).
+    fn answer(&mut self, msg: LargeMsg) -> Vec<Out> {
         let doc = msg.doc();
-        self.closed.remove(&doc);
         let shown = self.view.as_ref().filter(|view| view.doc() == doc).map_or(0..0, View::lines);
         let Some(owner) = self.owners.get_mut(&doc) else { return Vec::new() };
-        match msg {
+        let cmds = match msg {
             LargeMsg::Saved { ticket, answer, .. } => owner.saved(ticket, &answer, shown),
             msg => owner.update(msg),
+        };
+        let mut outs: Vec<Out> = cmds.into_iter().map(Out::Cmd).collect();
+        if !self.leaving.contains(&doc) || owner.writing().is_some_and(Writing::saving) {
+            return outs;
         }
+        if owner.writing().is_some_and(Writing::unsaved) {
+            outs.push(dropped(owner));
+        }
+        self.leaving.remove(&doc);
+        outs.extend(self.close(doc).into_iter().map(Out::Cmd));
+        outs
     }
 
     /// The write mode of the document of the view, while it has one.
@@ -195,7 +211,7 @@ impl LargeDocs {
 
     /// A save of a large document runs, or waits for its scan.
     pub fn saving(&self) -> bool {
-        !self.closed.is_empty() || self.owners.values().any(|owner| owner.writing().is_some_and(Writing::saving))
+        !self.leaving.is_empty() || self.owners.values().any(|owner| owner.writing().is_some_and(Writing::saving))
     }
 
     /// A step of write mode on the document of the view: the cursor moves with an edit, and the
@@ -235,20 +251,26 @@ impl LargeDocs {
         let doc = view.doc();
         let mut outs = Vec::new();
         if let Some(owner) = self.owners.get_mut(&doc) {
-            let save = owner.save();
-            let writing = owner.writing();
-            if writing.is_some_and(|writing| writing.conflict() && writing.draft().edits().edited()) {
-                let name = owner.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                outs.push(Out::Files(crate::core::app::Effect::Flash(format!("{name}: the edits that were not saved are dropped: the file changed on the disk"))));
+            outs.extend(owner.save().into_iter().map(Out::Cmd));
+            if owner.writing().is_some_and(|writing| writing.conflict() && writing.draft().edits().edited()) {
+                outs.push(dropped(owner));
             }
-            if writing.is_some_and(Writing::saving) {
-                self.closed.insert(doc);
+            // A save runs: the document stays until it and the scan after it end, and the edits
+            // typed meanwhile are saved after them (A6W-131).
+            if owner.writing().is_some_and(Writing::saving) {
+                self.leaving.insert(doc);
+                return outs;
             }
-            outs.extend(save.into_iter().map(Out::Cmd));
         }
         outs.extend(self.close(doc).into_iter().map(Out::Cmd));
         outs
     }
+}
+
+/// The words of edits of `owner` that are dropped: they could not be saved over the file.
+fn dropped(owner: &Large) -> Out {
+    let name = owner.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    Out::Files(crate::core::app::Effect::Flash(format!("{name}: the edits that were not saved are dropped: they could not be saved over the file on the disk")))
 }
 
 #[cfg(test)]

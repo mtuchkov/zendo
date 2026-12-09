@@ -155,10 +155,16 @@ pub(crate) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
 /// a quit waits for and that did not write keeps zendo open once (WRITE-7).
 pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: LargeMsg) {
     let told = match &msg {
-        LargeMsg::Saved { path, answer, .. } => Some((path.clone(), answer.as_ref().map(|saved| matches!(saved, Saved::Written)).map_err(String::clone), waiting(answer))),
+        LargeMsg::Saved { path, answer, .. } => Some((path.clone(), answer.as_ref().map(|saved| matches!(saved, Saved::Written(_))).map_err(String::clone), waiting(answer))),
         _ => None,
     };
+    let was = stuck(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Answer(msg)));
+    // A scan that makes the edits a conflict says so (A6W-102, A6W-132).
+    if !was && stuck(app) && told.is_none() {
+        let name = app.docs.large_view().and_then(|view| view.path().file_name()).unwrap_or_default().to_string_lossy().into_owned();
+        crate::core::app::info::flash(app, format!("{name}: {}", crate::core::docs::large::CONFLICT));
+    }
     let Some((path, written, waits)) = told else { return };
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let why = match (written, waits) {

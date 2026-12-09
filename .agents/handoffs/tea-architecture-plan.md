@@ -102,10 +102,92 @@ buffers are not processed again at each move of the window; each document keeps 
 a ring (circular buffer) of its own, so the buffers of one document never push out those of
 another.
 
+A6b stages (2026-12-08, defaults not yet shown to the user; each stage gets its own implementer
+and critic). Today the whole text is held three times: `Note.body`, `Editor.lines` and
+`Kept.src`; the transcript has no spill. (1) `Windows`: the head, tail and place windows with
+margins, a line index of byte offsets built by one streaming scan at open, a ring per
+document, within 10 MB in all. (2) A read of a byte range by a command off the loop with a
+ticket; until it answers, the view shows what it has and a "loading" row. (3) `Kept` over
+`Windows`: lines outside the windows are counted from the index; the A6a lights become sparse
+checkpoints; a key never waits for the disk. (4) Streaming prefetch while the user scrolls.
+(5) Writes: edits as a piece table over the file; the save takes the lock, checks that the file
+did not change (WRITE-*), streams the pieces into the atomic write, else the conflict dialog
+(default; the other choice, reading the whole file under the lock, holds it all in memory).
+(6) The transcript: an append-only spill file of zendo with the same `Windows`. (7) Release
+measurements at 10, 50, 200 and 1,000 MB: open, PgDn held, End, Home, memory held.
+(A6W-41, 2026-12-09) Limit for the drafts: after a rewrite in place of a block that no window holds, the line numbers are right after at most about 2 × ceil(length / budget) scans that extend the one before (A6W-60: the spot wraps at the length at the start of its round) (each checks the next "spot" of the budget size); a file up to the budget is checked whole each time.
+(A6b stage 3, default 2026-12-09, not yet shown to the user) A document larger than the budget of its windows opens in read mode from its windows; until stage 5 (writes) lands, write mode on such a document is refused with a line that says why. Stage 3 is done in parts with a critic each: 3a wires the owner into read mode (rows, loading rows, reads while scrolling, A6W-51, A6W-52); 3b makes the kept render and the geometry work over the windows with sparse checkpoints.
+Draft requirements for the user (no ID): at most three windows with margins per document and
+transcript, within 10 MB, the rest on disk; text not in memory is shown when its read off the
+loop ends; while the user scrolls, read ahead as many screens as scrolled so far; a ring of
+buffers per document; the save of a document larger than its windows writes from the file on
+disk and the edits, under the lock, with the rules of the writes of user data.
+
+(A3R-31, open choice, 2026-12-08) When the config change goes to a profile file that a second
+zendo holds, the change is refused with "a second zendo holds its lock" (default); the other
+choice is to apply it when the lock frees. To the user with the drafts.
+
+(A8R-2, draft for the user, 2026-12-08) "While the transcript has the keys, the wheel shall move
+the view and the cursor of the transcript together, as in read mode; a keyboard selection shall
+grow with the cursor." Default: keep the behaviour of 63ab7935 until the user decides.
+(A8R-2, approved by the user 2026-12-09: "оставляем так и записываем в требования": keep the behaviour of 63ab7935 and write it as a requirement of the transcript.)
+(A8R-5, for the user, at the very end: the user said to do it at the hand-off) Retry ctrl+click on transcript links with a build of this branch: the
+installed zendo is built from `main` and has none of the A8 fixes.
+
+(Status reports, the user 2026-12-09) The user needs a report of the plan status every 3
+minutes while the work runs: the state of each plan item one level deep, what is in work, what
+waits for the user.
+
+(A6R-41, for the user, 2026-12-09) WRITE-10 and WRITE-13 say that a save compares the hash of
+the base; since 9ed51b36 the code compares the bytes of the text (stronger, no hash on the loop).
+Default: keep the byte compare and change the words of WRITE-10/13 to "the text of the base" when
+the user approves; until then the finding stays open.
+
+(Decisions of the user, 2026-12-09) (1) The drafts for review are approved: the index.lock rule
+(A4), the config backup message (A3R-2), the explain button (A7), and the A6b drafts (three
+windows within 10 MB, reads off the loop, read ahead while scrolling, a ring per document, the
+save of a large document from the file on disk and the edits under the lock). They get IDs in
+their specifications. (2) WRITE-10 and WRITE-13 change "hash" to "the text of the base"
+(A6R-41). (3) The save of a large document reads the whole file under the lock, applies the
+edits and writes it with the rules of the writes of user data (the memory peaks during a save
+only). (4) Large documents must be editable: the refusal of write mode of stage 3a is only until
+stage 5 lands, and stage 5 (edits over the windows) is part of this branch before the hand-off.
+
+(For the user, 2026-12-09) WRITE-14 and WRITE-15 and some prose of the write specs still say
+"hash" of the base; the user approved the change for WRITE-10/13 only. The user approved on 2026-12-09: change them the same way.
+
+(Decision of the user, 2026-12-09: the short A6b) This branch finishes A6b with stage 5 (edits
+and the save of large documents) and stage 7 (release measurements at 10, 50, 200 and 1,000 MB).
+Stages 3b (markdown over the windows), 4 (read ahead while scrolling) and 6 (the chat transcript
+over windows with a spill file) move to a later branch after the merge; their requirements
+(DOC-27 for the transcript, DOC-29, DOC-31 and DOC-32 where they need those stages) stay
+approved and not implemented, and the hand-off lists them.
+
+(Decision of the user, 2026-12-09: enough review rounds) From now on: each remaining change
+gets one full check and one critic; only findings of medium or high severity, and test failures
+that break the full check, are fixed and reviewed again. Low findings get the outcome `skipped`
+with the note "deferred: the user stopped the review rounds on 2026-12-09" and are listed in the
+hand-off for a later branch.
+
+(Decisions of the user, 2026-12-09, on APR-1 and APR-2) DOC-27: "the head, the tail and the
+windows of the places viewed, in the ring of the document, together within 10 MB". The base check
+before a save: "the text of the base" for documents held whole, "the length and the block sums"
+for large documents (WRITE-13, DOC-31). APR-3: the user decided (2026-12-09): "do not show line numbers for large
+files"; files of 10 MB and less are held whole and read again after an external write (as
+today). DOC-33 (the bound) is retired; a new requirement says that the system shows no line
+numbers for a document larger than the budget of its windows.
+
+(A6W-102, 2026-12-09) Edits of a large document keep the scan they count over; a new scan of
+the file while edits are unsaved makes the save a conflict, never a write.
+
+(A6W-121, 2026-12-09: the critic measured that an open note that grows is read whole with no limit: 16 MiB took 25.8 s and 820 MB, 48 MiB 228 s and 2.4 GB; the draft below needs a limit; new default: an open note that grows past the budget moves to windows at the next safe point — at once in read mode, with a status line and the view kept at its place; in write mode after its edits are saved.) (A6W-91, for the user, 2026-12-09) Draft requirement: "An open document keeps how it is held
+(whole or in windows) until it is opened again: a note that grows past the budget while open
+stays a whole note, and a large file that shrinks stays in windows." Default: approve.
+
 (A8, the user 2026-12-08) Clicks on links in the chat transcript do not work: neither a URL nor a
 file that should open in a tab. Fix both, with tests that click through the hit map.
 
-(Final phase, the user 2026-12-08) When every change is done and every review is closed, merge
+(Final phase, the user 2026-12-09: "merge main 3 rounds": the merge of `main` gets at most three rounds of check and critic.) (Final phase, the user 2026-12-08) When every change is done and every review is closed, merge
 `main` into the branch (fetch first), run the full check, and hand the branch over to the user.
 
 Drafts for the review of the user (no ID until approved):
