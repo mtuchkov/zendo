@@ -23,9 +23,12 @@ const SLACK: Duration = Duration::from_millis(100);
 /// zendo leaves no lock of its own (B4B-201).
 const INDEX_WRITERS: [&str; 6] = ["add", "commit", "merge", "read-tree", "update-index", "checkout-index"];
 
-/// The lock of the index of `repo` and the record of a lock that zendo left.
+/// The lock of the index of `repo` and the record of a lock that zendo left, in the git folder:
+/// `.git`, or the folder that a `.git` file names (a linked worktree, a git folder apart, B4B-250).
 fn lock_of(repo: &Path) -> Option<(PathBuf, PathBuf)> {
-    let git_dir = repo.join(".git");
+    let dot = repo.join(".git");
+    let named = || std::fs::read_to_string(&dot).ok()?.lines().find_map(|l| l.strip_prefix("gitdir:")).map(|d| repo.join(d.trim()));
+    let git_dir = if dot.is_dir() { Some(dot.clone()) } else { named() }?;
     git_dir.is_dir().then(|| (git_dir.join("index.lock"), git_dir.join("zendo/killed-lock")))
 }
 

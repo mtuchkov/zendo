@@ -104,8 +104,8 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     let refused = match terminal {
         _ if missing.is_empty() => None,
         Some(t) => settle(who, &missing, t, cmd.saves).map(|()| None)?,
-        None if cmd.checks => Some(how_to_trust(&missing)),
-        None => return Err(how_to_trust(&missing)),
+        None if cmd.checks => Some(held_first(&who, how_to_trust(&missing))),
+        None => return Err(held_first(&who, how_to_trust(&missing))),
     };
     // The settings of the run: the profile file over the config (PROFILE-11, PROFILE-12).
     let run = super::layers::load(who.config, profile.as_deref());
@@ -219,6 +219,15 @@ fn ask(folders: &[PathBuf], input: &mut dyn BufRead, out: &mut dyn Write) -> boo
     let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
     let mut answer = String::new();
     input.read_line(&mut answer).is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
+}
+
+/// `text` after the line of the config that a second zendo holds, when this run read no whole text
+/// of it: the config may trust the folder (A3R-42).
+fn held_first(who: &Owner, text: String) -> String {
+    match super::settings_read::held_line(who.locks, who.config) {
+        Some(line) => format!("{line}\n{text}"),
+        None => text,
+    }
 }
 
 /// What zendo says where it cannot ask: the folder, and the two ways to trust it (TRUST-6).

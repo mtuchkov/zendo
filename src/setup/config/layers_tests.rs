@@ -398,3 +398,33 @@ fn a_change_does_not_choose_the_config_for_a_held_profile_file() {
     drop(held);
     assert_eq!(file, profile);
 }
+
+// PROFILE-23, WRITE-17, FAIL-1, A3R-40: a second zendo holds the profile file of the run, and this
+// run read no whole text of it. A change of a setting that the profile may not set is refused with
+// the message of the held file; it does not land in the profile when the lock frees. When the
+// profile reads again, the change goes to the config.
+#[test]
+fn a_change_is_refused_while_the_profile_file_is_held_unread() {
+    let config = files("set-held", "sound = true\n", &[("work", "music = false\n")]);
+    let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
+    let held = crate::atomic::lock(&locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    // The second zendo ends its write in 300 ms, within the wait of a lock.
+    let refused = std::thread::scope(|s| {
+        s.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::fs::write(&profile, "music = false\n").unwrap();
+            std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
+            drop(held);
+        });
+        let file = file_for_in(&locks, &config, Some("work"), "sound");
+        UserConfig::update(&locks, &file, |u| u.sound = Some(false))
+    });
+    assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
+    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
+    let file = file_for_in(&locks, &config, Some("work"), "sound");
+    assert_eq!(file, config);
+    assert_eq!(UserConfig::update(&locks, &file, |u| u.sound = Some(false)), Ok(()));
+    assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
+}

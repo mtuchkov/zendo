@@ -72,9 +72,26 @@ pub(crate) fn tell_held(locks: &Path, path: &Path) -> Option<String> {
     seen.told.clone()
 }
 
+/// The message of the settings file `path`, locked in `locks`, that a second zendo held while this
+/// run read it, also when it was said: for an error that stops the run (A3R-42).
+pub(crate) fn held_line(locks: &Path, path: &Path) -> Option<String> {
+    let mut run = run();
+    let seen = run.get_mut(&(locks.to_path_buf(), path.to_path_buf()))?;
+    seen.said |= seen.told.is_some();
+    seen.told.clone()
+}
+
 /// The messages of the held settings files that no one said yet, for the start; each is then said.
 pub fn untold_notices() -> Vec<String> {
     run().values_mut().filter(|s| !s.said).filter_map(|s| s.told.clone().inspect(|_| s.said = true)).collect()
+}
+
+/// As `refuse_unread`, after a new read of `path`, which tries a held lock once: a change of a file
+/// that a second zendo holds, of which this run has no whole text, is refused at once; it does not
+/// wait for the lock, and lands in no file that was chosen without its text (A3R-40).
+pub(crate) fn refuse_held(locks: &Path, path: &Path) -> Result<(), String> {
+    let _ = read_settings(locks, path);
+    refuse_unread(locks, path)
 }
 
 /// The messages of the settings files that a second zendo held while this run read them, for

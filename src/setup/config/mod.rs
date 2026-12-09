@@ -29,7 +29,7 @@ pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
 pub use read::Problem;
-pub(crate) use settings_read::{read_settings, refuse_unread};
+pub(crate) use settings_read::{read_settings, refuse_held, refuse_unread};
 pub use settings_read::{held_notices, untold_notices};
 
 use serde::{Deserialize, Serialize};
@@ -193,7 +193,7 @@ impl UserConfig {
     /// The read, the change and the write are under the lock of the file in `locks` (WRITE-17),
     /// `atomic::user_locks` in the program, so that no change of a second zendo is lost.
     pub fn update(locks: &Path, path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
-        no_file(path)?;
+        no_file(path).and_then(|()| refuse_held(locks, path))?;
         change::change_in_folder(locks, path, |bytes| {
             let mut cfg = Self::of_bytes(bytes);
             let before = cfg.copy();

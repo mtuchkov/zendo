@@ -77,56 +77,106 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The names that the `use` items of `text` bind, anywhere in the file, with the paths that they
-/// name: `use std::{fs::write as w, io}` binds `w` to `std::fs::write` (A3R-22).
-fn bound(text: &str) -> Vec<(String, Vec<String>)> {
-    struct Uses(Vec<(String, Vec<String>)>);
-    impl Uses {
-        fn tree(&mut self, prefix: &[String], tree: &syn::UseTree) {
-            let at = |name: &syn::Ident| prefix.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>();
-            let path = |name: &syn::Ident| if name == "self" { prefix.to_vec() } else { at(name) };
-            match tree {
-                syn::UseTree::Path(p) => self.tree(&at(&p.ident), &p.tree),
-                syn::UseTree::Name(n) => self.0.push((path(&n.ident).last().cloned().unwrap_or_default(), path(&n.ident))),
-                syn::UseTree::Rename(r) => self.0.push((r.rename.to_string(), path(&r.ident))),
-                // Each name of `std::fs`, under its own name (A3R-30).
-                syn::UseTree::Glob(_) => self.0.push(("*".into(), prefix.to_vec())),
-                syn::UseTree::Group(g) => g.items.iter().for_each(|item| self.tree(prefix, item)),
-            }
-        }
-    }
-    impl<'a> syn::visit::Visit<'a> for Uses {
-        fn visit_item_use(&mut self, item: &'a syn::ItemUse) {
-            self.tree(&[], &item.tree);
-        }
-        // `type F = std::fs::File;` names the type `F` too (A3R-30).
-        fn visit_item_type(&mut self, item: &'a syn::ItemType) {
-            if let syn::Type::Path(ty) = &*item.ty {
-                self.0.push((item.ident.to_string(), ty.path.segments.iter().map(|s| s.ident.to_string()).collect()));
-            }
-        }
-    }
-    let mut uses = Uses(Vec::new());
-    if let Ok(file) = syn::parse_file(text) {
-        syn::visit::Visit::visit_file(&mut uses, &file);
-    }
-    uses.0
+/// What the code of a file says, read with `syn` (A3R-22, A3R-30, A3R-41): the names that its
+/// `use` items and type aliases bind, with the paths that they name (`use std::{fs::write as w}`
+/// binds `w` to `std::fs::write`); the path of each expression, a qualified type first
+/// (`<std::fs::File>::create`); and the tokens of each macro, with no spaces.
+#[derive(Default)]
+struct Code {
+    bound: Vec<(String, Vec<String>)>,
+    paths: Vec<Vec<String>>,
+    macros: Vec<String>,
 }
 
-/// `text` calls a write of `calls`, also through a name of its own for `std::fs`, `File` or
-/// `OpenOptions` (`use std::fs as f; f::write(…)`), or imports a function of `imports` from
-/// `std::fs` under any name.
-fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
-    let named = |name: &str, path: &[String]| match path {
-        [std, fs, f] if std == "std" && fs == "fs" && imports.contains(&f.as_str()) => true,
-        [std, fs] if std == "std" && fs == "fs" && name == "*" => !imports.is_empty(),
-        [std, fs, ..] if std == "std" && fs == "fs" => {
-            let last = path.last().map(String::as_str).unwrap_or_default();
-            calls.iter().filter_map(|c| c.strip_prefix(&format!("{last}::"))).any(|rest| text.contains(&format!("{name}::{rest}")))
+fn names(path: &syn::Path) -> Vec<String> {
+    path.segments.iter().map(|s| s.ident.to_string()).collect()
+}
+
+impl Code {
+    fn of(text: &str) -> Code {
+        let mut code = Code::default();
+        if let Ok(file) = syn::parse_file(text) {
+            syn::visit::Visit::visit_file(&mut code, &file);
         }
+        code
+    }
+
+    fn tree(&mut self, prefix: &[String], tree: &syn::UseTree) {
+        let at = |name: &syn::Ident| prefix.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>();
+        let path = |name: &syn::Ident| if name == "self" { prefix.to_vec() } else { at(name) };
+        match tree {
+            syn::UseTree::Path(p) => self.tree(&at(&p.ident), &p.tree),
+            syn::UseTree::Name(n) => self.bound.push((path(&n.ident).last().cloned().unwrap_or_default(), path(&n.ident))),
+            syn::UseTree::Rename(r) => self.bound.push((r.rename.to_string(), path(&r.ident))),
+            // Each name of `std::fs`, under its own name (A3R-30).
+            syn::UseTree::Glob(_) => self.bound.push(("*".into(), prefix.to_vec())),
+            syn::UseTree::Group(g) => g.items.iter().for_each(|item| self.tree(prefix, item)),
+        }
+    }
+
+    /// `path` with its first name replaced by the path that a `use` or a type alias binds it to,
+    /// again for the path that comes, a few times.
+    fn resolve(&self, path: &[String]) -> Vec<String> {
+        let mut path = path.to_vec();
+        for _ in 0..4 {
+            match self.bound.iter().find(|(name, to)| Some(name) == path.first() && to.first() != Some(name)) {
+                Some((_, to)) => path = to.iter().chain(&path[1..]).cloned().collect(),
+                None => break,
+            }
+        }
+        path
+    }
+}
+
+impl<'a> syn::visit::Visit<'a> for Code {
+    fn visit_item_use(&mut self, item: &'a syn::ItemUse) {
+        self.tree(&[], &item.tree);
+    }
+
+    // `type F = std::fs::File;` names the type `F` too (A3R-30).
+    fn visit_item_type(&mut self, item: &'a syn::ItemType) {
+        if let syn::Type::Path(ty) = &*item.ty {
+            self.bound.push((item.ident.to_string(), names(&ty.path)));
+        }
+        syn::visit::visit_item_type(self, item);
+    }
+
+    fn visit_expr_path(&mut self, expr: &'a syn::ExprPath) {
+        let own = names(&expr.path);
+        let path = match &expr.qself {
+            Some(q) => match &*q.ty {
+                syn::Type::Path(ty) => names(&ty.path).into_iter().chain(own.into_iter().skip(q.position)).collect(),
+                _ => own,
+            },
+            None => own,
+        };
+        self.paths.push(path);
+        syn::visit::visit_expr_path(self, expr);
+    }
+
+    fn visit_macro(&mut self, mac: &'a syn::Macro) {
+        self.macros.push(mac.tokens.to_string().split_whitespace().collect());
+        syn::visit::visit_macro(self, mac);
+    }
+}
+
+/// `text` calls a write of `calls`: by its text, in the tokens of a macro, or by a path of the
+/// code through the names of its imports and type aliases (`use std::fs as f; f::write(…)`,
+/// `type F = File; F::create(…)`, `let w = std::fs::write`). An import of a function of `imports`
+/// from `std::fs`, under any name or by a glob, counts as a write too.
+fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
+    let code = Code::of(text);
+    let targets: Vec<Vec<&str>> = calls.iter().map(|c| c.trim_end_matches('(').split("::").collect()).collect();
+    let ends = |p: &[String]| targets.iter().any(|t| p.len() >= t.len() && p[p.len() - t.len()..].iter().zip(t).all(|(a, b)| a == b));
+    let imported = |name: &str, path: &[String]| match path {
+        [std, fs, f] if std == "std" && fs == "fs" => imports.contains(&f.as_str()),
+        [std, fs] if std == "std" && fs == "fs" => name == "*" && !imports.is_empty(),
         _ => false,
     };
-    calls.iter().any(|w| text.contains(w)) || bound(text).iter().any(|(name, path)| named(name, path))
+    calls.iter().any(|w| text.contains(w))
+        || code.macros.iter().any(|m| calls.iter().any(|c| m.contains(c)))
+        || code.paths.iter().any(|p| ends(&code.resolve(p)))
+        || code.bound.iter().any(|(name, path)| imported(name, path))
 }
 
 /// The files of `src`, from the root of the crate, that call a write of `calls` or import a
@@ -211,4 +261,24 @@ fn the_check_sees_a_glob_import_and_a_type_alias() {
     assert!(writes("type F = std::fs::File;\nfn p(a: &Path) { let _ = F::create(a); }", &WRITES, &WRITE_IMPORTS));
     assert!(writes("type O = std::fs::OpenOptions;\nfn p(a: &Path) { let _ = O::new().write(true).open(a); }", &WRITES, &WRITE_IMPORTS));
     assert!(!writes("type F = std::fs::File;\nfn p(a: &Path) { let _ = F::open(a); }", &WRITES, &WRITE_IMPORTS));
+}
+
+// FAIL-2, A3R-41: the check reads the code, not only its text: a type alias over a name of an
+// import, a function of `std::fs` kept in a variable or called with its types, a write in the
+// body of a macro, and a call on a qualified type.
+#[test]
+fn the_check_sees_the_writes_through_the_code() {
+    let forms = [
+        "use std::fs::File;\ntype F = File;\nfn p(a: &Path) { let _ = F::create(a); }",
+        "use std::fs;\ntype F = fs::File;\nfn p(a: &Path) { let _ = F::create(a); }",
+        "fn p(a: &Path) { let w = std::fs::write; let _ = w(a, b\"x\"); }",
+        "fn p(a: &Path) { let _ = std::fs::write::<_, _>(a, b\"x\"); }",
+        "macro_rules! put { ($p:expr) => { std::fs::write ($p, b\"x\") }; }",
+        "fn p(a: &Path) { let _ = <std::fs::File>::create(a); }",
+    ];
+    for form in forms {
+        assert!(writes(form, &WRITES, &WRITE_IMPORTS), "{form}");
+    }
+    assert!(writes("fn p(a: &Path, b: &Path) { let mv = std::fs::rename; let _ = mv(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(!writes("fn p(a: &Path) { let r = std::fs::read; let _ = <std::fs::File>::open(a); }", &WRITES, &WRITE_IMPORTS));
 }

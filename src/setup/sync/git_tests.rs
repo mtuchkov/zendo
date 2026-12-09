@@ -463,3 +463,39 @@ fn a_lock_that_is_gone_gets_no_step() {
     assert!(!failed.contains("by hand"), "{failed}");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// NOTESREP-16, FAIL-6 (B4B-250): the notes repo is a linked worktree, or keeps its git folder
+// apart: `.git` is a file that names the git folder, and the lock of the index is there. The step
+// names that lock.
+#[test]
+fn the_step_finds_the_lock_where_the_git_file_points() {
+    let (base, repo, locks) = notes_repo("git-file");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    let wt = base.join("wt");
+    git(&repo, &["worktree", "add", "-q", "-b", "wt", &wt.to_string_lossy()], Duration::from_secs(10)).unwrap();
+    let sep = base.join("sep");
+    git(&base, &["init", "-q", "--separate-git-dir", &base.join("sep.git").to_string_lossy(), &sep.to_string_lossy()], Duration::from_secs(10)).unwrap();
+    for (work, lock) in [(&wt, repo.join(".git/worktrees/wt/index.lock")), (&sep, base.join("sep.git/index.lock"))] {
+        std::fs::write(&lock, "").unwrap();
+        let failed = run(work, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+        assert!(failed.contains(&format!("delete {} by hand", std::fs::canonicalize(&lock).unwrap().display())), "{failed}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16 (B4B-251): the notes repo is reached through a link. Git names the lock by its
+// resolved path, and another message can name it by the path as given: each gets the step.
+#[test]
+fn the_step_finds_the_lock_by_each_form_of_its_path() {
+    let (base, repo, _locks) = notes_repo("link-path");
+    let link = base.join("link");
+    std::os::unix::fs::symlink(&repo, &link).unwrap();
+    std::fs::write(repo.join(".git/index.lock"), "").unwrap();
+    let resolved = run(&link, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+    let given = super::super::killed::with_step(&link, format!("fatal: Unable to create '{}': File exists.", link.join(".git/index.lock").display()));
+    for failed in [resolved, given] {
+        assert!(failed.contains("by hand"), "{failed}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}

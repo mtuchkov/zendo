@@ -666,3 +666,25 @@ fn the_held_config_is_named_before_the_trust_question() {
     assert!(named.is_some() && asked.is_some() && named < asked, "the held config first: {said}");
     assert!(super::super::settings_read::untold_notices().iter().all(|n| !n.contains(&path.display().to_string())), "named once");
 }
+
+// TRUST-1, FAIL-1, FAIL-6, A3R-42: with no terminal, a command stops in a folder that it does not
+// know as trusted; while a second zendo holds the config, of which this run read no whole text,
+// the error names the held config, which may trust the folder.
+#[test]
+fn with_no_terminal_the_error_names_the_held_config() {
+    let t = fresh("held-no-terminal");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let locks = path.with_file_name("locks");
+    std::fs::write(&path, "").unwrap();
+    let held = crate::atomic::lock(&locks, &path).unwrap();
+    std::fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
+    std::fs::write(&path, "sou").unwrap();
+    let _ = UserConfig::read_in(&locks, &path);
+    let (stopped, _) = run(&path, &main, false, None);
+    let (checked, _) = run(&path, &main, true, None);
+    drop(held);
+    let named = format!("cannot read {}", path.display());
+    assert!(stopped.as_ref().is_err_and(|e| e.contains(&named) && e.contains("is not trusted")), "{stopped:?}");
+    assert!(checked.is_ok_and(|env| env.untrusted.is_some_and(|u| u.contains(&named))), "a check names it too");
+}
