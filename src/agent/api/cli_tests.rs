@@ -17,11 +17,48 @@ fn mock_claude(name: &str, status: &str, answer: &str) -> PathBuf {
          echo '{{\"type\":\"system\",\"subtype\":\"init\"}}'\n\
          echo '{{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"{answer}\"}}'\n"
     );
-    std::fs::write(&path, script).unwrap();
-    let mut p = std::fs::metadata(&path).unwrap().permissions();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
-    std::fs::set_permissions(&path, p).unwrap();
+    program(&path, &script);
     path
+}
+
+/// Writes the program `text` at `path`, ready to run (TIS-13). A process of its own writes it: a
+/// program that another test starts holds each open file of this process from its fork to its
+/// exec, also a file open for writing, and the kernel runs no file that a process holds open for
+/// writing ("text file busy").
+fn program(path: &std::path::Path, text: &str) {
+    let wrote = std::process::Command::new("/bin/sh").args(["-c", "printf '%s' \"$2\" > \"$1\"", "sh"]).arg(path).arg(text).status();
+    assert!(wrote.as_ref().is_ok_and(std::process::ExitStatus::success), "the program {path:?} is not written: {wrote:?}");
+    let mut p = std::fs::metadata(path).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
+    std::fs::set_permissions(path, p).unwrap();
+}
+
+// The tests run in parallel (AGENTS.md, Tests): a program that a test writes runs at once, also
+// while other tests of the process start programs.
+#[cfg(unix)]
+#[test]
+fn a_written_program_runs_while_other_tests_start_programs() {
+    let dir = crate::test_folder::own(std::env::temp_dir().join(format!("zendo-claude-busy-{}", crate::test_folder::tag())));
+    std::fs::create_dir_all(&dir).unwrap();
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let start = |stop: std::sync::Arc<std::sync::atomic::AtomicBool>| {
+        std::thread::spawn(move || {
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                let _ = std::process::Command::new("/bin/sh").args(["-c", ":"]).status();
+            }
+        })
+    };
+    let others = [start(stop.clone()), start(stop.clone())];
+    let busy = (0..200)
+        .filter(|i| {
+            let path = dir.join(format!("program-{i}"));
+            program(&path, "#!/bin/sh\nexit 0\n");
+            std::process::Command::new(&path).status().is_err_and(|e| e.kind() == std::io::ErrorKind::ExecutableFileBusy)
+        })
+        .count();
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    others.into_iter().for_each(|other| other.join().unwrap());
+    assert_eq!(busy, 0, "{busy} of 200 programs were busy at their start");
 }
 
 fn api(path: &std::path::Path) -> Api {

@@ -484,15 +484,18 @@ fn each_test_thread_has_a_terminal_of_its_own() {
     assert!(!std::sync::Arc::ptr_eq(&mine, &theirs), "another thread has another one");
 }
 
-// FAIL-8 (TIS-1): the way back gives back the terminal that the writer of the frames holds before
-// it restores the terminal, and the writer writes nothing more.
+// FAIL-8 (TIS-1, TIS-11): the way back gives back the terminal that the writer of the frames
+// holds, and restores the terminal with its lock, so no write of a frame goes out during the
+// restore; the writer writes nothing more.
 #[test]
 fn the_way_back_takes_the_terminal_of_the_writer() {
     std::thread::spawn(|| {
         let writer = Restore::given();
-        let mut back = false;
-        Restore::given_back(|| back = writer.is_back());
+        let (mut back, mut locked) = (false, false);
+        Restore::given_back(|| (back, locked) = (writer.is_back(), writer.is_held()));
         assert!(back, "the terminal of the writer went back before the restore");
+        assert!(locked, "the restore runs with the lock of the terminal of the writer");
+        assert!(!writer.is_held(), "the way back lets the lock go after the restore");
         assert!(writer.hold().is_none(), "the writer gets the terminal no more");
     })
     .join()

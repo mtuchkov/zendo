@@ -163,7 +163,6 @@ fn stranger() -> std::process::Child {
     sleep.spawn().expect("a process of the test")
 }
 
-/// The process `pid` is there and not a zombie, after a moment for a kill to land.
 /// True when the process `pid` ignores the hang-up, within 10 s: the pid file of a `nohup` child
 /// is written at its fork, and `nohup` sets the hang-up aside only later. An end before that kills
 /// the child, so a test waits for it (the bit of SIGHUP in `SigIgn` of its status).
@@ -179,6 +178,7 @@ fn ignores_the_hang_up(pid: u32) -> bool {
     ignores()
 }
 
+/// The process `pid` is there and not a zombie, after a moment for a kill to land.
 fn alive(pid: u32) -> bool {
     std::thread::sleep(Duration::from_millis(150));
     !gone(pid)

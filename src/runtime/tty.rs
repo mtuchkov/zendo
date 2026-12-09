@@ -50,6 +50,12 @@ impl Shared {
     pub fn is_back(&self) -> bool {
         self.back.load(Ordering::SeqCst)
     }
+
+    /// A thread holds the lock of the terminal: a write, or the way back while it restores.
+    #[cfg(test)]
+    pub(super) fn is_held(&self) -> bool {
+        matches!(self.lock.try_lock(), Err(TryLockError::WouldBlock))
+    }
 }
 
 /// How the writer of the frames holds the terminal.
