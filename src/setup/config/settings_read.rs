@@ -18,21 +18,26 @@ struct Seen {
     held: bool,
     last: Option<Vec<u8>>,
     told: Option<String>,
+    unread: bool,
+    said: bool,
 }
 
-static RUN: Mutex<BTreeMap<PathBuf, Seen>> = Mutex::new(BTreeMap::new());
+/// What the run knows of each file, by the folder of its locks and its path.
+static RUN: Mutex<BTreeMap<(PathBuf, PathBuf), Seen>> = Mutex::new(BTreeMap::new());
 
-fn run() -> std::sync::MutexGuard<'static, BTreeMap<PathBuf, Seen>> {
+fn run() -> std::sync::MutexGuard<'static, BTreeMap<(PathBuf, PathBuf), Seen>> {
     RUN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The bytes of the settings file `path`, read under its shared lock in `locks`.
 pub(crate) fn read_settings(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
-    let tries = if run().get(path).is_some_and(|s| s.held) { 1 } else { BRIEF };
+    let key = (locks.to_path_buf(), path.to_path_buf());
+    let tries = if run().get(&key).is_some_and(|s| s.held) { 1 } else { BRIEF };
     let (read, held) = crate::atomic::read_within(locks, path, tries);
     let mut run = run();
-    let seen = run.entry(path.to_path_buf()).or_default();
+    let seen = run.entry(key).or_default();
     seen.held = held;
+    seen.unread = held && read.is_err() && seen.last.is_none();
     match read {
         Ok(bytes) => {
             seen.last = Some(bytes.clone());
@@ -45,6 +50,31 @@ pub(crate) fn read_settings(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
         }
         Err(error) => Err(error),
     }
+}
+
+/// The refusal of a change that depends on the text of the settings file `path`, locked in `locks`,
+/// when the last read
+/// of this run gave no whole text, because a second zendo held its lock: the defaults stand in for
+/// the file, and no change acts on them (FAIL-1, A3R-31, A3R-32).
+pub(crate) fn refuse_unread(locks: &Path, path: &Path) -> Result<(), String> {
+    match run().get(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| s.unread) {
+        true => Err(format!("cannot write {}: a second zendo holds its lock and writes it now, and this zendo could not read it: wait until it saves, or close it, then try again", path.display())),
+        false => Ok(()),
+    }
+}
+
+/// The message of the settings file `path`, locked in `locks`, that a second zendo held while this
+/// run read it, when no one said it yet: the trust question names the held config first (A3R-32).
+pub(crate) fn tell_held(locks: &Path, path: &Path) -> Option<String> {
+    let mut run = run();
+    let seen = run.get_mut(&(locks.to_path_buf(), path.to_path_buf())).filter(|s| !s.said)?;
+    seen.said = seen.told.is_some();
+    seen.told.clone()
+}
+
+/// The messages of the held settings files that no one said yet, for the start; each is then said.
+pub fn untold_notices() -> Vec<String> {
+    run().values_mut().filter(|s| !s.said).filter_map(|s| s.told.clone().inspect(|_| s.said = true)).collect()
 }
 
 /// The messages of the settings files that a second zendo held while this run read them, for

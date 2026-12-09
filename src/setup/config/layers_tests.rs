@@ -383,3 +383,18 @@ fn a_setup_save_keeps_the_settings_of_a_config_written_halfway() {
     assert_eq!(saved, Ok(()));
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\nwidth = 80\nsound = false\nmusic = false\n");
 }
+
+// PROFILE-23, WRITE-17, A3R-31: a second zendo holds the profile file of the run, and this run read
+// no whole text of it. The change does not go to the config from a guess: it goes to the profile
+// file, whose lock then refuses it or lets it read the whole text.
+#[test]
+fn a_change_does_not_choose_the_config_for_a_held_profile_file() {
+    let config = files("file-for-held", "sound = true\n", &[("work", "music = false\n")]);
+    let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
+    let held = crate::atomic::lock(&locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    let file = file_for_in(&locks, &config, Some("work"), "music");
+    drop(held);
+    assert_eq!(file, profile);
+}

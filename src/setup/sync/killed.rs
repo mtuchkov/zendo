@@ -89,15 +89,16 @@ fn free(proc: &Path, repo: &Path, lock: &Path) -> bool {
 }
 
 /// The failure `error` of a git of `repo` with the step for the user when it names the lock of the
-/// index of the repo, which is there: zendo deletes only a lock that it is sure its own git left,
-/// so the user deletes any other by hand when no git runs (NOTESREP-16, FAIL-6, B4B-210). The lock
-/// of another index, as an index of zendo's own in `.git/zendo`, gets no step (B4B-230).
+/// index of the repo by its path, and the lock is there: zendo deletes only a lock that it is sure
+/// its own git left, so the user deletes any other by hand when no git runs (NOTESREP-16, FAIL-6,
+/// B4B-210). The lock of another index, as an index of zendo's own in `.git/zendo`, has another
+/// path and gets no step (B4B-230); a lock that is gone gets none (B4B-241).
 pub(super) fn with_step(repo: &Path, error: String) -> String {
-    let named = error.split_once("Unable to create '").and_then(|(_, rest)| rest.split_once('\'')).map(|(lock, _)| PathBuf::from(lock));
-    let real = |p: &Path| p.canonicalize().ok();
-    let index = lock_of(repo).and_then(|(lock, _)| real(&lock));
-    match named.as_deref().and_then(real) {
-        Some(lock) if Some(&lock) == index.as_ref() => format!("{error} If it stays when no git runs in {}, delete {} by hand.", repo.display(), lock.display()),
-        _ => error,
+    // The path, which git does not translate, and not the words of git, which it does (B4B-240).
+    let Some((lock, _)) = lock_of(repo) else { return error };
+    let Ok(real) = lock.canonicalize() else { return error };
+    match [&lock, &real].iter().any(|p| error.contains(&*p.to_string_lossy())) {
+        true => format!("{error} If it stays when no git runs in {}, delete {} by hand.", repo.display(), real.display()),
+        false => error,
     }
 }

@@ -140,7 +140,15 @@ pub fn profile_file(config: &Path, name: &str) -> PathBuf {
 /// The file that a change of the setting `key` in zendo goes to: the profile file of the run when it
 /// sets the setting, else the config (PROFILE-23).
 pub fn file_for(config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
-    profile.map(|n| profile_file(config, n)).filter(|p| read_raw(&text_of(p)).all.contains_key(key)).unwrap_or_else(|| config.to_path_buf())
+    file_for_in(&crate::atomic::user_locks(), config, profile, key)
+}
+
+/// As `file_for`, with the files read under their locks in `locks`. A profile file that a second
+/// zendo holds, of which this run read no whole text, gets the change: its lock then refuses it or
+/// lets it read the whole text, and no guess sends the change to the config (A3R-31).
+pub fn file_for_in(locks: &Path, config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
+    let sets = |p: &PathBuf| read_raw(&text_in(locks, p)).all.contains_key(key) || super::refuse_unread(locks, p).is_err();
+    profile.map(|n| profile_file(config, n)).filter(sets).unwrap_or_else(|| config.to_path_buf())
 }
 
 /// The file that `zendo setup` writes: the profile file with `--profile <name>`, else the config
@@ -191,10 +199,6 @@ pub fn profile_is_there(config: &Path, name: &str) -> bool {
 /// second zendo that is halfway ends first, with a brief wait (WRITE-17, A3R-10, A3R-20).
 fn text_in(locks: &Path, path: &Path) -> String {
     super::read_settings(locks, path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
-}
-
-fn text_of(path: &Path) -> String {
-    text_in(&crate::atomic::user_locks(), path)
 }
 
 /// The settings of a run with the profile `name`, from the config file `config` and the profile

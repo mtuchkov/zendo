@@ -161,3 +161,23 @@ fn a_key_write_keeps_a_change_of_a_keymap_written_halfway() {
     let text = std::fs::read_to_string(&keymap).unwrap();
     assert!(text.starts_with("# mine\n[read]\nask = [\"alt-b\"]\n") && text.contains("peek_disk = [\"alt-p\"]"), "{text}");
 }
+
+// REKEY-16, WRITE-17, FAIL-1, A3R-31: a second zendo holds the config, with its backup, and this
+// run read no whole text of it. The change of the keys does not choose its file from the defaults
+// that stand in for the config: it is refused with the message of the held file, and the config
+// and the keymap file of the user keep their text.
+#[test]
+fn a_key_change_is_refused_while_the_config_is_held_unread() {
+    let d = dir("held");
+    let (cfg, mine, locks) = (d.join("config.toml"), d.join("mine.toml"), d.join("locks"));
+    std::fs::write(&mine, "[read]\n").unwrap();
+    let held = crate::atomic::lock(&locks, &cfg).unwrap();
+    std::fs::write(cfg.with_file_name("config.toml~~"), format!("keymap = \"{}\"\n", mine.display())).unwrap();
+    std::fs::write(&cfg, "keym").unwrap();
+    let got = write_keys(&locks, &cfg, None, Pane::Read, "ask", &keys(&["alt-x"]));
+    drop(held);
+    assert!(got.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock") && e.contains(&cfg.display().to_string())), "{got:?}");
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), "keym", "the config stays");
+    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "[read]\n", "the keymap of the user stays");
+    assert!(!d.join("keymap.toml").exists(), "no new keymap file");
+}

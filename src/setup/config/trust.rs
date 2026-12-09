@@ -164,13 +164,18 @@ fn found(cfg: &UserConfig, folder: &Path, home: &Path, user: Option<&str>) -> Op
 /// save (CMD-14), and not for the home folder or a folder above it, which hold the other folders
 /// of the user (TRUST-5); then the answer counts for this run (TRUST-8).
 fn settle(who: Owner, missing: &[PathBuf], t: Terminal, saves: bool) -> Result<(), String> {
+    // A config that a second zendo holds: its trust records are not known, so it is named first (A3R-32).
+    if let Some(line) = super::settings_read::tell_held(who.locks, who.config) {
+        let _ = writeln!(t.out, "zendo: {line}");
+    }
     if !ask(missing, t.input, t.out) {
         return Err(format!("{}, so zendo did not start", not_trusted(missing)));
     }
     let (wide, kept): (Vec<PathBuf>, Vec<PathBuf>) = missing.iter().cloned().partition(|f| who.home.is_some_and(|home| home.starts_with(f)));
     let saved = match who.user.filter(|u| !u.is_empty()) {
         _ if !saves => Err("zendo doctor writes no file".to_string()),
-        Some(user) => super::trust_save::save(who.locks, who.config, &kept, user),
+        // No wait for the lock of a config that a second zendo holds (A3R-32).
+        Some(user) => super::refuse_unread(who.locks, who.config).and_then(|()| super::trust_save::save(who.locks, who.config, &kept, user)),
         None => Err("zendo does not know the user (USER or HOME is not set)".to_string()),
     };
     let said = saved.err().map(|e| format!("{e}: the answer counts for this run only"));

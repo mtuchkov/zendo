@@ -89,7 +89,8 @@ fn bound(text: &str) -> Vec<(String, Vec<String>)> {
                 syn::UseTree::Path(p) => self.tree(&at(&p.ident), &p.tree),
                 syn::UseTree::Name(n) => self.0.push((path(&n.ident).last().cloned().unwrap_or_default(), path(&n.ident))),
                 syn::UseTree::Rename(r) => self.0.push((r.rename.to_string(), path(&r.ident))),
-                syn::UseTree::Glob(_) => {}
+                // Each name of `std::fs`, under its own name (A3R-30).
+                syn::UseTree::Glob(_) => self.0.push(("*".into(), prefix.to_vec())),
                 syn::UseTree::Group(g) => g.items.iter().for_each(|item| self.tree(prefix, item)),
             }
         }
@@ -97,6 +98,12 @@ fn bound(text: &str) -> Vec<(String, Vec<String>)> {
     impl<'a> syn::visit::Visit<'a> for Uses {
         fn visit_item_use(&mut self, item: &'a syn::ItemUse) {
             self.tree(&[], &item.tree);
+        }
+        // `type F = std::fs::File;` names the type `F` too (A3R-30).
+        fn visit_item_type(&mut self, item: &'a syn::ItemType) {
+            if let syn::Type::Path(ty) = &*item.ty {
+                self.0.push((item.ident.to_string(), ty.path.segments.iter().map(|s| s.ident.to_string()).collect()));
+            }
         }
     }
     let mut uses = Uses(Vec::new());
@@ -112,6 +119,7 @@ fn bound(text: &str) -> Vec<(String, Vec<String>)> {
 fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
     let named = |name: &str, path: &[String]| match path {
         [std, fs, f] if std == "std" && fs == "fs" && imports.contains(&f.as_str()) => true,
+        [std, fs] if std == "std" && fs == "fs" && name == "*" => !imports.is_empty(),
         [std, fs, ..] if std == "std" && fs == "fs" => {
             let last = path.last().map(String::as_str).unwrap_or_default();
             calls.iter().filter_map(|c| c.strip_prefix(&format!("{last}::"))).any(|rest| text.contains(&format!("{name}::{rest}")))
@@ -192,4 +200,15 @@ fn the_check_sees_the_writes_of_each_import() {
     assert!(writes("fn g() { use std::fs::{self as f}; f::rename(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
     assert!(!writes("use std::fs as f;\nfn g() { f::read(a); }", &WRITES, &WRITE_IMPORTS));
     assert!(!writes("use std::fs::File as F;\nfn g() { F::open(a); }", &WRITES, &WRITE_IMPORTS));
+}
+
+// FAIL-2, A3R-30: a glob import of `std::fs` brings each function that writes, and a type alias
+// of `File` or `OpenOptions` is a name of its own for it.
+#[test]
+fn the_check_sees_a_glob_import_and_a_type_alias() {
+    assert!(writes("use std::fs::*;\nfn p(a: &Path) { let _ = write(a, b\"x\"); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use std::fs::*;\nfn p(a: &Path, b: &Path) { let _ = rename(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(writes("type F = std::fs::File;\nfn p(a: &Path) { let _ = F::create(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("type O = std::fs::OpenOptions;\nfn p(a: &Path) { let _ = O::new().write(true).open(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(!writes("type F = std::fs::File;\nfn p(a: &Path) { let _ = F::open(a); }", &WRITES, &WRITE_IMPORTS));
 }

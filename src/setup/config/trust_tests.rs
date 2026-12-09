@@ -620,3 +620,49 @@ fn a_record_keeps_the_settings_of_a_config_written_halfway() {
     let cfg = UserConfig::load_from(&path);
     assert_eq!((cfg.width, cfg.sound, cfg.trusted_dirs.len()), (Some(80), Some(false), 1), "{}", std::fs::read_to_string(&path).unwrap());
 }
+
+// TRUST-5, FAIL-1, FAIL-6, A3R-32: a second zendo holds the config, which holds the trust records,
+// and this run read no whole text of it. The answer of the user counts for this run only: zendo
+// does not wait for the lock to save it, and says why.
+#[test]
+fn a_held_config_keeps_the_answer_for_this_run_with_no_wait() {
+    let t = fresh("held");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let locks = path.with_file_name("locks");
+    std::fs::write(&path, "").unwrap();
+    let held = crate::atomic::lock(&locks, &path).unwrap();
+    std::fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
+    std::fs::write(&path, "sou").unwrap();
+    let _ = UserConfig::read_in(&locks, &path);
+    let start = std::time::Instant::now();
+    let (yes, said) = run(&path, &main, false, Some("y\n"));
+    let took = start.elapsed();
+    drop(held);
+    assert!(yes.is_ok_and(|env| env.untrusted.is_none()), "the answer counts for this run");
+    assert!(said.contains("a second zendo holds its lock") && said.contains("this run only"), "{said}");
+    assert!(took < std::time::Duration::from_millis(500), "no wait for the lock: {took:?}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "sou", "the config stays");
+}
+
+// TRUST-2, FAIL-6, A3R-32: a second zendo holds the config, which holds the trust records, and
+// this run read no whole text of it. zendo names the held config before it asks about the trust,
+// so that the user knows why it asks, and names it once.
+#[test]
+fn the_held_config_is_named_before_the_trust_question() {
+    let t = fresh("held-first");
+    let (main, _) = repository(&t);
+    let path = t.join("config.toml");
+    let locks = path.with_file_name("locks");
+    std::fs::write(&path, "").unwrap();
+    let held = crate::atomic::lock(&locks, &path).unwrap();
+    std::fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
+    std::fs::write(&path, "sou").unwrap();
+    let _ = UserConfig::read_in(&locks, &path);
+    let (_, said) = run(&path, &main, false, Some("n\n"));
+    drop(held);
+    let named = said.find(&format!("cannot read {}", path.display()));
+    let asked = said.find("[y/N]");
+    assert!(named.is_some() && asked.is_some() && named < asked, "the held config first: {said}");
+    assert!(super::super::settings_read::untold_notices().iter().all(|n| !n.contains(&path.display().to_string())), "named once");
+}

@@ -19,8 +19,11 @@ pub fn write_keys(locks: &Path, cfg: &Path, profile: Option<&Path>, pane: Pane, 
     // `[keys]` goes over a keymap file, and the profile over the config: the file that gives the
     // action its keys now gets the new ones.
     let sets = |u: &UserConfig| u.keys.get(pane.name()).is_some_and(|m| m.contains_key(action));
-    let over = profile.filter(|p| p.is_file()).map(|p| (p, UserConfig::load_from(p)));
-    let user = UserConfig::load_from(cfg);
+    // The file is chosen from the texts read under their locks; never from the defaults that stand
+    // in for a file that a second zendo holds (A3R-31).
+    let over = profile.filter(|p| p.is_file()).map(|p| (p, UserConfig::read_in(locks, p).0));
+    let user = UserConfig::read_in(locks, cfg).0;
+    over.iter().try_for_each(|(p, _)| super::refuse_unread(locks, p)).and_then(|()| super::refuse_unread(locks, cfg))?;
     let in_keys = over.as_ref().filter(|(_, o)| sets(o)).map(|(p, _)| *p).or(sets(&user).then_some(cfg));
     if let Some(file) = in_keys {
         UserConfig::update(locks, file, |u| drop(u.keys.entry(pane.name().into()).or_default().insert(action.into(), KeySpec::Many(specs))))?;

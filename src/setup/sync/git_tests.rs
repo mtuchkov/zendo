@@ -433,3 +433,33 @@ fn the_step_is_only_for_the_lock_of_the_index_that_fails() {
     assert!(failed.contains("by hand") && failed.contains(&std::fs::canonicalize(&index).unwrap().display().to_string()), "{failed}");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// NOTESREP-16, FAIL-6 (B4B-240): git speaks the language of the user. The step for the lock of the
+// index comes in each language: zendo finds the lock by its path, not by the words of git.
+#[test]
+fn the_step_comes_in_each_language_of_git() {
+    let (base, repo, locks) = notes_repo("step-language");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    let lock = repo.join(".git/index.lock");
+    std::fs::write(&lock, "").unwrap();
+    let real = std::fs::canonicalize(&lock).unwrap();
+    let env = [("LC_ALL", OsStr::new("de_AT.UTF-8")), ("LANGUAGE", OsStr::new("de"))];
+    let german = with_env(&repo, &["add", "-A"], None, &env, Duration::from_secs(5)).unwrap_err();
+    let translated = [format!("Schwerwiegend: Konnte '{}' nicht erstellen: Datei existiert.", real.display()), format!("фатальная ошибка: не удалось создать «{}»: Файл существует.", lock.display())];
+    for failed in std::iter::once(german).chain(translated.into_iter().map(|t| super::super::killed::with_step(&repo, t))) {
+        assert!(failed.contains("by hand") && failed.contains(&format!("delete {} by hand", real.display())), "{failed}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, FAIL-6 (B4B-241): git failed on the lock of the index, and the lock went before
+// zendo tells the failure: no step tells the user to delete a file that is not there.
+#[test]
+fn a_lock_that_is_gone_gets_no_step() {
+    let (base, repo, _locks) = notes_repo("step-gone");
+    let lock = repo.join(".git/index.lock");
+    let failed = super::super::killed::with_step(&repo, format!("fatal: Unable to create '{}': File exists.", lock.display()));
+    assert!(!failed.contains("by hand"), "{failed}");
+    let _ = std::fs::remove_dir_all(&base);
+}

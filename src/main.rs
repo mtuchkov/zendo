@@ -61,8 +61,9 @@ fn parse() -> Result<Run> {
         config::layers::use_profile(p);
     }
     let run = UserConfig::load();
-    // A settings file that a second zendo holds: the run has the text read before, or the defaults (A3R-23).
-    config::held_notices().iter().for_each(|n| eprintln!("zendo: {n}"));
+    // A settings file that a second zendo holds: the run has the text read before, or the defaults;
+    // the trust question named the config already (A3R-23, A3R-32).
+    config::untold_notices().iter().for_each(|n| eprintln!("zendo: {n}"));
     let (notes_cfg, notes_off, notes_dir) = notes_of_run(&run, &env, a.notes_set, &root, &repo_notes);
     if let (Some(e), "notes") = (&notes_off, a.sub) {
         bail!("{e}");
