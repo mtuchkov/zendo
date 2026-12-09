@@ -18,9 +18,12 @@ pub enum Msg {
     /// A key while a question about a file is open, with its action of `[question]`, in the
     /// repository `root`.
     Prompt { key: KeyEvent, act: Option<crate::keys::QuestionAct>, root: PathBuf },
-    /// The operation of the last question waits for the reason `why`: the question opens again
-    /// with its text, and its line says why (B4B-245, B4B-261).
-    AskAgain(String),
+    /// The operation of the last question waits for the move of this path: the question opens
+    /// again with its text, and its line says why (B4B-245, B4B-261).
+    AskAgain(PathBuf),
+    /// The tree moved `old` to `new`, both from the root of the repository: the paths of the open
+    /// question follow (B4B-281).
+    PromptMoved { old: PathBuf, new: PathBuf },
     /// `project-structure.toml` as the runtime read it; the tree view `saved` and `all` of the state.
     Structure { now: Box<StructureNow>, saved: String, all: bool },
     /// The runtime did the file operation `op` at `at`, or refused it.
@@ -92,9 +95,10 @@ pub enum Msg {
 }
 
 impl Files {
-    /// Why the operation of the open question waits, until its next key (B4B-261).
-    pub fn prompt_waits(&self) -> Option<&str> {
-        self.prompt_why.as_ref().filter(|(prompt, _)| self.prompt.as_ref() == Some(prompt)).map(|(_, why)| why.as_str())
+    /// The move that the operation of the open question waits for, until its next key or a change
+    /// of the question (B4B-261, B4B-281).
+    pub fn prompt_waits(&self) -> Option<&std::path::Path> {
+        self.prompt_why.as_ref().filter(|(prompt, _)| self.prompt.as_ref() == Some(prompt)).map(|(_, path)| path.as_path())
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Effect> {
@@ -102,9 +106,13 @@ impl Files {
             Msg::Tree { act, works } => self.tree_act(act, works),
             Msg::Confirm(yes) => self.key_confirm(yes),
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
-            Msg::AskAgain(why) => {
+            Msg::AskAgain(path) => {
                 self.prompt = self.prompt.take().or_else(|| self.prompt_asked.take());
-                self.prompt_why = self.prompt.clone().map(|prompt| (prompt, why));
+                self.prompt_why = self.prompt.clone().map(|prompt| (prompt, path));
+                None
+            }
+            Msg::PromptMoved { old, new } => {
+                self.prompt.iter_mut().for_each(|prompt| prompt.moved(&old, &new));
                 None
             }
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
@@ -150,8 +158,10 @@ impl Files {
         let effect = match (op, result) {
             (FileOp::Delete { path }, Ok(_)) => Effect::Deleted(self.deleted(&path)),
             (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
+                // The file that opens, or its folder, moved (B4B-262, B4B-282).
+                let file = self.open_moved(|path| (path == old.as_path()).then(|| target.clone()));
                 self.moved(&old, &target);
-                reopen = self.moved_inside(&old, &target);
+                reopen = self.moved_inside(&old, &target).or(file);
                 self.record_move(&old, &target);
                 Effect::Moved { old, target, done }
             }

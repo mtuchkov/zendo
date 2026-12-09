@@ -681,14 +681,81 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     assert!(!said.iter().any(|cmd| matches!(cmd, Cmd::File(_))), "{said:?}");
     assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
     assert_eq!(text(&app), Some(typed.clone()), "the question stays with the typed name");
-    // B4B-261: the line of the question on the screen shows the typed name and why it waits.
+    // B4B-261, B4B-280: the line of the question on the screen shows the typed name, the way out
+    // and why it waits, also on 80 columns.
+    for width in [160, 80] {
+        let last = last_row(&mut app, width);
+        assert!(last.contains(&typed) && last.contains("waits") && last.contains("esc cancel"), "{width}: {last}");
+    }
+    // B4B-285: a key that changes nothing in the question ends the words.
+    let mut cmds = crate::core::app::Commands::default();
+    let before = app.docs.files().prompt().cloned();
+    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Up));
+    assert_eq!(app.docs.files().prompt(), before.as_ref(), "the key changes nothing in the question");
+    let last = last_row(&mut app, 160);
+    assert!(last.contains(&typed) && !last.contains("waits") && last.contains("ok"), "{last}");
+}
+
+/// The question of a new file `docs/notes/f/n`, with `enter`, while the rename of `f` to `g` from
+/// the tree waits: the model, and the rename.
+fn a_new_file_that_waits_for_a_rename() -> (App, FileOp) {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, _) = one_note(&at("f/a.md"));
+    app.cfg.root = PathBuf::from("/r");
+    let rename = FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") };
+    assert!(goes(&mut app, rename.clone()), "the rename goes");
+    let mut cmds = crate::core::app::Commands::default();
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act: crate::core::app::TreeAct::New { folder: false }, works: false }));
+    let suggested = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
+    (0..suggested).for_each(|_| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace)));
+    "docs/notes/f/n".chars().for_each(|c| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c))));
+    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
+    drop(crate::core::app::step::finish(&mut app, cmds));
+    assert!(last_row(&mut app, 160).contains("waits"), "the question waits");
+    (app, rename)
+}
+
+#[test]
+fn a_question_that_waits_follows_the_rename_that_it_waits_for() {
+    // FILES-16, FILES-13 (B4B-281): the question of a new file `f/n` waits for the rename of `f` to
+    // `g`; at the answer of the rename the words end, the typed name follows the folder, and
+    // `enter` makes the file in `g`.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, rename) = a_new_file_that_waits_for_a_rename();
+    drop(crate::core::app::step::update(&mut app, Msg::FileDone { op: rename, result: Ok(None) }, crate::testing::now()));
+    let text = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string());
+    assert_eq!(text.as_deref(), Some("docs/notes/g/n"), "the typed name follows the folder");
+    let last = last_row(&mut app, 160);
+    assert!(!last.contains("waits"), "{last}");
+    let mut cmds = crate::core::app::Commands::default();
+    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
+    let said = crate::core::app::step::finish(&mut app, cmds);
+    assert!(said.iter().any(|cmd| matches!(cmd, Cmd::File(FileOp::Make { path, .. }) if *path == at("g/n.md"))), "{said:?}");
+}
+
+#[test]
+fn a_question_that_waits_says_nothing_of_a_refused_rename() {
+    // FILES-16, S76-36 (B4B-281): the rename that the question waits for is refused: the wait ends,
+    // and the line of the question no longer says that it waits; the typed name stays.
+    let (mut app, rename) = a_new_file_that_waits_for_a_rename();
+    let refused = Msg::FileDone { op: rename, result: Err(crate::core::app::Refusal::Failed("busy".into())) };
+    drop(crate::core::app::step::update(&mut app, refused, crate::testing::now()));
+    let text = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string());
+    assert_eq!(text.as_deref(), Some("docs/notes/f/n"), "the typed name stays");
+    let last = last_row(&mut app, 160);
+    assert!(!last.contains("waits"), "{last}");
+}
+
+/// The last row of the screen of `app`, drawn `width` columns wide and 30 rows high.
+fn last_row(app: &mut App, width: u16) -> String {
     let at = crate::testing::now();
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 30 }, at);
-    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 30)).expect("a terminal");
-    terminal.draw(|f| drop(crate::core::ui::draw(f, &app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).expect("a draw");
+    crate::core::app::step::update(app, Msg::Resize { width, height: 30 }, at);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(width, 30)).expect("a terminal");
+    terminal.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).expect("a draw");
     let buffer = terminal.backend().buffer().clone();
-    let last: String = (0..160).map(|x| buffer[(x, 29)].symbol().to_string()).collect();
-    assert!(last.contains(&typed) && last.contains("waits"), "{last}");
+    (0..width).map(|x| buffer[(x, 29)].symbol().to_string()).collect()
 }
 
 #[test]
@@ -700,13 +767,57 @@ fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
     let (mut app, mut cmds) = one_note(&at("f/a.md"));
     crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
-    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/b.md"));
+    for (old, target, now) in [("f", "g", "g/b.md"), ("g/b.md", "g/c.md", "g/c.md")] {
+        let said = open_then_move(&mut app, (&at("f/b.md"), &at(old), &at(target)));
+        assert_eq!(app.docs.files().opening(), Some(&at(now)), "the open follows the move of {old}");
+        assert!(said.iter().any(|cmd| matches!(cmd, Cmd::OpenDocument { path, .. } if *path == at(now))), "{said:?}");
+        // B4B-283, B4B-285: the open keeps its place, its write mode and its start.
+        assert_eq!(app.docs.files().place(), Some(&crate::core::app::Place::Line(7)), "the place of the open");
+        assert!(app.docs.files().writes_when_open(), "write mode starts when it shows");
+        assert_eq!(app.docs.files().loading().map(|(_, since)| since), Some(app_start()), "the open started when the user asked");
+    }
+}
+
+/// The start of the opens of `open_then_move`.
+fn app_start() -> std::time::Instant {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    *START.get_or_init(|| std::time::Instant::now() - std::time::Duration::from_secs(60))
+}
+
+/// The user opens `open` at line 7, in write mode, from `app_start`, unless it opens already;
+/// then the tree moves `old` to `target`, and the answer comes first: the commands of the answer.
+fn open_then_move(app: &mut App, (open, old, target): (&Path, &Path, &Path)) -> Vec<Cmd> {
+    let mut cmds = crate::core::app::Commands::default();
+    if app.docs.files().opening().is_none() {
+        super::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Open { path: open.to_path_buf(), at: app_start() }));
+        super::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(7))));
+        super::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::WriteWhenOpen));
+        drop(crate::core::app::step::finish(app, cmds));
+    }
+    assert!(app.docs.files().opening().is_some(), "the open waits");
+    let done = Msg::FileDone { op: FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done: Some("renamed") }, result: Ok(None) };
+    crate::core::app::step::update(app, done, crate::testing::now())
+}
+
+#[test]
+fn a_late_refusal_of_an_earlier_open_says_nothing() {
+    // DOC-12, TICKET-1, FAIL-1 (B4B-284): the open of `f/b.md` goes on under new tickets while the
+    // tree renames `f` to `g` and back; the refusal of its first ticket then comes: the open still
+    // waits, and the screen says nothing of it.
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, mut cmds) = one_note(&at("f/a.md"));
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
-    assert_eq!(app.docs.files().opening(), Some(&at("f/b.md")));
-    let done = Msg::FileDone { op: FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }, result: Ok(None) };
-    let said = crate::core::app::step::update(&mut app, done, crate::testing::now());
-    assert_eq!(app.docs.files().opening(), Some(&at("g/b.md")), "the open follows the folder");
-    assert!(said.iter().any(|cmd| matches!(cmd, Cmd::OpenDocument { path, .. } if *path == at("g/b.md"))), "{said:?}");
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/b.md"));
+    let first = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)).iter().find_map(|cmd| if let Cmd::OpenDocument { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("the open");
+    for (old, target) in [("f", "g"), ("g", "f")] {
+        let done = Msg::FileDone { op: FileOp::Move { old: at(old), target: at(target), done: Some("renamed") }, result: Ok(None) };
+        drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
+    }
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files_open::open_refused(&mut app, &mut cmds, first, at("f/b.md"), "No such file or directory (os error 2)".to_string());
+    assert_eq!(app.docs.files().opening(), Some(&at("f/b.md")), "the open of now still waits");
+    assert!(!app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("No such file")), "{:?}", app.status.flash());
 }
 
 #[test]

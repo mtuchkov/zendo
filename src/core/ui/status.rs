@@ -264,9 +264,10 @@ fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     spans.push(Span::styled(format!("{ghost} "), Style::new().fg(t.dim).bg(t.panel)));
     let key = |a| app.keys.first(crate::keys::Pane::Question, a);
     let tab = if ghost.is_empty() { String::new() } else { format!("   {} complete", key("complete")) };
-    // The operation waits: the line says why in place of the keys (B4B-261).
-    match app.docs.files().prompt_waits() {
-        Some(why) => spans.extend([Span::styled(format!("   {why}"), Style::new().fg(t.fg)), Span::styled("   esc cancel", Style::new().fg(t.dim))]),
+    // The operation waits: the line has the way out, then why, in place of the keys; a narrow
+    // screen cuts the words first (B4B-261, B4B-280).
+    match crate::core::app::files_apply::prompt_waits(app) {
+        Some(why) => spans.extend([Span::styled("   esc cancel", Style::new().fg(t.dim)), Span::styled(format!("   {why}"), Style::new().fg(t.fg))]),
         None => spans.push(Span::styled(format!("{tab}   {} ok   esc cancel", key("ok")), Style::new().fg(t.dim))),
     }
     f.set_cursor_position((area.x + (used + text.cursor_width()) as u16, area.y));

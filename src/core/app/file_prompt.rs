@@ -26,6 +26,23 @@ impl FilePrompt {
         }
     }
 
+    /// The tree moved `old` to `new`, both from the root of the repository: a path of the question
+    /// in it follows, the file and the typed path (B4B-281).
+    pub(super) fn moved(&mut self, old: &std::path::Path, new: &std::path::Path) {
+        let follow = |path: &std::path::Path| path.strip_prefix(old).ok().map(|rest| if rest.as_os_str().is_empty() { new.to_path_buf() } else { new.join(rest) });
+        if let FilePrompt::Delete(rel) | FilePrompt::Rename(rel, _) | FilePrompt::Move(rel, _) = self
+            && let Some(to) = follow(rel)
+        {
+            *rel = to;
+        }
+        if let FilePrompt::Move(_, text) | FilePrompt::NewFile(text) | FilePrompt::NewFolder(text) = self
+            && let Some(to) = follow(std::path::Path::new(text.text()))
+        {
+            let end = if text.text().ends_with('/') { "/" } else { "" };
+            text.set(&format!("{}{end}", to.display()));
+        }
+    }
+
     pub(super) fn field_mut(&mut self) -> Option<&mut Field> {
         match self {
             FilePrompt::Delete(_) => None,

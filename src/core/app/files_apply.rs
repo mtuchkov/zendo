@@ -143,6 +143,9 @@ fn file_moved(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path, don
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::CloseFilter);
     let new_rel = target.strip_prefix(&app.cfg.root).unwrap_or(target).to_path_buf();
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::Reveal(new_rel.clone()));
+    // A question about a path in it follows it (B4B-281).
+    let old_rel = old.strip_prefix(&app.cfg.root).unwrap_or(old).to_path_buf();
+    docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::PromptMoved { old: old_rel, new: new_rel.clone() }));
     crate::core::app::info::flash(app, format!("{done} to {}", crate::core::app::info::rel(app, target)));
 }
 
@@ -211,14 +214,21 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::Moved { old: target.to_path_buf(), new: old.to_path_buf() }));
 }
 
+/// Why the operation of the open question waits, while the move that it waits for still waits
+/// (B4B-261, B4B-281).
+pub(crate) fn prompt_waits(app: &App) -> Option<String> {
+    let path = app.docs.files().prompt_waits()?;
+    let waits = app.docs.moves_under(path) || app.docs.tree_moves_under(path).is_some();
+    waits.then(|| format!("waits for {}", path.strip_prefix(&app.cfg.root).unwrap_or(path).display()))
+}
+
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
 fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
     if let Some(path) = waits_for_a_move(app, &op) {
-        let why = format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path));
-        crate::core::app::info::flash(app, why.clone());
+        crate::core::app::info::flash(app, format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path)));
         // The question opens again with the typed name, and its line says why (B4B-245, B4B-261).
-        docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskAgain(why)));
+        docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskAgain(path)));
     } else if !super::conflict::holds_op(app, cmds, &op) {
         // The core follows a move of the tree at its answer: until then a file operation of the
         // tree on its names waits (B4B-221, B4B-222).

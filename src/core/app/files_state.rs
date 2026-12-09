@@ -66,7 +66,7 @@ pub struct Files {
     /// a key, which opens again when its operation waits, with why it waits (B4B-245, B4B-261).
     prompt: Option<FilePrompt>,
     prompt_asked: Option<FilePrompt>,
-    prompt_why: Option<(FilePrompt, String)>,
+    prompt_why: Option<(FilePrompt, PathBuf)>,
     /// The folders that the path of the question can go on with, as the runtime listed them.
     folders: ops::Folders,
     /// The worktree views: the popup before a file action, the recap timer.

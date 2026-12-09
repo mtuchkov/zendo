@@ -99,6 +99,10 @@ pub(crate) fn open_refused(app: &mut App, cmds: &mut Commands, ticket: u64, path
         return;
     }
     document_opened(app, cmds, ticket, path.clone(), None, None);
+    // A refusal of an earlier ticket of the open is old: the open of now still waits (B4B-284).
+    if app.docs.files().opening().is_some() || app.docs.files().current() != Some(&path) {
+        return;
+    }
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Refused { path, why: why.clone() }));
     crate::core::app::info::flash(app, format!("{name}: {why}"));
