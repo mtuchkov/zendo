@@ -44,7 +44,7 @@ fn a_read_of_a_large_document_that_panics_answers_its_ticket() {
     let part = crate::core::docs::large::Part::Place;
     let answer = failed(Cmd::Large(LargeCmd::Read { doc: 2, part, ticket, path: "/r/big.md".into(), read, check: Box::default() }));
     assert!(matches!(&answer[..], [Msg::Large(LargeMsg::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. })] if *t == ticket && error.contains("a defect")), "{answer:?}");
-    let scan = failed(Cmd::Large(LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into(), known: None }));
+    let scan = failed(Cmd::Large(LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into(), known: None, held: Vec::new() }));
     assert!(matches!(&scan[..], [Msg::Large(LargeMsg::Indexed { doc: 2, answer: Err(Failure::Failed(_)), .. })]), "{scan:?}");
 }
 

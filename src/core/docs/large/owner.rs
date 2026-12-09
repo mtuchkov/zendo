@@ -42,8 +42,14 @@ pub struct Large {
     pub(super) view: Option<Range<usize>>,
     /// The words of the last failure, until a good answer.
     pub(super) failed: Option<String>,
-    /// The changes of the file in a row (A6W-20).
+    /// The changes of the file in a row (A6W-20); an append is no change (A6W-31).
     pub(super) changes: u32,
+    /// The owner stopped after `RETRIES` changes: it shows nothing and keeps its windows for the
+    /// scan that `touched` asks for.
+    pub(super) stopped: bool,
+    /// A scan for an append that a read told started since the last view: at most one for each
+    /// view, so that a file that keeps growing is not scanned without an end.
+    pub(super) extended: bool,
 }
 
 impl Large {
@@ -51,7 +57,7 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Cmd>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0 };
+        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, stopped: false, extended: false };
         let cmds = large.scan();
         (large, cmds)
     }
@@ -60,9 +66,9 @@ impl Large {
         self.doc
     }
 
-    /// The windows of the last scan, unless a scan waits.
+    /// The windows of the last scan, unless a scan waits or the owner stopped.
     pub(super) fn ready(&self) -> Option<&Scanned> {
-        self.scanned.value().as_ref().filter(|_| !self.scanned.is_waiting())
+        self.scanned.value().as_ref().filter(|_| !self.scanned.is_waiting() && !self.stopped)
     }
 
     /// The lines of the document, once its scan ended.
@@ -76,15 +82,18 @@ impl Large {
     }
 
     /// The view shows `view`, a span of lines: the read of the lines that no window holds, when no
-    /// read of the place waits; else the view waits for it (A6W-21). After a failure with no
-    /// windows the file is scanned again (A6W-24).
+    /// read of the place waits; else the view waits for it (A6W-21). A view never scans the file:
+    /// after a failure, `touched` does (A6W-31).
     pub fn show(&mut self, view: Range<usize>) -> Vec<Cmd> {
-        self.view = Some(view);
-        if self.failed.is_some() && self.scanned.value().is_none() && !self.scanned.is_waiting() {
-            self.changes = self.changes.min(RETRIES - 1);
-            return self.scan();
-        }
+        (self.view, self.extended) = (Some(view), false);
         self.want()
+    }
+
+    /// The watch tells that the file changed on disk: it is scanned again, from the windows that
+    /// the owner keeps, also after a failure or a stop (A6W-24, A6W-31).
+    pub fn touched(&mut self) -> Vec<Cmd> {
+        (self.stopped, self.extended) = (false, false);
+        self.scan()
     }
 
     /// The read of the lines `lines` ahead of the view, when no read ahead waits: its text goes
@@ -110,10 +119,16 @@ impl Large {
     }
 
     /// The bytes of `line` as the index guesses them, for the height of a line not read yet
-    /// (A6W-26): the bytes of the block where the line starts over the lines that start in it.
+    /// (A6W-26): the bytes of the block where the line starts over the lines that start in it; for
+    /// a line whose end is in a later block, the bytes from its block to the block of its end
+    /// (A6W-35).
     pub fn estimated_bytes(&self, line: usize) -> Option<u64> {
         let index = self.ready()?.windows.index();
         let block = index.newline_block(line).unwrap_or(0);
+        let end = index.newline_block(line + 1).map_or(index.bytes(), |end| end * index.block());
+        if end > (block + 1) * index.block() {
+            return Some(end - block * index.block());
+        }
         let first = index.line_at_block(block)?;
         let next = index.line_at_block(block + 1).unwrap_or(index.lines());
         let bytes = index.bytes().min((block + 1) * index.block()) - block * index.block();
@@ -131,9 +146,10 @@ impl Large {
     pub(super) fn scan(&mut self) -> Vec<Cmd> {
         let mut cmds = self.cancel_reads();
         let known = self.scanned.value().as_ref().map(|scanned| Box::new(Scan { index: scanned.windows.index().clone(), sums: scanned.sums.clone(), stamp: scanned.stamp }));
+        let held = self.scanned.value().as_ref().map(|scanned| scanned.windows.held().into_iter().map(|held| held.bytes).collect()).unwrap_or_default();
         let (ticket, old) = self.scanned.start();
         cmds.extend(Cmd::cancel(Task::Large(self.doc, Part::Index), old));
-        cmds.push(Cmd::Large(LargeCmd::Index { doc: self.doc, ticket, path: self.path.clone(), known }));
+        cmds.push(Cmd::Large(LargeCmd::Index { doc: self.doc, ticket, path: self.path.clone(), known, held }));
         cmds
     }
 
@@ -184,9 +200,9 @@ impl Large {
             if self.changes < RETRIES {
                 return self.scan();
             }
-            // The windows of a file that changes are not its text any more.
+            // The windows of a file that changes show nothing; they stay for the next scan.
             let mut cmds = self.cancel_reads();
-            *self.scanned.edit() = None;
+            self.stopped = true;
             cmds.extend(Cmd::cancel(Task::Large(self.doc, Part::Index), self.scanned.cancel()));
             self.failed = Some(failure.words());
             return cmds;

@@ -8,12 +8,16 @@
 //! The scan gives the stamp of the file (size, times, device and inode) and a sum of the bytes of
 //! each block of the index; each read names the stamp and the sums of its blocks, and a read of a
 //! file that is not the file of the scan answers `Failure::Changed` (A6W-2, A6W-22). The owner
-//! then scans again; the scan extends the index of a file that only grew, and the windows stay
-//! (A6W-20). A file that changes at each scan is told as a failure after `RETRIES` changes in a
-//! row. A late read never pushes the window of the view out of the ring (A6W-3, A6W-21). The text
-//! of a read is copied into the ring on the loop: the ring is one buffer of the model, which a
-//! thread of the runtime cannot write (MODEL-2).
+//! then scans again. A file that only grew is news, not a change (A6W-31): a read of it answers
+//! its text with `grown`, a scan that saw it grow answers what it read with `more`, and the next
+//! scan extends the index once the blocks of the windows, the last whole block and the last part
+//! still have their sums: the windows stay (A6W-20, A6W-30). A file that changes at each scan is
+//! told as a failure after `RETRIES` changes in a row, and is scanned again only when the watch
+//! tells that it changed (`touched`). A late read never pushes the window of the view out of the
+//! ring (A6W-3, A6W-21). The text of a read is copied into the ring on the loop: the ring is one
+//! buffer of the model, which a thread of the runtime cannot write (MODEL-2).
 use std::borrow::Cow;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -26,7 +30,7 @@ mod owner;
 mod registry;
 
 pub use owner::Large;
-pub use registry::LargeDocs;
+pub use registry::{LargeDocs, LargeEvent};
 
 /// The changes of the file in a row, with no good read between them, after which the owner stops
 /// and tells `CHANGING` (A6W-20).
@@ -113,8 +117,9 @@ impl Failure {
 #[derive(Clone, Debug)]
 pub enum LargeCmd {
     /// Scan the file `path` once, as a stream, for its line index, its sums and its stamp; a file
-    /// that only grew since the scan `known` is read from its old end (A6W-20).
-    Index { doc: u64, ticket: Ticket, path: PathBuf, known: Option<Box<Scan>> },
+    /// that only grew since the scan `known` is read from its old end, once the bytes `held` of the
+    /// windows have their sums (A6W-20, A6W-30).
+    Index { doc: u64, ticket: Ticket, path: PathBuf, known: Option<Box<Scan>>, held: Vec<Range<u64>> },
     /// Read the bytes of `read` of the file `path`, and only them, for `part`, if the file is
     /// still the file that `check` names.
     Read { doc: u64, part: Part, ticket: Ticket, path: PathBuf, read: Read, check: Box<Check> },
@@ -123,9 +128,11 @@ pub enum LargeCmd {
 /// The answer of a `LargeCmd`, with its document and ticket.
 #[derive(Debug)]
 pub enum LargeMsg {
-    /// `grown`: the scan extended the index of its `known` scan.
-    Indexed { doc: u64, ticket: Ticket, answer: Result<Box<Scan>, Failure>, grown: bool },
-    Read { doc: u64, part: Part, ticket: Ticket, read: Read, answer: Result<Vec<u8>, Failure> },
+    /// `grown`: the scan extended the index of its `known` scan; `more`: the file grew while the
+    /// scan read it, and the scan holds the bytes up to the length at its start (A6W-31).
+    Indexed { doc: u64, ticket: Ticket, answer: Result<Box<Scan>, Failure>, grown: bool, more: bool },
+    /// `grown`: the file grew since the scan; the text of the read is right all the same.
+    Read { doc: u64, part: Part, ticket: Ticket, read: Read, answer: Result<Vec<u8>, Failure>, grown: bool },
 }
 
 impl LargeCmd {
@@ -140,8 +147,8 @@ impl LargeCmd {
     /// The answer of the command when it did not run to its end, with the words `error`.
     pub fn failed(self, error: String) -> LargeMsg {
         match self {
-            LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false },
-            LargeCmd::Read { doc, part, ticket, read, .. } => LargeMsg::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)) },
+            LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
+            LargeCmd::Read { doc, part, ticket, read, .. } => LargeMsg::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
         }
     }
 }

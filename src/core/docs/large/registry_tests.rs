@@ -1,5 +1,5 @@
 use super::*;
-use crate::core::docs::large::{LargeCmd, Scan};
+use crate::core::docs::large::{LargeCmd, Part, Scan};
 use crate::text::windows::LineIndex;
 
 const SHAPE: Shape = Shape { budget: 1024, margin: 4 };
@@ -14,7 +14,7 @@ fn indexed(ask: &LargeCmd, lines: usize) -> LargeMsg {
     let LargeCmd::Index { doc, ticket, .. } = ask.clone() else { panic!("not a scan: {ask:?}") };
     let mut index = LineIndex::new(64);
     index.push("line\n".repeat(lines).as_bytes());
-    LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(Scan { index, ..Scan::default() })), grown: false }
+    LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(Scan { index, ..Scan::default() })), grown: false, more: false }
 }
 
 // A6b draft (read off the loop), A6W-25, A6W-26: the registry routes each answer to the owner of
@@ -37,4 +37,16 @@ fn an_answer_goes_to_the_owner_of_its_document() {
     assert!(docs.show(third, 0..2).is_empty() && docs.get(first).is_none());
     docs.update(indexed(&scan_in(&cmds), 5));
     assert_eq!(docs.get(third).unwrap().lines(), Some(5));
+}
+
+// A6b draft (read off the loop), A6W-34: an answer of the runtime goes from `step` through the
+// docs group to the owner of its document, which asks for its first reads.
+#[test]
+fn an_answer_goes_through_the_step_to_its_owner() {
+    let at = crate::testing::now();
+    let mut app = crate::core::app::new::tests::app();
+    let open = app.docs.update(crate::core::docs::Msg::Large(LargeEvent::Open { path: "/docs/big.md".into(), shape: SHAPE }));
+    let scan = open.into_iter().find_map(|out| if let crate::core::docs::Out::Cmd(Cmd::Large(ask @ LargeCmd::Index { .. })) = out { Some(ask) } else { None }).expect("the scan");
+    let cmds = crate::core::app::step::update(&mut app, crate::core::app::Msg::Large(indexed(&scan, 7)), at);
+    assert!(cmds.iter().any(|cmd| matches!(cmd, Cmd::Large(LargeCmd::Read { part: Part::Head, .. }))), "{cmds:?}");
 }

@@ -157,7 +157,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::StructureLoaded(now) => crate::core::app::files::structure_loaded(app, cmds, *now),
         Msg::FilesMarked { ticket, marks } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked { ticket, marks })),
         // A6b draft: the answers of the large documents go to their owners (A6W-26).
-        Msg::Large(msg) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(msg)),
+        Msg::Large(msg) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(crate::core::docs::large::LargeEvent::Answer(msg))),
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }

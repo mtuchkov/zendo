@@ -1,16 +1,17 @@
 //! The reads of a large document, off the loop (A6b draft): a read reads one byte range of the
 //! file and nothing more, a block at a time, and stops between two blocks when the core cancels it
 //! (A6W-21). It checks that the file is still the file of the scan: the same stamp before and
-//! after the read, also at its path, as many bytes as the range has, and the sum of each whole
-//! block that the scan summed (A6W-22); else it answers `Failure::Changed`, and the core scans
-//! the file again. A range past the end of the scan is a defect of the plan: `Failure::Past`, with
-//! no IO (A6W-23).
+//! after the read, also at its path, or the stamp of the same file grown (A6W-31); as many bytes
+//! as the range has; and the sum of each whole block that the scan summed (A6W-22). Else it
+//! answers `Failure::Changed`, and the core scans the file again. A range past the end of the
+//! scan is a defect of the plan: `Failure::Past`, with no IO (A6W-23).
 use std::fs::{File, Metadata};
 use std::io::{Read as _, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
-use super::range_scan::{Sum, scan};
+use super::block_sum::Sum;
+use super::range_scan::scan;
 use crate::core::docs::large::{Check, Failure, LargeCmd, LargeMsg, Stamp};
 
 /// The most bytes that one read reads: far more than the ring of a document holds.
@@ -19,15 +20,14 @@ pub const MAX_READ: u64 = 256 << 20;
 /// Does one command of a large document.
 pub fn perform(command: LargeCmd) -> LargeMsg {
     match command {
-        LargeCmd::Index { doc, ticket, path, known } => {
-            let answer = scan(&path, known.map(|known| *known));
-            let grown = matches!(answer, Ok((_, true)));
-            LargeMsg::Indexed { doc, ticket, answer: answer.map(|(scan, _)| Box::new(scan)), grown }
-        }
-        LargeCmd::Read { doc, part, ticket, path, read, check } => {
-            let answer = read_range(&path, read.bytes.clone(), &check);
-            LargeMsg::Read { doc, part, ticket, read, answer }
-        }
+        LargeCmd::Index { doc, ticket, path, known, held } => match scan(&path, known.map(|known| *known), &held) {
+            Ok(found) => LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(found.scan)), grown: found.grown, more: found.more },
+            Err(failure) => LargeMsg::Indexed { doc, ticket, answer: Err(failure), grown: false, more: false },
+        },
+        LargeCmd::Read { doc, part, ticket, path, read, check } => match read_range(&path, read.bytes.clone(), &check) {
+            Ok((text, grown)) => LargeMsg::Read { doc, part, ticket, read, answer: Ok(text), grown },
+            Err(failure) => LargeMsg::Read { doc, part, ticket, read, answer: Err(failure), grown: false },
+        },
     }
 }
 
@@ -47,14 +47,23 @@ pub(super) fn failed(error: &std::io::Error) -> Failure {
     Failure::Failed(error.to_string())
 }
 
-/// The stamp of the open file `file` and of the file at `path` are `stamp`.
-fn same(file: &File, path: &Path, stamp: &Stamp) -> Result<bool, Failure> {
-    let open = file.metadata().map_err(|error| failed(&error))?;
-    Ok(self::stamp(&open) == *stamp && std::fs::metadata(path).is_ok_and(|named| self::stamp(&named) == *stamp))
+/// Whether `now` is the stamp of the file of `old`, longer: the same device and inode (A6W-31).
+pub fn grew(old: &Stamp, now: &Stamp) -> bool {
+    old.file.is_some() && old.file == now.file && now.len > old.len
 }
 
-/// The bytes `bytes` of the file at `path`, if the file is still the file that `check` names.
-pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<Vec<u8>, Failure> {
+/// Whether the open file `file` and the file at `path` are the file of `stamp`, and whether one
+/// of them grew.
+fn same(file: &File, path: &Path, stamp: &Stamp) -> Result<Option<bool>, Failure> {
+    let open = self::stamp(&file.metadata().map_err(|error| failed(&error))?);
+    let named = std::fs::metadata(path).map(|named| self::stamp(&named)).ok();
+    let fits = |now: &Stamp| *now == *stamp || grew(stamp, now);
+    Ok((fits(&open) && named.as_ref().is_some_and(fits)).then(|| open != *stamp || named != Some(*stamp)))
+}
+
+/// The bytes `bytes` of the file at `path`, if the file is still the file that `check` names, and
+/// whether the file grew since the scan.
+pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<(Vec<u8>, bool), Failure> {
     let length = bytes.end.saturating_sub(bytes.start);
     if bytes.end > check.stamp.len || length > MAX_READ {
         return Err(Failure::Past { end: bytes.end, len: check.stamp.len });
@@ -64,7 +73,7 @@ pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<Vec<u
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err(Failure::Changed),
         other => other.map_err(|error| failed(&error))?,
     };
-    if !same(&file, path, &check.stamp)? {
+    if same(&file, path, &check.stamp)?.is_none() {
         return Err(Failure::Changed);
     }
     file.seek(SeekFrom::Start(bytes.start)).map_err(|error| failed(&error))?;
@@ -79,10 +88,8 @@ pub fn read_range(path: &Path, bytes: Range<u64>, check: &Check) -> Result<Vec<u
             return Err(Failure::Changed);
         }
     }
-    if !same(&file, path, &check.stamp)? {
-        return Err(Failure::Changed);
-    }
-    Ok(text)
+    let grown = same(&file, path, &check.stamp)?.ok_or(Failure::Changed)?;
+    Ok((text, grown))
 }
 
 /// The parts of `bytes` in each block of `block` bytes.

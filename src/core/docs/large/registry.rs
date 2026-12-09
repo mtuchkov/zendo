@@ -10,6 +10,18 @@ use super::{Large, LargeMsg};
 use crate::core::app::Cmd;
 use crate::text::windows::Shape;
 
+/// What the docs group gives the large documents: an answer of the runtime, or what a view asks.
+#[derive(Debug)]
+pub enum LargeEvent {
+    Answer(LargeMsg),
+    Open { path: PathBuf, shape: Shape },
+    Show { doc: u64, view: Range<usize> },
+    Ahead { doc: u64, lines: Range<usize> },
+    /// The watch of the disk tells that the file of `doc` changed.
+    Touched(u64),
+    Close(u64),
+}
+
 #[derive(Debug, Default)]
 pub struct LargeDocs {
     /// The number of the next document.
@@ -44,6 +56,23 @@ impl LargeDocs {
     /// The document `doc` closes: its owner goes, and the requests that wait are cancelled.
     pub fn close(&mut self, doc: u64) -> Vec<Cmd> {
         self.owners.remove(&doc).map(|mut owner| owner.close()).unwrap_or_default()
+    }
+
+    /// The file of the document `doc` changed on disk: it is scanned again (A6W-31).
+    pub fn touched(&mut self, doc: u64) -> Vec<Cmd> {
+        self.owners.get_mut(&doc).map(Large::touched).unwrap_or_default()
+    }
+
+    /// Does `event`; an open gives its number in the command of its scan.
+    pub fn event(&mut self, event: LargeEvent) -> Vec<Cmd> {
+        match event {
+            LargeEvent::Answer(msg) => self.update(msg),
+            LargeEvent::Open { path, shape } => self.open(path, shape).1,
+            LargeEvent::Show { doc, view } => self.show(doc, view),
+            LargeEvent::Ahead { doc, lines } => self.ahead(doc, lines),
+            LargeEvent::Touched(doc) => self.touched(doc),
+            LargeEvent::Close(doc) => self.close(doc),
+        }
     }
 
     /// An answer of the runtime goes to the owner of its document; an answer for a document that

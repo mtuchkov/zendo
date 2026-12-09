@@ -16,12 +16,14 @@ impl super::Large {
             return Vec::new();
         }
         match msg {
-            LargeMsg::Indexed { ticket, answer, grown, .. } => self.indexed(ticket, answer, grown),
-            LargeMsg::Read { part, ticket, read, answer, .. } => self.read(part, ticket, &read, answer),
+            LargeMsg::Indexed { ticket, answer, grown, more, .. } => self.indexed(ticket, answer, (grown, more)),
+            LargeMsg::Read { part, ticket, read, answer, grown, .. } => self.read((part, ticket), &read, answer, grown),
         }
     }
 
-    fn indexed(&mut self, ticket: Ticket, answer: Result<Box<Scan>, Failure>, grown: bool) -> Vec<Cmd> {
+    /// `grown`: the scan extended the one before; `more`: the file grew while the scan ran, and
+    /// a first scan goes on at once from where it ended (A6W-31).
+    fn indexed(&mut self, ticket: Ticket, answer: Result<Box<Scan>, Failure>, (grown, more): (bool, bool)) -> Vec<Cmd> {
         // The windows of the scan before, which an append keeps; a late answer leaves them.
         let old = self.scanned.edit().take();
         if !self.scanned.resolve(ticket, None) {
@@ -42,17 +44,26 @@ impl super::Large {
         let first = windows.first_reads();
         *self.scanned.edit() = Some(Scanned { windows, sums: scan.sums, stamp: scan.stamp });
         self.failed = None;
+        if more && !grown {
+            return self.scan();
+        }
         let mut cmds: Vec<Cmd> = first.into_iter().flat_map(|read| self.ask(read.kind.into(), read)).collect();
         cmds.extend(self.want());
         cmds
     }
 
-    fn read(&mut self, part: Part, ticket: Ticket, read: &Read, answer: Result<Vec<u8>, Failure>) -> Vec<Cmd> {
+    /// The answer of a read; a file that grew since the scan is scanned for its new part, once
+    /// for each view (A6W-31).
+    fn read(&mut self, (part, ticket): (Part, Ticket), read: &Read, answer: Result<Vec<u8>, Failure>, grown: bool) -> Vec<Cmd> {
         if !self.reads[slot(part)].resolve(ticket, ()) {
             return Vec::new();
         }
         self.asked[slot(part)] = None;
         match answer.and_then(|text| self.take(part, read, text)) {
+            Ok(()) if grown && !self.extended => {
+                (self.changes, self.failed, self.extended) = (0, None, true);
+                self.scan()
+            }
             Ok(()) => {
                 (self.changes, self.failed) = (0, None);
                 self.want()

@@ -2,6 +2,7 @@
 //! to `update` as a message with its time, and does the commands that `update` returns.
 pub mod clock;
 pub mod budget;
+pub mod block_sum;
 pub mod digest;
 mod abort;
 mod agent_gate;
