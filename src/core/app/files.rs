@@ -274,6 +274,7 @@ pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
 
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+    crate::core::app::steps::drop_step_read(app, cmds);
     if app.docs.writer().mode() == Mode::Write {
         save(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));

@@ -286,22 +286,90 @@ async fn a_step_with_a_long_output_gives_its_last_200_lines_to_the_question() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// INTER-9, TICKET-1, TICKET-6 (S81-74): two quick clicks on the files of two steps: the file of the
-// latest click opens, also when the answer of the earlier click comes last, and the second click
-// cancels the read of the first.
+/// A core with the files `docs/a.md` and `docs/b.md` in a repository of its own.
+fn step_core(name: &str) -> (std::path::PathBuf, zendo::core::app::App) {
+    let root = repo(name, &[("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")]);
+    let (core, _) = zendo::core::app::new::init(common::config(&root), &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
+    (root, core)
+}
+
+/// A click on the file `place` of a step: the commands of the click.
+fn click_step_file(core: &mut zendo::core::app::App, place: &str) -> Vec<zendo::core::app::Cmd> {
+    zendo::core::app::step::run(core, |app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), Some(1), None)).1
+}
+
+/// The read of the file of a step among `cmds`, with the field and the ticket of its task.
+fn step_read_of(cmds: &[zendo::core::app::Cmd]) -> (zendo::core::app::Why, (zendo::core::app::Task, zendo::core::app::Ticket)) {
+    use zendo::core::app::{Cmd, Why};
+    cmds.iter().find_map(|c| if let Cmd::Read { why: why @ Why::Step { .. }, .. } = c { Some((why.clone(), c.task().expect("a read with a ticket"))) } else { None }).expect("a read of the file")
+}
+
+/// The cancels among `cmds`, with their field and ticket.
+fn cancels_of(cmds: &[zendo::core::app::Cmd]) -> Vec<(zendo::core::app::Task, zendo::core::app::Ticket)> {
+    cmds.iter().filter_map(|c| if let zendo::core::app::Cmd::Cancel(task, ticket) = c { Some((*task, *ticket)) } else { None }).collect()
+}
+
+/// The answer of the read `why` comes: the file is there.
+fn step_answer(core: &mut zendo::core::app::App, why: zendo::core::app::Why) -> Vec<zendo::core::app::Cmd> {
+    zendo::core::app::step::update(core, zendo::core::app::Msg::WasRead { why, text: Some("# text\n".into()) }, zendo::runtime::clock::now())
+}
+
+/// The document on the screen, or the one that opens.
+fn shown_doc(core: &zendo::core::app::App) -> Option<std::path::PathBuf> {
+    core.docs.files().opening().or(core.docs.files().current()).cloned()
+}
+
+// INTER-9, TICKET-1, TICKET-3, TICKET-6 (S81-74, A5R-1): two quick clicks on the files of two
+// steps: the second click cancels the read of the first, by its ticket; the runtime gives no
+// answer to a cancelled read, and the answer of the first comes all the same, last: the file of
+// the latest click opens.
 #[test]
 fn the_latest_click_on_the_file_of_a_step_wins() {
-    use zendo::core::app::{Cmd, Msg, step};
-    let root = repo("inter-two-clicks", &[("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")]);
-    let (mut core, _) = zendo::core::app::new::init(common::config(&root), &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), zendo::runtime::clock::now(), zendo::runtime::app_identity(), false);
-    let mut click = |place: &str| step::run(&mut core, |app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), Some(1), None)).1;
-    let (first, second) = (click("docs/a.md"), click("docs/b.md"));
-    let why = |cmds: &[Cmd]| cmds.iter().find_map(|c| if let Cmd::Read { why, .. } = c { Some(why.clone()) } else { None }).expect("a read of the file");
-    let now = zendo::runtime::clock::now();
-    step::update(&mut core, Msg::WasRead { why: why(&second), text: Some("# B\n".into()) }, now);
-    step::update(&mut core, Msg::WasRead { why: why(&first), text: Some("# A\n".into()) }, now);
-    let shown = core.docs.files().opening().or(core.docs.files().current()).cloned();
-    assert_eq!(shown, Some(root.join("docs/b.md")), "the file of the latest click");
-    assert!(second.iter().any(|c| matches!(c, Cmd::Cancel(..))), "the second click cancels the read of the first: {second:?}");
+    let (root, mut core) = step_core("inter-two-clicks");
+    let (first, second) = (click_step_file(&mut core, "docs/a.md"), click_step_file(&mut core, "docs/b.md"));
+    let ((first_why, first_task), (second_why, second_task)) = (step_read_of(&first), step_read_of(&second));
+    assert_eq!(cancels_of(&second), [first_task], "the second click cancels the read of the first: {second:?}");
+    // The runtime: a cancelled read gives no answer, and a late answer can still come.
+    if !cancels_of(&second).contains(&second_task) {
+        step_answer(&mut core, second_why);
+    }
+    step_answer(&mut core, first_why);
+    assert_eq!(shown_doc(&core), Some(root.join("docs/b.md")), "the file of the latest click");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// INTER-9, TICKET-1, TICKET-7 (A5R-3): the user opens another file before the file of a step
+// click is read: the open cancels the read, and its late answer opens nothing.
+#[test]
+fn an_open_of_another_file_drops_the_click_on_the_file_of_a_step() {
+    let (root, mut core) = step_core("inter-click-then-open");
+    let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
+    let open = zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::files::open_file(app, cmds, root.join("docs/b.md"))).1;
+    assert_eq!(cancels_of(&open), [task], "the open cancels the read of the click: {open:?}");
+    step_answer(&mut core, why);
+    assert_eq!(shown_doc(&core), Some(root.join("docs/b.md")), "the file that the user opened last");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The user leaves the chat of a step click with the step `leave`, which gives its commands.
+type Leave = fn(&mut zendo::core::app::App) -> Vec<zendo::core::app::Cmd>;
+
+// INTER-9, TICKET-1, TICKET-7 (A5R-3): the user switches the agent session, or closes the chat,
+// before the file of a step click is read: the read is cancelled, and its late answer opens
+// nothing.
+#[test]
+fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
+    let switch: Leave = |core| zendo::core::app::step::run(core, |app, cmds| zendo::core::app::chat::switch_session(app, cmds, 1)).1;
+    let close: Leave = |core| zendo::core::app::step::run(core, zendo::core::app::chat::toggle_chat).1;
+    for (name, leave) in [("switch", switch), ("close", close)] {
+        let (root, mut core) = step_core(&format!("inter-click-then-{name}"));
+        zendo::core::app::step::run(&mut core, zendo::core::app::chat::open_panel);
+        let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
+        let left = leave(&mut core);
+        assert_eq!(cancels_of(&left), [task], "{name}: the read of the click is cancelled: {left:?}");
+        let before = shown_doc(&core);
+        step_answer(&mut core, why);
+        assert_eq!(shown_doc(&core), before, "{name}: the late answer opens nothing");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

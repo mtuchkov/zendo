@@ -1,13 +1,17 @@
 //! The tasks of the requests with a ticket.
 use super::*;
 
-// TICKET-6: a cancel names the field and the ticket: the tickets of two fields can be equal.
+// TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
+// equal.
 #[test]
 fn a_cancel_names_the_field_and_the_ticket() {
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let preview = Cmd::FindPreview { ticket, path: "a.md".into(), line: 0, width: 80, height: 20 };
     assert_eq!(preview.task(), Some((Task::Preview, ticket)));
     assert!(matches!(Cmd::cancel(Task::Preview, Some(ticket)), Some(Cmd::Cancel(Task::Preview, t)) if t == ticket));
+    // The read of the file of a step click (A5R-2).
+    let step = Cmd::Read { why: Why::Step { place: "a.md".into(), line: None, output: None, ticket }, source: crate::docs::disk::Source::File("a.md".into()) };
+    assert_eq!(step.task(), Some((Task::Step, ticket)));
     assert!(Cmd::cancel(Task::Peek, None).is_none());
     assert_eq!(Cmd::Ring.task(), None);
 }

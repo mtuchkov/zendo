@@ -703,3 +703,40 @@ fn a_cancelled_request_that_waits_does_not_start() {
     assert!(!PREVIEWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&7003), "the load did not start");
     assert_eq!(executor.aborts.len(), 0, "the load left no handle");
 }
+
+/// A read of the file of a step that takes 200 ms, and the rest as `slow_preview`: a fake slow
+/// disk.
+fn slow_step_read(command: Cmd, context: &Context) -> Vec<Msg> {
+    match command {
+        Cmd::Read { why: why @ crate::core::app::Why::Step { .. }, .. } => {
+            std::thread::sleep(Duration::from_millis(200));
+            vec![Msg::WasRead { why, text: Some(String::new()) }]
+        }
+        other => slow_preview(other, context),
+    }
+}
+
+fn step_read(ticket: crate::core::app::Ticket) -> Cmd {
+    let why = crate::core::app::Why::Step { place: "docs/a.md".into(), line: Some(1), output: None, ticket };
+    Cmd::Read { why, source: crate::docs::disk::Source::File("/nowhere/docs/a.md".into()) }
+}
+
+#[tokio::test]
+async fn a_cancelled_read_of_the_file_of_a_step_gives_no_answer() {
+    // TICKET-6, TICKET-8 (A5R-2): the read of the file of a step click keeps an abort handle
+    // while it runs; the cancel of a later click aborts it, and only the later read answers.
+    let mut tickets = crate::core::app::Latest::<()>::default();
+    let ((first, _), (second, replaced)) = (tickets.start(), tickets.start());
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(slow_step_read, Context::default(), results);
+    executor.run(step_read(first));
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(executor.aborts.len(), 1, "the read that runs has its abort handle");
+    executor.run(Cmd::cancel(crate::core::app::Task::Step, replaced).expect("the replaced ticket"));
+    executor.run(step_read(second));
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let ticket_of = |msg| if let Msg::WasRead { why: crate::core::app::Why::Step { ticket, .. }, .. } = msg { Some(ticket) } else { None };
+    let answered: Vec<_> = std::iter::from_fn(|| answers.try_recv().ok()).filter_map(ticket_of).collect();
+    assert_eq!(answered, [second], "only the read of the later click answers");
+    assert_eq!(executor.aborts.len(), 0, "the ended reads leave no handle");
+}

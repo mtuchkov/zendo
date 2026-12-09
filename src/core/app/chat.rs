@@ -33,6 +33,7 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     crate::core::app::find::track_recent(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Pane(None)));
     app.state.session = n % SESSIONS;
+    crate::core::app::steps::drop_step_read(app, cmds);
     // The checkout of the session and its last document can be new or gone: the look tells,
     // and the screen follows the session with its answer (`disk_seen`).
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::FollowAtLook);
@@ -181,6 +182,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
 /// `c` and `[ chat ]`: open the chat, or close it when it is open.
 pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
     if app.agent.view().shown() {
+        crate::core::app::steps::drop_step_read(app, cmds);
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide));
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
         if app.focus == Focus::Claude {

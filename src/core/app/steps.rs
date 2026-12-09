@@ -39,6 +39,13 @@ pub fn open_step_file(app: &mut App, cmds: &mut Commands, place: String, line: O
     cmds.push(Cmd::Read { why: Why::Step { place, line, output, ticket }, source });
 }
 
+/// The user went elsewhere before the file of a step click was read: another file opens, the
+/// agent session changes or the chat closes. The read ends with no answer: it is cancelled, and a
+/// late answer opens nothing (TICKET-1, TICKET-7, A5R-3).
+pub(crate) fn drop_step_read(app: &mut App, cmds: &mut Commands) {
+    Cmd::cancel(crate::core::app::Task::Step, app.step_read.cancel()).into_iter().for_each(|cancel| cmds.push(cancel));
+}
+
 /// The file of a step was read: it opens at its line, or the place is no file here. The answer of
 /// a click that a later click replaced changes nothing (TICKET-1, S81-74).
 pub(crate) fn step_read(app: &mut App, cmds: &mut Commands, (place, line, output, ticket): (String, Option<u32>, Option<StepOutput>, Ticket), there: bool) {
