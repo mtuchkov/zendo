@@ -277,6 +277,7 @@ impl Docs {
 
 mod backups;
 mod loads;
+mod move_names;
 mod moves;
 pub use moves::Follow;
 

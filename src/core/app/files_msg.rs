@@ -136,6 +136,7 @@ impl Files {
             (FileOp::Delete { path }, Ok(_)) => Effect::Deleted(self.deleted(&path)),
             (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
                 self.moved(&old, &target);
+                self.moved_inside(&old, &target);
                 self.record_move(&old, &target);
                 Effect::Moved { old, target, done }
             }

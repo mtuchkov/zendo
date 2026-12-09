@@ -77,6 +77,8 @@ pub(crate) fn move_file(app: &mut App, cmds: &mut Commands, old: &Path, target: 
 /// The runtime did a file operation, or refused it.
 pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: Result<Option<String>, Refusal>) {
     let at = app.now.local;
+    // A move of a folder answered before this move took its names there (B4B-190).
+    let op = app.docs.as_now(op);
     let moved = matches!(op, FileOp::Move { .. }) && result.is_ok();
     docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Done { op, result, at }));
     // FILES-87: the state keeps the moves of zendo for the next run.

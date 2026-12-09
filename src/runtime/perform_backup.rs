@@ -64,12 +64,12 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
 /// A move, a delete or a new file of a file whose backup waits changes neither file: the refusal
 /// names the backup and the step, and the core gets the two files, so that the question shows
 /// (WRITE-26, WRITE-23, S73-1). None when no backup waits.
-pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp) -> Option<Vec<Msg>> {
+pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp, real: &crate::core::app::FileOp) -> Option<Vec<Msg>> {
     use crate::core::app::{FileOp, Refusal};
-    let paths = match op {
-        FileOp::Delete { path } | FileOp::Make { path, .. } => vec![context.real(path.clone())],
+    let paths = match real {
+        FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
         // The name that a move takes can have a backup with no file too (S73-9).
-        FileOp::Move { old, target, .. } => vec![context.real(old.clone()), target.clone()],
+        FileOp::Move { old, target, .. } => vec![old.clone(), target.clone()],
         FileOp::MakeFolder { .. } => return None,
     };
     let (path, why) = paths.into_iter().find_map(|path| crate::atomic::backup_waits(&path).map(|why| (path, why)))?;

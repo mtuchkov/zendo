@@ -16,11 +16,13 @@ pub enum Follow {
     Back,
 }
 
-/// One waiting move: its names, and whether it went to the runtime.
-struct Ask {
-    old: PathBuf,
-    new: PathBuf,
-    sent: bool,
+/// One waiting move: its names, whether it went to the runtime, and the names that the runtime has
+/// for it, which a move of a folder before its answer does not change (B4B-190).
+pub(super) struct Ask {
+    pub(super) old: PathBuf,
+    pub(super) new: PathBuf,
+    pub(super) sent: bool,
+    pub(super) as_sent: (PathBuf, PathBuf),
 }
 
 /// A write whose name a held move goes to: its path, its text, its base, whether it waits on the
@@ -29,21 +31,21 @@ pub(super) type HeldWrite = (PathBuf, String, (Option<String>, bool, bool));
 
 /// A held write, with the move whose answer it waits for, as its old and new names, and the name
 /// under which the writes count it.
-type Waits = (HeldWrite, (PathBuf, PathBuf), PathBuf);
+pub(super) type Waits = (HeldWrite, (PathBuf, PathBuf), PathBuf);
 
 /// The waiting moves, in the order of their asks: each ends at its answer, done or refused; the
 /// writes that wait for the answer of a move to their name, or to a folder of it (B4B-82, B4B-92,
 /// B4B-93); and the moves that the disk refused during a quit, for the words after the exit
 /// (B4B-90, B4B-95).
 #[derive(Default)]
-pub(super) struct Moves(Vec<Ask>, Vec<Waits>, pub(super) Vec<String>);
+pub(super) struct Moves(pub(super) Vec<Ask>, pub(super) Vec<Waits>, pub(super) Vec<String>);
 
 impl Moves {
     /// The core asked for the move of `old` to `new`; it goes to the runtime now unless a waiting
     /// move goes to `old`.
     pub(super) fn asked(&mut self, old: &Path, new: &Path) {
         let sent = !self.goes_to(old);
-        self.0.push(Ask { old: old.to_path_buf(), new: new.to_path_buf(), sent });
+        self.0.push(Ask { old: old.to_path_buf(), new: new.to_path_buf(), sent, as_sent: (old.to_path_buf(), new.to_path_buf()) });
     }
 
     /// The runtime answered the move of `old` to `target`, done or refused: it waits no more.
@@ -88,35 +90,6 @@ impl Moves {
     /// for its answer, or the file that it makes stops the move (B4B-82, B4B-92).
     pub(super) fn held_over(&self, path: &Path) -> Option<(PathBuf, PathBuf)> {
         self.0.iter().rev().find(|ask| !ask.sent && path.starts_with(&ask.new)).map(|ask| (ask.old.clone(), ask.new.clone()))
-    }
-
-    /// The name where the file of `path` is before the waiting moves, the last first, take it to
-    /// `path`, also through the moves of its folders.
-    pub(super) fn source_of(&self, path: &Path) -> PathBuf {
-        self.0.iter().rev().fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.new) {
-            Ok(rest) => under(&ask.old, rest),
-            Err(_) => at,
-        })
-    }
-
-    /// The name where the writes of the file of `path` are while the moves that went to the
-    /// runtime take it to `path`: a save under the new name goes there, into one queue with the
-    /// saves under the old name, in their order (B4B-153); none when no such move goes to `path`.
-    pub(super) fn sent_source(&self, path: &Path) -> Option<PathBuf> {
-        let at = self.0.iter().rev().filter(|ask| ask.sent).fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.new) {
-            Ok(rest) => under(&ask.old, rest),
-            Err(_) => at,
-        });
-        (at != path).then_some(at)
-    }
-
-    /// The name where the waiting moves, in their order, take the file of `path`, also through
-    /// the moves of its folders.
-    pub(super) fn last_name(&self, path: &Path) -> PathBuf {
-        self.0.iter().fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.old) {
-            Ok(rest) => under(&ask.new, rest),
-            Err(_) => at,
-        })
     }
 
     /// The write waits for the answer of the move `after`.
@@ -262,10 +235,16 @@ impl Docs {
     /// before this answer the runtime gave to the file under its new name already (FILES-13).
     fn moved(&mut self, effect: crate::core::app::Effect) -> crate::core::app::Effect {
         match &effect {
-            crate::core::app::Effect::Moved { old, target, .. } => self.follow(old.clone(), target.clone(), true),
+            // The waiting moves asked before the answer take the file or the folder where it is now
+            // (B4B-190).
+            crate::core::app::Effect::Moved { old, target, .. } => {
+                self.moving.rebase(old, target);
+                self.follow(old.clone(), target.clone(), true);
+            }
             // The visit followed at the ask; the editors and the writes follow now (S76-26).
             crate::core::app::Effect::Followed { old, target } => {
                 self.moving.answered(old, target);
+                self.moving.rebase(old, target);
                 self.follow_writes(old.clone(), target.clone());
             }
             _ => {}
@@ -292,6 +271,6 @@ impl Docs {
 }
 
 /// The path `rest` inside `base`; `base` itself for an empty `rest`, with no separator at its end.
-fn under(base: &Path, rest: &Path) -> PathBuf {
+pub(super) fn under(base: &Path, rest: &Path) -> PathBuf {
     if rest.as_os_str().is_empty() { base.to_path_buf() } else { base.join(rest) }
 }

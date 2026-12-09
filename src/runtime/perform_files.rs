@@ -78,12 +78,16 @@ fn free_beside(path: &Path) -> PathBuf {
     names.take(10_000).find(|name| !name.exists()).unwrap_or_else(|| path.to_path_buf())
 }
 
-/// The operation on the files as they are: a note that got a different name is under that name.
+/// The operation on the files as they are: a note that got a different name is under that name,
+/// and a name inside a folder that moved before is inside its new name, also the target of a move
+/// (B4B-190).
 pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
+    let placed = context.placed.lock().unwrap_or_else(|e| e.into_inner());
     match op {
-        FileOp::Delete { path } => FileOp::Delete { path: context.real(path) },
-        FileOp::Move { old, target, done } => FileOp::Move { old: context.real(old), target, done },
-        other => other,
+        FileOp::Delete { path } => FileOp::Delete { path: placed.real(path) },
+        FileOp::Move { old, target, done } => FileOp::Move { old: placed.real(old), target: placed.inside(target), done },
+        FileOp::Make { path, title, template } => FileOp::Make { path: placed.inside(path), title, template },
+        FileOp::MakeFolder { path } => FileOp::MakeFolder { path: placed.inside(path) },
     }
 }
 
@@ -212,34 +216,53 @@ pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<
 /// The notes of a load, the files that are gone, and the files whose read was busy.
 pub(super) type Loaded = (Vec<notes::Note>, Vec<PathBuf>, Vec<PathBuf>);
 
-/// The steps from the names of the core to the names of the files, each with its number: a
-/// step is for the commands that named its name before it, so a name follows on only to a later
-/// step (S76-32).
+/// The steps from the names of the core to the names of the files, each with its number and the
+/// name that the core asked it under: a step is for the commands that named its name before it, so
+/// a name follows on only to a later step (S76-32). A step is under the name that the file left,
+/// so that a name that an earlier step took there goes on from it (B4B-190).
 #[derive(Debug, Default)]
 pub(super) struct Placed {
-    steps: std::collections::HashMap<PathBuf, (u64, PathBuf)>,
+    steps: std::collections::HashMap<PathBuf, (u64, PathBuf, PathBuf)>,
     made: u64,
 }
 
 impl Placed {
     /// The file of `from` is `to` now.
     pub(super) fn insert(&mut self, from: PathBuf, to: PathBuf) {
-        self.made += 1;
-        self.steps.insert(from, (self.made, to));
+        self.moved(from.clone(), from, to);
     }
 
-    /// The core follows the file of `from`.
+    /// The file that the core asked to move as `asked` left the name `from` for `to`.
+    pub(super) fn moved(&mut self, asked: PathBuf, from: PathBuf, to: PathBuf) {
+        self.made += 1;
+        self.steps.insert(from, (self.made, to, asked));
+    }
+
+    /// The core follows the file of `from`: its step goes, under the name that the file left or the
+    /// name that the core asked under.
     pub(super) fn remove(&mut self, from: &std::path::Path) {
-        self.steps.remove(from);
+        self.steps.retain(|left, (_, _, asked)| left != from && asked != from);
     }
 
     /// Where `path` is: its step, and each later step from there on, also the move of a folder
     /// that holds it (B4B-171). A step from another file into the name is later than the steps of
     /// that name, so it does not lead on to them.
-    pub(super) fn real(&self, mut path: PathBuf) -> PathBuf {
+    pub(super) fn real(&self, path: PathBuf) -> PathBuf {
+        self.follow(path, true)
+    }
+
+    /// Where a name that the core gives a file that is not there yet is: inside the new name of
+    /// each folder of it that moved, but not where a file of the same name went (B4B-190).
+    pub(super) fn inside(&self, path: PathBuf) -> PathBuf {
+        self.follow(path, false)
+    }
+
+    /// `path` through the steps of its folders, and with `whole` the steps of itself too.
+    fn follow(&self, mut path: PathBuf, whole: bool) -> PathBuf {
         let mut after = 0;
-        while let Some((from, (made, to))) = self.steps.iter().filter(|(from, (made, _))| *made > after && path.starts_with(from)).min_by_key(|(_, (made, _))| *made) {
-            let rest = path.strip_prefix(from).unwrap_or(std::path::Path::new("")).to_path_buf();
+        let holds = |from: &Path, path: &Path| path.starts_with(from) && (whole || from != path);
+        while let Some((from, (made, to, _))) = self.steps.iter().filter(|(from, (made, ..))| *made > after && holds(from, &path)).min_by_key(|(_, (made, ..))| *made) {
+            let rest = path.strip_prefix(from).unwrap_or(Path::new("")).to_path_buf();
             (path, after) = (if rest.as_os_str().is_empty() { to.clone() } else { to.join(rest) }, *made);
         }
         path

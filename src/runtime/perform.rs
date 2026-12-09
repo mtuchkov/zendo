@@ -65,14 +65,16 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             Vec::new()
         }
         Cmd::File(op) => {
-            if let Some(answers) = super::perform_backup::file_op_waits(context, &op) {
+            let real = files::in_place(context, op.clone());
+            if let Some(answers) = super::perform_backup::file_op_waits(context, &op, &real) {
                 return Ok(answers);
             }
-            let result = files::file_op(&context.locks, &files::in_place(context, op.clone()));
+            let result = files::file_op(&context.locks, &real);
             // The commands that wait in the queue still name the file as it was: they go to the
-            // file under its new name until the core follows it (FILES-13).
-            if let (FileOp::Move { old, target, .. }, Ok(_)) = (&op, &result) {
-                context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(old.clone(), target.clone());
+            // file under its new name until the core follows it (FILES-13), from the name that
+            // the file left (B4B-190).
+            if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (&op, &real, &result) {
+                context.placed.lock().unwrap_or_else(|e| e.into_inner()).moved(asked.clone(), old.clone(), target.clone());
             }
             vec![Msg::FileDone { op, result }]
         }

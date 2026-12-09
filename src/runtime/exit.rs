@@ -115,10 +115,12 @@ fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent:
     let not_sent = |p: &std::path::PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
     let mut names: Vec<String> = app.docs.writes().running_paths().iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
     names.sort();
-    let mut held: Vec<String> = held.iter().map(|(path, (old, new))| format!("the text of {} is not saved: it waited for the move of {} to {}", path.display(), old.display(), new.display())).collect();
-    let mut unsent = unsent.to_vec();
+    // Each text is named once: the saves of the names of a note wait under one name (B4B-191).
+    let once: Vec<_> = held.iter().enumerate().filter(|(at, (path, _))| !held[..*at].iter().any(|(earlier, _)| earlier == path)).map(|(_, write)| write).collect();
+    let mut unsent: Vec<&std::path::PathBuf> = unsent.iter().filter(|p| !once.iter().any(|(path, _)| path == *p)).collect();
     unsent.sort();
     unsent.dedup();
+    let mut held: Vec<String> = once.iter().map(|(path, (old, new))| format!("the text of {} is not saved: it waited for the move of {} to {}", path.display(), old.display(), new.display())).collect();
     held.extend(unsent.iter().map(|path| format!("the text of {} is not saved: zendo ended before its write", path.display())));
     let ended = ended_before(names, change, moves);
     match (ended, held.is_empty()) {

@@ -216,11 +216,12 @@ impl Writer {
         self.active_mut().path = Some(path);
     }
 
-    /// The file `old` is `new` now: the document of the editor follows it.
+    /// The file or the folder `old` is `new` now: the document of the editor follows it (B4B-190).
     pub(in crate::core::editor) fn moved(&mut self, old: &Path, new: &Path) {
         let float = self.float.iter_mut().flat_map(|float| float.draft.path.iter_mut());
         let paths = self.draft.path.iter_mut().chain(float);
-        paths.filter(|path| path.as_path() == old).for_each(|path| *path = new.to_path_buf());
+        let moved = |path: &Path| path.strip_prefix(old).ok().map(|rest| if rest.as_os_str().is_empty() { new.to_path_buf() } else { new.join(rest) });
+        paths.for_each(|path| *path = moved(path).unwrap_or_else(|| path.clone()));
     }
 
     pub fn saved_at(&self) -> Option<DateTime<Local>> {

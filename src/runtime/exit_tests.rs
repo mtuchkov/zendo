@@ -1305,3 +1305,106 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
     let why = given.unwrap_or_default();
     assert!(why.contains("not saved") && !why.contains("backup"), "{why}");
 }
+
+/// The answers that come until none comes for 300 ms, each given to the core, whose commands go
+/// to the executor.
+async fn all_answers(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
+    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(300), answers.recv()).await {
+        crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    }
+}
+
+#[tokio::test]
+async fn a_title_move_during_a_folder_rename_of_the_tree_lands_in_the_new_folder() {
+    // FILES-13, WRITE-1, FAIL-2 (B4B-190): the tree asks the rename of the folder `f` to `g`, and
+    // before its answer the title of the note `f/a.md` moves it to `f/b.md`; saves of both names,
+    // all answers, one more save, and the quit: the note is `g/b.md` with the newest text, `f` is
+    // not there, no second file, and no text is only in a backup.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-title-move-in-a-tree-rename-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
+        let notes = root.join("docs/notes");
+        executor.run(Cmd::File(crate::core::app::FileOp::Move { old: notes.join("f"), target: notes.join("g"), done: Some("renamed") }));
+        moves_now(&mut app, &executor, &root, &[("f/a.md", "f/b.md")]);
+        saves_now(&mut app, &executor, &root, &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")], false);
+        all_answers(&mut app, &executor, &mut answers).await;
+        saves_now(&mut app, &executor, &root, &[("g/b.md", "# A\n3\n")], true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, &["g/b.md", "g/a.md", "g/b.md~~", "g/a.md~~", "f/a.md", "f/b.md", "f/b.md~~"]);
+        let f = notes.join("f").exists();
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None, None, None, None], "run {run}");
+        assert!(!f, "run {run}: the folder f came back");
+    }
+}
+
+/// The words of the end of the exit: of the quit with the limit `limit` when `quit`, else of a way
+/// out; the executor gives up what still runs.
+async fn words_at_the_end(app: &mut App, mut executor: Executor, answers: &mut UnboundedReceiver<Msg>, quit: bool) -> String {
+    let words = if quit {
+        let (exit, ..) = exit_now(app, &mut executor, answers, Duration::from_secs(1)).await;
+        let Exit::Ends(words) = exit else { panic!("the quit stays") };
+        words
+    } else {
+        let mut given = None;
+        let _ = way_out(Err::<(), &str>("no terminal"), app, &mut executor, answers, &mut given);
+        given
+    };
+    executor.give_up();
+    drop(executor);
+    words.unwrap_or_default()
+}
+
+#[tokio::test]
+async fn the_words_of_the_exit_name_each_held_text_once() {
+    // FAIL-6, S76-38 (B4B-191): the move of `a.md` to `never.md` never answers, and the held move
+    // of `never.md` to `c.md` waits for it; the saves of three names of the note wait under
+    // `c.md`: the words of the quit and of a way out name the text of `c.md` once.
+    for quit in [true, false] {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-held-text-once-{quit}"));
+        let (mut app, executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "never.md"), ("never.md", "c.md")], None), false);
+        saves_now(&mut app, &executor, &root, &[("a.md", "# A\n1\n"), ("c.md", "# A\n2\n"), ("never.md", "# A\n3\n")], quit);
+        let words = words_at_the_end(&mut app, executor, &mut answers, quit).await;
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(words.matches("is not saved").count(), 1, "quit {quit}: {words}");
+        assert!(words.contains("c.md is not saved: it waited for the move of"), "quit {quit}: {words}");
+    }
+}
+
+#[tokio::test]
+async fn a_quit_names_the_saves_behind_a_move_that_never_answers() {
+    // FAIL-6, FAIL-2, WRITE-7 (B4B-173, B4B-192): the saves of both names of a note wait in the
+    // lane behind a move that never answers: the words of the normal quit name the text as not
+    // saved, with no words of a backup, which no write made.
+    let root = crate::runtime::test_folder::temp("zendo-quit-saves-behind-a-blocked-move");
+    let (mut app, executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "never.md")], None), false);
+    saves_now(&mut app, &executor, &root, &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")], true);
+    let words = words_at_the_end(&mut app, executor, &mut answers, true).await;
+    let a = root.join("docs/notes/a.md");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(words.contains(&format!("the text of {} is not saved: zendo ended before its write", a.display())), "{words}");
+    assert!(!words.contains("backup"), "{words}");
+}
+
+#[tokio::test]
+async fn a_save_through_a_folder_renamed_back_keeps_the_newest_text() {
+    // WRITE-1, FAIL-2, S76-27 (B4B-172, B4B-192): the folder `f` is `g` and its answer came; the
+    // rename of `g` back to `f` runs, and saves of both names: the note is `f/a.md` with the
+    // newest text, and no text is only in a backup.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-folder-renamed-back-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[("f", "g")], None), false);
+        saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n1\n")], false);
+        all_answers(&mut app, &executor, &mut answers).await;
+        moves_now(&mut app, &executor, &root, &[("g", "f")]);
+        saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n2\n"), ("f/a.md", "# A\n3\n")], true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, &["f/a.md", "f/a.md~~", "g/a.md", "g/a.md~~"]);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None], "run {run}");
+    }
+}

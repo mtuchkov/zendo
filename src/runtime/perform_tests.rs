@@ -322,6 +322,31 @@ fn a_command_follows_the_moves_that_the_core_has_not_followed() {
 }
 
 #[test]
+fn a_move_after_the_move_of_its_folder_goes_inside_the_new_folder() {
+    // FILES-13 (B4B-190): the folder `f` moved to `g`, and the core, which has not followed it yet,
+    // moves `f/a.md` to `f/b.md`: the move goes from `g/a.md` to `g/b.md`, its step is under
+    // `g/a.md`, where the step of the folder leads, and the follow of the core's name ends it.
+    let root = crate::runtime::test_folder::temp("zendo-move-inside-a-moved-folder");
+    let context = Context::new(root.clone());
+    let at = |name: &str| root.join(name);
+    std::fs::create_dir_all(at("g")).unwrap();
+    std::fs::write(at("g/a.md"), "# A\n").unwrap();
+    context.placed.lock().unwrap().insert(at("f"), at("g"));
+    let answers = super::perform(Cmd::File(FileOp::Move { old: at("f/a.md"), target: at("f/b.md"), done: None }), &context);
+    let moved = (at("g/b.md").exists(), at("f").exists());
+    let placed = context.placed.lock().unwrap();
+    let (real, inside, folder) = (placed.real(at("f/a.md")), placed.inside(at("f/b.md")), placed.inside(at("f")));
+    drop(placed);
+    super::perform(Cmd::NoteFollowed { asked: at("f/a.md") }, &context);
+    let after = context.real(at("g/a.md"));
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(matches!(&answers[..], [Msg::FileDone { result: Ok(_), .. }]), "{answers:?}");
+    assert_eq!(moved, (true, false), "the note is g/b.md, and no folder f comes back");
+    assert_eq!((real, inside, folder), (at("g/b.md"), at("g/b.md"), at("f")));
+    assert_eq!(after, at("g/a.md"), "the follow of the core's name ends the step");
+}
+
+#[test]
 fn a_save_of_another_file_does_not_follow_an_older_move() {
     // FILES-13, WRITE-10 (S76-32): while the move of note.md to title.md waits for the core, the
     // tree renames c.md to note.md, and c.md is saved, in the order of the lane, on real files:

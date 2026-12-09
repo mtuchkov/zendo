@@ -637,3 +637,27 @@ fn a_name_inside_the_target_of_a_waiting_move_waits_for_it() {
     assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
     assert!(goes(&mut app, FileOp::Move { old: x, target: PathBuf::from("/r/docs/notes/c.md.old"), done: Some("renamed") }), "a name beside it goes");
 }
+
+#[test]
+fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() {
+    // FILES-13, FLOAT-20 (B4B-190): the tree asks the rename of the folder `f` to `g`, and before
+    // its answer the title moves the open note `f/a.md` to `f/b.md`. At the answer of the folder,
+    // the editor and the library have the note in `g`; at the answer of the title move, which the
+    // runtime did as `g/a.md` to `g/b.md`, the editor holds `g/b.md`, and the runtime forgets the
+    // step from `g/a.md`.
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, mut cmds) = one_note(&at("f/a.md"));
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    crate::core::app::files::start_write(&mut app, &mut cmds, false);
+    super::move_file(&mut app, &mut cmds, &at("f/a.md"), &at("f/b.md"));
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    let done = |old: &str, target: &str, done| Msg::FileDone { op: FileOp::Move { old: at(old), target: at(target), done }, result: Ok(None) };
+    drop(crate::core::app::step::update(&mut app, done("f", "g", Some("renamed")), crate::runtime::clock::now()));
+    assert_eq!(app.docs.writer().path(), Some(&at("g/a.md")), "the editor follows the folder");
+    let paths: Vec<PathBuf> = app.docs.files().notes().iter().map(|n| n.path.clone()).collect();
+    assert_eq!(paths, [at("g/b.md")], "the library has the note in the new folder");
+    let said = crate::core::app::step::update(&mut app, done("f/a.md", "f/b.md", None), crate::runtime::clock::now());
+    assert_eq!(app.docs.writer().path(), Some(&at("g/b.md")), "the editor follows the title move");
+    assert!(said.iter().any(|cmd| matches!(cmd, Cmd::NoteFollowed { asked } if *asked == at("g/a.md"))), "{said:?}");
+    assert!(!app.docs.moves_wait(), "the title move ended");
+}

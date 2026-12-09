@@ -141,6 +141,16 @@ impl Files {
         self.fill_notes_view(self.today);
     }
 
+    /// The folder `old` is `target` now, by a move that the library did not follow at its ask: the
+    /// notes in it are in the new folder (B4B-190).
+    pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) {
+        for note in self.notes.edit().iter_mut().filter(|n| n.path.starts_with(old) && n.path != old) {
+            let to = target.join(note.path.strip_prefix(old).unwrap_or(&note.path));
+            *note = Note::of(&to, note.body().to_string(), note.modified);
+        }
+        self.fill_notes_view(self.today);
+    }
+
     /// A path for a note with `title` in `dir` that no document of the lists has:
     /// `<dir>/<date>-<slug>.md`. The runtime gives a new note a free name when a file is there (NOTE-35).
     pub fn free_path(&self, dir: &Path, title: &str, date: chrono::NaiveDate, known: impl Fn(&Path) -> bool) -> PathBuf {
