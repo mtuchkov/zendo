@@ -33,12 +33,12 @@ fn api(path: &std::path::Path) -> Api {
 fn claude_p_answers_with_no_tools_and_no_settings() {
     let path = mock_claude("ask", "{\"loggedIn\": true}", "parser, lexer");
     let img = Image { media: "image/png", data: "AAA=".into() };
-    assert_eq!(ask(&api(&path), "name it", Some(&img)).as_deref(), Ok("parser, lexer"));
+    assert_eq!(ask(&api(&path), Question::Keys(1).system(), "name it", Some(&img)).as_deref(), Ok("parser, lexer"));
     let sent: Value = serde_json::from_str(&std::fs::read_to_string(path.with_extension("in")).unwrap()).unwrap();
     assert_eq!(sent["type"], "user");
     assert_eq!(sent["message"]["content"][0]["source"]["data"], "AAA=");
     assert_eq!(sent["message"]["content"][1]["text"], "name it");
-    let a = args("claude-haiku-5-5", None);
+    let a = args("claude-haiku-5-5", None, "be short");
     for flag in ["-p", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--system-prompt"] {
         assert!(a.iter().any(|x| x == flag), "{flag}: {a:?}");
     }
@@ -49,8 +49,15 @@ fn claude_p_answers_with_no_tools_and_no_settings() {
 // REKEY-6: a question with an effort asks `claude -p` for it; without one, no `--effort`.
 #[test]
 fn an_effort_goes_into_the_arguments() {
-    assert!(args("claude-haiku-5-5", Some("low")).windows(2).any(|w| w == ["--effort", "low"]));
-    assert!(!args("claude-haiku-5-5", None).iter().any(|a| a == "--effort"));
+    assert!(args("claude-haiku-5-5", Some("low"), "be short").windows(2).any(|w| w == ["--effort", "low"]));
+    assert!(!args("claude-haiku-5-5", None, "be short").iter().any(|a| a == "--effort"));
+}
+
+// WRITE-20, NAMES-21 (A7R-7): the system prompt of the question goes to `claude -p`.
+#[test]
+fn the_system_prompt_of_the_question_goes_into_the_arguments() {
+    let a = args("claude-haiku-5-5", None, "explain it");
+    assert!(a.windows(2).any(|w| w == ["--system-prompt", "explain it"]), "{a:?}");
 }
 
 // NAMES-21: `claude auth status` decides whether the CLI is a credential.

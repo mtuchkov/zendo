@@ -14,7 +14,7 @@ impl Conflicts {
     /// for a choice of the user.
     pub fn shown(&self) -> Option<(&Path, String)> {
         let (path, waiting) = self.asking()?;
-        Some((path, question(&name(path), waiting)))
+        Some((path, question(&name(path), waiting, &self.agent)))
     }
 
     /// The text of zendo that the backup of `path` holds: none for a backup that is not of zendo

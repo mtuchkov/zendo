@@ -102,7 +102,7 @@ async fn agent_env_reaches_every_agent() {
     let light = probe(&base.join("claude"));
     let api = Api { path: base.join("claude"), model: "m".into(), effort: None, env: env.vars.clone() };
     assert!(api.usable());
-    assert_eq!(zendo::agent::api::ask(&api, "q", None).as_deref(), Ok("ok"));
+    assert_eq!(zendo::agent::api::ask(&api, &zendo::agent::api::Question::Keys(1), "q", None).as_deref(), Ok("ok"));
     let lines = std::fs::read_to_string(&light).unwrap();
     assert_eq!(lines.lines().collect::<Vec<_>>(), [want("B"), want("B")], "{lines}");
 

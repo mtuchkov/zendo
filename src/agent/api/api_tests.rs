@@ -69,5 +69,16 @@ fn the_media_type_comes_from_the_extension() {
 #[test]
 fn a_question_without_the_cli_gives_an_error() {
     let api = Api { path: "/no/such/claude".into(), model: "m".into(), effort: None, env: Default::default() };
-    assert!(ask(&api, "name it", None).is_err());
+    assert!(ask(&api, &Question::Keys(1), "name it", None).is_err());
+}
+
+// WRITE-20 (A7R-7): the question about lost changes has a system prompt of its own that asks for a
+// short explanation; the other questions keep the one that asks for a few words.
+#[test]
+fn the_explanation_of_lost_changes_has_its_own_system_prompt() {
+    let lost = Question::Lost(1).system();
+    assert!(lost.contains("explain") && !lost.contains("few words"), "{lost}");
+    for other in [Question::Keys(1), Question::Image("a.png".into()), Question::Name { n: 0, id: "s".into() }] {
+        assert!(other.system().contains("few words"), "{other:?}");
+    }
 }

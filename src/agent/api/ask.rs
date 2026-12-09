@@ -21,13 +21,29 @@ pub enum Question {
     Lost(u64),
 }
 
+/// The system prompt of the questions that want a name or a few words.
+const NAMES: &str = "You name things. Answer with the few words that the user asks for, and nothing else.";
+/// The system prompt of the explanation of lost changes (WRITE-20).
+const EXPLAIN: &str = "You explain the differences between two versions of a note to its author. Answer in at most three short sentences of plain text, and nothing else.";
+
+impl Question {
+    /// The system prompt of the question, in place of the one of Claude Code.
+    pub fn system(&self) -> &'static str {
+        match self {
+            Self::Lost(_) => EXPLAIN,
+            Self::Name { .. } | Self::Image(_) | Self::Title { .. } | Self::Keys(_) => NAMES,
+        }
+    }
+}
+
 /// A question and the text of its answer, or the error.
 pub type Answer = (Question, Result<String, String>);
 
-/// One question to `api` through `claude -p`: the text of the answer, or the error (NAMES-21).
-pub fn ask(api: &Api, prompt: &str, image: Option<&Path>) -> Result<String, String> {
+/// The question `question` to `api` through `claude -p`, with its system prompt: the text of the
+/// answer, or the error (NAMES-21).
+pub fn ask(api: &Api, question: &Question, prompt: &str, image: Option<&Path>) -> Result<String, String> {
     let image = image.map(read_image).transpose()?;
-    cli::ask(api, prompt, image.as_ref())
+    cli::ask(api, question.system(), prompt, image.as_ref())
 }
 
 /// The image at `path` in base64.

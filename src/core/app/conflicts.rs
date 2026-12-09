@@ -135,8 +135,10 @@ pub struct Conflicts {
     /// The files whose look has not told, or told that a second zendo writes them: the next look
     /// asks again.
     asked: BTreeSet<PathBuf>,
-    /// The ticket of the last question to Claude about lost changes (TICKET-1).
+    /// The ticket of the last question to the light model about lost changes (TICKET-1).
     explains: u64,
+    /// The name of the agent that explains the lost changes, from the last click (CODEXCLI-4).
+    agent: String,
 }
 
 /// A message of the backups that wait.
@@ -157,10 +159,10 @@ pub enum Msg {
     /// The list of the changes of the question that shows moves by `by` rows; it shows in `room`
     /// rows of the screen (WRITE-20, S77-1).
     Scroll { by: isize, room: usize },
-    /// The user asks Claude to explain the lost changes of the question that shows; `model`: a
-    /// light model is there to ask (WRITE-20).
-    Explain { model: bool },
-    /// The answer of Claude to the question with `ticket`, or why there is none (TICKET-1).
+    /// The user asks the agent `agent` to explain the lost changes of the question that shows;
+    /// `light`: the light model that asks (WRITE-20).
+    Explain { light: Light, agent: String },
+    /// The answer of the model to the question with `ticket`, or why there is none (TICKET-1).
     Explained { ticket: u64, answer: Result<String, String> },
 }
 
@@ -193,7 +195,7 @@ impl Conflicts {
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),
             Msg::Scroll { by, room } => self.scroll(by, room),
-            Msg::Explain { model } => self.explain(model),
+            Msg::Explain { light, agent } => self.explain(light, agent),
             Msg::Explained { ticket, answer } => self.explained(ticket, answer),
             Msg::Show(path) => {
                 self.waiting.get_mut(&path).into_iter().for_each(|waiting| waiting.later = false);
@@ -249,6 +251,7 @@ mod found;
 #[path = "conflicts_explain.rs"]
 mod explain;
 use explain::Explain;
+pub use explain::Light;
 
 #[cfg(test)]
 #[path = "conflicts_tests.rs"]

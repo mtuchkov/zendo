@@ -15,13 +15,18 @@ fn api() -> Api {
 
 /// A model of `width` × `height` whose question of a backup shows, with the light model `api`.
 fn asking(api: Option<Api>, file: &str, backup: &str, width: u16, height: u16) -> (App, At, PathBuf) {
+    asking_at("2026-11-20-a.md", api, file, backup, width, height)
+}
+
+/// A model whose question of the backup of the note `note` shows.
+fn asking_at(note: &str, api: Option<Api>, file: &str, backup: &str, width: u16, height: u16) -> (App, At, PathBuf) {
     let at = crate::testing::now();
     let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::core::app::new::tests::app() };
     // The words name the agent of the config (CODEXCLI-4).
     app.cfg.agent = "claude".into();
     crate::core::app::step::update(&mut app, Msg::Resize { width, height }, at);
     crate::core::app::step::update(&mut app, Msg::ApiChecked(api), at);
-    let path = app.cfg.root.join("docs/notes/2026-11-20-a.md");
+    let path = app.cfg.root.join("docs/notes").join(note);
     let versions = Versions { file: Version::Text(file.into()), backup: Version::Text(backup.into()) };
     crate::core::app::step::update(&mut app, Msg::Backup { path: path.clone(), found: Found::Both(versions) }, at);
     crate::core::app::step::update(&mut app, Msg::Tick, at);
@@ -177,4 +182,102 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     let shown = words(&app, at);
     assert!(shown.contains("Which version") && !shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
     assert!(asked(&click(&mut app, at, &Target::ConflictExplain)).len() == 1, "the button asks again");
+}
+
+/// The answer `result` of the question to the light model with `ticket`.
+fn answer(app: &mut App, at: At, ticket: u64, result: Result<String, String>) {
+    crate::core::app::step::update(app, Msg::ApiAnswer { question: Question::Lost(ticket), result }, at);
+}
+
+/// The words of the question that shows, as the core gives them.
+fn question_words(app: &App) -> String {
+    crate::core::app::conflict::question(app).1
+}
+
+// WRITE-20, TICKET-1 (A7R-5): only the answer with the ticket of the question that runs counts:
+// after new versions and a second click, the answer of the first ticket changes nothing.
+#[test]
+fn the_answer_of_an_old_ticket_is_dropped() {
+    let (mut app, at, path) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let first = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    let versions = Versions { file: Version::Text("# A third\n".into()), backup: Version::Text(BACKUP.into()) };
+    crate::core::app::step::update(&mut app, Msg::Backup { path, found: Found::Both(versions) }, at);
+    let second = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    assert_ne!(first, second);
+    answer(&mut app, at, first, Ok("old words".into()));
+    let shown = question_words(&app);
+    assert!(shown.contains("Claude explains") && !shown.contains("old words"), "{shown}");
+    answer(&mut app, at, second, Ok("new words".into()));
+    assert!(question_words(&app).contains("Claude: new words"), "{}", question_words(&app));
+}
+
+// WRITE-20 (A7R-1, A7R-6): the prompt has a bound: each version and the list of the lost changes
+// is cut at 20,000 chars, on a char, and the prompt says so; a version of 20,000 chars is whole.
+#[test]
+fn the_prompt_is_cut_at_its_limits() {
+    let whole = "ж".repeat(20_000);
+    let (mut app, at, _) = asking(Some(api()), &whole, "# A mine\n", 80, 24);
+    let prompt = asked(&click(&mut app, at, &Target::ConflictExplain))[0].1.clone();
+    assert!(prompt.contains(&whole) && !prompt.contains("the rest of the version is not shown"), "a version at the limit is whole");
+    let over = "漢".repeat(20_001);
+    let (mut app, at, _) = asking(Some(api()), &over, &over.replace('漢', "ж"), 80, 24);
+    let prompt = asked(&click(&mut app, at, &Target::ConflictExplain))[0].1.clone();
+    assert!(prompt.contains(&"漢".repeat(20_000)) && !prompt.contains(&over), "the version is cut");
+    assert_eq!(prompt.matches("the rest of the version is not shown").count(), 2, "{}", &prompt[..200]);
+    let many: String = (0..5_000).map(|n| format!("paragraph {n} of the text of zendo\n\n")).collect();
+    let (mut app, at, _) = asking(Some(api()), "# A theirs\n", &format!("# A mine\n\n{many}"), 80, 24);
+    let prompt = asked(&click(&mut app, at, &Target::ConflictExplain))[0].1.clone();
+    assert!(prompt.contains("the rest of the list of the lost changes is not shown"), "the list is cut");
+    assert!(prompt.chars().count() < 62_000, "the prompt has a bound: {}", prompt.chars().count());
+}
+
+// WRITE-20, OVERLAY-2 (A7R-2, A7R-6): the answer and the error show on one line, the answer cut
+// at 600 chars and the error at 200; an answer of 600 chars shows whole; a long error leaves the
+// lost changes on 80 by 24.
+#[test]
+fn the_answer_and_the_error_are_cut_to_one_line() {
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("ё".repeat(600)));
+    let shown = question_words(&app);
+    assert!(shown.contains(&"ё".repeat(600)) && !shown.contains('…'), "an answer at the limit is whole");
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("ё".repeat(601)));
+    let shown = question_words(&app);
+    assert!(shown.contains(&format!("{}…", "ё".repeat(600))) && !shown.contains(&"ё".repeat(601)), "the answer is cut");
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Err(format!("claude: {}", "{\"error\": \"overloaded\"}\n".repeat(80))));
+    let shown = question_words(&app);
+    assert!(!shown.contains('\n') && shown.contains("could not explain") && shown.chars().count() < 700, "{shown}");
+    let screen = draw(&app, at).0.join("\n");
+    assert!(screen.contains("− # A mine") && screen.contains("+ # A theirs") && screen.contains("keep the file"), "{screen}");
+}
+
+// CODEXCLI-4 (A7R-3): the name of the agent fills only the words of zendo: a note and an answer
+// that hold `{agent}` or `{cli}` show as they are.
+#[test]
+fn the_name_of_the_agent_fills_only_the_words_of_zendo() {
+    let (mut app, at, _) = asking_at("{cli} {agent}.md", Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("the {agent} heading".into()));
+    let shown = question_words(&app);
+    assert!(shown.contains("{cli} {agent}.md~~") && shown.contains("Claude: the {agent} heading"), "{shown}");
+}
+
+// WRITE-20, NAMES-21 (A7R-4): while zendo checks the login of the light model, a click asks
+// nothing, the question says that zendo still checks, and the button stays; after the check, the
+// click asks.
+#[test]
+fn while_the_light_model_is_checked_the_button_waits() {
+    let (mut app, at, _) = asking(None, FILE, BACKUP, 80, 24);
+    crate::core::app::step::update(&mut app, Msg::ApiFound { names: Some(api()), hints: None }, at);
+    assert!(app.agent.link().api_pending());
+    assert!(asked(&click(&mut app, at, &Target::ConflictExplain)).is_empty());
+    let shown = question_words(&app);
+    assert!(shown.contains("still checks") && !shown.contains("no light model"), "{shown}");
+    assert!(place_of(&app, at, &Target::ConflictExplain).is_some(), "the button stays");
+    crate::core::app::step::update(&mut app, Msg::ApiChecked(Some(api())), at);
+    assert_eq!(asked(&click(&mut app, at, &Target::ConflictExplain)).len(), 1);
 }

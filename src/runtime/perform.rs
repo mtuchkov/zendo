@@ -183,7 +183,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::AskApi { api, question, prompt, image } => {
-            let result = crate::agent::api::ask(&api, &prompt, image.as_deref());
+            let result = crate::agent::api::ask(&api, &question, &prompt, image.as_deref());
             vec![Msg::ApiAnswer { question, result }]
         }
         other => return Err(Box::new(other)),

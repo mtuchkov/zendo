@@ -87,13 +87,20 @@ pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
 }
 
-/// The light model of Claude explains the lost changes of the question that shows: one question,
-/// a command off the loop, with the ticket of the question (WRITE-20, ASYNC-4, TICKET-1). With no
-/// light model, the question says so.
+/// The light model of the agent explains the lost changes of the question that shows: one
+/// question, a command off the loop, with the ticket of the question (WRITE-20, ASYNC-4,
+/// TICKET-1). With no light model, or while zendo checks its login, the question says so.
 fn explain(app: &mut App, cmds: &mut Commands) {
+    use crate::core::app::conflicts::Light;
     let api = app.agent.link().api().cloned();
+    let light = match (&api, app.agent.link().api_pending()) {
+        (Some(_), _) => Light::Ready,
+        (None, true) => Light::Checking,
+        (None, false) => Light::Missing,
+    };
     let before = app.docs.conflicts().explain_ask().map(|(ticket, _)| ticket);
-    conflicts_msg(app, cmds, ConflictsMsg::Explain { model: api.is_some() });
+    let agent = crate::core::app::info::names(app).agent;
+    conflicts_msg(app, cmds, ConflictsMsg::Explain { light, agent });
     let (Some(api), Some((ticket, prompt))) = (api, app.docs.conflicts().explain_ask()) else { return };
     if before != Some(ticket) {
         cmds.push(Cmd::AskApi { api, question: crate::agent::api::Question::Lost(ticket), prompt, image: None });
@@ -105,12 +112,11 @@ pub(crate) fn explained(app: &mut App, cmds: &mut Commands, ticket: u64, answer:
     conflicts_msg(app, cmds, ConflictsMsg::Explained { ticket, answer });
 }
 
-/// The answer that keeps the backup, and the words of the question that shows, with the name of
-/// the agent (CODEXCLI-4).
+/// The answer that keeps the backup, and the words of the question that shows.
 pub fn question(app: &App) -> (String, String) {
     let (path, text) = app.docs.conflicts().shown().unwrap_or((std::path::Path::new(""), String::new()));
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    (format!("keep {name}~~"), crate::core::app::info::names(app).fill(&text))
+    (format!("keep {name}~~"), text)
 }
 
 /// The question of the backup of `path` comes again, if it was put off: an open of the file or a
