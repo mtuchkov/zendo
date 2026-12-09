@@ -153,6 +153,70 @@ fn the_wait_for_a_cpu_is_read_from_the_statistics_of_the_thread() {
 // clock.
 #[test]
 fn a_measurement_of_the_program_is_the_clock() {
-    let (before, measured, after) = (Instant::now(), now(), Instant::now());
-    assert!(before <= measured && measured <= after);
+    let before = Instant::now();
+    let (from, to) = (start(), end());
+    assert!(before <= from && from <= to && to <= Instant::now());
+}
+
+/// The reads of one measurement of a test, in their order: the wait, the clock, the wait, for
+/// each try.
+fn reads(c: &Clock, tries: &[(u64, u64, u64)]) -> (impl FnMut() -> Instant, impl FnMut() -> Duration) {
+    let times: Vec<Instant> = tries.iter().map(|(_, at, _)| c.at(*at)).collect();
+    let waits: Vec<Duration> = tries.iter().flat_map(|(before, _, after)| [ms(*before), ms(*after)]).collect();
+    let (mut times, mut waits) = (times.into_iter(), waits.into_iter());
+    (move || times.next().expect("a read of the clock"), move || waits.next().expect("a read of the wait"))
+}
+
+// BUDGET-2, TCK-1: a wait for a CPU between the read of the clock and the read of the wait after it
+// lies outside the span: the measurement reads again, and takes the time of the try whose two
+// reads of the wait are equal.
+#[test]
+fn a_wait_beside_the_read_of_the_clock_is_read_again() {
+    let c = Clock(Instant::now());
+    for edge in [Edge::Start, Edge::End] {
+        let (mut clock, mut wait) = reads(&c, &[(5, 40, 9), (9, 50, 9)]);
+        assert_eq!(measured(edge, None, &mut clock, &mut wait), without(c.at(50), ms(9)), "{edge:?}");
+    }
+}
+
+// BUDGET-2, TCK-1: when no try reads the same wait twice, a start takes the wait after the clock
+// and an end the wait before it: each is on the side of its span that makes the span longer, never
+// shorter than its work.
+#[test]
+fn a_measurement_without_an_equal_try_never_shortens_its_span() {
+    let c = Clock(Instant::now());
+    let tries: Vec<(u64, u64, u64)> = (0..TRIES as u64).map(|n| (n * 2, 100 + n, n * 2 + 1)).collect();
+    let last = c.at(100 + TRIES as u64 - 1);
+    let (mut clock, mut wait) = reads(&c, &tries);
+    let from = measured(Edge::Start, None, &mut clock, &mut wait);
+    assert_eq!(from, without(last, ms(TRIES as u64 * 2 - 1)), "the start takes the larger wait");
+    let (mut clock, mut wait) = reads(&c, &tries);
+    let to = measured(Edge::End, None, &mut clock, &mut wait);
+    assert_eq!(to, without(last, ms(TRIES as u64 * 2 - 2)), "the end takes the smaller wait");
+    assert!(to > from);
+}
+
+// BUDGET-2, TCK-1: the clock of a thread never goes back: a time before the last one is the last
+// one, so no span ends before it starts.
+#[test]
+fn the_clock_without_stalls_never_goes_back() {
+    let c = Clock(Instant::now());
+    let last = c.at(60);
+    let (mut clock, mut wait) = reads(&c, &[(0, 50, 0)]);
+    assert_eq!(measured(Edge::End, Some(last), &mut clock, &mut wait), last);
+    let (mut clock, mut wait) = reads(&c, &[(0, 70, 0)]);
+    assert_eq!(measured(Edge::Start, Some(last), &mut clock, &mut wait), c.at(70));
+}
+
+// BUDGET-2: a loop thread that asks measures without its stalls, and its clock does not go back.
+#[test]
+fn a_thread_without_stalls_measures_forward() {
+    std::thread::spawn(|| {
+        without_stalls();
+        let times: Vec<Instant> = (0..100).flat_map(|_| [start(), end()]).collect();
+        assert!(times.windows(2).all(|pair| pair[0] <= pair[1]), "the clock goes forward");
+        assert!(times[0] <= Instant::now());
+    })
+    .join()
+    .unwrap();
 }

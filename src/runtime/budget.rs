@@ -45,28 +45,84 @@ impl Default for Budget {
     }
 }
 
-/// The time of a measurement of the budget on the thread of the loop (BUDGET-2). A test of the
-/// loop on a loaded machine leaves out the time that the thread waited for a CPU
-/// (`without_stalls`): a cycle then counts its work and its waits in the loop, and not the turns
-/// of the other programs of the machine.
-pub(super) fn now() -> Instant {
-    let now = Instant::now();
-    #[cfg(test)]
-    if WITHOUT_STALLS.with(std::cell::Cell::get) {
-        return without(now, stalled());
-    }
-    now
+/// The start of a span that the budget measures on the thread of the loop (BUDGET-2).
+pub(super) fn start() -> Instant {
+    stall_free(Edge::Start).unwrap_or_else(Instant::now)
+}
+
+/// The end of a span that the budget measures on the thread of the loop (BUDGET-2).
+pub(super) fn end() -> Instant {
+    stall_free(Edge::End).unwrap_or_else(Instant::now)
+}
+
+/// The edge of a span that a time is: where a time that is not exact goes, so that the span gets
+/// longer, never shorter.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Edge {
+    Start,
+    End,
+}
+
+#[cfg(not(test))]
+fn stall_free(_: Edge) -> Option<Instant> {
+    None
+}
+
+/// A test of the loop on a loaded machine leaves out the time that the thread waited for a CPU
+/// (`without_stalls`): a cycle then counts its work and its waits in the loop, and not the turns of
+/// the other programs of the machine.
+#[cfg(test)]
+fn stall_free(edge: Edge) -> Option<Instant> {
+    WITHOUT_STALLS.with(|on| on.get()).then(|| {
+        LAST.with(|last| {
+            let time = measured(edge, last.get(), &mut Instant::now, &mut stalled);
+            last.set(Some(time));
+            time
+        })
+    })
 }
 
 #[cfg(test)]
 thread_local! {
     static WITHOUT_STALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The last time that the clock without stalls of this thread gave.
+    static LAST: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
 }
 
 /// The measurements of this thread leave out the time that it waited for a CPU.
 #[cfg(test)]
 pub(super) fn without_stalls() {
     WITHOUT_STALLS.with(|on| on.set(true));
+}
+
+/// The tries of a measurement to read the same wait before and after the clock.
+#[cfg(test)]
+const TRIES: usize = 8;
+
+/// The time of `clock` less the wait for a CPU of `wait`, at the edge `edge` of a span, never before
+/// `last` (TCK-1). The wait is read before and after the clock: a try whose two reads are equal
+/// gives the time exactly. When no try does, the time of the last try lies between two values: a
+/// start takes the earlier one (the wait after the clock) and an end the later one (the wait before
+/// it), so the span is never shorter than its work.
+#[cfg(test)]
+fn measured(edge: Edge, last: Option<Instant>, clock: &mut impl FnMut() -> Instant, wait: &mut impl FnMut() -> Duration) -> Instant {
+    let mut bounds = || {
+        let (before, now, after) = (wait(), clock(), wait());
+        (without(now, after), without(now, before))
+    };
+    let mut tried = bounds();
+    for _ in 1..TRIES {
+        if tried.0 == tried.1 {
+            break;
+        }
+        tried = bounds();
+    }
+    let (earlier, later) = tried;
+    let time = match edge {
+        Edge::Start => earlier,
+        Edge::End => later,
+    };
+    last.map_or(time, |last| time.max(last))
 }
 
 /// The time `now` less the time `stalled` that the thread waited for a CPU since it started.
