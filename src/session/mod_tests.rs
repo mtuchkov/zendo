@@ -164,6 +164,21 @@ fn stranger() -> std::process::Child {
 }
 
 /// The process `pid` is there and not a zombie, after a moment for a kill to land.
+/// True when the process `pid` ignores the hang-up, within 10 s: the pid file of a `nohup` child
+/// is written at its fork, and `nohup` sets the hang-up aside only later. An end before that kills
+/// the child, so a test waits for it (the bit of SIGHUP in `SigIgn` of its status).
+fn ignores_the_hang_up(pid: u32) -> bool {
+    let ignores = || {
+        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+        status.lines().find_map(|line| line.strip_prefix("SigIgn:")).and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok()).is_some_and(|mask| mask & 1 == 1)
+    };
+    let until = std::time::Instant::now() + Duration::from_secs(10);
+    while !ignores() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    ignores()
+}
+
 fn alive(pid: u32) -> bool {
     std::thread::sleep(Duration::from_millis(150));
     !gone(pid)
@@ -197,6 +212,7 @@ fn a_nohup_child_of_the_program_survives_the_end() {
         std::thread::sleep(Duration::from_millis(20));
     }
     let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    assert!(ignores_the_hang_up(child), "nohup set its child out of the hang-up");
     s.finish(std::time::Instant::now() + Duration::from_secs(2));
     let survived = alive(child);
     if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)) {
@@ -220,6 +236,7 @@ fn the_kill_of_a_program_spares_its_nohup_child() {
         std::thread::sleep(Duration::from_millis(20));
     }
     let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    assert!(ignores_the_hang_up(child), "nohup set its child out of the hang-up");
     s.finish(std::time::Instant::now());
     let survived = alive(child);
     if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)) {

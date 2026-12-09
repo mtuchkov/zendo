@@ -25,6 +25,12 @@ fn a_shell_gets_the_agent_env_without_the_startup_variables() {
     assert_eq!(["ZDOTDIR", "ENV", "BASH_ENV"].map(|k| b.get_env(k).map(std::ffi::OsStr::to_os_string)), before);
 }
 
+/// The budget of a step of the loop, in this build: a build with debug checks is slower than the
+/// budget allows the program, as for the cycles of the loop (S81-34).
+fn budget() -> Duration {
+    crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 }
+}
+
 // S81-33, BUDGET-1: a paste into a terminal whose program does not read waits in the queue of
 // the terminal, not on the loop: the write returns within the budget, and the program gets every
 // byte in order once it reads.
@@ -39,11 +45,20 @@ fn a_paste_waits_for_a_program_that_does_not_read() {
     b.cwd(&dir);
     let cli = Cli::start(b, (24, 80), (Arc::new(tokio::sync::Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
     let lines: String = (0..1600).map(|n| format!("line {n:05} of the paste, with some words after it\n")).collect();
-    let start = Instant::now();
+    // The time of this thread without its waits for a CPU, as the budget measures the loop: on a
+    // loaded machine the write counts its own work and any wait for the program, not the turns of
+    // other programs.
+    crate::runtime::budget::without_stalls();
+    let start = crate::runtime::budget::start();
     cli.write(lines.as_bytes());
-    // The end of the input: cat ends, and its file is whole.
+    let took = crate::runtime::budget::end().saturating_duration_since(start);
+    assert!(took < budget(), "the write waited {took:?}");
+    // The end of the input: cat ends, and its file is whole. This write can wait a moment for the
+    // screen, which the thread of the output holds while it reads the echo of the paste; it does not
+    // wait for the program, which reads only after 2 s.
+    let start = Instant::now();
     cli.write(b"\x04");
-    assert!(start.elapsed() < crate::runtime::budget::BUDGET, "the write waited {:?}", start.elapsed());
+    assert!(start.elapsed() < Duration::from_secs(1), "the end of the input waited {:?}", start.elapsed());
     let until = Instant::now() + Duration::from_secs(20);
     while std::fs::read_to_string(&out).map_or(true, |got| got.len() < lines.len()) && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(50));
@@ -150,9 +165,12 @@ fn a_stop_does_not_wait_for_the_program() {
     let (cli, changes) = told("trap '' HUP; sleep 1000", 7, None);
     let pid = cli.pid().expect("a program");
     std::thread::sleep(Duration::from_millis(200));
-    let start = Instant::now();
+    // The time of this thread without its waits for a CPU, as for the paste above.
+    crate::runtime::budget::without_stalls();
+    let start = crate::runtime::budget::start();
     cli.stop();
-    assert!(start.elapsed() < crate::runtime::budget::BUDGET, "the stop waited {:?}", start.elapsed());
+    let took = crate::runtime::budget::end().saturating_duration_since(start);
+    assert!(took < budget(), "the stop waited {took:?}");
     let got = changes_until(&changes, Duration::from_secs(10), |c| matches!(c, super::super::watch::Change::Ended));
     assert!(matches!(got.last(), Some((7, super::super::watch::Change::Ended))), "{got:?}");
     let gone = rustix::process::Pid::from_raw(i32::try_from(pid).unwrap_or(0)).is_none_or(|pid| rustix::process::test_kill_process(pid).is_err());

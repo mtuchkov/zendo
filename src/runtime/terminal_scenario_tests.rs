@@ -174,11 +174,14 @@ async fn each_event_becomes_one_message() {
     let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
     let (mut app, mut start) = loading(app);
     let (did, ()) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), |keys| {
-        std::thread::sleep(Duration::from_millis(500));
+        // The start settled: the notes and the facts of the disk came, and the timer after them.
+        assert!(recorded_until(|got| got.iter().position(|(kind, _)| *kind == "DiskSeen").is_some_and(|seen| got[seen..].iter().any(|(kind, _)| *kind == "Tick"))), "the start settles");
         let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 7, row: 5, modifiers: KeyModifiers::NONE };
         let events = [key_of(KeyCode::Char('j'), KeyModifiers::NONE), input(Event::Paste("a pasted text".into())), input(Event::Mouse(click)), input(Event::Resize(100, 30))];
         events.into_iter().for_each(|event| drop(keys.send(event)));
-        std::thread::sleep(Duration::from_millis(800));
+        // The timer after the burst came, and the time of a second one passed.
+        assert!(recorded_until(|got| got.iter().position(|(_, msg)| msg.contains("width: 100")).is_some_and(|last| got[last..].iter().any(|(kind, _)| *kind == "Tick"))), "the timer after the burst");
+        std::thread::sleep(crate::core::app::wake::SETTLE_EVERY * 2);
     })
     .await;
     let updates = updates(&did);
@@ -197,8 +200,26 @@ async fn each_event_becomes_one_message() {
     one("the answer of the load", &|kind, _| kind == "NotesLoaded");
     let looks = asked_of(&did).iter().filter(|cmd| cmd.starts_with("LookAtDisk")).count();
     assert_eq!(updates.iter().filter(|(kind, _)| *kind == "DiskSeen").count(), 1 + looks, "the source tells its facts once, and each look of the core once: {updates:#?}");
+    // One timer after the last input of the burst. On a loaded machine the loop can take the
+    // inputs in two cycles, with the timer of the first part between them, but never a timer
+    // inside one cycle.
     let burst = updates.iter().position(|(_, msg)| msg.contains("a pasted text")).expect("the paste");
-    assert_eq!(updates[burst..].iter().filter(|(kind, _)| *kind == "Tick").count(), 1, "one timer after the burst: {updates:#?}");
+    let last = updates.iter().position(|(_, msg)| msg.contains("Resize { width: 100")).expect("the resize");
+    let (inside, after) = (&updates[burst..last], &updates[last..]);
+    let ticks = |part: &[(&str, &str)]| part.iter().filter(|(kind, _)| *kind == "Tick").count();
+    let cycles = 1 + inside.iter().filter(|(kind, _)| *kind == "Frame").count().min(1);
+    assert!(ticks(after) == 1 && ticks(inside) < cycles, "one timer after the burst: {updates:#?}");
+}
+
+/// True when the `update` calls of the record, their kinds and texts, make `done` hold within
+/// 10 s: a script waits for the loop, also on a loaded machine.
+fn recorded_until(done: impl Fn(&[(&'static str, String)]) -> bool) -> bool {
+    let got = || -> Vec<(&'static str, String)> { lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { kind, msg, .. } = did { Some((*kind, msg.clone())) } else { None }).collect() };
+    let until = Instant::now() + Duration::from_secs(10);
+    while !done(&got()) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    done(&got())
 }
 
 /// A model with the chat open, which has the keys; the question of the music at the first start

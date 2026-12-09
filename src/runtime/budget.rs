@@ -46,12 +46,12 @@ impl Default for Budget {
 }
 
 /// The start of a span that the budget measures on the thread of the loop (BUDGET-2).
-pub(super) fn start() -> Instant {
+pub(crate) fn start() -> Instant {
     stall_free(Edge::Start).unwrap_or_else(Instant::now)
 }
 
 /// The end of a span that the budget measures on the thread of the loop (BUDGET-2).
-pub(super) fn end() -> Instant {
+pub(crate) fn end() -> Instant {
     stall_free(Edge::End).unwrap_or_else(Instant::now)
 }
 
@@ -87,7 +87,7 @@ thread_local! {
 
 /// The measurements of this thread leave out the time that it waited for a CPU.
 #[cfg(test)]
-pub(super) fn without_stalls() {
+pub(crate) fn without_stalls() {
     WITHOUT_STALLS.with(|on| on.set(true));
 }
 

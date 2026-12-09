@@ -14,7 +14,9 @@ static OTHERS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// would write over it.
 static GAVE_BACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The terminal that the writer of the frames and the way back share (FAIL-8).
+/// The terminal that the writer of the frames and the way back share (FAIL-8), through `given`: in
+/// a test build each thread has its own.
+#[cfg(not(test))]
 static GIVEN: std::sync::LazyLock<crate::runtime::frames::Given> = std::sync::LazyLock::new(Default::default);
 
 #[cfg(test)]
@@ -42,6 +44,15 @@ impl Restore {
         std::sync::Arc::clone(&GIVEN)
     }
 
+    /// The terminal of the writer goes back to the shell: the writer writes nothing more, and
+    /// `restore` runs with the lock of the terminal, after a write in flight ends (FAIL-8). The
+    /// terminal is the one of `given`, which the writer holds: in a test build that of the thread.
+    pub(super) fn given_back(restore: impl FnOnce()) {
+        let given = Self::given();
+        let _terminal = given.give_back(WRITE_IN_FLIGHT);
+        restore();
+    }
+
     /// After `ratatui::init`, on the thread of the loop: the hook of ratatui, which leaves the
     /// raw mode and the alternate screen and prints, acts for a panic of this thread only, after
     /// the modes of zendo went off.
@@ -51,9 +62,10 @@ impl Restore {
             if std::thread::current().id() == of_loop {
                 GAVE_BACK.store(true, std::sync::atomic::Ordering::SeqCst);
                 // The writer of the frames writes nothing more, also after the unwind (S81-1).
-                let _terminal = GIVEN.give_back(WRITE_IN_FLIGHT);
-                terminal_off();
-                leave(panic);
+                Self::given_back(|| {
+                    terminal_off();
+                    leave(panic);
+                });
             } else {
                 let thread = std::thread::current();
                 let said = format!("the thread {} {panic}", thread.name().unwrap_or("with no name"));
@@ -67,9 +79,10 @@ impl Restore {
 impl Drop for Restore {
     fn drop(&mut self) {
         if !GAVE_BACK.swap(true, std::sync::atomic::Ordering::SeqCst) {
-            let _terminal = GIVEN.give_back(WRITE_IN_FLIGHT);
-            terminal_off();
-            ratatui::restore();
+            Self::given_back(|| {
+                terminal_off();
+                ratatui::restore();
+            });
         }
         // The screen of the shell is back: the failures of the other threads show on it.
         for said in std::mem::take(&mut *OTHERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)) {

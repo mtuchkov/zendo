@@ -1306,11 +1306,23 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
     assert!(why.contains("not saved") && !why.contains("backup"), "{why}");
 }
 
-/// The answers that come until none comes for 300 ms, each given to the core, whose commands go
-/// to the executor.
+/// The answers of the runtime, each given to the core, whose commands go to the executor: until
+/// no move and no write of the core waits for one, then until none comes for 300 ms.
 async fn all_answers(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
+    let take = |app: &mut App, answer| crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    // First the answers that the core waits for: no move that went to the runtime and no write
+    // waits, within 10 s; a late answer of the disk under load is not lost (TIS-3). A move or a
+    // write that waits for a choice of the user gets no answer.
+    let settled = |app: &App| app.docs.moves_waiting(true).len() == app.docs.moves_waiting(false).len() && app.docs.writes().none_runs();
+    let end = std::time::Instant::now() + Duration::from_secs(10);
+    while !settled(app) && std::time::Instant::now() < end {
+        if let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(50), answers.recv()).await {
+            take(app, answer);
+        }
+    }
+    // Then the answers that follow them, until 300 ms pass with none.
     while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(300), answers.recv()).await {
-        crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+        take(app, answer);
     }
 }
 

@@ -366,7 +366,7 @@ async fn idle_loop<T: Send + 'static>(app: &mut App, start: &mut Start, begin: B
 }
 
 // ASYNC-1 (S3-2, 8.5): a loop whose model waits for no time and whose services have no news does
-// not wake: no turn in 1.5 s of idle time, but the one of the end of a minute of frame writes,
+// not wake: after the start, no turn in 1.5 s of idle time, but the one of the end of a minute of frame writes,
 // whose digest goes to the log then (FRAME-9). A wake of the end of a minute can come a little
 // late, just after the first read: the minutes count from one second before it (S81-63).
 #[tokio::test]
@@ -376,7 +376,16 @@ async fn an_idle_loop_does_not_wake() {
     let mut start = Start::default();
     let minute = || crate::runtime::digest::minute_of(chrono::Utc::now());
     let (turns, minutes) = idle_loop(&mut app, &mut start, begin_never, move |_| {
-        std::thread::sleep(Duration::from_secs(1));
+        // The start ended: no turn for a second, within 15 s, also on a loaded machine.
+        let turns = || TURNS.load(std::sync::atomic::Ordering::SeqCst);
+        let until = Instant::now() + Duration::from_secs(15);
+        let mut quiet = (turns(), Instant::now());
+        while quiet.1.elapsed() < Duration::from_secs(1) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+            if turns() != quiet.0 {
+                quiet = (turns(), Instant::now());
+            }
+        }
         let first = crate::runtime::digest::minute_of(chrono::Utc::now() - chrono::Duration::seconds(1));
         let before = TURNS.load(std::sync::atomic::Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(1500));
@@ -464,13 +473,28 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
     let _ = std::fs::remove_dir_all(idle_stats());
 }
 
-// FAIL-8, FRAME-1: in a test of the library each loop has a terminal of its own to give back, the
-// one of the thread of its test: a write that a test leaves blocked holds no writer of a later test
-// in the same process.
+// The tests run in parallel (AGENTS.md, Tests): in a test of the library each loop has a terminal
+// of its own to give back, the one of the thread of its test, so that a write that a test leaves
+// blocked holds no writer of a later test in the same process.
 #[test]
 fn each_test_thread_has_a_terminal_of_its_own() {
     let mine = Restore::given();
     assert!(std::sync::Arc::ptr_eq(&mine, &Restore::given()), "one terminal for the thread");
     let theirs = std::thread::spawn(Restore::given).join().unwrap();
     assert!(!std::sync::Arc::ptr_eq(&mine, &theirs), "another thread has another one");
+}
+
+// FAIL-8 (TIS-1): the way back gives back the terminal that the writer of the frames holds before
+// it restores the terminal, and the writer writes nothing more.
+#[test]
+fn the_way_back_takes_the_terminal_of_the_writer() {
+    std::thread::spawn(|| {
+        let writer = Restore::given();
+        let mut back = false;
+        Restore::given_back(|| back = writer.is_back());
+        assert!(back, "the terminal of the writer went back before the restore");
+        assert!(writer.hold().is_none(), "the writer gets the terminal no more");
+    })
+    .join()
+    .unwrap();
 }
