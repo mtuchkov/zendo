@@ -14,10 +14,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// What the loop did while a test records.
 pub(super) enum Did {
-    /// One `update`: the kind and the text of its message, and the screen of the model before
-    /// and after it.
-    Update { kind: &'static str, msg: String, before: Vec<String>, after: Vec<String> },
-    /// The commands of the core that went to the executor.
+    /// One `update`: the kind and the text of its message, the state of the model before and
+    /// after it, and the commands that it returned.
+    Update { kind: &'static str, msg: String, before: Vec<String>, after: Vec<String>, commands: Vec<String> },
+    /// The commands of a step of the core outside `update`: the start, and the steps of the quit.
     Asked(Vec<String>),
     /// The subscriptions of the core that went to the sources.
     Subs(Vec<String>),
@@ -50,11 +50,42 @@ pub(super) fn record(did: impl FnOnce() -> Did) {
     }
 }
 
-/// The screen of the model at its own time, on a terminal of 80 × 24, with no cache.
-pub(super) fn screen_of(app: &App) -> Vec<String> {
-    let mut terminal = ratatui::Terminal::new(TestBackend::new(80, 24)).expect("a terminal");
+/// The commands as text.
+fn texts(commands: &[Cmd]) -> Vec<String> {
+    commands.iter().map(|command| format!("{command:?}")).collect()
+}
+
+/// `update` returned `commands`; `seen` is its message and the state before it, while a test
+/// records.
+pub(super) fn updated(app: &App, seen: Option<(String, Vec<String>)>, kind: &'static str, commands: &[Cmd]) {
+    if let Some((msg, before)) = seen {
+        record(|| Did::Update { kind, msg, before, after: state_of(app), commands: texts(commands) });
+    }
+}
+
+/// A step of the core outside `update` returned `commands`.
+pub(super) fn asked(commands: &[Cmd]) {
+    record(|| Did::Asked(texts(commands)));
+}
+
+/// What the check "only `update` changes the model" compares: the screen of the model at its
+/// size and its time, with no cache, and the parts of the model that a screen may not show: the
+/// focus, the overlays, the saved state, the size and the quit.
+pub(super) fn state_of(app: &App) -> Vec<String> {
+    let (width, height) = (app.screen.width.max(1), app.screen.height.max(1));
+    let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).expect("a terminal");
     terminal.draw(|f| drop(crate::core::app::fit::draw(app, f, app.now, crate::text::decor::Decor::none()))).expect("a draw");
-    terminal.backend().buffer().content().chunks(80).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect()
+    let mut state: Vec<String> = terminal.backend().buffer().content().chunks(usize::from(width)).map(|row| row.iter().map(|cell| cell.symbol()).collect()).collect();
+    state.extend([format!("{:?} {:?}", app.focus, app.overlays), app.state.text(), format!("{:?} quit {}", app.screen, app.quit)]);
+    state
+}
+
+/// The commands that the core returned: of each `update`, and of its steps outside it.
+fn asked_of(did: &[Did]) -> Vec<&String> {
+    did.iter().flat_map(|did| match did {
+        Did::Update { commands, .. } | Did::Asked(commands) => commands.iter(),
+        Did::Subs(_) => [].iter(),
+    }).collect()
 }
 
 /// The loop of `app` with `begin` on a terminal of 80 × 24 whose frames go to `flushes`, while
@@ -112,6 +143,7 @@ fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
 fn begin_recorded(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(answers, Context::default(), results);
     executor.slow_services(look, walk);
+    asked(&start.first);
     executor_run(&executor, std::mem::take(&mut start.first));
     executor
 }
@@ -129,13 +161,17 @@ fn loading(mut app: App) -> (App, Start) {
 
 // MSG-1, MSG-2: each event from outside the core becomes one message, and each goes into
 // `update`: a key, a paste, a click, a resize, the answer of the load of the notes, the facts of
-// the source of the disk and the timer of the burst each give one message. The model changes only
-// in `update`: its screen after each `update` is its screen before the next one.
+// the source of the disk and the timer of the burst each give one message, and no input gives
+// another. The model changes only in `update`: its state after each `update` (its screen at its
+// size, its focus, its overlays, its saved state) is its state before the next one.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn each_event_becomes_one_message() {
     lock(&CALLS).clear();
-    let (mut app, mut start) = loading(crate::core::app::new::tests::app());
+    // The question of the music at the first start was answered: the inputs go to the panes.
+    let mut app = crate::core::app::new::tests::app();
+    let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
+    let (mut app, mut start) = loading(app);
     let (did, ()) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), |keys| {
         std::thread::sleep(Duration::from_millis(500));
         let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 7, row: 5, modifiers: KeyModifiers::NONE };
@@ -145,17 +181,20 @@ async fn each_event_becomes_one_message() {
     })
     .await;
     let updates = updates(&did);
-    let screens: Vec<(&Vec<String>, &Vec<String>)> = did.iter().filter_map(|did| if let Did::Update { before, after, .. } = did { Some((before, after)) } else { None }).collect();
-    for (i, pair) in screens.windows(2).enumerate() {
+    let states: Vec<(&Vec<String>, &Vec<String>)> = did.iter().filter_map(|did| if let Did::Update { before, after, .. } = did { Some((before, after)) } else { None }).collect();
+    for (i, pair) in states.windows(2).enumerate() {
         assert_eq!(pair[0].1, pair[1].0, "the model changed between `update` {i} ({}) and the next one ({})", updates[i].1, updates[i + 1].1);
     }
+    // The inputs of the terminal: the size at the start, the four events, and the quit key.
+    let inputs: Vec<&str> = updates.iter().filter(|(kind, _)| ["Key", "Paste", "Pointer", "Resize", "Focus"].contains(kind)).map(|(_, msg)| *msg).collect();
+    assert_eq!(inputs.len(), 6, "one message for each input, and no other: {inputs:#?}");
     let one = |what: &str, want: &dyn Fn(&str, &str) -> bool| assert_eq!(updates.iter().filter(|(kind, msg)| want(kind, msg)).count(), 1, "one message of {what}: {updates:#?}");
     one("the key", &|kind, msg| kind == "Key" && msg.contains("Char('j')"));
     one("the paste", &|kind, msg| kind == "Paste" && msg.contains("a pasted text"));
-    one("the click", &|kind, msg| kind == "Pointer" && msg.contains("Down(Left)") && msg.contains("x: 7, y: 5"));
+    one("the click", &|kind, msg| kind == "Pointer" && msg.contains("Down(Left)") && msg.contains("target: Pane(Note), x: 7, y: 3"));
     one("the resize", &|_, msg| msg.contains("Resize { width: 100, height: 30 }"));
     one("the answer of the load", &|kind, _| kind == "NotesLoaded");
-    let looks = did.iter().filter_map(|did| if let Did::Asked(asked) = did { Some(asked.iter().filter(|cmd| cmd.starts_with("LookAtDisk")).count()) } else { None }).sum::<usize>();
+    let looks = asked_of(&did).iter().filter(|cmd| cmd.starts_with("LookAtDisk")).count();
     assert_eq!(updates.iter().filter(|(kind, _)| *kind == "DiskSeen").count(), 1 + looks, "the source tells its facts once, and each look of the core once: {updates:#?}");
     let burst = updates.iter().position(|(_, msg)| msg.contains("a pasted text")).expect("the paste");
     assert_eq!(updates[burst..].iter().filter(|(kind, _)| *kind == "Tick").count(), 1, "one timer after the burst: {updates:#?}");
@@ -219,7 +258,7 @@ async fn the_runtime_does_only_what_the_core_asks() {
         Instant::now()
     })
     .await;
-    let asked: Vec<&String> = did.iter().filter_map(|did| if let Did::Asked(asked) = did { Some(asked) } else { None }).flatten().collect();
+    let asked = asked_of(&did);
     let subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().collect();
     let calls = lock(&CALLS).clone();
     assert!(calls.iter().any(|call| call.starts_with("look ")) && calls.iter().any(|call| call.starts_with("LoadNotes")), "{calls:#?}");

@@ -179,6 +179,7 @@ fn screen_at(core: &zendo::core::app::App, at: zendo::core::app::At) -> ratatui:
 // a visit with an open note, a selection and a chat, built from the same first model and the same
 // messages (`App` has no `Clone`), drawn with the same cache at the same time, gives the same
 // screen as the model of the visit.
+// The model gives its screen again after a visit with no selection.
 #[test]
 fn a_copy_of_the_model_gives_the_same_screen() {
     let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-view-copy-{}", zendo::runtime::test_folder::tag())));
@@ -189,6 +190,8 @@ fn a_copy_of_the_model_gives_the_same_screen() {
     let text: String = screen.content().iter().map(|cell| cell.symbol()).collect();
     assert!(text.contains("second line") && text.contains("an answer of the agent"), "the note and the chat show: {text}");
     assert_ne!(screen, screen_at(&visited(&root, at, false), end), "the selection shows");
+    // A state outside the model that the other visit set would show now.
+    assert_eq!(screen_at(&model, end), screen, "the model gives its screen also after another visit");
     let copy = visited(&root, at, true);
     assert_eq!(screen_at(&copy, end), screen, "the copy gives the same screen");
 }

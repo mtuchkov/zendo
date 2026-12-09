@@ -18,8 +18,6 @@ pub(super) fn send_to(out: crate::runtime::frames::Bytes) {
 
 /// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
 pub(super) fn run(executor: &Executor, commands: Vec<Cmd>) {
-    #[cfg(test)]
-    super::scenario::record(|| super::scenario::Did::Asked(commands.iter().map(|command| format!("{command:?}")).collect()));
     let out = OUT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     match out {
         Some(mut out) => run_to(executor, commands, &mut out, sound::ring),

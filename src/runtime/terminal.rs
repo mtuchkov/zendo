@@ -210,14 +210,12 @@ fn send(app: &mut App, executor: &Executor, msg: Msg) {
 /// measures it (BUDGET-2).
 fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: crate::core::app::At) {
     #[cfg(test)]
-    let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::screen_of(app)));
+    let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::state_of(app)));
     let (kind, started) = (msg.kind(), Instant::now());
     let commands = crate::core::app::step::update(app, msg, at);
-    executor.updated(kind, (started, Instant::now()));
     #[cfg(test)]
-    if let Some((msg, before)) = seen {
-        scenario::record(|| scenario::Did::Update { kind, msg, before, after: scenario::screen_of(app) });
-    }
+    scenario::updated(app, seen, kind, &commands);
+    executor.updated(kind, (started, Instant::now()));
     executor_run(executor, commands);
 }
 
@@ -230,12 +228,17 @@ const RESULTS_AT_ONCE: usize = 256;
 /// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
 /// gave up, for the terminal after it (S76-5).
 async fn leaves(screen: &mut Screen, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<std::time::Instant>)) -> bool {
-    executor_run(executor, crate::core::app::step::finish(app, crate::core::app::Commands::default()));
+    let finished = crate::core::app::step::finish(app, crate::core::app::Commands::default());
+    #[cfg(test)]
+    scenario::asked(&finished);
+    executor_run(executor, finished);
     let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
     let until = deadline.unwrap_or_else(|| std::time::Instant::now() + EXIT_LIMIT);
     let screen = std::cell::RefCell::new(screen);
     let settle = |app: &mut App, executor: &Executor| {
         let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
+        #[cfg(test)]
+        scenario::asked(&commands);
         executor_run(executor, commands);
         // The program ends: the last frame is written within the limit, and its write is in the
         // telemetry before the telemetry ends (FRAME-8).

@@ -21,8 +21,7 @@ Parent: [File writes](file-writes.md). The base hash and the watch of the folder
 ## The silent merge
 
 The file of a document changes on the disk while the editor has unsaved text. OT moves the unsaved
-text over the change from outside (UNDO-13). Where OT can do this, zendo is silent: the user gets
-no question.
+text over the change from outside (UNDO-13). Where it can, zendo asks no question.
 
 ## A conflict
 
@@ -45,18 +44,10 @@ recovery ([WRITE-23](file-writes.md)).
 
 ## The later step
 
-The user planned a reconcile for a later step (User, 2026-11-21). It makes the choice of the user
-smaller:
-
-- For a file under git, zendo gives the conflict to the conflict resolution of git. How it does
-  this is parked (User, 2026-11-21).
-- For each other file, zendo counts the change from outside as made at the modified time of the
-  file. It splits its own operations into those before and those after that time, applies as many
-  as it can, shows the edits that can be lost, and asks the user.
-- A three-way merge view shows the versions. It is deferred, and with it the case where Claude
-  is off and cannot explain the lost changes (User, 2026-11-21).
-
-Until that step, each conflict gets the choice between the two versions.
+The user planned a reconcile for a later step (User, 2026-11-21): the conflict resolution of git
+for a file under git, parked (WRITE-21); for each other file, a split of the operations
+of zendo at the modified time (WRITE-22); a three-way merge view, deferred with the case where
+Claude is off. Until then, the user chooses one of the two versions.
 
 ## Architecturally significant requirements
 
@@ -90,6 +81,18 @@ Until that step, each conflict gets the choice between the two versions.
 - When the user types a word, and the delay of the save goes by.
 - Then the disk gets no write of the note, and `name~~` still holds its text; after the user
   chooses a version, the waiting write runs.
+
+**`no_valid_version_shows_a_failure_and_looks_again`** (scenario test, `tests/write_conflicts.rs`; verifies WRITE-27, WRITE-28)
+
+- Given a note and its `name~~`, neither with valid text.
+- When zendo starts, and then the note gets valid text.
+- Then the failure names `name~~` and the step, no file changes, and then the question shows.
+
+**`a_choice_over_a_changed_file_shows_the_conflict_again`** (scenario test, `tests/write_conflicts.rs`; verifies WRITE-29)
+
+- Given a conflict, and a change of the file after the question.
+- When the user chooses a version.
+- Then no file changes, and the question shows again.
 
 ## Detailed requirements
 

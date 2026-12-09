@@ -800,27 +800,33 @@ fn a_key_gives_a_new_model_and_an_order() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// COMMAND-2: the result of a command comes back as a message: the delete of the first file is
-// done, and the tree no longer shows it; the delete of the second fails, the tree still shows it,
-// and the status bar says so.
+/// The delete that the core asks for at the confirmation of the delete of the selected file.
+fn delete_of_selected(a: &mut App) -> zendo::core::app::FileOp {
+    use zendo::core::app::{Cmd, FileOp};
+    delete_asked(a);
+    a.commands_of(yes(), clock::now()).into_iter().find_map(|c| if let Cmd::File(op @ FileOp::Delete { .. }) = c { Some(op) } else { None }).expect("the delete")
+}
+
+// COMMAND-2: the result of a command comes back as a message. The test is the fake disk: it
+// takes each delete that the core asks for and gives its answer. The first delete is done, and
+// the tree no longer shows the file; the second fails, the tree still shows it, and the screen
+// shows the failure once.
 #[test]
 fn the_result_of_a_command_comes_back_as_a_message() {
-    use std::os::unix::fs::PermissionsExt;
     let (root, mut a) = tree_on("core-result", "docs/notes/2026-11-20-a.md");
-    delete_asked(&mut a);
-    let commands = a.commands_of(yes(), clock::now());
+    let first = delete_of_selected(&mut a);
     assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete waits for its answer");
-    a.perform_now(commands);
+    std::fs::remove_file(root.join("docs/notes/2026-11-20-a.md")).unwrap();
+    a.send(Msg::FileDone { op: first, result: Ok(None) });
     assert!(!shows(&a, "docs/notes/2026-11-20-a.md") && !has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the answer of the first delete came");
-    let locked = root.join("docs/locked");
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
     select(&mut a, "docs/locked/b.md");
-    delete_asked(&mut a);
-    a.send(yes());
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let second = delete_of_selected(&mut a);
+    a.send(Msg::FileDone { op: second, result: Err(zendo::core::app::Refusal::Failed("permission denied".into())) });
     assert!(shows(&a, "docs/locked/b.md"), "the second delete failed");
     let said = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
     assert!(said.starts_with("delete failed"), "the failure shows: {said}");
+    let screen = draw(&mut a, 140, 30).join("\n");
+    assert_eq!(screen.matches("delete failed").count(), 1, "the failure shows once: {screen}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
