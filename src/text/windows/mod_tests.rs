@@ -114,14 +114,16 @@ fn a_line_longer_than_the_ring_is_cut() {
     assert!(windows.memory() <= 80);
 }
 
-// DOC-27 (A6b windows), A6W-1: a view that the ring cannot hold is read once: the lines that one
-// read of the ring from the view holds, and no read again for the lines past its reach.
+// DOC-27, DOC-28 (A6b windows), A6W-1, A6W-90: a view of short lines that the ring cannot hold is
+// read once: the lines that one read of the ring from the view holds, and no read again for the
+// lines past its reach. A view whose lines are too long for one read gives each line a share of
+// the ring instead, one read each: each line shows its start, and no read comes again.
 #[test]
 fn a_view_longer_than_the_ring_is_read_once() {
     let text = format!("a\n{}\nb\n", "x".repeat(100));
     let mut windows = windows_of(&text, 80, 0, 4);
-    assert_eq!(scroll(&mut windows, &text, 1..3, 10), 1);
-    assert_eq!((windows.line(1), windows.line(2)), (Line::Cut("x".repeat(58).into()), Line::NotRead));
+    assert_eq!(scroll(&mut windows, &text, 1..3, 10), 2);
+    assert_eq!((windows.line(1), windows.line(2)), (Line::Cut("x".repeat(26).into()), held("b")));
     let text = numbered(1000);
     let mut windows = windows_of(&text, 400, 2, 16);
     open(&mut windows, &text);
@@ -194,14 +196,16 @@ fn a_read_that_does_not_fit_keeps_nothing() {
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig { cases: 400, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
 
-    // DOC-27 (A6b windows), A6W-1, A6W-4, A6W-7: while the user scrolls, the held text is the text
-    // of the file, a walk over lines in a row finds what each look finds, the memory stays within
-    // the budget, the head and the tail stay, each read is in whole blocks, and each view is read
-    // once: then `want` asks for nothing, and a line of the view is not held only when one read of
-    // the ring from the start of the view does not reach it.
+    // DOC-27, DOC-28 (A6b windows), A6W-1, A6W-4, A6W-7, A6W-90: while the user scrolls, the held
+    // text is the text of the file, a walk over lines in a row finds what each look finds, the
+    // memory stays within the budget, the head and the tail stay, each read is in whole blocks, and
+    // each view settles in one read, or in one read for each of its lines when they get shares of
+    // the ring: then `want` asks for nothing, and a line of the view is not held, whole or with a
+    // block of its start, only when one read of the ring from the start of the view does not reach
+    // it.
     #[test]
     fn the_windows_hold_the_file(
-        lines in proptest::collection::vec("[a-zé\r]{0,30}(\r\n|\n)", 1..120),
+        lines in proptest::collection::vec("([a-zé\r]{0,30}|[a-zé]{0,300})(\r\n|\n)", 1..120),
         last in "[a-zé]{0,5}",
         budget in 16u64..600,
         margin in 0usize..6,
@@ -215,12 +219,13 @@ proptest::proptest! {
         let expected: Vec<&str> = text.lines().collect();
         for (top, height) in views {
             let view = top..top + height;
-            let rounds = scroll(&mut windows, &text, view.clone(), 3);
-            proptest::prop_assert!(rounds <= 1 && windows.want(view.clone()).is_none(), "view {:?} rounds {}", view, rounds);
+            let rounds = scroll(&mut windows, &text, view.clone(), height + 2);
+            proptest::prop_assert!(rounds <= height.max(1) && windows.want(view.clone()).is_none(), "view {:?} rounds {}", view, rounds);
             proptest::prop_assert!(windows.memory() <= budget);
             let shown = view.start.min(expected.len())..view.end.min(expected.len());
             let far = |line: usize| windows.index().reach(shown.start..line + 1).is_some_and(|reach| reach.end - reach.start + block > windows.cap(Kind::Place));
-            let missed: Vec<usize> = shown.clone().filter(|&line| !windows.has(line) && !far(line)).collect();
+            let started = |line: usize| matches!(windows.line(line), Line::Cut(start) if start.len() as u64 + 5 >= block);
+            let missed: Vec<usize> = shown.clone().filter(|&line| !windows.has(line) && !started(line) && !far(line)).collect();
             proptest::prop_assert!(missed.is_empty(), "view {:?}: lines {:?} are in reach and not held", view, missed);
             proptest::prop_assert_eq!(windows.line(expected.len()), Line::Past);
             let walk: Vec<_> = windows.lines(0..expected.len()).collect();

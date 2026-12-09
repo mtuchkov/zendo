@@ -697,7 +697,7 @@ fn a_cancelled_request_that_waits_does_not_start() {
     executor.run(write(300));
     // A folder whose name has 7,003 chars names this load in the list of the fake service.
     let dir = std::path::PathBuf::from("/".repeat(7003));
-    executor.run(Cmd::LoadNotes { ticket, dir, extra: Vec::new() });
+    executor.run(Cmd::LoadNotes { ticket, dir, extra: Vec::new(), open: None });
     executor.run(Cmd::cancel(crate::core::app::Task::Notes, tickets.cancel()).expect("the ticket that waits"));
     // The lane does the write, then comes to the load.
     std::thread::sleep(Duration::from_millis(600));

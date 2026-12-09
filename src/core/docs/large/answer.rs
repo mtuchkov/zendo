@@ -4,8 +4,8 @@
 use std::ops::Range;
 
 use super::owner::{Scanned, slot};
-use super::{Failure, LargeMsg, Part, Scan};
-use crate::core::app::Cmd;
+use super::{Failure, LargeMsg, Part, RETRIES, Scan};
+use crate::core::app::{Cmd, Task};
 use crate::core::shared::Ticket;
 use crate::text::windows::{Kind, Read, Refused, Windows};
 
@@ -103,12 +103,15 @@ impl super::Large {
     }
 
     /// Keeps the text of `read` in the windows, unless it would push the window of the view out
-    /// of the ring: a read of an old view, or a read ahead (A6W-3, A6W-21).
+    /// of the ring: a read of an old view, or a read ahead (A6W-3, A6W-21). The read of the place
+    /// for the view that shows is always kept: `want` planned it for the ring, and a read that it
+    /// dropped would be asked again without an end (A6W-90).
     fn take(&mut self, part: Part, read: &Read, text: Vec<u8>) -> Result<(), Failure> {
         let view = self.view.as_ref().and_then(|view| self.reach(view));
+        let own = part == Part::Place && self.placed.is_some() && self.placed == self.view;
         let Some(scanned) = self.scanned.edit().as_mut() else { return Ok(()) };
         let covers = view.as_ref().is_none_or(|view| read.bytes.start <= view.start && view.end <= read.bytes.end);
-        let keep = read.kind != Kind::Place || (covers && part == Part::Place) || keeps(&scanned.windows, read, view.as_ref());
+        let keep = read.kind != Kind::Place || ((own || covers) && part == Part::Place) || keeps(&scanned.windows, read, view.as_ref());
         if !keep {
             return Ok(());
         }
@@ -117,6 +120,29 @@ impl super::Large {
             Err(Refused::Length { .. }) => Err(Failure::Changed),
             Err(refused) => Err(Failure::Failed(format!("the read of the bytes {:?} does not fit the windows: {refused:?}", read.bytes))),
         }
+    }
+
+    /// The failure of a scan or a read: a change scans again, until `RETRIES` changes in a row;
+    /// any other failure is kept for the view.
+    pub(super) fn fail(&mut self, failure: Failure) -> Vec<Cmd> {
+        if failure == Failure::Changed {
+            self.changes += 1;
+            if self.changes < RETRIES {
+                return self.scan();
+            }
+            // The windows of a file that changes show nothing; they stay for the next scan.
+            let mut cmds = self.cancel_reads();
+            self.stopped = true;
+            cmds.extend(Cmd::cancel(Task::Large(self.doc, Part::Index), self.scanned.cancel()));
+            self.failed = Some(failure.words());
+            return cmds;
+        }
+        self.failed = Some(failure.words());
+        // The scan of a touch that waited for the reads does not wait for a read that failed.
+        if self.pending && self.idle() {
+            return self.scan();
+        }
+        Vec::new()
     }
 }
 

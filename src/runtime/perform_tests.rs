@@ -138,7 +138,7 @@ fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
     // list; a folder that is not there has no notes.
     let dir = folder("load-notes");
     let ticket = crate::core::shared::Latest::new(()).start().0;
-    let load = |notes: PathBuf| one(&dir, Cmd::LoadNotes { ticket, dir: notes, extra: Vec::new() });
+    let load = |notes: PathBuf| one(&dir, Cmd::LoadNotes { ticket, dir: notes, extra: Vec::new(), open: None });
     assert!(matches!(load(dir.join("none")), Msg::NotesLoaded { notes, .. } if notes.is_empty()), "no folder: no notes");
     std::fs::write(dir.join("a.md"), "# A\n").unwrap();
     assert!(matches!(load(dir.clone()), Msg::NotesLoaded { notes, .. } if notes.len() == 1));
@@ -162,7 +162,7 @@ fn a_file_that_cannot_be_looked_at_is_not_gone() {
     std::fs::write(shut.join("c.md"), "# C\n").unwrap();
     std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
     let ticket = crate::core::shared::Latest::new(()).start().0;
-    let answer = one(&dir, Cmd::LoadNotes { ticket, dir: dir.join("notes"), extra: vec![shut.join("c.md"), deleted.clone()] });
+    let answer = one(&dir, Cmd::LoadNotes { ticket, dir: dir.join("notes"), extra: vec![shut.join("c.md"), deleted.clone()], open: None });
     std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert!(matches!(&answer, Msg::NotesLoaded { gone, .. } if *gone == [deleted]), "{answer:?}");
     std::fs::remove_dir_all(dir).unwrap();

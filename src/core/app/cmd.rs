@@ -22,8 +22,8 @@ pub enum Cmd {
     Reconcile(crate::core::app::conflicts::Reconcile),
     /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6, TICKET-7).
     Cancel(Task, Ticket),
-    /// Read the notes of the folder `dir` and the files `extra` from outside it.
-    LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf> },
+    /// Read the notes of the folder `dir`, the files `extra` from outside it, and `open` (A6W-91).
+    LoadNotes { ticket: Ticket, dir: PathBuf, extra: Vec<PathBuf>, open: Option<PathBuf> },
     /// Read one text for `why`: a file, or a file in a commit of git.
     Read { why: Why, source: crate::docs::disk::Source },
     /// Find the first candidate of a link whose target is there: a file, a note, a heading, a web

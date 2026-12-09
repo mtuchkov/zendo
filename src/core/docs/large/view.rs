@@ -15,6 +15,9 @@ pub enum Move {
     /// The first line; the last line, in the view of the last lines.
     Home,
     End,
+    /// The cursor on the line `row`, the view from the line `top`, else with the cursor
+    /// `JUMP_LEAD` lines under its top, as a jump of the reader: the place of an open (A6W-92).
+    To { top: Option<usize>, row: usize },
 }
 
 /// The view of one large document: one row of the screen for each line.
@@ -68,6 +71,7 @@ impl View {
             Some(Move::Wheel { up, n }) => return self.wheel(if up { self.top.saturating_sub(n) } else { self.top.saturating_add(n) }, lines),
             Some(Move::Home) => self.row = 0,
             Some(Move::End) => self.row = last,
+            Some(Move::To { top, row }) => (self.top, self.row) = (top.unwrap_or(row.saturating_sub(crate::core::editor::JUMP_LEAD)), row),
             None => {}
         }
         self.row = self.row.min(last);

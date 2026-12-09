@@ -97,7 +97,10 @@ pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> Vec<super::
     match effect {
         Effect::Load { ticket, replaces, dir, mut extra } => {
             extra.extend(docs.writes.unsaved().map(|(path, ..)| path.clone()).filter(|path| !extra.contains(path)).collect::<Vec<_>>());
-            Cmd::cancel(Task::Notes, replaces).into_iter().chain([Cmd::LoadNotes { ticket, dir, extra }]).map(super::Out::Cmd).collect()
+            // The open note keeps its mode while it is open: the load reads it whatever its size,
+            // so that it does not leave the library when it grows past the budget (A6W-91).
+            let open = docs.files.current().filter(|path| docs.files.notes().iter().any(|note| &note.path == *path)).cloned();
+            Cmd::cancel(Task::Notes, replaces).into_iter().chain([Cmd::LoadNotes { ticket, dir, extra, open }]).map(super::Out::Cmd).collect()
         }
         Effect::Cancel(task, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task, ticket))],
         effect => vec![super::Out::Files(effect)],

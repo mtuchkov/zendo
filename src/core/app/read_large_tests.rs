@@ -56,14 +56,24 @@ fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<LargeCmd>) {
 /// The app on a screen of 100 by 30 with the large document `/r/big.log` open, before the answer
 /// of its scan: the commands of the open.
 fn opened(app: &mut App) -> Vec<Cmd> {
+    opened_in(app, BUDGET)
+}
+
+/// `opened` with windows of `budget` bytes.
+fn opened_in(app: &mut App, budget: u64) -> Vec<Cmd> {
+    opened_by(app, budget, crate::core::app::files::open_file)
+}
+
+/// `opened_in` with the open of `open`, which may set the place of the open.
+fn opened_by(app: &mut App, budget: u64, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) -> Vec<Cmd> {
     step(app, Msg::Resize { width: 100, height: 30 });
     let mut cmds = Commands::default();
     let path = PathBuf::from("/r/big.log");
-    crate::core::app::files::open_file(app, &mut cmds, path.clone());
+    open(app, &mut cmds, path.clone());
     let out = crate::core::app::step::finish(app, cmds);
     let ticket = out.iter().find_map(|cmd| if let Cmd::OpenDocument { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("the open");
     app.focus = Focus::Note;
-    step(app, Msg::LargeOpened { ticket, path, budget: BUDGET })
+    step(app, Msg::LargeOpened { ticket, path, budget })
 }
 
 /// The rows of the note pane, one string for each row of the screen.
@@ -199,4 +209,93 @@ fn the_wheel_moves_the_view() {
     assert!(crate::core::app::step::finish(&mut app, cmds).iter().all(|cmd| !matches!(cmd, Cmd::Large(_))), "the head holds the view");
     assert_eq!(app.docs.large_view().map(|view| (view.top(), view.row())), Some((5, 8)));
     assert!(shows(&mut app, 5) && !shows(&mut app, 4));
+}
+
+/// `lines` lines of `width` bytes with their newline: `line 000000 ` and then `x`.
+fn long_text(lines: usize, width: usize) -> String {
+    (0..lines).map(|n| format!("line {n:06} {}\n", "x".repeat(width - 13))).collect()
+}
+
+/// Answers each of `asks`, and each ask of the answers, until none is left or `most` asks were
+/// answered: the asks answered.
+fn answer_some(app: &mut App, text: &str, mut asks_now: Vec<LargeCmd>, most: usize) -> usize {
+    let mut answered = 0;
+    while let Some(ask) = asks_now.pop().filter(|_| answered < most) {
+        answered += 1;
+        let more = step(app, answer(&ask, text));
+        asks_now.extend(asks(&more));
+    }
+    answered
+}
+
+// DOC-28 (A6b read off the loop), A6W-90: a view whose lines the ring cannot hold whole settles in a
+// bounded number of reads, at the open and after each move: no read is asked again without an end,
+// and each line of the screen shows its text or its start, none stays loading. A line longer than
+// the ring shows its start.
+#[test]
+fn a_view_of_long_lines_settles() {
+    for (budget, width) in [(BUDGET, 1_800), (2 * BUDGET, 4_000), (2 * BUDGET, 20_000), (2 * BUDGET, 120_000)] {
+        let text = long_text((3 << 20) / width + 100, width);
+        let mut app = crate::core::app::new::tests::app();
+        let scan = asks(&opened_in(&mut app, budget));
+        let mut answered = vec![answer_some(&mut app, &text, scan, 300)];
+        for code in [KeyCode::PageDown, KeyCode::PageDown, KeyCode::End, KeyCode::PageUp] {
+            let reads = asks(&key(&mut app, code));
+            answered.push(answer_some(&mut app, &text, reads, 300));
+            assert!(answered.iter().all(|n| *n < 60), "lines of {width} bytes: the asks of the opens and the keys {answered:?}");
+            let view = app.docs.large_view().expect("the view").lines();
+            let rows = screen(&mut app);
+            assert!(!loading(&mut app), "lines of {width} bytes: {rows:?}");
+            assert!(view.clone().all(|n| rows.iter().any(|row| row.contains(&format!("line {n:06}")))), "lines of {width} bytes, {view:?}: {rows:?}");
+        }
+    }
+}
+
+/// The app with the large document of `text` open by `open`, its scan and its reads answered.
+fn read_by(text: &str, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) -> App {
+    let mut app = crate::core::app::new::tests::app();
+    let scan = asks(&opened_by(&mut app, BUDGET, open));
+    answer_all(&mut app, text, scan);
+    app
+}
+
+/// An open at `place`, as find, the file of a step and the place of a session set it after the
+/// open.
+fn at(place: crate::core::app::Place) -> impl FnOnce(&mut App, &mut Commands, PathBuf) {
+    move |app, cmds, path| {
+        crate::core::app::files::open_file(app, cmds, path);
+        crate::core::app::files::when_open(app, cmds, place);
+    }
+}
+
+/// The view of `app` has its top at `top` and its cursor at `row`, and the screen shows that line.
+fn shows_at(mut app: App, (top, row): (usize, usize), what: &str) {
+    assert_eq!(app.docs.large_view().map(|view| (view.top(), view.row())), Some((top, row)), "{what}");
+    assert!(shows(&mut app, row) && !loading(&mut app), "{what}: {:?}", screen(&mut app));
+}
+
+// DOC-28 (A6b), A6W-92: the place of an open goes to the view of a large document once its scan counted
+// its lines, and the owner reads that place: a hit of find, the line of a link and of a step at
+// their line near the top of the screen, the place of a session with its top.
+#[test]
+fn a_large_document_opens_at_the_place_of_the_open() {
+    use crate::core::app::Place;
+    let text = text(20_000);
+    shows_at(read_by(&text, at(Place::Line(5_000))), (4_997, 5_000), "a hit of find");
+    let link = |app: &mut App, cmds: &mut Commands, path| crate::core::app::note_tabs::open_in_tab(app, cmds, path, Some(12_001));
+    shows_at(read_by(&text, link), (11_997, 12_000), "a link");
+    shows_at(read_by(&text, at(Place::Step { line: 15_000, output: None })), (14_997, 15_000), "the line of a step");
+    let session = Place::At { scroll: 9_990, row: 3, col: 0, text: Some((10_000, 0)) };
+    shows_at(read_by(&text, at(session)), (9_990, 10_000), "the place of a session");
+}
+
+// DOC-28, INTER-15 (A6b), A6W-92: the line of a step past the end of a large document opens at its last
+// line, and the status line says so.
+#[test]
+fn a_line_past_the_end_of_a_large_document_says_so() {
+    let app = read_by(&text(20_000), at(crate::core::app::Place::Step { line: 30_000, output: None }));
+    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(flash.contains("the file has no line 30001"), "{flash}");
+    let top = app.docs.large_view().expect("the view").top();
+    shows_at(app, (top, 19_999), "the last line");
 }

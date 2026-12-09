@@ -125,13 +125,17 @@ const GONE: &str = " anymore: ¯\\_(ツ)_/¯";
 /// The place of the open applies, when the document shows.
 pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // The place is in the open document: it waits while the float has the view, and while the
-    // document opens (DOC-12).
-    if crate::core::app::info::note(app).is_none() || app.docs.writer().float().is_some() || app.docs.files().opening().is_some() {
+    // document opens (DOC-12); in a large document, until its scan counted its lines (A6W-92).
+    let large = crate::core::app::read::large::lines(app);
+    if (crate::core::app::info::note(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() || app.docs.files().opening().is_some() {
         return;
     }
     let place = crate::core::app::docs_calls::files(app, cmds, crate::core::app::FilesMsg::TakePlace).into_iter().find_map(|e| if let Effect::Place(p) = e { Some(p) } else { None });
     match place {
         None => {}
+        // A row of a large document is its line.
+        Some(Place::Row(row)) if large.is_some() => crate::core::app::read::large::to(app, cmds, None, row),
+        Some(Place::At { scroll, row, text, .. }) if large.is_some() => crate::core::app::read::large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line)),
         Some(Place::Row(row)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row))),
         // A line past the end of the file opens at the last line, and says so (INTER-15); a link
         // names a line that the file never had (LINK-10).
@@ -172,11 +176,16 @@ fn step_label(out: &StepOutput) -> String {
 /// The reader goes to the row of the source line `line`, or to the last row with a message that
 /// ends with `said` when the file has no such line. True when the line is in the file.
 fn to_line(app: &mut App, cmds: &mut Commands, line: usize, said: &str) -> bool {
-    let shown = crate::core::app::fit::shown(app, Pass::Front);
-    let there = line < shown.rows.len();
+    let large = crate::core::app::read::large::lines(app);
+    let shown = large.is_none().then(|| crate::core::app::fit::shown(app, Pass::Front));
+    let there = line < large.or(shown.as_ref().map(|shown| shown.rows.len())).unwrap_or(0);
     if !there {
         crate::core::app::info::flash(app, format!("the file has no line {}{said}", line + 1));
     }
+    let Some(shown) = shown else {
+        crate::core::app::read::large::to(app, cmds, None, line);
+        return there;
+    };
     let row = shown.rows.get(line).or(shown.rows.last()).copied().unwrap_or(0);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row)));
     there

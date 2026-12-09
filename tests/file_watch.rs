@@ -71,8 +71,8 @@ async fn a_load_from_before_a_write_is_old() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     let asked = a.commands_of(Msg::Focus(true), zendo::runtime::clock::now());
-    let Some(Cmd::LoadNotes { ticket, dir, extra }) = asked.into_iter().find(|c| matches!(c, Cmd::LoadNotes { .. })) else { panic!("the focus reads the notes") };
-    let old = zendo::runtime::perform::perform(Cmd::LoadNotes { ticket, dir, extra }, &zendo::runtime::perform::Context::new(root.clone()));
+    let Some(Cmd::LoadNotes { ticket, dir, extra, open }) = asked.into_iter().find(|c| matches!(c, Cmd::LoadNotes { .. })) else { panic!("the focus reads the notes") };
+    let old = zendo::runtime::perform::perform(Cmd::LoadNotes { ticket, dir, extra, open }, &zendo::runtime::perform::Context::new(root.clone()));
     a.editor(zendo::core::editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " mine");
     a.save();

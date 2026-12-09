@@ -197,15 +197,16 @@ pub(super) fn diff(context: &Context, ask: crate::text::decor::DiffAsk) -> Vec<M
 /// The notes of `dir` and the files `extra` that can be read, the newest first; the files of
 /// `extra` that are there no more, not the ones that the load may not look at (S76-22); and the files that a second zendo writes now, whose text the
 /// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
-/// A file longer than `large` is not read whole: it opens from its windows (A6b draft).
-pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf], large: u64) -> Result<Loaded, String> {
+/// A file longer than `large` is not read whole, except `open`, the open note of the library (A6W-91).
+pub(super) fn load_notes(locks: &Path, dir: &Path, (extra, open): (&[PathBuf], Option<&Path>), large: u64) -> Result<Loaded, String> {
     let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
     let (mut all, mut busy) = store.load_all_busy(locks, large).map_err(|error| format!("{error:#}"))?;
-    let more: Vec<&PathBuf> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path) && !notes::larger_than(path, large)).collect();
+    let read = |path: &Path| !all.iter().any(|note| note.path == path) && (Some(path) == open || !notes::larger_than(path, large));
+    let more: Vec<&Path> = extra.iter().map(PathBuf::as_path).chain(open.filter(|open| !extra.iter().any(|path| path == open))).filter(|path| read(path)).collect();
     for path in more {
         match notes::load_in(locks, path) {
             Ok(note) => all.push(note),
-            Err(error) if notes::is_busy(&error) => busy.push(path.clone()),
+            Err(error) if notes::is_busy(&error) => busy.push(path.to_path_buf()),
             Err(_) => {}
         }
     }

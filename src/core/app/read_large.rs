@@ -102,6 +102,23 @@ pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
     }
     let height = height(app);
     send(app, cmds, LargeEvent::Fit { height });
+    // The place of the open goes to the view once the scan counted the lines (A6W-92).
+    if lines(app).is_some() {
+        crate::core::app::files_open::place_when_open(app, cmds);
+    }
+}
+
+/// The lines of the large document that the note pane shows, once its scan counted them.
+pub(crate) fn lines(app: &App) -> Option<usize> {
+    let view = app.docs.large_view()?;
+    app.docs.large().get(view.doc())?.lines()
+}
+
+/// The view of the large document that the note pane shows goes to the line `row`, from the line
+/// `top` when the place names it (A6W-92); the owner reads the lines of that place off the loop.
+pub(crate) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: usize) {
+    let height = height(app);
+    send(app, cmds, LargeEvent::Move { by: Move::To { top, row }, height });
 }
 
 /// A look at the disk saw a change of the notes or of the open document: the large document that

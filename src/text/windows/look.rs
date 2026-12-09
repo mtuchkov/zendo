@@ -71,6 +71,11 @@ impl Windows {
         self.walk(lines).map(|(line, found)| found.filter(|found| found.whole || found.end >= self.best_reach(line)).map(|found| found.kind))
     }
 
+    /// Whether a window holds `line` whole, or its start up to the byte `end` at least.
+    pub(super) fn got(&self, line: usize, end: u64) -> bool {
+        self.find(line, None).is_some_and(|found| found.whole || found.end >= end)
+    }
+
     /// Each line of `lines` with where a window holds it.
     fn walk(&self, lines: Range<usize>) -> impl Iterator<Item = (usize, Option<Found>)> + '_ {
         lines.scan(None, move |next: &mut Option<u64>, line| {

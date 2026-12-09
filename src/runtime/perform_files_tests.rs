@@ -42,3 +42,37 @@ fn a_large_file_opens_from_its_windows() {
     assert!(flash.contains("larger than 1 MB") && flash.contains("does not edit it yet"), "the line says why: {flash}");
     assert!(std::fs::read_to_string(&path).unwrap() == text, "the file stays as it is");
 }
+
+// A6b, A6W-91, FAIL-1: a note that grows past the budget of the windows (lowered to 64 KiB) while
+// it is open keeps its mode until it opens again: the screen stays on it in write mode, it stays
+// in the notes, and the editor follows the disk as for any change from outside; a key and a save
+// then write over the new text, with no conflict and no backup `name~~`.
+#[test]
+fn a_note_that_grows_past_the_budget_stays_open() {
+    let root = crate::test_folder::temp("zendo-large-grow");
+    let _ = std::fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let grow = notes.join("grow.md");
+    std::fs::write(notes.join("other.md"), "# Other\n\nsecond\n").unwrap();
+    std::fs::write(&grow, "# Grow\n\nfirst\n").unwrap();
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: notes.clone(), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
+    let mut a = Driver::new(config).unwrap();
+    a.context.large = 64 << 10;
+    a.send(crate::core::app::Msg::Resize { width: 100, height: 30 });
+    a.open_file(grow.clone());
+    a.arrange(|app| app.focus = crate::core::app::Focus::Note);
+    key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
+    let grown: String = "# Grow\n\nfirst\n".to_string() + &(0..10_000).map(|n| format!("log line {n:06}\n")).collect::<String>();
+    std::fs::write(&grow, &grown).unwrap();
+    a.look();
+    assert_eq!(a.docs.files().current(), Some(&grow), "the screen stays on the note");
+    assert!(a.docs.files().notes().iter().any(|note| note.path == grow), "the note stays in the notes");
+    assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
+    key(&mut a, KeyCode::Char('Z'));
+    a.save();
+    let text = std::fs::read_to_string(&grow).unwrap();
+    assert!(text.contains('Z') && text.contains("log line 009999"), "the key is saved over the text from outside");
+    assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
+}

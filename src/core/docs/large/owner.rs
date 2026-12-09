@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::path::PathBuf;
 
-use super::{Check, Failure, LargeCmd, Part, RETRIES, Row, Scan, Stamp};
+use super::{Check, LargeCmd, Part, Row, Scan, Stamp};
 use crate::core::app::{Cmd, Task};
 use crate::core::shared::Latest;
 use crate::text::windows::{Line, Read, Shape, Windows};
@@ -36,8 +36,9 @@ pub struct Large {
     /// The reads of the head, the tail, the place and the place ahead: each takes its latest
     /// answer only, and each has one read in flight at most (A6W-21).
     pub(super) reads: [Latest<()>; 4],
-    /// The read of each part that waits.
+    /// The read of each part that waits, and the view that the read of the place is for.
     pub(super) asked: [Option<Read>; 4],
+    pub(super) placed: Option<Range<usize>>,
     /// The lines that the view shows: the place to read when a read ends.
     pub(super) view: Option<Range<usize>>,
     /// The words of the last failure, until a good answer.
@@ -76,7 +77,7 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Cmd>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false };
+        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], placed: None, view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false };
         let cmds = large.scan();
         (large, cmds)
     }
@@ -152,7 +153,7 @@ impl Large {
     }
 
     /// No read of the owner waits.
-    fn idle(&self) -> bool {
+    pub(super) fn idle(&self) -> bool {
         self.reads.iter().all(|read| !read.is_waiting())
     }
 
@@ -225,7 +226,7 @@ impl Large {
         start..start.saturating_add(self.shape.budget).min(len)
     }
 
-    fn cancel_reads(&mut self) -> Vec<Cmd> {
+    pub(super) fn cancel_reads(&mut self) -> Vec<Cmd> {
         self.asked = [None, None, None, None];
         let doc = self.doc;
         READS.into_iter().filter_map(|part| Cmd::cancel(Task::Large(doc, part), self.reads[slot(part)].cancel())).collect()
@@ -265,6 +266,7 @@ impl Large {
         if pinned {
             return Vec::new();
         }
+        self.placed = Some(view);
         self.ask(Part::Place, read)
     }
 
@@ -272,28 +274,5 @@ impl Large {
     pub(super) fn reach(&self, view: &Range<usize>) -> Option<Range<u64>> {
         let index = self.ready()?.windows.index();
         index.reach(view.start.min(index.lines())..view.end.min(index.lines()))
-    }
-
-    /// The failure of a scan or a read: a change scans again, until `RETRIES` changes in a row;
-    /// any other failure is kept for the view.
-    pub(super) fn fail(&mut self, failure: Failure) -> Vec<Cmd> {
-        if failure == Failure::Changed {
-            self.changes += 1;
-            if self.changes < RETRIES {
-                return self.scan();
-            }
-            // The windows of a file that changes show nothing; they stay for the next scan.
-            let mut cmds = self.cancel_reads();
-            self.stopped = true;
-            cmds.extend(Cmd::cancel(Task::Large(self.doc, Part::Index), self.scanned.cancel()));
-            self.failed = Some(failure.words());
-            return cmds;
-        }
-        self.failed = Some(failure.words());
-        // The scan of a touch that waited for the reads does not wait for a read that failed.
-        if self.pending && self.idle() {
-            return self.scan();
-        }
-        Vec::new()
     }
 }

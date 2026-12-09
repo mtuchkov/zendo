@@ -103,7 +103,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
             vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
-        Cmd::LoadNotes { ticket, dir, extra } => match files::load_notes(&context.locks, &dir, &extra, context.large) {
+        Cmd::LoadNotes { ticket, dir, extra, open } => match files::load_notes(&context.locks, &dir, (&extra, open.as_deref()), context.large) {
             Ok((notes, gone, busy)) => vec![Msg::NotesLoaded { ticket, notes, gone, busy }],
             Err(error) => vec![Msg::NotesFailed { ticket, error }],
         },
