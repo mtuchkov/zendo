@@ -38,13 +38,14 @@ it. The working tree of the main checkout was set to HEAD (its old state is in
 
 For the user:
 (1) A8R-5: the manual ctrl+click check of links with a build of this branch.
-(2) A6M-1: a note just under 10 MB opens in 76 to 84 ms on the loop (BUDGET-1 is 8 ms); default:
-defer to the branch of stages 3b and 4; the other choice is a lower threshold of the window path.
-(3) A6W-121 (and A6W-91): an open note that grows past the budget is read whole with no limit;
-default: it moves to the windows at the next safe point.
-(4) MRG-20 (medium, open): a board message queued in a fork tab in the narrow MRG-10 window is
-drained as its label by Esc, a failed fork or the exit of the agent.
-(5) Whether the user swept `/tmp/zendo-*` at 06:26.
+(2) A6M-1, decided by the user on 2026-12-09: the threshold stays 10 MB; the open of a note of 1
+to 10 MB (about 8 ms a MB on the loop: 0.5 MB 3.7 ms, 1 MB 7.4 ms, 2 MB 14 ms, 4 MB 23.5 ms,
+10 MB 80 ms) waits for stage 3b in a later branch.
+(3) A6W-121 and A6W-91, decided by the user on 2026-12-09: an open note past the budget shows as
+plain rows, whole and at its place (DOC-35, the smaller change); a 16 MiB reload takes 0.24 s in
+place of 18.5 s.
+(4) MRG-20: deferred by the user. (5) The `/tmp/zendo-*` sweep was the user. A8R-5: the user tests
+the whole branch by hand before the merge.
 (6) Deferred: stages 3b, 4 and 6 of A6b, with DOC-27 for the transcript, DOC-29, DOC-31 and
 DOC-32 where they need those stages; 26 low findings marked "deferred" in the review reports
 (copies in `.agents/handoffs/tea-architecture/review-*.md`).

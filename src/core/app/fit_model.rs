@@ -103,7 +103,7 @@ fn send_read(app: &mut App, cmds: &mut Commands, pass: Pass, (key, head): (u64, 
     let held = crate::core::ui::held_editor(app, pass, note).is_some();
     let lines = |app| crate::core::ui::doc_lines(app, pass, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
     let src = if same || held { Vec::new() } else { lines(app) };
-    let body = Some(crate::core::editor::DocumentBody { stamp, held });
+    let body = Some(crate::core::editor::DocumentBody { stamp, held, plain: plain(app, note.body().len()) });
     let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, body, width: usize::from(read.width), head, limit: Some(rows), live: None };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(Box::new(change))));
 }
@@ -194,7 +194,10 @@ fn written_anchor(app: &App, pass: Pass, head: usize, (vrow, height): (usize, us
 fn send(app: &mut App, cmds: &mut Commands, pass: Pass, (key, col): (u64, Rect), rows: Range<usize>) {
     let path = app.docs.writer().seen(pass).path().cloned().unwrap_or_default();
     let live = Some(crate::core::ui::live_at(app, pass));
-    let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), body: None, width: usize::from(col.width), head: vec![], limit: Some(rows), live };
+    // Write mode names no stamp; the size of the note says whether it shows as plain rows.
+    let len = crate::core::app::info::note(app).filter(|note| note.path == path).map_or(0, |note| note.body().len());
+    let body = Some(crate::core::editor::DocumentBody { plain: plain(app, len), ..Default::default() });
+    let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), body, width: usize::from(col.width), head: vec![], limit: Some(rows), live };
     editor_msg(app, cmds, pass, crate::core::editor::Msg::Written(Box::new(change)));
 }
 
@@ -223,4 +226,10 @@ pub(crate) fn hold_document(app: &mut App, cmds: &mut Commands) {
     let Some(text) = app.docs.files().text_of(&path) else { return };
     let text = text.trim_end_matches('\n').to_string();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Hold { path, text }));
+}
+
+/// Whether a note of `len` bytes shows as plain rows: past the budget of the windows of a document,
+/// where it stays whole while it is open (A6W-121).
+fn plain(app: &App, len: usize) -> bool {
+    len as u64 > app.machine.plain_past.unwrap_or(crate::text::windows::BUDGET)
 }

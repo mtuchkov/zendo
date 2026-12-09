@@ -27,6 +27,9 @@ pub struct Facts {
     pub version: String,
     /// The date format of the locale of the system.
     pub dates: crate::text::editor::DateFormat,
+    /// The bytes past which an open note shows as plain rows, with no markdown; none: the budget
+    /// of the windows of a document (A6W-121). A test lowers it.
+    pub plain_past: Option<u64>,
 }
 
 /// What the runtime read from the machine at the start, and the core cannot read itself: the
@@ -83,7 +86,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         music: crate::music::Music::from_config(user),
         agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
-        machine: Facts { version, dates },
+        machine: Facts { version, dates, plain_past: None },
         screen: ratatui::layout::Size::new(80, 24),
         sized: false,
         unfit: false,

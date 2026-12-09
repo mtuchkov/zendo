@@ -87,11 +87,12 @@ impl Document {
     fn changed(before: Option<Document>, text: Text, change: Change) -> Document {
         let Change { key, path, body, width, head, limit, live, .. } = change;
         // A new note, with no file yet, is a note (FLOAT-17).
-        let code = !path.as_os_str().is_empty() && crate::text::code::is_code(&path);
+        let code = !path.as_os_str().is_empty() && (crate::text::code::is_code(&path) || body.is_some_and(|b| b.plain));
         let fresh = || (if code { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) }).named(&path);
         let (made, lives) = before.as_ref().map_or((0, 0), |d| (d.geometries(), d.lives));
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
-        let mut before = before.filter(|d| d.path == path);
+        // A note that grows past the budget, or shrinks under it, renders anew in its kind.
+        let mut before = before.filter(|d| d.path == path && d.kept.is_code() == code);
         let since = before.as_ref().and_then(|d| d.version);
         // The rows of read mode of before: of the read view, or kept through write mode.
         let base = before.as_mut().and_then(|d| Some(std::mem::take(&mut d.geometry)).filter(|g| g.blocks.is_some()).or_else(|| d.read_rows.take()));
@@ -261,11 +262,14 @@ enum Text<'a> {
 }
 
 /// The stamp of the text of read mode, and whether it is the text that the editor of the note pane
-/// holds, which the change then reads from that editor (DOC-1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// holds, which the change then reads from that editor (DOC-1); `plain`: the text is larger than
+/// the budget of the windows of a document, and shows as plain rows, as code does: no markdown
+/// work in the size of the text (A6W-121).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Body {
     pub stamp: u64,
     pub held: bool,
+    pub plain: bool,
 }
 
 /// A new text, head or width of the document of the read view; write mode takes the text of the

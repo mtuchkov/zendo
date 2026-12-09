@@ -80,7 +80,7 @@ fn walk(path: &str, lines: Vec<String>, steps: Vec<(Step, Option<usize>)>) -> Re
     let (mut src, mut width, mut head, mut key) = (lines, 30, 2, 1u64);
     let sent = std::cell::Cell::new(None);
     let change = |src: &[String], width, head: usize, key, limit: Option<std::ops::Range<usize>>| {
-        let body = Some(super::super::Body { stamp: crate::core::ui::stamp(src), held: false });
+        let body = Some(super::super::Body { stamp: crate::core::ui::stamp(src), held: false, plain: false });
         let lines = if sent.replace(body) == body { Vec::new() } else { src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect() };
         Change { key, path: path.into(), src: lines, body, width, head: (0..head).map(|i| format!("head {i}")).collect(), limit, live: None }
     };
@@ -297,7 +297,7 @@ fn a_new_key_of_the_same_text_reads_no_line() {
     let read = |n: usize| {
         let lines = crate::text::markdown::plain(&(0..n).map(|i| format!("paragraph {i} has five words\n\n")).collect::<String>());
         let change = |key: u64, (head, width): (usize, usize), src: Vec<(String, crate::text::markdown::Mark)>, end: usize| {
-            Change { key, path: "/r/docs/notes/2026-11-20-a.md".into(), src, body: Some(super::super::Body { stamp: 7, held: false }), width, head: (0..head).map(|i| format!("head {i}")).collect(), limit: Some(end.saturating_sub(60)..end), live: None }
+            Change { key, path: "/r/docs/notes/2026-11-20-a.md".into(), src, body: Some(super::super::Body { stamp: 7, held: false, plain: false }), width, head: (0..head).map(|i| format!("head {i}")).collect(), limit: Some(end.saturating_sub(60)..end), live: None }
         };
         let doc = Document::update(None, change(1, (1, 30), lines.clone(), 60));
         let end = doc.geometry().text.len();
@@ -327,7 +327,7 @@ fn back_from_write_mode(n: usize) -> ((usize, usize, usize), (usize, usize, usiz
     let text: String = (0..n).map(|i| format!("paragraph {i} has five words\n\n")).collect();
     let path = "/r/docs/notes/2026-11-20-a.md";
     let change = |key: u64, stamp: Option<u64>, end: usize| {
-        let body = stamp.map(|stamp| super::super::Body { stamp, held: true });
+        let body = stamp.map(|stamp| super::super::Body { stamp, held: true, plain: false });
         Change { key, path: path.into(), src: Vec::new(), body, width: 30, head: vec!["head 0".into()], limit: Some(end.saturating_sub(60)..end), live: None }
     };
     let mut e = crate::text::editor::Editor::new(&text);

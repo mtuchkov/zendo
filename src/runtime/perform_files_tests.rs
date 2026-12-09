@@ -79,3 +79,38 @@ fn a_note_that_grows_past_the_budget_stays_open() {
     assert!(text.contains('Z') && text.contains("log line 009999"), "the key is saved over the text from outside");
     assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
 }
+
+// DOC-35, A6W-121, BUDGET-1: an open note that another program makes larger than the budget of the
+// windows (lowered to 64 KiB) stays whole and at its place, and shows as plain rows, with no
+// markdown: the reload does no formatting work in the size of the file; write mode and the save
+// of a key stay as for any note, with no backup `name~~`.
+#[test]
+fn an_open_note_past_the_budget_shows_plain_rows() {
+    let root = crate::test_folder::temp("zendo-large-plain");
+    let _ = std::fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let grow = notes.join("grow.md");
+    std::fs::write(&grow, "# Grow\n\nfirst **bold** words\n").unwrap();
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: notes.clone(), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
+    let mut a = Driver::new(config).unwrap();
+    a.context.large = 64 << 10;
+    a.arrange(|app| app.machine.plain_past = Some(64 << 10));
+    a.send(crate::core::app::Msg::Resize { width: 100, height: 30 });
+    a.open_file(grow.clone());
+    a.arrange(|app| app.focus = crate::core::app::Focus::Note);
+    assert!(!screen(&a).contains("**bold**"), "a note within the budget shows its markdown");
+    let grown: String = "# Grow\n\nfirst **bold** words\n".to_string() + &(0..10_000).map(|n| format!("log line {n:06}\n")).collect::<String>();
+    std::fs::write(&grow, &grown).unwrap();
+    a.look();
+    let shown = screen(&a);
+    assert!(shown.contains("**bold**") && shown.contains("# Grow"), "plain rows past the budget");
+    assert_eq!(a.docs.files().current(), Some(&grow), "the screen stays on the note");
+    key(&mut a, KeyCode::Char('i'));
+    key(&mut a, KeyCode::Char('Z'));
+    a.save();
+    let text = std::fs::read_to_string(&grow).unwrap();
+    assert!(text.contains('Z') && text.contains("log line 009999"), "the key is saved");
+    assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
+    let _ = std::fs::remove_dir_all(&root);
+}

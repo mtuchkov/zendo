@@ -2719,3 +2719,8 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-09 10:47 critic m3 (d7a77009): MRG-10 accepted (fixed); MRG-20 medium (a queued board message drained as a label by Esc / failed fork / agent exit; narrow race) -> open for the user at hand-off (merge rounds ended); MRG-21 low deferred
 - 12-09 11:01 c0edda26 (0.144.6 A6W-200..202; 3263) -> critic r117 (last)
 - 12-09 11:08 critic r117 (c0edda26): A6W-200/201/202 accepted (fixed); A6W-210 no change needed (unit tests catch the no-retry mutant); A6W-211 low deferred. All fix work done; next: sync the main working tree to HEAD, hand-off
+- 12-09 11:17 user: A6M-1 keep 10 MB (measured: ~8 ms/MB on the note path), deferred to stage 3b
+- 12-09 11:21 user on A6W-121: 'both conditions are not realistic. but if it happened note is that large - do not do formatting or do by parts. whatever is easier to implement having existing code; what requires less changes excluding tests' -> impl-r28 picks the smaller change
+- 12-09 11:44 user: MRG-20 deferred. impl-r28 (A6W-121) stopped: weekly limit, resets Dec 12 3am PT; its state: fix done, both mutants fail, release measurement not done; no patch yet
+- 12-09 11:49 user: the /tmp/zendo-* sweep at 06:26 was the user. r39 (A6W-121, option b plain rows; 16 MiB reload 18.5 s -> 0.24 s) check started
+- 12-09 15:39 user: approved DOC-35 (open note past the budget: plain rows); A8R-5: the user will test the whole branch by hand
