@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use super::perform::Context;
-use crate::atomic::Step;
+use super::write_locked::{Over, under_lock};
 use crate::core::app::{BaseHash, FileOp, Msg, Refusal};
 use crate::docs::notes;
 
@@ -35,22 +35,15 @@ pub(super) fn write_note(context: &Context, path: PathBuf, body: crate::text::sh
     }
 }
 
-/// What a write found in the place of the base: the file that a change from outside left (for a
-/// note its text), or a backup that waits for the choice of the user, with the two files
-/// (WRITE-26).
-pub(super) enum Over<T> {
-    Disk(T),
-    Waits(Box<Msg>),
-}
-
 /// Writes `body` over the file `path` if the file fits the base; else gives what the file holds.
 /// The base is the hash of the bytes of the file (WRITE-13). A file that is not UTF-8 is not
 /// written over: its text in zendo would not hold its bytes (FAIL-5); a new note goes beside it.
-fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> std::io::Result<Option<Over<String>>> {
+fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> std::io::Result<Option<Over<String, Box<Msg>>>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    under_lock(locks, path, &crate::atomic::disk, |old| {
+    let waits = |locked: &crate::atomic::Locked| Ok(super::perform_backup::waits(path, locked).map(Box::new));
+    under_lock(locks, path, &crate::atomic::disk, waits, |old| {
         // The file holds what the core knows, or what the core writes: the write goes on.
         let Some(bytes) = old.filter(|bytes| !base.as_ref().is_some_and(|base| base.is_of(bytes)) && *bytes != body.as_bytes()) else { return Ok(Ok(Cow::Borrowed(body.as_bytes()))) };
         match String::from_utf8(bytes.to_vec()) {
@@ -59,24 +52,6 @@ fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool
             Err(_) => Err(not_utf8()),
         }
     })
-}
-
-/// The write of a document of the user under its lock (WRITE-15, WRITE-17, ADR 0029): a backup
-/// that waits stops it before the file is read; else `next` makes the new bytes of the file from
-/// the bytes that it holds now (none when there is no file), or tells why the file is not written
-/// over; the write in place with the backup goes through `disk`.
-pub(super) fn under_lock<'b, T>(locks: &Path, path: &Path, disk: &dyn Fn(Step) -> std::io::Result<()>, next: impl FnOnce(Option<&[u8]>) -> std::io::Result<Result<Cow<'b, [u8]>, T>>) -> std::io::Result<Option<Over<T>>> {
-    let locked = crate::atomic::lock(locks, path)?;
-    // A backup that waits stops the write before the file is read: a half file is no change
-    // from outside, and the write waits for the choice of the user (WRITE-26).
-    if let Some(told) = super::perform_backup::waits(path, &locked) {
-        return Ok(Some(Over::Waits(Box::new(told))));
-    }
-    let old = locked.read()?;
-    match next(old.as_deref())? {
-        Ok(bytes) => locked.write_with(old.as_deref(), &bytes, disk).map(|()| None),
-        Err(disk) => Ok(Some(Over::Disk(disk))),
-    }
 }
 
 /// The name of a file for a message: the user knows the folder (FAIL-6).

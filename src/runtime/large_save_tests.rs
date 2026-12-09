@@ -2,11 +2,14 @@
 //! files in a folder of their own beside it.
 use std::fs;
 use std::os::unix::fs::MetadataExt;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::atomic::{backup_of, disk};
+use crate::core::app::conflicts::{Found, Reconcile, Side};
+use crate::core::app::{Cmd, Msg};
+use crate::core::docs::large::Scan;
+use crate::runtime::perform::{Context, perform};
 use crate::runtime::range_scan::scan;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run of
@@ -23,10 +26,9 @@ fn long_text(lines: usize) -> String {
     (0..lines).map(|n| format!("line {n}\n")).collect()
 }
 
-/// The base of a save of `path`: its scan as it is now.
-fn base_of(path: &Path) -> Check {
-    let scan = scan(path, None, &[]).unwrap().scan;
-    Check { stamp: scan.stamp, block: scan.index.block(), first: 0, sums: scan.sums }
+/// The scan of `path` as it is now.
+fn scanned(path: &Path) -> Scan {
+    scan(path, None, &[]).unwrap().scan
 }
 
 /// The names of the files in `folder`.
@@ -36,15 +38,24 @@ fn names(folder: &Path) -> Vec<String> {
     names
 }
 
-/// The edits of the tests: line 1 is new, line 20,000 goes, and a line comes at the end.
-fn some_edits(lines: usize) -> (Edits, Vec<String>) {
-    let mut edits = Edits::new(lines);
+/// A draft over `scan`, a file of `long_text`, with the edits of the tests: line 1 is new, line
+/// 20,000 goes, and a line comes at the end; and the lines of the edited document.
+fn some_edits(scan: &Scan) -> (Draft, Vec<String>) {
+    let (mut draft, lines) = (Draft::new(scan), scan.index.lines());
     let mut list: Vec<String> = (0..lines).map(|n| format!("line {n}")).collect();
     for (range, with) in [(1..2, vec!["changed".to_string()]), (20_000..20_001, Vec::new()), (lines - 1..lines - 1, vec!["new".to_string()])] {
-        assert!(edits.replace(range.clone(), with.clone()));
+        assert!(draft.edits_mut().replace(range.clone(), with.clone()));
         list.splice(range, with);
     }
-    (edits, list)
+    (draft, list)
+}
+
+/// The file `big.md` with `text` in the folder of the test `name`, and the folder of the locks.
+fn big_file(name: &str, text: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let (folder, locks) = dirs(name);
+    let path = folder.join("big.md");
+    fs::write(&path, text).unwrap();
+    (folder, locks, path)
 }
 
 // A6b (user, 2026-12-09): the save of a large document reads the whole file under its lock,
@@ -52,72 +63,114 @@ fn some_edits(lines: usize) -> (Edits, Vec<String>) {
 // identity, and no backup stays.
 #[test]
 fn a_save_writes_the_edited_text_in_place() {
-    let (folder, locks) = dirs("written");
-    let path = folder.join("big.md");
-    fs::write(&path, long_text(50_000)).unwrap();
-    let base = base_of(&path);
-    assert!(base.sums.len() > 3, "the file has several blocks");
+    let (folder, locks, path) = big_file("written", &long_text(50_000));
+    let scan = scanned(&path);
+    assert!(scan.sums.len() > 3, "the file has several blocks");
     let inode = fs::metadata(&path).unwrap().ino();
-    let (edits, list) = some_edits(50_000);
-    assert!(matches!(save(&locks, &path, &base, &edits).unwrap(), Saved::Written));
+    let (draft, list) = some_edits(&scan);
+    assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Written));
     assert_eq!(fs::read_to_string(&path).unwrap(), list.join("\n") + "\n");
     assert_eq!(fs::metadata(&path).unwrap().ino(), inode, "the file keeps its identity");
     assert_eq!(names(&folder), ["big.md"], "no backup stays");
 }
 
-// A6b (user, 2026-12-09), WRITE-10: a file that is not the file that the windows indexed is not
+// A6b (user, 2026-12-09), WRITE-10: a file that is not the file that the edits are over is not
 // written over: a byte changed in a block that no window holds, a file that grew, a file that is
 // gone. The save answers a conflict, and the file stays as it is.
 #[test]
 fn a_file_changed_on_disk_is_a_conflict() {
-    let (folder, locks) = dirs("changed");
-    let path = folder.join("big.md");
     let text = long_text(50_000);
-    fs::write(&path, &text).unwrap();
-    let base = base_of(&path);
-    let (edits, _) = some_edits(50_000);
+    let (folder, locks, path) = big_file("changed", &text);
+    let (draft, _) = some_edits(&scanned(&path));
     let other = text.replacen("line 30000\n", "line 30001\n", 1);
     assert_eq!(other.len(), text.len());
     let grown = text.clone() + "more\n";
     for changed in [other, grown] {
         fs::write(&path, &changed).unwrap();
-        assert!(matches!(save(&locks, &path, &base, &edits).unwrap(), Saved::Changed));
+        assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed));
         assert_eq!(fs::read_to_string(&path).unwrap(), changed, "the file stays as it is");
         assert_eq!(names(&folder), ["big.md"]);
     }
     fs::remove_file(&path).unwrap();
-    assert!(matches!(save(&locks, &path, &base, &edits).unwrap(), Saved::Changed));
+    assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed));
     assert!(names(&folder).is_empty(), "no file comes");
+}
+
+// A6W-102, WRITE-10: the edits keep the scan whose lines they count. After a change outside with
+// as many lines and bytes, a new scan of the file is not the scan of the edits, and their save is
+// a conflict, never a write of the old line numbers over the new text; a draft over the new scan
+// saves.
+#[test]
+fn edits_over_an_older_scan_are_a_conflict() {
+    let text = long_text(50_000);
+    let (_, locks, path) = big_file("older-scan", &text);
+    let (draft, _) = some_edits(&scanned(&path));
+    let outside = text.replacen("line 1\nline 2\n", "line 2\nline 1\n", 1);
+    fs::write(&path, &outside).unwrap();
+    let now = scanned(&path);
+    assert_eq!((now.index.lines(), now.stamp.len), (50_000, text.len() as u64), "as many lines and bytes");
+    assert!(!draft.is_over(&now), "the edits are over the scan before");
+    assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed));
+    assert_eq!(fs::read_to_string(&path).unwrap(), outside);
+    let (fresh, _) = some_edits(&now);
+    assert!(fresh.is_over(&now));
+    assert!(matches!(save(&locks, &path, &fresh).unwrap(), Saved::Written));
+}
+
+// A6W-101, WRITE-10: a base whose sums do not cover the whole file, or cover more, is not the base
+// of the file: one sum, none, one too many. The save is a conflict, and the file keeps its bytes.
+#[test]
+fn a_base_that_does_not_cover_the_file_is_refused() {
+    let text = long_text(50_000);
+    let (_, locks, path) = big_file("cut-base", &text);
+    let scan = scanned(&path);
+    let cut = |sums: Vec<u64>| some_edits(&Scan { sums, ..scan.clone() }).0;
+    for draft in [cut(scan.sums[..1].to_vec()), cut(Vec::new()), cut([scan.sums.clone(), vec![0]].concat())] {
+        assert!(matches!(save(&locks, &path, &draft).unwrap(), Saved::Changed), "{:?} sums", draft.base().sums().len());
+        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
 }
 
 // A6b (user, 2026-12-09), FAIL-5: a large file that is not UTF-8 text keeps its bytes.
 #[test]
 fn a_file_that_is_not_utf8_is_not_written_over() {
+    let bytes = [long_text(10).as_bytes(), b"caf\xe9\n"].concat();
     let (folder, locks) = dirs("not-utf8");
     let path = folder.join("big.md");
-    let bytes = [long_text(10).as_bytes(), b"caf\xe9\n"].concat();
     fs::write(&path, &bytes).unwrap();
-    let mut edits = Edits::new(11);
-    edits.replace(0..1, vec!["new".to_string()]);
-    let error = save(&locks, &path, &base_of(&path), &edits).unwrap_err().to_string();
+    let mut draft = Draft::new(&scanned(&path));
+    draft.edits_mut().replace(0..1, vec!["new".to_string()]);
+    let error = save(&locks, &path, &draft).unwrap_err().to_string();
     assert!(error.contains("not UTF-8"), "{error}");
     assert_eq!(fs::read(&path).unwrap(), bytes);
 }
 
-// A6b (user, 2026-12-09), WRITE-26: a backup `name~~` that waits stops the save before the file is
-// read; neither file changes.
+// A6W-100, WRITE-26, WRITE-29, DOC-27: a backup `name~~` that waits stops the save before the file
+// is read; neither file changes. The answer names the two files with their bytes and hashes, and
+// holds the text of neither; the choice of the user with those hashes goes to the disk.
 #[test]
-fn a_backup_that_waits_stops_the_save() {
-    let (folder, locks) = dirs("waits");
-    let path = folder.join("big.md");
-    fs::write(&path, long_text(10)).unwrap();
-    let base = base_of(&path);
-    fs::write(backup_of(&path), "theirs").unwrap();
-    let mut edits = Edits::new(10);
-    edits.replace(0..1, Vec::new());
-    assert!(matches!(save(&locks, &path, &base, &edits).unwrap(), Saved::Waits(msg) if matches!(*msg, Msg::Backup { .. })));
-    assert_eq!(fs::read_to_string(&path).unwrap(), long_text(10));
-    assert_eq!(fs::read_to_string(backup_of(&path)).unwrap(), "theirs");
+fn a_backup_that_waits_stops_the_save_without_its_text() {
+    let text = long_text(50_000);
+    let (folder, locks, path) = big_file("waits", &text);
+    let (draft, _) = some_edits(&scanned(&path));
+    fs::write(backup_of(&path), "theirs\n").unwrap();
+    let Saved::Waits(waiting) = save(&locks, &path, &draft).unwrap() else { panic!("a backup waits") };
+    assert_eq!((fs::read_to_string(&path).unwrap(), fs::read_to_string(backup_of(&path)).unwrap()), (text.clone(), "theirs\n".to_string()));
+    assert_eq!((waiting.path.clone(), waiting.backup.clone()), (path.clone(), backup_of(&path)));
+    let file = waiting.file.clone().expect("the file is there");
+    let kept = waiting.kept.clone().expect("the backup is there");
+    assert_eq!((file.len, file.hash.clone()), (text.len() as u64, BaseHash::of(&text)));
+    assert_eq!((kept.len, kept.hash.clone()), (7, BaseHash::of("theirs\n")));
+    let shown = format!("{waiting:?}");
+    assert!(!shown.contains("line 1") && !shown.contains("theirs\n"), "no text: {shown}");
+    let mut context = Context::new(folder);
+    context.locks = locks;
+    let choose = Reconcile::Choose { path: path.clone(), keep: Side::Backup, file: Some(file.hash), backup: Some(kept.hash) };
+    match &perform(Cmd::Reconcile(choose), &context)[..] {
+        [Msg::Backup { found: Found::Chosen(Side::Backup), .. }] => {}
+        other => panic!("the choice is not on the disk: {other:?}"),
+    }
+    assert_eq!(fs::read_to_string(&path).unwrap(), "theirs\n");
 }
 
 /// A disk whose writes of the file put half of the content and then fail, `times` times.
@@ -136,15 +189,13 @@ fn stops_halfway(times: usize) -> impl Fn(Step) -> io::Result<()> {
 // the old text in place and no backup; when the restore stops too, the backup holds the old text.
 #[test]
 fn a_save_stopped_halfway_leaves_the_file_or_its_backup_whole() {
-    let (folder, locks) = dirs("halfway");
-    let path = folder.join("big.md");
     let text = long_text(50_000);
-    fs::write(&path, &text).unwrap();
-    let (edits, _) = some_edits(50_000);
-    assert!(save_with(&locks, &path, &base_of(&path), &edits, &stops_halfway(1)).is_err());
+    let (folder, locks, path) = big_file("halfway", &text);
+    let (draft, _) = some_edits(&scanned(&path));
+    assert!(save_with(&locks, &path, &draft, &stops_halfway(1)).is_err());
     assert_eq!(fs::read_to_string(&path).unwrap(), text, "the old text is in place");
     assert_eq!(names(&folder), ["big.md"], "no backup stays");
-    let error = save_with(&locks, &path, &base_of(&path), &edits, &stops_halfway(2)).unwrap_err().to_string();
+    let error = save_with(&locks, &path, &draft, &stops_halfway(2)).unwrap_err().to_string();
     assert!(error.contains("half written"), "{error}");
     assert_eq!(fs::read_to_string(backup_of(&path)).unwrap(), text, "the backup holds the old text");
 }

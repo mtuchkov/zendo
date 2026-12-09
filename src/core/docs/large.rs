@@ -27,10 +27,12 @@ use crate::core::shared::Ticket;
 use crate::text::windows::{Kind, LineIndex, Read};
 
 mod answer;
+mod draft;
 mod owner;
 mod registry;
 mod view;
 
+pub use draft::{Base, Draft};
 pub use owner::Large;
 pub use registry::{LargeDocs, LargeEvent};
 pub use view::{Move, View};
