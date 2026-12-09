@@ -15,6 +15,7 @@ mod guard;
 mod lane;
 mod folder_watch;
 pub mod frames;
+pub mod large_save;
 pub mod line_scan;
 pub mod perform;
 pub mod range_scan;

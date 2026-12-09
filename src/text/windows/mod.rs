@@ -6,7 +6,9 @@
 //! The model does no IO: it says which bytes to read (`Read`), in whole blocks of the index, and
 //! takes the text of a read that ended (`take`); the lines in that text are found when they are
 //! looked at (`look`). The head and the tail stay in their pinned windows; the place windows cycle in
-//! the ring of the document (`ring`).
+//! the ring of the document (`ring`). The edits of the document are a piece list over the lines of
+//! the file and the lines that the edits added (`edits`).
+mod edits;
 mod index;
 mod look;
 mod plan;
@@ -14,6 +16,7 @@ mod ring;
 
 use std::ops::Range;
 
+pub use edits::{Edits, Piece, Source};
 pub use index::{BLOCK, LineIndex};
 pub use look::Line;
 #[cfg(test)]
