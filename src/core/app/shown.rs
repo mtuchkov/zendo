@@ -269,12 +269,6 @@ impl<'a> Shown<'a> {
         rows.push(String::new());
         Local { first, rows }
     }
-
-    /// The text of all rows: for a test.
-    pub fn texts(&self) -> Vec<String> {
-        (0..self.len()).filter_map(|r| self.text(r)).collect()
-    }
-
 }
 
 /// The row `k` of the item `i` of `shown`, whose rows are `rows`, with the time in the place of
@@ -294,6 +288,9 @@ fn row_text(shown: &Shown, rows: &ItemInks, i: usize, k: usize) -> String {
         _ => rows.rows[k].text.clone(),
     }
 }
+
+#[path = "shown_text.rs"]
+mod text;
 
 #[cfg(test)]
 #[path = "shown_tests.rs"]

@@ -153,14 +153,16 @@ pub(crate) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
     ask_link(app, cmds, &[(text, col)], doc.as_deref(), NoLink::Nothing);
 }
 
-/// `enter` in the transcript, or a ctrl-click there: the link under its cursor. A path that the
-/// wrap broke is found in the row joined with the next or the previous row (ADR 0031). False
-/// when no link is there.
+/// `enter` in the transcript, or a ctrl-click there: the link under its cursor. In a message of
+/// the agent the source line comes first, as in read mode: it has the target of a markdown link
+/// and the whole of a long address (LINK-1). A path that the wrap broke is found in the row
+/// joined with the next or the previous row (ADR 0031). False when no link is there.
 pub(crate) fn open_link_at_transcript(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
     let transcript = app.agent.view().transcript();
     let ((row, col), rows) = (transcript.cursor(), app.agent.view().rows(app.agent.threads()));
     let Some(here) = rows.text(row) else { return false };
-    let mut texts = vec![(here.clone(), col)];
+    let mut texts: Vec<(String, usize)> = rows.source_at((row, col)).into_iter().collect();
+    texts.push((here.clone(), col));
     if let Some(next) = rows.text(row + 1) {
         texts.push((format!("{here}{}", next.trim_start()), col));
     }

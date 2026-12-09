@@ -342,3 +342,72 @@ async fn a_ctrl_click_opens_the_link_of_the_press() {
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The app with the message `text` of the agent in the transcript of session 0, drawn, and the
+/// web addresses that it gives to the program of the system recorded.
+fn agent_says(root: &Path, text: &str) -> App {
+    let mut a = on_note(root);
+    a.set_opener(record);
+    a.open_panel();
+    a.on_agent(Event::Text { key: session_key(0), text: text.into() });
+    a.on_agent(Event::TurnEnd { key: session_key(0), stop: "end_turn".into() });
+    a.tick();
+    draw(&mut a, 160, 40);
+    a
+}
+
+// LINK-1, LINK-2, LINK-4: the transcript shows a markdown link as its text; a ctrl-click on the
+// text opens the target of the link: a web address in the program of the system, a file in a tab.
+#[tokio::test]
+async fn a_ctrl_click_on_a_markdown_link_in_the_transcript_opens_its_target() {
+    let root = scratch("transcript-markdown", "# N\n");
+    let mut a = agent_says(&root, "see [the docs](https://example.com/docs) and [the code](src/a.rs#L30) now");
+    let at = spot(&mut a, "the docs", 2);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(OPENED.lock().unwrap().contains(&PathBuf::from("https://example.com/docs")), "{:?} {}", OPENED.lock().unwrap(), flash(&a));
+    assert!(current(&a).ends_with("docs/notes/n.md"), "the note stays: {}", current(&a));
+    let at = spot(&mut a, "the code", 5);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("src/a.rs"), "{} {}", current(&a), flash(&a));
+    assert_eq!(line(&a), 30);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-4: a web address that the transcript wraps over three rows opens whole, from a
+// ctrl-click on any of its rows.
+#[tokio::test]
+async fn a_web_address_over_three_rows_of_the_transcript_opens_whole() {
+    let root = scratch("transcript-wrap", "# N\n");
+    let url = "https://example.com/a/very/long/path/that/wraps/over/rows/for/sure.html";
+    let mut a = agent_says(&root, &format!("read {url} end"));
+    let rows = draw(&mut a, 160, 40);
+    let middle = rows.iter().position(|r| r.contains("/path/") || r.contains("g/path")).expect("the middle row of the address");
+    let x = rows[middle].rfind('│').map(|b| rows[middle][..b].chars().count()).unwrap() + 5;
+    click(&mut a, (x as u16, middle as u16), KeyModifiers::CONTROL);
+    assert!(OPENED.lock().unwrap().contains(&PathBuf::from(url)), "{:?} {rows:#?}", OPENED.lock().unwrap());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-2: in the transcript, as in the note, a path in inline code and in a code block
+// is a link; and a ctrl-click opens it also after the wheel scrolled the transcript.
+#[tokio::test]
+async fn a_path_in_code_of_a_scrolled_transcript_opens() {
+    let root = scratch("transcript-code", "# N\n");
+    let filler: String = (1..=60).map(|i| format!("line {i}\n\n")).collect();
+    let mut a = agent_says(&root, &format!("first `src/a.rs:12` here\n\n```\nsrc/a.rs:20\n```\n\n{filler}"));
+    let rows = draw(&mut a, 160, 40);
+    let panel = rows[5].rfind('│').map(|b| rows[5][..b].chars().count()).unwrap() + 3;
+    while !draw(&mut a, 160, 40).iter().any(|r| r.contains("first")) {
+        a.on_mouse(MouseEvent { kind: MouseEventKind::ScrollUp, column: panel as u16, row: 10, modifiers: KeyModifiers::NONE });
+    }
+    let at = spot(&mut a, "first", 0);
+    let at = (at.0 + 7, at.1);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("src/a.rs"), "inline code: {} {}", current(&a), flash(&a));
+    assert_eq!(line(&a), 12);
+    a.focus_on(Focus::Claude);
+    let at = spot(&mut a, "src/a.rs:20", 2);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert_eq!(line(&a), 20, "a code block");
+    let _ = std::fs::remove_dir_all(&root);
+}
