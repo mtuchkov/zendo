@@ -373,10 +373,10 @@ async fn a_ctrl_click_on_a_markdown_link_in_the_transcript_opens_its_target() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// LINK-1, LINK-4, LINK-9, PANES-45: a ctrl-press on a link of the transcript is a click, not a
-// selection: the status bar shows no mouse selection while the button is down, and the release
-// opens the link. A drag with ctrl from the link still selects: the release copies and opens
-// nothing.
+// LINK-1, LINK-4, LINK-9, PANES-45: a press on a link of the transcript, plain or with ctrl, is a
+// click, not a selection: the status bar shows no mouse selection while the button is down, and
+// the release of the ctrl-press opens the link. A drag with ctrl from the link still selects: the
+// release copies and opens nothing.
 #[tokio::test]
 async fn a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection() {
     let root = scratch("transcript-ctrl-press", "# N\n");
@@ -385,6 +385,12 @@ async fn a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection() {
     let (x, y) = spot(&mut a, "the press", 2);
     let at = |kind, row| MouseEvent { kind, column: x, row, modifiers: KeyModifiers::CONTROL };
     let opened = || OPENED.lock().unwrap().iter().filter(|p| *p == Path::new(url)).count();
+    let plain = |kind| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
+    a.on_mouse(plain(MouseEventKind::Down(MouseButton::Left)));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(!bar.contains("MOUSE SELECTION"), "a plain press that does not move selects nothing: {bar}");
+    a.on_mouse(plain(MouseEventKind::Up(MouseButton::Left)));
+    assert_eq!((opened(), a.clip()), (0, None), "a plain click opens and copies nothing");
     a.on_mouse(at(MouseEventKind::Down(MouseButton::Left), y));
     let bar = status_bar(&draw(&mut a, 160, 40));
     assert!(!bar.contains("MOUSE SELECTION"), "a ctrl-press on a link selects nothing: {bar}");
@@ -398,6 +404,23 @@ async fn a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection() {
     a.on_mouse(at(MouseEventKind::Up(MouseButton::Left), y + 2));
     assert!(a.clip().is_some_and(|c| c.contains("press here") && c.contains("and a")), "the release copies: {:?}", a.clip());
     assert_eq!(opened(), 1, "a drag opens nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-45, LINK-9: a plain drag of one char is a selection, not a click: the status bar shows the
+// mouse selection while the button is down, and the release copies the char.
+#[tokio::test]
+async fn a_plain_drag_of_one_char_shows_the_mouse_selection() {
+    let root = scratch("transcript-plain-char", "# N\n");
+    let mut a = agent_says(&root, "see [the char](https://example.com/char) here");
+    let (x, y) = spot(&mut a, "the char", 2);
+    let plain = |kind, column| MouseEvent { kind, column, row: y, modifiers: KeyModifiers::NONE };
+    a.on_mouse(plain(MouseEventKind::Down(MouseButton::Left), x));
+    a.on_mouse(plain(MouseEventKind::Drag(MouseButton::Left), x + 1));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(bar.contains("MOUSE SELECTION"), "a drag of one char selects: {bar}");
+    a.on_mouse(plain(MouseEventKind::Up(MouseButton::Left), x + 1));
+    assert!(a.clip().is_some_and(|c| !c.is_empty()), "the release copies the char: {:?}", a.clip());
     let _ = std::fs::remove_dir_all(&root);
 }
 

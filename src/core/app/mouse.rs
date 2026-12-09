@@ -264,12 +264,14 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
 }
 
-/// The wheel scrolls the pane under the pointer.
+/// The wheel scrolls the pane under the pointer; a drag in the transcript keeps its selection.
 fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
-    app.pointer.update(PointerMsg::Clear);
     let n = app.pointer.scroll_step(app.now.instant);
     app.pointer.update(PointerMsg::Scrolled(app.now.instant));
-    let ni = n as isize;
+    if crate::core::app::transcript_mouse::wheel_drag(app, cmds, up, n) {
+        return;
+    }
+    app.pointer.update(PointerMsg::Clear);
     if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
         drop(super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scroll { up, n }));
         return;
@@ -287,7 +289,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         }
         Some(Region::Note) if app.docs.writer().mode() == Mode::Write => {
             let width = crate::core::app::fit::text_width(app);
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -ni } else { ni }, width }));
+            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -(n as isize) } else { n as isize }, width }));
         }
         Some(Region::Note) => {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Wheel { up, n }));

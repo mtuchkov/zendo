@@ -18,6 +18,24 @@ pub(crate) fn wheel_rows(app: &mut App, cmds: &mut Commands, up: bool, n: usize)
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(msg));
 }
 
+/// The wheel during a drag in the transcript: the view scrolls, and the selection grows to the
+/// char under the pointer in the rows that come, so that the release copies the selection that
+/// shows (PANES-50, PANES-52). False when no drag in the transcript is under way.
+pub(crate) fn wheel_drag(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> bool {
+    if rows_drag(app).is_none() {
+        return false;
+    }
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up, n }));
+    drag_rows(app, cmds);
+    true
+}
+
+/// The selection of a drag in the transcript, while the button is down. A press that did not
+/// move is no drag: the pointer of the last drag is old then (LINK-1).
+fn rows_drag(app: &App) -> Option<crate::text::select::Selection> {
+    app.pointer.sel().filter(|_| app.pointer.rows() && app.pointer.dragging() && app.pointer.moved())
+}
+
 /// A drag that started in the transcript: the selection grows to the char under the pointer,
 /// or to the top or the bottom row of the view when the pointer is beyond it.
 pub(crate) fn drag_rows(app: &mut App, cmds: &mut Commands) {
@@ -29,10 +47,9 @@ pub(crate) fn drag_rows(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The direction of the edge scroll: up while a drag in the transcript holds the pointer on
-/// the top row of the pane or above it, down on the bottom row or below it. A press that did
-/// not move is no drag: the pointer of the last drag is old then (LINK-1).
+/// the top row of the pane or above it, down on the bottom row or below it.
 pub fn edge_drag(app: &App) -> Option<isize> {
-    let s = app.pointer.sel().filter(|_| app.pointer.rows() && app.pointer.dragging() && app.pointer.moved())?;
+    let s = rows_drag(app)?;
     let (_, y) = app.pointer.at();
     match () {
         _ if y <= 0 => Some(-1),

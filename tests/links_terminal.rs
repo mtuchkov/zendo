@@ -109,8 +109,9 @@ fn write(keys: &mut dyn Write, bytes: &[u8]) {
 // LINK-1, LINK-2, LINK-4, LINK-9, PANES-45: the transcript shows the markdown links of the agent
 // as their text. A ctrl-click there, as the terminal sends it, gives the web address to the
 // program of the system and opens the file in a tab at the line of the link; a plain click opens
-// nothing. While the button of a plain press is down, the status line shows the mouse selection;
-// a ctrl-press on a link is a click and shows none.
+// nothing. A press that does not move, plain or with ctrl, is a click: while its button is down,
+// the status line shows the keys of the transcript that the press gave the keys, and no mouse
+// selection (PANES-45).
 #[test]
 fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     let (dir, root) = place("ctrl-click");
@@ -125,19 +126,25 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     until("the turn ends", &screen, || shows("see the docs and") && shows("Done."));
     let opened = || std::fs::read_to_string(dir.join("opened")).unwrap_or_default();
     let docs = cell(&screen, "the docs", 2);
+    let no_selection = |what: &str| assert!(!shows("MOUSE SELECTION"), "{what} shows no selection\n{}", screen.lock().unwrap().screen().contents());
+    // Each press comes while the input has the keys: the keys of the transcript show when the
+    // program took the press.
     button(&mut keys, docs, false, true);
-    until("a plain press shows the mouse selection", &screen, || shows("MOUSE SELECTION"));
+    until("the plain press gives the transcript the keys", &screen, || shows("TRANSCRIPT"));
+    no_selection("a plain press");
     button(&mut keys, docs, false, false);
-    until("the release ends the selection", &screen, || !shows("MOUSE SELECTION"));
-    std::thread::sleep(Duration::from_millis(500));
-    assert_eq!(opened(), "", "a plain click opens nothing (LINK-9)");
+    write(&mut keys, b"i");
+    until("the input has the keys again", &screen, || !shows("TRANSCRIPT"));
     button(&mut keys, docs, true, true);
-    std::thread::sleep(Duration::from_millis(500));
-    assert!(!shows("MOUSE SELECTION"), "a ctrl-press on a link shows no selection\n{}", screen.lock().unwrap().screen().contents());
+    until("the ctrl-press gives the transcript the keys", &screen, || shows("TRANSCRIPT"));
+    no_selection("a ctrl-press on a link");
     button(&mut keys, docs, true, false);
-    until("the web address goes to the program of the system", &screen, || opened().contains("https://example.com/docs"));
+    // The open of the ctrl-click comes after the plain click: the plain click opened nothing.
+    until("the web address goes to the program of the system", &screen, || !opened().is_empty());
+    assert_eq!(opened(), "https://example.com/docs\n", "only the ctrl-click opens (LINK-9)");
     click(&mut keys, cell(&screen, "b.rs", 1), true);
     until("the file opens in a tab at line 40", &screen, || shows("b.rs ×") && shows("40 fn g40() {}"));
+    assert_eq!(opened(), "https://example.com/docs\n", "a file opens in a tab, not in the program of the system");
     let _ = child.kill();
     let _ = std::fs::remove_dir_all(&dir);
 }

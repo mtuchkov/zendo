@@ -113,8 +113,9 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
         v.push(next.clone());
         v
     };
-    // A press with ctrl that did not move is a click on a link, not a selection (LINK-1).
-    if selection(app, pass).is_some_and(|s| !s.done) && crate::core::app::link_open::link_click(app, ratatui::crossterm::event::KeyModifiers::NONE).is_none() {
+    // A drag selects: the label shows once the pointer left the char of the press. A press that
+    // did not move, and a press with ctrl that moved one char, is a click (PANES-45, LINK-1, LINK-9).
+    if selection(app, pass).is_some_and(|s| !s.done && !s.is_empty()) && crate::core::app::link_open::link_click(app, ratatui::crossterm::event::KeyModifiers::NONE).is_none() {
         return mouse_selection(t);
     }
     if app.overlays.has(crate::core::app::overlays::Overlay::Find) {

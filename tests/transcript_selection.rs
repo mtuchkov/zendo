@@ -192,3 +192,23 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
     assert!(tops.last().is_some_and(|t| t.contains("line 0 of")), "the wheel reaches the top: {:?}", &tops[tops.len() - 5..]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// PANES-50, PANES-52: a turn of the wheel during a drag in the transcript keeps the selection: its
+// end goes to the char under the pointer in the rows that the wheel shows, and the release copies
+// the selection that shows.
+#[test]
+fn the_wheel_during_a_drag_keeps_the_selection_that_shows() {
+    let (root, mut a) = chat_with_rows("transcript-wheel-drag", 50);
+    let screen = draw(&mut a, 140, 30);
+    let (x, y) = at(&screen, "row 48");
+    let (_, y46) = at(&screen, "row 46");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 3, y46);
+    mouse(&mut a, MouseEventKind::ScrollUp, x + 3, y46);
+    draw(&mut a, 140, 30);
+    let shows = a.agent.view().transcript().text(&a.agent.view().rows(a.agent.threads()));
+    assert!(shows.contains("row 45") && shows.ends_with("row 48"), "the selection grows to the rows under the pointer: {shows:?}");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 3, y46);
+    assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
