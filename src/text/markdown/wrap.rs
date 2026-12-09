@@ -60,9 +60,9 @@ impl<S: Copy + Default> Rows<'_, S> {
     /// A token of `wrap_filled`: while it does not fit the rest of the row, it breaks at the last
     /// allowed break that fits (`cut_at`): in a token that fits a row only between two wide
     /// clusters, in a wider one beside a wide cluster; with none it moves to the next row, when
-    /// that row has more room; on a full row with no such break, or at once for a token of narrow
-    /// clusters, a token wider than the row breaks at the last allowed break between any two
-    /// clusters, else at the last cluster that fits.
+    /// that row has more room; on a full row with no such break, or at once for a token with no
+    /// such break in a whole row (A7R-90), a token wider than the row breaks at the last allowed
+    /// break between any two clusters, else at the last cluster that fits.
     fn fill(&mut self, mut tok: String, style: S, width: usize) {
         loop {
             let w = tok.trim_end().width();
@@ -73,9 +73,11 @@ impl<S: Copy + Default> Rows<'_, S> {
             let room = width.saturating_sub(self.cur_w);
             let whole = w > width.saturating_sub(self.rest.width());
             let moves = self.cur_w > self.rest.width();
-            // A token of narrow clusters only, as a long link is, has no break beside a wide one.
-            let narrow = unicode_segmentation::UnicodeSegmentation::graphemes(tok.as_str(), true).all(|g| g.width() < 2);
-            let any = || (whole && (narrow || !moves)).then(|| cut_at(&tok, room, 0).or_else(|| fitting(&tok, room).last().map(|b| b.2))).flatten();
+            // A token with no break beside a wide cluster in a whole row, as a long link or a long
+            // path before ideographs is, is cut on the next row too: it breaks on this one, where
+            // the rest of the row has an allowed break.
+            let stuck = cut_at(&tok, width.saturating_sub(self.rest.width()), 1).is_none() && cut_at(&tok, room, 0).is_some();
+            let any = || (whole && (stuck || !moves)).then(|| cut_at(&tok, room, 0).or_else(|| fitting(&tok, room).last().map(|b| b.2))).flatten();
             match cut_at(&tok, room, if whole { 1 } else { 2 }).or_else(any) {
                 Some(at) => {
                     let tail = tok.split_off(at);

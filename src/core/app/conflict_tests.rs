@@ -471,3 +471,14 @@ fn a_file_name_inside_a_chinese_answer_stays_whole() {
     let rows = draw(&app, at).0;
     assert!(rows.iter().any(|row| row.contains("README.md")), "{rows:#?}");
 }
+
+// WRITE-20 (A7R-90): on the smallest screen with the button a long path before Chinese text starts
+// on the row of the name.
+#[test]
+fn a_long_path_before_chinese_text_starts_on_the_row_of_the_name() {
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 60, 16);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("src/core/app/conflict/explain/a_very_long_module_name/file_of_it.rs中的函数被改写了。".into()));
+    let rows = draw(&app, at).0;
+    assert!(rows.iter().any(|row| row.contains("Claude: src/core/app")), "{rows:#?}");
+}

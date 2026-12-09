@@ -91,4 +91,7 @@ fn a_filled_wrap_keeps_a_latin_word_inside_chinese_text() {
     };
     assert_eq!(filled("漢字漢字abcdefgh漢字"), ["漢字漢字", "abcdefgh漢", "字"]);
     assert_eq!(filled("漢字abcdefghijkl漢字"), ["漢字", "abcdefghij", "kl漢字"]);
+    // A7R-90: a Latin run wider than a row before ideographs is cut on the row that it comes to,
+    // as a move would cut it too.
+    assert_eq!(filled("Name: abcdefghijklmnop漢字"), ["Name: abcd", "efghijklmn", "op漢字"]);
 }
