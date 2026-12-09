@@ -2694,3 +2694,14 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-09 08:48 old draft reports: W2R-3, S81-82 low deferred; S76-55 no change needed (WRITE-4 approved); w2, stage8-part1, stage7-part6 completed; S74-6 -> critic r110 (WRITE-34)
 - 12-09 08:50 critic r109 (ebe33fcc): A6W-120 accepted (fixed); A6W-140 medium -> impl-r30 (resumed); 141/142 low deferred
 - 12-09 08:52 critic r110: S74-6 accepted (fixed, WRITE-34); stage7-part4 completed. r31 (A6W-130..133) check running (0.140.236)
+- 12-09 08:57 a1db4dcc (0.140.236 A6W-130..133; 3193; plus handoff review copies) -> critic r111
+- 12-09 08:58 stage 7 measurements -> impl-r33 (release, a1db4dcc, 10/50/200/1000 MB)
+- 12-09 09:02 critic r111 (a1db4dcc): A6W-130..133 accepted (fixed); A6W-150 medium -> impl-r28 (resumed); 151/152 low deferred
+- 12-09 09:15 1bb95d51 (0.140.237 A6W-140; 3194) -> critic r112; r34 (A6W-150) check next
+- 12-09 09:19 critic r112 (1bb95d51): A6W-140 accepted (fixed); A6W-161 low deferred
+- 12-09 09:21 e2997600 (0.140.238 A6W-150; 3196) -> critic r113
+- 12-09 09:21 final phase started early: origin/main has 10 commits (side chats and forks, #67/#68), 35 conflicted paths (src/app, src/ui removed on the branch); merge round 1 -> impl-merge1 in .worktrees/critic-s0-m (detached at e2997600), merge commit stays there until checked
+- 12-09 09:23 critic r113 (e2997600): A6W-150 rejected (scan failed before the leave) -> A6W-170 medium -> impl-r28
+- 12-09 09:24 stage 7 measured (r33): large path within budget; A6M-1 medium (10 MB note on the whole path: open 80 ms on the loop) -> user, default defer; harness /tmp/s0-r33.patch to commit with the next fix
+- 12-09 09:38 4d72f296 (0.140.239 A6W-170 + stage 7 harness; 3197) -> critic r114
+- 12-09 09:41 critic r114 (4d72f296): A6W-150/170 accepted (fixed); A6W-180 medium (quit with a stuck shown doc) + A6W-181 low (harness writes .git/HEAD beside the file; cheap, risky) -> impl-r28

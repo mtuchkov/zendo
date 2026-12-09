@@ -188,10 +188,7 @@ impl LargeDocs {
             msg => owner.update(msg),
         };
         let mut outs: Vec<Out> = cmds.into_iter().map(Out::Cmd).collect();
-        // A scan after the save that failed, also after its tries, is not asked again for a
-        // document that does not show: it closes (A6W-150).
-        let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
-        if !self.leaving.contains(&doc) || (owner.writing().is_some_and(Writing::saving) && !stuck) {
+        if !self.leaving.contains(&doc) || !settled(owner) {
             return outs;
         }
         if owner.writing().is_some_and(Writing::lost_on_close) {
@@ -212,9 +209,18 @@ impl LargeDocs {
         self.writing().is_some_and(Writing::on)
     }
 
-    /// A save of a large document runs, or waits for its scan.
+    /// A save of a large document runs, or waits for a scan that runs: the exit waits for it
+    /// (WRITE-7). A draft whose scan after its save failed waits for nothing (A6W-180).
     pub fn saving(&self) -> bool {
-        !self.leaving.is_empty() || self.owners.values().any(|owner| owner.writing().is_some_and(Writing::saving))
+        self.owners.values().any(|owner| !settled(owner))
+    }
+
+    /// The document of the view waits for the scan after its save, which failed, and keys typed
+    /// during that save are in no file (A6W-180, WRITE-34).
+    pub fn stranded(&self) -> bool {
+        let Some(owner) = self.view.as_ref().and_then(|view| self.owners.get(&view.doc())) else { return false };
+        let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
+        stuck && owner.writing().is_some_and(Writing::lost_on_close)
     }
 
     /// A step of write mode on the document of the view: the cursor moves with an edit, and the
@@ -255,19 +261,28 @@ impl LargeDocs {
         let mut outs = Vec::new();
         if let Some(owner) = self.owners.get_mut(&doc) {
             outs.extend(owner.save().into_iter().map(Out::Cmd));
-            if owner.writing().is_some_and(|writing| writing.conflict() && writing.draft().edits().edited()) {
-                outs.push(dropped(owner));
-            }
             // A save runs: the document stays until it and the scan after it end, and the edits
             // typed meanwhile are saved after them (A6W-131).
-            if owner.writing().is_some_and(Writing::saving) {
+            if !settled(owner) {
                 self.leaving.insert(doc);
                 return outs;
+            }
+            // Edits that cannot be saved over the file, or that wait for a scan that failed, go.
+            if owner.writing().is_some_and(Writing::lost_on_close) {
+                outs.push(dropped(owner));
             }
         }
         outs.extend(self.close(doc).into_iter().map(Out::Cmd));
         outs
     }
+}
+
+/// Whether `owner` waits for nothing before it closes: no save of it runs, or its draft waits for
+/// the scan after a save while no scan runs, as that scan failed, also after its tries, and a
+/// document that does not show is not scanned again (A6W-150, A6W-170).
+fn settled(owner: &Large) -> bool {
+    let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
+    !owner.writing().is_some_and(Writing::saving) || stuck
 }
 
 /// The words of edits of `owner` that are dropped: they could not be saved over the file.
