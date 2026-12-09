@@ -17,6 +17,12 @@ static GAVE_BACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// The terminal that the writer of the frames and the way back share (FAIL-8).
 static GIVEN: std::sync::LazyLock<crate::runtime::frames::Given> = std::sync::LazyLock::new(Default::default);
 
+#[cfg(test)]
+thread_local! {
+    /// The terminal of the loop of a test of the library, on the thread of the test.
+    static OWN_GIVEN: crate::runtime::frames::Given = crate::runtime::frames::Given::default();
+}
+
 /// How long the way back waits for a write of a frame in flight, when the writer holds the
 /// terminal for each frame: a terminal that blocks does not keep the failure from the user. The
 /// writer of a terminal of its own holds it for one write call that does not block (S81-1).
@@ -26,8 +32,13 @@ const WRITE_IN_FLIGHT: std::time::Duration = std::time::Duration::from_millis(50
 pub struct Restore;
 
 impl Restore {
-    /// The terminal that the writer of the frames holds while it writes (FAIL-8).
+    /// The terminal that the writer of the frames holds while it writes (FAIL-8). In a test of
+    /// the library, the loop of each test runs on the thread of its test and has a terminal of
+    /// its own: a write that a test leaves blocked holds no writer of a later test.
     pub fn given() -> crate::runtime::frames::Given {
+        #[cfg(test)]
+        return OWN_GIVEN.with(std::sync::Arc::clone);
+        #[cfg(not(test))]
         std::sync::Arc::clone(&GIVEN)
     }
 

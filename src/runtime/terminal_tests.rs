@@ -133,14 +133,17 @@ async fn the_end_of_the_writer_wakes_the_loop() {
     assert!(ended.is_err(), "the loop ends with the failure");
 }
 
-/// The data folder of the telemetry of `begin_stats`, one for each process of a test; the tests
-/// that use it are serial.
-static STATS: std::sync::LazyLock<std::path::PathBuf> = std::sync::LazyLock::new(|| crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-loop-stats-{}", crate::runtime::test_folder::tag()))));
+/// The data folder of the telemetry of `begin_stats`, of the test of this thread: the loop runs on
+/// it. A folder of each test, not of the process: the end of the thread of one test removes its
+/// folder, which a later test in the same process must not use.
+fn stats() -> std::path::PathBuf {
+    crate::runtime::test_folder::temp("zendo-loop-stats")
+}
 
-/// The executor of a test with the telemetry on, in `STATS`.
+/// The executor of a test with the telemetry on, in `stats()`.
 fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&STATS, 7));
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&stats(), 7));
     executor
 }
 
@@ -149,7 +152,7 @@ fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_last_slow_write_is_in_the_telemetry() {
-    let _ = std::fs::remove_dir_all(&*STATS);
+    let _ = std::fs::remove_dir_all(stats());
     let mut app = crate::core::app::new::tests::app();
     let mut start = Start::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
@@ -159,9 +162,9 @@ async fn the_last_slow_write_is_in_the_telemetry() {
     let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
     assert!(begun.elapsed() < Duration::from_secs(2), "the quit does not wait for the terminal: {:?}", begun.elapsed());
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&STATS).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    let records: Vec<serde_json::Value> = crate::telemetry::read(&stats()).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert!(records.iter().any(|record| record["ended"] == false), "{records:?}");
-    let _ = std::fs::remove_dir_all(&*STATS);
+    let _ = std::fs::remove_dir_all(stats());
 }
 
 /// A key with `modifiers`, read now.
@@ -188,7 +191,7 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
     assert_eq!(app.state.tree, !tree, "three toggles of the tree came to the model");
 }
 
-/// The executor of a test with the telemetry on, in `STATS`, and a budget of zero: each cycle and
+/// The executor of a test with the telemetry on, in `stats()`, and a budget of zero: each cycle and
 /// each `update` gets a record with its time.
 fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_stats(app, start, results);
@@ -202,7 +205,7 @@ fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_slow_terminal_is_not_in_the_budget() {
-    let _ = std::fs::remove_dir_all(&*STATS);
+    let _ = std::fs::remove_dir_all(stats());
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
     crate::runtime::budget::without_stalls();
     let mut app = crate::core::app::new::tests::app();
@@ -217,7 +220,7 @@ async fn a_slow_terminal_is_not_in_the_budget() {
     let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(50), false, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
     let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
-    let records = crate::telemetry::read(&STATS);
+    let records = crate::telemetry::read(&stats());
     let of = |kind: &str| records.iter().filter(|record| record["kind"] == kind).collect::<Vec<_>>();
     let cycles: Vec<u64> = of("slow_cycle").iter().filter_map(|record| record["micros"].as_u64()).collect();
     assert!(!cycles.is_empty() && cycles.iter().all(|micros| *micros < 50_000), "no cycle has the write: {cycles:?}");
@@ -232,7 +235,7 @@ async fn a_slow_terminal_is_not_in_the_budget() {
     let digests = of("frame_writes");
     let means: Vec<f64> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| centroid[0].as_f64()).collect();
     assert!(!means.is_empty() && means.iter().all(|mean| (50_000.0..150_000.0).contains(mean)), "the writes are in their own measurement: {digests:?}");
-    let _ = std::fs::remove_dir_all(&*STATS);
+    let _ = std::fs::remove_dir_all(stats());
 }
 
 /// Services and a disk that answer each request after 5 seconds: the agent, git, the board and
@@ -257,7 +260,7 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
     };
     executor.slow_services(look, walk);
     executor_run(&executor, std::mem::take(&mut start.first));
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&STATS, 9));
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&stats(), 9));
     executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
@@ -286,7 +289,7 @@ pub(super) fn two_notes() -> App {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn keys_change_the_screen_while_services_are_slow() {
-    let _ = std::fs::remove_dir_all(&*STATS);
+    let _ = std::fs::remove_dir_all(stats());
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
     crate::runtime::budget::without_stalls();
     let mut app = two_notes();
@@ -328,19 +331,21 @@ async fn keys_change_the_screen_while_services_are_slow() {
     // The cycles of the keys, from the first message to the filled buffer, with the work of the
     // loop; a build with debug checks is slower than the budget allows the program (S81-34).
     let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
-    let cycles: Vec<u64> = crate::telemetry::read(&STATS).iter().filter(|record| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0)).filter_map(|record| record["micros"].as_u64()).collect();
+    let cycles: Vec<u64> = crate::telemetry::read(&stats()).iter().filter(|record| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0)).filter_map(|record| record["micros"].as_u64()).collect();
     assert!(cycles.len() >= 7 && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros()), "{cycles:?}");
-    let _ = std::fs::remove_dir_all(&*STATS);
+    let _ = std::fs::remove_dir_all(stats());
 }
 
-/// The data folder of the telemetry of `begin_idle`, one for each process of a test.
-static IDLE_STATS: std::sync::LazyLock<std::path::PathBuf> = std::sync::LazyLock::new(|| crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-loop-idle-{}", crate::runtime::test_folder::tag()))));
+/// The data folder of the telemetry of `begin_idle`, of the test of this thread, as `stats`.
+fn idle_stats() -> std::path::PathBuf {
+    crate::runtime::test_folder::temp("zendo-loop-idle")
+}
 
-/// The executor of a test with the telemetry on, in `IDLE_STATS`, which writes 300 ms after a
+/// The executor of a test with the telemetry on, in `idle_stats()`, which writes 300 ms after a
 /// record; each cycle is a record (a budget of zero).
 fn begin_idle(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&IDLE_STATS, 11).every(Duration::from_millis(300)));
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&idle_stats(), 11).every(Duration::from_millis(300)));
     executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
@@ -386,13 +391,16 @@ async fn an_idle_loop_does_not_wake() {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_telemetry_write_comes_while_idle() {
-    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+    // The folder of this test: the script reads it on a thread of its own.
+    let dir = idle_stats();
+    let _ = std::fs::remove_dir_all(&dir);
     let mut app = two_notes();
     let mut start = Start::default();
-    let written = idle_loop(&mut app, &mut start, begin_idle, |keys| {
+    let read = dir.clone();
+    let written = idle_loop(&mut app, &mut start, begin_idle, move |keys| {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
         let until = Instant::now() + Duration::from_secs(10);
-        let wrote = || crate::telemetry::read(&IDLE_STATS).iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
+        let wrote = || crate::telemetry::read(&read).iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
         while !wrote() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -400,7 +408,7 @@ async fn a_telemetry_write_comes_while_idle() {
     })
     .await;
     assert!(written, "the record of the key went to the log before the quit");
-    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+    let _ = std::fs::remove_dir_all(idle_stats());
 }
 
 // NOTESREP-17, ASYNC-1 (8.5): what the notes sync wants the user to know comes to the core while
@@ -431,7 +439,7 @@ fn begin_hanging_log(app: &App, start: &mut Start, results: mpsc::UnboundedSende
         std::thread::sleep(Duration::from_secs(3));
         Ok(())
     };
-    executor.set_telemetry(crate::telemetry::Telemetry::writing(&IDLE_STATS, 12, hangs).every(Duration::from_millis(300)));
+    executor.set_telemetry(crate::telemetry::Telemetry::writing(&idle_stats(), 12, hangs).every(Duration::from_millis(300)));
     executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
@@ -441,7 +449,7 @@ fn begin_hanging_log(app: &App, start: &mut Start, results: mpsc::UnboundedSende
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_hanging_log_write_does_not_spin_the_loop() {
-    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+    let _ = std::fs::remove_dir_all(idle_stats());
     let mut app = two_notes();
     let mut start = Start::default();
     let turns = idle_loop(&mut app, &mut start, begin_hanging_log, |keys| {
@@ -453,5 +461,16 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
     })
     .await;
     assert!(turns < 20, "the loop woke {turns} times while the write hung");
-    let _ = std::fs::remove_dir_all(&*IDLE_STATS);
+    let _ = std::fs::remove_dir_all(idle_stats());
+}
+
+// FAIL-8, FRAME-1: in a test of the library each loop has a terminal of its own to give back, the
+// one of the thread of its test: a write that a test leaves blocked holds no writer of a later test
+// in the same process.
+#[test]
+fn each_test_thread_has_a_terminal_of_its_own() {
+    let mine = Restore::given();
+    assert!(std::sync::Arc::ptr_eq(&mine, &Restore::given()), "one terminal for the thread");
+    let theirs = std::thread::spawn(Restore::given).join().unwrap();
+    assert!(!std::sync::Arc::ptr_eq(&mine, &theirs), "another thread has another one");
 }
