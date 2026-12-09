@@ -106,11 +106,18 @@ Drafts for the review of the user (no ID until approved):
 - (A4, NOTESREP) "If the system ends its own git of the notes sync at the time limit, and the lock
   file of the index that this git left is unchanged at the next interval, then the system shall
   delete that lock file and sync. The system shall not delete a lock file of the index that any
-  other process left."
+  other process left, nor one that it cannot show to be its own (no `/proc`: the lock stays and is
+  shown)."
 - (A3R-2, config) "When zendo starts or `zendo doctor` runs and finds the backup `name~~` of the
   config or the keymap from a write that did not end, the system shall name the file and the
   backup and tell the user to compare them, keep the wanted text in the file, and delete the
   backup."
+- (A7, W20-1) "While the question of a backup shows changes that a choice loses, the system shall
+  show a button that asks the light model of the agent to explain those changes. When the user
+  clicks it, the system shall send the lost changes and both versions to the light model off the
+  loop and shall show its answer in the question. If the user chose a version or the versions
+  changed before the answer comes, then the system shall drop the answer. If no light model is
+  available, then the question shall say so and name `zendo doctor`."
 
 ## Global Constraints
 

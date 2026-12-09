@@ -46,6 +46,11 @@ impl Recipes {
     pub fn get(&self, terminal: &str) -> Option<&Recipe> {
         self.0.get(terminal)
     }
+
+    /// The files that the recipes write, with `~/` as the home folder (A3R-12).
+    pub fn files(&self) -> Vec<PathBuf> {
+        self.0.values().filter_map(|r| r.file.as_deref()).map(expand).collect()
+    }
 }
 
 impl Recipe {

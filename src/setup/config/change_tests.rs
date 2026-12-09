@@ -72,3 +72,93 @@ fn a_read_only_folder_names_the_folder_of_the_backup() {
     assert!(error.contains("backup") && error.contains(&format!("folder {}", std::fs::canonicalize(&folder).unwrap().display())) && error.contains("make the folder writable"), "{error}");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "a = 1\n");
 }
+
+// FAIL-6, A3R-14: the user cannot write the folder of the config, whatever its mode bits say: in
+// `0o575` the owner has no write, though the group and the others have it. The backup cannot be
+// made, and by that error of the write the message names the folder of the backup and the step.
+#[test]
+fn a_folder_that_the_user_cannot_write_is_named_whatever_its_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    for mode in [0o575, 0o555] {
+        let (locks, path) = config_with(&format!("mode-{mode:o}"), "a = 1\n");
+        std::fs::create_dir_all(&locks).unwrap();
+        let folder = path.parent().unwrap().to_path_buf();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(mode)).unwrap();
+        let result = change_file(&locks, &path, |_| Ok(Some(b"a = 2\n".to_vec())));
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // A user who writes each folder, as root, makes the backup.
+        if result.is_ok() {
+            return;
+        }
+        let error = result.unwrap_err();
+        assert!(error.contains("backup") && error.contains(&format!("folder {}", std::fs::canonicalize(&folder).unwrap().display())) && error.contains("make the folder writable"), "{mode:o}: {error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "a = 1\n");
+    }
+}
+
+// FAIL-6, A3R-14: a config that the user cannot write, in a folder that the user can write: the
+// message is the error of the file, with no word about the folder.
+#[test]
+fn a_file_that_the_user_cannot_write_is_not_the_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let (locks, path) = config_with("file-mode", "a = 1\n");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+    let result = change_file(&locks, &path, |_| Ok(Some(b"a = 2\n".to_vec())));
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    if let Err(error) = result {
+        assert!(error.contains(&path.display().to_string()) && !error.contains("make the folder writable"), "{error}");
+    }
+}
+
+// WRITE-23, WRITE-17, FAIL-6, A3R-15: the write of a second zendo ends right after the try of the
+// lock: the lock was held at the try, so its backup is no left backup, also when the backup is
+// still there or gone at the look.
+#[test]
+fn a_write_that_ends_during_the_check_is_not_a_left_backup() {
+    let (locks, path) = config_with("ends", "a = 1\n");
+    let backup = path.with_file_name("config.toml~~");
+    std::fs::write(&backup, "a = 0\n").unwrap();
+    let held = std::cell::RefCell::new(Some(crate::atomic::lock(&locks, &path).unwrap()));
+    let end = || {
+        let _ = std::fs::remove_file(&backup);
+        drop(held.borrow_mut().take());
+    };
+    assert_eq!(left_of(&locks, &path, &end), None);
+    std::fs::write(&backup, "a = 0\n").unwrap();
+    assert!(left_of(&locks, &path, &|| ()).is_some(), "with no write, the backup is left");
+}
+
+// WRITE-23, FAIL-7, A3R-12: a backup left beside a profile file, beside the recipes of the fonts,
+// or beside a file that a recipe writes is named at the start and by doctor, as the backup of the
+// config is.
+#[test]
+fn a_left_backup_of_a_profile_or_a_recipe_is_named() {
+    let (locks, path) = config_with("profile-left", "");
+    let profiles = path.with_file_name("profiles");
+    std::fs::create_dir_all(&profiles).unwrap();
+    std::fs::write(profiles.join("work.toml"), "# work\nmus").unwrap();
+    std::fs::write(profiles.join("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(profiles.join("home.toml"), "music = true\n").unwrap();
+    let (recipes, terminal) = (path.with_file_name("terminal-fonts.toml"), path.with_file_name("kitty.conf"));
+    std::fs::write(&recipes, format!("[kitty]\nfile = {:?}\nprefix = \"font_family\"\nline = \"font_family {{font}}\"\n", terminal)).unwrap();
+    std::fs::write(path.with_file_name("terminal-fonts.toml~~"), "").unwrap();
+    std::fs::write(&terminal, "font_family Mono\n").unwrap();
+    std::fs::write(path.with_file_name("kitty.conf~~"), "font_family Old\n").unwrap();
+    let left = left_backups(&locks, &path);
+    for backup in [profiles.join("work.toml~~"), path.with_file_name("terminal-fonts.toml~~"), path.with_file_name("kitty.conf~~")] {
+        assert!(left.iter().any(|l| l.starts_with(&format!("{} holds the text of", backup.display()))), "{backup:?} is named: {left:#?}");
+    }
+    assert_eq!(left.len(), 3, "{left:#?}");
+}
+
+// WRITE-17, FAIL-1, A3R-10: zendo starts while a second zendo writes the config in place and
+// is halfway: the start waits for the write and reads the whole new text, not a part of it with
+// the defaults for the rest.
+#[test]
+fn the_start_reads_the_whole_config_during_a_write() {
+    let (locks, path) = config_with("start-read", "width = 70\n");
+    let theirs = b"width = 80\nagent = \"codex\"\nmusic = false\n";
+    let (cfg, problems) = crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || super::super::UserConfig::read_in(&locks, &path));
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!((cfg.width, cfg.agent.as_deref(), cfg.music), (Some(80), Some("codex"), Some(false)));
+}

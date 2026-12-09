@@ -108,7 +108,8 @@ impl UserConfig {
     /// The keymap file of the user, when the config names one; `~/` is the home folder.
     pub fn keymap_file(&self) -> Result<Option<crate::keys::KeyConfig>, String> {
         let Some(path) = self.keymap_path() else { return Ok(None) };
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
+        let bytes = crate::atomic::read(&crate::atomic::user_locks(), &path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
+        let text = String::from_utf8(bytes).map_err(|e| format!("keymap {}: {e}", path.display()))?;
         toml::from_str(&text).map(Some).map_err(|e| format!("keymap {}: {}", path.display(), e.to_string().lines().next().unwrap_or("")))
     }
 
@@ -162,7 +163,13 @@ impl UserConfig {
     /// The config in `path`, and the lines with an error (CMD-17, CMD-18). A file that zendo cannot
     /// read is one problem without a line.
     pub fn read_from(path: &Path) -> (Self, Vec<Problem>) {
-        match std::fs::read(path) {
+        Self::read_in(&crate::atomic::user_locks(), path)
+    }
+
+    /// As `read_from`, read under the shared lock of zendo in `locks`: a write of a second zendo
+    /// that is halfway ends first (WRITE-17, A3R-10).
+    pub fn read_in(locks: &Path, path: &Path) -> (Self, Vec<Problem>) {
+        match crate::atomic::read(locks, path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Self::default(), Vec::new()),
             Err(e) => (Self::default(), vec![Problem { line: None, error: e.to_string() }]),
             Ok(bytes) => read::read_text(&String::from_utf8_lossy(&bytes)),

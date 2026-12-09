@@ -38,7 +38,11 @@ const OWN: [(&str, &str); 23] = [
 
 /// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
 /// with their options on the next lines.
-const WRITES: [&str; 5] = ["fs::write(", "File::create(", "OpenOptions::new(", "File::options(", "fs::copy("];
+const WRITES: [&str; 6] = ["fs::write(", "File::create(", "File::create_new(", "OpenOptions::new(", "File::options(", "fs::copy("];
+
+/// The functions of `std::fs` that write a file, which an import can name with no `fs::` before
+/// them, also under a name of its own (`use std::fs::write as put`, A3R-13).
+const WRITE_IMPORTS: [&str; 2] = ["write", "copy"];
 
 /// The files of `src` that write a file by a temporary file and a rename, with what they write:
 /// files of zendo itself, a link that becomes a file, and a move that the user asks for.
@@ -59,6 +63,9 @@ const RENAMES: [(&str, &str); 10] = [
 /// puts a new file in place of a file of the user (A3R-3).
 const RENAME_WRITES: [&str; 4] = ["atomic::write(", "atomic::write_with(", "atomic::replace(", "fs::rename("];
 
+/// The rename of `std::fs` by an import (`use std::fs::rename as mv`, A3R-13).
+const RENAME_IMPORTS: [&str; 1] = ["rename"];
+
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
@@ -70,14 +77,26 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The files of `src`, from the root of the crate, that call a write of `calls`.
-fn writers(calls: &[&str]) -> Vec<String> {
+/// The names that the `use std::fs::…;` imports of `text` take from `std::fs`, before any `as`.
+fn fs_imports(text: &str) -> Vec<&str> {
+    let lists = text.split("use std::fs::").skip(1).filter_map(|rest| rest.split(';').next());
+    lists.flat_map(|list| list.trim().trim_start_matches('{').trim_end_matches('}').split(',')).filter_map(|item| item.split_whitespace().next()).collect()
+}
+
+/// `text` calls a write of `calls`, or imports a function of `imports` from `std::fs`.
+fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
+    calls.iter().any(|w| text.contains(w)) || fs_imports(text).iter().any(|name| imports.contains(name))
+}
+
+/// The files of `src`, from the root of the crate, that call a write of `calls` or import a
+/// function of `imports`.
+fn writers(calls: &[&str], imports: &[&str]) -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
     let mut out: Vec<String> = files
         .iter()
-        .filter(|p| calls.iter().any(|w| std::fs::read_to_string(p).unwrap().contains(w)))
+        .filter(|p| writes(&std::fs::read_to_string(p).unwrap(), calls, imports))
         .map(|p| p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"))
         .collect();
     out.sort();
@@ -96,7 +115,7 @@ fn stale<'a>(list: &[(&'a str, &str)], writers: &[String]) -> Vec<&'a str> {
 
 #[test]
 fn user_data_goes_through_the_atomic_write() {
-    let writers = writers(&WRITES);
+    let writers = writers(&WRITES, &WRITE_IMPORTS);
     let direct: Vec<&String> = writers.iter().filter(|f| !listed(&OWN, f)).collect();
     assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (Cmd::WriteNote, atomic::Locked::write), other user data through zendo::atomic, or add the file to OWN when it writes a file of zendo itself:\n{direct:#?}");
     let stale = stale(&OWN, &writers);
@@ -108,9 +127,22 @@ fn user_data_goes_through_the_atomic_write() {
 // temporary file and a rename.
 #[test]
 fn user_data_is_written_in_place() {
-    let writers = writers(&RENAME_WRITES);
+    let writers = writers(&RENAME_WRITES, &RENAME_IMPORTS);
     let renames: Vec<&String> = writers.iter().filter(|f| !listed(&RENAMES, f)).collect();
     assert!(renames.is_empty(), "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to RENAMES when it writes a file of zendo itself:\n{renames:#?}");
     let stale = stale(&RENAMES, &writers);
     assert!(stale.is_empty(), "these entries of RENAMES write no file by a rename any more; remove them:\n{stale:#?}");
+}
+
+// FAIL-2, A3R-13: the check sees a write by `File::create_new` and a write or a rename that an
+// import of `std::fs` names, also under a name of its own; an import of `File` or of the module
+// alone is no write.
+#[test]
+fn the_check_sees_each_form_of_a_write() {
+    assert!(writes("let f = File::create_new(path)?;", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use std::fs::rename as mv;\nmv(a, b)?;", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(writes("use std::fs::{self, write};\nwrite(p, b)?;", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use std::fs::{File, copy as dup};", &WRITES, &WRITE_IMPORTS));
+    assert!(!writes("use std::fs::{self, File, OpenOptionsExt};\nuse std::fs::read;", &WRITES, &WRITE_IMPORTS));
+    assert!(!writes("use std::fs::{self, File};", &RENAME_WRITES, &RENAME_IMPORTS));
 }

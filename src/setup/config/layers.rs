@@ -187,8 +187,10 @@ pub fn profile_is_there(config: &Path, name: &str) -> bool {
     profile_file(config, name).is_file() || load(config, None).cfg.profiles.contains_key(name) || load(config, None).torn_profiles.contains_key(name)
 }
 
+/// The text of a settings file, read under the shared lock of zendo: a write of a second zendo
+/// that is halfway ends first (WRITE-17, A3R-10).
 fn text_of(path: &Path) -> String {
-    std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+    crate::atomic::read(&crate::atomic::user_locks(), path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
 }
 
 /// The settings of a run with the profile `name`, from the config file `config` and the profile
