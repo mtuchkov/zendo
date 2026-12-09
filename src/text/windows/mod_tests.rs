@@ -238,3 +238,37 @@ proptest::proptest! {
         }
     }
 }
+
+// A6b draft (read off the loop), A6W-21: the room of the ring is what its windows leave of it;
+// a read that fits the room pushes out no window.
+#[test]
+fn the_room_is_what_the_windows_leave() {
+    let text = numbered(1000);
+    let mut windows = windows_of(&text, 800, 2, 16);
+    let ring = windows.room();
+    let read = windows.want(500..510).unwrap();
+    fill(&mut windows, &text, &read);
+    assert_eq!(windows.room(), ring - (read.bytes.end - read.bytes.start));
+}
+
+// A6b draft (read off the loop), A6W-20: an append grows the index and keeps the windows; the
+// last line that the append goes on is no longer whole, and the tail is read again.
+#[test]
+fn an_append_keeps_the_windows() {
+    let text = numbered(1000);
+    let mut windows = windows_of(&text, 800, 2, 16);
+    open(&mut windows, &text);
+    let read = windows.want(500..510).unwrap();
+    fill(&mut windows, &text, &read);
+    let longer = format!("{text}line 1000\n");
+    let mut index = LineIndex::new(16);
+    index.push(longer.as_bytes());
+    assert!(windows.grow(index));
+    assert_eq!((windows.line(500), windows.line(1000)), (held("line 0500"), Line::NotRead));
+    assert_eq!(kinds(&windows).iter().filter(|(kind, _)| *kind == Kind::Tail).count(), 0);
+    assert_eq!(windows.first_reads().iter().map(|read| read.kind).collect::<Vec<_>>(), [Kind::Tail]);
+    let mut other = LineIndex::new(8);
+    other.push(longer.as_bytes());
+    assert!(!windows.grow(other), "an index of another block is refused");
+    assert!(!windows.grow(LineIndex::new(16)), "an index of fewer bytes is refused");
+}

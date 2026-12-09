@@ -2,8 +2,8 @@
 //! keeps one for each such task while it waits or runs, and a cancel of the core (TICKET-6,
 //! TICKET-7) sets it. A task whose handle is set before it starts does not start. A task that
 //! already runs is not stopped in its middle: a blocking call has no point where it waits, so it
-//! runs to its end, and its answer is dropped. The ticket keeps the screen right in each case; the
-//! abort only saves work (TICKET-3).
+//! runs to its end, unless it reads `stopped` between its steps (TICKET-10), and its answer is
+//! dropped. The ticket keeps the screen right in each case; the abort only saves work (TICKET-3).
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -79,6 +79,25 @@ pub(super) fn unless_aborted(aborts: &Aborts, command: Cmd, does: impl FnOnce(Cm
     if handle.as_ref().is_some_and(Handle::aborted) {
         return Vec::new();
     }
-    let answer = does(command);
+    let answer = running(handle.as_ref().map(|handle| Arc::clone(&handle.flag)), || does(command));
     if handle.as_ref().is_some_and(Handle::aborted) { Vec::new() } else { answer }
+}
+
+thread_local! {
+    /// The abort handle of the task that runs on this thread.
+    static RUNNING: std::cell::RefCell<Option<Arc<AtomicBool>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `work` with `flag` as the abort handle of the task of this thread, which `stopped` reads.
+pub(super) fn running<T>(flag: Option<Arc<AtomicBool>>, work: impl FnOnce() -> T) -> T {
+    let before = RUNNING.with(|running| running.replace(flag));
+    let result = work();
+    RUNNING.with(|running| running.replace(before));
+    result
+}
+
+/// Whether the core cancelled the task that runs on this thread: a long call stops between its
+/// steps (TICKET-10, A6W-21).
+pub(super) fn stopped() -> bool {
+    RUNNING.with(|running| running.borrow().as_ref().is_some_and(|flag| flag.load(Ordering::SeqCst)))
 }

@@ -1,5 +1,6 @@
 use super::*;
-use crate::core::app::Latest;
+use crate::core::app::{Cmd, Latest, Msg};
+use crate::core::docs::large::{Part, Scan};
 use crate::test_folder;
 use crate::text::windows::{Kind, Read};
 
@@ -12,24 +13,45 @@ fn file_with(name: &str, text: &str) -> std::path::PathBuf {
     path
 }
 
+/// What a read of `scan` checks, for the bytes `bytes`.
+fn check_of(scan: &Scan, bytes: &Range<u64>) -> Check {
+    let block = scan.index.block();
+    let (first, last) = (bytes.start / block, bytes.end.div_ceil(block));
+    Check { stamp: scan.stamp, block, first, sums: scan.sums[first as usize..last as usize].to_vec() }
+}
+
+fn scanned(path: &Path) -> Scan {
+    scan(path, None).unwrap().0
+}
+
+fn read_of(path: &Path, scan: &Scan, bytes: Range<u64>) -> Result<Vec<u8>, Failure> {
+    let check = check_of(scan, &bytes);
+    read_range(path, bytes, &check)
+}
+
 // A6b draft (read off the loop): a read gives the bytes of its range and only them, while the
 // file is the file of the scan.
 #[test]
 fn a_read_gives_the_bytes_of_its_range() {
     let path = file_with("zendo-range-read", "one\ntwo\nthree\n");
-    let (index, stamp) = scan(&path).unwrap();
-    assert_eq!((index.lines(), stamp.len), (3, 14));
-    assert_eq!(read_range(&path, 4..8, stamp).unwrap(), b"two\n");
-    assert_eq!(read_range(&path, 0..14, stamp).unwrap(), b"one\ntwo\nthree\n");
+    let scan = scanned(&path);
+    assert_eq!((scan.index.lines(), scan.stamp.len), (3, 14));
+    assert_eq!(read_of(&path, &scan, 0..14).unwrap(), b"one\ntwo\nthree\n");
+    assert_eq!(read_of(&path, &scan, 4..8).unwrap(), b"two\n");
 }
 
-// A6b draft (read off the loop): a read past the end of a file of the same stamp ends short: the
-// file is not the file of the index, and the read says so.
+// A6b draft (read off the loop), A6W-23: a read past the end of the scan is a defect of the plan:
+// it answers `Past` before any IO, also for a range too large to hold; a read inside the scan that
+// ends short is a change.
 #[test]
-fn a_short_read_is_a_changed_file() {
+fn a_read_past_the_end_is_refused() {
     let path = file_with("zendo-range-read-short", "one\ntwo\n");
-    let (_, stamp) = scan(&path).unwrap();
-    assert_eq!(read_range(&path, 4..12, stamp), Err(Failure::Changed));
+    let scan = scanned(&path);
+    let check = check_of(&scan, &(0..8));
+    assert_eq!(read_range(&path, 4..12, &check), Err(Failure::Past { end: 12, len: 8 }));
+    assert_eq!(read_range(&path, 0..1 << 44, &check), Err(Failure::Past { end: 1 << 44, len: 8 }));
+    let longer = Check { stamp: Stamp { len: 12, ..scan.stamp }, ..check };
+    assert_eq!(read_range(&path, 4..12, &longer), Err(Failure::Changed));
 }
 
 // A6b draft (read off the loop): a file that another program wrote after the scan answers
@@ -37,21 +59,34 @@ fn a_short_read_is_a_changed_file() {
 #[test]
 fn a_file_changed_after_the_scan_answers_changed() {
     let path = file_with("zendo-range-read-changed", "one\ntwo\n");
-    let (_, stamp) = scan(&path).unwrap();
+    let scan = scanned(&path);
     std::fs::write(&path, "one\ntwo\nthree\n").unwrap();
-    assert_eq!(read_range(&path, 0..4, stamp), Err(Failure::Changed));
+    assert_eq!(read_of(&path, &scan, 0..8), Err(Failure::Changed));
 }
 
-// A6b draft (read off the loop), A6W-2: a change that keeps the size is seen by the time of the
-// change: the text of the new file is not taken for the text of the scan.
+// A6b draft (read off the loop), A6W-22: a rewrite of the same size whose stamp the scan cannot
+// tell apart, as in one tick of the clock of the file system, is seen by the sums of the blocks.
 #[test]
-fn a_change_of_the_same_size_answers_changed() {
-    let path = file_with("zendo-range-read-same-size", "one\ntwo\n");
-    let (_, stamp) = scan(&path).unwrap();
+fn a_rewrite_with_the_same_stamp_answers_changed() {
+    let path = file_with("zendo-range-read-same-stamp", "one\ntwo\n");
+    let mut scan = scanned(&path);
     std::fs::write(&path, "one\nTWO\n").unwrap();
-    let later = stamp.modified.unwrap() + std::time::Duration::from_secs(5);
-    std::fs::File::options().write(true).open(&path).unwrap().set_modified(later).unwrap();
-    assert_eq!(read_range(&path, 4..8, stamp), Err(Failure::Changed));
+    scan.stamp = stamp(&std::fs::metadata(&path).unwrap());
+    assert_eq!(read_of(&path, &scan, 0..8), Err(Failure::Changed));
+}
+
+// A6b draft (read off the loop), A6W-2, A6W-22: a change that keeps the size and sets the time of
+// change back is seen by the time of the change of the inode.
+#[cfg(unix)]
+#[test]
+fn a_change_with_the_old_time_answers_changed() {
+    let path = file_with("zendo-range-read-same-size", "one\ntwo\n");
+    let scan = scanned(&path);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&path, "one\ntwo\n").unwrap();
+    std::fs::File::options().write(true).open(&path).unwrap().set_modified(scan.stamp.modified.unwrap()).unwrap();
+    let check = Check { sums: Vec::new(), ..check_of(&scan, &(0..8)) };
+    assert_eq!(read_range(&path, 0..8, &check), Err(Failure::Changed));
 }
 
 // A6b draft (read off the loop), A6W-2: a file that a rename put in the place of the scanned one
@@ -60,34 +95,84 @@ fn a_change_of_the_same_size_answers_changed() {
 #[test]
 fn a_file_put_in_place_by_a_rename_answers_changed() {
     let path = file_with("zendo-range-read-renamed", "one\ntwo\n");
-    let (_, stamp) = scan(&path).unwrap();
+    let mut scan = scanned(&path);
     let other = path.with_file_name("other.md");
-    std::fs::write(&other, "one\nTWO\n").unwrap();
-    std::fs::File::options().write(true).open(&other).unwrap().set_modified(stamp.modified.unwrap()).unwrap();
+    std::fs::write(&other, "one\ntwo\n").unwrap();
+    std::fs::File::options().write(true).open(&other).unwrap().set_modified(scan.stamp.modified.unwrap()).unwrap();
     std::fs::rename(&other, &path).unwrap();
-    assert_eq!(read_range(&path, 4..8, stamp), Err(Failure::Changed));
+    let now = stamp(&std::fs::metadata(&path).unwrap());
+    scan.stamp.changed = now.changed;
+    assert_eq!(read_of(&path, &scan, 0..8), Err(Failure::Changed));
 }
 
-// A6b draft (read off the loop): a file that is not there answers the error of the read, for the
-// scan and for a read.
+// A6b draft (read off the loop), A6W-24: a file that is not there fails its scan, and a read of
+// it is a change, so that the owner scans and tells the failure.
 #[test]
 fn a_missing_file_fails() {
     let folder = test_folder::temp("zendo-range-read-missing");
     let path = folder.join("gone.md");
-    assert!(matches!(scan(&path), Err(Failure::Failed(_))));
-    let stamp = Stamp { len: 4, modified: None, inode: None };
-    assert!(matches!(read_range(&path, 0..4, stamp), Err(Failure::Failed(_))));
+    assert!(matches!(scan(&path, None), Err(Failure::Failed(_))));
+    let check = Check { stamp: Stamp { len: 4, ..Stamp::default() }, block: 64, ..Check::default() };
+    assert_eq!(read_range(&path, 0..4, &check), Err(Failure::Changed));
 }
 
-// A6b draft (read off the loop): the command of a read answers with its document, its ticket and
-// its read, and the command of the scan with the index.
+// A6b draft (read off the loop), A6W-21, TICKET-10: a read whose task the core cancelled stops
+// before its next block.
 #[test]
-fn a_command_answers_with_its_ticket() {
+fn a_cancelled_read_stops() {
+    let path = file_with("zendo-range-read-stop", "one\ntwo\n");
+    let scan = scanned(&path);
+    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let answer = super::super::abort::running(Some(flag), || read_of(&path, &scan, 0..8));
+    assert_eq!(answer, Err(Failure::Failed("the read was cancelled".into())));
+}
+
+// A6b draft (read off the loop), A6W-27: `Cmd::Large` goes through the commands of the runtime
+// (`perform`) and answers with its document, its ticket and its read.
+#[test]
+fn a_command_answers_through_the_runtime() {
     let path = file_with("zendo-range-read-command", "one\ntwo\n");
     let ticket = Latest::<()>::default().start().0;
-    let LargeMsg::Indexed { doc: 7, ticket: indexed, answer: Ok((index, stamp)) } = perform(LargeCmd::Index { doc: 7, ticket, path: path.clone() }) else { panic!("no index") };
-    assert_eq!((indexed, index.lines()), (ticket, 2));
+    let context = super::super::perform::Context::default();
+    let index = Cmd::Large(LargeCmd::Index { doc: 7, ticket, path: path.clone(), known: None });
+    let [Msg::Large(LargeMsg::Indexed { doc: 7, ticket: indexed, answer: Ok(scan), grown: false })] = &super::super::perform::perform(index, &context)[..] else { panic!("no index") };
+    assert_eq!((*indexed, scan.index.lines()), (ticket, 2));
     let read = Read { kind: Kind::Head, bytes: 0..8 };
-    let answer = perform(LargeCmd::Read { doc: 7, ticket, path, read: read.clone(), stamp });
-    assert!(matches!(answer, LargeMsg::Read { doc: 7, ticket: t, read: r, answer: Ok(text) } if t == ticket && r == read && text == b"one\ntwo\n"));
+    let check = Box::new(check_of(scan, &read.bytes));
+    let command = Cmd::Large(LargeCmd::Read { doc: 7, part: Part::Head, ticket, path, read: read.clone(), check });
+    let answer = super::super::perform::perform(command, &context);
+    assert!(matches!(&answer[..], [Msg::Large(LargeMsg::Read { doc: 7, part: Part::Head, ticket: t, read: r, answer: Ok(text) })] if *t == ticket && *r == read && text == b"one\ntwo\n"), "{answer:?}");
+}
+
+/// The test of the cancel through the executor saw its stop flag set.
+static SAW_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A read that runs until its task is cancelled, or for 5 seconds.
+fn read_until_stopped(_: Cmd, _: &super::super::perform::Context) -> Vec<Msg> {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !super::super::abort::stopped() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    SAW_STOP.store(super::super::abort::stopped(), std::sync::atomic::Ordering::SeqCst);
+    vec![Msg::Tick]
+}
+
+// A6b draft (read off the loop), A6W-21, A6W-27, TICKET-8: a cancel of the core reaches a read
+// of a large document that runs on its thread: the read stops, and its answer is dropped.
+#[tokio::test]
+async fn a_cancel_stops_a_read_that_runs() {
+    SAW_STOP.store(false, std::sync::atomic::Ordering::SeqCst);
+    let (results, mut answers) = tokio::sync::mpsc::unbounded_channel();
+    let mut executor = super::super::executor::Executor::start_with(read_until_stopped, super::super::perform::Context::default(), results);
+    let ticket = Latest::<()>::default().start().0;
+    let read = Read { kind: Kind::Place, bytes: 0..8 };
+    let command = LargeCmd::Read { doc: 1, part: Part::Place, ticket, path: "/nowhere/big.md".into(), read, check: Box::default() };
+    let (task, _) = command.task();
+    executor.run(Cmd::Large(command));
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    executor.run(Cmd::Cancel(task, ticket));
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(2), answers.recv()).await;
+    assert!(answer.is_err(), "the answer of a cancelled read is dropped: {answer:?}");
+    assert!(SAW_STOP.load(std::sync::atomic::Ordering::SeqCst), "the read saw its stop");
+    executor.finish(std::time::Duration::from_secs(10));
 }

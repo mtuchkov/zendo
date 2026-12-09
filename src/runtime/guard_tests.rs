@@ -41,10 +41,10 @@ fn a_read_of_a_large_document_that_panics_answers_its_ticket() {
     use crate::core::docs::large::{Failure, LargeCmd, LargeMsg};
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let read = crate::text::windows::Read { kind: crate::text::windows::Kind::Place, bytes: 0..64 };
-    let stamp = crate::core::docs::large::Stamp { len: 64, modified: None, inode: None };
-    let answer = failed(Cmd::Large(LargeCmd::Read { doc: 2, ticket, path: "/r/big.md".into(), read, stamp }));
+    let part = crate::core::docs::large::Part::Place;
+    let answer = failed(Cmd::Large(LargeCmd::Read { doc: 2, part, ticket, path: "/r/big.md".into(), read, check: Box::default() }));
     assert!(matches!(&answer[..], [Msg::Large(LargeMsg::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. })] if *t == ticket && error.contains("a defect")), "{answer:?}");
-    let scan = failed(Cmd::Large(LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into() }));
+    let scan = failed(Cmd::Large(LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into(), known: None }));
     assert!(matches!(&scan[..], [Msg::Large(LargeMsg::Indexed { doc: 2, answer: Err(Failure::Failed(_)), .. })]), "{scan:?}");
 }
 

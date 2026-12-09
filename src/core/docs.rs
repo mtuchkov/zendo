@@ -29,6 +29,8 @@ pub struct Docs {
     /// The moves that the core asked for and the runtime has not answered: the library has the
     /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
     moving: moves::Moves,
+    /// The large documents whose text stays on disk (A6b draft).
+    large: large::LargeDocs,
 }
 
 /// A message of the docs group: the message of one child (COMP-5).
@@ -49,6 +51,8 @@ pub enum Msg {
     /// The disk refused a move during a quit, with these words: the words after the exit name it
     /// (FAIL-6, B4B-90).
     MoveRefused(String),
+    /// The answer of a scan or a read of a large document (A6b draft).
+    Large(large::LargeMsg),
     /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
     /// (B4B-221, B4B-222).
     TreeMove { old: std::path::PathBuf, target: std::path::PathBuf, asked: bool },
@@ -246,6 +250,7 @@ impl Docs {
                 moves::follow(self, old, new, follow == Follow::Now);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
+            Msg::Large(msg) => self.large.update(msg).into_iter().map(Out::Cmd).collect(),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]

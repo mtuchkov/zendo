@@ -153,6 +153,22 @@ impl Windows {
         pinned.chain(self.places.ranges().map(|bytes| (Kind::Place, bytes)))
     }
 
+    /// The bytes that the ring takes before it pushes out its oldest window.
+    pub fn room(&self) -> u64 {
+        self.places.cap().saturating_sub(self.places.ranges().map(|bytes| (bytes.end - bytes.start) as usize).sum()) as u64
+    }
+
+    /// The index of the file after an append (A6W-20): the windows stay, as their bytes are still
+    /// the bytes of the file, and the tail goes, as the end moved. An index of another block, or of
+    /// fewer bytes, is refused.
+    pub fn grow(&mut self, index: LineIndex) -> bool {
+        if index.block() != self.index.block() || index.bytes() < self.index.bytes() {
+            return false;
+        }
+        (self.index, self.tail) = (index, None);
+        true
+    }
+
     /// The windows that the document holds.
     pub fn held(&self) -> Vec<Held> {
         self.ranges().map(|(kind, bytes)| Held { kind, bytes }).collect()
