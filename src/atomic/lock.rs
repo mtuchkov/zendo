@@ -130,7 +130,7 @@ pub fn read_within(locks: &Path, path: &Path, tries: u32) -> (io::Result<Vec<u8>
     let (name, real) = lock_file(locks, path);
     let Ok(shared) = File::open(&name) else { return (read(locks, path), false) };
     match take(&shared, File::try_lock_shared, tries.max(1)) {
-        Ok(()) => (fs::read(path), false),
+        Ok(()) => (read_held(shared, path), false),
         Err(error) => (unlocked_read(path, &backup_of(&real), &|_| ()), error.kind() == io::ErrorKind::WouldBlock),
     }
 }
@@ -159,9 +159,16 @@ pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn(ReadStep)) -
         }
     };
     match take(&shared, File::try_lock_shared, LOCK_TRIES) {
-        Ok(()) => fs::read(path),
+        Ok(()) => read_held(shared, path),
         Err(_) => unlocked_read(path, &backup_of(&real), between),
     }
+}
+
+/// The bytes of `path`, read under the shared lock that `shared` holds; the end of the read lets
+/// the lock go for every copy of the open lock file, as the end of a hold does (WRITE-17).
+fn read_held(shared: File, path: &Path) -> io::Result<Vec<u8>> {
+    let _held = Held { _lock: shared };
+    fs::read(path)
 }
 
 /// The read of a file whose lock a second zendo holds too long: the bytes count only when no

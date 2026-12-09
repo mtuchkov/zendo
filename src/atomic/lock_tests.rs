@@ -309,3 +309,19 @@ fn the_end_of_a_hold_lets_the_lock_go_while_a_program_holds_a_copy() {
     assert!(try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
     drop(copy);
 }
+
+// WRITE-17, WRITE-23 (TIS-30): the end of a read lets its shared lock go, also while a program that
+// a thread of zendo starts holds a copy of the open lock file between its fork and its exec (a
+// `dup` here): the look then takes a backup beside the file as left.
+#[test]
+fn the_end_of_a_read_lets_the_lock_go_while_a_program_holds_a_copy() {
+    let (d, locks) = dirs("read-copy");
+    let file = d.join("note.md");
+    fs::write(&file, "one").unwrap();
+    let shared = open_lock(&locks, &lock_file(&locks, &file).0).unwrap();
+    shared.try_lock_shared().unwrap();
+    let copy = shared.try_clone().unwrap();
+    assert_eq!(read_held(shared, &file).unwrap(), b"one");
+    assert!(try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
+    drop(copy);
+}

@@ -93,8 +93,10 @@ fn a_burst_in(dir: &Path) -> bool {
     woke >= last && !watch.wait(Duration::from_millis(300))
 }
 
-/// Writes each 20 ms for 3 s in the new folder `dir`: true when the look woke at its cap, within
-/// 2 s; false when the machine made a quiet in the writes (`keeps_the_rule`).
+/// Writes each 20 ms for 3 s in the new folder `dir`: true when the look woke at its cap, at least
+/// 800 ms after the first change that it heard and within 2 s; false when the machine made a quiet
+/// in the writes (`keeps_the_rule`). The look woke by its cap when it heard a change within the
+/// quiet time before the wake. A loaded machine only makes the time to the wake longer.
 fn a_busy_folder_in(dir: &Path) -> bool {
     std::fs::create_dir_all(dir).unwrap();
     let mut watch = watching(dir);
@@ -104,7 +106,9 @@ fn a_busy_folder_in(dir: &Path) -> bool {
     let (woke, took) = (Instant::now(), start.elapsed());
     keeps_the_rule(&watch, woke);
     busy.join().unwrap();
-    let capped = woke >= watch.heard[0] + CAP;
+    let (first, last) = (watch.heard[0], watch.heard[watch.heard.len() - 1]);
+    let capped = woke < last + QUIET;
+    assert!(!capped || woke >= first + Duration::from_millis(800), "a busy folder wakes the look at its cap, not before: {:?}", woke - first);
     assert!(!capped || took < Duration::from_millis(2000), "a busy folder wakes the look within its cap: {took:?}");
     capped
 }

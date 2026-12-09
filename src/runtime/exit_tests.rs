@@ -1307,22 +1307,33 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
 }
 
 /// The answers of the runtime, each given to the core, whose commands go to the executor: until
-/// no move and no write of the core waits for one, then until none comes for 300 ms.
+/// no move and no write of the core and no move of the tree waits for one, then until none comes
+/// for 300 ms.
 async fn all_answers(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
-    let take = |app: &mut App, answer| crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    // First the answers that the core waits for: no move that went to the runtime and no write
-    // waits, within 10 s; a late answer of the disk under load is not lost (TIS-3). A move or a
+    // First the answers that the core waits for: no move that went to the runtime, no write and no
+    // move of the tree waits; a late answer of the disk under load is not lost (TIS-3). A move or a
     // write that waits for a choice of the user gets no answer.
-    let settled = |app: &App| app.docs.moves_waiting(true).len() == app.docs.moves_waiting(false).len() && app.docs.writes().none_runs();
+    let settled = |app: &App| {
+        let tree = app.docs.tree_moves_under(std::path::Path::new("/")).is_some();
+        app.docs.moves_waiting(true).len() == app.docs.moves_waiting(false).len() && app.docs.writes().none_runs() && !tree
+    };
+    answers_until(app, executor, answers, settled).await;
+    // Then the answers that follow them, until 300 ms pass with none.
+    let take = |app: &mut App, answer| crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(300), answers.recv()).await {
+        take(app, answer);
+    }
+}
+
+/// The answers of the runtime, each given to the core, whose commands go to the executor, until
+/// `done` holds, within 10 s: an answer that the disk gives late under load is not lost (TIS-3).
+async fn answers_until(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, done: impl Fn(&App) -> bool) {
+    let take = |app: &mut App, answer| crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     let end = std::time::Instant::now() + Duration::from_secs(10);
-    while !settled(app) && std::time::Instant::now() < end {
+    while !done(app) && std::time::Instant::now() < end {
         if let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(50), answers.recv()).await {
             take(app, answer);
         }
-    }
-    // Then the answers that follow them, until 300 ms pass with none.
-    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(300), answers.recv()).await {
-        take(app, answer);
     }
 }
 
@@ -1489,27 +1500,51 @@ async fn a_new_file_in_a_folder_that_is_renamed_waits_for_the_rename() {
     // a new file `f/n.md`: it waits, and the screen says why; after the answer a new file `g/n.md`
     // goes, the editor holds it, and the quit does not make the folder `f` again.
     for run in 0..20 {
-        let root = crate::runtime::test_folder::temp(&format!("zendo-new-file-in-a-renamed-folder-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
-        let notes = root.join("docs/notes");
-        let make = |name: &str| crate::core::app::FileOp::Make { path: notes.join(name), title: Some("N".into()), template: None };
-        tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
-        tree_now(&mut app, &executor, make("f/n.md"));
-        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-        all_answers(&mut app, &executor, &mut answers).await;
-        tree_now(&mut app, &executor, make("g/n.md"));
-        all_answers(&mut app, &executor, &mut answers).await;
-        let open = app.docs.writer().path().cloned();
-        saves_now(&mut app, &executor, &root, &[], true);
-        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
-        drop(executor);
-        let files = (notes.join("g/n.md").is_file(), notes.join("f").exists());
-        let _ = std::fs::remove_dir_all(&root);
-        assert_eq!(files, (true, false), "run {run}: g/n.md is there, and no folder f");
-        assert_eq!(open, Some(notes.join("g/n.md")), "run {run}");
-        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-        assert!(said.contains("waits"), "run {run}: the screen says why: {said}");
+        a_new_file_in_a_renamed_folder(&format!("zendo-new-file-in-a-renamed-folder-{run}"), crate::runtime::perform::perform, run).await;
     }
+}
+
+#[tokio::test]
+async fn a_new_file_in_a_folder_that_is_renamed_waits_for_a_late_rename() {
+    // FILES-13, NOTE-35, FAIL-2 (B4B-221), TIS-3: as above on a disk that answers the rename and
+    // the new file late, as a loaded machine does.
+    a_new_file_in_a_renamed_folder("zendo-new-file-in-a-late-renamed-folder", late_tree_ops, 0).await;
+}
+
+/// The commands on real files; the rename of the tree and a new file answer 400 ms late.
+fn late_tree_ops(command: Cmd, context: &Context) -> Vec<Msg> {
+    use crate::core::app::FileOp;
+    if matches!(&command, Cmd::File(FileOp::Move { done: Some(_), .. } | FileOp::Make { .. })) {
+        std::thread::sleep(Duration::from_millis(400));
+    }
+    crate::runtime::perform::perform(command, context)
+}
+
+/// The tree renames `f` to `g` in the folder `name` with the commands done by `perform`, a new
+/// file `f/n.md` waits for the rename, and a new file `g/n.md` goes after its answer (B4B-221).
+async fn a_new_file_in_a_renamed_folder(name: &str, perform: super::super::executor::Perform, run: usize) {
+    let root = crate::runtime::test_folder::temp(name);
+    let (mut app, mut executor, mut answers) = on_disk_with(perform, &root, &[], ("f/a.md", &[], None), false);
+    let notes = root.join("docs/notes");
+    let make = |name: &str| crate::core::app::FileOp::Make { path: notes.join(name), title: Some("N".into()), template: None };
+    tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
+    tree_now(&mut app, &executor, make("f/n.md"));
+    let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    all_answers(&mut app, &executor, &mut answers).await;
+    tree_now(&mut app, &executor, make("g/n.md"));
+    // The answer of the new file opens it in the editor.
+    answers_until(&mut app, &executor, &mut answers, |app| app.docs.writer().path() == Some(&notes.join("g/n.md"))).await;
+    all_answers(&mut app, &executor, &mut answers).await;
+    let open = app.docs.writer().path().cloned();
+    saves_now(&mut app, &executor, &root, &[], true);
+    let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+    drop(executor);
+    let files = (notes.join("g/n.md").is_file(), notes.join("f").exists());
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(files, (true, false), "run {run}: g/n.md is there, and no folder f");
+    assert_eq!(open, Some(notes.join("g/n.md")), "run {run}");
+    assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+    assert!(said.contains("waits"), "run {run}: the screen says why: {said}");
 }
 
 #[tokio::test]
