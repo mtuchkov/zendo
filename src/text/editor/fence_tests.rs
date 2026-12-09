@@ -67,6 +67,7 @@ fn code_on_two_fences_with_nothing_between_takes_them_away() {
     for (text, anchor, after, cursor) in [
         ("```\n```\n\n\n", (1, 2), "\n\n", (0, 0)),
         ("```\n```", (1, 3), "", (0, 0)),
+        ("```\n```\nafter", (1, 3), "after", (0, 0)),
         ("one\n```\n```\ntwo", (2, 3), "one\ntwo", (0, 3)),
     ] {
         let mut e = Editor::new(text);
