@@ -163,9 +163,9 @@ async fn new_output_waits_below_a_selection() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// PANES-14, PANES-46: while the transcript has the keys, the wheel scrolls one long message of the
-// agent, taller than several screens, from its end up to its first row: the cursor goes along
-// with the view, as in read mode, and the view does not stop at the cursor.
+// PANES-14, PANES-46, PANES-59: while the transcript has the keys, the wheel scrolls one long
+// message of the agent, taller than several screens, from its end up to its first row: the cursor
+// goes along with the view, as in read mode, and the view does not stop at the cursor.
 #[test]
 fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys() {
     let root = repo("transcript-wheel-long", &[("docs/notes/n.md", "# N\n")]);

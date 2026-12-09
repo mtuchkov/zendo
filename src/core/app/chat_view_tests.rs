@@ -53,9 +53,9 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
     assert_eq!(t.transcript().cursor(), (1, 0), "a click below a short thread goes to its last row");
 }
 
-// PANES-14: while the transcript has the keys, the wheel moves the view and the cursor by its rows,
-// as in read mode: the view does not stop where the cursor reaches its last row, and goes up to
-// the first row of the thread and back to its end.
+// PANES-14, PANES-59: while the transcript has the keys, the wheel moves the view and the cursor by
+// its rows, as in read mode: the view does not stop where the cursor reaches its last row, and goes
+// up to the first row of the thread and back to its end.
 #[test]
 fn the_wheel_moves_the_view_and_the_cursor_of_the_transcript() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
@@ -68,6 +68,22 @@ fn the_wheel_moves_the_view_and_the_cursor_of_the_transcript() {
     assert_eq!((t.transcript().cursor().0, t.fit(100, 20, true)), (0, 0), "the first row of the thread");
     (0..40).for_each(|_| drop(t.update(Msg::Wheel { up: false, n: 3 }, &mut th)));
     assert_eq!((t.transcript().cursor().0, t.fit(100, 20, true)), (99, 80), "the end of the thread");
+}
+
+// PANES-59: while the transcript has the keys, a selection made with the keys grows with the
+// cursor that the wheel moves, and keeps its start.
+#[test]
+fn a_selection_made_with_the_keys_grows_with_the_wheel() {
+    let (mut t, mut th) = (ChatView::default(), Threads::default());
+    fit_rows(&mut t, &mut th, (0..100).map(|i| format!("row {i}")).collect(), 20);
+    t.update(Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
+    let now = std::time::Instant::now();
+    t.update(Msg::Key { act: "select_left", page: 5, now }, &mut th);
+    assert_eq!(t.transcript().selection(), Some(((99, 1), (99, 2))), "the keys start a selection");
+    t.update(Msg::Wheel { up: true, n: 3 }, &mut th);
+    assert_eq!(t.transcript().selection(), Some(((96, 1), (99, 2))), "the selection grows with the cursor");
+    t.update(Msg::Wheel { up: false, n: 3 }, &mut th);
+    assert_eq!(t.transcript().selection(), Some(((99, 1), (99, 2))), "and shrinks back with it");
 }
 
 // ADR 0008: a thread stays pinned until the unpin.
