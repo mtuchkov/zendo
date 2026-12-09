@@ -149,3 +149,7 @@ fn view_of(app: &App) -> View {
         cli: app.agent.cli().view(),
     }
 }
+
+#[cfg(test)]
+#[path = "steps_tests.rs"]
+mod tests;

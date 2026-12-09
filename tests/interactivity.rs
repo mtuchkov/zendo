@@ -392,10 +392,19 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
     }
 }
 
+/// A change of the view of a driver.
+type Change = fn(&mut App);
+
 /// The chat of a driver, and a click on the file `docs/a.md` of a step whose read waits until the
 /// next step of the driver; the document on the screen before the click.
 fn click_waits(name: &str) -> (std::path::PathBuf, App, Option<std::path::PathBuf>) {
+    click_waits_after(name, |_| {})
+}
+
+/// As `click_waits`, with the change `before` of the view before the click.
+fn click_waits_after(name: &str, before: Change) -> (std::path::PathBuf, App, Option<std::path::PathBuf>) {
     let (root, mut a) = chat(name);
+    before(&mut a);
     let before = a.docs.files().opening().or(a.docs.files().current()).cloned();
     a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, "docs/a.md".into(), Some(1), None));
     (root, a, before)
@@ -428,34 +437,40 @@ async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A change of the view of a driver.
-type Change = fn(&mut App);
+/// The tree opens, and the focus goes back to the chat.
+fn open_tree_in_chat(a: &mut App) {
+    a.step(zendo::core::app::tree::toggle_tree);
+    a.focus_on(Focus::Claude);
+}
 
-// INTER-9, TICKET-1 (A5R-40): the file of a step click opens only in the view of the click: any
+// INTER-9, TICKET-1 (A5R-40, A5R-50): the file of a step click opens only in the view of the click: any
 // panel, overlay, side panel or pane that the user opens or focuses before the answer of the read
 // keeps the screen as it is. With no change, the same answer opens the file.
 #[tokio::test]
 async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_screen() {
-    let changes: [(&str, Change); 8] = [
-        ("help", |a| a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read))),
-        ("find", |a| a.open_find()),
-        ("picker", |a| a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open))),
-        ("notes", |a| a.step(zendo::core::app::modes::open_notes)),
-        ("tree", |a| a.step(zendo::core::app::tree::toggle_tree)),
-        ("delta", |a| a.step(zendo::core::work::toggle_delta)),
-        ("float", |a| a.step(zendo::core::app::float::open_float)),
-        ("focus", |a| a.focus_on(Focus::Note)),
+    let changes: [(&str, Change, Change); 10] = [
+        ("help", |_| {}, |a| a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read))),
+        ("find", |_| {}, |a| a.open_find()),
+        ("picker", |_| {}, |a| a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open))),
+        ("notes", |_| {}, |a| a.step(zendo::core::app::modes::open_notes)),
+        ("tree", |_| {}, |a| a.step(zendo::core::app::tree::toggle_tree)),
+        ("delta", |_| {}, |a| a.step(zendo::core::work::toggle_delta)),
+        ("float", |_| {}, |a| a.step(zendo::core::app::float::open_float)),
+        ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
+        // The tree is open at the click, and the focus stays in the chat (A5R-50).
+        ("tree view", open_tree_in_chat, |a| a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Text))),
+        ("session view", |_| {}, |a| a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(Some(0))))),
     ];
     let opened: Vec<&str> = changes
         .into_iter()
-        .filter(|(name, change)| {
-            let (root, mut a, before) = click_waits(&format!("inter-click-view-{name}"));
+        .filter(|(name, setup, change)| {
+            let (root, mut a, before) = click_waits_after(&format!("inter-click-view-{name}"), *setup);
             change(&mut a);
             let opened = driver_doc(&a) != before;
             let _ = std::fs::remove_dir_all(&root);
             opened
         })
-        .map(|(name, _)| name)
+        .map(|(name, _, _)| name)
         .collect();
     assert!(opened.is_empty(), "the file of the step opened after: {opened:?}");
     let (root, mut a, _) = click_waits("inter-click-view-none");
