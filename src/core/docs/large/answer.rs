@@ -44,11 +44,13 @@ impl super::Large {
                 return cmds;
             }
         };
-        // The spot goes round the old length, also while the file grows: once it reached the old
-        // end, the next scan checks from 0 again (A6W-41, A6W-50).
+        // The spot goes round the length that the file had at the start of the round, also while
+        // the file grows: once it passed that length, the next scan checks from 0 again, and a new
+        // round starts at the length of this scan (A6W-41, A6W-50, A6W-60).
         if let Some(old) = old.as_ref().filter(|_| grown) {
+            let round = if self.round == 0 { old.stamp.len } else { self.round };
             let end = self.spot(old.stamp.len).end;
-            self.spot = if end < old.stamp.len { end } else { 0 };
+            (self.spot, self.round) = if end < round { (end, round) } else { (0, scan.stamp.len) };
         }
         let kept = old.map(|old| old.windows).filter(|_| grown);
         let windows = kept.and_then(|mut windows| windows.grow(scan.index.clone()).then_some(windows));
@@ -128,3 +130,7 @@ fn keeps(windows: &Windows, read: &Read, view: Option<&Range<u64>>) -> bool {
     })
     .all(|bytes| bytes.end <= view.start || view.end <= bytes.start)
 }
+
+#[cfg(test)]
+#[path = "answer_tests.rs"]
+mod tests;

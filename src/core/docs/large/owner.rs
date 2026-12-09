@@ -54,6 +54,9 @@ pub struct Large {
     /// that extends the one before checks the budget of the windows from here, round the file
     /// (A6W-41).
     pub(super) spot: u64,
+    /// The length of the file at the start of the round of the spot: the spot starts from 0 again
+    /// once it passes it, also while the file grows by more than the budget (A6W-60).
+    pub(super) round: u64,
     /// The watch told a change while a scan runs: one more scan follows it (A6W-43).
     pub(super) again: bool,
     /// The owner stopped after `RETRIES` changes: it shows nothing and keeps its windows for the
@@ -69,7 +72,7 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Cmd>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, again: false, stopped: false, extended: false };
+        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false };
         let cmds = large.scan();
         (large, cmds)
     }
