@@ -325,6 +325,10 @@ fn a_long_answer_leaves_the_first_lost_change_on_a_small_screen() {
         let screen = draw(&app, at).0.join("\n");
         assert!(screen.contains("− # A mine") && screen.contains("+ # A theirs") && screen.contains("keep the file"), "{screen}");
         assert!(screen.contains("Claude: ") && screen.contains("Which version"), "{screen}");
+        // A7R-31: the last row of the explanation that shows ends with "…": the rest is cut.
+        let mark = &long[..3];
+        let last = draw(&app, at).0.into_iter().rfind(|row| row.contains(mark)).expect("a row of the answer");
+        assert!(last.trim_end().trim_end_matches('│').trim_end().ends_with('…'), "{last}");
     }
 }
 
@@ -349,14 +353,45 @@ fn the_cut_of_the_answer_keeps_whole_clusters_and_bounds_chars_of_no_width() {
 }
 
 // WRITE-20 (A7R-22): an answer with no visible text says that the agent gave no answer, and the
-// button asks again.
+// button asks again: white space, control chars (ESC, BEL), and chars of no width, also a flood of
+// `U+FE0F` that the cut makes "…".
 #[test]
 fn an_empty_answer_says_so_and_the_button_comes_back() {
-    for empty in ["", "  \n\t ", "\u{200b}"] {
+    let flood = "\u{fe0f}".repeat(3_000);
+    for empty in ["", "  \n\t ", "\u{200b}", "\u{1b}\u{7}", &flood, "\u{200d}\u{2060}\u{fe0f}"] {
         let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
         let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
         answer(&mut app, at, ticket, Ok(empty.into()));
-        assert!(question_words(&app).contains("gave no answer"), "{}", question_words(&app));
+        assert!(question_words(&app).contains("gave no answer"), "{empty:?}: {}", question_words(&app));
         assert_eq!(asked(&click(&mut app, at, &Target::ConflictExplain)).len(), 1, "the button asks again");
     }
+}
+
+// WRITE-20, FAIL-1 (A7R-30): on each screen where the button shows, a click gives the words of the
+// explanation a row: "explains", the answer and the failure each show. The list gives up its rows
+// past the first two before the button goes: at 60 wide the 6 rows of the words, a blank row, the
+// first row of the list and the row that counts the rest, a blank row, a row of the explanation,
+// the button, a blank row, the answers and the borders take 16 rows, the smallest screen with the
+// button; each higher screen shows it too.
+#[test]
+fn each_screen_with_the_button_has_a_row_for_the_explanation() {
+    let mut shown = Vec::new();
+    for (width, height) in [60, 80].into_iter().flat_map(|w| (3..=24).map(move |h| (w, h))) {
+        let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, width, height);
+        if place_of(&app, at, &Target::ConflictExplain).is_none() {
+            continue;
+        }
+        shown.push((width, height));
+        let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+        assert!(words(&app, at).contains("Claude explains"), "{width}×{height}: {}", words(&app, at));
+        answer(&mut app, at, ticket, Err("claude: no answer in 60 s".into()));
+        assert!(words(&app, at).contains("could not explain"), "{width}×{height}: {}", words(&app, at));
+        let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+        answer(&mut app, at, ticket, Ok("The heading loses mine.".into()));
+        assert!(words(&app, at).contains("Claude: The heading"), "{width}×{height}: {}", words(&app, at));
+    }
+    let heights = |width: u16| shown.iter().filter(|(w, _)| *w == width).map(|(_, h)| *h).collect::<Vec<u16>>();
+    assert_eq!(heights(60), (16..=24).collect::<Vec<u16>>(), "{shown:?}");
+    let at_80 = heights(80);
+    assert_eq!(at_80, (at_80.first().copied().unwrap_or(0)..=24).collect::<Vec<u16>>(), "{shown:?}");
 }

@@ -1,8 +1,10 @@
 //! The question of a backup that waits (WRITE-18 to WRITE-20): its words, the list of each change
 //! of the backup that the file loses, which scrolls, what the agent says about them, the button
 //! that asks the agent to explain them, and the two answers. It fits the screen: the answers
-//! always show, the words get their rows first, the list its first change, the button a row, and
-//! the explanation and the rest of the list the rows that are left (S74-9).
+//! always show, the words get their rows first, the list its first row and the row that counts the
+//! rest, the explanation and the button a row each, the list its first change, and the explanation
+//! and the rest of the list the rows that are left (S74-9). The button shows only where a click
+//! leaves the explanation its row (A7R-30).
 use super::*;
 use crate::core::app::conflicts::Row;
 
@@ -27,15 +29,35 @@ fn texts(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, Vec<Line<'sta
     (words, explanation.unwrap_or_default())
 }
 
+/// The rows that the question wants: its words, its list, `explanation` rows of explanation,
+/// `button` rows of the button, its answers and its borders.
+fn want(words: usize, n: usize, explanation: usize, button: bool) -> usize {
+    let list = if n == 0 { 0 } else { n + 1 };
+    let explanation = if explanation == 0 { 0 } else { explanation + 1 };
+    words + list + explanation + usize::from(button) + 4
+}
+
+/// The question in `area` offers the button: after a click, the first row of the explanation is
+/// free, so that its words always show, and after a failure also the button that asks again
+/// (A7R-30, FAIL-1).
+fn offers(app: &App, t: &Theme, area: Rect) -> bool {
+    if !app.docs.conflicts().can_explain() {
+        return false;
+    }
+    let n = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
+    let words = texts(app, t, WIDTH.min(area.width)).0.len();
+    let inside = want(words, n, 1, true).min(area.height as usize).saturating_sub(2);
+    let failed = split(words, inside, n, 1, true);
+    failed.explanation > 0 && failed.button
+}
+
 /// The area of the question in the middle of `area`: as high as its words, its list, its
 /// explanation, its button and its answers, at most the screen.
 pub(super) fn conflict_rect(app: &App, t: &Theme, area: Rect) -> Rect {
     let w = WIDTH.min(area.width);
     let (words, explanation) = texts(app, t, w);
-    let list = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len() + 1);
-    let explanation = if explanation.is_empty() { 0 } else { explanation.len() + 1 };
-    let button = usize::from(app.docs.conflicts().can_explain());
-    let want = words.len() + list + explanation + button + 4;
+    let n = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
+    let want = want(words.len(), n, explanation.len(), offers(app, t, area));
     super::layers::centered(area, w, (want as u16).min(area.height))
 }
 
@@ -55,9 +77,9 @@ struct Split {
 /// The rows of a question whose inside is `height` rows high, with `words` rows of words, `n`
 /// rows of the list and `told` rows of the explanation (S77-5): the answers and a blank row
 /// before them stay; the words get their rows first, the list, after a blank row, the rows that
-/// are left, at least one; the button that `explain` wants takes a row that is left over two rows
-/// of the list; the explanation, after a blank row, takes what is left over the first change of
-/// the list (WRITE-20).
+/// are left, at least one. Over two rows of the list, the explanation gets its first row after a
+/// blank row, before the button that `explain` wants; the explanation takes more rows over the
+/// first change of the list (WRITE-20, A7R-30).
 fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> Split {
     let room = height.saturating_sub(2);
     if n == 0 {
@@ -66,10 +88,13 @@ fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> S
     let kept = words.min(room.saturating_sub(2));
     let left = room.saturating_sub(kept + 1);
     // The list keeps two rows: a row of the list and the row that counts the rest (S77-2).
-    let button = explain && left > n.min(2);
+    let two = n.min(2);
+    // The first row of the explanation, after a blank row, comes before the button.
+    let button = explain && left > two + if told > 0 { 2 } else { 0 };
     let left = left - usize::from(button);
-    let spare = left.saturating_sub(n.min(LIST_FIRST) + 1);
-    let explanation = told.min(spare);
+    let first = usize::from(told > 0 && left >= two + 2);
+    let more = left.saturating_sub(n.min(LIST_FIRST) + 1);
+    let explanation = told.min(more.max(first));
     let list = (left - explanation - usize::from(explanation > 0)).min(n);
     Split { words: kept, list, explanation, button }
 }
@@ -78,7 +103,8 @@ fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> S
 fn split_now(app: &App, t: &Theme, r: Rect) -> Split {
     let n = app.docs.conflicts().lost_rows().map_or(0, |rows| rows.len());
     let (words, explanation) = texts(app, t, r.width);
-    split(words.len(), r.height.saturating_sub(2) as usize, n, explanation.len(), app.docs.conflicts().can_explain())
+    let screen = Rect::new(0, 0, app.screen.width, app.screen.height);
+    split(words.len(), r.height.saturating_sub(2) as usize, n, explanation.len(), offers(app, t, screen))
 }
 
 /// The rows of the list of the question on the screen as it is now, for the keys that move it

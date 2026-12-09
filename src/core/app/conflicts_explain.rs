@@ -106,14 +106,14 @@ fn words(explain: &Explain, agent: &str) -> String {
     }
 }
 
-/// The answer of the model, cut; an answer with no visible text is no answer, and the button asks
-/// again (A7R-22).
+/// The answer of the model, cut. An answer with no visible char, one that is no white space and
+/// takes a cell, is no answer, and the button asks again (A7R-22). A control char has no width.
 fn told(text: &str) -> Explain {
-    let text = short(text, ANSWER_CELLS);
-    if unicode_width::UnicodeWidthStr::width(text.as_str()) == 0 {
+    let visible = |c: char| !c.is_whitespace() && unicode_width::UnicodeWidthChar::width(c).is_some_and(|w| w > 0);
+    if !text.chars().any(visible) {
         return Explain::Failed("it gave no answer".into());
     }
-    Explain::Told(text)
+    Explain::Told(short(text, ANSWER_CELLS))
 }
 
 /// The answer or the error on one line, at most `cells` wide on the screen, cut between grapheme

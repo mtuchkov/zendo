@@ -28,17 +28,18 @@ pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first
             cur_w = rest.width();
         }
         if w > width.saturating_sub(cur_w) && w > 0 {
-            // A single token longer than the line: hard-break it.
+            // A single token longer than the line: hard-break it between grapheme clusters, by the
+            // cells of each cluster: a ZWJ sequence and a flag pair stay whole (A7R-32).
             let mut piece = String::new();
-            for ch in tok.chars() {
-                let cw = ch.width().unwrap_or(0);
+            for cluster in unicode_segmentation::UnicodeSegmentation::graphemes(tok.as_str(), true) {
+                let cw = cluster.width();
                 if cur_w + cw > width {
                     cur.push((std::mem::take(&mut piece), style));
                     lines.push(std::mem::take(&mut cur));
                     cur.push((rest.to_string(), S::default()));
                     cur_w = rest.width();
                 }
-                piece.push(ch);
+                piece.push_str(cluster);
                 cur_w += cw;
             }
             cur.push((piece, style));
@@ -87,3 +88,7 @@ pub(super) fn pad(mut pieces: Vec<Piece>, width: usize, fill: Ink) -> Row {
     pieces.push(piece(" ".repeat(width.saturating_sub(used)), Ink::default()));
     Row::of(pieces).filled(fill)
 }
+
+#[cfg(test)]
+#[path = "wrap_tests.rs"]
+mod tests;
