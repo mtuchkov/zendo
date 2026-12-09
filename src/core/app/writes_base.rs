@@ -2,10 +2,11 @@
 //! write (WRITE-10), and the text that the model knows under it.
 use crate::text::shared::Shared;
 
-/// The base of a write (WRITE-13): the hash of the bytes of the file as the model knows it, with
-/// the new lines at its end. The runtime writes only over a file with this hash (WRITE-10). The
-/// base of a write of a document holds the text that the model shares: the runtime makes its hash,
-/// or compares the bytes, off the loop (BUDGET-1).
+/// The base of a write (WRITE-13): the file as the model knows it, with the new lines at its end.
+/// The base of a write of a document is the text of the file, which the model shares, and the
+/// runtime compares the bytes of the file with it off the loop: the model makes no hash of it
+/// (BUDGET-1). Another base is the hash of the bytes. The runtime writes only over a file of the
+/// base (WRITE-10). WRITE-10 and WRITE-13 name a hash: a compare with the text is as strict.
 #[derive(Clone)]
 pub enum BaseHash {
     Hash([u8; 32]),
@@ -13,8 +14,7 @@ pub enum BaseHash {
 }
 
 fn digest(bytes: &[u8]) -> [u8; 32] {
-    use sha2::Digest;
-    sha2::Sha256::digest(bytes).into()
+    crate::docs::notes::digest(bytes)
 }
 
 impl BaseHash {
@@ -48,7 +48,7 @@ impl BaseHash {
     }
 }
 
-/// Two bases are equal when their hashes are.
+/// Two bases are equal when their texts are, or else their hashes.
 impl PartialEq for BaseHash {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {

@@ -525,7 +525,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 58] = [
+    let named: [(&str, &str); 60] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Board", event),
         ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once), ("CommandFailed", change),
@@ -535,11 +535,11 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
         ("Focus", input), ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once),
         ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
-        ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("KeysWritten", change), ("MusicOutput", event), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
+        ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("KeysWritten", change), ("MusicOutput", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
         ("Procs", "the news of the source of the processes: one thread scans after another, and each scan is the whole state"),
         ("Pulse", input), ("QuestionNotSent", change), ("RecapInput", keyed), ("Resize", input),
         ("ScreenText", "the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
-        ("Screens", event), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
+        ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
         ("UpdateFound", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),

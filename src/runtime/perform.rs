@@ -142,6 +142,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(disk::look(&look)))],
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
+        Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
+        Cmd::Spare { bytes } => vec![Msg::SpareMade(crate::text::shared::spare(bytes))],
         Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(crate::docs::tree::perform(scan)))],
         Cmd::Large(command) => vec![Msg::Large(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
@@ -165,10 +167,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let files = text.as_deref().filter(|_| into == crate::core::app::PasteInto::Chat).and_then(crate::text::select::dropped_files);
             vec![Msg::Clipboard { into, image, text, files }]
         }
-        Cmd::DroppedFiles { text } => {
-            let files = crate::text::select::dropped_files(&text);
-            vec![Msg::Dropped { text, files }]
-        }
+        Cmd::DroppedFiles { text } => vec![Msg::Dropped { files: crate::text::select::dropped_files(&text), text }],
         Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
         Cmd::Log(lines) => {
             lines.iter().for_each(|line| log_line(&context.root, line));

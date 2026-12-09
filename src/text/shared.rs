@@ -3,24 +3,62 @@
 //! clone counts a reference; a view of the start of the text shares it too.
 use std::sync::Arc;
 
-/// The text `all[..len]`, shared.
+/// The text `all[..len]`, shared, and the number of its lines when its maker counted them.
 #[derive(Clone, Default)]
 pub struct Shared {
     all: Arc<String>,
     len: usize,
+    lines: Option<usize>,
 }
 
 impl Shared {
     /// The text with no copy of its bytes.
     pub fn new(text: String) -> Self {
-        Self { len: text.len(), all: Arc::new(text) }
+        Self { len: text.len(), all: Arc::new(text), lines: None }
+    }
+
+    /// The text with the number of its lines as `Note::line_count` counts them, which its maker
+    /// knew: a reader takes the count with no read of the text (BUDGET-1).
+    pub fn counted(text: String, lines: usize) -> Self {
+        Self { lines: Some(lines), ..Self::new(text) }
+    }
+
+    /// The lines of the text, when its maker counted them.
+    pub fn lines(&self) -> Option<usize> {
+        self.lines
+    }
+
+    /// The bytes of the text, emptied for a new text, when no other part holds them: the new text
+    /// takes memory that is in use already, with no new pages (BUDGET-1). While another part holds
+    /// the text, the text stays as it is: none.
+    pub fn reuse(self) -> Option<String> {
+        Arc::try_unwrap(self.all).ok().map(|mut bytes| {
+            bytes.clear();
+            bytes
+        })
+    }
+
+    /// The text with the new line after it, of `lines` lines, with no copy, when its bytes hold that
+    /// new line: the text of a save after its text with no new line (BUDGET-1).
+    pub fn and_new_line(&self, lines: usize) -> Option<Self> {
+        (self.all.as_bytes().get(self.len) == Some(&b'\n')).then(|| Self { all: Arc::clone(&self.all), len: self.len + 1, lines: Some(lines) })
+    }
+
+    /// The bytes that the text has room for.
+    pub fn capacity(&self) -> usize {
+        self.all.capacity()
+    }
+
+    /// The place of the bytes: two texts that live at the same time in two places have two places.
+    pub fn place(&self) -> usize {
+        self.all.as_ptr() as usize
     }
 
     /// The start of the text up to the byte `end`, with no copy. `end` is on a char boundary of the
     /// text.
     pub fn start(&self, end: usize) -> Self {
         assert!(self.is_char_boundary(end), "the end of a view is a char boundary of the text");
-        Self { all: Arc::clone(&self.all), len: end }
+        Self { all: Arc::clone(&self.all), len: end, lines: self.lines.filter(|_| end == self.len) }
     }
 
     /// The text without the new lines at its end, with no copy.
@@ -36,6 +74,14 @@ impl Shared {
     pub fn same(a: &Shared, b: &Shared) -> bool {
         Arc::ptr_eq(&a.all, &b.all) && a.len == b.len
     }
+}
+
+/// Room for a text of `bytes` bytes, with its pages written: a text made in it takes no new pages
+/// (BUDGET-1). The runtime makes it off the loop.
+pub fn spare(bytes: usize) -> String {
+    let mut room = " ".repeat(bytes);
+    room.clear();
+    room
 }
 
 impl std::ops::Deref for Shared {

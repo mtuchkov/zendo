@@ -76,6 +76,7 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::core::app::files::look_for_new_paths(app, &mut cmds);
     crate::core::app::at_keys::ask_folders(app, &mut cmds);
     crate::core::work::ask_delta_head(app, &mut cmds);
+    crate::core::app::files_apply::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskHashes));
     let mut out = cmds.into_vec();
     let mut board = Commands::default();
     crate::core::app::events::agent_msg(app, &mut board, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
@@ -132,6 +133,8 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::Wrote { file, failure } => wrote(app, file, failure),
         Msg::CommandFailed { command, error } => crate::core::app::info::flash(app, format!("zendo: {command} failed: {error}")),
         Msg::NoteWritten { path, result } => crate::core::app::files::note_written(app, cmds, path, result),
+        Msg::SpareMade(room) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Spare(room))),
+        Msg::NoteHashed { body, hash } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Hashed { body, hash })),
         Msg::WritesEnded { path, done } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Writes(crate::core::app::WritesMsg::Ended { path, done })),
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),

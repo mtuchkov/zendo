@@ -69,6 +69,7 @@ impl Editor {
             self.touched.steps.pop_front();
         }
         self.touched.steps.push_back(step);
+        self.history.fold(step.same, step.after);
         self.touched.lines = lines;
         self.version += 1;
     }

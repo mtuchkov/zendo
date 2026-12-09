@@ -145,3 +145,32 @@ fn a_change_of_one_byte_at_the_edge_of_a_block_is_the_diff_of_the_chars() {
     let (a, b) = (format!("{}é{}", "x".repeat(5000), "x".repeat(4094)), format!("{}è{}", "x".repeat(5000), "x".repeat(4094)));
     assert_eq!(Op::diff(&a, &b), char_diff(&a, &b));
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    // UNDO-2, BUDGET-1 (A6R-42): a diff that knows a shared start and a shared end of the two texts,
+    // and the chars of the first text, is the diff of the chars, and it counts the chars of the
+    // second text; the known ends may cut into a char.
+    #[test]
+    fn a_diff_with_known_ends_is_the_diff_of_the_chars(common in "[aé😀\n]{0,8}", a in "[aé©😀\n]{0,8}", b in "[aé©😀\n]{0,8}", tail in "[aé😀\n]{0,8}", start in 0usize..40, end in 0usize..40, counted in proptest::prelude::any::<bool>()) {
+        let (a, b) = (format!("{common}{a}{tail}"), format!("{common}{b}{tail}"));
+        let known = (start.min(common.len()), end.min(tail.len()));
+        let (op, chars) = Op::diff_counted(&a, &b, known, counted.then(|| a.chars().count()));
+        proptest::prop_assert_eq!(&op, &char_diff(&a, &b));
+        proptest::prop_assert_eq!(chars, b.chars().count());
+        proptest::prop_assert_eq!(Op::diff_known(&a, &b, known), op);
+    }
+}
+
+// BUDGET-1 (A6R-42): a diff that knows the shared start and end of a large text and its chars scans
+// only the bytes of the change and of the shorter end: a change at the end scans no byte of the
+// rest.
+#[test]
+fn a_diff_with_known_ends_scans_only_the_change() {
+    let a = "word ".repeat(200_000);
+    let b = format!("{}new{}", &a[..999_990], &a[999_990..]);
+    let before = bytes_scanned();
+    let (op, chars) = Op::diff_counted(&a, &b, (999_980, 5), Some(a.len()));
+    assert!(bytes_scanned() - before < 100, "{} bytes", bytes_scanned() - before);
+    assert_eq!((op.apply(&a).as_deref(), chars), (Some(b.as_str()), b.len()));
+}

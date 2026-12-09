@@ -21,7 +21,25 @@ impl Files {
         if self.notes().iter().any(|n| n.path == path && n.modified == at && crate::text::shared::Shared::same(n.shared_body(), body)) {
             return;
         }
-        self.keep_note(Note::of(&path, body.clone(), at));
+        // The runtime makes the hash of the text, off the loop (`hash_asks`, BUDGET-1).
+        self.keep_note(Note::unhashed(&path, body.clone(), at));
+    }
+
+    /// The texts of the library that wait for a hash that nobody asked for: they count as asked
+    /// now. A text that several notes share is asked once.
+    pub(super) fn hash_asks(&mut self) -> Vec<crate::text::shared::Shared> {
+        let mut asks: Vec<crate::text::shared::Shared> = Vec::new();
+        for note in self.notes.edit().iter_mut().filter(|n| n.text_hash().is_none()) {
+            if note.ask_hash() && !asks.iter().any(|a| crate::text::shared::Shared::same(a, note.shared_body())) {
+                asks.push(note.shared_body().clone());
+            }
+        }
+        asks
+    }
+
+    /// The runtime made the hash `hash` of the text `body`: each note that holds that text takes it.
+    pub(super) fn hashed(&mut self, body: &crate::text::shared::Shared, hash: &str) {
+        self.notes.edit().iter_mut().for_each(|n| n.take_hash(body, hash));
     }
 
     /// The library has `note` in the place of the one of its path.

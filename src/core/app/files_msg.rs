@@ -40,6 +40,10 @@ pub enum Msg {
     Seen { seen: Box<crate::docs::disk::Seen>, session: usize },
     /// The model has the text `body` of `path` since `at`, before the disk has it.
     HasText { path: PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local> },
+    /// Ask the runtime for the hashes of the texts that wait for one (BUDGET-1); the runtime made
+    /// the hash `hash` of the text `body`.
+    AskHashes,
+    Hashed { body: crate::text::shared::Shared, hash: String },
     /// The reader goes to `place` when the text of the open document comes; take the place.
     WhenOpen(crate::core::app::Place),
     TakePlace,
@@ -143,6 +147,7 @@ impl Files {
                 return cancel.into_iter().chain([Effect::Hash { ticket, root, known }]).collect();
             }
             Msg::TakePlace => self.place.take().map(Effect::Place),
+            Msg::AskHashes => Some(self.hash_asks()).filter(|asks| !asks.is_empty()).map(Effect::HashNotes),
             Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
             Msg::Branches(wanted) => Some(Effect::Unknown(self.unknown_branches(wanted))),
             other => self.change(other),
@@ -204,6 +209,7 @@ impl Files {
             Msg::Marked { ticket, marks } => self.mark_changed(ticket, marks),
             Msg::Folders { parent, names } => self.folders_listed(parent, names),
             Msg::HasText { path, body, at } => self.has_text(path, &body, at),
+            Msg::Hashed { body, hash } => self.hashed(&body, &hash),
             Msg::Today(date) => self.today = date,
             Msg::WhenOpen(place) => self.place = Some(place),
             Msg::RecapChecked(at) => self.worktree.recap_check = Some(at),

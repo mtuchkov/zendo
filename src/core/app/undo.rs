@@ -85,6 +85,10 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 /// Write mode on a document: its stored loglet goes on. A change of the file since the last
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(crate) fn resume_log(app: &mut App, cmds: &mut Commands) {
+    // The first save of a large document takes room that the runtime makes off the loop (BUDGET-1).
+    if let Some(bytes) = app.docs.writer().editor().spare_wanted() {
+        cmds.push(Cmd::Spare { bytes });
+    }
     let Some(path) = app.docs.writer().path().cloned() else { return };
     let Some(d) = app.docs.logs().get(&crate::core::app::info::rel(app, &path)) else { return };
     let (log, text) = (d.log.clone(), d.text.clone());

@@ -25,8 +25,7 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 }
 
 pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
-    // A large document edits over its windows (DOC-32).
-    if !new && crate::core::app::write_large::start(app, cmds) { return }
+    if !new && crate::core::app::write_large::start(app, cmds) { return } // edits over windows (DOC-32)
     // A file that zendo could not read is no new note: its bytes stay (S71-21, FAIL-5).
     if let Some(why) = app.docs.files().refused().filter(|_| !new) {
         let why = why.to_string();
@@ -69,7 +68,8 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
         return;
     }
     // The text is made once, and each part that keeps it shares it (BUDGET-1).
-    let (body, whole) = app.docs.writer().editor().saved_text();
+    let outs = app.docs.update(crate::core::docs::Msg::Editor(crate::core::editor::Msg::SaveText));
+    let Some((body, whole)) = outs.into_iter().find_map(|out| if let crate::core::docs::Out::Editor(crate::core::editor::Out::SaveText(saved)) = out { Some(saved) } else { None }) else { return };
     let text = body.start(body.len() - 1);
     let empty = text.trim().is_empty() || text.trim() == "#";
     let new = app.docs.writer().path().is_none();

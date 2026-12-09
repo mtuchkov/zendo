@@ -103,6 +103,7 @@ pub(super) fn said(docs: &Docs, effect: crate::core::app::Effect) -> Vec<super::
             Cmd::cancel(Task::Notes, replaces).into_iter().chain([Cmd::LoadNotes { ticket, dir, extra, open }]).map(super::Out::Cmd).collect()
         }
         Effect::Cancel(task, ticket) => vec![super::Out::Cmd(Cmd::Cancel(task, ticket))],
+        Effect::HashNotes(texts) => texts.into_iter().map(|body| super::Out::Cmd(Cmd::HashNote { body })).collect(),
         effect => vec![super::Out::Files(effect)],
     }
 }
@@ -139,8 +140,8 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, Shared, bool), 
     };
     let moved = docs.moving.to(&path).filter(|_| !new);
     let named = moved.unwrap_or_else(|| path.clone());
-    // The whole texts, with their new lines at the end: the base is the hash of the bytes of the
-    // file (WRITE-13).
+    // The whole texts, with their new lines at the end: the base is the text of the file, whose
+    // bytes the runtime compares (WRITE-13).
     // A save under a name that a held move of a folder goes to takes its base from the file where
     // the moves take it from (B4B-92).
     // Through the move of a folder, the library has the note under its new folder; a file that a

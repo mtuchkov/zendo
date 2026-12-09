@@ -52,6 +52,10 @@ pub enum Msg {
     CommandFailed { command: String, error: String },
     /// The write of a document ended: the text that the file holds now, or the failure.
     NoteWritten { path: PathBuf, result: Result<crate::text::shared::Shared, String> },
+    /// The hash of a text of the library, which the runtime made (BUDGET-1).
+    NoteHashed { body: crate::text::shared::Shared, hash: String },
+    /// Room for the text of the next save, which the runtime made (BUDGET-1).
+    SpareMade(String),
     /// The writer of the runtime ended the writes of `path` up to its request `done`, counted from
     /// the start, with the requests that a later one took the place of (WRITE-2, S76-21).
     WritesEnded { path: PathBuf, done: u64 },
@@ -206,6 +210,8 @@ impl Msg {
         match self {
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
+            Msg::NoteHashed { .. } => "NoteHashed",
+            Msg::SpareMade(_) => "SpareMade",
             Msg::WritesEnded { .. } => "WritesEnded",
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",

@@ -51,6 +51,9 @@ pub enum Effect {
     Cancel(super::Task, super::Ticket),
     /// Ask the runtime which files of `known` changed, for the marks of the tree (TICKET-4).
     Hash { ticket: super::Ticket, root: PathBuf, known: Vec<(String, String)> },
+    /// Ask the runtime for the hashes of these texts of the library (BUDGET-1). The docs group
+    /// passes it on as a command.
+    HashNotes(Vec<crate::text::shared::Shared>),
 }
 
 impl Effect {

@@ -140,6 +140,16 @@ pub fn bytes_hashed() -> usize {
     BYTES_HASHED.get()
 }
 
+/// The stamp of the text of `note`: its hash; while the runtime makes the hash, the place of the
+/// text with its length, the path and the time of the note, which name one text while it lives
+/// (BUDGET-1).
+pub(crate) fn text_stamp(note: &crate::docs::notes::Note) -> u64 {
+    match note.text_hash() {
+        Some(hash) => stamp(hash),
+        None => stamp((&note.path, note.modified, note.shared_body().place(), note.body().len())),
+    }
+}
+
 /// The hash of an input of the cache.
 pub(crate) fn stamp(input: impl Hash) -> u64 {
     let mut hasher = Fast::default();

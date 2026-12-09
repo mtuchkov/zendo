@@ -16,10 +16,10 @@ pub struct Note {
     /// The text: read only, so that the hash made of it stays the hash of it. The writes and the
     /// loglet of a save share it (BUDGET-1).
     body: crate::text::shared::Shared,
-    /// The hash of `body`, made with the note: a new text comes in a new note, so a draw of the
-    /// note reads no text (BUDGET-1), and the note holds no cell that a draw fills (MODEL-3,
-    /// B4D-4).
-    hash: String,
+    /// The hash of `body`: made with a note that the runtime reads, and by the runtime for a text
+    /// of the model (`sums.rs`). A new text comes in a new note, so a draw of the note reads no
+    /// text (BUDGET-1), and the note holds no cell that a draw fills (MODEL-3, B4D-4).
+    hash: sums::TextHash,
     /// The lines of `body`, counted once: the view of a code file reads it on each draw (BUDGET-1).
     lines: usize,
 }
@@ -27,10 +27,7 @@ pub struct Note {
 impl Note {
     /// The note `path` with the title `title` and the text `body`, with no read of the file.
     pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: impl Into<crate::text::shared::Shared>) -> Note {
-        let body = body.into();
-        let lines = body.bytes().filter(|b| *b == b'\n').count() + usize::from(!body.is_empty() && !body.ends_with('\n'));
-        let hash = crate::setup::state::hash(&body);
-        Note { path, title, created, modified, body, hash, lines }
+        Note::made(path, title, created, modified, body.into()).hashed_now()
     }
 
     /// The lines of the text, as `body().lines().count()`, with no read of the text.
@@ -58,11 +55,6 @@ impl Note {
     /// The link name: the file stem without its date prefix.
     pub fn link_name(&self) -> String {
         strip_date(&self.stem()).to_string()
-    }
-
-    /// The hash of the text, as the recap keeps it of the text that it read.
-    pub fn text_hash(&self) -> &str {
-        &self.hash
     }
 
     pub fn tags(&self) -> Vec<String> {
@@ -174,17 +166,27 @@ fn note_of(path: &Path, body: String) -> Result<Note> {
 impl Note {
     /// The note of the file `path` with the text `body`, changed last at `modified`: no read.
     pub fn of(path: &Path, body: impl Into<crate::text::shared::Shared>, modified: DateTime<Local>) -> Note {
-    let body = body.into();
+        Note::unhashed(path, body.into(), modified).hashed_now()
+    }
+
+    /// The note of `of` with no hash of its text yet: the runtime makes it (`sums.rs`).
+    pub fn unhashed(path: &Path, body: crate::text::shared::Shared, modified: DateTime<Local>) -> Note {
+        let (title, created) = name_of(path, &body);
+        Note::made(path.to_path_buf(), title, created, modified, body)
+    }
+}
+
+/// The title and the date of creation of the note `path` with the text `body`.
+fn name_of(path: &Path, body: &str) -> (String, Option<NaiveDate>) {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let created = stem
         .get(..10)
         .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
     // Only markdown has a `# ` title; other files use their name.
     let is_md = path.extension().is_some_and(|e| e == "md");
-    let title = if is_md { title_of(&body) } else { None }
+    let title = if is_md { title_of(body) } else { None }
         .unwrap_or_else(|| if is_md { strip_date(&stem).replace('-', " ") } else { path.file_name().unwrap_or_default().to_string_lossy().into_owned() });
-    Note::new(path.to_path_buf(), title, created, modified, body)
-    }
+    (title, created)
 }
 
 pub fn title_of(body: &str) -> Option<String> {
@@ -281,6 +283,10 @@ pub fn git_branch(path: &Path) -> Option<String> {
     };
     (!name.is_empty()).then_some(name)
 }
+
+#[path = "notes_sums.rs"]
+mod sums;
+pub use sums::{bytes_digested, bytes_read, digest, hash_text};
 
 #[cfg(test)]
 #[path = "notes_tests.rs"]

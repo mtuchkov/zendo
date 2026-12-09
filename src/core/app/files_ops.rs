@@ -2,7 +2,6 @@
 //! disk; the thread and the session of the file follow through an `Effect`.
 use super::{Effect, FilePrompt, Files};
 use crate::core::app::FileOp;
-use crate::docs::notes::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::{Path, PathBuf};
 
@@ -134,7 +133,7 @@ impl Files {
             *path = target.to_path_buf();
         }
         if let Some(note) = self.notes.edit().iter_mut().find(|n| n.path == old) {
-            *note = Note::of(target, note.shared_body().clone(), note.modified);
+            *note = note.renamed(target);
         }
         // A file that left the top of the notes folder, which the loads read, stays in the lists
         // as a file opened from outside it (B4B-224).
@@ -155,7 +154,7 @@ impl Files {
         let inside = |path: &Path| path.strip_prefix(old).ok().filter(|rest| !rest.as_os_str().is_empty()).map(|rest| target.join(rest));
         for note in self.notes.edit().iter_mut() {
             if let Some(to) = inside(&note.path) {
-                *note = Note::of(&to, note.shared_body().clone(), note.modified);
+                *note = note.renamed(&to);
             }
         }
         // The loads look at the files of the folder under its new name (B4B-224); the open

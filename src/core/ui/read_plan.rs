@@ -66,7 +66,7 @@ pub fn read_key(app: &App, pass: Pass, note: &Note, width: usize) -> (u64, Vec<S
 pub fn read_body(app: &App, pass: Pass, note: &Note) -> u64 {
     let seen = app.docs.writer().seen(pass);
     let version = |editor: &crate::text::editor::Editor| memo::stamp((crate::core::app::info::identity(app), &note.path, editor.version()));
-    held_editor(app, pass, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| seen.held_hash().unwrap_or_else(|| version(editor)))
+    held_editor(app, pass, note).map_or_else(|| memo::text_stamp(note), |editor| seen.held_hash().unwrap_or_else(|| version(editor)))
 }
 
 /// The rows of the read view of the open document in `area`: the ones of the model when they are

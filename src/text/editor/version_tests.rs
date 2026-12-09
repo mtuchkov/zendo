@@ -196,3 +196,87 @@ fn the_end_of_the_text_is_trimmed_in_place() {
         }
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 500,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // UNDO-16, BUDGET-1 (A6R-42): a save after any actions, also after saves, an undo or a change
+    // of another writer, makes the text of the editor with its end trimmed as `str::trim_end` trims
+    // it and one new line, with the count of its lines, whichever lines it copies from the text of
+    // the last save; the operation of the save in the loglet is the diff of the text of the last
+    // save and the new text.
+    #[test]
+    fn a_save_makes_the_text_of_the_editor_and_its_diff(lines in prop::collection::vec(line(), 1..8), actions in prop::collection::vec((action(), any::<bool>()), 1..40), own in any::<bool>()) {
+        let mut e = Editor::new(&lines.join("\n"));
+        if own { e.as_own_document() } else { e.as_document(&e.text()) }
+        for (a, save) in actions {
+            apply(&mut e, a);
+            if !save {
+                continue;
+            }
+            let (old, text) = (e.logged().to_string(), e.text());
+            let (body, whole) = e.saved_text();
+            let want = format!("{}\n", text.trim_end());
+            prop_assert_eq!(&*body, want.as_str(), "after {:?}", a);
+            prop_assert_eq!(whole, text.trim_end() == text);
+            prop_assert_eq!(body.lines(), Some(want.lines().count()));
+            let (before, _) = e.history();
+            e.flush(body.start(body.len() - 1), whole);
+            let (log, logged) = e.history();
+            prop_assert_eq!(&*logged, want.trim_end_matches('\n'));
+            let diff = crate::text::ot::Op::diff(&old, &logged);
+            prop_assert_eq!(log.last(), if diff.is_noop() { before.last() } else { Some(&diff) }, "the save of {:?} over {:?}", logged, old);
+        }
+    }
+}
+
+// BUDGET-1 (A6R-42): a save makes its text in the bytes of the text before the last save when no
+// other part holds them, and a save with no change since the last one shares its text.
+#[test]
+fn a_save_takes_the_bytes_of_an_older_text() {
+    let save = |e: &mut Editor| {
+        let (body, whole) = e.saved_text();
+        e.flush(body.start(body.len() - 1), whole);
+        body
+    };
+    let mut e = Editor::new("# A\n\none");
+    e.as_own_document();
+    (e.row, e.col) = (2, 3);
+    let first = e.history().1.place();
+    e.type_str("x");
+    let second = save(&mut e);
+    e.type_str("y");
+    assert_eq!(save(&mut e).place(), first, "the bytes of the text before the last save");
+    e.type_str("z");
+    let fourth = save(&mut e);
+    assert_ne!(fourth.place(), second.place(), "a text that another part holds stays");
+    assert_eq!((&*second, &*fourth), ("# A\n\nonex\n", "# A\n\nonexyz\n"));
+    let (again, whole) = e.saved_text();
+    assert!(whole && again.place() == fourth.place() && again == fourth, "a save with no change shares the text of the last save");
+}
+
+// BUDGET-1 (A6R-42): an editor of a document of `SPARE_FROM` bytes or more with no room for the text
+// of its next save wants it; the save makes its text in the room that it took. A smaller document
+// and one with room want none.
+#[test]
+fn a_large_document_takes_room_for_its_first_save() {
+    let mut small = Editor::new("# A\n\none");
+    small.as_own_document();
+    assert_eq!(small.spare_wanted(), None);
+    let mut e = Editor::new(&"a line of the note\n".repeat(SPARE_FROM / 19 + 1));
+    e.as_own_document();
+    let bytes = e.spare_wanted().expect("a large document wants room");
+    assert!(bytes > e.text().len(), "room for {bytes} bytes");
+    let room = crate::text::shared::spare(bytes);
+    let place = room.as_ptr() as usize;
+    e.take_spare(room);
+    assert_eq!(e.spare_wanted(), None, "the editor keeps room");
+    e.type_str("x");
+    let (body, _) = e.saved_text();
+    assert_eq!(body.place(), place, "the save makes its text in the room");
+}

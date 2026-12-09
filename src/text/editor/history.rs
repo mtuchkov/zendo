@@ -26,6 +26,13 @@ pub struct History {
     /// The version of the editor whose text `logged` is, when it is known: a document of that text
     /// takes it with no copy (BUDGET-1).
     logged_at: Option<u64>,
+    /// The text that `logged` took the place of at the last save: the next save makes its text in
+    /// these bytes when no other part holds them (BUDGET-1).
+    spare: Shared,
+    /// The lines that changed since `logged`, while it is the text of the editor at a save; the
+    /// bytes that a save knows are the ones of `logged` (`save.rs`).
+    mark: Option<save::Mark>,
+    known: Option<save::Known>,
 }
 
 impl History {
@@ -41,6 +48,7 @@ impl History {
     /// The editor of the version `old` has the version `new` now.
     pub(super) fn renumber(&mut self, old: u64, new: u64) {
         self.logged_at = (self.logged_at == Some(old)).then_some(new);
+        self.mark = None;
     }
 }
 
@@ -75,7 +83,9 @@ impl Editor {
         let held = self.history.logged_at == Some(self.version);
         debug_assert!(!held || self.history.logged.split('\n').eq(self.lines.iter().map(String::as_str)), "the loglet holds the text");
         let logged = if held { std::mem::take(&mut self.history.logged) } else { self.text().into() };
-        self.history = History { document: true, logged, logged_at: Some(self.version), ..Default::default() };
+        let (spare, before) = (std::mem::take(&mut self.history.spare), self.history.mark.filter(|_| held));
+        self.history = History { document: true, logged, logged_at: Some(self.version), spare, ..Default::default() };
+        self.mark_again(before);
     }
 
     /// The last operation can grow no more: the next change is an operation of its own, also one
@@ -106,46 +116,8 @@ impl Editor {
             Some(start) => h.log.replace_last(Op::diff(&start, &now)),
             None => h.log.record(op),
         }
-        h.logged = now.into();
+        (h.logged, h.mark) = (now.into(), None);
         h.at = (self.row, self.col);
-    }
-
-    /// The document is on disk as `saved`: the change since the last save is one operation
-    /// (UNDO-16). A new operation trims the undone ones (UNDO-3). The loglet shares the text; with
-    /// `whole`, the text of the editor is `saved`, and a document of it takes it with no copy
-    /// (BUDGET-1).
-    pub fn flush(&mut self, saved: Shared, whole: bool) {
-        let h = &mut self.history;
-        h.log.record(Op::diff(&h.logged, &saved));
-        h.logged = saved;
-        h.logged_at = whole.then_some(self.version);
-    }
-
-    /// A change made the text of the editor the text of the loglet, as the trim of its end after
-    /// a save of the trimmed text: a document of it takes that text with no copy, and the store
-    /// that shares it stays its head (BUDGET-1). Only an equal text is taken.
-    pub fn logged_again(&mut self) {
-        let len = self.lines.iter().map(|l| l.len() + 1).sum::<usize>() - 1;
-        let h = &mut self.history;
-        if h.logged.len() == len && h.logged.split('\n').eq(self.lines.iter().map(String::as_str)) {
-            h.logged_at = Some(self.version);
-        }
-    }
-
-    /// The text as a save writes it to its file: its end trimmed as `str::trim_end` trims it, then
-    /// one new line, made once and shared (BUDGET-1). True when the trim took nothing: the text
-    /// without the new line is the text of the editor.
-    pub fn saved_text(&self) -> (Shared, bool) {
-        let mut text = String::with_capacity(self.lines.iter().map(|l| l.len() + 1).sum());
-        self.lines.iter().enumerate().for_each(|(i, line)| {
-            text.push_str(if i == 0 { "" } else { "\n" });
-            text.push_str(line);
-        });
-        let kept = text.trim_end().len();
-        let whole = kept == text.len();
-        text.truncate(kept);
-        text.push('\n');
-        (Shared::new(text), whole)
     }
 
     /// `ctrl-z`: take back the last change (UNDO-1). False when there is none (UNDO-9). In a
@@ -174,7 +146,7 @@ impl Editor {
         (self.row, self.col) = self.position(op.end());
         self.anchor = None;
         let h = &mut self.history;
-        (h.logged, h.open) = (text.into(), false);
+        (h.logged, h.open, h.mark) = (text.into(), false, None);
         h.at = (self.row, self.col);
         self.touch(0..0);
         true
@@ -202,7 +174,7 @@ impl Editor {
         self.anchor = None;
         let h = &mut self.history;
         h.log.record_external(theirs);
-        (h.logged, h.open, h.logged_at) = (disk.into(), false, None);
+        (h.logged, h.open, h.logged_at, h.mark) = (disk.into(), false, None, None);
         true
     }
 
@@ -233,11 +205,13 @@ impl Editor {
         let fits = own || log.last().is_none_or(|op| op.invert().apply(&head).is_some());
         let log = if fits { log } else { Loglet::default() };
         let now = if own { None } else { Some(self.text()).filter(|now| *now != *head) };
-        self.history = History { log, logged: head, document: true, logged_at: Some(self.version), ..Default::default() };
+        let (spare, before) = (std::mem::take(&mut self.history.spare), self.history.mark.filter(|_| own));
+        self.history = History { log, logged: head, document: true, logged_at: Some(self.version), spare, ..Default::default() };
         if let Some(now) = now {
             self.history.log.record_external(Op::diff(&self.history.logged, &now));
             self.history.logged = now.into();
         }
+        self.mark_again(before);
     }
 
     /// The loglet and the text at its head, for `.zendo/db.log.json` (UNDO-4).
@@ -285,3 +259,7 @@ impl Editor {
         (last, self.len(last))
     }
 }
+
+#[path = "save.rs"]
+mod save;
+pub use save::{SPARE_FROM, lines_joined};

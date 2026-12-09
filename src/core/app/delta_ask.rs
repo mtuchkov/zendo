@@ -13,7 +13,7 @@ fn key(app: &App, pass: Pass, width: usize) -> u64 {
     let seen = app.docs.writer().seen(pass);
     // The text of write mode has a version; the text of a note a hash made once for each text.
     let written = seen.mode() == Mode::Write && seen.path() == path;
-    let text = if written { seen.editor().version() } else { crate::core::app::info::note(app).map_or(0, |n| crate::core::ui::stamp(n.text_hash())) };
+    let text = if written { seen.editor().version() } else { crate::core::app::info::note(app).map_or(0, crate::core::ui::text_stamp) };
     crate::core::ui::stamp((crate::core::app::info::identity(app), path, label, base, written, text, width))
 }
 

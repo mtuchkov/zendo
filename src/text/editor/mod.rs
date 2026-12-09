@@ -12,7 +12,7 @@ mod select;
 mod touched;
 
 pub use date::{DateFormat, DateKey, DatePick};
-pub use history::History;
+pub use history::{History, SPARE_FROM, lines_joined};
 pub use touched::Since;
 use unicode_width::UnicodeWidthChar;
 

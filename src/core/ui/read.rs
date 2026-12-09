@@ -34,7 +34,7 @@ pub(crate) fn note_head(app: &App, pass: Pass, note: &Note, width: usize, t: &Th
                 memo::memo("tags", key, 1, || crate::docs::notes::tags_in(&editor.text()))
             }
         },
-        None => memo::memo("tags", memo::stamp(note.text_hash()), 1, || note.tags()),
+        None => memo::memo("tags", memo::text_stamp(note), 1, || note.tags()),
     };
     for tag in tags.iter() {
         meta.push(Span::styled(" ", Style::new()));
@@ -72,9 +72,9 @@ fn recap_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'sta
     match recap {
         Some(r) => {
             let mut head = format!("RECAP · {} · {}", r.at.format("%a %-d %b %H:%M"), if r.auto { "while idle" } else { "on request" });
-            // The hash of the whole text, once for each text: the head shows after each message.
             // The note keeps the hash of its text: the head shows after each message (BUDGET-1).
-            if r.of_hash != note.text_hash() {
+            // While the runtime makes the hash of a new text, the text counts as changed.
+            if note.text_hash() != Some(r.of_hash.as_str()) {
                 head.push_str(" · the note changed since");
             }
             if writing {

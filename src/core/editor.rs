@@ -114,6 +114,10 @@ pub enum Msg {
     Resume { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
     /// The history goes to the store: the editor gives it (UNDO-4).
     History,
+    /// A save: the editor makes the text that goes to disk, and gives it (BUDGET-1).
+    SaveText,
+    /// Room for the text of the next save, which the runtime made (BUDGET-1).
+    Spare(String),
     /// The write of `path` failed: the text stays, marked as not saved (WRITE-3).
     NotWritten(std::path::PathBuf),
     /// Write mode starts on a document: no save yet in this run of the editor.
@@ -135,6 +139,8 @@ pub enum Out {
     Unused,
     /// The history of the document and the text that it ends with.
     History { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
+    /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
+    SaveText((crate::text::shared::Shared, bool)),
 }
 
 /// The active editor of the writer after the message.
@@ -222,6 +228,7 @@ fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
             let (log, text) = e.history();
             vec![Out::History { log, text }]
         }
+        Msg::SaveText => vec![Out::SaveText(e.saved_text())],
         other => return Err(other),
     })
 }
@@ -260,9 +267,8 @@ fn life(writer: &mut Writer, msg: Msg) {
             e.row = row.min(e.lines.len().saturating_sub(1));
             e.col = col.min(e.lines[e.row].chars().count());
         }
-        Msg::Line { row, text } => {
-            writer.editor_mut().set_line(row, text);
-        }
+        Msg::Line { row, text } => drop(writer.editor_mut().set_line(row, text)),
+        Msg::Spare(room) => writer.editor_mut().take_spare(room),
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
         Msg::Resume { log, text } => writer.editor_mut().resume(log, text),
         Msg::NotWritten(path) => writer.not_written(&path),

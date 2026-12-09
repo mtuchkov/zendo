@@ -663,3 +663,28 @@ fn a_load_that_waits_takes_the_next_one() {
     assert!(f.update(crate::core::app::FilesMsg::ReloadSoon).is_empty(), "the load after the answer waits now");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// BUDGET-1 (A6R-42): the library takes the text of a save with no hash of it, and asks the runtime
+// for the hash once; the note of that text takes the answer, and an answer for another text
+// changes nothing. The step hashes no byte of the note.
+#[test]
+fn the_hash_of_a_saved_text_comes_from_the_runtime() {
+    use crate::core::app::FilesMsg;
+    use crate::text::shared::Shared;
+    let (root, mut f) = repo("hash-of-a-save");
+    let path = root.join("docs/a.md");
+    let body = Shared::counted("# A\n\nnew\n".to_string(), 3);
+    let hash = crate::docs::notes::hash_text(&body);
+    let read = crate::docs::notes::bytes_read();
+    f.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at: chrono::Local::now() });
+    let note = |f: &Files| f.notes().iter().find(|n| n.path == path).map(|n| n.text_hash().map(str::to_string));
+    assert_eq!(note(&f), Some(None), "the library has the text, with no hash");
+    assert_eq!(f.update(FilesMsg::AskHashes), [Effect::HashNotes(vec![body.clone()])]);
+    assert!(f.update(FilesMsg::AskHashes).is_empty(), "the hash is asked for once");
+    assert_eq!(crate::docs::notes::bytes_read() - read, 0, "no byte of the note is read");
+    f.update(FilesMsg::Hashed { body: Shared::from("# A\n\nnew\n"), hash: "another".into() });
+    assert_eq!(note(&f), Some(None), "an answer for an equal text in another place");
+    f.update(FilesMsg::Hashed { body, hash: hash.clone() });
+    assert_eq!(note(&f), Some(Some(hash)));
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -98,22 +98,7 @@ impl Op {
     /// go, the new chars come in their place.
     /// A scan of the bytes, back to the start of a char: no char of a large text is copied (C31).
     pub fn diff(a: &str, b: &str) -> Op {
-        let (x, y) = (a.as_bytes(), b.as_bytes());
-        let mut pre = scan::same_start(x, y);
-        while !(a.is_char_boundary(pre) && b.is_char_boundary(pre)) {
-            pre -= 1;
-        }
-        let most = x.len().min(y.len()) - pre;
-        let mut suf = scan::same_end(&x[x.len() - most..], &y[y.len() - most..]);
-        while !(a.is_char_boundary(x.len() - suf) && b.is_char_boundary(y.len() - suf)) {
-            suf -= 1;
-        }
-        let mut op = Op::default();
-        op.retain(a[..pre].chars().count());
-        op.insert(&b[pre..y.len() - suf]);
-        op.delete(&a[pre..x.len() - suf]);
-        op.retain(a[x.len() - suf..].chars().count());
-        op
+        Op::diff_known(a, b, (0, 0))
     }
 
     /// The operation that makes `b` from `a`, line by line: each run of changed lines is the
@@ -298,3 +283,4 @@ mod tests;
 
 #[path = "ot_scan.rs"]
 mod scan;
+pub use scan::bytes_scanned;
