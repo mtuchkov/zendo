@@ -152,7 +152,7 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     }
     // A text whose write failed gets one more try; a deleted document has none (WRITE-7, S76-12,
     // S76-16).
-    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.clone())).collect();
+    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.to_string())).collect();
     unsaved.into_iter().for_each(|(path, text)| crate::core::app::files::write_doc(app, cmds, path, text));
     // Each such text is named (B4B-94).
     let lost: Vec<PathBuf> = app.docs.texts_in_no_file().into_iter().filter(|path| !app.docs.writes().stopped_for(path)).collect();

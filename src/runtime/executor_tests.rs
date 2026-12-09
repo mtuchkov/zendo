@@ -9,6 +9,7 @@ use crate::core::app::{Cmd, Msg, Own};
 /// A write that takes the milliseconds that its text names, and answers with its text.
 fn slow(command: Cmd, _: &Context) -> Vec<Msg> {
     let Cmd::Write { file, text } = command else { panic!("not a write: {command:?}") };
+    let text = text.made();
     std::thread::sleep(Duration::from_millis(text.parse().unwrap_or(0)));
     vec![Msg::Wrote { file, failure: Some(text) }]
 }
@@ -17,7 +18,7 @@ fn slow(command: Cmd, _: &Context) -> Vec<Msg> {
 const LIMIT: Duration = Duration::from_secs(30);
 
 fn write(millis: u64) -> Cmd {
-    Cmd::Write { file: Own::State, text: millis.to_string() }
+    Cmd::Write { file: Own::State, text: millis.to_string().into() }
 }
 
 fn text(msg: Option<Msg>) -> String {
@@ -254,7 +255,7 @@ async fn the_music_output_comes_to_the_core_by_itself() {
 
 /// As `slow`; a write of the text "boom" panics, as a defect in a command does.
 fn bomb(command: Cmd, cx: &Context) -> Vec<Msg> {
-    assert!(!matches!(&command, Cmd::Write { text, .. } if text == "boom"), "a defect in a command");
+    assert!(!matches!(&command, Cmd::Write { text: crate::core::app::cmd::own_text::OwnText::Made(text), .. } if text == "boom"), "a defect in a command");
     slow(command, cx)
 }
 
@@ -319,7 +320,7 @@ fn slow_notes(command: Cmd, context: &Context) -> Vec<Msg> {
 }
 
 fn write_note(name: &str, millis: u64) -> Cmd {
-    Cmd::WriteNote { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: millis.to_string(), base: None, queued: false, new: false }
+    Cmd::WriteNote { path: std::path::PathBuf::from(format!("/notes/{name}.md")), body: millis.to_string().into(), base: None, queued: false, new: false }
 }
 
 /// The answers that are there now: the body of a write of a document, the text of another write.

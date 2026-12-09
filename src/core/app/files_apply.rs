@@ -15,10 +15,10 @@ pub fn docs_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::docs::Msg)
             crate::core::docs::Out::Find(out) => super::find::find_said(app, cmds, out),
             crate::core::docs::Out::Tree(out) => super::tree::tree_said(app, cmds, &out),
             crate::core::docs::Out::Work(out) => crate::core::work::work_said(app, cmds, out),
-            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: app.docs.logs().text() }),
+            crate::core::docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: crate::core::app::cmd::own_text::OwnText::Logs(Box::new(app.docs.logs().clone())) }),
             // The callers of the writes and of the fields read them (`writes`, `field_key`).
             crate::core::docs::Out::Writes(_) | crate::core::docs::Out::Typed(_) | crate::core::docs::Out::Tabs(_) => {}
-            crate::core::docs::Out::Write { path, body, base, queued, new } => cmds.push(Cmd::WriteNote { path, body, base: base.as_deref().map(BaseHash::of), queued, new }),
+            crate::core::docs::Out::Write { path, body, base, queued, new } => cmds.push(Cmd::WriteNote { path, body, base: base.map(BaseHash::shared), queued, new }),
             crate::core::docs::Out::Cmd(cmd) => cmds.files.push(cmd),
         }
     }

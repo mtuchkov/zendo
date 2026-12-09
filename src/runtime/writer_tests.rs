@@ -28,7 +28,7 @@ struct Disk {
 impl Disk {
     fn write(&self, command: Cmd) -> Vec<Msg> {
         let (path, body, base, new) = match command {
-            Cmd::WriteNote { path, body, base, new, .. } => (path, body, base, new),
+            Cmd::WriteNote { path, body, base, new, .. } => (path, body.to_string(), base, new),
             Cmd::Reconcile(r) => (r.path().clone(), "reconcile".to_string(), None, false),
             command => panic!("not a write of a document: {command:?}"),
         };
@@ -44,7 +44,7 @@ impl Disk {
             drop(self.changed.wait_timeout_while(open, LONG, |open| !*open).unwrap());
         }
         self.running.lock().unwrap().retain(|p| *p != path);
-        let result = if body.starts_with("fail") { Err(format!("{body}: no room")) } else { Ok(body) };
+        let result = if body.starts_with("fail") { Err(format!("{body}: no room")) } else { Ok(body.into()) };
         vec![Msg::NoteWritten { path, result }]
     }
 
@@ -83,7 +83,7 @@ fn answered(answers: &mut UnboundedReceiver<Msg>) -> Vec<String> {
     std::iter::from_fn(|| answers.try_recv().ok())
         .filter(|msg| !matches!(msg, Msg::WritesEnded { .. }))
         .map(|msg| match msg {
-            Msg::NoteWritten { result: Ok(body), .. } => body,
+            Msg::NoteWritten { result: Ok(body), .. } => body.to_string(),
             other => panic!("not the answer of a write: {other:?}"),
         })
         .collect()

@@ -11,7 +11,7 @@ fn the_close_of_the_lane_keeps_its_limit() {
         _ => std::thread::sleep(Duration::from_secs(3)),
     });
     lane.push(Cmd::LoadState { root: "/lane".into() });
-    lane.push(Cmd::Write { file: Own::State, text: String::new() });
+    lane.push(Cmd::Write { file: Own::State, text: String::new().into() });
     std::thread::sleep(Duration::from_millis(50));
     let start = Instant::now();
     let change = lane.close(Duration::from_millis(500));
@@ -30,8 +30,8 @@ fn the_close_names_the_write_that_still_runs() {
         _ => std::thread::sleep(Duration::from_secs(3)),
     });
     lane.push(Cmd::LoadState { root: "/lane-names".into() });
-    lane.push(Cmd::Write { file: Own::State, text: String::new() });
-    lane.push(Cmd::Write { file: Own::Logs, text: String::new() });
+    lane.push(Cmd::Write { file: Own::State, text: String::new().into() });
+    lane.push(Cmd::Write { file: Own::Logs, text: String::new().into() });
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(lane.close(Duration::from_millis(500)), Some("the write of the undo history"));
 }

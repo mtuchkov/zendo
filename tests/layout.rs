@@ -266,7 +266,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     key(&mut a, KeyCode::F(9));
     assert!(!model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has no recap");
     same_as_view(&a, "after the recap hides");
-    a.docs_msg(zendo::core::docs::Msg::Write { path: root.join(rel), body: format!("{body}\nnew line\n"), at: chrono::Local::now(), new: false });
+    a.docs_msg(zendo::core::docs::Msg::Write { path: root.join(rel), body: format!("{body}\nnew line\n").into(), at: chrono::Local::now(), new: false });
     a.send(Msg::Tick);
     assert!(model(&a).text.iter().any(|row| row == "new line"), "the rows have the new text");
     same_as_view(&a, "after the write");

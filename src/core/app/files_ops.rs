@@ -134,7 +134,7 @@ impl Files {
             *path = target.to_path_buf();
         }
         if let Some(note) = self.notes.edit().iter_mut().find(|n| n.path == old) {
-            *note = Note::of(target, note.body().to_string(), note.modified);
+            *note = Note::of(target, note.shared_body().clone(), note.modified);
         }
         // A file that left the top of the notes folder, which the loads read, stays in the lists
         // as a file opened from outside it (B4B-224).
@@ -155,7 +155,7 @@ impl Files {
         let inside = |path: &Path| path.strip_prefix(old).ok().filter(|rest| !rest.as_os_str().is_empty()).map(|rest| target.join(rest));
         for note in self.notes.edit().iter_mut() {
             if let Some(to) = inside(&note.path) {
-                *note = Note::of(&to, note.body().to_string(), note.modified);
+                *note = Note::of(&to, note.shared_body().clone(), note.modified);
             }
         }
         // The loads look at the files of the folder under its new name (B4B-224); the open

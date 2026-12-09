@@ -66,7 +66,7 @@ impl Docs {
     /// the file holds it (S74-14).
     fn apart(&mut self, path: PathBuf, chosen: Option<String>, at: DateTime<Local>) -> Vec<Out> {
         if let Some(chosen) = &chosen {
-            self.files.update(FilesMsg::HasText { path: path.clone(), body: chosen.clone(), at });
+            self.files.update(FilesMsg::HasText { path: path.clone(), body: chosen.as_str().into(), at });
         }
         let latest = self.writes.text_of(&path).map(|(_, latest)| latest.to_string());
         match latest.filter(|latest| Some(latest) != chosen.as_ref()) {
@@ -137,15 +137,16 @@ impl Docs {
     fn take(&mut self, path: PathBuf, text: String, at: DateTime<Local>) -> Vec<Out> {
         let own = text.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::Take { path: path.clone(), text: own });
-        self.files.update(FilesMsg::HasText { path, body: text, at });
+        self.files.update(FilesMsg::HasText { path, body: text.into(), at });
         Vec::new()
     }
 
     /// Write `body` on the file that holds `base`.
     fn write_on(&mut self, path: PathBuf, body: String, base: String, at: DateTime<Local>) -> Vec<Out> {
         self.writes_update(WritesMsg::Release { path: path.clone(), disk: Some(base.clone()), write: true, text: Some(body.clone()) });
+        let body = crate::text::shared::Shared::from(body);
         self.files.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at });
-        vec![super::loads::write(self, path, body, (Some(base), false, false))]
+        vec![super::loads::write(self, path, body, (Some(base.into()), false, false))]
     }
 
     /// The user kept a file with no text: the text that waits stays in the editor, not saved.

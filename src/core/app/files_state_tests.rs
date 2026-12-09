@@ -101,8 +101,8 @@ fn a_late_answer_of_an_old_request_does_not_show() {
 fn a_load_keeps_the_text_of_a_write_that_waits() {
     let (root, mut f) = repo("load-waits");
     let (a, new) = (root.join("docs/a.md"), root.join("docs/new.md"));
-    f.saved(a.clone(), "# A\n\nmine\n", chrono::Local::now());
-    f.saved(new.clone(), "# New\n", chrono::Local::now());
+    f.saved(a.clone(), &"# A\n\nmine\n".into(), chrono::Local::now());
+    f.saved(new.clone(), &"# New\n".into(), chrono::Local::now());
     let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
     let disk = vec![Note::of(&a, "# A\n\nfirst\n".to_string(), chrono::Local::now()), Note::of(&root.join("docs/b.md"), "# B\n".to_string(), chrono::Local::now())];
     let waits = |p: &Path| p == a || p == new;
@@ -519,7 +519,7 @@ fn an_opened_file_keeps_the_time_of_its_file() {
     let (root, mut f) = repo("open-time");
     let Some(Effect::Open { ticket, path, .. }) = f.open(root.join("code.rs"), Instant::now()) else { panic!("an open") };
     let then = chrono::Local::now() - chrono::Duration::days(30);
-    let _ = f.opened(ticket, path.clone(), Some(Note::of(&path, "fn main() {}\n".into(), then)));
+    let _ = f.opened(ticket, path.clone(), Some(Note::of(&path, "fn main() {}\n".to_string(), then)));
     assert_eq!(f.note().map(|n| n.modified), Some(then));
     let _ = std::fs::remove_dir_all(&root);
 }

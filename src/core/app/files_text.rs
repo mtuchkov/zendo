@@ -12,11 +12,16 @@ impl Files {
 
     /// The document `path` has the text `body` since `at`: zendo asked for its write. The open
     /// document stays. A note in a worktree is not in the notes of the store (FILES-49).
-    pub(super) fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+    pub(super) fn has_text(&mut self, path: PathBuf, body: &crate::text::shared::Shared, at: chrono::DateTime<chrono::Local>) {
         if !self.loads_read(&path) && !self.extra.contains(&path) {
             self.extra.push(path.clone());
         }
-        self.keep_note(Note::of(&path, body.to_string(), at));
+        // The note of a save that the library has already, as after the write of the same save,
+        // stays: its text is shared, and its hash is made once (BUDGET-1).
+        if self.notes().iter().any(|n| n.path == path && n.modified == at && crate::text::shared::Shared::same(n.shared_body(), body)) {
+            return;
+        }
+        self.keep_note(Note::of(&path, body.clone(), at));
     }
 
     /// The library has `note` in the place of the one of its path.
@@ -31,7 +36,7 @@ impl Files {
     }
 
     /// The editor saved the document `path` with the text `body`: it is the open document.
-    pub(super) fn saved(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
+    pub(super) fn saved(&mut self, path: PathBuf, body: &crate::text::shared::Shared, at: chrono::DateTime<chrono::Local>) {
         self.has_text(path.clone(), body, at);
         self.as_is = self.as_is.take().filter(|p| *p == path);
         self.current = Some(path);
@@ -47,6 +52,11 @@ impl Files {
     /// The whole text of the document `path` as the model knows its file: a note, or a file that
     /// was open in this run.
     pub fn body_of(&self, path: &Path) -> Option<&str> {
-        self.notes().iter().find(|n| n.path == path).map(|n| n.body())
+        self.shared_body_of(path).map(|body| &**body)
+    }
+
+    /// The whole text of the document `path`, as `body_of`, shared with no copy (BUDGET-1).
+    pub fn shared_body_of(&self, path: &Path) -> Option<&crate::text::shared::Shared> {
+        self.notes().iter().find(|n| n.path == path).map(|n| n.shared_body())
     }
 }

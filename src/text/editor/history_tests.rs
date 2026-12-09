@@ -122,9 +122,9 @@ fn a_document_records_what_it_saved() {
     type_keys(&mut e, " one two");
     assert!(!e.undo(), "nothing saved yet");
     assert_eq!(e.text(), "note one two");
-    e.flush("note one two");
+    e.flush("note one two".into(), false);
     type_keys(&mut e, " three");
-    e.flush("note one two three");
+    e.flush("note one two three".into(), false);
     e.undo();
     assert_eq!(e.text(), "note one two");
     e.undo();
@@ -139,7 +139,7 @@ fn a_document_records_what_it_saved() {
 fn an_external_change_is_appended() {
     let mut e = document("note");
     type_keys(&mut e, " mine");
-    e.flush("note mine");
+    e.flush("note mine".into(), false);
     type_keys(&mut e, " unsaved");
     assert!(e.external("theirs note mine"));
     assert_eq!(e.text(), "theirs note mine unsaved");
@@ -157,7 +157,7 @@ fn an_external_change_is_appended() {
 fn an_external_change_around_the_unsaved_text_merges_by_lines() {
     let base: String = (0..10).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
     let mut e = document(&base);
-    e.flush(&base);
+    e.flush((&base).into(), false);
     (e.row, e.col) = (5, 6);
     type_keys(&mut e, " mine");
     let theirs = base.replace("line 1", "line 1 theirs").replace("line 8", "line 8 theirs");
@@ -172,7 +172,7 @@ fn an_external_change_around_the_unsaved_text_merges_by_lines() {
 fn the_cursor_stays_after_two_changes_from_outside() {
     let base = "# A\n\nfirst\n\nsecond\n\nthird";
     let mut e = document(base);
-    e.flush(base);
+    e.flush(base.into(), false);
     (e.row, e.col) = (2, 5);
     type_keys(&mut e, " MINE");
     assert!(e.external("# A\n\nfirst\n\nsecond\n\nthird theirs\n\nmore"));
@@ -186,7 +186,7 @@ fn the_cursor_stays_after_two_changes_from_outside() {
 fn the_cursor_stays_on_its_line_among_equal_lines_of_a_merge() {
     let base = "x\na";
     let mut e = document(base);
-    e.flush(base);
+    e.flush(base.into(), false);
     (e.row, e.col) = (1, 1);
     assert!(e.external("x\nx\na\nc"));
     assert_eq!(e.text(), "x\nx\na\nc");
@@ -200,7 +200,7 @@ fn the_cursor_at_the_start_of_a_kept_line_stays_on_it() {
     for (cursor, theirs, after) in [((4, 0), "# A\n\nfirst\n\nnew\nsecond", (5, 0)), ((3, 0), "# A\n\nfirst\nnew\n\nsecond", (4, 0))] {
         let base = "# A\n\nfirst\n\nsecond";
         let mut e = document(base);
-        e.flush(base);
+        e.flush(base.into(), false);
         (e.row, e.col) = (0, 3);
         type_keys(&mut e, " MINE");
         (e.row, e.col) = cursor;
@@ -232,7 +232,7 @@ fn the_cursor_stays_on_its_line_among_equal_lines() {
                 }
                 let theirs = theirs.join("\n");
                 let mut e = document(&base);
-                e.flush(&base);
+                e.flush((&base).into(), false);
                 (e.row, e.col) = (r, lines[r].chars().count());
                 type_keys(&mut e, " MINE");
                 let mine = e.text();
@@ -251,7 +251,7 @@ fn the_cursor_stays_on_its_line_among_equal_lines() {
 fn the_saved_file_is_no_external_change() {
     let mut e = document("note");
     type_keys(&mut e, " mine  ");
-    e.flush("note mine");
+    e.flush("note mine".into(), false);
     assert!(!e.external("note mine"));
     assert!(!e.external_next());
 }
@@ -261,7 +261,7 @@ fn the_saved_file_is_no_external_change() {
 fn keep_the_external_change() {
     let mut e = document("note");
     type_keys(&mut e, " mine");
-    e.flush("note mine");
+    e.flush("note mine".into(), false);
     e.external("theirs note mine");
     e.keep_external();
     assert!(!e.external_next());
@@ -275,13 +275,13 @@ fn keep_the_external_change() {
 fn resume_on_a_changed_file() {
     let mut e = document("note");
     type_keys(&mut e, " mine");
-    e.flush("note mine");
+    e.flush("note mine".into(), false);
     let (log, head) = e.history();
     let mut same = Editor::new("note mine");
-    same.resume(log.clone(), &head);
+    same.resume(log.clone(), head.clone());
     assert!(!same.external_next());
     let mut back = Editor::new("theirs note mine");
-    back.resume(log, &head);
+    back.resume(log, head);
     assert!(back.external_next());
     back.undo();
     assert_eq!(back.text(), "note mine");
@@ -295,7 +295,7 @@ fn a_loglet_that_does_not_fit_goes() {
     let mut log = Loglet::default();
     log.record(Op::diff("something else", "something else entirely"));
     let mut e = Editor::new("note");
-    e.resume(log, "note");
+    e.resume(log, "note".into());
     assert!(!e.undo());
     assert_eq!(e.text(), "note");
     assert!(e.history().0.is_empty());
@@ -322,10 +322,10 @@ fn undo_of_the_first_save_of_a_new_note() {
     e.as_document("");
     e.move_to_end();
     type_keys(&mut e, "body");
-    e.flush("# \n\nbody".trim_end());
+    e.flush("# \n\nbody".trim_end().into(), false);
     e.undo();
     assert_eq!(e.text(), "");
-    e.flush("");
+    e.flush("".into(), false);
     assert!(e.redo(), "the empty file is no new change");
     assert_eq!(e.text(), "# \n\nbody");
 }
@@ -335,7 +335,7 @@ fn undo_of_the_first_save_of_a_new_note() {
 #[test]
 fn the_cursor_on_the_first_line_stays_under_new_lines_above() {
     let mut e = document("a\nb");
-    e.flush("a\nb");
+    e.flush("a\nb".into(), false);
     (e.row, e.col) = (0, 0);
     assert!(e.external("new\na\nb"));
     assert_eq!((e.row, e.col), (1, 0));

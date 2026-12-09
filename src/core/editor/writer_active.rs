@@ -34,12 +34,13 @@ impl Writer {
     }
 
     /// Write mode ended: the text as a save leaves it, its end trimmed in place, with the cursor kept
-    /// in it. No line that stays is copied, compared or hashed: the key of read mode comes from the
-    /// version of the editor, or from the hash of before when the text is still the one of before
-    /// (BUDGET-1).
+    /// in it. No line that stays is copied or hashed: the key of read mode comes from the version
+    /// of the editor, or from the hash of before when the text is still the one of before; a
+    /// trimmed text is the saved text of the loglet, which it takes again (BUDGET-1).
     fn keep_saved(&mut self) {
         let e = &mut self.draft.editor;
         if e.trim_text_end(false) {
+            e.logged_again();
             e.as_own_document();
             e.row = e.row.min(e.lines.len() - 1);
             e.col = e.col.min(e.lines[e.row].chars().count());
@@ -139,7 +140,7 @@ impl Writer {
         self.rebase(text, path);
         for draft in self.holding(path) {
             let own = draft.editor.text();
-            draft.editor.flush(&own);
+            draft.editor.flush(own.into(), true);
             draft.editor.external(text);
             draft.editor.dirty = false;
         }

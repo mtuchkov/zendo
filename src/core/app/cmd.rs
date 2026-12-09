@@ -9,12 +9,12 @@ use crate::setup::config::UserConfig;
 #[derive(Debug)]
 pub enum Cmd {
     /// Write the text of a file of zendo itself in `.zendo`.
-    Write { file: Own, text: String },
+    Write { file: Own, text: own_text::OwnText },
     /// Write `body` to the document `path` if the file still has the hash `base` (none: no file);
     /// else answer with what it holds, and write nothing (WRITE-10, WRITE-13, WRITE-15). `queued`:
     /// the core built `body` on the body of the write of the path before it, which still waits or
     /// runs, and not on the file (WRITE-2).
-    WriteNote { path: PathBuf, body: String, base: Option<BaseHash>, queued: bool, new: bool },
+    WriteNote { path: PathBuf, body: crate::text::shared::Shared, base: Option<BaseHash>, queued: bool, new: bool },
     /// The core follows the file that a new note got: the commands from here on name it
     /// (NOTE-35).
     NoteFollowed { asked: PathBuf },
@@ -274,20 +274,17 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::FindLink { .. } => true,
-            Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) => false,
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) => false,
-            Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) => false,
-            Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
-            Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,
+            Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
+            Cmd::FindApi { .. } | Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,
             Cmd::SetFont { .. } | Cmd::Board(_) | Cmd::LoadState { .. } => true,
-            Cmd::FindApi { .. } => false,
             // The last copy is the one that the clipboard keeps.
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.
             Cmd::StopGroup { .. } | Cmd::Log(_) => true,
-            Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
+            Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } | Cmd::LoadStructure { .. } => true,
         }
@@ -296,5 +293,8 @@ impl Cmd {
 
 /// The saved state changed: the runtime writes it.
 pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
-    cmds.push(Cmd::Write { file: Own::State, text: app.state.text() });
+    cmds.push(Cmd::Write { file: Own::State, text: app.state.text().into() });
 }
+
+#[path = "own_text.rs"]
+pub(crate) mod own_text;

@@ -19,7 +19,7 @@ fn the_commands_keep_the_order_of_their_parts() {
     cmds.files.push(write("files"));
     cmds.push(write("root 1"));
     cmds.push(write("root 2"));
-    let texts: Vec<String> = cmds.into_vec().into_iter().map(|c| if let Cmd::Write { text, .. } = c { text } else { String::new() }).collect();
+    let texts: Vec<String> = cmds.into_vec().into_iter().map(|c| if let Cmd::Write { text, .. } = c { text.made() } else { String::new() }).collect();
     assert_eq!(texts, ["root 1", "root 2", "files", "link", "terms", "music"]);
 }
 
@@ -44,7 +44,7 @@ fn held_input_goes_after_the_commands_before_it() {
         .into_vec()
         .into_iter()
         .filter_map(|c| match c {
-            Cmd::Write { file: Own::Logs, text } => Some(text),
+            Cmd::Write { file: Own::Logs, text } => Some(text.made()),
             Cmd::Write { file: Own::State, .. } => Some("held".into()),
             _ => None,
         })

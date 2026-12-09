@@ -36,7 +36,7 @@ fn apply(e: &mut Editor, (kind, n): Action) {
         7 => drop(e.date_key(keys[n % keys.len()])),
         8 => drop(crate::text::edit::rich_edit(e, acts[n % acts.len()])),
         9 => e.commit(),
-        10 => e.flush(&e.text()),
+        10 => e.flush(e.text().into(), true),
         11 => drop(e.external(&format!("{}\nfrom another writer {n}", e.text()))),
         12 => e.set_text(&format!("a new text {n}\n\nwith lines")),
         13 => e.clear_text(),
@@ -50,7 +50,10 @@ fn apply(e: &mut Editor, (kind, n): Action) {
         }
         20 => drop(e.trim_text_end(n % 2 == 0)),
         21 => e.as_own_document(),
-        22 => e.flush(e.text().trim_end()),
+        22 => {
+            let (body, whole) = e.saved_text();
+            e.flush(body.start(body.len() - 1), whole);
+        }
         _ => e.vertical(if n % 2 == 0 { 1 } else { -1 }, 12),
     }
     // The app keeps the cursor and the other end in the text, as after a new text (`retitle`).

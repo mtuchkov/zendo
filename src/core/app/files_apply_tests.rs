@@ -324,7 +324,7 @@ fn a_move_that_the_core_asks_for_takes_its_failed_write() {
         Msg::FileDone { op: FileOp::Move { old: old.clone(), target: new.clone(), done: None }, result: Ok(None) },
     ];
     answers.into_iter().for_each(|msg| drop(crate::core::app::step::update(&mut app, msg, at)));
-    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.clone())).collect();
+    let unsaved: Vec<(PathBuf, String)> = app.docs.writes().unsaved().map(|(path, text, _)| (path.clone(), text.to_string())).collect();
     assert_eq!(unsaved, [(new, "# Title\n".to_string())], "the text that waits is under the new name");
 }
 
@@ -344,7 +344,7 @@ fn a_save_while_a_move_waits_has_the_base_of_the_moved_note() {
     drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
     crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A mine\n".to_string());
     let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
-    let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(*base) } else { None }).expect("the save");
+    let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(base.clone()) } else { None }).expect("the save");
     assert_eq!(base, Some(crate::core::app::BaseHash::of("# A\n")), "the base is the note that moved");
     let paths: Vec<&PathBuf> = app.docs.files().notes().iter().map(|n| &n.path).collect();
     assert_eq!(paths, vec![&new], "the library has the note under its new name only");
@@ -367,7 +367,7 @@ fn a_save_after_a_refused_move_has_the_base_of_the_note() {
     assert!(!app.docs.moves_from(&old) && !app.docs.moves_from(&new), "no move waits: both names are free again (S76-30)");
     crate::core::app::files::write_doc(&mut app, &mut cmds, old.clone(), "# A mine\n".to_string());
     let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
-    let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(*base) } else { None }).expect("the save");
+    let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(base.clone()) } else { None }).expect("the save");
     assert_eq!(base, Some(crate::core::app::BaseHash::of("# A\n")));
 }
 
@@ -392,7 +392,7 @@ fn the_editor_follows_a_move_that_the_core_asks_for() {
     // The move is over: a new file of the old name has no base from the moved note (S76-27).
     crate::core::app::files::write_doc(&mut app, &mut cmds, old, "# New\n".to_string());
     let commands = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
-    let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(*base) } else { None }).expect("the write");
+    let base = commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(base.clone()) } else { None }).expect("the write");
     assert_eq!(base, None);
 }
 
@@ -410,7 +410,7 @@ fn one_note(old: &Path) -> (App, crate::core::app::Commands) {
 fn base_of_save(app: &mut App, cmds: &mut crate::core::app::Commands, path: &Path) -> Option<crate::core::app::BaseHash> {
     crate::core::app::files::write_doc(app, cmds, path.to_path_buf(), "# A mine\n".to_string());
     let commands = crate::core::app::step::finish(app, std::mem::take(cmds));
-    commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(*base) } else { None }).expect("the save")
+    commands.iter().find_map(|command| if let Cmd::WriteNote { base, .. } = command { Some(base.clone()) } else { None }).expect("the save")
 }
 
 #[test]
@@ -428,7 +428,7 @@ fn a_second_move_while_the_first_waits_keeps_the_base() {
     let done = |old: &PathBuf, target: &PathBuf| Msg::FileDone { op: FileOp::Move { old: old.clone(), target: target.clone(), done: None }, result: Ok(None) };
     drop(crate::core::app::step::update(&mut app, done(&a, &b), crate::testing::now()));
     let went = crate::core::app::step::update(&mut app, done(&b, &c), crate::testing::now());
-    let base = went.iter().find_map(|command| if let Cmd::WriteNote { path, base, .. } = command { Some((path.clone(), *base)) } else { None }).expect("the save");
+    let base = went.iter().find_map(|command| if let Cmd::WriteNote { path, base, .. } = command { Some((path.clone(), base.clone())) } else { None }).expect("the save");
     assert_eq!(base, (c, Some(crate::core::app::BaseHash::of("# A\n"))));
 }
 

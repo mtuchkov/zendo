@@ -140,7 +140,7 @@ fn a_backup_like_the_file_goes_with_no_question() {
     let mut c = Conflicts::default();
     let outs = c.update(Msg::Found { path: path(), found: both(text("same\n"), text("same\n")) });
     let hash = Some(BaseHash::of("same\n"));
-    assert_eq!(outs, vec![Out::Hold(path()), Out::Ask(Reconcile::Choose { path: path(), keep: Side::File, file: hash, backup: hash })]);
+    assert_eq!(outs, vec![Out::Hold(path()), Out::Ask(Reconcile::Choose { path: path(), keep: Side::File, file: hash.clone(), backup: hash })]);
     assert!(c.shown().is_none());
 }
 

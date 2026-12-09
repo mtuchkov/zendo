@@ -51,7 +51,7 @@ pub enum Msg {
     /// the command, when it has one, comes beside this message (COMMAND-2, FAIL-1).
     CommandFailed { command: String, error: String },
     /// The write of a document ended: the text that the file holds now, or the failure.
-    NoteWritten { path: PathBuf, result: Result<String, String> },
+    NoteWritten { path: PathBuf, result: Result<crate::text::shared::Shared, String> },
     /// The writer of the runtime ended the writes of `path` up to its request `done`, counted from
     /// the start, with the requests that a later one took the place of (WRITE-2, S76-21).
     WritesEnded { path: PathBuf, done: u64 },

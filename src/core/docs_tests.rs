@@ -5,7 +5,7 @@ use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 
 fn note(path: &str, body: &str) -> Note {
-    Note::of(Path::new(path), body.into(), chrono::Local::now())
+    Note::of(Path::new(path), body.to_string(), chrono::Local::now())
 }
 
 /// The ticket of the load that the library asked for.
@@ -254,9 +254,9 @@ fn a_written_text_ends_the_writes_asked_before_it() {
     let _ = load(&mut d);
     let text = |n: usize| format!("save {n}\n");
     for n in 0..500 {
-        d.update(Msg::Write { path: a.clone(), body: text(n), at: chrono::Local::now(), new: false });
+        d.update(Msg::Write { path: a.clone(), body: text(n).into(), at: chrono::Local::now(), new: false });
     }
-    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: text(498) }));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: text(498).into() }));
     assert_eq!(d.load_before.len(&a), 2, "the written text and the one after it stay");
 }
 

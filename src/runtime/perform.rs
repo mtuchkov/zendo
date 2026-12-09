@@ -55,7 +55,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
 fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
         Cmd::Write { file, text } => {
-            let failure = write_own(&context.root, file, &text).err().map(|error| error.to_string());
+            let failure = write_own(&context.root, file, &text.made()).err().map(|error| error.to_string());
             vec![Msg::Wrote { file, failure }]
         }
         Cmd::WriteNote { path, body, base, new, .. } => files::write_note(context, path, body, base, new),

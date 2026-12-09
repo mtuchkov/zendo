@@ -148,7 +148,7 @@ fn first_model(root: &std::path::Path, at: zendo::core::app::At) -> (zendo::core
 fn visit(core: &mut zendo::core::app::App, root: &std::path::Path, (at, ticket): (zendo::core::app::At, zendo::core::app::Ticket), select: bool) {
     let after = |ms: u64| zendo::core::app::At { instant: at.instant + std::time::Duration::from_millis(ms), local: at.local + chrono::Duration::milliseconds(ms as i64) };
     let key = |code| Msg::Key(ratatui::crossterm::event::KeyEvent::new(code, ratatui::crossterm::event::KeyModifiers::NONE));
-    let note = zendo::docs::notes::Note::of(&root.join("docs/notes/2026-11-20-a.md"), "# A\n\nfirst line\n\nsecond line\n\nthird line\n".into(), at.local);
+    let note = zendo::docs::notes::Note::of(&root.join("docs/notes/2026-11-20-a.md"), "# A\n\nfirst line\n\nsecond line\n\nthird line\n".to_string(), at.local);
     let mut log = vec![(Msg::Resize { width: 140, height: 30 }, after(1)), (Msg::NotesLoaded { ticket, notes: vec![note], gone: Vec::new(), busy: Vec::new() }, after(2))];
     // `c` opens the chat, two `tab` go back to the note, `v` starts a selection.
     let keys = [KeyCode::Char('c'), KeyCode::Tab, KeyCode::Tab, KeyCode::Char('j'), KeyCode::Char(if select { 'v' } else { 'j' }), KeyCode::Char('j')];

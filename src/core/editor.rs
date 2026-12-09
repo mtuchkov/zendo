@@ -71,7 +71,7 @@ pub enum Msg {
     /// Read mode: the note pane holds the open document `path` with `text` (DOC-1).
     Hold { path: std::path::PathBuf, text: String },
     /// Read mode: zendo wrote `text` to `path`; the note pane that holds it takes it.
-    Rebase { path: std::path::PathBuf, text: String },
+    Rebase { path: std::path::PathBuf, text: crate::text::shared::Shared },
     /// A new note, or the document `path` with `text`, in the editor of the note pane.
     StartNew,
     StartOn { text: String, path: std::path::PathBuf },
@@ -79,8 +79,9 @@ pub enum Msg {
     StartHeld,
     /// The text is on disk in `path` since `at`.
     Saved { path: std::path::PathBuf, at: chrono::DateTime<chrono::Local> },
-    /// The text as it goes to disk: the history keeps it as saved.
-    Flush(String),
+    /// The text as it goes to disk: the history keeps it as saved, and shares it; `whole`: the text
+    /// is the text of the editor (BUDGET-1).
+    Flush { text: crate::text::shared::Shared, whole: bool },
     /// The file `old` is `new` now.
     Moved { old: std::path::PathBuf, new: std::path::PathBuf },
     /// The document `path` changed outside: the editor that writes it takes the change.
@@ -110,7 +111,7 @@ pub enum Msg {
     /// (FLOAT-18, FLOAT-20); the history stays, the next save takes it (UNDO-16).
     Retitle(String),
     /// The stored history of the document goes on (UNDO-4, UNDO-6, UNDO-15).
-    Resume { log: crate::text::loglet::Loglet, text: String },
+    Resume { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
     /// The history goes to the store: the editor gives it (UNDO-4).
     History,
     /// The write of `path` failed: the text stays, marked as not saved (WRITE-3).
@@ -133,7 +134,7 @@ pub enum Out {
     /// The action is no shared edit: the parent may do it.
     Unused,
     /// The history of the document and the text that it ends with.
-    History { log: crate::text::loglet::Loglet, text: String },
+    History { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
 }
 
 /// The active editor of the writer after the message.
@@ -243,7 +244,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::StartOn { text, path } => writer.start_on(&text, path),
         Msg::StartHeld => writer.start_held(),
         Msg::Saved { path, at } => writer.saved(path, at),
-        Msg::Flush(text) => writer.editor_mut().flush(&text),
+        Msg::Flush { text, whole } => writer.editor_mut().flush(text, whole),
         Msg::Moved { old, new } => writer.moved(&old, &new),
         Msg::External { path, text } => writer.external(&path, &text),
         Msg::Take { path, text } => writer.take(&path, &text),
@@ -263,7 +264,7 @@ fn life(writer: &mut Writer, msg: Msg) {
             writer.editor_mut().set_line(row, text);
         }
         Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
-        Msg::Resume { log, text } => writer.editor_mut().resume(log, &text),
+        Msg::Resume { log, text } => writer.editor_mut().resume(log, text),
         Msg::NotWritten(path) => writer.not_written(&path),
         Msg::NotSaved => writer.not_saved(),
         _ => {}

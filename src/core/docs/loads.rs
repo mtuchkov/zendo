@@ -4,31 +4,32 @@
 //! (S75-9), until no write of its path waits (S75-12).
 use super::Docs;
 use crate::core::app::{Ticket, WritesMsg};
+use crate::text::shared::Shared;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 /// For each path, its writes that the runtime has not answered, in order: the text of each and
-/// the load that waited when the model asked for it.
+/// the load that waited when the model asked for it. The texts are shared (BUDGET-1).
 #[derive(Default)]
-pub(super) struct Loads(HashMap<PathBuf, VecDeque<(String, Option<Ticket>)>>);
+pub(super) struct Loads(HashMap<PathBuf, VecDeque<(Shared, Option<Ticket>)>>);
 
 impl Loads {
     /// The model asks for the write of `text` to `path` while the load `waiting` waits.
-    pub(super) fn asked(&mut self, path: &Path, text: &str, waiting: Option<Ticket>) {
-        self.0.entry(path.to_path_buf()).or_default().push_back((text.to_string(), waiting));
+    pub(super) fn asked(&mut self, path: &Path, text: &Shared, waiting: Option<Ticket>) {
+        self.0.entry(path.to_path_buf()).or_default().push_back((text.clone(), waiting));
     }
 
     /// The load `waiting` waited when the model asked for the last write of `text` to `path`. The
     /// runtime does only the last of the writes that wait (WRITE-2), and a later write waits for a
     /// load at least as late, so an error asks for one load too many, never one too few (S75-12).
-    pub(super) fn before(&self, path: &Path, text: &str, waiting: Option<Ticket>) -> bool {
+    pub(super) fn before(&self, path: &Path, text: &Shared, waiting: Option<Ticket>) -> bool {
         let last = self.0.get(path).and_then(|asked| asked.iter().rev().find(|(body, _)| body == text));
         waiting.is_some() && last.is_some_and(|(_, ticket)| *ticket == waiting)
     }
 
     /// The text `disk` of `path` is written: the writes asked before the first write of that text
     /// end with it, so overlapping writes of a path hold no more than the ones after it (S75-14).
-    fn written(&mut self, path: &Path, disk: &str) {
+    fn written(&mut self, path: &Path, disk: &Shared) {
         let Some(asked) = self.0.get_mut(path) else { return };
         if let Some(first) = asked.iter().position(|(body, _)| body == disk) {
             asked.drain(..first);
@@ -119,7 +120,7 @@ pub(super) fn ended(docs: &mut Docs, path: PathBuf, done: u64) -> Vec<super::Out
 /// library has the text under the new name: a save of the moved note takes its base there, and
 /// the library keeps the new name (S76-27). A new note that took the old name is not the moved
 /// note: it has no base, so it goes to a free name and never over the moved note (NOTE-35).
-pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
+pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, Shared, bool), at: chrono::DateTime<chrono::Local>) -> Vec<super::Out> {
     use crate::core::app::WritesOut;
     // The name that the save goes under. While a held move takes the note to its last name, each
     // save of any of its names waits under that name, behind the saves before it (B4B-172). Else,
@@ -142,7 +143,7 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), 
     // Through the move of a folder, the library has the note under its new folder; a file that a
     // move leaves itself is not followed: a new note that took its name is another note (NOTE-35).
     let in_folder = Some(docs.moving.last_name(&path)).filter(|_| !docs.moving.from(&path));
-    let known = [Some(named.clone()), Some(docs.moving.source_of(&path)), in_folder].iter().flatten().find_map(|name| docs.files.body_of(name)).map(str::to_string);
+    let known = [Some(named.clone()), Some(docs.moving.source_of(&path)), in_folder].iter().flatten().find_map(|name| docs.files.shared_body_of(name)).cloned();
     // A new note whose write failed is still new: its write goes to a free name (S76-18).
     let new = new || docs.writes.new_again(&path);
     let outs = docs.writes.update(WritesMsg::Ask { path: path.clone(), text: body.clone(), known });
@@ -150,12 +151,11 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), 
     let base = outs.into_iter().find_map(|o| if let WritesOut::Base(b) = o { Some(b) } else { None }).expect("a write gives its base");
     docs.files.update(crate::core::app::FilesMsg::HasText { path: named, body: body.clone(), at });
     // The note pane in read mode that holds the document shows the new text (DOC-1).
-    let text = body.trim_end_matches('\n').to_string();
-    crate::core::editor::update(&mut docs.writer, crate::core::editor::Msg::Rebase { path: path.clone(), text });
+    crate::core::editor::update(&mut docs.writer, crate::core::editor::Msg::Rebase { path: path.clone(), text: body.trim_new_lines() });
     // A backup of the file waits: the write waits for the choice, and the question comes again
     // (WRITE-26).
     if held {
-        return super::backups::conflicts_msg(docs, crate::core::app::conflicts::Msg::Again { path, text: body }, at);
+        return super::backups::conflicts_msg(docs, crate::core::app::conflicts::Msg::Again { path, text: body.to_string() }, at);
     }
     docs.load_before.asked(&path, &body, docs.files.waiting_load());
     // A held move goes to this name: the write waits for it, so that the move finds no file there
@@ -170,7 +170,7 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, String, bool), 
 /// A write for the runtime, with its base, whether it waits on the write before it, and whether
 /// it is of a new note: each one is a request that the writes count, here and nowhere else
 /// (S76-25).
-pub(super) fn write(docs: &mut Docs, path: PathBuf, body: String, (base, queued, new): (Option<String>, bool, bool)) -> super::Out {
+pub(super) fn write(docs: &mut Docs, path: PathBuf, body: Shared, (base, queued, new): (Option<Shared>, bool, bool)) -> super::Out {
     docs.writes_update(WritesMsg::Sent(path.clone()));
     super::Out::Write { path, body, base, queued, new }
 }

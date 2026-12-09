@@ -18,7 +18,7 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
     let ticket = open_in(&cmds);
-    crate::core::app::files_open::document_opened(&mut app, &mut cmds, ticket, a.clone(), Some(Box::new(Note::of(&a, "# a\n".into(), chrono::Local::now()))), None);
+    crate::core::app::files_open::document_opened(&mut app, &mut cmds, ticket, a.clone(), Some(Box::new(Note::of(&a, "# a\n".to_string(), chrono::Local::now()))), None);
     assert_eq!(app.docs.files().current(), Some(&a));
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, b);
@@ -38,7 +38,7 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, a.clone());
     let ticket = open_in(&cmds);
-    crate::core::app::files_open::document_opened(&mut app, &mut cmds, ticket, a.clone(), Some(Box::new(Note::of(&a, "# a\n".into(), chrono::Local::now()))), None);
+    crate::core::app::files_open::document_opened(&mut app, &mut cmds, ticket, a.clone(), Some(Box::new(Note::of(&a, "# a\n".to_string(), chrono::Local::now()))), None);
     let mut cmds = Commands::default();
     crate::core::app::files::open_file(&mut app, &mut cmds, b);
     app.state.session_docs.insert(2, LastDoc { path: "a.md".into(), ..LastDoc::default() });

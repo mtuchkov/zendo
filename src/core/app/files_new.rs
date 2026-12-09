@@ -43,7 +43,7 @@ impl Files {
 
     /// The runtime made the file `path` with the text `body`: the lists have it, with no read.
     pub(super) fn made(&mut self, path: &Path, body: &str, at: chrono::DateTime<chrono::Local>) {
-        self.has_text(path.to_path_buf(), body, at);
+        self.has_text(path.to_path_buf(), &body.into(), at);
         self.as_is = self.as_is.take().filter(|p| *p == path);
     }
 

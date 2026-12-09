@@ -38,7 +38,7 @@ impl Version {
         match self {
             Version::Missing => None,
             Version::Text(text) => Some(BaseHash::of(text)),
-            Version::Bytes(hash) => Some(*hash),
+            Version::Bytes(hash) => Some(hash.clone()),
         }
     }
 

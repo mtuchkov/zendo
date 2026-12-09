@@ -6,19 +6,20 @@
 use super::{AfterWrite, Writes};
 use crate::setup::logs::Logs;
 use crate::text::loglet::Loglet;
+use crate::text::shared::Shared;
 use std::path::PathBuf;
 
 /// A message of the writes.
 #[derive(Debug)]
 pub enum Msg {
     /// A write of `text` to `path` starts; `known`: the text of the file as the model knew it.
-    Ask { path: PathBuf, text: String, known: Option<String> },
+    Ask { path: PathBuf, text: Shared, known: Option<Shared> },
     /// The file `old` is `new` now.
     Renamed { old: PathBuf, new: PathBuf },
     /// `step` goes on when the writes of `path` are done.
     Then { path: PathBuf, step: AfterWrite },
     /// The runtime wrote `path`, which has `disk` now; the write failed.
-    Written { path: PathBuf, disk: String },
+    Written { path: PathBuf, disk: Shared },
     Failed(PathBuf),
     /// `path` changed outside to `disk` while a write waits.
     Outside { path: PathBuf, disk: String },
@@ -59,17 +60,17 @@ pub enum Out {
     /// The write waits for the choice of a version (WRITE-26).
     Held,
     /// Write `body` over the file that holds `base`: the text that waited for the choice.
-    Again { body: String, base: Option<String> },
+    Again { body: Shared, base: Option<Shared> },
     /// Write `body` to `path` over the file that holds `base`: the text that waits, on the file
     /// that an answer told, when no request of it is out (S76-19).
-    Resend { path: PathBuf, body: String, base: Option<String> },
+    Resend { path: PathBuf, body: Shared, base: Option<Shared> },
 }
 
 impl Writes {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
             Msg::Ask { path, text, known } => {
-                let base = Out::Base(self.ask(&path, &text, known.as_deref()));
+                let base = Out::Base(self.ask(&path, text, known));
                 return [base].into_iter().chain(self.held.contains(&path).then_some(Out::Held)).collect();
             }
             Msg::Renamed { old, new } => {
@@ -115,7 +116,7 @@ impl Writes {
 #[derive(Debug)]
 pub enum LogsMsg {
     /// Keep the history `log` of `rel` with its text.
-    Put { rel: String, log: Loglet, text: String, at: chrono::DateTime<chrono::Local> },
+    Put { rel: String, log: Loglet, text: Shared, at: chrono::DateTime<chrono::Local> },
     /// The history of `rel` goes; the history of `old` is the history of `new` now.
     Remove(String),
     Rename { old: String, new: String },

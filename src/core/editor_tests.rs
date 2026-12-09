@@ -166,3 +166,22 @@ fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
     assert!(now.is_none_or(|h| h == crate::core::ui::stamp_lines(&w.editor().lines)), "no hash, or the hash of the new lines");
     assert_ne!(now, Some(held), "not the hash of the text of before");
 }
+
+// BUDGET-1, DOC-1 (A6R-20): a hold of the text that the note pane holds already, as the load of a
+// save brings it after write mode, hashes no line and keeps the version: the key of read mode stays
+// the key of that version.
+#[test]
+fn a_hold_of_the_same_text_hashes_nothing() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntext".into() });
+    update(&mut w, Msg::StartHeld);
+    update(&mut w, Msg::Mode(Mode::Write));
+    update(&mut w, Msg::Cursor { row: 2, col: 4 });
+    update(&mut w, Msg::TypeStr("x".into()));
+    update(&mut w, Msg::Mode(Mode::Read));
+    let (version, hashed) = (w.editor().version(), crate::core::ui::lines_hashed());
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntextx".into() });
+    assert_eq!(crate::core::ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(w.editor().version(), version, "the version stays");
+    assert_eq!(w.held_hash(), None, "the text is keyed by its version");
+}

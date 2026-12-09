@@ -87,7 +87,7 @@ impl Writes {
             (waiting.failed, waiting.after, waiting.known) = (true, Vec::new(), false);
             return None;
         }
-        if !std::mem::take(&mut waiting.known) || held || waiting.disk.as_deref() == Some(waiting.latest.as_str()) {
+        if !std::mem::take(&mut waiting.known) || held || waiting.disk.as_ref() == Some(&waiting.latest) {
             return None;
         }
         Some(super::writes_msg::Out::Resend { path: path.to_path_buf(), body: waiting.latest.clone(), base: waiting.disk.clone() })
@@ -110,7 +110,7 @@ impl Writes {
 
     /// The texts whose last write failed, by path, and whether the last load found their file
     /// gone (WRITE-7, S76-12, S76-17).
-    pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &String, bool)> {
+    pub fn unsaved(&self) -> impl Iterator<Item = (&PathBuf, &crate::text::shared::Shared, bool)> {
         self.waiting.iter().filter(|(_, waiting)| waiting.failed).map(|(path, waiting)| (path, &waiting.latest, waiting.gone))
     }
 

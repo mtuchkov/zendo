@@ -532,7 +532,7 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
         crate::core::app::step::update(&mut app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     }
     assert!(app.docs.writes().none_runs(), "no write runs after the answers");
-    let unsaved: Vec<String> = app.docs.writes().unsaved().map(|(_, text, _)| text.clone()).collect();
+    let unsaved: Vec<String> = app.docs.writes().unsaved().map(|(_, text, _)| text.to_string()).collect();
     assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
 }
 

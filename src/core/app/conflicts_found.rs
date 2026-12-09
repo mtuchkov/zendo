@@ -32,7 +32,7 @@ impl Conflicts {
         let mut outs = vec![Out::Hold(path.clone())];
         // A keep that met a backup that was there, or a backup of zendo that changed by hand
         // since: that backup is no text of zendo (S74-14, S74-22).
-        let same = waiting.kept.is_some_and(|kept| versions.backup.hash() == Some(kept));
+        let same = waiting.kept.as_ref().is_some_and(|kept| versions.backup.hash().as_ref() == Some(kept));
         waiting.kept_seen |= waiting.ours && same;
         if waiting.ours && waiting.kept.is_some() && !same {
             (waiting.ours, waiting.apart, waiting.changed) = (false, true, waiting.kept_seen);

@@ -3,6 +3,7 @@ pub mod edit;
 pub mod editor;
 pub mod field;
 pub mod loglet;
+pub mod shared;
 pub mod ot;
 pub mod merge3;
 pub mod code;

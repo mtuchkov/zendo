@@ -13,8 +13,9 @@ pub struct Note {
     pub title: String,
     pub created: Option<NaiveDate>,
     pub modified: DateTime<Local>,
-    /// The text: read only, so that the hash made of it stays the hash of it.
-    body: String,
+    /// The text: read only, so that the hash made of it stays the hash of it. The writes and the
+    /// loglet of a save share it (BUDGET-1).
+    body: crate::text::shared::Shared,
     /// The hash of `body`, made with the note: a new text comes in a new note, so a draw of the
     /// note reads no text (BUDGET-1), and the note holds no cell that a draw fills (MODEL-3,
     /// B4D-4).
@@ -25,7 +26,8 @@ pub struct Note {
 
 impl Note {
     /// The note `path` with the title `title` and the text `body`, with no read of the file.
-    pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: String) -> Note {
+    pub fn new(path: PathBuf, title: String, created: Option<NaiveDate>, modified: DateTime<Local>, body: impl Into<crate::text::shared::Shared>) -> Note {
+        let body = body.into();
         let lines = body.bytes().filter(|b| *b == b'\n').count() + usize::from(!body.is_empty() && !body.ends_with('\n'));
         let hash = crate::setup::state::hash(&body);
         Note { path, title, created, modified, body, hash, lines }
@@ -38,6 +40,11 @@ impl Note {
 
     /// The text of the note.
     pub fn body(&self) -> &str {
+        &self.body
+    }
+
+    /// The text of the note, shared with no copy.
+    pub fn shared_body(&self) -> &crate::text::shared::Shared {
         &self.body
     }
 
@@ -159,7 +166,8 @@ fn note_of(path: &Path, body: String) -> Result<Note> {
 
 impl Note {
     /// The note of the file `path` with the text `body`, changed last at `modified`: no read.
-    pub fn of(path: &Path, body: String, modified: DateTime<Local>) -> Note {
+    pub fn of(path: &Path, body: impl Into<crate::text::shared::Shared>, modified: DateTime<Local>) -> Note {
+    let body = body.into();
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let created = stem
         .get(..10)

@@ -66,8 +66,9 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     if crate::core::app::float::notes_off(app) {
         return;
     }
-    let text = app.docs.writer().editor().text();
-    let body = format!("{}\n", text.trim_end());
+    // The text is made once, and each part that keeps it shares it (BUDGET-1).
+    let (body, whole) = app.docs.writer().editor().saved_text();
+    let text = body.start(body.len() - 1);
     let empty = text.trim().is_empty() || text.trim() == "#";
     let new = app.docs.writer().path().is_none();
     let path = match app.docs.writer().path() {
@@ -82,7 +83,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     };
     // The model takes the text as saved now: the loglet of the document has it as the text
     // on disk (UNDO-16), and a write that fails comes back as a message.
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Flush(text.trim_end().to_string())));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Flush { text, whole }));
     crate::core::app::undo::keep_log(app, cmds, &path);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: app.now.local }));
     // A new note does not take a file that is there (NOTE-35).
@@ -98,7 +99,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
 /// Ask for the write of `body` to the document `path`. The list of the documents has the
 /// text at once; the command holds what the file had before (WRITE-13).
 pub(crate) fn write_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path, body, at: app.now.local, new: false });
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path, body: body.into(), at: app.now.local, new: false });
 }
 
 /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
@@ -109,7 +110,7 @@ pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body
 }
 
 /// The runtime wrote the document, or could not.
-pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, result: Result<String, String>) {
+pub(crate) fn note_written(app: &mut App, cmds: &mut Commands, path: PathBuf, result: Result<crate::text::shared::Shared, String>) {
     match result {
         Ok(disk) => {
             // WRITE-31: a load that waited when the write was asked may have read the file before

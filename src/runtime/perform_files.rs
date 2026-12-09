@@ -10,7 +10,7 @@ use crate::docs::notes;
 /// nothing is written, and the core gets the file (WRITE-10). A new note, for which the core
 /// knows no file, does not take a file that is there: it gets the next free name beside it, and
 /// the core hears of it (NOTE-35).
-pub(super) fn write_note(context: &Context, path: PathBuf, body: String, base: Option<BaseHash>, new: bool) -> Vec<Msg> {
+pub(super) fn write_note(context: &Context, path: PathBuf, body: crate::text::shared::Shared, base: Option<BaseHash>, new: bool) -> Vec<Msg> {
     let path = context.real(path);
     let written = |path: PathBuf, done: std::io::Result<Option<String>>| {
         let result = match done {
@@ -55,7 +55,7 @@ fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool
     }
     let old = locked.read()?;
     // The file holds what the core knows, or what the core writes: the write goes on.
-    if let Some(bytes) = old.as_deref().filter(|bytes| Some(BaseHash::of_bytes(bytes)) != base && *bytes != body.as_bytes()) {
+    if let Some(bytes) = old.as_deref().filter(|bytes| !base.as_ref().is_some_and(|base| base.is_of(bytes)) && *bytes != body.as_bytes()) {
         return match String::from_utf8(bytes.to_vec()) {
             Ok(disk) => Ok(Some(Over::Disk(disk))),
             Err(_) if new => Ok(Some(Over::Disk(String::new()))),

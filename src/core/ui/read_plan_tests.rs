@@ -2,7 +2,7 @@
 use super::*;
 
 fn note(body: &str) -> Note {
-    Note::new("/r/docs/notes/2026-11-20-a.md".into(), "A".into(), None, chrono::Local::now(), body.into())
+    Note::new("/r/docs/notes/2026-11-20-a.md".into(), "A".into(), None, chrono::Local::now(), body.to_string())
 }
 
 // DOC-2, DOC-7: each change of the text or of the head gives another key, also one that keeps

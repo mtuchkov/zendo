@@ -48,8 +48,8 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let wide = Rect { width: (area.x + area.width).saturating_sub(col.x).min(col.width + 12), ..col };
     f.render_widget(Paragraph::new(view), wide);
     // The button of the note on the line of its date, as in read mode (SPEC-1).
-    if let Some(n) = crate::core::app::info::note(app).filter(|n| app.docs.writer().seen(pass).float().is_none() && app.docs.writer().seen(pass).path() == Some(&n.path)).cloned() {
-        draw_spec_button(f, app, fr, t, col, &n, &head_rows);
+    if let Some(n) = crate::core::app::info::note(app).filter(|n| app.docs.writer().seen(pass).float().is_none() && app.docs.writer().seen(pass).path() == Some(&n.path)) {
+        draw_spec_button(f, app, fr, t, col, n, &head_rows);
     }
     // The button in the float, after the first save of a note (SPEC-6, SPEC-8).
     if let Some(date) = app.docs.writer().seen(pass).float().filter(|_| app.docs.writer().seen(pass).path().is_some_and(|p| crate::core::app::spec::is_note(app, p))).map(|fl| float_date_label(fl.opened)) {

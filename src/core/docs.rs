@@ -63,7 +63,7 @@ pub enum Msg {
     Field { at: FieldAt, msg: FieldMsg },
     /// Write `body` to the document `path` at `at`: the library has the text at once, and the
     /// write holds what the file had before (WRITE-13); `new` for the first save of a new note.
-    Write { path: std::path::PathBuf, body: String, at: chrono::DateTime<chrono::Local>, new: bool },
+    Write { path: std::path::PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local>, new: bool },
     /// The file `path` changed outside to `disk` while a write waits: the change merges into the
     /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
     Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
@@ -97,7 +97,7 @@ pub enum Out {
     /// Ask the runtime to write `body` to `path`; `base`: what the file has before; `queued`: the
     /// base is the body of the write before it, which waits (WRITE-2); `new`: a new note, which a
     /// file that is there does not take (NOTE-35).
-    Write { path: std::path::PathBuf, body: String, base: Option<String>, queued: bool, new: bool },
+    Write { path: std::path::PathBuf, body: crate::text::shared::Shared, base: Option<crate::text::shared::Shared>, queued: bool, new: bool },
     /// A command that the library asks for: a load of the documents, a scan of the tree. It goes
     /// to the runtime after the commands of the root.
     Cmd(crate::core::app::Cmd),
@@ -139,7 +139,7 @@ impl Docs {
 
     /// The load that waited when the model asked for the write of `text` to `path` still waits:
     /// it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
-    pub fn load_from_before(&self, path: &std::path::Path, text: &str) -> bool {
+    pub fn load_from_before(&self, path: &std::path::Path, text: &crate::text::shared::Shared) -> bool {
         self.load_before.before(path, text, self.files.waiting_load())
     }
 
@@ -202,12 +202,12 @@ impl Docs {
         if let Some(WritesOut::Meets(own)) = outs.first() {
             return Some(backups::keep_both(self, path, own.clone()));
         }
-        let merged = outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?;
+        let merged = crate::text::shared::Shared::from(outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?);
         let text = merged.trim_end_matches('\n').to_string();
         crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
         self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
         self.load_before.asked(&path, &merged, self.files.waiting_load());
-        Some(vec![loads::write(self, path, merged, (Some(disk), false, false))])
+        Some(vec![loads::write(self, path, merged, (Some(disk.into()), false, false))])
     }
 
     /// The history of the editor goes to the store of the histories.

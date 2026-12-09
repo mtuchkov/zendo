@@ -39,7 +39,7 @@ pub enum Msg {
     /// What a look found, for the agent session `session`.
     Seen { seen: Box<crate::docs::disk::Seen>, session: usize },
     /// The model has the text `body` of `path` since `at`, before the disk has it.
-    HasText { path: PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
+    HasText { path: PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local> },
     /// The reader goes to `place` when the text of the open document comes; take the place.
     WhenOpen(crate::core::app::Place),
     TakePlace,
@@ -53,7 +53,7 @@ pub enum Msg {
     /// The date of today.
     Today(chrono::NaiveDate),
     /// The document `path` is on disk with `body` since `at`.
-    Saved { path: PathBuf, body: String, at: chrono::DateTime<chrono::Local> },
+    Saved { path: PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local> },
     /// The file `old` is `new` now.
     Moved { old: PathBuf, new: PathBuf },
     /// Note `i` of the notes folder shows; the file `path` opens.

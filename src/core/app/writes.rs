@@ -6,29 +6,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// The base of a write (WRITE-13): the hash of the bytes of the file as the model knows it, with
-/// the new lines at its end. The runtime writes only over a file with this hash (WRITE-10).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BaseHash([u8; 32]);
-
-impl BaseHash {
-    pub fn of(text: &str) -> Self {
-        Self::of_bytes(text.as_bytes())
-    }
-
-    pub fn of_bytes(bytes: &[u8]) -> Self {
-        use sha2::Digest;
-        Self(sha2::Sha256::digest(bytes).into())
-    }
-}
-
-/// What a write is built on (WRITE-13, WRITE-2): the text of the file, none for no file; with
-/// `queued`, that text is the body of the write before it, which still waits or runs.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Base {
-    pub text: Option<String>,
-    pub queued: bool,
-}
+#[path = "writes_base.rs"]
+mod base;
+pub use base::{Base, BaseHash};
+use crate::text::shared::Shared;
 
 /// What goes on when no write of a path waits any more.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,9 +22,9 @@ pub enum AfterWrite {
 struct Waiting {
     /// The file as the runtime last told it, or as the model knew it at the first request; none:
     /// no file.
-    disk: Option<String>,
+    disk: Option<Shared>,
     /// The text of the last request.
-    latest: String,
+    latest: Shared,
     after: Vec<AfterWrite>,
     /// What the file holds is not known: the next change from outside meets the text unless it
     /// is the text (S74-2).
@@ -64,7 +45,8 @@ struct Waiting {
     via: Vec<PathBuf>,
 }
 
-/// Texts are the whole texts of the files, with the new lines at their end (WRITE-13).
+/// Texts are the whole texts of the files, with the new lines at their end (WRITE-13), shared with
+/// the library and the commands (BUDGET-1).
 #[derive(Debug, Default)]
 pub struct Writes {
     waiting: HashMap<PathBuf, Waiting>,
@@ -73,7 +55,7 @@ pub struct Writes {
     /// A write of this path with this text failed during an exit, and zendo stayed open: the next
     /// exit does not stop for it. A new text of the path or a write that ends clears it (WRITE-7,
     /// S76-3).
-    exit_stopped: Vec<(PathBuf, String)>,
+    exit_stopped: Vec<(PathBuf, Shared)>,
     /// The requests of each path that the runtime has ended (S76-21).
     ends: ends::Ends,
     /// The files that another program deleted after their write failed, and that the one more
@@ -85,23 +67,23 @@ impl Writes {
     /// The model asks for the write of `text` to `path`, and knows that the file holds `known`.
     /// Gives the base of the command: what the file holds when the command runs, if nothing
     /// changes it from outside. That is the text of the request before this one, while one waits.
-    fn ask(&mut self, path: &Path, text: &str, known: Option<&str>) -> Base {
-        self.exit_stopped.retain(|(stopped, was)| stopped != path || was == text);
+    fn ask(&mut self, path: &Path, text: Shared, known: Option<Shared>) -> Base {
+        self.exit_stopped.retain(|(stopped, was)| stopped != path || *was == text);
         self.base_of(path, text, known)
     }
 
     /// The base of a new request of `text` to `path`.
-    fn base_of(&mut self, path: &Path, text: &str, known: Option<&str>) -> Base {
+    fn base_of(&mut self, path: &Path, text: Shared, known: Option<Shared>) -> Base {
         match self.waiting.get_mut(path) {
             // After a failed write, the file holds what it held before it (S76-15).
             Some(waiting) if waiting.failed => {
-                (waiting.failed, waiting.latest) = (false, text.to_string());
+                (waiting.failed, waiting.latest) = (false, text);
                 Base { text: waiting.disk.clone(), queued: false }
             }
-            Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text.to_string())), queued: true },
+            Some(waiting) => Base { text: Some(std::mem::replace(&mut waiting.latest, text)), queued: true },
             None => {
-                self.waiting.insert(path.to_path_buf(), Waiting { disk: known.map(str::to_string), latest: text.to_string(), after: Vec::new(), unknown: false, failed: false, last_failed: false, known: false, gone: false, via: Vec::new() });
-                Base { text: known.map(str::to_string), queued: false }
+                self.waiting.insert(path.to_path_buf(), Waiting { disk: known.clone(), latest: text, after: Vec::new(), unknown: false, failed: false, last_failed: false, known: false, gone: false, via: Vec::new() });
+                Base { text: known, queued: false }
             }
         }
     }
@@ -128,15 +110,15 @@ impl Writes {
 
     /// The runtime wrote: the file holds `disk`. Gives the steps that go on now, when that was
     /// the last request for the path.
-    fn written(&mut self, path: &Path, disk: &str) -> Vec<AfterWrite> {
+    fn written(&mut self, path: &Path, disk: &Shared) -> Vec<AfterWrite> {
         self.exit_stopped.retain(|(stopped, _)| stopped != path);
         let Some(waiting) = self.waiting.get_mut(path) else { return Vec::new() };
-        (waiting.disk, waiting.last_failed) = (Some(disk.to_string()), false);
+        (waiting.disk, waiting.last_failed) = (Some(disk.clone()), false);
         // A file that another program deleted after a failed write has the text again (S76-24).
-        if std::mem::take(&mut waiting.gone) && waiting.latest == disk {
+        if std::mem::take(&mut waiting.gone) && waiting.latest == *disk {
             self.again.push(path.to_path_buf());
         }
-        if waiting.latest != disk {
+        if waiting.latest != *disk {
             return Vec::new();
         }
         self.waiting.remove(path).map(|waiting| waiting.after).unwrap_or_default()
@@ -156,16 +138,16 @@ impl Writes {
         waiting.last_failed = false;
         let told = match std::mem::take(&mut waiting.unknown) {
             true if waiting.latest == disk => Ok(disk.to_string()),
-            true => Err(waiting.latest.clone()),
+            true => Err(waiting.latest.to_string()),
             false if waiting.disk.as_deref() == Some(disk) => {
                 waiting.known = true;
                 return None;
             }
-            false => crate::text::merge3::merge3(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk).ok_or_else(|| waiting.latest.clone()),
+            false => crate::text::merge3::merge3(waiting.disk.as_deref().unwrap_or(""), &waiting.latest, disk).ok_or_else(|| waiting.latest.to_string()),
         };
-        waiting.disk = Some(disk.to_string());
+        waiting.disk = Some(disk.into());
         if let Ok(text) = &told {
-            waiting.latest = text.clone();
+            waiting.latest = text.into();
         }
         Some(told)
     }
@@ -173,6 +155,7 @@ impl Writes {
     /// A backup of `path` waits: so do its writes, with `text` as the text that waits when none
     /// does yet, on the file that holds `disk` (WRITE-26).
     fn hold(&mut self, path: PathBuf, text: Option<String>, disk: Option<String>) {
+        let (text, disk) = (text.map(Shared::from), disk.map(Shared::from));
         if let Some(latest) = text.filter(|_| !self.waiting.contains_key(&path)) {
             self.waiting.insert(path.clone(), Waiting { disk: disk.clone(), latest, after: Vec::new(), unknown: false, failed: false, last_failed: false, known: false, gone: false, via: Vec::new() });
         }
@@ -192,12 +175,12 @@ impl Writes {
         self.held.remove(path);
         let waiting = self.waiting.get_mut(path)?;
         if let Some(text) = text {
-            waiting.latest = text;
+            waiting.latest = text.into();
         }
         if let Some(disk) = disk {
-            waiting.disk = Some(disk);
+            waiting.disk = Some(disk.into());
         }
-        if !write || waiting.disk.as_deref() == Some(waiting.latest.as_str()) {
+        if !write || waiting.disk.as_ref() == Some(&waiting.latest) {
             self.waiting.remove(path);
             return None;
         }
@@ -215,7 +198,7 @@ impl Writes {
 
     /// What the file `path` held when the model knew it last, and the text that waits for it.
     pub(crate) fn text_of(&self, path: &Path) -> Option<(Option<&str>, &str)> {
-        self.waiting.get(path).map(|waiting| (waiting.disk.as_deref(), waiting.latest.as_str()))
+        self.waiting.get(path).map(|waiting| (waiting.disk.as_deref(), &*waiting.latest))
     }
 
     /// The files that another program deleted after their write failed, and that a write of zendo

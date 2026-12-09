@@ -27,7 +27,7 @@ pub(super) struct Ask {
 
 /// A write whose name a held move goes to: its path, its text, its base, whether it waits on the
 /// write before it, and whether it is of a new note.
-pub(super) type HeldWrite = (PathBuf, String, (Option<String>, bool, bool));
+pub(super) type HeldWrite = (PathBuf, crate::text::shared::Shared, (Option<crate::text::shared::Shared>, bool, bool));
 
 /// A held write, with the move whose answer it waits for, as its old and new names, and the name
 /// under which the writes count it.
@@ -231,7 +231,7 @@ impl Docs {
     /// of the library, after the moves of the same step.
     fn send_held(&mut self, (path, body, base): HeldWrite) -> Out {
         match loads::write(self, path, body, base) {
-            Out::Write { path, body, base, queued, new } => Out::Cmd(crate::core::app::Cmd::WriteNote { path, body, base: base.as_deref().map(crate::core::app::BaseHash::of), queued, new }),
+            Out::Write { path, body, base, queued, new } => Out::Cmd(crate::core::app::Cmd::WriteNote { path, body, base: base.map(crate::core::app::BaseHash::shared), queued, new }),
             other => other,
         }
     }
