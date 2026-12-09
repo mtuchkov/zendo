@@ -1,0 +1,301 @@
+//! Write mode of a large document with the answers of a fake runtime: the scan, the reads and the
+//! save of a text in memory, in blocks of 1 KiB, each block with the sum of its bytes.
+use crate::core::app::{App, Cmd, Commands, Focus, Msg};
+use crate::core::docs::large::{LargeCmd, LargeMsg, Saved, Scan, Stamp, Step};
+use crate::text::windows::LineIndex;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::path::PathBuf;
+
+/// The budget of the windows in these tests: a head and a tail of 8 KiB, a ring of 48 KiB.
+const BUDGET: u64 = 64 << 10;
+
+/// `lines` lines of 12 bytes, `line 000000` on.
+fn text(lines: usize) -> String {
+    (0..lines).map(|n| format!("line {n:06}\n")).collect()
+}
+
+fn step(app: &mut App, msg: Msg) -> Vec<Cmd> {
+    crate::core::app::step::update(app, msg, crate::testing::now())
+}
+
+fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
+    step(app, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)))
+}
+
+fn typed(app: &mut App, words: &str) -> Vec<Cmd> {
+    words.chars().flat_map(|c| key(app, KeyCode::Char(c))).collect()
+}
+
+/// The commands of large documents among `cmds`, without the ones that a cancel among them ends.
+fn asks(cmds: &[Cmd]) -> Vec<LargeCmd> {
+    let cancelled = |ask: &LargeCmd| cmds.iter().any(|cmd| matches!(cmd, Cmd::Cancel(task, ticket) if (*task, *ticket) == ask.task()));
+    cmds.iter().filter_map(|cmd| if let Cmd::Large(ask) = cmd { Some(ask.clone()) } else { None }).filter(|ask| !cancelled(ask)).collect()
+}
+
+/// The scan of `text`: each block of 1 KiB has the sum of its bytes, which a change of a byte
+/// changes.
+fn scan_of(text: &str) -> Scan {
+    let mut index = LineIndex::new(1024);
+    index.push(text.as_bytes());
+    let sums = text.as_bytes().chunks(1024).map(|block| block.iter().map(|byte| u64::from(*byte)).sum()).collect();
+    Scan { index, sums, stamp: Stamp { len: text.len() as u64, ..Stamp::default() } }
+}
+
+/// The answer of the runtime to the scan or the read `ask` for the file that holds `text`; none
+/// for a save.
+fn answer(ask: &LargeCmd, text: &str) -> Option<Msg> {
+    Some(Msg::Large(match ask.clone() {
+        LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(text))), grown: false, more: false },
+        LargeCmd::Read { doc, part, ticket, read, .. } => {
+            let bytes = text.as_bytes()[usize::try_from(read.bytes.start).unwrap()..usize::try_from(read.bytes.end).unwrap()].to_vec();
+            LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false }
+        }
+        LargeCmd::Save { .. } => return None,
+    }))
+}
+
+/// Answers each scan and read of `asks`, and of the answers, until none is left.
+fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<LargeCmd>) {
+    while let Some(ask) = asks_now.pop() {
+        if let Some(msg) = answer(&ask, text) {
+            asks_now.extend(asks(&step(app, msg)));
+        }
+    }
+}
+
+/// The app on a screen of 100 by 30 with the large document `/r/big.log` of `text` open in write
+/// mode, its scan and its first reads answered.
+fn writing(text: &str) -> App {
+    let mut app = crate::core::app::new::tests::app();
+    step(&mut app, Msg::Resize { width: 100, height: 30 });
+    let mut cmds = Commands::default();
+    crate::core::app::files::open_file(&mut app, &mut cmds, PathBuf::from("/r/big.log"));
+    let out = crate::core::app::step::finish(&mut app, cmds);
+    let ticket = out.iter().find_map(|cmd| if let Cmd::OpenDocument { ticket, .. } = cmd { Some(*ticket) } else { None }).expect("the open");
+    app.focus = Focus::Note;
+    let scan = asks(&step(&mut app, Msg::LargeOpened { ticket, path: PathBuf::from("/r/big.log"), budget: BUDGET }));
+    answer_all(&mut app, text, scan);
+    key(&mut app, KeyCode::Char('i'));
+    assert!(crate::core::app::write_large::writes(&app), "write mode is on");
+    app
+}
+
+/// The rows of the screen.
+fn screen(app: &mut App) -> Vec<String> {
+    let at = crate::testing::now();
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).expect("a terminal");
+    terminal.draw(|f| drop(crate::core::ui::draw(f, app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).expect("a draw");
+    let buffer = terminal.backend().buffer().clone();
+    (0..30).map(|y| (0..100).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>()).collect()
+}
+
+fn shows(app: &mut App, words: &str) -> bool {
+    screen(app).iter().any(|row| row.contains(words))
+}
+
+fn flash(app: &App) -> String {
+    app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+}
+
+/// The one save among `cmds`: its draft applied to `text`, and the answer that it wrote.
+fn save_of(cmds: &[Cmd], text: &str) -> (String, LargeMsg) {
+    let saves: Vec<LargeCmd> = asks(cmds).into_iter().filter(|ask| matches!(ask, LargeCmd::Save { .. })).collect();
+    let [LargeCmd::Save { doc, ticket, path, draft }] = &saves[..] else { panic!("one save: {saves:?}") };
+    let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).expect("the edits are over the file")).unwrap();
+    (saved, LargeMsg::Saved { doc: *doc, ticket: *ticket, path: path.clone(), answer: Ok(Saved::Written) })
+}
+
+/// The answer `msg` with `saved` in place of what the save did.
+fn told(msg: LargeMsg, saved: Saved) -> Msg {
+    let LargeMsg::Saved { doc, ticket, path, .. } = msg else { panic!("no save") };
+    Msg::Large(LargeMsg::Saved { doc, ticket, path, answer: Ok(saved) })
+}
+
+/// The commands of `f` on the app.
+fn run(app: &mut App, f: impl FnOnce(&mut App, &mut Commands)) -> Vec<Cmd> {
+    let mut cmds = Commands::default();
+    f(app, &mut cmds);
+    crate::core::app::step::finish(app, cmds)
+}
+
+// DOC-32, DOC-27: `i` on a large document starts write mode over its windows; a typed word shows in
+// the document, and the edits hold the edited line only, not a copy of the file. Esc asks for the
+// save of the draft off the loop, and read mode shows the edit.
+#[test]
+fn a_large_document_opens_in_write_mode() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "new ");
+    assert!(shows(&mut app, "new line 000000"), "{:?}", &screen(&mut app)[..3]);
+    let memory = app.docs.large().writing().expect("the draft").memory();
+    assert!(memory < 4096, "the edits hold the line, not the file: {memory}");
+    let (saved, _) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    assert_eq!(saved, format!("new {text}"));
+    assert!(!crate::core::app::write_large::writes(&app) && shows(&mut app, "new line 000000"));
+}
+
+// DOC-31, DOC-28: a save that wrote the file scans it again; the view keeps the saved lines while
+// the windows of the new scan are read, with no "loading" row, and the draft starts over the new
+// scan with no edit.
+#[test]
+fn a_written_save_scans_the_file_again_and_the_view_keeps_its_lines() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "ab");
+    let (saved, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    assert!(matches!(&scan[..], [LargeCmd::Index { .. }]), "a scan: {scan:?}");
+    let reads = asks(&step(&mut app, answer(&scan[0], &saved).unwrap()));
+    assert!(!reads.is_empty(), "the new windows are read");
+    assert!(shows(&mut app, "abline 000000") && !shows(&mut app, "loading"), "{:?}", &screen(&mut app)[..3]);
+    answer_all(&mut app, &saved, reads);
+    assert!(shows(&mut app, "abline 000000"));
+    assert!(!app.docs.large().writing().unwrap().unsaved() && !app.docs.large().saving());
+}
+
+// DOC-31: the edits made while a save runs stay over the file that it wrote: the draft over the new
+// scan does them again, and the next save writes them.
+#[test]
+fn the_edits_during_a_save_stay_over_the_saved_file() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (saved, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Home);
+    typed(&mut app, "b");
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    answer_all(&mut app, &saved, scan);
+    assert!(shows(&mut app, "aline 000000") && shows(&mut app, "bline 000001"));
+    let (again, _) = save_of(&key(&mut app, KeyCode::Esc), &saved);
+    assert!(again.starts_with("aline 000000\nbline 000001\nline 000002\n"), "{}", &again[..40]);
+}
+
+// A6W-102, WRITE-18: a save that met a change of the file writes nothing and keeps the edits, not
+// saved; the view shows the file on the disk, a key does not edit it, the first esc says why, and
+// the second esc drops the edits.
+#[test]
+fn a_changed_file_makes_the_save_a_conflict_and_keeps_the_edits() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    let scan = asks(&step(&mut app, told(written, Saved::Changed)));
+    assert!(flash(&app).contains("changed on the disk"), "{}", flash(&app));
+    let theirs = text.replacen("line 000000", "LINE 000000", 1);
+    answer_all(&mut app, &theirs, scan);
+    let writing = app.docs.large().writing().unwrap();
+    assert!(writing.conflict() && writing.unsaved(), "the edits stay, not saved");
+    assert!(shows(&mut app, "LINE 000000") && !shows(&mut app, "mine "), "the view shows the disk");
+    key(&mut app, KeyCode::Char('i'));
+    typed(&mut app, "x");
+    assert!(flash(&app).contains("changed on the disk") && !shows(&mut app, "xLINE"));
+    assert!(asks(&key(&mut app, KeyCode::Esc)).is_empty(), "no save over the change");
+    assert!(crate::core::app::write_large::writes(&app) && app.docs.large().writing().unwrap().warned());
+    key(&mut app, KeyCode::Esc);
+    assert!(!crate::core::app::write_large::writes(&app) && !app.docs.large().writing().unwrap().unsaved());
+}
+
+// A6W-102: a new scan of other bytes while edits are not saved makes them a conflict, also with as
+// many lines as before; a scan that sees the bytes of their base again ends it.
+#[test]
+fn a_new_scan_with_unsaved_edits_is_a_conflict() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "mine ");
+    let scan = asks(&run(&mut app, crate::core::app::read::large::touched));
+    answer_all(&mut app, &text.replacen("000001", "999999", 1), scan);
+    assert!(app.docs.large().writing().unwrap().conflict());
+    let scan = asks(&run(&mut app, crate::core::app::read::large::touched));
+    answer_all(&mut app, &text, scan);
+    assert!(!app.docs.large().writing().unwrap().conflict() && shows(&mut app, "mine line 000000"));
+}
+
+// DOC-28: a line that is not read yet shows "loading" and is not edited; the key says why.
+#[test]
+fn a_line_not_read_cannot_be_edited() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    key(&mut app, KeyCode::Esc);
+    let reads = asks(&(0..30).flat_map(|_| key(&mut app, KeyCode::PageDown)).collect::<Vec<_>>());
+    assert!(!reads.is_empty() && shows(&mut app, "loading"), "a page far from the head waits for its read");
+    key(&mut app, KeyCode::Char('i'));
+    typed(&mut app, "x");
+    assert!(flash(&app).contains("still loading"), "{}", flash(&app));
+    assert!(!app.docs.large().writing().unwrap().draft().edits().edited());
+}
+
+// DOC-32: undo takes back the edits, and redo does them again.
+#[test]
+fn undo_and_redo_work_on_the_edits() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "ab");
+    key(&mut app, KeyCode::Enter);
+    assert!(shows(&mut app, "ab ") && shows(&mut app, "line 000000"));
+    let undo = |app: &mut App| step(app, Msg::Key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL)));
+    undo(&mut app);
+    assert!(shows(&mut app, "abline 000000"), "the new line is undone");
+    undo(&mut app);
+    assert!(!shows(&mut app, "abline") && shows(&mut app, "line 000000"), "the typing is undone");
+    step(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL)));
+    assert!(shows(&mut app, "abline 000000"));
+}
+
+// WRITE-26, A6W-110: a save that meets a backup that waits writes nothing; the question of the
+// backup shows with the bytes of the two files, not their text.
+#[test]
+fn a_waiting_backup_asks_its_question_without_the_texts() {
+    use crate::core::docs::large::{Sized, Waiting};
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "x");
+    let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    let sized = |len: u64| Some(Sized { len, hash: crate::core::app::BaseHash::of_bytes(&len.to_le_bytes()) });
+    let waiting = Waiting { path: PathBuf::from("/r/big.log"), backup: PathBuf::from("/r/big.log~~"), file: sized(240_000), kept: sized(239_000) };
+    step(&mut app, told(written, Saved::Waits(waiting)));
+    let (path, words) = app.docs.conflicts().shown().expect("the question shows");
+    assert_eq!(path, std::path::Path::new("/r/big.log"));
+    assert!(words.contains("240000 bytes"), "{words}");
+    assert!(app.docs.large().writing().unwrap().unsaved(), "the edits stay");
+}
+
+// WRITE-7: the quit sends the save of the edits, and the exit waits for its answer; a save that
+// met a change keeps zendo open once.
+#[test]
+fn the_quit_saves_the_edits_and_waits_for_the_save() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "x");
+    let (_, written) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
+    assert!(app.quit && !crate::core::app::cli::writes_done(&app), "the exit waits for the save");
+    step(&mut app, told(written, Saved::Changed));
+    assert!(!app.quit && flash(&app).contains("quit again"), "{}", flash(&app));
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(app.quit, "the second quit leaves");
+}
+
+// DOC-32: write mode of a large document shows no line numbers: each row starts with its text.
+#[test]
+fn write_mode_of_a_large_document_shows_no_line_numbers() {
+    let mut app = writing(&text(20_000));
+    let rows = screen(&mut app);
+    let row = rows.iter().find(|row| row.contains("line 000001")).expect("the second line");
+    assert!(row.trim_start().starts_with("line 000001") && !row.contains(" 2 "), "{row}");
+}
+
+// WRITE-9, DOC-31: the edits of a large document are saved after a pause of the typing, once; the
+// next save waits for the next change.
+#[test]
+fn the_autosave_saves_the_edits_after_a_pause() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "x");
+    let edited = app.wakes.large_edited.expect("the time of the edit");
+    assert!(crate::core::app::wake::timers(&app).iter().any(|(name, at)| *name == "autosave" && at.is_some_and(|at| at > edited)));
+    let later = crate::testing::at(edited + std::time::Duration::from_secs(2));
+    let cmds = crate::core::app::step::update(&mut app, Msg::Tick, later);
+    let (saved, _) = save_of(&cmds, &text);
+    assert_eq!(saved, format!("x{text}"));
+    assert!(crate::core::app::step::update(&mut app, Msg::Tick, later).iter().all(|cmd| !matches!(cmd, Cmd::Large(LargeCmd::Save { .. }))));
+}

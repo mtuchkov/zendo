@@ -28,13 +28,17 @@ use crate::text::windows::{Kind, LineIndex, Read};
 
 mod answer;
 mod draft;
+mod editing;
 mod owner;
 mod registry;
 mod view;
+mod write;
 
-pub use draft::{Base, Draft};
+pub use draft::{Base, Draft, Saved, Sized, Waiting};
+pub use editing::{CONFLICT, Edit};
 pub use owner::Large;
-pub use registry::{LargeDocs, LargeEvent};
+pub use write::{Op, Writing};
+pub use registry::{LargeDocs, LargeEvent, Step};
 pub use view::{Move, View};
 
 impl super::Docs {
@@ -66,6 +70,8 @@ pub enum Part {
     Tail,
     Place,
     Ahead,
+    /// The save of the edits (DOC-31).
+    Save,
 }
 
 impl From<Kind> for Part {
@@ -142,6 +148,9 @@ pub enum LargeCmd {
     /// Read the bytes of `read` of the file `path`, and only them, for `part`, if the file is
     /// still the file that `check` names.
     Read { doc: u64, part: Part, ticket: Ticket, path: PathBuf, read: Read, check: Box<Check> },
+    /// Save the edits of `draft` over the file `path` if it still has the bytes of the base of the
+    /// draft (DOC-31, A6W-102). It goes in order with the writes of the documents (WRITE-1).
+    Save { doc: u64, ticket: Ticket, path: PathBuf, draft: Box<Draft> },
 }
 
 /// The answer of a `LargeCmd`, with its document and ticket.
@@ -152,6 +161,8 @@ pub enum LargeMsg {
     Indexed { doc: u64, ticket: Ticket, answer: Result<Box<Scan>, Failure>, grown: bool, more: bool },
     /// `grown`: the file grew since the scan; the text of the read is right all the same.
     Read { doc: u64, part: Part, ticket: Ticket, read: Read, answer: Result<Vec<u8>, Failure>, grown: bool },
+    /// What the save of `path` did, or the words of its failure.
+    Saved { doc: u64, ticket: Ticket, path: PathBuf, answer: Result<Saved, String> },
 }
 
 impl LargeCmd {
@@ -160,6 +171,7 @@ impl LargeCmd {
         match self {
             LargeCmd::Index { doc, ticket, .. } => (Task::Large(*doc, Part::Index), *ticket),
             LargeCmd::Read { doc, part, ticket, .. } => (Task::Large(*doc, *part), *ticket),
+            LargeCmd::Save { doc, ticket, .. } => (Task::Large(*doc, Part::Save), *ticket),
         }
     }
 
@@ -168,6 +180,7 @@ impl LargeCmd {
         match self {
             LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
             LargeCmd::Read { doc, part, ticket, read, .. } => LargeMsg::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
+            LargeCmd::Save { doc, ticket, path, .. } => LargeMsg::Saved { doc, ticket, path, answer: Err(error) },
         }
     }
 }
@@ -176,7 +189,7 @@ impl LargeMsg {
     /// The document that the answer is for.
     pub fn doc(&self) -> u64 {
         match self {
-            LargeMsg::Indexed { doc, .. } | LargeMsg::Read { doc, .. } => *doc,
+            LargeMsg::Indexed { doc, .. } | LargeMsg::Read { doc, .. } | LargeMsg::Saved { doc, .. } => *doc,
         }
     }
 }

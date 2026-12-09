@@ -16,8 +16,14 @@ impl super::Large {
             return Vec::new();
         }
         match msg {
-            LargeMsg::Indexed { ticket, answer, grown, more, .. } => self.indexed(ticket, answer, (grown, more)),
+            LargeMsg::Indexed { ticket, answer, grown, more, .. } => {
+                let mut cmds = self.indexed(ticket, answer, (grown, more));
+                cmds.extend(self.save_due());
+                cmds
+            }
             LargeMsg::Read { part, ticket, read, answer, grown, .. } => self.read((part, ticket), &read, answer, grown),
+            // The registry gives the answer of a save with the view (`saved`).
+            LargeMsg::Saved { .. } => Vec::new(),
         }
     }
 
@@ -32,7 +38,13 @@ impl super::Large {
         }
         let again = std::mem::take(&mut self.again);
         let scan = match answer {
-            Ok(scan) => *scan,
+            Ok(scan) => {
+                // The edits of write mode start over the scan, or keep their base (A6W-102).
+                if let Some(writing) = self.writing.as_mut() {
+                    writing.scanned(&scan);
+                }
+                *scan
+            }
             Err(failure) => {
                 if failure == Failure::Changed {
                     *self.scanned.edit() = old;

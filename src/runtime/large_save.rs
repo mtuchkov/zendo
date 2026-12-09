@@ -17,44 +17,15 @@
 use std::borrow::Cow;
 use std::fs::File;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::block_sum::Sum;
 use super::perform_files::not_utf8;
 use super::write_locked::{Over, under_lock};
 use crate::atomic::Step;
 use crate::core::app::BaseHash;
+pub use crate::core::docs::large::{Saved, Sized, Waiting};
 use crate::core::docs::large::{Base, Draft};
-
-/// What a save did.
-#[derive(Debug)]
-pub enum Saved {
-    /// The file holds the edited text.
-    Written,
-    /// The file is not the file that the edits are over, or is gone: nothing is written.
-    Changed,
-    /// A backup `name~~` waits for the choice of the user: nothing is written (WRITE-26).
-    Waits(Waiting),
-}
-
-/// A backup that stops a save, without the text of the two files.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Waiting {
-    pub path: PathBuf,
-    pub backup: PathBuf,
-    /// The file; none when it is not there.
-    pub file: Option<Sized>,
-    /// The backup; none when it does not read as a file.
-    pub kept: Option<Sized>,
-}
-
-/// One of the two files of a backup that waits: its bytes, and the hash of its bytes, the hash that
-/// a choice of the user names (`Reconcile::Choose`, WRITE-29).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Sized {
-    pub len: u64,
-    pub hash: BaseHash,
-}
 
 /// Saves the edits of `draft` over the file `path`, under its lock in `locks`, if the file still
 /// has the bytes of the base of the draft.

@@ -22,6 +22,9 @@ pub enum Version {
     Text(String),
     /// Bytes that are not UTF-8 text: no valid content (WRITE-27).
     Bytes(BaseHash),
+    /// A file larger than the budget of the windows of a document: its bytes and their hash, and
+    /// not its text, which the core does not hold (DOC-27, A6W-110).
+    Large { len: u64, hash: BaseHash },
 }
 
 impl Version {
@@ -38,8 +41,14 @@ impl Version {
         match self {
             Version::Missing => None,
             Version::Text(text) => Some(BaseHash::of(text)),
-            Version::Bytes(hash) => Some(hash.clone()),
+            Version::Bytes(hash) | Version::Large { hash, .. } => Some(hash.clone()),
         }
+    }
+
+    /// Whether the version holds valid content: a text, or a large text that the core does not
+    /// hold (WRITE-27).
+    pub fn valid(&self) -> bool {
+        matches!(self, Version::Text(_) | Version::Large { .. })
     }
 
     pub fn text(&self) -> Option<&str> {

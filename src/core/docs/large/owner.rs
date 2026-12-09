@@ -28,7 +28,7 @@ pub(super) fn slot(part: Part) -> usize {
 #[derive(Debug)]
 pub struct Large {
     pub(super) doc: u64,
-    path: PathBuf,
+    pub(super) path: PathBuf,
     pub(super) shape: Shape,
     /// The windows of the latest scan; none before the first scan ends or after a failure. While
     /// a scan waits, the windows of the scan before stay for an append (A6W-20), and show nothing.
@@ -70,6 +70,8 @@ pub struct Large {
     /// the reads of the head, the tail and the view end, so that a file that the watch tells of
     /// faster than a scan ends still shows its lines between two scans (A6W-51).
     pub(super) pending: bool,
+    /// Write mode, and the edits that are not saved yet (DOC-32).
+    pub(super) writing: Option<super::write::Writing>,
 }
 
 impl Large {
@@ -77,7 +79,7 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Cmd>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], placed: None, view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false };
+        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], placed: None, view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false, writing: None };
         let cmds = large.scan();
         (large, cmds)
     }
@@ -93,14 +95,15 @@ impl Large {
 
     /// The windows that the view shows: of the last scan, also while a new scan runs, which may
     /// extend them or give new ones (A6W-51); none after a stop.
-    fn kept(&self) -> Option<&Scanned> {
+    pub(super) fn kept(&self) -> Option<&Scanned> {
         self.scanned.value().as_ref().filter(|_| !self.stopped)
     }
 
     /// The lines of the document, once its scan ended; while a new scan runs, the lines of the
-    /// scan before.
+    /// scan before; with the edits of write mode over the windows, the lines of the edited text.
     pub fn lines(&self) -> Option<usize> {
-        self.kept().map(|scanned| scanned.windows.index().lines())
+        let edited = self.writing.as_ref().filter(|writing| writing.over).map(|writing| writing.draft().edits().lines());
+        self.kept().map(|scanned| edited.unwrap_or_else(|| scanned.windows.index().lines()))
     }
 
     /// The words of the last failure, until a good answer of a scan or a read.
@@ -114,6 +117,7 @@ impl Large {
     /// good read of any part end it, as the read that saw the last change may not be asked again
     /// (A6W-40): a file that changes at each read stops also while the view moves (A6W-52).
     pub fn show(&mut self, view: Range<usize>) -> Vec<Cmd> {
+        let view = self.file_view(view);
         if !self.stopped && self.view.as_ref() != Some(&view) {
             self.changed = None;
         }
@@ -166,7 +170,9 @@ impl Large {
     }
 
     /// A line of the view for each line of `view` in the document; a line that no window holds is
-    /// loading, or failed after a failure, and a line past the end has no row.
+    /// loading, or failed after a failure, and a line past the end has no row. With the edits of
+    /// write mode over the windows, the lines of the edited text; a line that the windows of the
+    /// scan after a save do not hold yet shows as before the save.
     pub fn rows(&self, view: Range<usize>) -> Vec<Row<'_>> {
         let missing = if self.failed.is_some() { Row::Failed } else { Row::Loading };
         let Some(scanned) = self.kept() else { return view.map(|_| missing.clone()).collect() };
@@ -176,7 +182,9 @@ impl Large {
             Line::NotRead => Some(missing.clone()),
             Line::Past => None,
         };
-        scanned.windows.lines(view).map_while(row).collect()
+        let Some(writing) = self.writing.as_ref().filter(|writing| writing.over) else { return scanned.windows.lines(view).map_while(row).collect() };
+        let lines = writing.draft().edits().lines_of(&scanned.windows, view.clone()).zip(view);
+        lines.map(|(line, n)| if let (Line::NotRead, Some(text)) = (&line, writing.snapshot(n)) { Line::Held(text.into()) } else { line }).map_while(row).collect()
     }
 
     /// The bytes of `line` as the index guesses them, for the height of a line not read yet

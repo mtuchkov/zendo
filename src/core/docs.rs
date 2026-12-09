@@ -250,7 +250,7 @@ impl Docs {
                 moves::follow(self, old, new, follow == Follow::Now);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
-            Msg::Large(event) => self.large.event(event).into_iter().map(Out::Cmd).collect(),
+            Msg::Large(event) => self.large.event(event),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]

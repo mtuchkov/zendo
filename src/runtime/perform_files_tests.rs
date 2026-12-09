@@ -15,7 +15,8 @@ fn key(a: &mut Driver, code: KeyCode) {
 
 // A6b draft (stage 3a): a file longer than the budget of its windows (lowered to 1 MiB) opens
 // from them: no note holds its text, the scan and the reads of the runtime fill the view, End
-// shows its last line and Home its first, and write mode is refused.
+// shows its last line and Home its first; write mode edits it, and esc saves the edit (A6b
+// stage 5b, DOC-32, DOC-31).
 #[test]
 fn a_large_file_opens_from_its_windows() {
     let root = crate::test_folder::temp("zendo-large-open");
@@ -37,10 +38,12 @@ fn a_large_file_opens_from_its_windows() {
     assert!(end.contains("log line 299999") && !end.contains("loading"), "the tail shows");
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Read, "write mode is refused");
-    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-    assert!(flash.contains("larger than 1 MB") && flash.contains("does not edit it yet"), "the line says why: {flash}");
-    assert!(std::fs::read_to_string(&path).unwrap() == text, "the file stays as it is");
+    assert!(crate::core::app::write_large::writes(&a), "write mode is on (DOC-32)");
+    key(&mut a, KeyCode::Char('x'));
+    assert!(std::fs::read_to_string(&path).unwrap() == text, "the file stays as it is until the save");
+    key(&mut a, KeyCode::Esc);
+    assert!(std::fs::read_to_string(&path).unwrap() == format!("x{text}"), "the save writes the edit");
+    assert!(screen(&a).contains("xlog line 000000") && !a.docs.large().saving());
 }
 
 // A6b, A6W-91, FAIL-1: a note that grows past the budget of the windows (lowered to 64 KiB) while

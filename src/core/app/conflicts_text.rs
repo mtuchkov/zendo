@@ -16,9 +16,13 @@ pub(super) fn question(name: &str, waiting: &Waiting) -> String {
     let file = match waiting.versions.as_ref().map(|v| &v.file) {
         Some(Version::Missing) => format!(" {name} is not there."),
         Some(Version::Bytes(_)) => format!(" {name} is not text."),
+        Some(Version::Large { len, .. }) => format!(" {name} has {len} bytes: zendo does not show its changes here."),
         _ => String::new(),
     };
+    let large = waiting.versions.as_ref().is_some_and(|v| matches!(v.backup, Version::Large { .. }) || matches!(v.file, Version::Large { .. }));
     let lost = match waiting.lost.len() {
+        // A large version is not compared on the loop: its size tells it (A6W-110).
+        _ if large => String::new(),
         0 => format!(" The file has each line of {name}~~ that is not empty."),
         1 => format!(" 1 change of {name}~~ is lost with the version from outside:"),
         n => format!(" {n} changes of {name}~~ are lost with the version from outside:"),

@@ -274,7 +274,7 @@ impl Cmd {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
             Cmd::FindLink { .. } => true,
-            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
+            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,

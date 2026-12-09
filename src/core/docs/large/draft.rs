@@ -4,8 +4,41 @@
 //! new scan does not change them. The save writes only over a file that still has those bytes
 //! (WRITE-10); a draft over a scan that is not the scan of the file now is a conflict, never a
 //! write, also when the file has as many lines as before.
+use std::path::PathBuf;
+
 use super::{Scan, Stamp};
+use crate::core::app::BaseHash;
 use crate::text::windows::Edits;
+
+/// What the save of a draft did (DOC-31).
+#[derive(Debug)]
+pub enum Saved {
+    /// The file holds the edited text.
+    Written,
+    /// The file is not the file that the edits are over, or is gone: nothing is written.
+    Changed,
+    /// A backup `name~~` waits for the choice of the user: nothing is written (WRITE-26).
+    Waits(Waiting),
+}
+
+/// A backup that stops a save, without the text of the two files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Waiting {
+    pub path: PathBuf,
+    pub backup: PathBuf,
+    /// The file; none when it is not there.
+    pub file: Option<Sized>,
+    /// The backup; none when it does not read as a file.
+    pub kept: Option<Sized>,
+}
+
+/// One of the two files of a backup that waits: its bytes, and the hash of its bytes, the hash that
+/// a choice of the user names (`Reconcile::Choose`, WRITE-29).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sized {
+    pub len: u64,
+    pub hash: BaseHash,
+}
 
 /// The bytes of the file that the edits of a draft are over: the stamp of the scan, the bytes of a
 /// block of its index, and the sum of each block, the last block as far as the file goes.

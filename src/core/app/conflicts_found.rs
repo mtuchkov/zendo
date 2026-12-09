@@ -41,7 +41,7 @@ impl Conflicts {
             // The hold of the writes marks the text of zendo as not saved (`Docs`, S74-20).
             outs.push(Out::Flash(format!("{name}~~ {was}:{asks} the text of zendo stays in the editor, not saved, and goes into a new {name}~~ after the choice")));
         }
-        if versions.file.text().is_none() && versions.backup.text().is_none() {
+        if !versions.file.valid() && !versions.backup.valid() {
             outs.push(Out::Flash(no_text_failure(&name)));
         } else if versions.file == versions.backup {
             waiting.chosen = Some(Side::File);
@@ -81,7 +81,7 @@ impl Conflicts {
             waiting.kept = Some(BaseHash::of(&text));
             return vec![Out::Ask(Reconcile::Keep { path, text })];
         }
-        let no_text = waiting.versions.as_ref().is_some_and(|v| v.file.text().is_none() && v.backup.text().is_none());
+        let no_text = waiting.versions.as_ref().is_some_and(|v| !v.file.valid() && !v.backup.valid());
         if no_text { vec![Out::Flash(no_text_failure(&name(&path)))] } else { Vec::new() }
     }
 }

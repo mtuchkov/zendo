@@ -2,8 +2,8 @@
 //! windows of a document opens from them, not read whole. The keys that move (down, up, a page,
 //! the top, the end, the wheel) move the view over the line index and ask the owner of the
 //! windows for the lines of the new view, which it reads off the loop: a key never waits for the
-//! disk. Write mode and the actions that need the whole text are refused with a line that says
-//! why, until the writes of a large document come (stage 5).
+//! disk. The actions that need the whole text are refused with a line that says why; write mode
+//! edits over the windows (`write_large`, DOC-32).
 use crate::core::app::{App, Commands, FilesMsg, Mode, Pass};
 use crate::core::docs::large::{LargeEvent, Move};
 use crate::keys::ReadAct;
@@ -14,20 +14,21 @@ fn send(app: &mut App, cmds: &mut Commands, event: LargeEvent) {
 }
 
 /// The lines of the read view of the note pane.
-fn height(app: &App) -> usize {
+pub(crate) fn height(app: &App) -> usize {
     let lay = crate::core::ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     usize::from(crate::core::ui::read_area(app, area).1.height)
 }
 
-/// Why write mode does not start on a large document of the budget `budget`.
+/// Why the actions that need the whole text do not run on a large document of the budget `budget`.
 fn refused(budget: u64) -> String {
     let size = if budget >= 1 << 20 { format!("{} MB", budget >> 20) } else { format!("{} KB", budget >> 10) };
-    format!("the file is larger than {size}: zendo shows it from the disk and does not edit it yet")
+    format!("the file is larger than {size}: zendo shows it from the disk")
 }
 
 /// The answer of the open `ticket` of `path`, a file longer than `budget`: it shows from the
-/// windows of its owner, with no text in the library, and write mode on it is refused.
+/// windows of its owner, with no text in the library; the actions that need the whole text are
+/// refused.
 pub(crate) fn opened(app: &mut App, cmds: &mut Commands, ticket: u64, path: PathBuf, budget: u64) {
     if app.docs.files().opening() != Some(&path) {
         return;

@@ -2,6 +2,7 @@
 //! files in a folder of their own beside it.
 use std::fs;
 use std::os::unix::fs::MetadataExt;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
@@ -198,4 +199,59 @@ fn a_save_stopped_halfway_leaves_the_file_or_its_backup_whole() {
     let error = save_with(&locks, &path, &draft, &stops_halfway(2)).unwrap_err().to_string();
     assert!(error.contains("half written"), "{error}");
     assert_eq!(fs::read_to_string(backup_of(&path)).unwrap(), text, "the backup holds the old text");
+}
+
+/// Does the commands of the large document of `app` and its open with `context`, and the
+/// commands of their answers, until none is left; the other commands are not for this test.
+fn drive(app: &mut crate::core::app::App, context: &Context, cmds: Vec<Cmd>) {
+    let mut queue: std::collections::VecDeque<Cmd> = cmds.into();
+    while let Some(cmd) = queue.pop_front() {
+        match cmd {
+            Cmd::Cancel(task, ticket) => queue.retain(|cmd| !matches!(cmd, Cmd::Large(ask) if ask.task() == (task, ticket))),
+            cmd @ (Cmd::Large(_) | Cmd::OpenDocument { .. }) => {
+                for msg in perform(cmd, context) {
+                    queue.extend(crate::core::app::step::update(app, msg, crate::testing::now()));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn press(app: &mut crate::core::app::App, context: &Context, code: ratatui::crossterm::event::KeyCode, modifiers: ratatui::crossterm::event::KeyModifiers) {
+    let cmds = crate::core::app::step::update(app, Msg::Key(ratatui::crossterm::event::KeyEvent::new(code, modifiers)), crate::testing::now());
+    drive(app, context, cmds);
+}
+
+// DOC-31, DOC-32: a file larger than the budget of its windows, with `\r\n` line ends, opens in
+// write mode; an edit of a line in its middle, saved with esc, gives the file with that line
+// changed and each other byte as it was, the line ends kept. Undo after the save takes the edit
+// back, and the next save writes the file as it was.
+#[test]
+fn a_large_document_saves_its_edits_from_the_file() {
+    use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+    let text: String = (0..50_000).map(|n| format!("line {n}\r\n")).collect();
+    let (_, locks, path) = big_file("write-mode", &text);
+    let mut context = Context::new(path.parent().unwrap().to_path_buf());
+    (context.locks, context.large) = (locks, 64 << 10);
+    let mut app = crate::core::app::new::tests::app();
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 100, height: 30 }, crate::testing::now());
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files::open_file(&mut app, &mut cmds, path.clone());
+    let cmds = crate::core::app::step::finish(&mut app, cmds);
+    drive(&mut app, &context, cmds);
+    app.focus = crate::core::app::Focus::Note;
+    (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
+    let row = app.docs.large_view().unwrap().row();
+    assert!((20_000..30_000).contains(&row), "the middle of the file: {row}");
+    press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
+    "edited ".chars().for_each(|c| press(&mut app, &context, KeyCode::Char(c), KeyModifiers::NONE));
+    press(&mut app, &context, KeyCode::Esc, KeyModifiers::NONE);
+    let expected = text.replacen(&format!("\r\nline {row}\r\n"), &format!("\r\nedited line {row}\r\n"), 1);
+    assert_eq!(fs::read(&path).unwrap(), expected.as_bytes(), "the edited line, each other byte as it was");
+    assert!(!app.docs.large().saving() && !app.docs.large().writing().unwrap().unsaved());
+    press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
+    press(&mut app, &context, KeyCode::Char('z'), KeyModifiers::CONTROL);
+    press(&mut app, &context, KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(fs::read(&path).unwrap(), text.as_bytes(), "undo after the save takes the edit back");
 }

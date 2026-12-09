@@ -25,6 +25,8 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 }
 
 pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
+    // A large document edits over its windows (DOC-32).
+    if !new && crate::core::app::write_large::start(app, cmds) { return }
     // A file that zendo could not read is no new note: its bytes stay (S71-21, FAIL-5).
     if let Some(why) = app.docs.files().refused().filter(|_| !new) {
         let why = why.to_string();

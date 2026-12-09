@@ -42,6 +42,7 @@ fn answer(ask: &LargeCmd, text: &str) -> Msg {
             let bytes = text.as_bytes()[usize::try_from(read.bytes.start).unwrap()..usize::try_from(read.bytes.end).unwrap()].to_vec();
             LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false }
         }
+        LargeCmd::Save { .. } => panic!("no save in read mode"),
     })
 }
 
@@ -152,18 +153,18 @@ fn a_page_down_reads_the_place_and_shows_loading_then_text() {
     panic!("no page down left the head");
 }
 
-// A6b stage 3a, until stage 5 lands: write mode on a large document is refused with a line that says why;
-// an action that needs the whole text too.
+// DOC-32 (A6b stage 5b): write mode on a large document starts; an action that needs the whole text
+// is refused with a line that says why.
 #[test]
-fn write_mode_is_refused_with_its_line() {
+fn write_mode_starts_and_a_whole_text_action_is_refused_with_its_line() {
     let mut app = read(&text(20_000));
     key(&mut app, KeyCode::Char('i'));
-    assert_eq!(app.docs.writer().mode(), crate::core::app::Mode::Read);
-    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-    assert!(flash.contains("larger than 64 KB") && flash.contains("does not edit it"), "{flash}");
+    assert!(crate::core::app::write_large::writes(&app), "write mode is on");
+    key(&mut app, KeyCode::Esc);
+    assert!(!crate::core::app::write_large::writes(&app));
     key(&mut app, KeyCode::Char('v'));
     let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-    assert!(flash.starts_with("select does not work here"), "{flash}");
+    assert!(flash.starts_with("select does not work here") && flash.contains("larger than 64 KB"), "{flash}");
 }
 
 /// The work of `keys` after the open of a document of `lines` lines: the bytes of the windows that

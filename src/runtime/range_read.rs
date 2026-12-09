@@ -17,9 +17,10 @@ use crate::core::docs::large::{Check, Failure, LargeCmd, LargeMsg, Stamp};
 /// The most bytes that one read reads: far more than the ring of a document holds.
 pub const MAX_READ: u64 = 256 << 20;
 
-/// Does one command of a large document.
-pub fn perform(command: LargeCmd) -> LargeMsg {
+/// Does one command of a large document; a save takes the lock of the file in `locks` (DOC-31).
+pub fn perform(command: LargeCmd, locks: &Path) -> LargeMsg {
     match command {
+        LargeCmd::Save { doc, ticket, path, draft } => LargeMsg::Saved { doc, ticket, answer: super::large_save::save(locks, &path, &draft).map_err(|error| error.to_string()), path },
         LargeCmd::Index { doc, ticket, path, known, held } => match scan(&path, known.map(|known| *known), &held) {
             Ok(found) => LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(found.scan)), grown: found.grown, more: found.more },
             Err(failure) => LargeMsg::Indexed { doc, ticket, answer: Err(failure), grown: false, more: false },

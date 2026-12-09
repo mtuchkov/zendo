@@ -147,6 +147,9 @@ pub fn holds_op(app: &mut App, cmds: &mut Commands, op: &FileOp) -> bool {
 /// again (S76-12). A text of zendo that waits for the choice of a version and that no file holds
 /// keeps zendo open once, with a message; the second quit leaves (WRITE-7, S74-20, S74-6).
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
+    if !crate::core::app::write_large::quit(app, cmds) {
+        return;
+    }
     if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }

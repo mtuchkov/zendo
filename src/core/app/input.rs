@@ -75,7 +75,7 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
         Pane::Delta
     } else if app.state.tree && app.focus == Focus::Tree {
         Pane::Tree
-    } else if app.docs.writer().mode() == Mode::Write {
+    } else if app.docs.writer().mode() == Mode::Write || crate::core::app::write_large::writes(app) {
         Pane::Write
     } else {
         Pane::Read

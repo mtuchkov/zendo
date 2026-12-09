@@ -28,6 +28,8 @@ pub struct Wakes {
     autosaved: Option<Option<Instant>>,
     /// Since when writes run or wait with no pause (WRITE-4).
     writing: Option<Instant>,
+    /// The last edit of a large document in write mode: its autosave waits for a pause.
+    pub(crate) large_edited: Option<Instant>,
 }
 
 /// The end of each step: since when writes run or wait, while they do (WRITE-4, S76-50).
@@ -97,7 +99,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 18] {
     let edge = crate::core::app::transcript_mouse::edge_drag(app).map(|_| w.edged.map_or(now, |at| at + EDGE));
     let flash = app.status.ends_at().map(|at| at + MOMENT);
     let unsaved = app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty && w.autosaved != Some(app.docs.writer().last_edit());
-    let autosave = unsaved.then(|| app.docs.writer().last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT));
+    let autosave = unsaved.then(|| app.docs.writer().last_edit().map_or(now, |at| at + AUTOSAVE + MOMENT)).or_else(|| crate::core::app::write_large::autosave_at(app, AUTOSAVE + MOMENT));
     let hold = app.agent.hold().and_then(|h| h.stopped()).map(|at| at + crate::core::app::HOLD_AGAIN + MOMENT);
     // The hint of the tree goes by the time alone: its end is a wake (FILES-74).
     let hint = app.docs.files().view_hint_ends_at(now).map(|at| at + MOMENT);
@@ -133,6 +135,7 @@ pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
         app.wakes.autosaved = Some(app.docs.writer().last_edit());
         crate::core::app::files::save(app, cmds);
     }
+    crate::core::app::write_large::autosave(app, cmds, AUTOSAVE);
     // A message whose time is over goes; the next that waits shows (ENV-7).
     app.status.update(crate::core::status::Msg::Tick(app.now.instant));
 }

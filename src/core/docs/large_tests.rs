@@ -57,6 +57,7 @@ fn answer(ask: &LargeCmd, text: &str) -> LargeMsg {
             let bytes = text.as_bytes()[usize::try_from(read.bytes.start).unwrap()..usize::try_from(read.bytes.end).unwrap()].to_vec();
             LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false }
         }
+        LargeCmd::Save { .. } => panic!("no save in read mode"),
     }
 }
 
@@ -65,6 +66,7 @@ fn failing(ask: &LargeCmd, failure: Failure) -> LargeMsg {
     match ask.clone() {
         LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Err(failure), grown: false, more: false },
         LargeCmd::Read { doc, part, ticket, read, .. } => LargeMsg::Read { doc, part, ticket, read, answer: Err(failure), grown: false },
+        LargeCmd::Save { .. } => panic!("no save in read mode"),
     }
 }
 

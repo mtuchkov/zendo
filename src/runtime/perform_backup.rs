@@ -17,7 +17,19 @@ pub(super) fn reconcile(context: &Context, r: Reconcile) -> Vec<Msg> {
         Reconcile::Keep { text, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| keep(&locked, &text)),
         Reconcile::Choose { keep, file, backup, .. } => crate::atomic::lock(&context.locks, &path).map_or_else(failed, |locked| choose(&locked, keep, (file, backup))),
     };
-    vec![Msg::Backup { path, found }]
+    vec![Msg::Backup { path, found: shrink(found, context.large) }]
+}
+
+/// The answer as the core gets it: a version larger than `large`, the budget of the windows of a
+/// document, goes as its bytes and their hash, never as its text, which the core would hold and
+/// compare on the loop (DOC-27, BUDGET-1, A6W-110). A choice names the same hash (WRITE-29).
+pub(super) fn shrink(found: Found, large: u64) -> Found {
+    let Found::Both(Versions { file, backup }) = found else { return found };
+    let small = |version: Version| match version {
+        Version::Text(text) if text.len() as u64 > large => Version::Large { len: text.len() as u64, hash: BaseHash::of(&text) },
+        version => version,
+    };
+    Found::Both(Versions { file: small(file), backup: small(backup) })
 }
 
 /// The two files as they are under the lock: none when no backup is there.
@@ -80,7 +92,7 @@ pub(super) fn file_op_waits(context: &Context, op: &crate::core::app::FileOp, re
 
 /// The answer to a write of `path` over a backup that waits: the two files (WRITE-26).
 pub(super) fn waits(path: &Path, locked: &Locked) -> Option<Msg> {
-    let found = found(locked);
+    let found = shrink(found(locked), crate::text::windows::BUDGET);
     matches!(found, Found::Both(_)).then(|| Msg::Backup { path: path.to_path_buf(), found })
 }
 

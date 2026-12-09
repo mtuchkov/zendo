@@ -1,0 +1,194 @@
+//! Write mode of a large document (A6b stage 5b, DOC-32): `i` or enter starts it over the windows
+//! of the document; the keys edit the lines of the view and the edits go into its draft (DOC-27).
+//! The save, the autosave, esc, the quit and the open of another document send the draft off the
+//! loop (DOC-31). A save that wrote the file scans it again; a save that met a change of the file
+//! keeps the edits, not saved, and tells the user: the old file is gone, and zendo cannot make the
+//! text of the edits over the file on the disk, so it asks no question with a choice of the two
+//! texts. Esc twice drops such edits; the quit leaves without them the second time (A6W-102,
+//! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
+//! (WRITE-26, A6W-110).
+use super::*;
+use crate::core::app::conflicts::{Found, Version, Versions};
+use crate::core::docs::large::{Edit, LargeEvent, LargeMsg, Move, Saved, Sized, Step, Waiting};
+use crate::keys::WriteAct;
+
+fn send(app: &mut App, cmds: &mut Commands, step: Step) {
+    let height = crate::core::app::read::large::height(app);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Write { step, height }));
+}
+
+/// Write mode is on in the large document of the note pane.
+pub(crate) fn writes(app: &App) -> bool {
+    app.docs.large_view().is_some() && app.docs.large().writes()
+}
+
+/// `i` or enter: write mode on the large document of the note pane, if it shows one; true then.
+pub(crate) fn start(app: &mut App, cmds: &mut Commands) -> bool {
+    if app.docs.large_view().is_none() || app.docs.files().peek().on().is_some() {
+        return false;
+    }
+    send(app, cmds, Step::Start);
+    app.focus = Focus::Note;
+    true
+}
+
+/// A key of write mode on a large document: true when it took the key.
+pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<WriteAct>) -> bool {
+    if !writes(app) {
+        return false;
+    }
+    let page = crate::core::app::read::large::height(app).saturating_sub(2).max(1) as isize;
+    let edit = match act {
+        Some(WriteAct::Done) => return done(app, cmds),
+        Some(WriteAct::Up) => return moved(app, cmds, -1),
+        Some(WriteAct::Down) => return moved(app, cmds, 1),
+        Some(WriteAct::PageUp) => return moved(app, cmds, -page),
+        Some(WriteAct::PageDown) => return moved(app, cmds, page),
+        Some(WriteAct::ToggleTree) => {
+            crate::core::app::tree::toggle_tree(app, cmds);
+            return true;
+        }
+        Some(WriteAct::Chat) => {
+            send(app, cmds, Step::Save);
+            crate::core::app::chat::toggle_chat(app, cmds);
+            return true;
+        }
+        Some(act) => match edit_of(act) {
+            Some(edit) => edit,
+            None => return refuse(app, act),
+        },
+        None => match crate::keys::typed(k) {
+            Some(c) => Edit::Type(c),
+            None => return true,
+        },
+    };
+    send(app, cmds, Step::Edit(edit));
+    if !matches!(edit, Edit::Left | Edit::Right | Edit::Home | Edit::End) {
+        app.wakes.large_edited = Some(app.now.instant);
+    }
+    crate::core::work::interact(app, cmds, 1);
+    true
+}
+
+/// The edit of an action of the keymap; none for an action that write mode of a large document
+/// does not have.
+fn edit_of(act: WriteAct) -> Option<Edit> {
+    Some(match act {
+        WriteAct::Left => Edit::Left,
+        WriteAct::Right => Edit::Right,
+        WriteAct::Home => Edit::Home,
+        WriteAct::End => Edit::End,
+        WriteAct::Newline => Edit::Newline,
+        WriteAct::Backspace => Edit::Backspace,
+        WriteAct::Delete => Edit::Delete,
+        WriteAct::Undo => Edit::Undo,
+        WriteAct::Redo => Edit::Redo,
+        _ => return None,
+    })
+}
+
+/// An action that needs the whole text, a selection or the editor of notes says why it does not
+/// run.
+fn refuse(app: &mut App, act: WriteAct) -> bool {
+    let why = app.docs.files().refused().unwrap_or_default().to_string();
+    crate::core::app::info::flash(app, format!("{} does not work here: {why}", act.name().replace('_', " ")));
+    true
+}
+
+/// The cursor `by` lines down, up when negative.
+fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
+    let height = crate::core::app::read::large::height(app);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Move { by: Move::Lines(by), height }));
+    crate::core::work::interact(app, cmds, 1);
+    true
+}
+
+/// Edits that cannot be saved over the file on the disk (A6W-102).
+fn stuck(app: &App) -> bool {
+    app.docs.large().writing().is_some_and(|writing| writing.conflict() && writing.draft().edits().edited())
+}
+
+/// Esc: the edits go to the save and read mode shows them. Edits that cannot be saved stay, and
+/// esc says so; a second esc drops them.
+fn done(app: &mut App, cmds: &mut Commands) -> bool {
+    if stuck(app) && !app.docs.large().writing().is_some_and(|writing| writing.warned()) {
+        send(app, cmds, Step::Warn);
+        crate::core::app::info::flash(app, crate::core::docs::large::CONFLICT);
+        return true;
+    }
+    send(app, cmds, if stuck(app) { Step::Drop } else { Step::Save });
+    send(app, cmds, Step::Stop);
+    true
+}
+
+/// The quit: the edits of a large document go to the save, and the exit waits for it (WRITE-7).
+/// False when zendo stays open: edits that cannot be saved keep it open once, with a message.
+pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
+    let Some(writing) = app.docs.large().writing() else { return true };
+    if writing.warned() {
+        return true;
+    }
+    if stuck(app) {
+        send(app, cmds, Step::Warn);
+        crate::core::app::info::flash(app, "the edits are not saved: the file changed on the disk; quit again to leave without them");
+        return false;
+    }
+    send(app, cmds, Step::Save);
+    true
+}
+
+/// The time of the autosave of the edits of a large document, `after` the last edit: none while
+/// no change waits for it (WRITE-9).
+pub(crate) fn autosave_at(app: &App, after: Duration) -> Option<Instant> {
+    let waits = app.docs.large().writing().is_some_and(|writing| writing.changed_since_save() && !writing.saving());
+    app.wakes.large_edited.filter(|_| waits).map(|at| at + after)
+}
+
+/// The autosave once the edits paused for `after`.
+pub(crate) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
+    if autosave_at(app, after).is_some_and(|at| at <= app.now.instant) {
+        send(app, cmds, Step::Save);
+    }
+}
+
+/// An answer of the runtime for a large document; a save that did not write tells why. A save that
+/// a quit waits for and that did not write keeps zendo open once (WRITE-7).
+pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: LargeMsg) {
+    let told = match &msg {
+        LargeMsg::Saved { path, answer, .. } => Some((path.clone(), answer.as_ref().map(|saved| matches!(saved, Saved::Written)).map_err(String::clone), waiting(answer))),
+        _ => None,
+    };
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Answer(msg)));
+    let Some((path, written, waits)) = told else { return };
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let why = match (written, waits) {
+        (Ok(true), _) => return,
+        (_, Some(waiting)) => {
+            crate::core::app::conflict::backup_found(app, cmds, waiting.path.clone(), Found::Both(versions(&waiting)));
+            format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
+        }
+        (Ok(false), None) => format!("{name}: {}", crate::core::docs::large::CONFLICT),
+        (Err(error), None) => format!("{name}: not saved: {error}"),
+    };
+    crate::core::app::info::flash(app, why.clone());
+    if app.quit {
+        app.quit = false;
+        send(app, cmds, Step::Warn);
+        crate::core::app::info::flash(app, format!("{why} · zendo stays open: quit again to leave without the edits"));
+    }
+}
+
+fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {
+    if let Ok(Saved::Waits(waiting)) = answer { Some(waiting.clone()) } else { None }
+}
+
+/// The two files of a backup that waits, as the question of a backup shows them: the bytes and
+/// the hash of each, not their text (A6W-110).
+fn versions(waiting: &Waiting) -> Versions {
+    let version = |sized: &Option<Sized>| sized.as_ref().map_or(Version::Missing, |sized| Version::Large { len: sized.len, hash: sized.hash.clone() });
+    Versions { file: version(&waiting.file), backup: version(&waiting.kept) }
+}
+
+#[cfg(test)]
+#[path = "write_large_tests.rs"]
+mod tests;

@@ -242,7 +242,7 @@ fn drive(docs: &mut crate::core::docs::large::LargeDocs, cmds: Vec<Cmd>, limit: 
                     before();
                 }
                 run += 1;
-                queue.extend(docs.update(perform(ask)));
+                queue.extend(docs.update(perform(ask, std::path::Path::new("/nonexistent-locks"))));
             }
             Cmd::Cancel(task, ticket) => queue.retain(|cmd| !matches!(cmd, Cmd::Large(ask) if ask.task() == (task, ticket))),
             _ => {}

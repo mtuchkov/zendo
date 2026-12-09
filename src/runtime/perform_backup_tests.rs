@@ -166,3 +166,51 @@ fn a_move_onto_an_orphan_backup_waits_for_it() {
     assert!(matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Backup { path: p, found }] if why.contains("b.md~~") && *p == target && *found == both), "{answers:?}");
     assert!(path.exists() && !target.exists());
 }
+
+/// The answer holds no text larger than `large` bytes: a large version is its bytes and hash.
+fn no_large_text(found: &Found, large: usize) -> bool {
+    let small = |version: &Version| version.text().is_none_or(|text| text.len() <= large);
+    !matches!(found, Found::Both(versions) if !small(&versions.file) || !small(&versions.backup))
+}
+
+/// `n` lines of 12 bytes from `from` on.
+fn big(from: usize, n: usize) -> String {
+    (from..from + n).map(|n| format!("line {n:06}\n")).collect()
+}
+
+// A6W-110, DOC-27: the look, the keep and a choice over a file that changed since the question,
+// of a file larger than the budget of the windows of a document, give the core the bytes and the
+// hash of each large version, never its text; the hashes are the ones that a choice names.
+#[test]
+fn a_large_file_and_its_backup_reach_the_core_without_their_text() {
+    let (path, mut context) = file("large");
+    context.large = 1024;
+    let (outside, zendo) = (big(0, 200), big(1, 200));
+    std::fs::write(&path, &outside).unwrap();
+    std::fs::write(backup(&path), &zendo).unwrap();
+    let large = |text: &str| Version::Large { len: text.len() as u64, hash: BaseHash::of(text) };
+    let look = found(&context, Reconcile::Look { path: path.clone() });
+    assert_eq!(look, Found::Both(Versions { file: large(&outside), backup: large(&zendo) }));
+    let keep = found(&context, Reconcile::Keep { path: path.clone(), text: big(2, 200) });
+    assert!(matches!(&keep, Found::Both(_)) && no_large_text(&keep, 1024), "{keep:?}");
+    // The file changed since the question: the choice changes neither file and tells both again.
+    let shown = Reconcile::Choose { path: path.clone(), keep: Side::Backup, file: Some(BaseHash::of(&big(5, 200))), backup: Some(BaseHash::of(&zendo)) };
+    let again = found(&context, shown);
+    assert_eq!(again, look);
+    assert_eq!((std::fs::read_to_string(&path).unwrap(), std::fs::read_to_string(backup(&path)).unwrap()), (outside.clone(), zendo.clone()));
+    // The hashes of the answer choose: the backup takes the place of the file.
+    let Found::Both(Versions { file, backup: kept }) = again else { panic!() };
+    let choose = Reconcile::Choose { path: path.clone(), keep: Side::Backup, file: file.hash(), backup: kept.hash() };
+    assert_eq!(found(&context, choose), Found::Chosen(Side::Backup));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), zendo);
+    assert!(!backup(&path).exists());
+}
+
+// A6W-110: a small file and its backup still reach the core as their texts (WRITE-20).
+#[test]
+fn a_small_file_reaches_the_core_with_its_text() {
+    let (path, mut context) = file("small-large");
+    context.large = 1024;
+    std::fs::write(backup(&path), "zendo\n").unwrap();
+    assert_eq!(found(&context, Reconcile::Look { path }), Found::Both(Versions { file: text("outside\n"), backup: text("zendo\n") }));
+}

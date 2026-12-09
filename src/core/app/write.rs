@@ -7,6 +7,9 @@ pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
     let edits = |a: &WriteAct| matches!(a, WriteAct::Left | WriteAct::Right | WriteAct::Up | WriteAct::Down | WriteAct::PageUp | WriteAct::PageDown | WriteAct::Newline | WriteAct::Backspace | WriteAct::Delete);
     let plain = || app.keys.get::<WriteAct>(&crate::keys::plain(&k)).filter(edits);
     let act = act.or_else(|| crate::keys::typed(&k).is_none().then(plain).flatten());
+    if crate::core::app::write_large::key(app, cmds, &k, act) {
+        return;
+    }
     let edited = match act {
         Some(a) => match write_action(app, cmds, a) {
             Some(edited) => edited,

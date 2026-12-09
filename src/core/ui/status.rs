@@ -156,6 +156,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     }
     match app.docs.writer().seen(pass).mode() {
         Mode::Read if app.docs.writer().seen(pass).view().anchor().is_some() => ("SELECT", t.acc2, hints(Pane::Read, &[("select_down", "extend"), ("ask", "ask {agent}"), ("add_to_chat", "add to chat"), ("copy", "copy"), ("back", "cancel")])),
+        Mode::Read if crate::core::app::write_large::writes(app) => ("WRITE", t.acc2, hints(Pane::Write, &[("done", "read"), ("undo", "undo"), ("toggle_tree", "files")])),
         Mode::Read => ("READ", t.acc, read_hints(app, fr)),
         Mode::Write => {
             let mut v = selected(app.docs.writer().seen(pass).editor());
