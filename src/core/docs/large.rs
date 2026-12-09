@@ -10,10 +10,11 @@
 //! file that is not the file of the scan answers `Failure::Changed` (A6W-2, A6W-22). The owner
 //! then scans again. A file that only grew is news, not a change (A6W-31): a read of it answers
 //! its text with `grown`, a scan that saw it grow answers what it read with `more`, and the next
-//! scan extends the index once the blocks of the windows, the last whole block and the last part
-//! still have their sums: the windows stay (A6W-20, A6W-30). A file that changes at each scan is
-//! told as a failure after `RETRIES` changes in a row, and is scanned again only when the watch
-//! tells that it changed (`touched`). A late read never pushes the window of the view out of the
+//! scan extends the index once the blocks of the windows, of the read that saw the last change, of
+//! a spot that goes round the file, the last whole block and the last part still have their sums:
+//! the windows stay (A6W-20, A6W-30, A6W-40, A6W-41). A file that changes at each scan is told as a
+//! failure after `RETRIES` changes in a row, and is scanned again only when the watch tells that
+//! it changed (`touched`); a touch while a scan runs waits for it (A6W-43). A late read never pushes the window of the view out of the
 //! ring (A6W-3, A6W-21). The text of a read is copied into the ring on the loop: the ring is one
 //! buffer of the model, which a thread of the runtime cannot write (MODEL-2).
 use std::borrow::Cow;
@@ -32,8 +33,8 @@ mod registry;
 pub use owner::Large;
 pub use registry::{LargeDocs, LargeEvent};
 
-/// The changes of the file in a row, with no good read between them, after which the owner stops
-/// and tells `CHANGING` (A6W-20).
+/// The changes of the file in a row, with no good read of the part whose read saw the last change
+/// between them, after which the owner stops and tells `CHANGING` (A6W-20, A6W-40).
 pub const RETRIES: u32 = 3;
 
 /// The failure of a file that changes while zendo reads it.
@@ -117,8 +118,9 @@ impl Failure {
 #[derive(Clone, Debug)]
 pub enum LargeCmd {
     /// Scan the file `path` once, as a stream, for its line index, its sums and its stamp; a file
-    /// that only grew since the scan `known` is read from its old end, once the bytes `held` of the
-    /// windows have their sums (A6W-20, A6W-30).
+    /// that only grew since the scan `known` is read from its old end, once the bytes `held` (of the
+    /// windows, of the read that saw the last change, and of the spot) have their sums (A6W-20,
+    /// A6W-30, A6W-40, A6W-41).
     Index { doc: u64, ticket: Ticket, path: PathBuf, known: Option<Box<Scan>>, held: Vec<Range<u64>> },
     /// Read the bytes of `read` of the file `path`, and only them, for `part`, if the file is
     /// still the file that `check` names.

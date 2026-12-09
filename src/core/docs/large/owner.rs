@@ -42,8 +42,20 @@ pub struct Large {
     pub(super) view: Option<Range<usize>>,
     /// The words of the last failure, until a good answer.
     pub(super) failed: Option<String>,
-    /// The changes of the file in a row (A6W-20); an append is no change (A6W-31).
+    /// The changes of the file in a row (A6W-20); an append is no change (A6W-31). Only a good
+    /// read of the part whose read saw the last change ends the row (A6W-40).
     pub(super) changes: u32,
+    /// The part whose read saw the last change, until a good read of it.
+    pub(super) changed: Option<Part>,
+    /// The bytes of the read that saw the last change: the next scans check them, until a scan
+    /// ends well (A6W-40).
+    pub(super) doubt: Option<Range<u64>>,
+    /// The byte where the bytes that the next scan checks besides the windows start: each scan
+    /// that extends the one before checks the budget of the windows from here, round the file
+    /// (A6W-41).
+    pub(super) spot: u64,
+    /// The watch told a change while a scan runs: one more scan follows it (A6W-43).
+    pub(super) again: bool,
     /// The owner stopped after `RETRIES` changes: it shows nothing and keeps its windows for the
     /// scan that `touched` asks for.
     pub(super) stopped: bool,
@@ -57,7 +69,7 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Cmd>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, stopped: false, extended: false };
+        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, again: false, stopped: false, extended: false };
         let cmds = large.scan();
         (large, cmds)
     }
@@ -83,15 +95,26 @@ impl Large {
 
     /// The view shows `view`, a span of lines: the read of the lines that no window holds, when no
     /// read of the place waits; else the view waits for it (A6W-21). A view never scans the file:
-    /// after a failure, `touched` does (A6W-31).
+    /// after a failure, `touched` does (A6W-31). A new view ends the row of changes, unless the
+    /// owner stopped: the read that saw them is no longer asked for (A6W-40).
     pub fn show(&mut self, view: Range<usize>) -> Vec<Cmd> {
+        if !self.stopped && self.view.as_ref() != Some(&view) {
+            (self.changes, self.changed) = (0, None);
+        }
         (self.view, self.extended) = (Some(view), false);
         self.want()
     }
 
     /// The watch tells that the file changed on disk: it is scanned again, from the windows that
-    /// the owner keeps, also after a failure or a stop (A6W-24, A6W-31).
+    /// the owner keeps, also after a failure or a stop (A6W-24, A6W-31). A scan that runs is not
+    /// cancelled, so that a file that the watch tells of faster than a scan ends still opens: one
+    /// more scan follows it (A6W-43). The reads that wait are cancelled, as the scan may give
+    /// another index, whose windows a read of the old sums must not fill.
     pub fn touched(&mut self) -> Vec<Cmd> {
+        if self.scanned.is_waiting() {
+            self.again = true;
+            return Vec::new();
+        }
         (self.stopped, self.extended) = (false, false);
         self.scan()
     }
@@ -143,14 +166,26 @@ impl Large {
     }
 
     /// A new scan of the file, which knows the scan before; the reads that wait are cancelled.
+    /// The scan checks the bytes of the windows, of the read that saw the last change (A6W-40), and
+    /// the spot (A6W-41) before it extends the scan before.
     pub(super) fn scan(&mut self) -> Vec<Cmd> {
         let mut cmds = self.cancel_reads();
+        self.again = false;
         let known = self.scanned.value().as_ref().map(|scanned| Box::new(Scan { index: scanned.windows.index().clone(), sums: scanned.sums.clone(), stamp: scanned.stamp }));
-        let held = self.scanned.value().as_ref().map(|scanned| scanned.windows.held().into_iter().map(|held| held.bytes).collect()).unwrap_or_default();
+        let windows = self.scanned.value().as_ref().map(|scanned| scanned.windows.held().into_iter().map(|held| held.bytes).collect::<Vec<_>>()).unwrap_or_default();
+        let spot = known.as_ref().map(|known| self.spot(known.stamp.len));
+        let held = windows.into_iter().chain(self.doubt.clone()).chain(spot).collect();
         let (ticket, old) = self.scanned.start();
         cmds.extend(Cmd::cancel(Task::Large(self.doc, Part::Index), old));
         cmds.push(Cmd::Large(LargeCmd::Index { doc: self.doc, ticket, path: self.path.clone(), known, held }));
         cmds
+    }
+
+    /// The bytes besides the windows that the next scan of a file of `len` bytes checks: the
+    /// budget of the windows from `spot`, from the start again once `spot` reaches the end.
+    pub(super) fn spot(&self, len: u64) -> Range<u64> {
+        let start = if self.spot < len { self.spot } else { 0 };
+        start..start.saturating_add(self.shape.budget).min(len)
     }
 
     fn cancel_reads(&mut self) -> Vec<Cmd> {

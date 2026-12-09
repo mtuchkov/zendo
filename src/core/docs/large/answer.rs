@@ -30,20 +30,32 @@ impl super::Large {
             *self.scanned.edit() = old;
             return Vec::new();
         }
+        let again = std::mem::take(&mut self.again);
         let scan = match answer {
             Ok(scan) => *scan,
-            Err(Failure::Changed) => {
-                *self.scanned.edit() = old;
-                return self.fail(Failure::Changed);
+            Err(failure) => {
+                if failure == Failure::Changed {
+                    *self.scanned.edit() = old;
+                }
+                let mut cmds = self.fail(failure);
+                if again && !self.scanned.is_waiting() {
+                    cmds.extend(self.touched());
+                }
+                return cmds;
             }
-            Err(failure) => return self.fail(failure),
         };
+        if let Some(old) = old.as_ref().filter(|_| grown) {
+            self.spot = self.spot(old.stamp.len).end;
+        }
         let kept = old.map(|old| old.windows).filter(|_| grown);
         let windows = kept.and_then(|mut windows| windows.grow(scan.index.clone()).then_some(windows));
         let windows = windows.unwrap_or_else(|| Windows::new(scan.index, self.shape));
         let first = windows.first_reads();
         *self.scanned.edit() = Some(Scanned { windows, sums: scan.sums, stamp: scan.stamp });
-        self.failed = None;
+        (self.failed, self.doubt) = (None, None);
+        if again {
+            return self.touched();
+        }
         if more && !grown {
             return self.scan();
         }
@@ -59,17 +71,26 @@ impl super::Large {
             return Vec::new();
         }
         self.asked[slot(part)] = None;
-        match answer.and_then(|text| self.take(part, read, text)) {
-            Ok(()) if grown && !self.extended => {
-                (self.changes, self.failed, self.extended) = (0, None, true);
-                self.scan()
-            }
-            Ok(()) => {
-                (self.changes, self.failed) = (0, None);
-                self.want()
-            }
-            Err(failure) => self.fail(failure),
+        let answer = answer.and_then(|text| self.take(part, read, text));
+        if answer == Err(Failure::Changed) {
+            (self.changed, self.doubt) = (Some(part), Some(read.bytes.clone()));
         }
+        let Err(failure) = answer else { return self.good(part, grown) };
+        self.fail(failure)
+    }
+
+    /// A good read of `part`: it clears the failure, and ends the row of changes when the last
+    /// change was not seen by a read of another part (A6W-40).
+    fn good(&mut self, part: Part, grown: bool) -> Vec<Cmd> {
+        self.failed = None;
+        if self.changed.is_none_or(|changed| changed == part) {
+            (self.changes, self.changed) = (0, None);
+        }
+        if grown && !self.extended {
+            self.extended = true;
+            return self.scan();
+        }
+        self.want()
     }
 
     /// Keeps the text of `read` in the windows, unless it would push the window of the view out

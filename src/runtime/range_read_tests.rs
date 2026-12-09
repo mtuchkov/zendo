@@ -219,3 +219,108 @@ async fn a_cancel_stops_a_read_that_runs() {
     assert!(SAW_STOP.load(std::sync::atomic::Ordering::SeqCst), "the read saw its stop");
     executor.finish(std::time::Duration::from_secs(10));
 }
+
+/// The lines of the file of the A6W-40 tests: 1,300 lines of 1,000 bytes, about 20 blocks.
+fn log_lines(lines: usize) -> String {
+    (0..lines).map(|n| format!("{n:06} {}\n", "x".repeat(992))).collect()
+}
+
+/// The windows of the A6W-40 tests: a head and a tail of one block each, and a place round the
+/// view; block 9 is in no window.
+const LOG: crate::text::windows::Shape = crate::text::windows::Shape { budget: 8 * crate::text::windows::BLOCK, margin: 4 };
+
+/// Runs the commands of `cmds` and the commands of their answers through the runtime, as the
+/// executor does, with `before` before each read; a cancel drops the command that waits. Gives the
+/// commands run, `limit` at most.
+fn drive(docs: &mut crate::core::docs::large::LargeDocs, cmds: Vec<Cmd>, limit: usize, mut before: impl FnMut()) -> usize {
+    let mut queue: std::collections::VecDeque<Cmd> = cmds.into();
+    let mut run = 0;
+    while let Some(cmd) = queue.pop_front().filter(|_| run < limit) {
+        match cmd {
+            Cmd::Large(ask) => {
+                if matches!(ask, LargeCmd::Read { .. }) {
+                    before();
+                }
+                run += 1;
+                queue.extend(docs.update(perform(ask)));
+            }
+            Cmd::Cancel(task, ticket) => queue.retain(|cmd| !matches!(cmd, Cmd::Large(ask) if ask.task() == (task, ticket))),
+            _ => {}
+        }
+    }
+    run
+}
+
+/// The lines `lines` of the file at `path` as it is now.
+fn lines_of(path: &Path, lines: Range<usize>) -> Vec<String> {
+    std::fs::read_to_string(path).unwrap().lines().skip(lines.start).take(lines.len()).map(String::from).collect()
+}
+
+/// The rows of `lines` of the document `doc` as words.
+fn rows_of(docs: &crate::core::docs::large::LargeDocs, doc: u64, lines: Range<usize>) -> Vec<String> {
+    use crate::core::docs::large::Row;
+    let word = |row: Row| match row {
+        Row::Text(text) | Row::Cut(text) => text.into_owned(),
+        other => format!("{other:?}"),
+    };
+    docs.get(doc).unwrap().rows(lines).into_iter().map(word).collect()
+}
+
+fn append_line(path: &Path, n: usize) {
+    use std::io::Write;
+    std::fs::OpenOptions::new().append(true).open(path).unwrap().write_all(format!("{n:06} {}\n", "x".repeat(992)).as_bytes()).unwrap();
+}
+
+/// Writes `text` over the bytes of the file from `at`, in place: the inode stays.
+fn write_at(path: &Path, at: u64, text: &[u8]) {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.seek(SeekFrom::Start(at)).unwrap();
+    file.write_all(text).unwrap();
+}
+
+// A6b draft (read off the loop), A6W-40: a rewrite in place of a block that no window holds, in a
+// file that grows before each read, ends: the scan after the read that saw the change checks the
+// block of that read, and the view shows the new text with the line numbers of the file.
+#[test]
+fn a_rewritten_block_in_a_growing_file_ends() {
+    let path = file_with("zendo-range-read-rewrite-grows", &log_lines(1300));
+    let mut docs = crate::core::docs::large::LargeDocs::default();
+    let (doc, cmds) = docs.open(path.clone(), LOG);
+    assert!(drive(&mut docs, cmds, 50, || {}) < 50);
+    write_at(&path, 600_100, b"\n\n\n\n");
+    let mut lines = 1300;
+    let mut grow = || {
+        append_line(&path, lines);
+        lines += 1;
+    };
+    let show = docs.show(doc, 640..642);
+    let run = drive(&mut docs, show, 200, &mut grow);
+    assert!(run < 16, "scans and reads without an end: {run} commands");
+    assert_eq!(docs.get(doc).unwrap().failed(), None);
+    assert_eq!(rows_of(&docs, doc, 640..642), lines_of(&path, 640..642), "the numbers of the lines after the rewrite");
+}
+
+// A6b draft (read off the loop), A6W-41: a rewrite in place of a block that no window holds, plus
+// an append, while the view stays at the tail: each scan checks the budget of the blocks between
+// the windows, in turn, and finds the change after `ceil(blocks / budget)` scans at most (20
+// blocks, a budget of 8 blocks: 3 scans), so the line numbers are the numbers of the file.
+#[test]
+fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
+    let path = file_with("zendo-range-read-rewrite-between", &log_lines(1300));
+    let mut docs = crate::core::docs::large::LargeDocs::default();
+    let (doc, cmds) = docs.open(path.clone(), LOG);
+    assert!(drive(&mut docs, cmds, 50, || {}) < 50);
+    let show = docs.show(doc, 1290..1300);
+    assert!(drive(&mut docs, show, 50, || {}) < 50);
+    write_at(&path, 600_100, b"\n\n\n\n");
+    for line in 1300..1303 {
+        append_line(&path, line);
+        let touched = docs.touched(doc);
+        assert!(drive(&mut docs, touched, 50, || {}) < 50);
+        let show = docs.show(doc, 1290..1300);
+        assert!(drive(&mut docs, show, 50, || {}) < 50);
+    }
+    assert_eq!(docs.get(doc).unwrap().lines(), Some(1307));
+    assert_eq!(rows_of(&docs, doc, 1290..1300), lines_of(&path, 1290..1300));
+}

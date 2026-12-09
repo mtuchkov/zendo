@@ -32,3 +32,57 @@ fn a_change_of_one_byte_changes_the_sum() {
     assert_ne!(Sum::of(&[0; 8]), Sum::of(&[0; 16]));
     assert_ne!(Sum::of(&[0; 3]), Sum::of(&[0; 4]));
 }
+
+/// The text of `bytes` with the words `a` and `b`, of 8 bytes each, swapped.
+fn swapped(text: &[u8], a: usize, b: usize) -> Vec<u8> {
+    let mut words: Vec<[u8; 8]> = text.chunks_exact(8).map(|word| word.try_into().unwrap()).collect();
+    words.swap(a, b);
+    words.concat()
+}
+
+// A6b draft (read off the loop), A6W-42: a change of the top bit of one word and of bit 28 of the
+// next word, or of the next word of its lane, or of the two top bits of a word and of a byte of the
+// next, changes the sum, at each word of a block.
+#[test]
+fn a_change_of_two_bits_in_two_words_changes_the_sum() {
+    let text = bytes(64 << 10);
+    let whole = Sum::of(&text);
+    for (word, next) in (0..text.len() / 8 - 4).flat_map(|word| [(word, word + 1), (word, word + 4)]) {
+        let mut changed = text.clone();
+        changed[8 * word + 7] ^= 0x80;
+        changed[8 * next + 3] ^= 0x10;
+        assert_ne!(Sum::of(&changed), whole, "words {word} and {next}");
+    }
+    assert_ne!(Sum::of(b"abcdefg\xE1abcd"), Sum::of(b"abcdefgaabct"));
+    for (top, next) in [(0xC0u8, 0x01u8), (0x40, 0x80), (0xC0, 0xFF)] {
+        let mut changed = text.clone();
+        changed[8 * 100 + 7] ^= top;
+        changed[8 * 101 + 2] ^= next;
+        assert_ne!(Sum::of(&changed), whole, "bits {top:#x} and {next:#x}");
+    }
+}
+
+// A6b draft (read off the loop), A6W-42: two words swapped, near or far, change the sum; a plain
+// xor or a plain sum of the words would keep it.
+#[test]
+fn two_swapped_words_change_the_sum() {
+    let text = bytes(1024);
+    let whole = Sum::of(&text);
+    for other in 1..64 {
+        assert_ne!(Sum::of(&swapped(&text, 0, other)), whole, "words 0 and {other}");
+        assert_ne!(Sum::of(&swapped(&text, 37, 37 + other)), whole, "words 37 and {}", 37 + other);
+    }
+}
+
+// A6b draft (read off the loop), A6W-42: a text shifted by whole words, with the same bytes and
+// the same length, has another sum.
+#[test]
+fn a_text_shifted_by_words_has_another_sum() {
+    let text = bytes(1024);
+    let whole = Sum::of(&text);
+    for words in 1..16 {
+        let mut shifted = text.clone();
+        shifted.rotate_left(8 * words);
+        assert_ne!(Sum::of(&shifted), whole, "shifted by {words} words");
+    }
+}

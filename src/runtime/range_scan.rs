@@ -2,8 +2,9 @@
 //! its line index, the sum of the bytes of each block of the index, and its stamp. The scan reads
 //! the bytes that the file has at its start: a file that grows meanwhile is news, told with
 //! `more`, not a change (A6W-31). A file that only grew since the scan before is read from its old
-//! end, once the blocks that the windows hold, the last whole block and the last part still have
-//! their sums: the index and the windows of the old part stay (A6W-20, A6W-30). The scan stops
+//! end, once the blocks of the bytes that the owner names (its windows, the read that saw the last
+//! change, a spot that goes round the file), the last whole block and the last part still have
+//! their sums: the index and the windows of the old part stay (A6W-20, A6W-30, A6W-40, A6W-41). The scan stops
 //! between two chunks when the core cancels it.
 use std::fs::File;
 use std::io::{Read as _, Seek, SeekFrom};
