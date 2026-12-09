@@ -57,6 +57,8 @@ fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: 
     let notes = crate::core::app::version::session_path(app, &app.docs.files().store().dir);
     let WaitOut::Ticket(ticket, replaced) = app.link_wait.update(WaitMsg::Ask(here(app))) else { return false };
     Cmd::cancel(crate::core::app::Task::Link, replaced).into_iter().for_each(|cancel| cmds.push(cancel));
+    // The link is the latest wish of the user: a step file that waits opens no more (A5R-11).
+    crate::core::app::steps::drop_step_read(app, cmds);
     cmds.push(Cmd::FindLink { ticket, or, ask: Box::new(LinkAsk { found, dirs, notes, doc: doc.map(Path::to_path_buf) }) });
     true
 }

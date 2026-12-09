@@ -18,6 +18,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         }
         Some(ChatAct::Back) => {
             if crate::core::app::info::composer(app).input().is_empty() {
+                crate::core::app::steps::drop_step_read(app, cmds);
                 crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide));
                 crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
                 crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::ClearChips });

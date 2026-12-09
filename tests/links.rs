@@ -128,6 +128,20 @@ async fn enter_opens_the_link_under_the_cursor() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// LINK-8, INTER-9, TICKET-1 (A5R-11): the user clicks the file of a step and, before it is read,
+// opens a link: the link asks last and wins, also when the read of the step file answers first.
+#[tokio::test]
+async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
+    let root = scratch("after-step", "# N\n\nsee src/a.rs:30 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, "docs/notes/2026-12-01-other.md".into(), Some(1), None));
+    key(&mut a, KeyCode::Enter);
+    assert!(current(&a).ends_with("src/a.rs"), "the link opens, not the step file: {}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // LINK-4: a web address goes to the program of the system.
 #[tokio::test]
 async fn a_web_address_goes_to_the_program_of_the_system() {

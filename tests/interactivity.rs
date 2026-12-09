@@ -354,19 +354,34 @@ fn an_open_of_another_file_drops_the_click_on_the_file_of_a_step() {
 /// The user leaves the chat of a step click with the step `leave`, which gives its commands.
 type Leave = fn(&mut zendo::core::app::App) -> Vec<zendo::core::app::Cmd>;
 
-// INTER-9, TICKET-1, TICKET-7 (A5R-3): the user switches the agent session, or closes the chat,
-// before the file of a step click is read: the read is cancelled, and its late answer opens
-// nothing.
+/// A key of the user to the core: the commands of its step.
+fn core_key(core: &mut zendo::core::app::App, code: KeyCode) -> Vec<zendo::core::app::Cmd> {
+    let key = ratatui::crossterm::event::KeyEvent::new(code, KeyModifiers::NONE);
+    zendo::core::app::step::update(core, zendo::core::app::Msg::Key(key), zendo::runtime::clock::now())
+}
+
+// INTER-9, TICKET-1, TICKET-7 (A5R-3, A5R-10): the user switches the agent session, or closes the
+// chat with `c` or with `esc` in the chat or in the note pane, before the file of a step click is
+// read: the read is cancelled, and its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
     let switch: Leave = |core| zendo::core::app::step::run(core, |app, cmds| zendo::core::app::chat::switch_session(app, cmds, 1)).1;
     let close: Leave = |core| zendo::core::app::step::run(core, zendo::core::app::chat::toggle_chat).1;
-    for (name, leave) in [("switch", switch), ("close", close)] {
+    let esc_in_chat: Leave = |core| core_key(core, KeyCode::Esc);
+    // A typed question keeps the chat at `esc`, and the keys go to the note pane.
+    let esc_in_note: Leave = |core| {
+        core_key(core, KeyCode::Char('x'));
+        core_key(core, KeyCode::Esc);
+        assert!(core.agent.view().shown() && core.focus == Focus::Note, "the chat shows, the note pane has the keys");
+        core_key(core, KeyCode::Esc)
+    };
+    for (name, leave) in [("switch", switch), ("close", close), ("esc-chat", esc_in_chat), ("esc-note", esc_in_note)] {
         let (root, mut core) = step_core(&format!("inter-click-then-{name}"));
         zendo::core::app::step::run(&mut core, zendo::core::app::chat::open_panel);
         let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
         let left = leave(&mut core);
         assert_eq!(cancels_of(&left), [task], "{name}: the read of the click is cancelled: {left:?}");
+        assert!(!core.agent.view().shown() || name == "switch", "{name}: the chat is closed");
         let before = shown_doc(&core);
         step_answer(&mut core, why);
         assert_eq!(shown_doc(&core), before, "{name}: the late answer opens nothing");

@@ -50,7 +50,10 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
     match act {
         ReadAct::Back if app.docs.writer().say().is_some() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay)),
         ReadAct::Back if app.docs.writer().view().anchor().is_some() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect)),
-        ReadAct::Back if app.agent.view().shown() => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide)),
+        ReadAct::Back if app.agent.view().shown() => {
+            crate::core::app::steps::drop_step_read(app, cmds);
+            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide));
+        }
         ReadAct::Back if app.docs.work().delta_open() => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Close)),
         ReadAct::Quit => crate::core::app::conflict::quit(app, cmds),
         ReadAct::Write => crate::core::app::files::start_write(app, cmds, false),
