@@ -12,18 +12,23 @@ fn a_drag_and_the_release_make_a_final_selection() {
     let mut p = Pointer::default();
     press(&mut p, 2, 3);
     p.drag_by((7, 0), KeyModifiers::NONE);
-    assert_eq!(p.release(KeyModifiers::NONE), Some((Region::Note, false)));
+    assert_eq!(p.release(KeyModifiers::NONE, true), Some((Region::Note, false)));
     assert!(p.sel().is_some_and(|s| s.done));
     p.drag_by((28, 6), KeyModifiers::NONE);
     assert_eq!(p.sel().map(|s| s.head), Some((9, 3)), "a final selection does not move");
 }
 
-// ADR 0008: a click without a drag selects nothing.
+// ADR 0008, PANES-50: a selection that holds no text goes at the release, also after a drag: the
+// caller tells it from the places of the text, which a scroll moves under the cells.
 #[test]
-fn a_release_without_a_drag_leaves_no_selection() {
+fn a_release_without_text_leaves_no_selection() {
     let mut p = Pointer::default();
     press(&mut p, 2, 3);
-    assert_eq!(p.release(KeyModifiers::NONE), None);
+    assert_eq!(p.release(KeyModifiers::NONE, false), None);
+    assert!(p.sel().is_none());
+    press(&mut p, 2, 3);
+    p.drag_by((7, 0), KeyModifiers::NONE);
+    assert_eq!(p.release(KeyModifiers::NONE, false), None, "a drag back over text that scrolled");
     assert!(p.sel().is_none());
 }
 
@@ -33,7 +38,7 @@ fn alt_sends_the_selection_to_the_chat() {
     let mut p = Pointer::default();
     press(&mut p, 2, 3);
     p.drag_by((7, 0), KeyModifiers::ALT);
-    assert_eq!(p.release(KeyModifiers::ALT), Some((Region::Note, true)));
+    assert_eq!(p.release(KeyModifiers::ALT, true), Some((Region::Note, true)));
 }
 
 // ADR 0008: a fast run of scroll events is a trackpad: one line for each event.

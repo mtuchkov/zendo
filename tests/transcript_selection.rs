@@ -212,3 +212,112 @@ fn the_wheel_during_a_drag_keeps_the_selection_that_shows() {
     assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The selection of the transcript: its text, or none when its ends are one char (PANES-50).
+fn selected(a: &App) -> Option<String> {
+    let t = a.agent.view().transcript();
+    t.selection().filter(|(from, to)| from != to).map(|_| t.text(&a.agent.view().rows(a.agent.threads())))
+}
+
+/// The status bar shows the mouse selection (PANES-45).
+fn label(a: &mut App) -> bool {
+    status_bar(&draw(a, 140, 30)).contains("MOUSE SELECTION")
+}
+
+// PANES-45, PANES-50: after the wheel scrolled the view in a drag, a move back to the cell of the
+// press still selects the rows between: the label shows, and the release copies the selection
+// that shows.
+#[test]
+fn a_drag_back_to_the_cell_of_the_press_after_the_wheel_still_selects() {
+    let (root, mut a) = chat_with_rows("transcript-wheel-back", 50);
+    let screen = draw(&mut a, 140, 30);
+    let (x, y) = at(&screen, "row 48");
+    let (_, y46) = at(&screen, "row 46");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 3, y46);
+    mouse(&mut a, MouseEventKind::ScrollUp, x + 3, y46);
+    draw(&mut a, 140, 30);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 5, y);
+    let shows = selected(&a).expect("rows stay selected");
+    assert!(label(&mut a), "the label shows while rows are selected: {shows:?}");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
+    assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-45, PANES-50, PANES-52: after the edge scroll in a drag, a move back to the cell of the
+// press still selects the rows between: the label shows, and the release copies them.
+#[test]
+fn a_drag_back_to_the_cell_of_the_press_after_the_edge_scroll_still_selects() {
+    let (root, mut a) = chat_with_rows("transcript-edge-back", 50);
+    let screen = draw(&mut a, 140, 30);
+    let b = body(&a);
+    let (x, y) = at(&screen, "row 45");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x, b.y);
+    for _ in 0..4 {
+        a.edge_scroll();
+        draw(&mut a, 140, 30);
+    }
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 5, y);
+    let shows = selected(&a).expect("rows stay selected");
+    assert!(label(&mut a), "the label shows while rows are selected: {shows:?}");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
+    assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-50, PANES-52: a turn of the wheel after a drag of one char keeps the selection: it grows
+// to the char under the pointer, and the release copies the selection that shows.
+#[test]
+fn the_wheel_after_a_drag_of_one_char_keeps_the_selection() {
+    let (root, mut a) = chat_with_rows("transcript-wheel-char", 50);
+    let screen = draw(&mut a, 140, 30);
+    let (x, y) = at(&screen, "row 48");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 4, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::ScrollUp, x + 5, y);
+    draw(&mut a, 140, 30);
+    let shows = selected(&a).expect("rows are selected");
+    assert!(shows.contains("row 47") && label(&mut a), "the selection grows with the wheel, and the label shows: {shows:?}");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
+    assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-45, PANES-50: a drag that comes back to the char of the press selects nothing: no label
+// while the button is down, and after the release nothing is copied and nothing stays selected.
+#[test]
+fn a_drag_back_to_the_char_of_the_press_leaves_no_selection() {
+    let (root, mut a) = chat_with_rows("transcript-drag-back", 50);
+    let screen = draw(&mut a, 140, 30);
+    let (x, y) = at(&screen, "row 48");
+    let (_, y46) = at(&screen, "row 46");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 3, y46);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 5, y);
+    assert!(!label(&mut a), "a drag back to the char of the press selects nothing");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
+    assert_eq!(a.clip(), None, "the release copies nothing");
+    assert_eq!(a.agent.view().transcript().selection(), None, "nothing stays selected");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-50: a turn of the wheel after a drag back to the char of the press ends the press: no
+// selection grows with the cursor, and the release copies nothing.
+#[test]
+fn the_wheel_after_a_drag_back_to_the_char_of_the_press_selects_nothing() {
+    let (root, mut a) = chat_with_rows("transcript-back-wheel", 50);
+    let screen = draw(&mut a, 140, 30);
+    let (x, y) = at(&screen, "row 48");
+    let (_, y46) = at(&screen, "row 46");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 3, y46);
+    mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 5, y);
+    mouse(&mut a, MouseEventKind::ScrollUp, x + 5, y);
+    draw(&mut a, 140, 30);
+    assert_eq!(a.agent.view().transcript().selection(), None, "no selection grows with the wheel");
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 5, y);
+    assert_eq!((a.clip(), a.agent.view().transcript().selection()), (None, None), "the release copies and selects nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}

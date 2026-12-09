@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
 const COLS: u16 = 120;
-const REPLY: &str = "see [the docs](https://example.com/docs) and [b.rs](src/b.rs#L40) now";
+const REPLY: &str = "see [the docs](https://example.com/docs) and [b.rs](src/b.rs#L40) and [the faq](https://example.com/faq) now";
 
 /// A folder of its own for the test: a repository with `src/b.rs` of 60 lines, the folders of the
 /// user, and a program `xdg-open` that writes what it gets to `opened`; what an earlier run left
@@ -110,8 +110,7 @@ fn write(keys: &mut dyn Write, bytes: &[u8]) {
 // as their text. A ctrl-click there, as the terminal sends it, gives the web address to the
 // program of the system and opens the file in a tab at the line of the link; a plain click opens
 // nothing. A press that does not move, plain or with ctrl, is a click: while its button is down,
-// the status line shows the keys of the transcript that the press gave the keys, and no mouse
-// selection (PANES-45).
+// the status line shows the keys of the transcript, and no mouse selection (PANES-45).
 #[test]
 fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     let (dir, root) = place("ctrl-click");
@@ -123,28 +122,30 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     write(&mut keys, b"\t");
     write(&mut keys, b"i");
     write(&mut keys, b"hello there\r");
-    until("the turn ends", &screen, || shows("see the docs and") && shows("Done."));
+    until("the turn ends", &screen, || shows("the faq") && shows("Done."));
     let opened = || std::fs::read_to_string(dir.join("opened")).unwrap_or_default();
-    let docs = cell(&screen, "the docs", 2);
-    let no_selection = |what: &str| assert!(!shows("MOUSE SELECTION"), "{what} shows no selection\n{}", screen.lock().unwrap().screen().contents());
-    // Each press comes while the input has the keys: the keys of the transcript show when the
-    // program took the press.
+    let (docs, faq) = (cell(&screen, "the docs", 2), cell(&screen, "the faq", 2));
+    // Each press comes while the input has the keys (badge `CHAT`): the badge of the transcript
+    // or of a mouse selection shows when the program took the press; only the first may show.
+    let taken = |what: &str| {
+        until(what, &screen, || shows("TRANSCRIPT") || shows("MOUSE SELECTION"));
+        assert!(!shows("MOUSE SELECTION"), "{what}: a click shows no selection\n{}", screen.lock().unwrap().screen().contents());
+    };
     button(&mut keys, docs, false, true);
-    until("the plain press gives the transcript the keys", &screen, || shows("TRANSCRIPT"));
-    no_selection("a plain press");
+    taken("a plain press on a link");
     button(&mut keys, docs, false, false);
     write(&mut keys, b"i");
     until("the input has the keys again", &screen, || !shows("TRANSCRIPT"));
-    button(&mut keys, docs, true, true);
-    until("the ctrl-press gives the transcript the keys", &screen, || shows("TRANSCRIPT"));
-    no_selection("a ctrl-press on a link");
-    button(&mut keys, docs, true, false);
-    // The open of the ctrl-click comes after the plain click: the plain click opened nothing.
-    until("the web address goes to the program of the system", &screen, || !opened().is_empty());
-    assert_eq!(opened(), "https://example.com/docs\n", "only the ctrl-click opens (LINK-9)");
+    button(&mut keys, faq, true, true);
+    taken("a ctrl-press on a link");
+    button(&mut keys, faq, true, false);
+    // The ctrl-click opens another address than the plain click, later: an open of the plain
+    // click is in the log before it.
+    until("the web address goes to the program of the system", &screen, || opened().contains("https://example.com/faq"));
+    assert_eq!(opened(), "https://example.com/faq\n", "only the ctrl-click opens, not the plain click (LINK-9)");
     click(&mut keys, cell(&screen, "b.rs", 1), true);
     until("the file opens in a tab at line 40", &screen, || shows("b.rs ×") && shows("40 fn g40() {}"));
-    assert_eq!(opened(), "https://example.com/docs\n", "a file opens in a tab, not in the program of the system");
+    assert_eq!(opened(), "https://example.com/faq\n", "a file opens in a tab, not in the program of the system");
     let _ = child.kill();
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -42,6 +42,17 @@ fn selection_context(app: &App) -> Option<String> {
     Some(read_context(app, &text, a, b))
 }
 
+/// The mouse selection holds text: its ends are two places of the text, not two cells of the
+/// screen, which a scroll of the transcript moves; for the transcript, its anchor and its
+/// cursor (PANES-45, PANES-50).
+pub(crate) fn selects(app: &App) -> bool {
+    match app.pointer.sel() {
+        Some(_) if app.pointer.rows() => app.agent.view().transcript().selection().is_some_and(|(from, to)| from != to),
+        Some(s) => !s.is_empty(),
+        None => false,
+    }
+}
+
 /// A drag moves the end of the selection, until the button is up.
 pub(crate) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     app.pointer.update(PointerMsg::Drag { moved: p.moved, mods: p.mods });
@@ -58,8 +69,15 @@ pub(crate) fn transcript_text(app: &mut App) -> String {
 /// The button is up: the selection is final and goes to the clipboard, or with alt to the chat;
 /// an empty one goes away.
 pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, m: KeyModifiers) {
-    app.pointer.update(PointerMsg::Release(m));
-    let Some((region, to_chat)) = app.pointer.released() else { return };
+    let rows = app.pointer.rows() && app.pointer.dragging();
+    app.pointer.update(PointerMsg::Release(m, selects(app)));
+    let Some((region, to_chat)) = app.pointer.released() else {
+        // A drag in the transcript that selects nothing leaves no char selected (PANES-50).
+        if rows {
+            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(ViewMsg::Unselect));
+        }
+        return;
+    };
     crate::core::app::count::count_selection(app, cmds, region, to_chat);
     // A selection in the transcript is of its rows, which the model has (PANES-50); the
     // text of each other selection is what the last frame shows in its cells.

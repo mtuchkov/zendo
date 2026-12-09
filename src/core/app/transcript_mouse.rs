@@ -20,20 +20,20 @@ pub(crate) fn wheel_rows(app: &mut App, cmds: &mut Commands, up: bool, n: usize)
 
 /// The wheel during a drag in the transcript: the view scrolls, and the selection grows to the
 /// char under the pointer in the rows that come, so that the release copies the selection that
-/// shows (PANES-50, PANES-52). False when no drag in the transcript is under way.
+/// shows (PANES-50, PANES-52). False when no drag in the transcript is under way; a press there
+/// that selects nothing ends, and leaves no char selected for the cursor to grow from.
 pub(crate) fn wheel_drag(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> bool {
-    if rows_drag(app).is_none() {
+    if !(app.pointer.rows() && app.pointer.dragging()) {
+        return false;
+    }
+    let click = crate::core::app::link_open::link_click(app, ratatui::crossterm::event::KeyModifiers::NONE).is_some();
+    if click || !crate::core::app::selection::selects(app) {
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unselect));
         return false;
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up, n }));
     drag_rows(app, cmds);
     true
-}
-
-/// The selection of a drag in the transcript, while the button is down. A press that did not
-/// move is no drag: the pointer of the last drag is old then (LINK-1).
-fn rows_drag(app: &App) -> Option<crate::text::select::Selection> {
-    app.pointer.sel().filter(|_| app.pointer.rows() && app.pointer.dragging() && app.pointer.moved())
 }
 
 /// A drag that started in the transcript: the selection grows to the char under the pointer,
@@ -47,9 +47,10 @@ pub(crate) fn drag_rows(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The direction of the edge scroll: up while a drag in the transcript holds the pointer on
-/// the top row of the pane or above it, down on the bottom row or below it.
+/// the top row of the pane or above it, down on the bottom row or below it. A press that did
+/// not move is no drag: the pointer of the last drag is old then (LINK-1).
 pub fn edge_drag(app: &App) -> Option<isize> {
-    let s = rows_drag(app)?;
+    let s = app.pointer.sel().filter(|_| app.pointer.rows() && app.pointer.dragging() && app.pointer.moved())?;
     let (_, y) = app.pointer.at();
     match () {
         _ if y <= 0 => Some(-1),

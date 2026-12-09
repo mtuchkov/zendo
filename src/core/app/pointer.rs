@@ -41,8 +41,8 @@ pub enum Msg {
     Hold(KeyModifiers),
     /// A drag: the pointer is `moved` cells from the press.
     Drag { moved: (i32, i32), mods: KeyModifiers },
-    /// The button is up: the selection is final; an empty one goes away.
-    Release(KeyModifiers),
+    /// The button is up: the selection is final; one that holds no text (`false`) goes away.
+    Release(KeyModifiers, bool),
     /// A pane edge is in a drag; the drag ends.
     Grab(Grab),
     LetGo,
@@ -60,7 +60,7 @@ impl Pointer {
             Msg::Clear => (self.sel, self.ctrl) = (None, false),
             Msg::Hold(mods) => self.hold(mods),
             Msg::Drag { moved, mods } => self.drag_by(moved, mods),
-            Msg::Release(mods) => drop(self.release(mods)),
+            Msg::Release(mods, holds) => drop(self.release(mods, holds)),
             Msg::Grab(grab) => self.grab = Some(grab),
             Msg::LetGo => self.grab = None,
             Msg::Scrolled(now) => self.last_scroll = Some(now),
@@ -129,12 +129,13 @@ impl Pointer {
         self.at = at;
     }
 
-    /// The button is up: the selection is final; an empty one goes away. The result is the
-    /// region of the selection, and whether it goes to the chat.
-    fn release(&mut self, m: KeyModifiers) -> Option<(Region, bool)> {
+    /// The button is up: the selection is final; one that holds no text goes away. The caller
+    /// tells it from the places of the text: a scroll moves the text under the cells (PANES-50).
+    /// The result is the region of the selection, and whether it goes to the chat.
+    fn release(&mut self, m: KeyModifiers, holds: bool) -> Option<(Region, bool)> {
         self.hold(m);
         let s = self.sel.as_mut()?;
-        if s.is_empty() {
+        if !holds {
             self.sel = None;
             return None;
         }
