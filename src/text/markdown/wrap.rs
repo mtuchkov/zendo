@@ -11,7 +11,8 @@ pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first
 /// `wrap_with` that breaks as type does (UAX #14): a token that does not fit the rest of a row
 /// breaks between two wide clusters, as two ideographs are, at the cluster that no longer fits, so
 /// that Chinese or Japanese text after a name starts on its row; a token wider than a whole row
-/// starts on the row that it comes to (A7R-41). A word that fits a row moves whole.
+/// starts on the row that it comes to (A7R-41). A word that fits a row moves whole. No row starts
+/// with a closing mark and none ends with an opening bracket (A7R-60).
 pub fn wrap_filled<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first: &str, rest: &str) -> Vec<Vec<(String, S)>> {
     wrap_rule(spans, width, (first, rest), true)
 }
@@ -53,18 +54,68 @@ impl<S: Copy + Default> Rows<'_, S> {
         }
         self.cur.push((piece, style));
     }
+
+    /// A token of `wrap_filled`: while it does not fit the rest of the row, it breaks at the last
+    /// break between wide clusters that fits (`wide_cut`); with no such break it moves to the next
+    /// row, past a row that holds more than `start` cells, and a token wider than a whole row
+    /// breaks at the last cluster that fits.
+    fn fill(&mut self, mut tok: String, style: S, width: usize, start: usize) {
+        loop {
+            let w = tok.trim_end().width();
+            if self.cur_w + w <= width {
+                self.push(tok, style);
+                return;
+            }
+            let room = width.saturating_sub(self.cur_w);
+            let whole = w > width.saturating_sub(self.rest.width());
+            let cut = wide_cut(&tok, room).or_else(|| whole.then(|| fitting(&tok, room).last().map(|b| b.2)).flatten());
+            match cut {
+                Some(at) => {
+                    let tail = tok.split_off(at);
+                    self.push(tok, style);
+                    self.next_row();
+                    tok = tail;
+                }
+                None if self.cur_w > start => self.next_row(),
+                None => {
+                    self.hard_break(&tok, style, width);
+                    return;
+                }
+            }
+        }
+    }
 }
 
-/// The byte where `tok` breaks so that its first part fits `room` cells: the last break between
-/// two wide clusters, as between two ideographs, that leaves at most `room` cells before it.
-fn wide_cut(tok: &str, room: usize) -> Option<usize> {
+/// Chars that start no row in CJK type (UAX #14 CL, CP, EX, IS, NS): closing marks, `ー`, small
+/// kana.
+const NO_START: &str = "，。、．：；！？）」』】〉》〕］｝〙〗ー・々〜ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ";
+/// Chars that end no row in CJK type (UAX #14 OP): opening brackets.
+const NO_END: &str = "（「『【〈《〔［｛〘〖";
+
+/// The breaks between two clusters of `tok` that leave at most `room` cells before them: the
+/// cluster before, the cluster after, and the byte of the break.
+fn fitting(tok: &str, room: usize) -> Vec<(&str, &str, usize)> {
     let clusters: Vec<(usize, &str)> = unicode_segmentation::UnicodeSegmentation::grapheme_indices(tok, true).collect();
     let mut used = 0;
     let fits = clusters.windows(2).take_while(|pair| {
         used += pair[0].1.width();
         used <= room
     });
-    fits.filter(|pair| pair[0].1.width() == 2 && pair[1].1.width() == 2).map(|pair| pair[1].0).last()
+    fits.map(|pair| (pair[0].1, pair[1].1, pair[1].0)).collect()
+}
+
+/// A row can break between `before` and `after`: two wide clusters, as two ideographs are, where
+/// `after` is no closing mark and `before` no opening bracket (UAX #14 LB13, LB14, LB21).
+fn breaks_between(before: &str, after: &str) -> bool {
+    let opens = before.chars().last().is_some_and(|c| NO_END.contains(c));
+    let closes = after.chars().next().is_some_and(|c| NO_START.contains(c));
+    before.width() == 2 && after.width() == 2 && !opens && !closes
+}
+
+/// The byte where `tok` breaks so that its first part fits `room` cells: the last break between
+/// two wide clusters that leaves at most `room` cells before it.
+fn wide_cut(tok: &str, room: usize) -> Option<usize> {
+    fitting(tok, room).into_iter().rfind(|(before, after, _)| breaks_between(before, after)).map(|(_, _, at)| at)
 }
 
 /// The wrap of `wrap_with`; with `fill`, the wrap of `wrap_filled`.
@@ -77,22 +128,18 @@ fn wrap_rule<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, (first, r
             (i > 0).then_some(None).into_iter().chain(pieces)
         })
     });
+    let start = rest.width().max(first.width());
     for tok in tokens.collect::<Vec<_>>() {
-        let Some((mut tok, style)) = tok else {
+        let Some((tok, style)) = tok else {
             rows.next_row();
             continue;
         };
-        // With `fill`, a token wider than a whole row breaks anyway, so it starts on this row.
-        let whole = fill && tok.trim_end().width() > width.saturating_sub(rest.width());
-        let fits = rows.cur_w + tok.trim_end().width() <= width;
-        if let Some(at) = (fill && !whole && !fits).then(|| wide_cut(&tok, width.saturating_sub(rows.cur_w))).flatten() {
-            let tail = tok.split_off(at);
-            rows.push(tok, style);
-            rows.next_row();
-            tok = tail;
+        if fill {
+            rows.fill(tok, style, width, start);
+            continue;
         }
         let w = tok.trim_end().width();
-        if rows.cur_w + w > width && rows.cur_w > rest.width().max(first.width()) && !whole {
+        if rows.cur_w + w > width && rows.cur_w > start {
             rows.next_row();
         }
         if w > width.saturating_sub(rows.cur_w) && w > 0 {

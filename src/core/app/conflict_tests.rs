@@ -441,3 +441,15 @@ fn an_english_answer_breaks_between_its_words() {
     assert!(!rows[named].contains("outside."), "the answer takes two rows: {rows:#?}");
     assert!(words(&app, at).contains(&format!("Claude: {told}")), "{rows:#?}");
 }
+
+// WRITE-20 (A7R-60): at 40 by 24 a row of the explanation starts with no closing mark.
+#[test]
+fn no_row_of_the_explanation_starts_with_a_closing_mark() {
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 40, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("The heading 标题被改写了，and two paragraphs 删除了。".into()));
+    let rows = draw(&app, at).0;
+    let inside = |row: &String| row.trim_matches(|c: char| c == '│' || c.is_whitespace()).to_string();
+    assert!(words(&app, at).contains("标"), "{rows:#?}");
+    assert!(rows.iter().map(inside).all(|row| !row.starts_with(['，', '。'])), "{rows:#?}");
+}

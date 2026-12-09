@@ -43,3 +43,17 @@ fn a_filled_wrap_breaks_between_ideographs_and_keeps_words() {
     assert_eq!(filled("Name:\nab abcdefghij", 10), ["Name:", "ab ", "abcdefghij"]);
     assert_eq!(filled("Name:\nab ordinary", 10), ["Name:", "ab ", "ordinary"]);
 }
+
+// WRITE-20 (A7R-60): `wrap_filled` keeps the rules of CJK type (UAX #14 LB13, LB14, LB21): no row
+// starts with a closing mark, `ー` or a small kana, and no row ends with an opening bracket; the
+// break moves back a cluster, also in a token wider than a whole row.
+#[test]
+fn a_filled_wrap_starts_no_row_with_a_closing_mark() {
+    let filled = |text: &str, width: usize| -> Vec<String> {
+        wrap_filled(vec![(text.to_string(), ())], width, "", "").into_iter().map(|row| row.into_iter().map(|(t, ())| t).collect()).collect()
+    };
+    assert_eq!(filled("Name: 漢字，漢字", 10), ["Name: 漢", "字，漢字"]);
+    assert_eq!(filled("Name: 漢「字」漢", 10), ["Name: 漢", "「字」漢"]);
+    assert_eq!(filled("Name: ラーメン", 8), ["Name: ", "ラーメン"]);
+    assert_eq!(filled("Name: 漢字漢字漢字漢，字", 10), ["Name: 漢字", "漢字漢字", "漢，字"]);
+}
