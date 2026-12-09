@@ -14,7 +14,7 @@ fn numbered(n: usize) -> Vec<String> {
 /// The fit of the thread `key` at `width` with the rows `after` after its items, while `hold`;
 /// then the rows that a draw shows, as text, and the number of the rows that wait below them.
 fn view(t: &mut ChatView, threads: &mut Threads, (key, width): (&str, usize), hold: bool, after: &[&str]) -> (Vec<String>, usize) {
-    let now = crate::runtime::clock::now();
+    let now = crate::testing::now();
     t.update(ViewMsg::After { rows: lines(after), names: Vec::new() }, threads);
     t.update(ViewMsg::Fit { key: key.into(), width, height: 100, hold, now }, threads);
     let (rows, new) = t.drawn((key, width), hold, threads, now);

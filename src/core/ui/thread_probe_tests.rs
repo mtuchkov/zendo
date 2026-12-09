@@ -48,7 +48,7 @@ pub(super) fn item(i: usize, now: Instant) -> Item {
 /// A model of 160 × 48 with the chat open and its input focused.
 pub(super) fn chat_app() -> (App, At) {
     let mut app = crate::core::app::new::tests::app();
-    let at = crate::runtime::clock::now();
+    let at = crate::testing::now();
     crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 48 }, at);
     crate::core::app::step::run(&mut app, crate::core::app::chat::toggle_chat);
     app.focus = crate::core::app::Focus::Claude;

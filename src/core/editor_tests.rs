@@ -94,7 +94,7 @@ fn an_edit_changes_the_text_and_its_version() {
     use crate::core::app::Mode;
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let mut app = crate::core::app::new::tests::app();
-    let at = crate::runtime::clock::now();
+    let at = crate::testing::now();
     let mut cmds = crate::core::app::Commands::default();
     let note = crate::core::docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
     crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, note);

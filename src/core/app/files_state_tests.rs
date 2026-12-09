@@ -15,7 +15,7 @@ fn action_of<A: crate::keys::PaneAct>(k: KeyEvent) -> Option<A> {
 
 /// A repository with two notes in `docs/`; an earlier run of the test leaves nothing.
 fn repo(name: &str) -> (PathBuf, Files) {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-files-{name}-{}", crate::runtime::test_folder::tag())));
+    let root = crate::test_folder::own(std::env::temp_dir().join(format!("zendo-files-{name}-{}", crate::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     crate::repo::tests::make_repo(&root);
@@ -23,7 +23,7 @@ fn repo(name: &str) -> (PathBuf, Files) {
     std::fs::write(root.join("docs/b.md"), "# B\n\nsecond\n").unwrap();
     std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
     // The files as after the start: blank, then the first documents come from the runtime.
-    let mut files = Files::blank(Store::new(root.clone(), root.join("docs")), crate::runtime::clock::now());
+    let mut files = Files::blank(Store::new(root.clone(), root.join("docs")), crate::testing::now());
     let ask = files.reload();
     load(&mut files, ask);
     (root, files)
@@ -553,7 +553,7 @@ fn a_delete_or_a_move_of_the_file_that_opens_drops_the_open() {
     let _ = f.open(root.join("code.rs"), Instant::now());
     f.moved(&root.join("code.rs"), &root.join("moved.rs"));
     assert_eq!(f.opening(), None, "moved");
-    let mut fresh = Files::blank(Store::new(root.clone(), root.join("docs")), crate::runtime::clock::now());
+    let mut fresh = Files::blank(Store::new(root.clone(), root.join("docs")), crate::testing::now());
     let ask = fresh.reload();
     let _ = fresh.open(root.join("code.rs"), Instant::now());
     load(&mut fresh, ask);

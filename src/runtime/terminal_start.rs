@@ -57,10 +57,10 @@ pub struct Start {
 /// The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11), and the
 /// tip menu starts: their commands go after the first commands of the core.
 pub(super) fn started(app: &mut App) -> Vec<crate::core::app::Cmd> {
-    let ((), commands) = crate::core::app::step::run(app, |app, cmds| {
+    let ((), commands) = super::stepped(crate::core::app::step::run(app, |app, cmds| {
         crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(crate::music::Output::System));
         crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
-    });
+    }));
     commands
 }
 

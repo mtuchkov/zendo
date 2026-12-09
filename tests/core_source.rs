@@ -35,11 +35,16 @@ const CLOCK: [&str; 7] = ["Instant::now", "Local::now", "SystemTime::now", "Utc:
 const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex", "RwLock", "AtomicBool", "AtomicU", "Notify", "mpsc", "oneshot", "Child"];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    files(dir, false, out);
+}
+
+/// The Rust files of `dir`; the unit tests too when `tests` says so.
+fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
         let path = entry.path();
         if path.is_dir() {
-            sources(&path, out);
-        } else if path.extension().is_some_and(|x| x == "rs") && !path.to_string_lossy().ends_with("_tests.rs") {
+            files(&path, tests, out);
+        } else if path.extension().is_some_and(|x| x == "rs") && (tests || !path.to_string_lossy().ends_with("_tests.rs")) {
             out.push(path);
         }
     }
@@ -47,8 +52,13 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 
 /// The files of `folders` with their code lines: no comment line counts.
 fn code(folders: &[&str]) -> Vec<(PathBuf, String)> {
+    code_of(folders, false)
+}
+
+/// The files of `folders`, the unit tests too when `tests` says so, with their code lines.
+fn code_of(folders: &[&str], tests: bool) -> Vec<(PathBuf, String)> {
     let mut paths = Vec::new();
-    folders.iter().for_each(|folder| sources(Path::new(folder), &mut paths));
+    folders.iter().for_each(|folder| files(Path::new(folder), tests, &mut paths));
     paths.sort();
     let lines = |text: String| text.lines().filter(|line| !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
     paths.into_iter().map(|path| (path.clone(), lines(std::fs::read_to_string(path).unwrap()))).collect()
@@ -225,8 +235,11 @@ fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
 
 #[test]
 fn the_core_does_not_name_the_runtime() {
-    // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time.
-    none("names the runtime", &["runtime::", "crate::runtime"]);
+    // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time. The unit
+    // tests of the core count too: they take their time and their folders from `crate::testing`
+    // and `crate::test_folder`, and a test of the seam with the runtime lives in the runtime.
+    let found = lines_with(&code_of(&CORE, true), &["runtime::", "crate::runtime"]);
+    assert!(found.is_empty(), "the core or its tests name the runtime:\n{found:#?}");
 }
 
 #[test]

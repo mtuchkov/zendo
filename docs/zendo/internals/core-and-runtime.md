@@ -94,7 +94,7 @@ The form of an event is in [Messages](messages.md), the form of an order to the 
 
 **`the_core_does_not_name_the_runtime`** (unit test, `tests/core_source.rs`; verifies CORE-8)
 
-- Given the source code of the core, apart from its unit tests.
+- Given the source code of the core, with its unit tests.
 - When the test looks in it for the paths of the runtime.
 - Then it finds none.
 

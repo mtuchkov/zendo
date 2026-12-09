@@ -1,0 +1,44 @@
+//! The screen of a core that the driver runs: the view draws what `update` and its commands made.
+use super::Driver;
+
+// VIEW-4, ASYNC-4 (S81-72, S81-83): the view calls no renderer: a draw of a large markdown note,
+// of a code file and of the delta pane of the note shows the rows that `update` and its commands
+// rendered. The counter counts the renderer of markdown, the rows and the highlight of code, and
+// the diff; the draw calls none.
+#[test]
+fn the_view_calls_no_renderer() {
+    let root = crate::test_folder::temp("zendo-view-no-renderer");
+    let _ = std::fs::remove_dir_all(&root);
+    let note = root.join("docs/notes/2026-11-20-a.md");
+    std::fs::create_dir_all(note.parent().unwrap()).unwrap();
+    let paragraphs: String = (0..3000).map(|i| format!("paragraph **{i}** with `code`\n\n")).collect();
+    std::fs::write(&note, format!("# A\n\n{paragraphs}")).unwrap();
+    let code = root.join("main.rs");
+    std::fs::write(&code, "fn main() {\n    println!(\"shown\");\n}\n").unwrap();
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
+    let mut a = Driver::new(config).unwrap();
+    a.send(crate::core::app::Msg::Resize { width: 100, height: 40 });
+    let drawn = |a: &Driver, what: &str| {
+        let before = crate::text::markdown::renders();
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 40)).unwrap();
+        term.draw(|f| drop(crate::core::app::fit::draw(a, f, crate::runtime::clock::now(), &a.decor().lock().unwrap()))).unwrap();
+        assert_eq!(crate::text::markdown::renders(), before, "the draw of {what} rendered nothing");
+        term.backend().buffer().content().iter().map(ratatui::buffer::Cell::symbol).collect::<String>()
+    };
+    // The note has a recap: the model lays its rows, and the head shows them (S81-121).
+    let recap = crate::setup::state::Recap { text: "- **done** a recapped thing".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
+    a.arrange(|app| app.state.files.entry("docs/notes/2026-11-20-a.md".into()).or_default().recap = Some(recap));
+    for (file, text) in [(note.clone(), "done a recapped thing"), (note.clone(), "paragraph"), (code, "shown")] {
+        a.open_file(file);
+        assert!(drawn(&a, text).contains(text), "the file shows: {text}");
+    }
+    // The delta pane of the note: the diff with git HEAD, where the note is new, comes with a
+    // command into the cache of the view, and the draw shows its rows.
+    a.open_file(note);
+    a.step(crate::core::work::toggle_delta);
+    a.send(crate::core::app::Msg::Frame);
+    a.send(crate::core::app::Msg::Frame);
+    let shown = drawn(&a, "the delta pane");
+    assert!(shown.contains("vs git HEAD") && shown.contains("1 + # A"), "the delta pane shows the diff: {shown}");
+    let _ = std::fs::remove_dir_all(&root);
+}

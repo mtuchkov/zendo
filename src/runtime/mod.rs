@@ -21,7 +21,9 @@ mod perform_backup;
 pub mod services;
 pub mod sources;
 pub mod terminal;
-pub mod test_folder;
+/// The folders of the tests: a test helper of the crate, not of the runtime; the integration
+/// tests name it here.
+pub use crate::test_folder;
 pub mod tty;
 mod writer;
 

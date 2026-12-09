@@ -88,3 +88,7 @@ impl Screen<'_> {
         self.0.place_of(&Target::DocLine)
     }
 }
+
+#[cfg(test)]
+#[path = "driver_screen_tests.rs"]
+mod tests;

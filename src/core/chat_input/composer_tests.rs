@@ -29,7 +29,7 @@ fn a_chip_has_a_free_label_and_is_one_unit() {
 #[test]
 fn the_question_takes_the_context_and_the_files_of_its_chips() {
     // A file that is there: the file of a red chip does not go (CLAUDE-57).
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-composer-question-{}", crate::runtime::test_folder::tag())));
+    let dir = crate::test_folder::own(std::env::temp_dir().join(format!("zendo-composer-question-{}", crate::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let png = dir.join("a.png");
@@ -84,7 +84,7 @@ fn slash_suggests_the_commands_and_tab_takes_one() {
 // ADR 0008: `@` and a part of a name suggest files; enter takes one and removes `@word`.
 #[test]
 fn at_suggests_files_and_enter_takes_one() {
-    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-composer-at-{}", crate::runtime::test_folder::tag())));
+    let root = crate::test_folder::own(std::env::temp_dir().join(format!("zendo-composer-at-{}", crate::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/plan.md"), "# plan\n").unwrap();

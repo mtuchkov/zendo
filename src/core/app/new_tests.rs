@@ -3,7 +3,7 @@ use super::*;
 
 /// The model of a unit test: the start of a run with the default config, now.
 pub(crate) fn app() -> App {
-    init(Config::default(), &UserConfig::default(), Machine::default(), crate::runtime::clock::now(), crate::runtime::app_identity(), false).0
+    init(Config::default(), &UserConfig::default(), Machine::default(), crate::testing::now(), crate::testing::identity(), false).0
 }
 
 // PROFILE-14: an error in `name_models` turns the name model off, one in `hint_models` the key
@@ -17,8 +17,8 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
         if off != "nothing" {
             cfg.agent_env.off.insert(off.into(), format!("{off}: broken: the setting is off"));
         }
-        let (mut app, _) = init(cfg, &UserConfig::default(), Machine::default(), crate::runtime::clock::now(), crate::runtime::app_identity(), false);
-        let cmds = crate::core::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, crate::runtime::clock::now());
+        let (mut app, _) = init(cfg, &UserConfig::default(), Machine::default(), crate::testing::now(), crate::testing::identity(), false);
+        let cmds = crate::core::app::step::update(&mut app, Msg::ApiFound { names: Some(api.clone()), hints: Some(api.clone()) }, crate::testing::now());
         let checks = cmds.iter().any(|c| matches!(c, Cmd::CheckApi(_)));
         assert_eq!((checks, app.rekey.question().1.is_some()), (names, hints), "{off}");
     }
@@ -28,7 +28,7 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
 // and the message board are in the first model, and the board opens with nothing to send.
 #[test]
 fn init_takes_the_facts_of_the_machine() {
-    let start = |machine| init(Config::default(), &UserConfig::default(), machine, crate::runtime::clock::now(), crate::runtime::app_identity(), false);
+    let start = |machine| init(Config::default(), &UserConfig::default(), machine, crate::testing::now(), crate::testing::identity(), false);
     let fonts = (vec![PathBuf::from("/fonts")], PathBuf::from("/recipes.toml"), "kitty".to_string());
     let machine = Machine { version: "zendo 1".into(), fonts, board: Some((PathBuf::from("/board"), "repo".into())), ..Machine::default() };
     let (app, first) = start(machine);
@@ -44,6 +44,6 @@ fn init_takes_the_facts_of_the_machine() {
 fn the_keyboard_protocol_comes_as_a_message() {
     let mut app = app();
     assert!(!app.keys.legacy);
-    crate::core::app::step::update(&mut app, Msg::Keyboard { legacy: true }, crate::runtime::clock::now());
+    crate::core::app::step::update(&mut app, Msg::Keyboard { legacy: true }, crate::testing::now());
     assert!(app.keys.legacy);
 }

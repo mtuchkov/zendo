@@ -27,7 +27,7 @@ fn tips_then_key_float() -> (App, At) {
 /// A model of 120 × 30 with the window of the change of a key of the read view, over the tips
 /// when `tips`.
 fn key_float(tips: bool) -> (App, At) {
-    let at = crate::runtime::clock::now();
+    let at = crate::testing::now();
     let mut app = App { keys: crate::keys::Keymap::defaults(), ..crate::core::app::new::tests::app() };
     crate::core::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);
     app.tips.update(crate::core::tips::Msg::Loaded(tips));
@@ -97,7 +97,7 @@ fn a_closed_overlay_gives_the_keys_back() {
 fn the_float_is_an_overlay_of_the_stack() {
     // OVERLAY-1, OVERLAY-2, OVERLAY-5, FLOAT-14: the float opens over the find panel and takes the
     // keys; the help opens over the float; the order comes from the stack.
-    let at = crate::runtime::clock::now();
+    let at = crate::testing::now();
     let mut app = crate::core::app::new::tests::app();
     let mut cmds = crate::core::app::Commands::default();
     crate::core::app::step::update(&mut app, Msg::Resize { width: 120, height: 30 }, at);

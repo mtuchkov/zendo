@@ -14,10 +14,11 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// What the loop did while a test records.
 pub(super) enum Did {
-    /// One `update`: the kind and the text of its message, the state of the model before and
-    /// after it, and the commands that it returned.
-    Update { kind: &'static str, msg: String, before: Vec<String>, after: Vec<String>, commands: Vec<String> },
-    /// The commands of a step of the core outside `update`: the start, and the steps of the quit.
+    /// One `update`: the kind and the text of its message, and the state of the model before and
+    /// after it.
+    Update { kind: &'static str, msg: String, before: Vec<String>, after: Vec<String> },
+    /// The commands of a step of the core, as they leave the core: of `update`, of the start, of
+    /// the steps of the quit, and the first commands that the test gave.
     Asked(Vec<String>),
     /// The subscriptions of the core that went to the sources.
     Subs(Vec<String>),
@@ -55,11 +56,10 @@ fn texts(commands: &[Cmd]) -> Vec<String> {
     commands.iter().map(|command| format!("{command:?}")).collect()
 }
 
-/// `update` returned `commands`; `seen` is its message and the state before it, while a test
-/// records.
-pub(super) fn updated(app: &App, seen: Option<(String, Vec<String>)>, kind: &'static str, commands: &[Cmd]) {
+/// `update` ran; `seen` is its message and the state before it, while a test records.
+pub(super) fn updated(app: &App, seen: Option<(String, Vec<String>)>, kind: &'static str) {
     if let Some((msg, before)) = seen {
-        record(|| Did::Update { kind, msg, before, after: state_of(app), commands: texts(commands) });
+        record(|| Did::Update { kind, msg, before, after: state_of(app) });
     }
 }
 
@@ -80,19 +80,18 @@ pub(super) fn state_of(app: &App) -> Vec<String> {
     state
 }
 
-/// The commands that the core returned: of each `update`, and of its steps outside it.
+/// The commands that the core returned.
 fn asked_of(did: &[Did]) -> Vec<&String> {
-    did.iter().flat_map(|did| match did {
-        Did::Update { commands, .. } | Did::Asked(commands) => commands.iter(),
-        Did::Subs(_) => [].iter(),
-    }).collect()
+    did.iter().filter_map(|did| if let Did::Asked(commands) = did { Some(commands) } else { None }).flatten().collect()
 }
 
 /// The loop of `app` with `begin` on a terminal of 80 × 24 whose frames go to `flushes`, while
 /// `script` sends the inputs; the quit key after it ends the loop. What the loop did, and what the
 /// script saw.
 async fn recorded<T: Send + 'static>(app: &mut App, start: &mut Start, (begin, flushes): (Begin, &Flushes), script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static) -> (Vec<Did>, T) {
-    *lock(&RECORD) = Some(Vec::new());
+    // The first commands that the test gave are of the core: they are in the record before the
+    // loop starts.
+    *lock(&RECORD) = Some(vec![Did::Asked(texts(&start.first))]);
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     // The quit goes also after a script that failed, so that the loop ends.
     let seen = std::thread::spawn(move || {
@@ -143,7 +142,6 @@ fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
 fn begin_recorded(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(answers, Context::default(), results);
     executor.slow_services(look, walk);
-    asked(&start.first);
     executor_run(&executor, std::mem::take(&mut start.first));
     executor
 }

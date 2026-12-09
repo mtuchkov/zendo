@@ -8,7 +8,7 @@ use crate::core::app::Msg;
 fn app() -> App {
     let mut app = crate::core::app::new::tests::app();
     app.state.tree = true;
-    crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 40 }, crate::runtime::clock::now());
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 40 }, crate::testing::now());
     app
 }
 
@@ -24,7 +24,7 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
     assert!(layout(&app, crate::core::editor::Pass::Front).layers.is_empty(), "no overlay, no layer");
     app.tips.update(crate::core::tips::Msg::Loaded(true));
     app.tips.update(crate::core::tips::Msg::MusicWaits(false));
-    crate::core::app::step::update(&mut app, Msg::Tick, crate::runtime::clock::now());
+    crate::core::app::step::update(&mut app, Msg::Tick, crate::testing::now());
     crate::core::app::input::open_help(&mut app, crate::keys::Pane::Read);
     let lay = layout(&app, crate::core::editor::Pass::Front);
     assert_eq!(overlays(&lay), [Overlay::Tips, Overlay::Help]);

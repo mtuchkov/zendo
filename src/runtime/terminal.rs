@@ -212,11 +212,24 @@ fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: crate::core::app::A
     #[cfg(test)]
     let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::state_of(app)));
     let (kind, started) = (msg.kind(), Instant::now());
-    let commands = crate::core::app::step::update(app, msg, at);
+    let commands = of_core(crate::core::app::step::update(app, msg, at));
     #[cfg(test)]
-    scenario::updated(app, seen, kind, &commands);
+    scenario::updated(app, seen, kind);
     executor.updated(kind, (started, Instant::now()));
     executor_run(executor, commands);
+}
+
+/// The commands that a step of the core returned, as they leave the core: a test records them
+/// there, so that a command that the runtime adds after it is not one of the core (CORE-3).
+fn of_core(commands: Vec<crate::core::app::Cmd>) -> Vec<crate::core::app::Cmd> {
+    #[cfg(test)]
+    scenario::asked(&commands);
+    commands
+}
+
+/// The result of a step of the core and its commands, which `of_core` takes.
+fn stepped<T>((value, commands): (T, Vec<crate::core::app::Cmd>)) -> (T, Vec<crate::core::app::Cmd>) {
+    (value, of_core(commands))
 }
 
 /// The most results that the loop takes before it draws again.
@@ -228,17 +241,12 @@ const RESULTS_AT_ONCE: usize = 256;
 /// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
 /// gave up, for the terminal after it (S76-5).
 async fn leaves(screen: &mut Screen, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<std::time::Instant>)) -> bool {
-    let finished = crate::core::app::step::finish(app, crate::core::app::Commands::default());
-    #[cfg(test)]
-    scenario::asked(&finished);
-    executor_run(executor, finished);
+    executor_run(executor, of_core(crate::core::app::step::finish(app, crate::core::app::Commands::default())));
     let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
     let until = deadline.unwrap_or_else(|| std::time::Instant::now() + EXIT_LIMIT);
     let screen = std::cell::RefCell::new(screen);
     let settle = |app: &mut App, executor: &Executor| {
-        let (quits, commands) = crate::core::app::step::run(app, crate::core::app::cli::settle_quit);
-        #[cfg(test)]
-        scenario::asked(&commands);
+        let (quits, commands) = stepped(crate::core::app::step::run(app, crate::core::app::cli::settle_quit));
         executor_run(executor, commands);
         // The program ends: the last frame is written within the limit, and its write is in the
         // telemetry before the telemetry ends (FRAME-8).

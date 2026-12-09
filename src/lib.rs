@@ -15,3 +15,6 @@ pub mod setup;
 pub mod tea_demo;
 pub mod telemetry;
 pub mod text;
+pub mod test_folder;
+#[cfg(test)]
+pub(crate) mod testing;

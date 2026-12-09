@@ -178,19 +178,21 @@ fn screen_at(core: &zendo::core::app::App, at: zendo::core::app::At) -> ratatui:
 // MODEL-1: the model holds all the state that the screen shows. A copy of the model at the end of
 // a visit with an open note, a selection and a chat, built from the same first model and the same
 // messages (`App` has no `Clone`), drawn with the same cache at the same time, gives the same
-// screen as the model of the visit.
-// The model gives its screen again after a visit with no selection.
+// screen as the model of the visit. A state outside the model would show in a screen drawn after
+// another visit: the visit with no selection, built first and built again after the others, and
+// the first model, drawn again after them, give their first screens.
 #[test]
 fn a_copy_of_the_model_gives_the_same_screen() {
     let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-view-copy-{}", zendo::runtime::test_folder::tag())));
     let at = zendo::runtime::clock::now();
     let end = zendo::core::app::At { instant: at.instant + std::time::Duration::from_secs(5), local: at.local + chrono::Duration::seconds(5) };
+    let plain = screen_at(&visited(&root, at, false), end);
     let model = visited(&root, at, true);
     let screen = screen_at(&model, end);
     let text: String = screen.content().iter().map(|cell| cell.symbol()).collect();
     assert!(text.contains("second line") && text.contains("an answer of the agent"), "the note and the chat show: {text}");
-    assert_ne!(screen, screen_at(&visited(&root, at, false), end), "the selection shows");
-    // A state outside the model that the other visit set would show now.
+    assert_ne!(screen, plain, "the selection shows");
+    assert_eq!(screen_at(&visited(&root, at, false), end), plain, "the visit with no selection gives its screen also after the other visit");
     assert_eq!(screen_at(&model, end), screen, "the model gives its screen also after another visit");
     let copy = visited(&root, at, true);
     assert_eq!(screen_at(&copy, end), screen, "the copy gives the same screen");

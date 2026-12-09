@@ -267,3 +267,53 @@ fn the_writer_counts_the_requests_that_ended() {
     let ends: Vec<u64> = std::iter::from_fn(|| answers.try_recv().ok()).filter_map(|msg| if let Msg::WritesEnded { done, .. } = msg { Some(done) } else { None }).collect();
     assert_eq!(ends, [1, 3], "two writes for three requests");
 }
+
+/// A core whose library holds the note `old` alone, with the commands that its steps left.
+fn one_note(old: &Path) -> (crate::core::app::App, crate::core::app::Commands) {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files::reload(&mut app, &mut cmds);
+    let loads = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+    let ticket = loads.iter().find_map(|command| if let Cmd::LoadNotes { ticket, .. } = command { Some(*ticket) } else { None }).expect("a load");
+    let note = crate::docs::notes::Note::of(old, "# A\n".to_string(), chrono::Local::now());
+    crate::core::app::files::notes_loaded(&mut app, &mut cmds, ticket, vec![note], &[], Vec::new());
+    (app, cmds)
+}
+
+/// The core and a real executor on real files: each command of `commands` goes to the executor,
+/// and each answer to the core, until no answer comes for half a second. A load of the notes
+/// does not run: the library of the test is the one that it set.
+async fn pump(app: &mut crate::core::app::App, executor: &crate::runtime::Executor, answers: &mut UnboundedReceiver<Msg>, commands: Vec<Cmd>) {
+    let run = |commands: Vec<Cmd>| commands.into_iter().filter(|command| !matches!(command, Cmd::LoadNotes { .. })).for_each(|command| executor.run(command));
+    run(commands);
+    while let Ok(Some(msg)) = tokio::time::timeout(Duration::from_millis(500), answers.recv()).await {
+        run(crate::core::app::step::update(app, msg, crate::runtime::clock::now()));
+    }
+}
+
+#[tokio::test]
+async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
+    // WRITE-10, NOTE-35 (S76-30): the executor with its real writer on real files. The core asks
+    // for the move of a note, and the first save of a new note names the old name before the
+    // answer: the new note has no base, so the moved note keeps its text, and the new note goes
+    // to a file of its own.
+    let root = crate::test_folder::temp("zendo-new-note-moving");
+    let _ = std::fs::remove_dir_all(&root);
+    let notes = root.join("docs/notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let (old, moved) = (notes.join("2026-12-08-note.md"), notes.join("2026-12-08-title.md"));
+    std::fs::write(&old, "# A\n").unwrap();
+    let (mut app, _) = one_note(&old);
+    let (results, mut answers) = unbounded_channel();
+    let executor = crate::runtime::Executor::start(crate::runtime::perform::Context::new(root.clone()), results);
+    let ((), commands) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files_apply::move_file(app, cmds, &old, &moved);
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: old.clone(), body: "# New\n\nnew words\n".into(), at: app.now.local, new: true });
+    });
+    pump(&mut app, &executor, &mut answers, commands).await;
+    drop(executor);
+    assert_eq!(std::fs::read_to_string(&moved).ok().as_deref(), Some("# A\n"), "the moved note keeps its text");
+    let texts: Vec<(String, String)> = std::fs::read_dir(&notes).unwrap().flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read_to_string(e.path()).unwrap_or_default())).collect();
+    assert!(texts.iter().any(|(name, text)| text.contains("new words") && notes.join(name) != moved), "{texts:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}

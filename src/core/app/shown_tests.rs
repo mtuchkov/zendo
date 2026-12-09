@@ -119,10 +119,10 @@ fn the_clock_of_a_run_shows_at_the_read() {
     let started = Instant::now();
     let run = |took| Item::Tools { uses: vec![ToolUse { id: "t".into(), kind: "read".into(), ..Default::default() }], started, took };
     let f = Frozen::laid_by([run(None), run(Some(Duration::from_secs(7)))].into_iter().collect(), 40, usize::MAX / 2);
-    let now = crate::runtime::clock::at(started + Duration::from_secs(3));
+    let now = crate::testing::at(started + Duration::from_secs(3));
     let rows = Shown::new(f.laid(), f.items(), &[], Some(now));
     assert_eq!((rows.text(0).as_deref(), rows.text(2).as_deref()), (Some("read · 3 s"), Some("read · 7 s")));
-    let later = Shown::new(f.laid(), f.items(), &[], Some(crate::runtime::clock::at(started + Duration::from_secs(5))));
+    let later = Shown::new(f.laid(), f.items(), &[], Some(crate::testing::at(started + Duration::from_secs(5))));
     assert_eq!(later.window(0..1, |row| Line::raw(row.text.clone())).lines[0].to_string(), "read · 5 s");
     assert_eq!(f.laid().rows_of(0).map(|r| r.rows[0].text.as_str()), Some("read · "), "the model holds the place of the clock");
 }
