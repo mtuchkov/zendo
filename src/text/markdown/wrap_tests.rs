@@ -56,4 +56,24 @@ fn a_filled_wrap_starts_no_row_with_a_closing_mark() {
     assert_eq!(filled("Name: 漢「字」漢", 10), ["Name: 漢", "「字」漢"]);
     assert_eq!(filled("Name: ラーメン", 8), ["Name: ", "ラーメン"]);
     assert_eq!(filled("Name: 漢字漢字漢字漢，字", 10), ["Name: 漢字", "漢字漢字", "漢，字"]);
+    // A token wider than a row with no allowed break in the rest of the row moves to the next row
+    // and breaks there; only a full row with no allowed break cuts at any cluster, with no loop and
+    // no empty row.
+    assert_eq!(filled("Name: 漢」」漢字漢字漢字", 10), ["Name: ", "漢」」漢字", "漢字漢字"]);
+    assert_eq!(filled(&format!("Name: {}", "」".repeat(12)), 10), ["Name: ", "」」」」」", "」」」」」", "」」"]);
+    let named: Vec<String> = wrap_filled(vec![("漢」」」漢".to_string(), ())], 10, "Name: ", "").into_iter().map(|row| row.into_iter().map(|(t, ())| t).collect()).collect();
+    assert_eq!(named, ["Name: ", "漢」」」漢"], "a token that fits a row moves past a wide name");
+}
+
+// WRITE-20 (A7R-70): the iteration marks, the sound marks, the small katakana and the closing
+// quotes start no row, and the opening quote ends none.
+#[test]
+fn a_filled_wrap_keeps_each_mark_of_cjk_type() {
+    let filled = |text: &str| -> Vec<String> {
+        wrap_filled(vec![(text.to_string(), ())], 10, "", "").into_iter().map(|row| row.into_iter().map(|(t, ())| t).collect()).collect()
+    };
+    for mark in "ゝゞヽヾ〻゛゜ㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ〞〟".chars() {
+        assert_eq!(filled(&format!("Name: 漢字{mark}漢")), ["Name: 漢".to_string(), format!("字{mark}漢")], "{mark}");
+    }
+    assert_eq!(filled("Name: 漢〝字漢"), ["Name: 漢", "〝字漢"]);
 }

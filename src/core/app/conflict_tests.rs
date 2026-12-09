@@ -442,14 +442,22 @@ fn an_english_answer_breaks_between_its_words() {
     assert!(words(&app, at).contains(&format!("Claude: {told}")), "{rows:#?}");
 }
 
-// WRITE-20 (A7R-60): at 40 by 24 a row of the explanation starts with no closing mark.
+// WRITE-20 (A7R-60): at 40 by 24 a row of the explanation starts with no closing mark and ends with
+// no opening bracket, also inside a token wider than a row.
 #[test]
 fn no_row_of_the_explanation_starts_with_a_closing_mark() {
-    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 40, 24);
-    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
-    answer(&mut app, at, ticket, Ok("The heading 标题被改写了，and two paragraphs 删除了。".into()));
-    let rows = draw(&app, at).0;
-    let inside = |row: &String| row.trim_matches(|c: char| c == '│' || c.is_whitespace()).to_string();
-    assert!(words(&app, at).contains("标"), "{rows:#?}");
-    assert!(rows.iter().map(inside).all(|row| !row.starts_with(['，', '。'])), "{rows:#?}");
+    let answers = [
+        "The heading 标题被改写了，and two paragraphs 删除了。",
+        "The heading changed: 「标」字被改写了，删除了两段，新增了一个列表和三行说明。",
+        "The heading changed: a 「标」字被改写了，删除了两段，新增了一个列表和三行说明。",
+    ];
+    for told in answers {
+        let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 40, 24);
+        let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+        answer(&mut app, at, ticket, Ok(told.into()));
+        let rows = draw(&app, at).0;
+        let inside = |row: &String| row.trim_matches(|c: char| c == '│' || c.is_whitespace()).to_string();
+        assert!(words(&app, at).contains("标"), "{rows:#?}");
+        assert!(rows.iter().map(inside).all(|row| !row.starts_with(['，', '。', '」']) && !row.ends_with(['「', '（'])), "{told}: {rows:#?}");
+    }
 }
