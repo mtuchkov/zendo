@@ -16,10 +16,10 @@ mod update;
 pub use in_place::{Locked, in_place, is_backup};
 #[cfg(test)]
 pub(crate) use in_place::{Step, backup_of, disk};
-pub use lock::{Held, backup_for, backup_waits, hold, lock, read, try_lock, user_locks};
+pub use lock::{Held, backup_for, backup_waits, hold, lock, read, read_within, try_lock, user_locks};
 pub use update::update;
 #[cfg(test)]
-pub(crate) use update::meet_halfway;
+pub(crate) use update::{meet_halfway, meet_halfway_for};
 
 /// Write `contents` to `path`: the whole content, or nothing.
 pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {

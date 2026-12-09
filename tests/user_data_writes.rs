@@ -77,15 +77,48 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The names that the `use std::fs::…;` imports of `text` take from `std::fs`, before any `as`.
-fn fs_imports(text: &str) -> Vec<&str> {
-    let lists = text.split("use std::fs::").skip(1).filter_map(|rest| rest.split(';').next());
-    lists.flat_map(|list| list.trim().trim_start_matches('{').trim_end_matches('}').split(',')).filter_map(|item| item.split_whitespace().next()).collect()
+/// The names that the `use` items of `text` bind, anywhere in the file, with the paths that they
+/// name: `use std::{fs::write as w, io}` binds `w` to `std::fs::write` (A3R-22).
+fn bound(text: &str) -> Vec<(String, Vec<String>)> {
+    struct Uses(Vec<(String, Vec<String>)>);
+    impl Uses {
+        fn tree(&mut self, prefix: &[String], tree: &syn::UseTree) {
+            let at = |name: &syn::Ident| prefix.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>();
+            let path = |name: &syn::Ident| if name == "self" { prefix.to_vec() } else { at(name) };
+            match tree {
+                syn::UseTree::Path(p) => self.tree(&at(&p.ident), &p.tree),
+                syn::UseTree::Name(n) => self.0.push((path(&n.ident).last().cloned().unwrap_or_default(), path(&n.ident))),
+                syn::UseTree::Rename(r) => self.0.push((r.rename.to_string(), path(&r.ident))),
+                syn::UseTree::Glob(_) => {}
+                syn::UseTree::Group(g) => g.items.iter().for_each(|item| self.tree(prefix, item)),
+            }
+        }
+    }
+    impl<'a> syn::visit::Visit<'a> for Uses {
+        fn visit_item_use(&mut self, item: &'a syn::ItemUse) {
+            self.tree(&[], &item.tree);
+        }
+    }
+    let mut uses = Uses(Vec::new());
+    if let Ok(file) = syn::parse_file(text) {
+        syn::visit::Visit::visit_file(&mut uses, &file);
+    }
+    uses.0
 }
 
-/// `text` calls a write of `calls`, or imports a function of `imports` from `std::fs`.
+/// `text` calls a write of `calls`, also through a name of its own for `std::fs`, `File` or
+/// `OpenOptions` (`use std::fs as f; f::write(…)`), or imports a function of `imports` from
+/// `std::fs` under any name.
 fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
-    calls.iter().any(|w| text.contains(w)) || fs_imports(text).iter().any(|name| imports.contains(name))
+    let named = |name: &str, path: &[String]| match path {
+        [std, fs, f] if std == "std" && fs == "fs" && imports.contains(&f.as_str()) => true,
+        [std, fs, ..] if std == "std" && fs == "fs" => {
+            let last = path.last().map(String::as_str).unwrap_or_default();
+            calls.iter().filter_map(|c| c.strip_prefix(&format!("{last}::"))).any(|rest| text.contains(&format!("{name}::{rest}")))
+        }
+        _ => false,
+    };
+    calls.iter().any(|w| text.contains(w)) || bound(text).iter().any(|(name, path)| named(name, path))
 }
 
 /// The files of `src`, from the root of the crate, that call a write of `calls` or import a
@@ -140,9 +173,23 @@ fn user_data_is_written_in_place() {
 #[test]
 fn the_check_sees_each_form_of_a_write() {
     assert!(writes("let f = File::create_new(path)?;", &WRITES, &WRITE_IMPORTS));
-    assert!(writes("use std::fs::rename as mv;\nmv(a, b)?;", &RENAME_WRITES, &RENAME_IMPORTS));
-    assert!(writes("use std::fs::{self, write};\nwrite(p, b)?;", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use std::fs::rename as mv;\nfn f() { mv(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(writes("use std::fs::{self, write};\nfn f() { write(p, b); }", &WRITES, &WRITE_IMPORTS));
     assert!(writes("use std::fs::{File, copy as dup};", &WRITES, &WRITE_IMPORTS));
     assert!(!writes("use std::fs::{self, File, OpenOptionsExt};\nuse std::fs::read;", &WRITES, &WRITE_IMPORTS));
     assert!(!writes("use std::fs::{self, File};", &RENAME_WRITES, &RENAME_IMPORTS));
+}
+
+// FAIL-2, A3R-22: the check sees a write through an import in a `use std::{…}` list, through a
+// name of its own for the module `std::fs`, and through a name of its own for `File` and
+// `OpenOptions`.
+#[test]
+fn the_check_sees_the_writes_of_each_import() {
+    assert!(writes("use std::{fs::write as w, io as _};\nfn f() { w(a, b\"x\"); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use std::fs as f;\nfn g() { f::write(a, b\"x\"); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use std::fs::File as F;\nfn g() { F::create(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use std::fs::OpenOptions as O;\nfn g() { O::new().write(true).open(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("fn g() { use std::fs::{self as f}; f::rename(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(!writes("use std::fs as f;\nfn g() { f::read(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(!writes("use std::fs::File as F;\nfn g() { F::open(a); }", &WRITES, &WRITE_IMPORTS));
 }

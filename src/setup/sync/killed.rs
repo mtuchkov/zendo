@@ -89,11 +89,15 @@ fn free(proc: &Path, repo: &Path, lock: &Path) -> bool {
 }
 
 /// The failure `error` of a git of `repo` with the step for the user when it names the lock of the
-/// index that is there: zendo deletes only a lock that it is sure its own git left, so the user
-/// deletes any other by hand when no git runs (NOTESREP-16, FAIL-6, B4B-210).
+/// index of the repo, which is there: zendo deletes only a lock that it is sure its own git left,
+/// so the user deletes any other by hand when no git runs (NOTESREP-16, FAIL-6, B4B-210). The lock
+/// of another index, as an index of zendo's own in `.git/zendo`, gets no step (B4B-230).
 pub(super) fn with_step(repo: &Path, error: String) -> String {
-    match lock_of(repo) {
-        Some((lock, _)) if error.contains("index.lock") && lock.exists() => format!("{error} If it stays when no git runs in {}, delete {} by hand.", repo.display(), lock.display()),
+    let named = error.split_once("Unable to create '").and_then(|(_, rest)| rest.split_once('\'')).map(|(lock, _)| PathBuf::from(lock));
+    let real = |p: &Path| p.canonicalize().ok();
+    let index = lock_of(repo).and_then(|(lock, _)| real(&lock));
+    match named.as_deref().and_then(real) {
+        Some(lock) if Some(&lock) == index.as_ref() => format!("{error} If it stays when no git runs in {}, delete {} by hand.", repo.display(), lock.display()),
         _ => error,
     }
 }

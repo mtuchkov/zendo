@@ -187,18 +187,27 @@ pub fn profile_is_there(config: &Path, name: &str) -> bool {
     profile_file(config, name).is_file() || load(config, None).cfg.profiles.contains_key(name) || load(config, None).torn_profiles.contains_key(name)
 }
 
-/// The text of a settings file, read under the shared lock of zendo: a write of a second zendo
-/// that is halfway ends first (WRITE-17, A3R-10).
+/// The text of a settings file, read under the shared lock of zendo in `locks`: a write of a
+/// second zendo that is halfway ends first, with a brief wait (WRITE-17, A3R-10, A3R-20).
+fn text_in(locks: &Path, path: &Path) -> String {
+    super::read_settings(locks, path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+}
+
 fn text_of(path: &Path) -> String {
-    crate::atomic::read(&crate::atomic::user_locks(), path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+    text_in(&crate::atomic::user_locks(), path)
 }
 
 /// The settings of a run with the profile `name`, from the config file `config` and the profile
 /// file. A table `[profiles.<name>]` of an older config gives the variables while zendo has not
 /// moved it (PROFILE-18).
 pub fn load(config: &Path, name: Option<&str>) -> Layered {
-    let over = name.map(|n| profile_file(config, n)).filter(|p| p.is_file()).map(|p| text_of(&p));
-    let mut l = layer(&text_of(config), over.as_deref());
+    load_in(&crate::atomic::user_locks(), config, name)
+}
+
+/// As `load`, with the files read under their locks in `locks` (WRITE-17, A3R-21).
+pub fn load_in(locks: &Path, config: &Path, name: Option<&str>) -> Layered {
+    let over = name.map(|n| profile_file(config, n)).filter(|p| p.is_file()).map(|p| text_in(locks, &p));
+    let mut l = layer(&text_in(locks, config), over.as_deref());
     l.profile = name.map(str::to_string);
     if let (None, false, Some(n)) = (&l.env, l.off.contains_key("env"), name) {
         l.env = l.cfg.profiles.get(n).cloned();

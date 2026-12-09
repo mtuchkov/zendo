@@ -165,9 +165,12 @@ fn with_env(text: &str, vars: &toml_edit::Table) -> Result<String, String> {
 /// its reason says why (FAIL-6). The config is read and written under its lock in `locks`, and
 /// each profile file under its own (ADR 0029, WRITE-17).
 pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
-    // No config: no table, and no lock to take.
-    if !config.exists() {
-        return Moved::default();
+    // No config, or no table: no lock to take, and no wait at the start (A3R-20). A config that a
+    // second zendo holds stays as it is in this run.
+    match super::read_settings(locks, config) {
+        Ok(bytes) if no_tables(&bytes) => return Moved::default(),
+        Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::WouldBlock) => return Moved::default(),
+        _ => {}
     }
     let mut m = None;
     let written = super::change_file(locks, config, |bytes| {
@@ -192,6 +195,13 @@ pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
             Moved { moved: Vec::new(), kept: old.into_iter().map(|o| (o.name, why.clone())).chain(kept).collect() }
         }
     }
+}
+
+/// The config text `bytes` has no table `[profiles.<name>]`, also none that stays.
+fn no_tables(bytes: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
+    let (old, kept) = old_tables(&text.split('\n').collect::<Vec<_>>());
+    old.is_empty() && kept.is_empty()
 }
 
 /// Write each table `[profiles.<name>]` of the config text `bytes` into its profile file: what

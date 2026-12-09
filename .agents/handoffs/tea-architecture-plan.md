@@ -102,6 +102,12 @@ buffers are not processed again at each move of the window; each document keeps 
 a ring (circular buffer) of its own, so the buffers of one document never push out those of
 another.
 
+(A8, the user 2026-12-08) Clicks on links in the chat transcript do not work: neither a URL nor a
+file that should open in a tab. Fix both, with tests that click through the hit map.
+
+(Final phase, the user 2026-12-08) When every change is done and every review is closed, merge
+`main` into the branch (fetch first), run the full check, and hand the branch over to the user.
+
 Drafts for the review of the user (no ID until approved):
 - (A4, NOTESREP) "If the system ends its own git of the notes sync at the time limit, and the lock
   file of the index that this git left is unchanged at the next interval, then the system shall

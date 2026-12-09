@@ -14,6 +14,7 @@ mod paths;
 mod profile;
 mod read;
 mod scan;
+mod settings_read;
 mod sizes;
 pub mod trust;
 mod trust_save;
@@ -28,6 +29,8 @@ pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
 pub use read::Problem;
+pub(crate) use settings_read::read_settings;
+pub use settings_read::held_notices;
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -107,8 +110,13 @@ const CONFIG_HEAD: &str = "# zendo config. `zendo setup` writes it, and you can 
 impl UserConfig {
     /// The keymap file of the user, when the config names one; `~/` is the home folder.
     pub fn keymap_file(&self) -> Result<Option<crate::keys::KeyConfig>, String> {
+        self.keymap_file_in(&crate::atomic::user_locks())
+    }
+
+    /// As `keymap_file`, read under the shared lock of zendo in `locks` (WRITE-17, A3R-21).
+    pub fn keymap_file_in(&self, locks: &Path) -> Result<Option<crate::keys::KeyConfig>, String> {
         let Some(path) = self.keymap_path() else { return Ok(None) };
-        let bytes = crate::atomic::read(&crate::atomic::user_locks(), &path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
+        let bytes = read_settings(locks, &path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
         let text = String::from_utf8(bytes).map_err(|e| format!("keymap {}: {e}", path.display()))?;
         toml::from_str(&text).map(Some).map_err(|e| format!("keymap {}: {}", path.display(), e.to_string().lines().next().unwrap_or("")))
     }
@@ -167,9 +175,9 @@ impl UserConfig {
     }
 
     /// As `read_from`, read under the shared lock of zendo in `locks`: a write of a second zendo
-    /// that is halfway ends first (WRITE-17, A3R-10).
+    /// that is halfway ends first, with a brief wait (WRITE-17, A3R-10, A3R-20).
     pub fn read_in(locks: &Path, path: &Path) -> (Self, Vec<Problem>) {
-        match crate::atomic::read(locks, path) {
+        match read_settings(locks, path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Self::default(), Vec::new()),
             Err(e) => (Self::default(), vec![Problem { line: None, error: e.to_string() }]),
             Ok(bytes) => read::read_text(&String::from_utf8_lossy(&bytes)),

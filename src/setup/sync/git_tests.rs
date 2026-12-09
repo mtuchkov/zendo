@@ -410,3 +410,26 @@ fn a_lock_stays_while_a_git_of_the_user_runs_in_the_repo() {
     assert!(!repo.join(".git/index.lock").exists());
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// NOTESREP-16, FAIL-6 (B4B-230): the step names only the lock of the index of the repo, the lock
+// that the failure names. A failure on the lock of an index of zendo's own in `.git/zendo` gets no
+// step about `.git/index.lock`, and neither does another failure of git while that lock is there.
+#[test]
+fn the_step_is_only_for_the_lock_of_the_index_that_fails() {
+    let (base, repo, locks) = notes_repo("step-of-lock");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    std::fs::create_dir_all(repo.join(".git/zendo")).unwrap();
+    let (index, merge) = (repo.join(".git/index.lock"), repo.join(".git/zendo/merge-index"));
+    std::fs::write(&index, "").unwrap();
+    std::fs::write(merge.with_file_name("merge-index.lock"), "").unwrap();
+    let env = [("GIT_INDEX_FILE", merge.as_os_str())];
+    let own = with_env(&repo, &["read-tree", "HEAD"], None, &env, Duration::from_secs(5)).unwrap_err();
+    assert!(own.contains("merge-index.lock") && !own.contains("by hand"), "{own}");
+    let other = run(&repo, &["rev-parse", "--verify", "-q", "no-such-commit^{commit}"], Duration::from_secs(5)).unwrap_err();
+    assert!(!other.contains("by hand"), "{other}");
+    std::fs::remove_file(merge.with_file_name("merge-index.lock")).unwrap();
+    let failed = run(&repo, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+    assert!(failed.contains("by hand") && failed.contains(&std::fs::canonicalize(&index).unwrap().display().to_string()), "{failed}");
+    let _ = std::fs::remove_dir_all(&base);
+}

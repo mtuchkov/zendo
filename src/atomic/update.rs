@@ -26,6 +26,13 @@ pub fn update<E>(locks: &Path, path: &Path, edit: impl FnOnce(Option<&[u8]>) -> 
 /// Returns what `writer` returned.
 #[cfg(test)]
 pub(crate) fn meet_halfway<T: Send>(locks: &Path, path: &Path, partial: Option<&[u8]>, theirs: &[u8], writer: impl FnOnce() -> T + Send) -> T {
+    meet_halfway_for(locks, path, (partial, theirs), std::time::Duration::from_millis(250), writer)
+}
+
+/// As `meet_halfway`, with the moment `pause` that the second zendo stays halfway: a reader that
+/// waits only briefly for a lock (A3R-20) still sees the end of the write.
+#[cfg(test)]
+pub(crate) fn meet_halfway_for<T: Send>(locks: &Path, path: &Path, (partial, theirs): (Option<&[u8]>, &[u8]), pause: std::time::Duration, writer: impl FnOnce() -> T + Send) -> T {
     use super::Step;
     let (go, started) = std::sync::mpsc::channel();
     std::thread::scope(|s| {
@@ -41,7 +48,7 @@ pub(crate) fn meet_halfway<T: Send>(locks: &Path, path: &Path, partial: Option<&
                     super::disk(Step::Put(file, part))?;
                 }
                 let _ = go.send(());
-                std::thread::sleep(std::time::Duration::from_millis(250));
+                std::thread::sleep(pause);
                 super::disk(Step::Put(file, content))
             }
             step => super::disk(step),

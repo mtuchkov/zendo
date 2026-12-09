@@ -116,6 +116,17 @@ pub fn read(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
     read_with(locks, path, &|_| ())
 }
 
+/// As `read`, with `tries` tries of the shared lock, and whether a second zendo still held the
+/// lock after them: a reader that must not wait long tries the lock fewer times (A3R-20).
+pub fn read_within(locks: &Path, path: &Path, tries: u32) -> (io::Result<Vec<u8>>, bool) {
+    let (name, real) = lock_file(locks, path);
+    let Ok(shared) = File::open(&name) else { return (read(locks, path), false) };
+    match take(&shared, File::try_lock_shared, tries.max(1)) {
+        Ok(()) => (fs::read(path), false),
+        Err(error) => (unlocked_read(path, &backup_of(&real), &|_| ()), error.kind() == io::ErrorKind::WouldBlock),
+    }
+}
+
 /// The place in a read where a test does what a second writer does (S71-26): after the read of
 /// a file with no lock file, and after the first read without the lock.
 #[derive(Clone, Copy, Debug, PartialEq)]

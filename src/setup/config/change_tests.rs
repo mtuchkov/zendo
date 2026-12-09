@@ -158,7 +158,7 @@ fn a_left_backup_of_a_profile_or_a_recipe_is_named() {
 fn the_start_reads_the_whole_config_during_a_write() {
     let (locks, path) = config_with("start-read", "width = 70\n");
     let theirs = b"width = 80\nagent = \"codex\"\nmusic = false\n";
-    let (cfg, problems) = crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || super::super::UserConfig::read_in(&locks, &path));
+    let (cfg, problems) = crate::atomic::meet_halfway_for(&locks, &path, (Some(b"# mine\nwid"), theirs), std::time::Duration::from_millis(20), || super::super::UserConfig::read_in(&locks, &path));
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!((cfg.width, cfg.agent.as_deref(), cfg.music), (Some(80), Some("codex"), Some(false)));
 }
