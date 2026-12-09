@@ -74,18 +74,14 @@ fn stall_free(_: Edge) -> Option<Instant> {
 #[cfg(test)]
 fn stall_free(edge: Edge) -> Option<Instant> {
     WITHOUT_STALLS.with(|on| on.get()).then(|| {
-        LAST.with(|last| {
-            let time = measured(edge, last.get(), &mut Instant::now, &mut stalled);
-            last.set(Some(time));
-            time
-        })
+        LAST.with(|last| next(edge, last, &mut Instant::now, &mut stalled))
     })
 }
 
 #[cfg(test)]
 thread_local! {
     static WITHOUT_STALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// The last time that the clock without stalls of this thread gave.
+    /// The latest time that the clock without stalls of this thread gave.
     static LAST: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
 }
 
@@ -99,11 +95,12 @@ pub(super) fn without_stalls() {
 #[cfg(test)]
 const TRIES: usize = 8;
 
-/// The time of `clock` less the wait for a CPU of `wait`, at the edge `edge` of a span, never before
-/// `last` (TCK-1). The wait is read before and after the clock: a try whose two reads are equal
-/// gives the time exactly. When no try does, the time of the last try lies between two values: a
-/// start takes the earlier one (the wait after the clock) and an end the later one (the wait before
-/// it), so the span is never shorter than its work.
+/// The time of `clock` less the wait for a CPU of `wait`, at the edge `edge` of a span (TCK-1). The
+/// wait is read before and after the clock: a try whose two reads are equal gives the time exactly.
+/// When no try does, the time of the last try lies between two values: a start takes the earlier
+/// one (the wait after the clock) and an end the later one (the wait before it). An end is never
+/// before `last`, the latest time of the thread, so it is not before its start or the end before
+/// it; a start is never lifted (TCK-3). So the span is never shorter than its work.
 #[cfg(test)]
 fn measured(edge: Edge, last: Option<Instant>, clock: &mut impl FnMut() -> Instant, wait: &mut impl FnMut() -> Duration) -> Instant {
     let mut bounds = || {
@@ -118,11 +115,19 @@ fn measured(edge: Edge, last: Option<Instant>, clock: &mut impl FnMut() -> Insta
         tried = bounds();
     }
     let (earlier, later) = tried;
-    let time = match edge {
+    match edge {
         Edge::Start => earlier,
-        Edge::End => later,
-    };
-    last.map_or(time, |last| time.max(last))
+        Edge::End => last.map_or(later, |last| later.max(last)),
+    }
+}
+
+/// The time of the edge `edge` (`measured`); `last` keeps the latest time of the thread, which a
+/// start before it does not move back.
+#[cfg(test)]
+fn next(edge: Edge, last: &std::cell::Cell<Option<Instant>>, clock: &mut impl FnMut() -> Instant, wait: &mut impl FnMut() -> Duration) -> Instant {
+    let time = measured(edge, last.get(), clock, wait);
+    last.set(Some(last.get().map_or(time, |latest| latest.max(time))));
+    time
 }
 
 /// The time `now` less the time `stalled` that the thread waited for a CPU since it started.

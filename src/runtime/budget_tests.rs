@@ -196,26 +196,41 @@ fn a_measurement_without_an_equal_try_never_shortens_its_span() {
     assert!(to > from);
 }
 
-// BUDGET-2, TCK-1: the clock of a thread never goes back: a time before the last one is the last
-// one, so no span ends before it starts.
+// BUDGET-2, TCK-1, TCK-3: an end is never before the last time of its thread, so no span ends
+// before it starts and no end is before the end before it; a start is never lifted, so a lift never
+// shortens the span that it starts.
 #[test]
-fn the_clock_without_stalls_never_goes_back() {
+fn an_end_never_goes_back_and_a_start_is_never_lifted() {
     let c = Clock(Instant::now());
     let last = c.at(60);
     let (mut clock, mut wait) = reads(&c, &[(0, 50, 0)]);
     assert_eq!(measured(Edge::End, Some(last), &mut clock, &mut wait), last);
+    let (mut clock, mut wait) = reads(&c, &[(0, 50, 0)]);
+    assert_eq!(measured(Edge::Start, Some(last), &mut clock, &mut wait), c.at(50), "a start keeps its time");
     let (mut clock, mut wait) = reads(&c, &[(0, 70, 0)]);
     assert_eq!(measured(Edge::Start, Some(last), &mut clock, &mut wait), c.at(70));
 }
 
-// BUDGET-2: a loop thread that asks measures without its stalls, and its clock does not go back.
+// BUDGET-2, TCK-3: the last time of a thread is the latest time that it gave: a start before the
+// last end leaves it, and the next end is not before that end.
 #[test]
-fn a_thread_without_stalls_measures_forward() {
+fn the_last_time_is_the_latest_one() {
+    let c = Clock(Instant::now());
+    let last = std::cell::Cell::new(None);
+    let (mut clock, mut wait) = reads(&c, &[(0, 60, 0), (0, 50, 0), (0, 55, 0)]);
+    let times = [Edge::End, Edge::Start, Edge::End].map(|edge| next(edge, &last, &mut clock, &mut wait));
+    assert_eq!(times, [c.at(60), c.at(50), c.at(60)]);
+    assert_eq!(last.get(), Some(c.at(60)));
+}
+
+// BUDGET-2, TCK-2: `without_stalls` turns the clock without stalls on for its own thread only.
+#[test]
+fn the_clock_without_stalls_is_on_only_for_the_thread_that_asks() {
     std::thread::spawn(|| {
+        assert!(stall_free(Edge::Start).is_none(), "off on a new thread");
         without_stalls();
-        let times: Vec<Instant> = (0..100).flat_map(|_| [start(), end()]).collect();
-        assert!(times.windows(2).all(|pair| pair[0] <= pair[1]), "the clock goes forward");
-        assert!(times[0] <= Instant::now());
+        assert!(stall_free(Edge::Start).is_some() && stall_free(Edge::End).is_some(), "on after the ask");
+        std::thread::spawn(|| assert!(stall_free(Edge::End).is_none(), "off on another thread")).join().unwrap();
     })
     .join()
     .unwrap();
