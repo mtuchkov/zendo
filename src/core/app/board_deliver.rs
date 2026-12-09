@@ -25,9 +25,10 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     text.push_str(&crate::core::app::board::board_posts_context(app, r));
     text.push_str(&tags);
     let out = Outgoing { question: shown, text, attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
-    // A fork with no session yet copies the thread of its parent first (FORK-1).
+    // A fork with no session yet copies the thread of its parent first (FORK-1); while its first
+    // question waits for the copy, or a turn runs, the message waits in its queue.
     if crate::core::side_chats::is_tab(&key) {
-        return crate::core::app::chat::dispatch(app, cmds, key, out);
+        return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Ask { key, out }));
     }
     let known = app.state.session(&app.cfg.threads_key(), &key);
     crate::core::app::chat::send_now(app, cmds, key, out, known);
@@ -73,3 +74,7 @@ fn board_choice_title(app: &App, n: usize) -> String {
     let name = crate::core::work::names::session_name(app, n).map(|s| format!(" · {s}")).unwrap_or_default();
     format!("session {n}{name} · {}", crate::core::app::board::board_state_name(app, n))
 }
+
+#[cfg(test)]
+#[path = "board_deliver_tests.rs"]
+mod tests;
