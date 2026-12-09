@@ -25,6 +25,9 @@ pub(crate) fn api_answer(app: &mut App, cmds: &mut crate::core::app::Commands, q
     if let Question::Keys(generation) = question {
         return crate::core::app::key_hints::hints_answer(app, generation, answer.ok());
     }
+    if let Question::Lost(ticket) = question {
+        return crate::core::app::conflict::explained(app, cmds, ticket, answer);
+    }
     let (text, error) = match answer {
         Ok(text) => (text, None),
         Err(e) => (String::new(), Some(e)),
@@ -34,7 +37,7 @@ pub(crate) fn api_answer(app: &mut App, cmds: &mut crate::core::app::Commands, q
         Question::Name { n, id } => named(app, cmds, n, id, &text),
         Question::Image(path) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Images(crate::core::images::Msg::Answer { path, answer: text }))),
         Question::Title { opened, old } => title::titled(app, cmds, crate::core::titles::TitleJob { opened, old }, &text, None),
-        Question::Keys(_) => {}
+        Question::Keys(_) | Question::Lost(_) => {}
     }
 }
 

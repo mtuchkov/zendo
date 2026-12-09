@@ -231,7 +231,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::WorktreeConfirm => draw_confirm(f, app, &theme, r),
             // The status bar draws the question of a file action in its line.
             Overlay::FilePrompt => {}
-            Overlay::Conflict => fr.conflict_answers = super::conflict::draw_conflict(f, app, &theme, r),
+            Overlay::Conflict => (fr.conflict_answers, fr.conflict_explain) = super::conflict::draw_conflict(f, app, &theme, r),
             Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", &music_question(app), answers(app, "keep on", "turn off")),
             Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),

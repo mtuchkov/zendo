@@ -123,6 +123,8 @@ struct Waiting {
     changed: bool,
     /// The file holds the version that the user chose before (S74-22).
     after_choice: bool,
+    /// What Claude says about the lost changes of these two files (WRITE-20).
+    explain: Option<Explain>,
 }
 
 #[derive(Debug, Default)]
@@ -133,6 +135,8 @@ pub struct Conflicts {
     /// The files whose look has not told, or told that a second zendo writes them: the next look
     /// asks again.
     asked: BTreeSet<PathBuf>,
+    /// The ticket of the last question to Claude about lost changes (TICKET-1).
+    explains: u64,
 }
 
 /// A message of the backups that wait.
@@ -153,6 +157,11 @@ pub enum Msg {
     /// The list of the changes of the question that shows moves by `by` rows; it shows in `room`
     /// rows of the screen (WRITE-20, S77-1).
     Scroll { by: isize, room: usize },
+    /// The user asks Claude to explain the lost changes of the question that shows; `model`: a
+    /// light model is there to ask (WRITE-20).
+    Explain { model: bool },
+    /// The answer of Claude to the question with `ticket`, or why there is none (TICKET-1).
+    Explained { ticket: u64, answer: Result<String, String> },
 }
 
 /// What the backups tell their parent.
@@ -184,6 +193,8 @@ impl Conflicts {
             Msg::Answer(side) => self.answer(side),
             Msg::Again { path, text } => self.again(path, text),
             Msg::Scroll { by, room } => self.scroll(by, room),
+            Msg::Explain { model } => self.explain(model),
+            Msg::Explained { ticket, answer } => self.explained(ticket, answer),
             Msg::Show(path) => {
                 self.waiting.get_mut(&path).into_iter().for_each(|waiting| waiting.later = false);
                 Vec::new()
@@ -212,6 +223,8 @@ impl Conflicts {
             return Vec::new();
         };
         waiting.chosen = Some(keep);
+        // The choice ends a question to Claude: its answer goes (TICKET-1, WRITE-20).
+        waiting.explain.take_if(|explain| matches!(explain, Explain::Asking(_)));
         let versions = waiting.versions.as_ref().expect("a question shows the two files");
         vec![Out::Ask(Reconcile::Choose { path, keep, file: versions.file.hash(), backup: versions.backup.hash() })]
     }
@@ -233,6 +246,9 @@ mod view;
 pub use view::window;
 #[path = "conflicts_found.rs"]
 mod found;
+#[path = "conflicts_explain.rs"]
+mod explain;
+use explain::Explain;
 
 #[cfg(test)]
 #[path = "conflicts_tests.rs"]

@@ -60,6 +60,9 @@ pub struct Frame<'d> {
     pub(super) find_regex: Option<Rect>,
     pub(super) music_answers: Option<(Rect, Rect)>,
     pub(super) conflict_answers: Option<(Rect, Rect)>,
+    /// The button of the question of a backup that asks Claude to explain the lost changes
+    /// (WRITE-20).
+    pub(super) conflict_explain: Option<Rect>,
     /// The font list of the theme picker, and the fonts of the open list (FONT-36).
     pub(super) font_button: Option<Rect>,
     pub(super) font_items: Vec<Rect>,
@@ -128,7 +131,7 @@ impl<'d> Frame<'d> {
         self.tree_rows.clear();
         self.tree_moves.clear();
         self.view_buttons.clear();
-        (self.font_button, self.external_answers, self.music_answers, self.conflict_answers, self.float) = (None, None, None, None, None);
+        (self.font_button, self.external_answers, self.music_answers, self.conflict_answers, self.conflict_explain, self.float) = (None, None, None, None, None, None);
         self.font_items.clear();
         self.layers.clear();
     }

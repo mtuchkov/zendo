@@ -23,6 +23,10 @@ impl Conflicts {
         let name = name(&path);
         let waiting = self.waiting.entry(path.clone()).or_default();
         waiting.later &= waiting.chosen.is_none();
+        // Other versions are a new question: what Claude said about the old ones goes (WRITE-20).
+        if waiting.versions.as_ref() != Some(&versions) {
+            waiting.explain = None;
+        }
         waiting.chosen = None;
         (waiting.lost, waiting.scroll) = (lost(versions.file.text().unwrap_or(""), versions.backup.text().unwrap_or("")), 0);
         let mut outs = vec![Out::Hold(path.clone())];

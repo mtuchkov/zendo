@@ -63,6 +63,7 @@ impl Frame<'_> {
         out.extend(self.font_items.iter().enumerate().map(|(i, area)| (*area, Target::FontItem(i))));
         out.extend(self.external_answers.into_iter().flat_map(|(yes, no)| [(yes, Target::ExternalAnswer(true)), (no, Target::ExternalAnswer(false))]));
         out.extend(self.conflict_answers.into_iter().flat_map(|(keep, file)| [(keep, Target::ConflictAnswer(true)), (file, Target::ConflictAnswer(false))]));
+        out.extend(self.conflict_explain.map(|button| (button, Target::ConflictExplain)));
         out.extend(self.music_answers.into_iter().flat_map(|(keep, off)| [(keep, Target::MusicAnswer(true)), (off, Target::MusicAnswer(false))]));
         out
     }

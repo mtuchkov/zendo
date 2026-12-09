@@ -16,6 +16,9 @@ pub enum Question {
     Title { opened: DateTime<Local>, old: Option<String> },
     /// Free keys for the key float, for the question with this number (REKEY-6, REKEY-5).
     Keys(u64),
+    /// The explanation of the changes that a choice of a version loses, for the question of a
+    /// backup with this ticket (WRITE-20).
+    Lost(u64),
 }
 
 /// A question and the text of its answer, or the error.

@@ -5,7 +5,7 @@ use std::path::Path;
 
 impl Conflicts {
     /// The backup whose question shows.
-    fn asking(&self) -> Option<(&std::path::PathBuf, &Waiting)> {
+    pub(super) fn asking(&self) -> Option<(&std::path::PathBuf, &Waiting)> {
         let asks = |w: &&Waiting| !w.later && w.chosen.is_none() && w.versions.as_ref().is_some_and(|v| v.file.text().is_some() || v.backup.text().is_some());
         self.waiting.iter().find(|(_, waiting)| asks(waiting))
     }

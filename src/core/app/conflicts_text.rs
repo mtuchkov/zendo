@@ -24,7 +24,9 @@ pub(super) fn question(name: &str, waiting: &Waiting) -> String {
         n => format!(" {n} changes of {name}~~ are lost with the version from outside:"),
     };
     let apart = if waiting.apart { " The text of zendo is in neither: zendo keeps it apart and asks about it next." } else { "" };
-    format!("{what}{file}{apart} Which version stays? esc decides later.{lost}")
+    // What Claude says about the lost changes comes before their list (WRITE-20).
+    let explain = super::explain::words(waiting.explain.as_ref());
+    format!("{what}{file}{apart} Which version stays? esc decides later.{explain}{lost}")
 }
 
 /// A change of the backup that the file loses (WRITE-20): the lines of the backup from its line
