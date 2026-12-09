@@ -476,10 +476,15 @@ fn the_step_finds_the_lock_where_the_git_file_points() {
     git(&repo, &["worktree", "add", "-q", "-b", "wt", &wt.to_string_lossy()], Duration::from_secs(10)).unwrap();
     let sep = base.join("sep");
     git(&base, &["init", "-q", "--separate-git-dir", &base.join("sep.git").to_string_lossy(), &sep.to_string_lossy()], Duration::from_secs(10)).unwrap();
-    for (work, lock) in [(&wt, repo.join(".git/worktrees/wt/index.lock")), (&sep, base.join("sep.git/index.lock"))] {
+    // A `.git` file can name the git folder by a path from its own folder, as a submodule does
+    // (B4B-270).
+    let rel = base.join("rel");
+    std::fs::create_dir_all(&rel).unwrap();
+    std::fs::write(rel.join(".git"), "gitdir: ../sep.git\n").unwrap();
+    for (work, lock) in [(&wt, repo.join(".git/worktrees/wt/index.lock")), (&sep, base.join("sep.git/index.lock")), (&rel, base.join("sep.git/index.lock"))] {
         std::fs::write(&lock, "").unwrap();
         let failed = run(work, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
-        assert!(failed.contains(&format!("delete {} by hand", std::fs::canonicalize(&lock).unwrap().display())), "{failed}");
+        assert!(failed.contains(&format!("delete {} by hand", std::fs::canonicalize(&lock).unwrap().display())), "{work:?}: {failed}");
     }
     let _ = std::fs::remove_dir_all(&base);
 }

@@ -410,15 +410,19 @@ fn a_change_is_refused_while_the_profile_file_is_held_unread() {
     let held = crate::atomic::lock(&locks, &profile).unwrap();
     std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
     std::fs::write(&profile, "mus").unwrap();
-    // The second zendo ends its write in 300 ms, within the wait of a lock.
+    // The second zendo ends its write as soon as the file is chosen: during the update, or before
+    // it; the change is refused either way, with no time in the test (A3R-50, A3R-52).
+    let (chosen, go) = std::sync::mpsc::channel();
     let refused = std::thread::scope(|s| {
-        s.spawn(|| {
-            std::thread::sleep(std::time::Duration::from_millis(300));
-            std::fs::write(&profile, "music = false\n").unwrap();
+        let profile = &profile;
+        s.spawn(move || {
+            go.recv().unwrap();
+            std::fs::write(profile, "music = false\n").unwrap();
             std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
             drop(held);
         });
         let file = file_for_in(&locks, &config, Some("work"), "sound");
+        chosen.send(()).unwrap();
         UserConfig::update(&locks, &file, |u| u.sound = Some(false))
     });
     assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
@@ -426,5 +430,43 @@ fn a_change_is_refused_while_the_profile_file_is_held_unread() {
     let file = file_for_in(&locks, &config, Some("work"), "sound");
     assert_eq!(file, config);
     assert_eq!(UserConfig::update(&locks, &file, |u| u.sound = Some(false)), Ok(()));
+    assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
+}
+
+// PROFILE-23, WRITE-17, A3R-52: the profile file was chosen while a second zendo held it, with no
+// whole text, and the second zendo frees it before the update. The change is still refused: the
+// choice was made without the text of the profile, and the profile does not get the setting.
+#[test]
+fn a_profile_freed_after_a_blind_choice_does_not_get_the_change() {
+    let config = files("set-blind", "sound = true\n", &[("work", "music = false\n")]);
+    let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
+    let held = crate::atomic::lock(&locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    let file = file_for_in(&locks, &config, Some("work"), "sound");
+    std::fs::write(&profile, "music = false\n").unwrap();
+    std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
+    drop(held);
+    let refused = UserConfig::update(&locks, &file, |u| u.sound = Some(false));
+    assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
+    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
+    assert_eq!(file_for_in(&locks, &config, Some("work"), "sound"), config, "the next choice reads the profile");
+}
+
+// WRITE-17, FAIL-1, A3R-51: the config was held and unread at the start, and the second zendo has
+// ended its write since. A change of the config reads it again and works; it is not refused for the
+// rest of the run.
+#[test]
+fn a_config_freed_after_the_start_takes_a_change() {
+    let config = files("set-freed", "sound = true\n", &[]);
+    let locks = config.with_file_name("locks");
+    let held = crate::atomic::lock(&locks, &config).unwrap();
+    std::fs::write(config.with_file_name("config.toml~~"), "sound = true\n").unwrap();
+    std::fs::write(&config, "sou").unwrap();
+    assert_eq!(UserConfig::read_in(&locks, &config).0.sound, None, "unread at the start");
+    std::fs::write(&config, "sound = true\n").unwrap();
+    std::fs::remove_file(config.with_file_name("config.toml~~")).unwrap();
+    drop(held);
+    assert_eq!(UserConfig::update(&locks, &config, |u| u.sound = Some(false)), Ok(()));
     assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
 }

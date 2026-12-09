@@ -29,7 +29,7 @@ pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
 pub use read::Problem;
-pub(crate) use settings_read::{read_settings, refuse_held, refuse_unread};
+pub(crate) use settings_read::{chosen, read_settings, refuse_held, refuse_unread};
 pub use settings_read::{held_notices, untold_notices};
 
 use serde::{Deserialize, Serialize};

@@ -147,7 +147,11 @@ pub fn file_for(config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
 /// zendo holds, of which this run read no whole text, gets the change: its lock then refuses it or
 /// lets it read the whole text, and no guess sends the change to the config (A3R-31).
 pub fn file_for_in(locks: &Path, config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
-    let sets = |p: &PathBuf| read_raw(&text_in(locks, p)).all.contains_key(key) || super::refuse_unread(locks, p).is_err();
+    let sets = |p: &PathBuf| {
+        let (sets, blind) = (read_raw(&text_in(locks, p)).all.contains_key(key), super::refuse_unread(locks, p).is_err());
+        super::chosen(locks, p, blind);
+        sets || blind
+    };
     profile.map(|n| profile_file(config, n)).filter(sets).unwrap_or_else(|| config.to_path_buf())
 }
 

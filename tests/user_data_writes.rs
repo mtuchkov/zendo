@@ -38,7 +38,8 @@ const OWN: [(&str, &str); 23] = [
 
 /// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
 /// with their options on the next lines.
-const WRITES: [&str; 6] = ["fs::write(", "File::create(", "File::create_new(", "OpenOptions::new(", "File::options(", "fs::copy("];
+/// An open of a file by a system call (`rustix`, `libc`) can make or change a file too (A3R-53).
+const WRITES: [&str; 10] = ["fs::write(", "File::create(", "File::create_new(", "OpenOptions::new(", "File::options(", "fs::copy(", "rustix::fs::open(", "rustix::fs::openat(", "libc::open(", "libc::openat("];
 
 /// The functions of `std::fs` that write a file, which an import can name with no `fs::` before
 /// them, also under a name of its own (`use std::fs::write as put`, A3R-13).
@@ -114,17 +115,44 @@ impl Code {
         }
     }
 
-    /// `path` with its first name replaced by the path that a `use` or a type alias binds it to,
-    /// again for the path that comes, a few times.
-    fn resolve(&self, path: &[String]) -> Vec<String> {
-        let mut path = path.to_vec();
-        for _ in 0..4 {
-            match self.bound.iter().find(|(name, to)| Some(name) == path.first() && to.first() != Some(name)) {
-                Some((_, to)) => path = to.iter().chain(&path[1..]).cloned().collect(),
-                None => break,
+    /// The paths that `path` can name: with any of its names replaced by a path that a `use` or a
+    /// type alias binds it to, again for each path that comes, up to a bound (A3R-53: `m::G` for a
+    /// `G` that the module `m` binds).
+    fn resolve(&self, path: &[String]) -> Vec<Vec<String>> {
+        let mut all = vec![path.to_vec()];
+        let mut next = 0;
+        while next < all.len() && all.len() < 64 {
+            let p = all[next].clone();
+            next += 1;
+            for (i, (_, to)) in p.iter().enumerate().flat_map(|(i, seg)| self.bound.iter().filter(move |(n, _)| n == seg).map(move |b| (i, b))) {
+                let q: Vec<String> = to.iter().chain(&p[i + 1..]).cloned().collect();
+                if !all.contains(&q) {
+                    all.push(q);
+                }
             }
         }
-        path
+        all
+    }
+
+    /// The tokens of a macro with each name that the code binds spelled as its path, where the name
+    /// starts a path (A3R-53: `f::write` for `use std::fs as f`).
+    fn spelled(&self, tokens: &str) -> String {
+        let ident = |c: char| c.is_alphanumeric() || c == '_' || c == ':';
+        self.bound.iter().filter(|(name, _)| name != "*").fold(tokens.to_string(), |text, (name, to)| {
+            let (from, into) = (format!("{name}::"), format!("{}::", to.join("::")));
+            let mut out = String::new();
+            let mut i = 0;
+            while let Some(c) = text[i..].chars().next() {
+                if text[i..].starts_with(&from) && !text[..i].ends_with(ident) {
+                    out.push_str(&into);
+                    i += from.len();
+                } else {
+                    out.push(c);
+                    i += c.len_utf8();
+                }
+            }
+            out
+        })
     }
 }
 
@@ -174,8 +202,8 @@ fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
         _ => false,
     };
     calls.iter().any(|w| text.contains(w))
-        || code.macros.iter().any(|m| calls.iter().any(|c| m.contains(c)))
-        || code.paths.iter().any(|p| ends(&code.resolve(p)))
+        || code.macros.iter().map(|m| code.spelled(m)).any(|m| calls.iter().any(|c| m.contains(c)))
+        || code.paths.iter().any(|p| code.resolve(p).iter().any(|r| ends(r)))
         || code.bound.iter().any(|(name, path)| imported(name, path))
 }
 
@@ -281,4 +309,23 @@ fn the_check_sees_the_writes_through_the_code() {
     }
     assert!(writes("fn p(a: &Path, b: &Path) { let mv = std::fs::rename; let _ = mv(a, b); }", &RENAME_WRITES, &RENAME_IMPORTS));
     assert!(!writes("fn p(a: &Path) { let r = std::fs::read; let _ = <std::fs::File>::open(a); }", &WRITES, &WRITE_IMPORTS));
+}
+
+// FAIL-2, A3R-53: the check sees a write through a name of an import in the body of a macro, a name
+// that a module or another file binds, and an open of a file for a write by a system call.
+#[test]
+fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
+    let writes_by = [
+        "use std::fs as f;\nmacro_rules! put { ($p:expr) => { f::write($p, b\"x\") }; }",
+        "use std::fs::File as F;\nmacro_rules! put { ($p:expr) => { F::create($p) }; }",
+        "mod m { pub use std::fs::File as G; }\nfn p(a: &Path) { let _ = m::G::create(a); }",
+        "use self::inner::F;\nmod inner { pub type F = std::fs::File; }\nfn p(a: &Path) { let _ = F::create(a); }",
+        "fn p(a: &Path) { let _ = rustix::fs::open(a, OFlags::WRONLY | OFlags::CREATE, Mode::RUSR); }",
+        "fn p(a: &CStr) { unsafe { libc::open(a.as_ptr(), libc::O_WRONLY) }; }",
+    ];
+    for form in writes_by {
+        assert!(writes(form, &WRITES, &WRITE_IMPORTS), "{form}");
+    }
+    assert!(writes("use std::fs as f;\nmacro_rules! mv { ($a:expr, $b:expr) => { f::rename($a, $b) }; }", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(!writes("use std::fs as f;\nmacro_rules! get { ($p:expr) => { f::read($p) }; }", &WRITES, &WRITE_IMPORTS));
 }

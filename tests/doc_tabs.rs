@@ -59,6 +59,18 @@ fn tabs(a: &App) -> (Vec<String>, usize) {
     (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
 }
 
+/// The paths of the tabs of agent session 0 that the next start reads, after `a` ends. The driver
+/// of a test writes each save before its step returns, with no timing: the state file has the
+/// tabs of the model, unless the write of `.zendo/db.json` failed (FAIL-1), such as on a full disk
+/// of the temporary folder. The first assertion names that case apart from a wrong path.
+fn saved_tabs(a: App, root: &Path) -> Vec<String> {
+    let paths = |tabs: Option<&zendo::setup::doc_tabs::Tabs>| tabs.map(|t| t.docs.iter().map(|d| d.path.clone()).collect::<Vec<String>>()).unwrap_or_default();
+    let (model, file) = (paths(a.state.session_tabs.get(&0)), paths(zendo::setup::state::State::load(root).session_tabs.get(&0)));
+    assert_eq!(file, model, "the last save is not in the state file: its write failed (FAIL-1), such as on a full disk; the status bar: {:?}", a.status.flash());
+    drop(a);
+    tabs(&app(root)).0
+}
+
 fn current(a: &App) -> String {
     a.docs.files().current().map(|p| p.display().to_string()).unwrap_or_default()
 }
@@ -707,8 +719,7 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
     a.tick();
     assert!(root.join("docs/z.md").is_file(), "the file has its new name");
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/z.md".into(), "docs/c.md".into()], 2));
-    drop(a);
-    assert_eq!(tabs(&app(&root)).0, ["docs/a.md", "docs/z.md", "docs/c.md"], "the state file has the new path");
+    assert_eq!(saved_tabs(a, &root), ["docs/a.md", "docs/z.md", "docs/c.md"], "the state file has the new path");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -785,7 +796,6 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
     assert_eq!(tabs(&a).0, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"]);
     let recent: Vec<String> = a.state.recent.iter().map(|o| o.path.clone()).collect();
     assert!(!recent.iter().any(|p| p.starts_with("docs/f/")) && recent.iter().any(|p| p == "docs/g/y.md"), "{recent:?}");
-    drop(a);
-    assert_eq!(tabs(&app(&root)).0, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"], "the state file has the new paths");
+    assert_eq!(saved_tabs(a, &root), ["docs/a.md", "docs/g/x.md", "docs/g/y.md"], "the state file has the new paths");
     let _ = std::fs::remove_dir_all(&d);
 }

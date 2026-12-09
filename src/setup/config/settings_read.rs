@@ -20,6 +20,7 @@ struct Seen {
     told: Option<String>,
     unread: bool,
     said: bool,
+    blind: bool,
 }
 
 /// What the run knows of each file, by the folder of its locks and its path.
@@ -90,8 +91,19 @@ pub fn untold_notices() -> Vec<String> {
 /// that a second zendo holds, of which this run has no whole text, is refused at once; it does not
 /// wait for the lock, and lands in no file that was chosen without its text (A3R-40).
 pub(crate) fn refuse_held(locks: &Path, path: &Path) -> Result<(), String> {
+    let blind = run().get_mut(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| std::mem::take(&mut s.blind));
     let _ = read_settings(locks, path);
-    refuse_unread(locks, path)
+    refuse_unread(locks, path).and_then(|()| match blind {
+        true => Err(format!("cannot write {}: a second zendo holds its lock or held it while zendo chose the file, so zendo could not read it: try again", path.display())),
+        false => Ok(()),
+    })
+}
+
+/// The file `path`, locked in `locks`, was chosen for a change without its text, or with it
+/// (`blind`): a change of a file chosen without its text is refused, also when the lock is free by
+/// then, and the next choice reads the file again (PROFILE-23, A3R-52).
+pub(crate) fn chosen(locks: &Path, path: &Path, blind: bool) {
+    run().entry((locks.to_path_buf(), path.to_path_buf())).or_default().blind = blind;
 }
 
 /// The messages of the settings files that a second zendo held while this run read them, for
