@@ -47,11 +47,11 @@ fn event() -> impl Strategy<Value = Event> {
     prop_oneof![
         4 => prop::sample::select(vec!['a', 'b', 'c']).prop_map(Event::Type),
         1 => Just(Event::Esc),
-        1 => Just(Event::Save),
+        2 => Just(Event::Save),
         1 => Just(Event::Autosave),
         6 => (0usize..8, 0u8..3).prop_map(|(at, how)| Event::Answer(at, how)),
         1 => Just(Event::Touch),
-        1 => (0usize..2).prop_map(Event::Outside),
+        2 => (0usize..2).prop_map(Event::Outside),
         1 => Just(Event::Switch),
         1 => Just(Event::Quit),
     ]
@@ -72,6 +72,11 @@ struct World {
     exited: bool,
     /// The last event was a quit that kept zendo open.
     warned: bool,
+    /// The message of the status line, with the time when it was said.
+    flash: Option<(String, Instant)>,
+    /// What the case did, for the share of the cases that reach each part.
+    keys: bool,
+    warnings: bool,
 }
 
 fn paths() -> [PathBuf; 2] {
@@ -82,7 +87,7 @@ impl World {
     fn new() -> Self {
         let disk = paths().into_iter().map(|path| (path, (0..8_000).map(|n| format!("line {n:06}\n")).collect())).collect();
         let app = crate::core::app::new::tests::app();
-        let mut world = Self { app, clock: Instant::now(), disk, pending: Vec::new(), said: Vec::new(), typed: BTreeMap::new(), event: 0, exited: false, warned: false };
+        let mut world = Self { app, clock: Instant::now(), disk, pending: Vec::new(), said: Vec::new(), typed: BTreeMap::new(), event: 0, exited: false, warned: false, flash: None, keys: false, warnings: false };
         world.msg(Msg::Resize { width: 100, height: 30 });
         world.open(&paths()[0]);
         world
@@ -111,17 +116,27 @@ impl World {
                 _ => {}
             }
         }
-        let said = self.app.status.flash().as_ref().map(|(text, _)| text.clone());
-        let (event, open) = (self.event, !self.app.quit);
-        if let Some(said) = said.filter(|said| self.said.last().is_none_or(|(when, last, _)| *when != event || last != said)) {
-            self.said.push((self.event, said, open));
+        // A message counts once, when it is said: a message shows for a while, and the same one
+        // at a later event is no new word (A6W-200).
+        let said = self.app.status.flash().clone();
+        if let Some(said) = said.filter(|said| self.flash.as_ref() != Some(said)) {
+            self.flash = Some(said.clone());
+            self.said.push((self.event, said.0, !self.app.quit));
         }
     }
 
+    /// The open of the file at `path`: its scan and its first reads are answered, so that its
+    /// lines show and keys edit them (A6W-201).
     fn open(&mut self, path: &Path) {
         let path = path.to_path_buf();
         self.run(|app, cmds| crate::core::app::files::open_file(app, cmds, path));
         self.app.focus = Focus::Note;
+        let Some(doc) = self.app.docs.large_view().map(crate::core::docs::large::View::doc) else { return };
+        let mut answers = 0;
+        while let Some(at) = self.pending.iter().position(|ask| matches!(ask.task().0, crate::core::app::Task::Large(of, _) if of == doc)).filter(|_| answers < 100) {
+            self.answer(at, 0);
+            answers += 1;
+        }
     }
 
     fn key(&mut self, code: KeyCode) {
@@ -174,11 +189,16 @@ impl World {
         if !super::writes(&self.app) {
             self.key(KeyCode::Char('i'));
         }
+        // A letter in read mode is an action of the app, not a key of the text.
+        if !super::writes(&self.app) {
+            return;
+        }
         let before = self.first_line();
         self.key(KeyCode::Char(c));
         let after = self.first_line();
         if let Some((path, line)) = after.filter(|after| Some(after) != before.as_ref() && super::writes(&self.app)) {
             self.typed.insert(path, (self.event, line));
+            self.keys = true;
         }
     }
 
@@ -187,6 +207,7 @@ impl World {
         self.run(crate::core::app::conflict::quit);
         assert!(!after_warning || self.app.quit, "a second quit after a warning quits: {:?}", self.said.last());
         self.warned = !self.app.quit;
+        self.warnings |= self.warned;
     }
 
     /// The answer of the fake runtime to the request at `at`: the true one, or one of the others
@@ -218,7 +239,12 @@ impl World {
                 LargeMsg::Saved { doc, ticket, path, answer }
             }
         };
+        let quitting = self.app.quit;
         self.msg(Msg::Large(msg));
+        // An answer that keeps zendo open during the exit warns as a quit does (WRITE-34).
+        if quitting && !self.app.quit {
+            (self.warned, self.warnings) = (true, true);
+        }
     }
 
     /// The save of `draft` over the file: it writes only over the bytes of its base.
@@ -265,8 +291,10 @@ impl World {
         }
     }
 
-    /// The end: quits, and the true answers to each request, until zendo exits.
-    fn finish(&mut self) {
+    /// The end: quits, and the answers to each request, until zendo exits: first the answers
+    /// `exit`, which can fail, then the true ones.
+    fn finish(&mut self, exit: &[(usize, u8)]) {
+        let mut exit = exit.iter();
         for _ in 0..6 {
             if self.exited {
                 return;
@@ -278,7 +306,8 @@ impl World {
             let mut answers = 0;
             while !self.exited && !self.pending.is_empty() && answers < 2_000 {
                 self.event += 1;
-                self.answer(0, 0);
+                let (at, how) = exit.next().copied().unwrap_or((0, 0));
+                self.answer(at, how);
                 self.check_exit();
                 answers += 1;
             }
@@ -287,20 +316,18 @@ impl World {
     }
 }
 
-proptest! {
-    // A fixed seed keeps `cargo test` the same at each run; `PROPTEST_SEED=<n>` tries others.
-    #![proptest_config(ProptestConfig {
-        cases: 300,
-        failure_persistence: None,
-        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
-        ..ProptestConfig::default()
-    })]
-
-    // A6W-190, A6W-191, WRITE-7, WRITE-34: over any events, the exit never waits once every
-    // write is answered, each key is in its file or named in a message before zendo quits, and
-    // a second quit after a warning quits.
-    #[test]
-    fn no_key_is_lost_without_a_word_and_the_exit_never_hangs(events in prop::collection::vec(event(), 0..40)) {
+// A6W-190, A6W-191, A6W-200, A6W-201, WRITE-7, WRITE-34: over any events, the exit never waits
+// once every write is answered, each key is in its file or named in a message that zendo showed
+// while it stayed open, and a second quit after a warning quits. A share of the cases types keys,
+// and a share of them reaches a warning of a quit: the cases test what they mean to.
+#[test]
+fn no_key_is_lost_without_a_word_and_the_exit_never_hangs() {
+    let seed = std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed);
+    let config = ProptestConfig { cases: 400, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(seed), ..ProptestConfig::default() };
+    let mut runner = proptest::test_runner::TestRunner::new(config);
+    let (cases, keys, warnings) = (std::cell::Cell::new(0), std::cell::Cell::new(0), std::cell::Cell::new(0));
+    let answers = prop::collection::vec((0usize..8, 0u8..3), 0..12);
+    let ran = runner.run(&(prop::collection::vec(event(), 0..40), answers), |(events, exit)| {
         let mut world = World::new();
         for event in &events {
             if world.exited {
@@ -308,6 +335,16 @@ proptest! {
             }
             world.apply(event);
         }
-        world.finish();
+        world.finish(&exit);
+        cases.set(cases.get() + 1);
+        keys.set(keys.get() + usize::from(world.keys));
+        warnings.set(warnings.get() + usize::from(world.warnings));
+        Ok(())
+    });
+    if let Err(failure) = ran {
+        panic!("{failure}");
     }
+    let (cases, keys, warnings) = (cases.get(), keys.get(), warnings.get());
+    println!("cases {cases}: with keys {keys}, with a warning of a quit {warnings}");
+    assert!(keys * 2 >= cases && warnings * 4 >= cases, "cases {cases}: with keys {keys}, with a warning {warnings}");
 }

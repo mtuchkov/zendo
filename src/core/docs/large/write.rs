@@ -9,6 +9,7 @@
 //! goes on over them, as an op names lines of the document, not of the file. A scan of other bytes
 //! while the edits are not saved makes them a conflict (A6W-102): they stay, not saved, until a
 //! scan sees the bytes of their base again, or the user drops them.
+use super::editing::Told;
 use super::{Draft, Scan, Written};
 use crate::core::shared::{Latest, Ticket};
 
@@ -37,17 +38,6 @@ impl Op {
         self.added.clone_from(&next.added);
         true
     }
-}
-
-/// What the save of the draft did, as the write mode takes it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Told {
-    /// The file holds these bytes.
-    Written(Written),
-    /// The file changed: nothing is written.
-    Changed,
-    /// Nothing is written for another reason: a backup that waits, a failure.
-    Other,
 }
 
 /// Where the save of the draft is.
@@ -95,8 +85,9 @@ pub struct Writing {
     asked: u64,
     /// The user was told that a second esc or quit drops edits that cannot be saved.
     pub(super) warned: bool,
-    /// The last save did not write, for a backup that waits or a failure, and no save ran since.
-    pub(super) refused: bool,
+    /// The last save did not write, and no save ran since: true for a failure, which one more
+    /// try can write (WRITE-7), false for a backup that waits for the choice of the user.
+    pub(super) refused: Option<bool>,
 }
 
 /// The chars of a line of the snapshot: the view shows no more of a line.
@@ -106,7 +97,7 @@ impl Writing {
     /// Write mode over the file of `scan`, with no edit.
     pub(super) fn new(scan: &Scan) -> Self {
         let draft = Draft::new(scan);
-        Self { draft, on: true, col: 0, undo: Vec::new(), redo: Vec::new(), since: Vec::new(), sent_lines: 0, wrote: None, save: Latest::new(()), saving: Saving::Idle, again: false, due: false, over: true, conflict: false, snapshot: None, changes: 0, asked: 0, warned: false, refused: false }
+        Self { draft, on: true, col: 0, undo: Vec::new(), redo: Vec::new(), since: Vec::new(), sent_lines: 0, wrote: None, save: Latest::new(()), saving: Saving::Idle, again: false, due: false, over: true, conflict: false, snapshot: None, changes: 0, asked: 0, warned: false, refused: None }
     }
 
     pub fn draft(&self) -> &Draft {
@@ -210,7 +201,7 @@ impl Writing {
         if self.conflict || !self.draft.edits().edited() {
             return None;
         }
-        (self.saving, self.sent_lines, self.again, self.refused) = (Saving::Sent, self.draft.edits().lines(), false, false);
+        (self.saving, self.sent_lines, self.again, self.refused) = (Saving::Sent, self.draft.edits().lines(), false, None);
         Some((self.save.start().0, Box::new(self.draft.clone())))
     }
 
@@ -222,13 +213,13 @@ impl Writing {
         if !self.save.resolve(ticket, ()) {
             return false;
         }
-        let changed = told == Told::Changed;
+        let (changed, refused) = (told == Told::Changed, match told { Told::Failed => Some(true), Told::Waits => Some(false), _ => None });
         if let Told::Written(written) = told {
             (self.saving, self.wrote) = (Saving::Written, Some(written));
             self.snapshot = Some((top, snapshot.into_iter().map(|line| line.chars().take(SNAPSHOT_CHARS).collect()).collect()));
             return true;
         }
-        (self.saving, self.conflict, self.refused) = (Saving::Idle, self.conflict || changed, !changed);
+        (self.saving, self.conflict, self.refused) = (Saving::Idle, self.conflict || changed, refused);
         self.since.clear();
         false
     }

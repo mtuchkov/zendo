@@ -129,8 +129,13 @@ fn done(app: &mut App, cmds: &mut Commands) -> bool {
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
     let Some(writing) = app.docs.large().writing() else { return true };
     let warned = writing.warned();
-    if let Some(why) = app.docs.large().in_no_file() {
+    if let Some(why) = in_no_file(app) {
         if warned {
+            return true;
+        }
+        // A save that failed gets one more try, which the exit waits for (WRITE-7, A6W-202).
+        if app.docs.large().shown_owner().is_some_and(crate::core::docs::large::Large::retries) {
+            send(app, cmds, Step::Save);
             return true;
         }
         send(app, cmds, Step::Warn);
@@ -139,6 +144,11 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
     }
     send(app, cmds, Step::Save);
     true
+}
+
+/// Why the edits of the large document of the note pane are in no file, when they are (WRITE-34).
+fn in_no_file(app: &App) -> Option<&'static str> {
+    app.docs.large().shown_owner().and_then(crate::core::docs::large::Large::in_no_file)
 }
 
 /// The name of the file of the large document of the note pane.
@@ -167,12 +177,12 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: LargeMsg) {
         LargeMsg::Saved { path, answer, .. } => Some((path.clone(), answer.as_ref().map(|saved| matches!(saved, Saved::Written(_))).map_err(String::clone), waiting(answer))),
         _ => None,
     };
-    let (was, drops) = (app.docs.large().in_no_file().is_some(), app.docs.large().drops());
+    let (was, drops) = (in_no_file(app).is_some(), app.docs.large().drops());
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Answer(msg)));
     let said = told.and_then(|told| saved_words(app, cmds, told));
     // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
     // scan after a save that fails (A6W-102, A6W-132, A6W-190).
-    let lost = (!was).then(|| app.docs.large().in_no_file()).flatten().map(|why| format!("{}: the edits are in no file: {why}", shown_name(app)));
+    let lost = (!was).then(|| in_no_file(app)).flatten().map(|why| format!("{}: the edits are in no file: {why}", shown_name(app)));
     let words = said.or(lost);
     if let Some(words) = &words {
         crate::core::app::info::flash(app, words.clone());

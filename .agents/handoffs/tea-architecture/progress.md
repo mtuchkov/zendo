@@ -2715,3 +2715,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-09 10:31 merge round 3: ee8d8af1 (0.144.3, MRG-1/2) my full check green (3257); critic m2 accepted MRG-1/2. tea-architecture fast-forwarded adafd1f1 -> ee8d8af1 (update-ref + read-tree; working tree untouched). r37 (A6W-190/191) check on top running in v; MRG-10 -> impl-merge1 patch
 - 12-09 10:32 34dcec96 (0.144.4 A6W-190/191 + property test; 3261) -> critic r116
 - 12-09 10:40 critic r116 (34dcec96): A6W-180/190/191 accepted (fixed); A6W-200/201 medium (property test model weak / few cases), A6W-202 medium (no retry of a failed save at the quit, WRITE-7) -> impl-r28, LAST round on this path: further findings go to the hand-off
+- 12-09 10:43 d7a77009 (0.144.5 MRG-10; 3262) -> critic m3
+- 12-09 10:47 critic m3 (d7a77009): MRG-10 accepted (fixed); MRG-20 medium (a queued board message drained as a label by Esc / failed fork / agent exit; narrow race) -> open for the user at hand-off (merge rounds ended); MRG-21 low deferred

@@ -520,22 +520,46 @@ fn a_warning_of_a_quit_ends_when_the_edits_are_safe_again() {
     assert!(app.quit && !crate::core::app::cli::writes_done(&app), "the exit waits for the save");
 }
 
-// A6W-191, WRITE-34: a warning of a quit names the keys before it only: after a save that did not
-// write, a quit warns; a key typed after it is named by the next quit, which stays again.
+// A6W-191, A6W-202, WRITE-7, WRITE-34: a warning of a quit names the keys before it only. A save
+// that fails gets one more try at the quit; when it fails too, zendo stays and names the file. A
+// key typed after that gets its own try at the next quit, and a quit right after a warning leaves.
 #[test]
 fn a_key_after_a_warning_is_named_by_the_next_quit() {
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "a");
     let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
-    let LargeMsg::Saved { doc, ticket, path, .. } = written else { panic!("no save") };
-    step(&mut app, Msg::Large(LargeMsg::Saved { doc, ticket, path, answer: Err("the disk is full".into()) }));
-    run(&mut app, crate::core::app::conflict::quit);
+    let fail = |msg: LargeMsg| {
+        let LargeMsg::Saved { doc, ticket, path, .. } = msg else { panic!("no save") };
+        Msg::Large(LargeMsg::Saved { doc, ticket, path, answer: Err("the disk is full".into()) })
+    };
+    step(&mut app, fail(written));
+    let (_, again) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
+    step(&mut app, fail(again));
     assert!(!app.quit && flash(&app).contains("quit again"), "{}", flash(&app));
     key(&mut app, KeyCode::Char('i'));
     typed(&mut app, "b");
-    run(&mut app, crate::core::app::conflict::quit);
+    let (saved, again) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
+    assert!(app.quit && saved.starts_with("abline"), "the new key gets a try: {}", &saved[..12]);
+    step(&mut app, fail(again));
     assert!(!app.quit && flash(&app).contains("big.log"), "the new key is named: {}", flash(&app));
     run(&mut app, crate::core::app::conflict::quit);
     assert!(app.quit, "the second quit leaves");
+}
+
+// A6W-202, WRITE-7: a save that failed gets one more try at the quit: the quit sends it, the exit
+// waits for it, and a try that writes lets zendo quit with the edits in the file.
+#[test]
+fn the_quit_tries_a_failed_save_once_more() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    let LargeMsg::Saved { doc, ticket, path, .. } = written else { panic!("no save") };
+    step(&mut app, Msg::Large(LargeMsg::Saved { doc, ticket, path, answer: Err("the disk is full".into()) }));
+    let (saved, again) = save_of(&run(&mut app, crate::core::app::conflict::quit), &text);
+    assert!(app.quit && !crate::core::app::cli::writes_done(&app) && saved.starts_with("aline 000000"));
+    let scan = asks(&step(&mut app, Msg::Large(again)));
+    answer_all(&mut app, &saved, scan);
+    assert!(app.quit && crate::core::app::cli::writes_done(&app), "the exit ends with the edits in the file");
 }

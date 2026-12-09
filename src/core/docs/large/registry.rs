@@ -216,9 +216,9 @@ impl LargeDocs {
         self.owners.values().any(|owner| !settled(owner))
     }
 
-    /// Why the edits of the document of the view are in no file, when they are (WRITE-34).
-    pub fn in_no_file(&self) -> Option<&'static str> {
-        self.owners.get(&self.view.as_ref()?.doc())?.in_no_file()
+    /// The owner of the document of the view.
+    pub fn shown_owner(&self) -> Option<&Large> {
+        self.owners.get(&self.view.as_ref()?.doc())
     }
 
     /// The times that edits of a document that closed were dropped, each with its words.

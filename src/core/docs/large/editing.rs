@@ -4,7 +4,7 @@
 //! write mode, with the text of the lines that it changes: no edit copies more than those lines.
 use std::ops::Range;
 
-use super::write::{Op, Told, Writing};
+use super::write::{Op, Writing};
 use super::{LargeCmd, Saved, Scan};
 use crate::core::app::Cmd;
 use crate::text::windows::{Edits, Line, Piece};
@@ -15,6 +15,19 @@ pub const CUT: &str = "this line is longer than zendo holds of it: it cannot be 
 pub const CONFLICT: &str = "the file changed on the disk: the edits are not saved and cannot be saved over it; esc twice drops them";
 pub const SAVING: &str = "the file is being saved: the line can be edited when the save ends";
 pub const NOT_YET: &str = "the file is still loading: write mode starts when its lines show";
+
+/// What the save of the draft did, as the write mode takes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Told {
+    /// The file holds these bytes.
+    Written(super::Written),
+    /// The file changed: nothing is written.
+    Changed,
+    /// A backup waits for the choice of the user: nothing is written (WRITE-26).
+    Waits,
+    /// The save failed: nothing is written, and one more try may write (WRITE-7).
+    Failed,
+}
 
 /// What a key does in write mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,7 +158,8 @@ impl super::Large {
         let told = match answer {
             Ok(Saved::Written(written)) => Told::Written(written.clone()),
             Ok(Saved::Changed) => Told::Changed,
-            _ => Told::Other,
+            Ok(Saved::Waits(_)) => Told::Waits,
+            Err(_) => Told::Failed,
         };
         let changed = told == Told::Changed;
         let snapshot: Vec<String> = self.rows(view.clone()).into_iter().map_while(|row| match row {
@@ -162,7 +176,7 @@ impl super::Large {
     /// Why the edits are in no file, when they are: they cannot be saved over the file on the
     /// disk, the scan after their save failed, or their last save did not write (WRITE-34,
     /// A6W-180, A6W-190).
-    pub(super) fn in_no_file(&self) -> Option<&'static str> {
+    pub fn in_no_file(&self) -> Option<&'static str> {
         let writing = self.writing.as_ref()?;
         if writing.waits_for_scan() && !self.scanning() && writing.lost_on_close() {
             return Some("zendo could not read the saved file again");
@@ -170,9 +184,14 @@ impl super::Large {
         let edited = !writing.saving() && writing.draft().edits().edited();
         match (edited, writing.conflict(), writing.refused) {
             (true, true, _) => Some("the file changed on the disk"),
-            (true, false, true) => Some("their last save did not write"),
+            (true, false, Some(_)) => Some("their last save did not write"),
             _ => None,
         }
+    }
+
+    /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202).
+    pub fn retries(&self) -> bool {
+        self.writing.as_ref().is_some_and(|writing| writing.refused == Some(true) && !writing.saving() && !writing.conflict() && writing.draft().edits().edited())
     }
 
     /// After a scan ended: a save that was asked while one ran goes now.
