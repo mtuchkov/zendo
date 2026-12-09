@@ -9,8 +9,9 @@
 
 use std::path::{Path, PathBuf};
 
-/// The files of `src` that write files of zendo itself, with what they write.
-const OWN: [(&str, &str); 23] = [
+/// The files of `src` that write files of zendo itself, with what they write, and the files that
+/// name a crate of system calls (`SYSTEM_CRATES`), with what they do with it.
+const OWN: [(&str, &str); 30] = [
     ("src/atomic.rs", "the atomic write itself, to a temporary file and a rename"),
     ("src/atomic/in_place.rs", "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)"),
     ("src/atomic/lock.rs", "the lock files of zendo itself in the folder of the locks (WRITE-17)"),
@@ -34,27 +35,24 @@ const OWN: [(&str, &str); 23] = [
     ("src/setup/sync/mirror.rs", "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)"),
     ("src/runtime/tty.rs", "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)"),
     ("src/tea_demo/runtime/test_folder.rs", "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout"),
+    ("src/board/mod.rs", "rustix: a test whether the process of a session lives; no file is written"),
+    ("src/procs/macos.rs", "libc: the lists of the processes on macOS; no file is written"),
+    ("src/procs/mod.rs", "rustix: the process group and its signals; no file is written"),
+    ("src/session/pty_io.rs", "rustix: the poll of the terminal of a session and the writes to it, a pty; no file is written"),
+    ("src/session/stops.rs", "rustix: the signals to the processes of a session; no file is written"),
+    ("src/session/teller.rs", "rustix: the foreground group of the terminal of a session; no file is written"),
+    ("src/setup/config/change.rs", "rustix: the check of the access of the user to a folder (A3R-14); no file is written"),
 ];
 
 /// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
-/// with their options on the next lines.
-/// An open of a file by a system call (`rustix`, `libc`) can make or change a file too (A3R-53).
-const WRITES: [&str; 14] = [
-    "fs::write(",
-    "File::create(",
-    "File::create_new(",
-    "OpenOptions::new(",
-    "File::options(",
-    "fs::copy(",
-    "rustix::fs::open(",
-    "rustix::fs::openat(",
-    "rustix::fs::openat2(",
-    "libc::open(",
-    "libc::openat(",
-    "libc::open64(",
-    "libc::openat64(",
-    "libc::creat(",
-];
+/// with their options on the next lines. A call of a crate of system calls is a possible write by
+/// the closed rule of `SYSTEM_CRATES`.
+const WRITES: [&str; 6] = ["fs::write(", "File::create(", "File::create_new(", "OpenOptions::new(", "File::options(", "fs::copy("];
+
+/// The crates of system calls. A file of `src` that names one of them, by a path, an import, a glob
+/// or in a macro, can open, make or rename a file in a form that no list of calls holds for good;
+/// it is a possible write, and goes into `OWN` with its reason (A3R-70).
+const SYSTEM_CRATES: [&str; 2] = ["libc", "rustix"];
 
 /// The functions of `std::fs` that write a file, which an import can name with no `fs::` before
 /// them, also under a name of its own (`use std::fs::write as put`, A3R-13).
@@ -77,7 +75,7 @@ const RENAMES: [(&str, &str); 10] = [
 
 /// The calls of the write by a temporary file and a rename, and the rename itself, which also
 /// puts a new file in place of a file of the user (A3R-3).
-const RENAME_WRITES: [&str; 8] = ["atomic::write(", "atomic::write_with(", "atomic::replace(", "fs::rename(", "rustix::fs::renameat(", "libc::rename(", "libc::renameat(", "libc::renameat2("];
+const RENAME_WRITES: [&str; 4] = ["atomic::write(", "atomic::write_with(", "atomic::replace(", "fs::rename("];
 
 /// The rename of `std::fs` by an import (`use std::fs::rename as mv`, A3R-13).
 const RENAME_IMPORTS: [&str; 1] = ["rename"];
@@ -158,9 +156,7 @@ impl Code {
             let mut out = String::new();
             let mut i = 0;
             while let Some(c) = text[i..].chars().next() {
-                // The name starts a path, or is called (A3R-61: `o(…)` for `use rustix::fs::open as o`).
-                let next = text[i..].strip_prefix(name.as_str()).and_then(|rest| rest.chars().next()).filter(|n| text[i + name.len()..].starts_with("::") || *n == '(');
-                if next.is_some() && !text[..i].ends_with(ident) {
+                if text[i..].strip_prefix(name.as_str()).is_some_and(|rest| rest.starts_with("::")) && !text[..i].ends_with(ident) {
                     out.push_str(&path);
                     i += name.len();
                 } else {
@@ -213,13 +209,10 @@ fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
     let code = Code::of(text);
     let targets: Vec<Vec<&str>> = calls.iter().map(|c| c.trim_end_matches('(').split("::").collect()).collect();
     let ends = |p: &[String]| targets.iter().any(|t| p.len() >= t.len() && p[p.len() - t.len()..].iter().zip(t).all(|(a, b)| a == b));
-    // A glob brings each function of its module: `use libc::*` brings `libc::open` (A3R-61).
-    let module = |p: &[String]| targets.iter().any(|t| t.len() > 1 && p.len() >= t.len() - 1 && p[p.len() + 1 - t.len()..].iter().zip(t).all(|(a, b)| a == b));
     let imported = |name: &str, path: &[String]| match path {
-        [std, fs, f] if std == "std" && fs == "fs" && imports.contains(&f.as_str()) => true,
-        [std, fs] if std == "std" && fs == "fs" && name == "*" => !imports.is_empty(),
-        _ if name == "*" => module(path),
-        _ => ends(path),
+        [std, fs, f] if std == "std" && fs == "fs" => imports.contains(&f.as_str()),
+        [std, fs] if std == "std" && fs == "fs" => name == "*" && !imports.is_empty(),
+        _ => false,
     };
     calls.iter().any(|w| text.contains(w))
         || code.macros.iter().map(|m| code.spelled(m)).any(|m| calls.iter().any(|c| m.contains(c)))
@@ -227,19 +220,43 @@ fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
         || code.bound.iter().any(|(name, path)| imported(name, path))
 }
 
-/// The files of `src`, from the root of the crate, that call a write of `calls` or import a
-/// function of `imports`.
-fn writers(calls: &[&str], imports: &[&str]) -> Vec<String> {
+/// `text` names a crate of `SYSTEM_CRATES` anywhere in its code, also in the body of a macro; not
+/// in a comment or a string.
+fn names_a_system_crate(text: &str) -> bool {
+    fn any(tokens: proc_macro2::TokenStream) -> bool {
+        tokens.into_iter().any(|t| match t {
+            proc_macro2::TokenTree::Ident(name) => SYSTEM_CRATES.iter().any(|c| name == c),
+            proc_macro2::TokenTree::Group(group) => any(group.stream()),
+            _ => false,
+        })
+    }
+    text.parse::<proc_macro2::TokenStream>().is_ok_and(any)
+}
+
+/// `text` may write a file in another way than through `zendo::atomic`: a write of `std::fs`, or
+/// a crate of system calls (A3R-70).
+fn may_write(text: &str) -> bool {
+    writes(text, &WRITES, &WRITE_IMPORTS) || names_a_system_crate(text)
+}
+
+/// The files of `src`, by their path from the root of the crate, with their text.
+fn source_texts() -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     sources(&root.join("src"), &mut files);
-    let mut out: Vec<String> = files
-        .iter()
-        .filter(|p| writes(&std::fs::read_to_string(p).unwrap(), calls, imports))
-        .map(|p| p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"))
-        .collect();
+    let mut out: Vec<(String, String)> = files.iter().map(|p| (p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read_to_string(p).unwrap())).collect();
     out.sort();
     out
+}
+
+/// The files of `files` whose text `does`.
+fn writers(files: &[(String, String)], does: &dyn Fn(&str) -> bool) -> Vec<String> {
+    files.iter().filter(|(_, text)| does(text)).map(|(file, _)| file.clone()).collect()
+}
+
+/// The files of `files` that may write a file and are not in `OWN`.
+fn unlisted(files: &[(String, String)]) -> Vec<String> {
+    writers(files, &may_write).into_iter().filter(|f| !listed(&OWN, f)).collect()
 }
 
 /// `file` is in `list`: its name, or a folder that ends with `/`.
@@ -254,8 +271,8 @@ fn stale<'a>(list: &[(&'a str, &str)], writers: &[String]) -> Vec<&'a str> {
 
 #[test]
 fn user_data_goes_through_the_atomic_write() {
-    let writers = writers(&WRITES, &WRITE_IMPORTS);
-    let direct: Vec<&String> = writers.iter().filter(|f| !listed(&OWN, f)).collect();
+    let files = source_texts();
+    let (writers, direct) = (writers(&files, &may_write), unlisted(&files));
     assert!(direct.is_empty(), "these files write a file without zendo::atomic (FAIL-2); write a document through the writer of the runtime (Cmd::WriteNote, atomic::Locked::write), other user data through zendo::atomic, or add the file to OWN when it writes a file of zendo itself:\n{direct:#?}");
     let stale = stale(&OWN, &writers);
     assert!(stale.is_empty(), "these entries of OWN write no file any more; remove them:\n{stale:#?}");
@@ -266,7 +283,7 @@ fn user_data_goes_through_the_atomic_write() {
 // temporary file and a rename.
 #[test]
 fn user_data_is_written_in_place() {
-    let writers = writers(&RENAME_WRITES, &RENAME_IMPORTS);
+    let writers = writers(&source_texts(), &|text| writes(text, &RENAME_WRITES, &RENAME_IMPORTS));
     let renames: Vec<&String> = writers.iter().filter(|f| !listed(&RENAMES, f)).collect();
     assert!(renames.is_empty(), "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to RENAMES when it writes a file of zendo itself:\n{renames:#?}");
     let stale = stale(&RENAMES, &writers);
@@ -340,8 +357,6 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
         "use std::fs::File as F;\nmacro_rules! put { ($p:expr) => { F::create($p) }; }",
         "mod m { pub use std::fs::File as G; }\nfn p(a: &Path) { let _ = m::G::create(a); }",
         "use self::inner::F;\nmod inner { pub type F = std::fs::File; }\nfn p(a: &Path) { let _ = F::create(a); }",
-        "fn p(a: &Path) { let _ = rustix::fs::open(a, OFlags::WRONLY | OFlags::CREATE, Mode::RUSR); }",
-        "fn p(a: &CStr) { unsafe { libc::open(a.as_ptr(), libc::O_WRONLY) }; }",
     ];
     for form in writes_by {
         assert!(writes(form, &WRITES, &WRITE_IMPORTS), "{form}");
@@ -350,31 +365,36 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
     assert!(!writes("use std::fs as f;\nmacro_rules! get { ($p:expr) => { f::read($p) }; }", &WRITES, &WRITE_IMPORTS));
 }
 
-// FAIL-2, A3R-61: the check sees an open or a rename by each system call of `rustix` and `libc`
-// that makes or changes a file, also through a glob import of the module and through a name of an
-// import that a macro calls.
+// FAIL-2, A3R-53, A3R-61, A3R-70, A3R-71: a file that names a crate of system calls, `libc` or
+// `rustix`, may open, make or rename a file by a system call: by a path, an import, a glob, an
+// alias, in the body of a macro. Each such file is a possible write, whatever its form, and goes
+// into `OWN` with its reason; a file that names neither is judged by its writes of `std::fs`.
 #[test]
-fn the_check_sees_each_system_call_that_writes() {
-    let opens = [
-        "use rustix::fs::*;\nfn p(a: &Path) { let _ = open(a, OFlags::WRONLY, Mode::RUSR); }",
-        "use libc::*;\nfn p(a: &CStr) { unsafe { open(a.as_ptr(), O_WRONLY) }; }",
+fn a_file_that_names_a_crate_of_system_calls_may_write() {
+    let forms = [
+        "fn p(a: &Path) { let _ = rustix::fs::open(a, OFlags::WRONLY | OFlags::CREATE, Mode::RUSR); }",
+        "fn p(a: &CStr) { unsafe { libc::open(a.as_ptr(), libc::O_WRONLY) }; }",
         "fn p(a: &Path) { let _ = rustix::fs::openat2(CWD, a, OFlags::WRONLY, Mode::RUSR, ResolveFlags::empty()); }",
         "fn p(a: &CStr) { unsafe { libc::creat(a.as_ptr(), 0o600) }; }",
-        "fn p(a: &CStr) { unsafe { libc::open64(a.as_ptr(), libc::O_WRONLY) }; }",
-        "fn p(a: &CStr) { unsafe { libc::openat64(libc::AT_FDCWD, a.as_ptr(), libc::O_WRONLY) }; }",
-        "use rustix::fs::open as o;\nmacro_rules! put { ($p:expr) => { o($p, OFlags::WRONLY, Mode::RUSR) }; }",
-    ];
-    for form in opens {
-        assert!(writes(form, &WRITES, &WRITE_IMPORTS), "{form}");
-    }
-    let renames = [
-        "fn p(a: &Path, b: &Path) { let _ = rustix::fs::renameat(CWD, a, CWD, b); }",
-        "fn p(a: &CStr, b: &CStr) { unsafe { libc::rename(a.as_ptr(), b.as_ptr()) }; }",
-        "fn p(a: &CStr, b: &CStr) { unsafe { libc::renameat(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr()) }; }",
+        "fn p(a: &Path, b: &Path) { let _ = rustix::fs::renameat_with(CWD, a, CWD, b, RenameFlags::NOREPLACE); }",
+        "fn p(a: &CStr, b: &CStr) { unsafe { libc::renameat2(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), 0) }; }",
+        "use rustix::*;\nfn p(a: &Path) { let _ = fs::open(a, fs::OFlags::WRONLY, fs::Mode::RUSR); }",
+        "use rustix::*;\nfn p(a: &Path, b: &Path) { let _ = fs::renameat(fs::CWD, a, fs::CWD, b); }",
         "use libc::*;\nfn p(a: &CStr, b: &CStr) { unsafe { rename(a.as_ptr(), b.as_ptr()) }; }",
+        "use rustix::fs as rfs;\nuse rfs::open as o;\nmacro_rules! put { ($p:expr) => { o($p, OFlags::WRONLY, Mode::RUSR) }; }",
+        "macro_rules! put { ($p:expr) => { ::rustix::fs::open($p, OFlags::WRONLY, Mode::RUSR) }; }",
     ];
-    for form in renames {
-        assert!(writes(form, &RENAME_WRITES, &RENAME_IMPORTS), "{form}");
+    for form in forms {
+        assert!(may_write(form), "{form}");
     }
-    assert!(!writes("use rustix::fs::{stat, OFlags};\nfn p(a: &Path) { let _ = stat(a); }", &WRITES, &WRITE_IMPORTS));
+    assert!(!may_write("use std::fs::{metadata, File};\n// rustix::fs::open is not called here\nfn p(a: &Path) { let _ = metadata(a); let _ = File::open(a); let _ = \"libc::open\"; }"));
+}
+
+// FAIL-2, A3R-70: a file of `OWN` may name a crate of system calls, with its reason, also for no
+// write, such as a signal; the same file outside `OWN` is a possible write that the check names.
+#[test]
+fn a_file_that_names_a_crate_of_system_calls_needs_its_place_in_own() {
+    let text = "use libc::*;\nfn stop(pid: i32) { unsafe { kill(pid, SIGTERM) }; }".to_string();
+    assert!(unlisted(&[("src/procs/mod.rs".into(), text.clone())]).is_empty(), "a file of OWN");
+    assert_eq!(unlisted(&[("src/procs/other.rs".into(), text)]), ["src/procs/other.rs"]);
 }

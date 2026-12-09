@@ -106,6 +106,19 @@ pub(crate) fn chosen(locks: &Path, path: &Path, blind: bool) {
     run().entry((locks.to_path_buf(), path.to_path_buf())).or_default().blind = blind;
 }
 
+impl super::UserConfig {
+    /// As `keymap`, with the keymap file read under its lock in `locks` (WRITE-17, A3R-72).
+    pub fn keymap_in(&self, locks: &Path) -> (crate::keys::Keymap, Vec<String>) {
+        let (file, read_problem) = match self.keymap_file_in(locks) {
+            Ok(f) => (f, None),
+            Err(e) => (None, Some(e)),
+        };
+        let (map, mut problems) = crate::keys::Keymap::new(file.as_ref(), &self.keys);
+        problems.extend(read_problem);
+        (map, problems)
+    }
+}
+
 /// The messages of the settings files that a second zendo held while this run read them, for
 /// the start (FAIL-6, A3R-23).
 pub fn held_notices() -> Vec<String> {

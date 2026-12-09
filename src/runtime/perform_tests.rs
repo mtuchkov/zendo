@@ -1,7 +1,7 @@
 //! The commands on real files, each test in a folder of its own.
 use std::path::PathBuf;
 
-use super::{Context, perform};
+use super::{Context, keys_now, perform};
 use crate::core::app::{Cmd, FileOp, Msg, Refusal};
 
 /// A clean folder for the files of the test `name`, in the folder of the test.
@@ -405,4 +405,22 @@ fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
     assert!(matches!(&set[..], [Msg::ConfigSet { failure: Some(_), .. }]), "the held profile refuses the setting");
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = true\n", "the config stays");
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), "mus", "the profile stays");
+}
+
+// WRITE-17, A3R-72: the reads after a change of the keys, and the read of the tips, take the locks
+// of the runtime: a write of a second zendo that is halfway in that folder ends first, and the
+// reads get the whole text.
+#[test]
+fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
+    let dir = folder("settings-reads");
+    let (config, keymap) = (dir.join("config.toml"), dir.join("keys.toml"));
+    std::fs::write(&config, format!("keymap = {:?}\n", keymap.display().to_string())).unwrap();
+    std::fs::write(&keymap, "[read]\n").unwrap();
+    let context = context(&dir);
+    let pause = std::time::Duration::from_millis(20);
+    let now = crate::atomic::meet_halfway_for(&context.locks, &keymap, (Some(b"[read]\nas"), b"[read]\nask = [\"alt-x\"]\n"), pause, || keys_now(&context.locks, &config, None, keymap.clone()));
+    assert!(now.problems.is_empty(), "the whole keymap: {:?}", now.problems);
+    let theirs = format!("keymap = {:?}\ntips = false\n", keymap.display().to_string());
+    let tips = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"tip"), theirs.as_bytes()), pause, || perform(Cmd::LoadTips { config: config.clone(), profile: None }, &context));
+    assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");
 }

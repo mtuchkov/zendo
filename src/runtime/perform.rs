@@ -86,7 +86,7 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::WriteKeys { config, profile, target, keys, word } => {
             let file = profile.as_deref().map(|n| config::layers::profile_file(&config, n));
-            let result = config::write_keys(&context.locks, &config, file.as_deref(), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&config, profile.as_deref(), path)));
+            let result = config::write_keys(&context.locks, &config, file.as_deref(), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, profile.as_deref(), path)));
             vec![Msg::KeysWritten { word, result }]
         }
         other => return Err(Box::new(other)),
@@ -112,7 +112,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Diff(ask) => files::diff(context, *ask),
         Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
-        Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load(&config, profile.as_deref()).cfg.tips != Some(false))],
+        Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load_in(&context.locks, &config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt } => {
             let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
             vec![Msg::WorktreeDiff { wt, diff }]
@@ -207,9 +207,10 @@ fn write_own(root: &Path, file: Own, text: &str) -> std::io::Result<()> {
 }
 
 /// The keymap as the settings of the run give it after a write of keys (PROFILE-11).
-fn keys_now(config: &Path, profile: Option<&str>, path: PathBuf) -> KeysNow {
-    let user = config::layers::load(config, profile).cfg;
-    let (keys, problems) = user.keymap();
+/// The files are read under the locks of the runtime in `locks` (WRITE-17, A3R-72).
+fn keys_now(locks: &Path, config: &Path, profile: Option<&str>, path: PathBuf) -> KeysNow {
+    let user = config::layers::load_in(locks, config, profile).cfg;
+    let (keys, problems) = user.keymap_in(locks);
     KeysNow { path, keys, problems, file: user.keymap.clone() }
 }
 

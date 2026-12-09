@@ -129,13 +129,7 @@ impl UserConfig {
 
     /// The keymap of the user: the keymap file, then `[keys]`. Also what is wrong in them.
     pub fn keymap(&self) -> (crate::keys::Keymap, Vec<String>) {
-        let (file, read_problem) = match self.keymap_file() {
-            Ok(f) => (f, None),
-            Err(e) => (None, Some(e)),
-        };
-        let (map, mut problems) = crate::keys::Keymap::new(file.as_ref(), &self.keys);
-        problems.extend(read_problem);
-        (map, problems)
+        self.keymap_in(&crate::atomic::user_locks())
     }
     /// The model that names the agent sessions of an agent of `kind`: the one of `[name_models]`,
     /// else `haiku` for Claude and `luna` for Codex (NAMES-12, NAMES-13).
