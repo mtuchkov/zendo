@@ -188,10 +188,13 @@ impl LargeDocs {
             msg => owner.update(msg),
         };
         let mut outs: Vec<Out> = cmds.into_iter().map(Out::Cmd).collect();
-        if !self.leaving.contains(&doc) || owner.writing().is_some_and(Writing::saving) {
+        // A scan after the save that failed, also after its tries, is not asked again for a
+        // document that does not show: it closes (A6W-150).
+        let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
+        if !self.leaving.contains(&doc) || (owner.writing().is_some_and(Writing::saving) && !stuck) {
             return outs;
         }
-        if owner.writing().is_some_and(Writing::unsaved) {
+        if owner.writing().is_some_and(Writing::lost_on_close) {
             outs.push(dropped(owner));
         }
         self.leaving.remove(&doc);

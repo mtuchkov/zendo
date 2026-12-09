@@ -112,6 +112,11 @@ impl Large {
         self.kept().map(|scanned| edited.unwrap_or_else(|| scanned.windows.index().lines()))
     }
 
+    /// A scan of the file runs.
+    pub(super) fn scanning(&self) -> bool {
+        self.scanned.is_waiting()
+    }
+
     /// The words of the last failure, until a good answer of a scan or a read.
     pub fn failed(&self) -> Option<&str> {
         self.failed.as_deref()

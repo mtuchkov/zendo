@@ -135,6 +135,20 @@ impl Writing {
         self.warned
     }
 
+    /// The draft waits for the scan of the file that its save wrote.
+    pub fn waits_for_scan(&self) -> bool {
+        self.saving == Saving::Written
+    }
+
+    /// The edits that go when the document closes now: all the edits that are not saved; while
+    /// the draft waits for the scan after a save that wrote, only the ops made since.
+    pub fn lost_on_close(&self) -> bool {
+        match self.saving {
+            Saving::Written => !self.since.is_empty(),
+            _ => self.unsaved(),
+        }
+    }
+
     /// The edits are over another file than the one on the disk now (A6W-102).
     pub fn conflict(&self) -> bool {
         self.conflict

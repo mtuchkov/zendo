@@ -376,3 +376,49 @@ fn a_change_after_the_write_is_a_conflict_with_its_message() {
     assert!(app.docs.large().writing().unwrap().conflict());
     assert!(flash(&app).contains("changed on the disk"), "{}", flash(&app));
 }
+
+/// Answers each scan of the document `doc` among `asks`, and among the asks of the answers, with
+/// `failure`; the commands of the answers.
+fn fail_scans(app: &mut App, doc: u64, failure: &crate::core::docs::large::Failure, asks_now: Vec<LargeCmd>) -> Vec<Cmd> {
+    let (mut queue, mut all) = (of(doc, asks_now), Vec::new());
+    while let Some(ask) = queue.pop() {
+        let LargeCmd::Index { doc, ticket, .. } = ask else { continue };
+        let cmds = step(app, Msg::Large(LargeMsg::Indexed { doc, ticket, answer: Err(failure.clone()), grown: false, more: false }));
+        queue.extend(of(doc, asks(&cmds)));
+        all.extend(cmds);
+    }
+    all
+}
+
+// A6W-150, WRITE-7: a document that the note pane left, whose scan after its save fails, closes:
+// nothing scans it again, and the exit does not wait for it. The save wrote the file, so no edit
+// is lost.
+#[test]
+fn a_left_document_whose_scan_fails_after_its_save_closes() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (_, written) = save_of(&open_other(&mut app), &text);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Failed("no file".into()), scan);
+    assert!(app.docs.large().get(doc).is_none() && !app.docs.large().saving(), "it closes");
+    assert!(!flash(&app).contains("dropped"), "{}", flash(&app));
+}
+
+// A6W-150, WRITE-18: a document left during its save, whose scan after the save sees a change at
+// each try, closes after the tries; the keys typed during the save go, and the status line says so.
+#[test]
+fn a_left_document_whose_file_keeps_changing_after_its_save_closes() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    typed(&mut app, "b");
+    open_other(&mut app);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Changed, scan);
+    assert!(app.docs.large().get(doc).is_none() && !app.docs.large().saving(), "it closes");
+    assert!(flash(&app).contains("dropped"), "{}", flash(&app));
+}
