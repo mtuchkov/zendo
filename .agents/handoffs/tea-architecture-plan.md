@@ -27,6 +27,29 @@ for the source checks.
 book, `docs/milestones/tea-architecture.md`. Maps of the code before the move:
 `map-state-events.md`, `map-io.md`, `map-view-input-tests.md` in the folder `tea-architecture` beside this file.
 
+## Hand-off to the user, 2026-12-09
+
+Done: every planned item of this branch, the short A6b (stages 1, 2, 3a, 5a, 5b and 7), and the
+merge of `main` (side chats and forks ported into the core and the runtime; three rounds; the
+branch ADRs of 0032 and 0033 are now 0034 and 0035). Last check: c0edda26, 0.144.6, clippy,
+3263 tests and the doc tests pass; `main` has not moved since the merge, and the version is above
+it. The working tree of the main checkout was set to HEAD (its old state is in
+`/tmp/s0-main-wt-backup-1109.patch`).
+
+For the user:
+(1) A8R-5: the manual ctrl+click check of links with a build of this branch.
+(2) A6M-1: a note just under 10 MB opens in 76 to 84 ms on the loop (BUDGET-1 is 8 ms); default:
+defer to the branch of stages 3b and 4; the other choice is a lower threshold of the window path.
+(3) A6W-121 (and A6W-91): an open note that grows past the budget is read whole with no limit;
+default: it moves to the windows at the next safe point.
+(4) MRG-20 (medium, open): a board message queued in a fork tab in the narrow MRG-10 window is
+drained as its label by Esc, a failed fork or the exit of the agent.
+(5) Whether the user swept `/tmp/zendo-*` at 06:26.
+(6) Deferred: stages 3b, 4 and 6 of A6b, with DOC-27 for the transcript, DOC-29, DOC-31 and
+DOC-32 where they need those stages; 26 low findings marked "deferred" in the review reports
+(copies in `.agents/handoffs/tea-architecture/review-*.md`).
+(7) The last commit before the merge into `main` deletes this hand-off and its folder.
+
 ## State on 2026-12-08
 
 Each stage and side item of this plan is done except 8.4. What is left, in this order:

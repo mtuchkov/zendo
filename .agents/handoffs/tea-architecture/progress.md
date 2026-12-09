@@ -2717,3 +2717,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-09 10:40 critic r116 (34dcec96): A6W-180/190/191 accepted (fixed); A6W-200/201 medium (property test model weak / few cases), A6W-202 medium (no retry of a failed save at the quit, WRITE-7) -> impl-r28, LAST round on this path: further findings go to the hand-off
 - 12-09 10:43 d7a77009 (0.144.5 MRG-10; 3262) -> critic m3
 - 12-09 10:47 critic m3 (d7a77009): MRG-10 accepted (fixed); MRG-20 medium (a queued board message drained as a label by Esc / failed fork / agent exit; narrow race) -> open for the user at hand-off (merge rounds ended); MRG-21 low deferred
+- 12-09 11:01 c0edda26 (0.144.6 A6W-200..202; 3263) -> critic r117 (last)
+- 12-09 11:08 critic r117 (c0edda26): A6W-200/201/202 accepted (fixed); A6W-210 no change needed (unit tests catch the no-retry mutant); A6W-211 low deferred. All fix work done; next: sync the main working tree to HEAD, hand-off
