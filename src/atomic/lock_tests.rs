@@ -310,18 +310,70 @@ fn the_end_of_a_hold_lets_the_lock_go_while_a_program_holds_a_copy() {
     drop(copy);
 }
 
-// WRITE-17, WRITE-23 (TIS-30): the end of a read lets its shared lock go, also while a program that
-// a thread of zendo starts holds a copy of the open lock file between its fork and its exec (a
-// `dup` here): the look then takes a backup beside the file as left.
-#[test]
-fn the_end_of_a_read_lets_the_lock_go_while_a_program_holds_a_copy() {
-    let (d, locks) = dirs("read-copy");
+#[cfg(target_os = "linux")]
+/// A `dup` of the lock file `name` that a thread of this test opens, made while the thread holds
+/// it open: the copy of the open lock file that a program that zendo starts holds from its fork to
+/// its exec. It waits until the thread opens the lock file.
+fn copy_of_open(name: &Path) -> File {
+    use std::os::fd::BorrowedFd;
+    use std::os::unix::fs::MetadataExt;
+    let lock = fs::metadata(name).unwrap();
+    let same = |file: &File| file.metadata().is_ok_and(|m| (m.dev(), m.ino()) == (lock.dev(), lock.ino()));
+    let copy = |raw: i32| {
+        // SAFETY: the number is only duplicated: a number that another thread closed meanwhile
+        // gives an error, and the copy counts only when it is the lock file.
+        let fd = unsafe { BorrowedFd::borrow_raw(raw) };
+        rustix::io::fcntl_dupfd_cloexec(fd, 0).ok().map(File::from).filter(same)
+    };
+    let start = Instant::now();
+    loop {
+        let open: Vec<i32> = fs::read_dir("/dev/fd").unwrap().flatten().filter_map(|e| e.file_name().to_str()?.parse().ok()).collect();
+        if let Some(found) = open.into_iter().find_map(copy) {
+            return found;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10), "the read opened no lock file");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[cfg(target_os = "linux")]
+/// Runs `read` of the pipe `note.md` on a thread, and gives it the bytes `one` while a copy of
+/// the open lock file of the read is alive; checks that the read holds the lock while it reads,
+/// and that the lock is free when the read ends, with the copy still alive.
+fn read_lets_the_lock_go(name: &str, read: fn(&Path, &Path) -> io::Result<Vec<u8>>) {
+    use rustix::fs::{Mode, OFlags};
+    use std::io::Write;
+    let (d, locks) = dirs(name);
     let file = d.join("note.md");
-    fs::write(&file, "one").unwrap();
-    let shared = open_lock(&locks, &lock_file(&locks, &file).0).unwrap();
-    shared.try_lock_shared().unwrap();
-    let copy = shared.try_clone().unwrap();
-    assert_eq!(read_held(shared, &file).unwrap(), b"one");
+    rustix::fs::mkfifoat(rustix::fs::CWD, &file, Mode::RUSR | Mode::WUSR).unwrap();
+    drop(open_lock(&locks, &lock_file(&locks, &file).0).unwrap());
+    let (folder, pipe) = (locks.clone(), file.clone());
+    let reader = std::thread::spawn(move || read(&folder, &pipe));
+    let copy = copy_of_open(&lock_file(&locks, &file).0);
+    // The pipe opens for writing only when the read opens it, after it took the lock.
+    let start = Instant::now();
+    let mut writer = loop {
+        match rustix::fs::open(&file, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
+            Ok(writer) => break File::from(writer),
+            Err(error) => assert!(start.elapsed() < Duration::from_secs(10), "the read did not open the file: {error}"),
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    assert!(try_lock(&locks, &file).unwrap().is_none(), "the read holds the lock");
+    writer.write_all(b"one").unwrap();
+    drop(writer);
+    assert_eq!(reader.join().unwrap().unwrap(), b"one");
     assert!(try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
     drop(copy);
+}
+
+// WRITE-17, WRITE-23 (TIS-30, TIS-40): the end of a read lets its shared lock go, through `read`
+// and through `read_within`, also while a program that a thread of zendo starts holds a copy of
+// the open lock file between its fork and its exec (a `dup` here): the look then takes a backup
+// beside the file as left. A pipe holds the read open; rustix makes no pipe on macOS.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_end_of_a_read_lets_the_lock_go_while_a_program_holds_a_copy() {
+    read_lets_the_lock_go("read-copy", read);
+    read_lets_the_lock_go("read-within-copy", |locks, path| read_within(locks, path, LOCK_TRIES).0);
 }
