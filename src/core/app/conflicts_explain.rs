@@ -9,8 +9,8 @@ const PART_CHARS: usize = 20_000;
 /// The most chars of the name of the note in the prompt: with the three parts, the prompt has at
 /// most 62,000 chars.
 const NAME_CHARS: usize = 80;
-/// The most cells of the answer that the question shows: it fits the screen, and the list of the
-/// lost changes stays (S74-9).
+/// The most cells of the answer that the question keeps; it shows the rows of it that the screen
+/// has (S74-9).
 const ANSWER_CELLS: usize = 600;
 /// The most cells of an error that the question shows (S74-9).
 const ERROR_CELLS: usize = 200;
@@ -64,7 +64,7 @@ impl Conflicts {
         let asked = |w: &&mut Waiting| w.chosen.is_none() && w.explain == Some(Explain::Asking(ticket));
         if let Some(waiting) = self.waiting.values_mut().find(asked) {
             waiting.explain = Some(match answer {
-                Ok(text) => Explain::Told(short(&text, ANSWER_CELLS)),
+                Ok(text) => told(&text),
                 Err(why) => Explain::Failed(short(&why, ERROR_CELLS)),
             });
         }
@@ -80,6 +80,14 @@ impl Conflicts {
         Some((ticket, prompt(&name(path), &rows(&waiting.lost).into_iter().map(|(_, row)| row).collect::<Vec<_>>(), file, backup)))
     }
 
+    /// What the agent says about the lost changes of the question that shows, or why it says
+    /// nothing, with its name `agent` (CODEXCLI-4): the question shows it over its button
+    /// (WRITE-20).
+    pub fn explanation(&self) -> Option<String> {
+        let (_, waiting) = self.asking()?;
+        Some(words(waiting.explain.as_ref()?, &self.agent))
+    }
+
     /// The question that shows has changes that it loses, and the agent neither explains them now
     /// nor told: its button asks (WRITE-20).
     pub fn can_explain(&self) -> bool {
@@ -87,27 +95,38 @@ impl Conflicts {
     }
 }
 
-/// The words of the question about the explanation, for the words of the question of a backup,
-/// with the name of the agent `agent` (CODEXCLI-4).
-pub(super) fn words(explain: Option<&Explain>, agent: &str) -> String {
+/// The words about the explanation, with the name of the agent `agent` (CODEXCLI-4).
+fn words(explain: &Explain, agent: &str) -> String {
     match explain {
-        None => String::new(),
-        Some(Explain::Asking(_)) => format!(" {agent} explains the lost changes…"),
-        Some(Explain::Told(text)) => format!(" {agent}: {text}"),
-        Some(Explain::Checking) => format!(" zendo still checks the light model of {agent}: try again in a moment."),
-        Some(Explain::NoModel) => format!(" zendo has no light model of {agent} to explain the changes: `zendo doctor` tells why."),
-        Some(Explain::Failed(why)) => format!(" {agent} could not explain the changes ({why}): try again."),
+        Explain::Asking(_) => format!("{agent} explains the lost changes…"),
+        Explain::Told(text) => format!("{agent}: {text}"),
+        Explain::Checking => format!("zendo still checks the light model of {agent}: try again in a moment."),
+        Explain::NoModel => format!("zendo has no light model of {agent} to explain the changes: `zendo doctor` tells why."),
+        Explain::Failed(why) => format!("{agent} could not explain the changes ({why}): try again."),
     }
 }
 
-/// The answer or the error on one line, at most `cells` wide on the screen: a wide char takes two
-/// cells.
+/// The answer of the model, cut; an answer with no visible text is no answer, and the button asks
+/// again (A7R-22).
+fn told(text: &str) -> Explain {
+    let text = short(text, ANSWER_CELLS);
+    if unicode_width::UnicodeWidthStr::width(text.as_str()) == 0 {
+        return Explain::Failed("it gave no answer".into());
+    }
+    Explain::Told(text)
+}
+
+/// The answer or the error on one line, at most `cells` wide on the screen, cut between grapheme
+/// clusters: a wide cluster takes two cells, and a cluster of no width one, so that chars of no
+/// width have a bound; a cluster takes at most 4 bytes for each cell that is left.
 fn short(text: &str, cells: usize) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut used = 0;
-    let end = line.char_indices().find(|(_, c)| {
-        used += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
-        used > cells
+    let (mut used, mut bytes) = (0, 0);
+    let end = line.grapheme_indices(true).find(|(_, g)| {
+        used += unicode_width::UnicodeWidthStr::width(*g).max(1);
+        bytes += g.len();
+        used > cells || bytes > 4 * cells
     });
     match end {
         Some((at, _)) => format!("{}…", &line[..at]),

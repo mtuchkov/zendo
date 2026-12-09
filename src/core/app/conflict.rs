@@ -119,6 +119,11 @@ pub fn question(app: &App) -> (String, String) {
     (format!("keep {name}~~"), text)
 }
 
+/// What the agent says about the lost changes of the question that shows (WRITE-20).
+pub fn explanation(app: &App) -> Option<String> {
+    app.docs.conflicts().explanation()
+}
+
 /// The question of the backup of `path` comes again, if it was put off: an open of the file or a
 /// refused change of it (S73-8).
 pub(crate) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {

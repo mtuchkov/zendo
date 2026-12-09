@@ -2,9 +2,8 @@
 //! loses (WRITE-20), and whether two changes meet (WRITE-18).
 use super::{Version, Waiting};
 
-/// The words of the question of the backup of `name`; `agent` names the agent that explains the
-/// lost changes (CODEXCLI-4).
-pub(super) fn question(name: &str, waiting: &Waiting, agent: &str) -> String {
+/// The words of the question of the backup of `name`.
+pub(super) fn question(name: &str, waiting: &Waiting) -> String {
     let what = if waiting.ours && waiting.after_choice {
         format!("The file {name} keeps the version that you chose; {name}~~ keeps the text of zendo, which that version does not have.")
     } else if waiting.ours {
@@ -25,9 +24,7 @@ pub(super) fn question(name: &str, waiting: &Waiting, agent: &str) -> String {
         n => format!(" {n} changes of {name}~~ are lost with the version from outside:"),
     };
     let apart = if waiting.apart { " The text of zendo is in neither: zendo keeps it apart and asks about it next." } else { "" };
-    // What the agent says about the lost changes comes before their list (WRITE-20).
-    let explain = super::explain::words(waiting.explain.as_ref(), agent);
-    format!("{what}{file}{apart} Which version stays? esc decides later.{explain}{lost}")
+    format!("{what}{file}{apart} Which version stays? esc decides later.{lost}")
 }
 
 /// A change of the backup that the file loses (WRITE-20): the lines of the backup from its line

@@ -53,7 +53,12 @@ fn place_of(app: &App, at: At, target: &Target) -> Option<ratatui::layout::Rect>
 /// so that a sentence that wraps reads whole.
 fn words(app: &App, at: At) -> String {
     let rows = draw(app, at).0;
-    let text: Vec<&str> = rows.iter().map(|row| row.trim().trim_matches('│').trim()).collect();
+    // Inside the borders of the question only: the screen beside it holds other words.
+    let inside = |row: &String| match (row.find('│'), row.rfind('│')) {
+        (Some(first), Some(last)) if first < last => row[first + '│'.len_utf8()..last].trim().to_string(),
+        _ => row.trim().to_string(),
+    };
+    let text: Vec<String> = rows.iter().map(inside).collect();
     text.join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -189,9 +194,10 @@ fn answer(app: &mut App, at: At, ticket: u64, result: Result<String, String>) {
     crate::core::app::step::update(app, Msg::ApiAnswer { question: Question::Lost(ticket), result }, at);
 }
 
-/// The words of the question that shows, as the core gives them.
+/// The words of the question that shows and of its explanation, as the core gives them.
 fn question_words(app: &App) -> String {
-    crate::core::app::conflict::question(app).1
+    let explanation = crate::core::app::conflict::explanation(app).unwrap_or_default();
+    format!("{} {explanation}", crate::core::app::conflict::question(app).1)
 }
 
 // WRITE-20, TICKET-1 (A7R-5): only the answer with the ticket of the question that runs counts:
@@ -306,4 +312,51 @@ fn the_prompt_has_a_bound_also_with_a_long_name() {
     let prompt = asked(&click(&mut app, at, &Target::ConflictExplain))[0].1.clone();
     assert!(prompt.chars().count() <= 62_000, "{}", prompt.chars().count());
     assert!(prompt.contains("three short sentences"), "the instruction stays");
+}
+
+// WRITE-20, OVERLAY-2, S77-2 (A7R-20): the answer gets the rows that the screen has left: on 60 by
+// 20 a long answer leaves the first lost change of the list and the answers on the screen.
+#[test]
+fn a_long_answer_leaves_the_first_lost_change_on_a_small_screen() {
+    for long in ["word ".repeat(140), "漢".repeat(700)] {
+        let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 60, 20);
+        let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+        answer(&mut app, at, ticket, Ok(long.clone()));
+        let screen = draw(&app, at).0.join("\n");
+        assert!(screen.contains("− # A mine") && screen.contains("+ # A theirs") && screen.contains("keep the file"), "{screen}");
+        assert!(screen.contains("Claude: ") && screen.contains("Which version"), "{screen}");
+    }
+}
+
+// WRITE-20 (A7R-21): the answer is cut by its grapheme clusters: a flood of chars of no width has
+// a bound, and a cut keeps no part of a cluster.
+#[test]
+fn the_cut_of_the_answer_keeps_whole_clusters_and_bounds_chars_of_no_width() {
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok(format!("a{}", "\u{200b}".repeat(100_000))));
+    // A char of no width counts as a cell: 600 cells hold the letter and 599 of them.
+    assert_eq!(question_words(&app).matches('\u{200b}').count(), 599);
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok(format!("a{}", "\u{301}".repeat(100_000))));
+    assert!(question_words(&app).len() < 4_000, "{}", question_words(&app).len());
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok(format!("{}{}", "a".repeat(599), "🇩🇪🇩🇪")));
+    let shown = question_words(&app);
+    assert!(shown.contains(&format!("{}…", "a".repeat(599))) && !shown.contains('🇩'), "{shown}");
+}
+
+// WRITE-20 (A7R-22): an answer with no visible text says that the agent gave no answer, and the
+// button asks again.
+#[test]
+fn an_empty_answer_says_so_and_the_button_comes_back() {
+    for empty in ["", "  \n\t ", "\u{200b}"] {
+        let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+        let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+        answer(&mut app, at, ticket, Ok(empty.into()));
+        assert!(question_words(&app).contains("gave no answer"), "{}", question_words(&app));
+        assert_eq!(asked(&click(&mut app, at, &Target::ConflictExplain)).len(), 1, "the button asks again");
+    }
 }
