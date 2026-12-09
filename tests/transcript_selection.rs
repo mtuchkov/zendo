@@ -162,3 +162,33 @@ async fn new_output_waits_below_a_selection() {
     assert!(tr.text(&rows).starts_with("row 35"), "the selection keeps its start");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// PANES-14, PANES-46: while the transcript has the keys, the wheel scrolls one long message of the
+// agent, taller than several screens, from its end up to its first row: the cursor goes along
+// with the view, as in read mode, and the view does not stop at the cursor.
+#[test]
+fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys() {
+    let root = repo("transcript-wheel-long", &[("docs/notes/n.md", "# N\n")]);
+    let mut a = app(&root);
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Show));
+    a.focus_on(Focus::Claude);
+    let k = zendo::core::app::info::key(&a);
+    let text: String = (0..300).map(|i| format!("line {i} of the answer\n\n")).collect();
+    a.transcript(zendo::core::transcript::Msg::Item { key: k, item: Item::Agent(text), now: std::time::Instant::now() });
+    let screen = draw(&mut a, 140, 30);
+    let b = body(&a);
+    let (x, y) = at(&screen, "line 299 of");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 2, y);
+    mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 2, y);
+    assert!(a.agent.view().transcript().on(), "the click gives the transcript the keys");
+    let first = |a: &mut App| shown(&draw(a, 140, 30), b).into_iter().find(|r| r.contains("line ")).unwrap_or_default();
+    let mut tops = vec![first(&mut a)];
+    // Each turn of the wheel moves the view by one row or more: 600 rows reach the top.
+    for _ in 0..700 {
+        mouse(&mut a, MouseEventKind::ScrollUp, b.x + 2, b.y + 5);
+        tops.push(first(&mut a));
+    }
+    assert!(tops.iter().any(|t| t.contains("line 150 of")), "the wheel passes the middle: {:?}", &tops[..5]);
+    assert!(tops.last().is_some_and(|t| t.contains("line 0 of")), "the wheel reaches the top: {:?}", &tops[tops.len() - 5..]);
+    let _ = std::fs::remove_dir_all(&root);
+}

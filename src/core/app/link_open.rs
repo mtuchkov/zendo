@@ -112,15 +112,22 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
     ask_link(app, cmds, &[(text, col)], Some(&path), or)
 }
 
-/// The left button is up: the selection ends; a click with ctrl and no drag opens the link under
-/// the cursor that the click placed (LINK-1, LINK-9). A drag with ctrl stays a free selection.
-pub(crate) fn release_left(app: &mut App, cmds: &mut Commands, mods: KeyModifiers) {
+/// The press of the left button, with ctrl at the press or in `mods`, is a click on the text of
+/// the note in read mode or of the transcript, with no drag: its release opens the link under it,
+/// and it is no selection, so the status bar shows none (LINK-1, LINK-9, PANES-45).
+pub(crate) fn link_click(app: &App, mods: KeyModifiers) -> Option<Selection> {
     // Only a click that placed a cursor in the text of the note in read mode or in the
     // transcript: no button, tab, overlay or other pane.
     let in_text = |s: Selection| (s.region == Region::Note && crate::core::app::info::reads(app, Pass::Front)) || app.pointer.rows();
     let ctrl = mods.contains(KeyModifiers::CONTROL) || app.pointer.ctrl();
     // A hand that moves one char on the row during the click still clicks (LINK-9).
-    let Some(s) = app.pointer.sel().filter(|s| ctrl && !app.pointer.moved() && in_text(*s)) else { return crate::core::app::selection::end_selection(app, cmds, mods) };
+    app.pointer.sel().filter(|s| ctrl && !app.pointer.moved() && in_text(*s))
+}
+
+/// The left button is up: the selection ends; a click with ctrl and no drag opens the link under
+/// the cursor that the click placed (LINK-1, LINK-9). A drag with ctrl stays a free selection.
+pub(crate) fn release_left(app: &mut App, cmds: &mut Commands, mods: KeyModifiers) {
+    let Some(s) = link_click(app, mods) else { return crate::core::app::selection::end_selection(app, cmds, mods) };
     // A click, not a selection: nothing goes to the clipboard, and the link is the one of the
     // press.
     let rows = app.pointer.rows();

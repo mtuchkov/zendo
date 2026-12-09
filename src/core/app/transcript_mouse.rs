@@ -9,6 +9,15 @@ pub(crate) fn click_rows(app: &mut App, cmds: &mut Commands, y: usize, h: usize,
     app.pointer.update(PointerMsg::InRows);
 }
 
+/// The wheel over the transcript: while it has the keys, its cursor goes along with the view, as
+/// in read mode, so the view that follows the cursor scrolls on; else only the view scrolls
+/// (PANES-14).
+pub(crate) fn wheel_rows(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
+    use crate::core::app::ViewMsg;
+    let msg = if crate::core::ui::transcript_holds(app) { ViewMsg::Wheel { up, n } } else { ViewMsg::Scroll { up, n } };
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(msg));
+}
+
 /// A drag that started in the transcript: the selection grows to the char under the pointer,
 /// or to the top or the bottom row of the view when the pointer is beyond it.
 pub(crate) fn drag_rows(app: &mut App, cmds: &mut Commands) {

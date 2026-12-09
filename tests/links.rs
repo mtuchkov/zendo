@@ -373,6 +373,34 @@ async fn a_ctrl_click_on_a_markdown_link_in_the_transcript_opens_its_target() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// LINK-1, LINK-4, LINK-9, PANES-45: a ctrl-press on a link of the transcript is a click, not a
+// selection: the status bar shows no mouse selection while the button is down, and the release
+// opens the link. A drag with ctrl from the link still selects: the release copies and opens
+// nothing.
+#[tokio::test]
+async fn a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection() {
+    let root = scratch("transcript-ctrl-press", "# N\n");
+    let url = "https://example.com/ctrl-press";
+    let mut a = agent_says(&root, &format!("see [the press]({url}) here\n\nand a second row"));
+    let (x, y) = spot(&mut a, "the press", 2);
+    let at = |kind, row| MouseEvent { kind, column: x, row, modifiers: KeyModifiers::CONTROL };
+    let opened = || OPENED.lock().unwrap().iter().filter(|p| *p == Path::new(url)).count();
+    a.on_mouse(at(MouseEventKind::Down(MouseButton::Left), y));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(!bar.contains("MOUSE SELECTION"), "a ctrl-press on a link selects nothing: {bar}");
+    a.on_mouse(at(MouseEventKind::Up(MouseButton::Left), y));
+    assert_eq!(opened(), 1, "the release opens the link: {}", flash(&a));
+    assert_eq!(a.clip(), None, "a click copies nothing");
+    a.on_mouse(at(MouseEventKind::Down(MouseButton::Left), y));
+    a.on_mouse(at(MouseEventKind::Drag(MouseButton::Left), y + 2));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(bar.contains("MOUSE SELECTION"), "a drag with ctrl selects: {bar}");
+    a.on_mouse(at(MouseEventKind::Up(MouseButton::Left), y + 2));
+    assert!(a.clip().is_some_and(|c| c.contains("press here") && c.contains("and a")), "the release copies: {:?}", a.clip());
+    assert_eq!(opened(), 1, "a drag opens nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // LINK-1, LINK-4: a web address that the transcript wraps over three rows opens whole, from a
 // ctrl-click on any of its rows.
 #[tokio::test]

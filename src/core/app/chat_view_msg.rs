@@ -35,6 +35,9 @@ pub enum Msg {
     ToEnd,
     /// Scroll by `n` rows: up is away from the end.
     Scroll { up: bool, n: usize },
+    /// The wheel while the transcript has the keys: the view and the cursor move by `n` rows, as
+    /// in read mode, so the view that follows the cursor goes on to the first row (PANES-14).
+    Wheel { up: bool, n: usize },
     /// A click on row `y` and column `x` of a view of `h` rows (PANES-46).
     Click { y: usize, h: usize, x: usize },
     /// A drag to row `y` and column `x` of a view of `h` rows; `free`: a free selection (PANES-50).
@@ -104,6 +107,10 @@ impl ChatView {
                 self.transcript.drag_to(row, col);
             }
             Msg::EdgeScroll(by) => self.transcript.move_rows(by, &rows),
+            Msg::Wheel { up, n } => {
+                self.transcript.move_rows(if up { -(n as isize) } else { n as isize }, &rows);
+                self.scroll = if up { self.scroll + n } else { self.scroll.saturating_sub(n) };
+            }
             Msg::Focus(on) => {
                 self.kept = None;
                 self.transcript.focus(on, &rows);

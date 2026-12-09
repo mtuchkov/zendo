@@ -280,7 +280,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
             let n = app.agent.cli().pane().unwrap_or_default();
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Scroll { n, up }));
         }
-        Some(Region::Panel) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up, n })),
+        Some(Region::Panel) => crate::core::app::transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Scroll { up, n }));
             crate::core::work::interact(app, cmds, 1);
