@@ -62,6 +62,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<
             None => return true,
         },
     };
+    crate::core::app::read::large::by_hand(app, cmds);
     send(app, cmds, Step::Edit(edit));
     if !matches!(edit, Edit::Left | Edit::Right | Edit::Home | Edit::End) {
         app.wakes.large_edited = Some(app.now.instant);
@@ -97,6 +98,7 @@ fn refuse(app: &mut App, act: WriteAct) -> bool {
 
 /// The cursor `by` lines down, up when negative.
 fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
+    crate::core::app::read::large::by_hand(app, cmds);
     let height = crate::core::app::read::large::height(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Move { by: Move::Lines(by), height }));
     crate::core::work::interact(app, cmds, 1);

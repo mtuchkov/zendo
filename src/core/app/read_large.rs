@@ -69,6 +69,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize)
         }
         _ => return false,
     };
+    by_hand(app, cmds);
     let height = height(app);
     send(app, cmds, LargeEvent::Move { by, height });
     crate::core::work::interact(app, cmds, 1);
@@ -86,10 +87,21 @@ pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) -> b
     if !shows(app) {
         return false;
     }
+    by_hand(app, cmds);
     let height = height(app);
     send(app, cmds, LargeEvent::Move { by: Move::Wheel { up, n }, height });
     crate::core::work::interact(app, cmds, 1);
     true
+}
+
+/// The user moves the view of the large document that shows, or edits it: the place of an open
+/// of that document that waits for its scan goes, so that the scan leaves the view where the user
+/// put it (A6W-140). The place of an open of another document stays for that document.
+pub(crate) fn by_hand(app: &mut App, cmds: &mut Commands) {
+    let files = app.docs.files();
+    if files.opening().is_none_or(|path| Some(path) == files.current()) {
+        crate::core::app::docs_calls::files(app, cmds, FilesMsg::TakePlace);
+    }
 }
 
 /// After each message: the view of a large document that is no longer the current document

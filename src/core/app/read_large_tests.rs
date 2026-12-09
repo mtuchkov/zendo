@@ -357,3 +357,44 @@ fn a_line_that_a_later_scan_counts_takes_the_view_there() {
     assert!(!said(&app).contains("no line"), "{}", said(&app));
     shows_at(app, (24_997, 25_000), "the line that the later scan counted");
 }
+
+/// The commands of `f` on the app.
+fn run(app: &mut App, f: impl FnOnce(&mut App, &mut Commands)) -> Vec<Cmd> {
+    let mut cmds = Commands::default();
+    f(app, &mut cmds);
+    crate::core::app::step::finish(app, cmds)
+}
+
+// DOC-28, DOC-32, INTER-15 (A6b), A6W-140: a move or an edit of the user while the place of an open
+// of the large document that shows waits for its scan drops that place: the scan leaves the view
+// where the user put it. Write mode starts during the scan once it was on before. The place of an
+// open of another document stays for that document.
+#[test]
+fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
+    type Way = fn(&mut App) -> Vec<Cmd>;
+    let ways: [(&str, Way); 4] = [
+        ("End", |app| key(app, KeyCode::End)),
+        ("the wheel", |app| run(app, |app, cmds| assert!(crate::core::app::read::large::wheel(app, cmds, false, 100)))),
+        ("a line down in write mode", |app| [KeyCode::Char('i'), KeyCode::Down].into_iter().flat_map(|code| key(app, code)).collect()),
+        ("a letter in write mode", |app| [KeyCode::Char('i'), KeyCode::Char('x')].into_iter().flat_map(|code| key(app, code)).collect()),
+    ];
+    let text = text(20_000);
+    for (what, way) in ways {
+        let mut app = read_by(&text, crate::core::app::files::open_file);
+        if what.contains("write mode") {
+            key(&mut app, KeyCode::Char('i'));
+            key(&mut app, KeyCode::Esc);
+        }
+        let mut later = reopen(&mut app, at(crate::core::app::Place::Line(5_000)));
+        later.extend(asks(&way(&mut app)));
+        let writes = crate::core::app::write_large::writes(&app);
+        assert_eq!(writes, what.contains("write mode"), "{what}");
+        let put = app.docs.large_view().map(|view| (view.top(), view.row()));
+        answer_all(&mut app, &text, later);
+        assert_eq!(app.docs.large_view().map(|view| (view.top(), view.row())), put, "{what}");
+    }
+    let mut app = read_by(&text, crate::core::app::files::open_file);
+    run(&mut app, |app, cmds| at(crate::core::app::Place::Line(7))(app, cmds, PathBuf::from("/r/other.md")));
+    key(&mut app, KeyCode::End);
+    assert_eq!(app.docs.files().place(), Some(&crate::core::app::Place::Line(7)), "the place of the other document");
+}
