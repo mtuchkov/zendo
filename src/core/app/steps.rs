@@ -40,8 +40,9 @@ pub fn open_step_file(app: &mut App, cmds: &mut Commands, place: String, line: O
 }
 
 /// The user went elsewhere before the file of a step click was read: another file opens, a link
-/// is asked, the agent session changes or the chat closes. The read ends with no answer: it is
-/// cancelled, and a late answer opens nothing (TICKET-1, TICKET-7, A5R-3, A5R-10, A5R-11).
+/// is asked, write mode starts, the agent session changes or the chat closes. The read ends with
+/// no answer: it is cancelled, and a late answer opens nothing (TICKET-1, TICKET-7, A5R-3,
+/// A5R-10, A5R-11, A5R-20).
 pub(crate) fn drop_step_read(app: &mut App, cmds: &mut Commands) {
     Cmd::cancel(crate::core::app::Task::Step, app.step_read.cancel()).into_iter().for_each(|cancel| cmds.push(cancel));
 }

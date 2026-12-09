@@ -32,6 +32,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     }
     // Write mode is on the document that shows: a file that opens does not come (DOC-12).
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::DropOpen));
+    crate::core::app::steps::drop_step_read(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
     if new {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
