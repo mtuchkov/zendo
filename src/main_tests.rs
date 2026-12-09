@@ -51,3 +51,11 @@ fn the_start_has_a_message_for_each_problem() {
     assert!(said[0].contains("[keys] 2 problem(s)") && said[1].contains("skipped line 5") && said[2].contains("3 note(s)"), "{said:?}");
     assert!(super::start_notices(0, &[], 0).is_empty());
 }
+
+// WRITE-17, A3R-92: the program reads the keymap at its start under its own folder of locks, the
+// folder of the locks of its writes; no empty folder stands for it.
+#[test]
+fn the_program_starts_with_its_folder_of_locks() {
+    let machine = super::machine((Vec::new(), std::path::PathBuf::new(), String::new()), None, false);
+    assert_eq!(machine.locks, zendo::atomic::user_locks());
+}

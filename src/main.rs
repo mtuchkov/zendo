@@ -240,7 +240,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)>
     // The message board between the sessions, in the folder of the user (ADR 0021).
     let board = zendo::board::default_dir().map(|dir| (dir, zendo::board::repo_of(&cfg.root)));
     let stats = zendo::setup::config::UserConfig::load().stats();
-    let machine = zendo::core::app::Machine { fonts, board, measured: stats, ..zendo::runtime::machine() };
+    let machine = machine(fonts, board, stats);
     let (mut app, first) = zendo::core::app::new::init(cfg, &user, machine, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
     let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
@@ -274,6 +274,12 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
         }
     }
     println!("Start zendo again to use the new version.");
+}
+
+/// The machine of the program: its fonts, its board, whether it measures, and the folder of the
+/// locks of its writes, where its start reads the keymap (WRITE-17, A3R-92).
+fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> zendo::core::app::Machine {
+    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), ..zendo::runtime::machine() }
 }
 
 #[cfg(test)]

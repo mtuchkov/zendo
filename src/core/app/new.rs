@@ -48,7 +48,8 @@ pub struct Machine {
     /// (TELEM-12, RESP-1).
     pub measured: bool,
     /// The folder of the lock files of the writes of user data, where the start reads the keymap
-    /// file (WRITE-17, A3R-82); empty: `atomic::user_locks`.
+    /// file (WRITE-17, A3R-82, A3R-92): the program gives `atomic::user_locks`, a test the folder of
+    /// its own.
     pub locks: PathBuf,
 }
 
@@ -59,7 +60,7 @@ pub struct Machine {
 /// (CORE-6, CORE-7, ZENDO-2).
 pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
     let files = Files::blank(Store::new(cfg.root.clone(), cfg.notes_dir.clone()), at);
-    let (keys, key_problems) = if machine.locks.as_os_str().is_empty() { user.keymap() } else { user.keymap_in(&machine.locks) };
+    let (keys, key_problems) = user.keymap_in(&machine.locks);
     let kind = crate::setup::config::kind_of(&cfg.agent);
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);

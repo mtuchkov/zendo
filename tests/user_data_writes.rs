@@ -293,10 +293,14 @@ fn unlisted(files: &[(String, String)]) -> Vec<String> {
 }
 
 /// The names of the crates of system calls in the code: `SYSTEM_CRATES`, and the name of each
-/// dependency of the manifest `cargo` that renames one of them (`sys = { package = "rustix" }`).
+/// dependency of the manifest `cargo` that renames one of them (`sys = { package = "rustix" }`),
+/// in any table of dependencies.
 fn system_crates(cargo: &str) -> Vec<String> {
     let manifest: toml::Table = cargo.parse().unwrap_or_default();
-    let tables = ["dependencies", "dev-dependencies", "build-dependencies"].into_iter().filter_map(|t| manifest.get(t).and_then(toml::Value::as_table));
+    // The tables at the top, and the tables of each target (`[target.'cfg(unix)'.dependencies]`, A3R-90).
+    let targets = manifest.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|t| t.values().filter_map(toml::Value::as_table));
+    let places = std::iter::once(&manifest).chain(targets);
+    let tables = places.flat_map(|p| ["dependencies", "dev-dependencies", "build-dependencies"].into_iter().filter_map(|t| p.get(t).and_then(toml::Value::as_table)));
     let renamed = tables.flat_map(|t| t.iter()).filter(|(_, d)| d.get("package").and_then(toml::Value::as_str).is_some_and(|p| SYSTEM_CRATES.contains(&p))).map(|(name, _)| name.replace('-', "_"));
     SYSTEM_CRATES.iter().map(|c| c.to_string()).chain(renamed).collect()
 }
@@ -505,8 +509,8 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
 // no item.
 #[test]
 fn each_form_of_a_system_call_is_an_item() {
-    let crates = system_crates("[dependencies]\nsys = { package = \"rustix\", version = \"1\" }\nother = \"1\"\n");
-    assert_eq!(crates, ["libc", "rustix", "nix", "sys"]);
+    let crates = system_crates("[dependencies]\nsys = { package = \"rustix\", version = \"1\" }\nother = \"1\"\n\n[target.'cfg(unix)'.dependencies]\nc-sys = { package = \"libc\", version = \"0.2\" }\n");
+    assert_eq!(crates, ["libc", "rustix", "nix", "sys", "c_sys"]);
     let forms = [
         "fn p(a: &Path) { let _ = rustix::fs::open(a, OFlags::WRONLY | OFlags::CREATE, Mode::RUSR); }",
         "fn p(a: &CStr) { unsafe { libc::open(a.as_ptr(), libc::O_WRONLY) }; }",
@@ -518,6 +522,7 @@ fn each_form_of_a_system_call_is_an_item() {
         "macro_rules! put { ($p:expr) => { ::rustix::fs::open($p, OFlags::WRONLY, Mode::RUSR) }; }",
         "use nix::fcntl::open;",
         "fn p(a: &Path) { let _ = sys::fs::open(a, OFlags::WRONLY, Mode::RUSR); }",
+        "fn p(a: &CStr) { unsafe { c_sys::open(a.as_ptr(), 1) }; }",
     ];
     for form in forms {
         assert!(!system_misuse("src/x.rs", form, &crates).is_empty(), "{form}");
@@ -543,6 +548,8 @@ fn a_file_of_system_calls_is_still_checked_for_writes() {
     assert_eq!(system_misuse(file, &opened, &crates), ["rustix::fs::Mode::RUSR", "rustix::fs::OFlags::TRUNC", "rustix::fs::OFlags::WRONLY", "rustix::fs::open"]);
     let glob = "use libc::*;\nfn stop(pid: i32) { unsafe { kill(pid, SIGTERM) }; }";
     assert_eq!(system_misuse("src/procs/mod.rs", glob, &crates), ["libc::*"], "no entry closes a glob");
+    // Also a glob under an item of the entry: it can bring any name (A3R-91).
+    assert_eq!(system_misuse("src/runtime/tty.rs", "use rustix::fs::OFlags::*;", &crates), ["rustix::fs::OFlags::*"]);
 }
 
 // FAIL-2, A3R-83: an import of a write of another crate counts under any name, also when only a
