@@ -1,6 +1,6 @@
 //! The watch of the folders of the documents, on real folders, each test in a folder of its own.
 use super::*;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn folder(name: &str) -> PathBuf {
     let dir = crate::runtime::test_folder::temp(&format!("zendo-folder-watch-{name}"));
@@ -53,15 +53,60 @@ fn with_no_watch_the_look_keeps_its_interval() {
     assert!(start.elapsed() >= Duration::from_millis(200), "the poll waits its interval");
 }
 
-/// Writes the file `path` each `every` for `long`, in a thread of its own.
-fn writes(path: PathBuf, every: Duration, long: Duration) -> std::thread::JoinHandle<()> {
+/// Writes the file `path` each `every` for `long`, in a thread of its own; the thread gives the
+/// time after its last write.
+fn writes(path: PathBuf, every: Duration, long: Duration) -> std::thread::JoinHandle<Instant> {
     std::thread::spawn(move || {
-        let end = std::time::Instant::now() + long;
-        while std::time::Instant::now() < end {
+        let (end, mut last) = (Instant::now() + long, Instant::now());
+        while Instant::now() < end {
             std::fs::write(&path, "x").unwrap();
+            last = Instant::now();
             std::thread::sleep(every);
         }
+        last
     })
+}
+
+/// The tries of a scenario whose writes a loaded machine can break (`keeps_the_rule`).
+const TRIES: usize = 5;
+
+/// The look woke `woke` by the rule of its wake: the quiet time after the last change that it
+/// heard, or the cap after the first one (S75-1). The rule holds on a loaded machine too; there a
+/// thread that the machine stops longer than the quiet time makes a quiet among writes that come
+/// each 20 ms, and the look rightly wakes in it: a scenario that meets such a quiet runs again in a
+/// new folder.
+fn keeps_the_rule(watch: &FolderWatch, woke: Instant) {
+    let (first, last) = (watch.heard[0], watch.heard[watch.heard.len() - 1]);
+    assert!(woke >= last + QUIET || woke >= first + CAP, "the look woke {:?} after the last change that it heard, {:?} after the first", woke - last, woke - first);
+}
+
+/// A burst of writes for 400 ms in the new folder `dir`: true when the look woke once, after the
+/// last write; false when the machine made a quiet in the burst (`keeps_the_rule`).
+fn a_burst_in(dir: &Path) -> bool {
+    std::fs::create_dir_all(dir).unwrap();
+    let mut watch = watching(dir);
+    let burst = writes(dir.join("a.md"), Duration::from_millis(20), Duration::from_millis(400));
+    assert!(watch.wait(Duration::from_secs(5)));
+    let woke = Instant::now();
+    keeps_the_rule(&watch, woke);
+    let last = burst.join().unwrap();
+    woke >= last && !watch.wait(Duration::from_millis(300))
+}
+
+/// Writes each 20 ms for 3 s in the new folder `dir`: true when the look woke at its cap, within
+/// 2 s; false when the machine made a quiet in the writes (`keeps_the_rule`).
+fn a_busy_folder_in(dir: &Path) -> bool {
+    std::fs::create_dir_all(dir).unwrap();
+    let mut watch = watching(dir);
+    let start = Instant::now();
+    let busy = writes(dir.join("b.md"), Duration::from_millis(20), Duration::from_secs(3));
+    assert!(watch.wait(Duration::from_secs(5)));
+    let (woke, took) = (Instant::now(), start.elapsed());
+    keeps_the_rule(&watch, woke);
+    busy.join().unwrap();
+    let capped = woke >= watch.heard[0] + CAP;
+    assert!(!capped || took < Duration::from_millis(2000), "a busy folder wakes the look within its cap: {took:?}");
+    capped
 }
 
 // WRITE-16 (S75-1): a burst of changes wakes the look once, when the folder is quiet; a folder
@@ -69,19 +114,8 @@ fn writes(path: PathBuf, every: Duration, long: Duration) -> std::thread::JoinHa
 #[test]
 fn a_burst_wakes_the_look_once_when_it_ends() {
     let dir = folder("burst");
-    let mut watch = watching(&dir);
-    let start = std::time::Instant::now();
-    let burst = writes(dir.join("a.md"), Duration::from_millis(20), Duration::from_millis(400));
-    assert!(watch.wait(Duration::from_secs(5)));
-    assert!(start.elapsed() >= Duration::from_millis(400), "the look waits for the end of the burst: {:?}", start.elapsed());
-    burst.join().unwrap();
-    assert!(!watch.wait(Duration::from_millis(300)), "one burst, one wake");
-    let start = std::time::Instant::now();
-    let busy = writes(dir.join("b.md"), Duration::from_millis(20), Duration::from_secs(3));
-    assert!(watch.wait(Duration::from_secs(5)));
-    let took = start.elapsed();
-    busy.join().unwrap();
-    assert!(took >= Duration::from_millis(800) && took < Duration::from_millis(2000), "a busy folder wakes the look within its cap: {took:?}");
+    assert!((0..TRIES).any(|n| a_burst_in(&dir.join(format!("burst-{n}")))), "the look waits for the end of the burst, and wakes once");
+    assert!((0..TRIES).any(|n| a_busy_folder_in(&dir.join(format!("busy-{n}")))), "a busy folder wakes the look at its cap");
 }
 
 // WRITE-16 (S75-2): a folder that was not there when the watch started is watched when it comes;
@@ -117,14 +151,13 @@ fn a_hidden_document_wakes_the_look() {
     assert!(watch.wait(Duration::from_secs(5)));
 }
 
-// WRITE-11 (S75-5): a write in place that takes long, with pauses shorter than the quiet time,
-// wakes the look after it ends: the look reads no file halfway.
-#[test]
-fn a_slow_write_wakes_the_look_after_it_ends() {
+/// A write in place in the new folder `dir` with pauses of 60 ms: true when the look woke after
+/// the write ended; false when the machine made a quiet in the write (`keeps_the_rule`).
+fn a_slow_write_in(dir: &Path) -> bool {
     use std::io::Write;
-    let dir = folder("slow");
+    std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join("a.md"), "one\n").unwrap();
-    let mut watch = watching(&dir);
+    let mut watch = watching(dir);
     let writer = std::thread::spawn({
         let path = dir.join("a.md");
         move || {
@@ -135,13 +168,21 @@ fn a_slow_write_wakes_the_look_after_it_ends() {
             }
             std::thread::sleep(Duration::from_millis(60));
             drop(file);
-            std::time::Instant::now()
+            Instant::now()
         }
     });
     assert!(watch.wait(Duration::from_secs(5)));
-    let woke = std::time::Instant::now();
-    let closed = writer.join().unwrap();
-    assert!(woke >= closed, "the look waits for the end of the write");
+    let woke = Instant::now();
+    keeps_the_rule(&watch, woke);
+    woke >= writer.join().unwrap()
+}
+
+// WRITE-11 (S75-5): a write in place that takes long, with pauses shorter than the quiet time,
+// wakes the look after it ends: the look reads no file halfway.
+#[test]
+fn a_slow_write_wakes_the_look_after_it_ends() {
+    let dir = folder("slow");
+    assert!((0..TRIES).any(|n| a_slow_write_in(&dir.join(n.to_string()))), "the look waits for the end of the write");
 }
 
 // WRITE-16 (S75-6, M3): a read wakes nothing.

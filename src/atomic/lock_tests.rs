@@ -296,3 +296,16 @@ fn a_held_file_keeps_the_writes_out_and_lets_the_reads_in() {
     drop(write);
     assert!(hold(&locks, &file).unwrap().is_some());
 }
+
+// WRITE-17 (B4B-1): the end of a hold lets the shared lock go, also while a program that a thread
+// of zendo starts holds a copy of the open lock file between its fork and its exec (a `dup` here).
+#[test]
+fn the_end_of_a_hold_lets_the_lock_go_while_a_program_holds_a_copy() {
+    let (d, locks) = dirs("held-copy");
+    let file = d.join("note.md");
+    let held = hold(&locks, &file).unwrap().expect("no write holds the file");
+    let copy = held._lock.try_clone().unwrap();
+    drop(held);
+    assert!(try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
+    drop(copy);
+}

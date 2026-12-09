@@ -79,6 +79,14 @@ pub struct Held {
     _lock: File,
 }
 
+/// The end of a hold lets the lock go for every copy of the open lock file, also for the copy
+/// that a program that zendo starts holds from its fork to its exec (WRITE-17).
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = self._lock.unlock();
+    }
+}
+
 /// The shared lock of `path` in `locks`; none when a write of zendo holds the lock of the file
 /// longer than the tries of the lock. A lock folder that does not work is an error (FAIL-1).
 pub fn hold(locks: &Path, path: &Path) -> io::Result<Option<Held>> {

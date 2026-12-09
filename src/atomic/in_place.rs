@@ -20,6 +20,16 @@ pub struct Locked {
     _lock: File,
 }
 
+/// A program that a thread of zendo starts holds a copy of each open file of the process from its
+/// fork to its exec, and `flock` lets go only when the last copy closes: the end of a write lets
+/// the lock go by name, for every copy, so that no look takes its backup for a write that runs
+/// (WRITE-17, WRITE-23).
+impl Drop for Locked {
+    fn drop(&mut self) {
+        let _ = self._lock.unlock();
+    }
+}
+
 /// A step of a write in place on the disk. A test puts its own disk to stop a write halfway, to
 /// make a backup in the way, or to see the order of the steps.
 #[derive(Debug)]

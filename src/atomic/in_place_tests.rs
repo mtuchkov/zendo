@@ -289,3 +289,18 @@ fn a_backup_is_a_name_with_two_tildes_at_its_end() {
     assert!(!is_backup(Path::new("x~~/a.md")), "a file in a folder that ends in ~~");
     assert!(!is_backup(Path::new("a.md~")), "the backup of another editor");
 }
+
+// WRITE-17, WRITE-23: the end of a write lets its lock go, also while a program that a thread of
+// zendo starts holds a copy of the open lock file between its fork and its exec: the look then
+// takes the backup as left, not as the backup of a write that runs. The copy here is a `dup`, the
+// copy that a fork makes.
+#[test]
+fn the_end_of_a_write_lets_the_lock_go_while_a_program_holds_a_copy() {
+    let (d, locks) = dirs("copy");
+    let file = d.join("note.md");
+    let locked = lock(&locks, &file).unwrap();
+    let copy = locked._lock.try_clone().unwrap();
+    drop(locked);
+    assert!(crate::atomic::try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
+    drop(copy);
+}

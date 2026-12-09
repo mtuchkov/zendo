@@ -188,27 +188,7 @@ fn the_look_does_not_wait_for_a_second_zendo() {
     let held = lock(&locks, &path).unwrap();
     assert!(try_lock(&locks, &path).unwrap().is_none());
     drop(held);
-    assert!(freed(|| try_lock(&locks, &path).unwrap().is_some()), "the lock is held by {:?}", holders(&locks));
-}
-
-/// The processes that have a lock file of `locks` open, with their command lines and their state:
-/// the message of a lock that stays held names them.
-fn holders(locks: &Path) -> Vec<String> {
-    let names: Vec<PathBuf> = fs::read_dir(locks).into_iter().flatten().flatten().filter_map(|entry| fs::canonicalize(entry.path()).ok()).collect();
-    let holds = |process: &Path| fs::read_dir(process.join("fd")).into_iter().flatten().flatten().any(|fd| fs::read_link(fd.path()).is_ok_and(|target| names.contains(&target)));
-    let processes = fs::read_dir("/proc").into_iter().flatten().flatten().map(|entry| entry.path()).filter(|process| holds(process));
-    processes.map(|process| format!("{} {}", fs::read_to_string(process.join("cmdline")).unwrap_or_default().replace('\0', " "), fs::read_to_string(process.join("stat")).unwrap_or_default())).collect()
-}
-
-/// True when `free` holds within 10 s. A lock that a test let go can stay held a moment: a
-/// program that another test of the process starts holds the open lock file from its fork to its
-/// exec, and the lock is free again once that program runs.
-fn freed(mut free: impl FnMut() -> bool) -> bool {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !free() && std::time::Instant::now() < until {
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    free()
+    assert!(try_lock(&locks, &path).unwrap().is_some());
 }
 
 // WRITE-23 (W72-5): the backup of a link is beside the file that the link names.

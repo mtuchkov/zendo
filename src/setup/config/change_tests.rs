@@ -36,21 +36,10 @@ fn the_backup_of_a_running_write_is_not_left() {
     let held = crate::atomic::lock(&locks, &path).unwrap();
     assert!(left_backups(&locks, &path).is_empty(), "a write runs: its backup is not left");
     drop(held);
-    assert!(freed(|| left_backups(&locks, &path).len() == 1), "{:?}", left_backups(&locks, &path));
+    assert_eq!(left_backups(&locks, &path).len(), 1);
     std::fs::write(path.with_file_name("keys.toml~~"), "").unwrap();
     std::fs::write(path.with_file_name("keys.toml"), "").unwrap();
     assert_eq!(left_backups(&locks, &path).len(), 2, "the backup of the keymap counts too");
-}
-
-/// True when `free` holds within 10 s. A lock that a test let go can stay held a moment: a
-/// program that another test of the process starts holds the open lock file from its fork to its
-/// exec, and the lock is free again once that program runs.
-fn freed(mut free: impl FnMut() -> bool) -> bool {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !free() && std::time::Instant::now() < until {
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    free()
 }
 
 // FAIL-6, A3R-4: a lock that a second zendo holds: the message names the file and the step.

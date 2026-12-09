@@ -35,6 +35,10 @@ pub(super) struct FolderWatch {
     told: bool,
     /// The last wake of the look.
     woke: Option<Instant>,
+    /// The times of the changes that the quiet time of the last wake heard: a test tells a quiet
+    /// that the look waited for from a quiet that a loaded machine made (S75-1).
+    #[cfg(test)]
+    heard: Vec<Instant>,
 }
 
 impl FolderWatch {
@@ -108,12 +112,16 @@ impl FolderWatch {
                 return false;
             }
         };
+        #[cfg(test)]
+        self.heard.clear();
+        #[cfg(test)]
+        self.heard.push(Instant::now());
         let (end, mut all, mut ended) = (Instant::now() + CAP, vec![first], false);
         while let Some(left) = end.checked_duration_since(Instant::now()) {
-            match told.recv_timeout(QUIET.min(left)) {
-                Ok(more) => all.push(more),
-                Err(_) => break,
-            }
+            let Ok(more) = told.recv_timeout(QUIET.min(left)) else { break };
+            #[cfg(test)]
+            self.heard.push(Instant::now());
+            all.push(more);
         }
         // The gap to the last wake; a watcher whose thread ended has nothing more to tell (S75-13).
         let earliest = self.woke.map(|woke| woke + GAP);
