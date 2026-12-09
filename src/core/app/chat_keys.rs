@@ -85,8 +85,9 @@ fn stop_answer(app: &mut App, cmds: &mut Commands, key: String) {
 }
 
 pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
-    let dir = crate::core::app::forks::io::checkout_of(app, crate::core::app::side_info::side_session(app));
-    if !crate::core::app::forks::io::confirm_dirty(app, cmds, dir, crate::core::app::forks::io::Then::NewThread(key.clone())) {
+    let session = crate::core::app::side_info::side_session(app);
+    let then = crate::core::app::forks::io::Then::NewThread { session, key: key.clone() };
+    if !crate::core::app::forks::io::confirm_dirty(app, cmds, crate::core::app::forks::io::checkout_of(app, session), then) {
         return;
     }
     // The messages of the old thread go into the common history (HISTORY-2).

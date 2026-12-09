@@ -509,3 +509,100 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
     assert_eq!(info::composer(&a).input().text(), "go on");
     remove(&[&root, &dir]);
 }
+
+/// Session 0 sends `q` from its chat; the commands of the send wait, as while the runtime works on
+/// them, until the user went to session 2, whose thread has the session `s2`.
+fn send_then_switch(a: &mut App, q: &str) -> Vec<zendo::core::app::Cmd> {
+    a.transcript(zendo::core::transcript::Msg::Session { key: zendo::core::app::session_key(2), id: "s2".into(), resumed: false });
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    typ(a, q);
+    let at = a.now();
+    let cmds = a.commands_of(zendo::core::app::Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), at);
+    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::Forks(_))), "the runtime is asked first: {cmds:?}");
+    a.switch_session(2);
+    cmds
+}
+
+/// The thread of session 2 kept its session, and got no question.
+fn session_2_untouched(a: &App) {
+    let t = a.agent.threads().get(&zendo::core::app::session_key(2)).expect("the thread of session 2");
+    assert_eq!(t.session.as_deref(), Some("s2"), "the thread of session 2 stays");
+    assert!(!t.items.iter().any(|i| matches!(i, Item::User(_))), "no question went to session 2");
+}
+
+/// The input of agent session `n`.
+fn input_of(a: &App, n: usize) -> String {
+    a.agent.chat().composer(n).input().text().to_string()
+}
+
+// HISTORY-12: the answer of the check of the checkout of session 0 comes after the user went to
+// session 2: `/new` starts no thread there, and the text goes back into the input of session 0.
+#[tokio::test]
+async fn a_new_thread_answered_after_a_switch_stays_in_its_session() {
+    let root = git_repo("new-after-switch");
+    let mut a = app(&root);
+    let cmds = send_then_switch(&mut a, "/new x");
+    a.perform_now(cmds);
+    session_2_untouched(&a);
+    assert_eq!(input_of(&a, 0), "/new x");
+    assert!(flash(&a).contains("do it again"), "{}", flash(&a));
+    remove(&[&root]);
+}
+
+// FORK-7, FORK-6: the number of a fork of session 0 comes after the user went to session 2: no
+// fork opens, the question goes nowhere else, and no number is used.
+#[tokio::test]
+async fn a_fork_answered_after_a_switch_stays_in_its_session() {
+    let (root, dir, mut a) = fork_app("fork-after-switch");
+    let cmds = send_then_switch(&mut a, "/fork go");
+    a.perform_now(cmds);
+    session_2_untouched(&a);
+    assert!(tabs(&a, 0).is_empty() && tabs(&a, 2).is_empty());
+    assert_eq!(input_of(&a, 0), "/fork go");
+    assert!(a.state.fork_numbers.is_empty(), "{:?}", a.state.fork_numbers);
+    remove(&[&root, &dir]);
+}
+
+// FORK-1, FORK-18: a message of the board to a fork that has no question yet forks the thread of
+// its parent first: the fork keeps the history of the thread.
+#[tokio::test]
+async fn a_board_message_to_an_empty_fork_forks_the_thread() {
+    let (root, dir, mut a) = fork_app("fork-board-empty");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let parent = a.agent.threads().get(CHAT_KEY).unwrap().session.clone().unwrap();
+    alt(&mut a, 'f');
+    assert_eq!(shown(&a), "(fork 0-0)");
+    zendo::board::tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    let forks = record(&root, "mock-forks.json");
+    assert_eq!(forks.len(), 1, "{forks:?}");
+    assert_eq!(forks[0]["parent"], parent.as_str(), "the fork copies the thread: {forks:?}");
+    let prompts = record(&root, "mock-prompts.json");
+    let to_fork = prompts.iter().find(|p| p["text"].as_str().is_some_and(|t| t.contains("rebase it"))).unwrap_or_else(|| panic!("{prompts:?}"));
+    assert_eq!(to_fork["session"], forks[0]["id"], "{prompts:?}");
+    remove(&[&root, &dir]);
+}
+
+// HISTORY-12: the second press confirms the new thread of its own session only: after the first
+// press in session 0, a press in session 2, whose worktree has changes too, asks again.
+#[tokio::test]
+async fn a_second_press_in_another_session_asks_again() {
+    let root = git_repo("press-other-session");
+    git(&root, &["worktree", "add", "-q", ".worktrees/2", "-b", "session-2"]);
+    std::fs::write(root.join("README.txt"), "changed\n").unwrap();
+    std::fs::write(root.join(".worktrees/2/README.txt"), "changed\n").unwrap();
+    let mut a = app(&root);
+    a.transcript(zendo::core::transcript::Msg::Session { key: zendo::core::app::session_key(2), id: "s2".into(), resumed: false });
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert!(flash(&a).contains("the main checkout has changes"), "{}", flash(&a));
+    a.switch_session(2);
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert!(flash(&a).contains("`.worktrees/2` has changes"), "{}", flash(&a));
+    session_2_untouched(&a);
+    remove(&[&root]);
+}

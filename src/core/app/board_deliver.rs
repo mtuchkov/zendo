@@ -24,8 +24,13 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     }
     text.push_str(&crate::core::app::board::board_posts_context(app, r));
     text.push_str(&tags);
+    let out = Outgoing { question: shown, text, attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false };
+    // A fork with no session yet copies the thread of its parent first (FORK-1).
+    if crate::core::side_chats::is_tab(&key) {
+        return crate::core::app::chat::dispatch(app, cmds, key, out);
+    }
     let known = app.state.session(&app.cfg.threads_key(), &key);
-    crate::core::app::chat::send_now(app, cmds, key, Outgoing { question: shown, text, attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false }, known);
+    crate::core::app::chat::send_now(app, cmds, key, out, known);
     // The bell and the blink of a fork come with its tab (ASIDE-20), not from its id.
     if r < SESSIONS && !super::attention::sees(app, r) {
         crate::core::app::attention::attention_msg(app, cmds, crate::core::attention::Msg::Blink { slot: r, at: app.now.instant });

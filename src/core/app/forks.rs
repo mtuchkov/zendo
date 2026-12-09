@@ -41,6 +41,11 @@ fn numbers_key(app: &App, s: usize) -> String {
 /// The runtime told the number of the next fork of agent session `parent`: never one that an
 /// earlier fork had, nor one whose worktree is there (FORK-7). The fork shows, and `q` goes to it.
 fn number_told(app: &mut App, cmds: &mut Commands, parent: usize, n: Option<usize>, q: Question, scope: String) {
+    // The user went to another session meanwhile: no fork, and no number used.
+    if side_session(app) != parent {
+        crate::core::app::chat::input_of(app, cmds, parent, crate::core::app::ComposerMsg::PutBack(q.shown));
+        return crate::core::app::info::flash(app, format!("agent session {} was left before its fork was made: do it again", parent + 1));
+    }
     let Some(n) = n else {
         keep_typed(app, cmds, &q.shown);
         return crate::core::app::info::flash(app, format!("this agent session made {} forks: no number is left", ids::FORKS));

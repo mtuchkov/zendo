@@ -27,23 +27,42 @@ pub enum Told {
     Edit { edit: Box<ForkEdit>, outside: bool },
 }
 
-/// What waits for the answer whether a checkout has changes that are not committed.
+/// What waits for the answer whether a checkout has changes that are not committed: the action,
+/// with the agent session and the thread that it was for.
 #[derive(Clone, Debug)]
 pub enum Then {
-    /// A new thread in the thread `key` (HISTORY-12).
-    NewThread(String),
-    /// `/new` or `/clear` in the chat: the question `q` (HISTORY-12).
-    Ask { q: Question, scope: String },
+    /// A new thread in the thread `key` of agent session `session` (HISTORY-12).
+    NewThread { session: usize, key: String },
+    /// `/new` or `/clear` in the chat of the thread `key` of agent session `session`: the question
+    /// `q` (HISTORY-12).
+    Ask { session: usize, key: String, q: Question, scope: String },
     /// Close the fork of the tab `key` (FORK-19).
     CloseFork(String),
 }
 
 impl Then {
-    /// The action as a second press names it: a press of another action does not confirm it.
+    /// The action as a second press names it: a press of another action, or of the same action in
+    /// another session, does not confirm it.
     pub fn what(&self) -> String {
         match self {
-            Then::NewThread(_) | Then::Ask { .. } => "new thread".into(),
+            Then::NewThread { session, .. } | Then::Ask { session, .. } => format!("new thread in {session}"),
             Then::CloseFork(key) => format!("close {key}"),
+        }
+    }
+
+    /// The agent session and the thread that the action is for; none: a tab, which its key names.
+    fn place(&self) -> Option<(usize, &str)> {
+        match self {
+            Then::NewThread { session, key } | Then::Ask { session, key, .. } => Some((*session, key)),
+            Then::CloseFork(_) => None,
+        }
+    }
+
+    /// The checkout that the action looks at.
+    fn dir(&self, app: &App) -> Option<PathBuf> {
+        match self {
+            Then::CloseFork(key) => crate::core::side_chats::fork_id(key).map(|id| checkout_of(app, id)),
+            Then::NewThread { session, .. } | Then::Ask { session, .. } => Some(checkout_of(app, *session)),
         }
     }
 }
@@ -81,25 +100,29 @@ pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, dir: PathBuf, th
 }
 
 /// The checkout of an action has changes that are not committed: the action waits for its second
-/// press; else it goes on now, as a second press.
+/// press; else it goes on now, as a second press. An action whose thread no longer shows, as the
+/// user went to another session or tab, does not go on: what the user typed goes back into the
+/// input of its thread.
 pub(crate) fn dirty_told(app: &mut App, cmds: &mut Commands, dirty: bool, then: Then) {
+    if let Some((session, key)) = then.place().filter(|(s, k)| crate::core::app::side_info::side_session(app) != *s || crate::core::app::info::key(app) != *k) {
+        if let Then::Ask { q, .. } = &then {
+            crate::core::app::side_chat::input_of_key(app, cmds, key, crate::core::app::ComposerMsg::PutBack(q.shown.clone()));
+        }
+        return crate::core::app::info::flash(app, format!("agent session {} was left while zendo looked at its checkout: do it again", session + 1));
+    }
     let pressed = crate::core::side_chats::Msg::Pressed { what: then.what(), at: app.now.instant };
     crate::core::app::side_chat::sides_msg(app, cmds, pressed);
     if dirty {
-        let dir = match &then {
-            Then::CloseFork(key) => crate::core::side_chats::fork_id(key).map(|id| checkout_of(app, id)),
-            _ => Some(checkout_of(app, crate::core::app::side_info::side_session(app))),
-        };
         if let Then::Ask { q, .. } = &then {
             crate::core::app::side_chat::keep_typed(app, cmds, &q.shown);
         }
-        let what = dir.map_or_else(|| "the main checkout".into(), |d| rel_or(app, &d));
+        let what = then.dir(app).map_or_else(|| "the main checkout".into(), |d| rel_or(app, &d));
         let again = crate::core::side_chats::CONFIRM.as_secs();
         return crate::core::app::info::flash(app, format!("{what} has changes that are not committed: do it again within {again} s to go on"));
     }
     match then {
-        Then::NewThread(key) => crate::core::app::chat_keys::new_thread(app, cmds, key),
-        Then::Ask { q, scope } => crate::core::app::chat::ask_question(app, cmds, q, scope),
+        Then::NewThread { key, .. } => crate::core::app::chat_keys::new_thread(app, cmds, key),
+        Then::Ask { q, scope, .. } => crate::core::app::chat::ask_question(app, cmds, q, scope),
         Then::CloseFork(key) => crate::core::app::forks::close_fork(app, cmds, &key),
     }
 }

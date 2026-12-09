@@ -17,7 +17,7 @@ pub(crate) fn may_start_thread(app: &mut App, cmds: &mut Commands, q: &Question,
         keep_typed(app, cmds, &q.shown);
         return false;
     }
-    let then = crate::core::app::forks::io::Then::Ask { q: q.clone(), scope: scope.to_string() };
+    let then = crate::core::app::forks::io::Then::Ask { session: s, key: crate::core::app::info::key(app), q: q.clone(), scope: scope.to_string() };
     if !crate::core::app::forks::io::confirm_dirty(app, cmds, crate::core::app::forks::io::checkout_of(app, s), then) {
         return false;
     }
