@@ -7,6 +7,19 @@ use std::ops::{Index, Range};
 /// The rows of a chunk; a chunk with more than twice as many is split.
 const CHUNK: usize = 1024;
 
+/// `n` more rows moved by a split of a chunk: the tests count the work of a split, and the code
+/// keeps no count (BUDGET-1).
+fn moved(_n: usize) {
+    #[cfg(test)]
+    tests::moved(_n);
+}
+
+/// The rows that the splits of chunks on this thread moved so far (BUDGET-1).
+#[cfg(test)]
+pub(super) fn rows_moved() -> usize {
+    tests::rows_moved()
+}
+
 /// Rows in chunks: an index finds its chunk by binary search.
 #[derive(Clone)]
 pub struct Column<T> {
@@ -114,13 +127,14 @@ impl<T> Column<T> {
         if n <= 2 * CHUNK {
             return;
         }
-        let mut rest = std::mem::take(&mut self.chunks[c]);
+        // Each row moves once: a split of the rest after each chunk would move the rows after it
+        // again, in the square of the rows (BUDGET-1).
+        let mut rest = std::mem::take(&mut self.chunks[c]).into_iter().peekable();
         let mut parts = Vec::new();
-        while rest.len() > CHUNK {
-            let more = rest.split_off(CHUNK);
-            parts.push(std::mem::replace(&mut rest, more));
+        while rest.peek().is_some() {
+            parts.push(rest.by_ref().take(CHUNK).collect::<Vec<T>>());
         }
-        parts.push(rest);
+        moved(n);
         self.chunks.splice(c..=c, parts);
     }
 

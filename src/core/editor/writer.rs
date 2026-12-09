@@ -152,7 +152,10 @@ impl Writer {
         if self.document.as_ref().is_some_and(|d| d.path() != change.path.as_path()) {
             self.end_asks();
         }
-        self.document = Some(super::Document::update(self.document.take(), change));
+        // The text that the note pane holds is read from its editor, with no line copied (DOC-1).
+        let held = change.body.is_some_and(|b| b.held) && self.draft.path.as_deref() == Some(change.path.as_path());
+        let before = self.document.take();
+        self.document = Some(if held { super::Document::held(before, change, &self.draft.editor) } else { super::Document::update(before, change) });
     }
 
     /// The blocks that the document of the model rendered so far: a test counts the work of a

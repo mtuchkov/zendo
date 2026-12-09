@@ -93,13 +93,18 @@ fn keep_read_places(app: &mut App, cmds: &mut Commands, pass: Pass, (row, cursor
 
 /// The text that read mode shows under the key `key` with the head rows `head`, for the column
 /// `read`, with the rows `rows` current.
-/// A render of a window under the same key copies no line: the model has the text (D22-3).
+/// A render of a window under the same key copies no line: the model has the text (D22-3); nor
+/// does a new head or width of the text of before, as the recap shown or a resize (BUDGET-1).
 fn send_read(app: &mut App, cmds: &mut Commands, pass: Pass, (key, head): (u64, Vec<String>), read: Rect, rows: Range<usize>) {
     let Some(note) = crate::core::app::info::note(app) else { return };
-    let same = app.docs.writer().seen(pass).document().is_some_and(|d| d.key() == key && d.path() == note.path);
+    let stamp = crate::core::ui::read_body(app, pass, note);
+    let same = app.docs.writer().seen(pass).document().is_some_and(|d| (d.key() == key || d.body() == Some(stamp)) && d.path() == note.path);
+    // A text that the note pane holds is read from its editor (DOC-1).
+    let held = crate::core::ui::held_editor(app, pass, note).is_some();
     let lines = |app| crate::core::ui::doc_lines(app, pass, note).iter().map(|line| (line.clone(), crate::text::markdown::Mark::None)).collect();
-    let src = if same { Vec::new() } else { lines(app) };
-    let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, width: usize::from(read.width), head, limit: Some(rows), live: None };
+    let src = if same || held { Vec::new() } else { lines(app) };
+    let body = Some(crate::core::editor::DocumentBody { stamp, held });
+    let change = crate::core::editor::DocumentChange { key, path: note.path.clone(), src, body, width: usize::from(read.width), head, limit: Some(rows), live: None };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Document(Box::new(change))));
 }
 
@@ -189,7 +194,7 @@ fn written_anchor(app: &App, pass: Pass, head: usize, (vrow, height): (usize, us
 fn send(app: &mut App, cmds: &mut Commands, pass: Pass, (key, col): (u64, Rect), rows: Range<usize>) {
     let path = app.docs.writer().seen(pass).path().cloned().unwrap_or_default();
     let live = Some(crate::core::ui::live_at(app, pass));
-    let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), width: usize::from(col.width), head: vec![], limit: Some(rows), live };
+    let change = crate::core::editor::DocumentChange { key, path, src: Vec::new(), body: None, width: usize::from(col.width), head: vec![], limit: Some(rows), live };
     editor_msg(app, cmds, pass, crate::core::editor::Msg::Written(Box::new(change)));
 }
 

@@ -55,13 +55,15 @@ impl Document {
     fn reannotated(&mut self, shifts: Vec<(usize, isize)>) -> Moved {
         // The rows are of the last change of the blocks when no annotation changed.
         let same = self.geometry.blocks == Some(self.kept.remade().number);
-        if same || self.version.is_some() || self.geometry.blocks.is_none() {
+        // Write mode has no rows of read mode (DOC-19).
+        if same || self.geometry.blocks.is_none() {
             return Moved { shifts, keys: None };
         }
         let keys = (rows_key(self.key, self.extended), rows_key(self.key, self.extended + 1));
         self.extended += 1;
         let base = std::mem::take(&mut self.geometry);
         self.geometry = Rc::new(make::geometry(Some(base), &self.kept, &self.head, keys.1, Some(keys.0)));
+        self.kept.anchor_rows();
         self.made += 1;
         Moved { shifts, keys: Some(keys) }
     }

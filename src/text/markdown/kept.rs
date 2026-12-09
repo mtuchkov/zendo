@@ -220,6 +220,9 @@ impl Kept {
     /// The change `change` with its new lines `lines`, at `width` up to `limit`.
     fn apply(&mut self, change: Change, lines: Vec<(String, Mark)>, width: usize, limit: Option<usize>) {
         change::read(lines.len());
+        if self.rekeyed(&change, width, limit) {
+            return;
+        }
         let owned = self.own_changed(&change);
         self.shift_notes(&change, &lines);
         self.refence(&change, &lines);
@@ -231,16 +234,7 @@ impl Kept {
         self.pass.owned = owned;
         self.skim_before(&change);
         (self.width, self.changed) = (width, 0);
-        let first = self.first_block(out.len(), &change, limit);
-        // An edit below a block that is not current, beyond the limit, renders nothing (DOC-17).
-        self.stale = match self.stale.filter(|s| *s < first) {
-            Some(s) => {
-                self.resume(&src, &change, &mut out, first, Some(0));
-                Some(s)
-            }
-            None => self.resume(&src, &change, &mut out, first, limit),
-        };
-        self.render_stale(&src, &mut out, limit);
+        self.walk_change(&src, &change, &mut out, limit);
         if limit.is_none() {
             self.rewrap(&src, &mut out, 0, usize::MAX);
         }

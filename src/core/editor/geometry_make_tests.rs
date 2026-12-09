@@ -20,7 +20,8 @@ fn fence_line() -> BoxedStrategy<String> {
 
 /// A change of the document: a new text, an edit, an insert or a delete of one line, a window of
 /// rows of the same text, a width, a head, annotations of lines with their rows: an ask with
-/// reserved places, and an answer for other lines too (DOC-19, DOC-20).
+/// reserved places, and an answer for other lines too (DOC-19, DOC-20); edits of lines in write
+/// mode, at another width, and the way back to read mode.
 #[derive(Clone, Debug)]
 enum Step {
     Text(Vec<String>),
@@ -31,6 +32,7 @@ enum Step {
     Width(usize),
     Head(usize),
     Annotate(Vec<(usize, usize)>),
+    Write(Vec<(usize, String)>),
 }
 
 /// A step with lines of `line`.
@@ -44,6 +46,7 @@ fn step(line: fn() -> BoxedStrategy<String>) -> impl Strategy<Value = Step> {
         (12usize..60).prop_map(Step::Width),
         (0usize..4).prop_map(Step::Head),
         prop::collection::vec((0usize..120, 0usize..3), 0..6).prop_map(Step::Annotate),
+        prop::collection::vec((any::<usize>(), line()), 0..4).prop_map(Step::Write),
     ]
 }
 
@@ -71,12 +74,15 @@ fn edited(src: &mut Vec<String>, step: &Step) {
 }
 
 /// The document after the steps `steps` from the text `lines`, at the path `path`, each step with
-/// its limit and checked against the geometry of the whole document.
+/// its limit and checked against the geometry of the whole document. A change of the text of before
+/// comes with the stamp of the text and no lines, as read mode sends it.
 fn walk(path: &str, lines: Vec<String>, steps: Vec<(Step, Option<usize>)>) -> Result<(), TestCaseError> {
     let (mut src, mut width, mut head, mut key) = (lines, 30, 2, 1u64);
+    let sent = std::cell::Cell::new(None);
     let change = |src: &[String], width, head: usize, key, limit: Option<std::ops::Range<usize>>| {
-        let src = src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect();
-        Change { key, path: path.into(), src, width, head: (0..head).map(|i| format!("head {i}")).collect(), limit, live: None }
+        let body = Some(super::super::Body { stamp: crate::core::ui::stamp(src), held: false });
+        let lines = if sent.replace(body) == body { Vec::new() } else { src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect() };
+        Change { key, path: path.into(), src: lines, body, width, head: (0..head).map(|i| format!("head {i}")).collect(), limit, live: None }
     };
     let mut doc = Document::update(None, change(&src, width, head, key, Some(0..40)));
     for (step, limit) in steps {
@@ -98,11 +104,36 @@ fn walk(path: &str, lines: Vec<String>, steps: Vec<(Step, Option<usize>)>) -> Re
             is_whole(&doc, head, &step, &None)?;
             is_fresh(&doc, &src, width, &step)?;
         }
+        if let Step::Write(edits) = &step {
+            (doc, src) = written(doc, (path, &src, width + 3), edits, &mut key);
+            // Read mode has a key of its own.
+            key += 1;
+            sent.set(None);
+        }
         doc = Document::update(Some(doc), change(&src, width, head, key, limit.clone()));
         is_whole(&doc, head, &step, &limit)?;
         is_fresh(&doc, &src, width, &step)?;
     }
     Ok(())
+}
+
+/// The document `doc` of the text `src` in write mode at the path `path` and at `width`, after each
+/// edit `edits` of a line of the editor, and the lines of the editor (DOC-7).
+fn written(mut doc: Document, (path, src, width): (&str, &[String], usize), edits: &[(usize, String)], key: &mut u64) -> (Document, Vec<String>) {
+    let mut e = crate::text::editor::Editor::new(&src.join("\n"));
+    let write = |doc, e: &crate::text::editor::Editor, key: u64| {
+        let change = Change { key, path: path.into(), src: Vec::new(), body: None, width, head: vec![], limit: Some(0..40), live: None };
+        Document::written(Some(doc), change, e)
+    };
+    *key += 1;
+    doc = write(doc, &e, *key);
+    for (i, line) in edits {
+        let row = i % e.lines.len();
+        e.set_line(row, line.clone());
+        *key += 1;
+        doc = write(doc, &e, *key);
+    }
+    (doc, e.lines.clone())
 }
 
 /// The core asks for annotations with the places `places` reserved, and the answer fills them and
@@ -209,7 +240,7 @@ fn a_block_taken_away_ends_the_blocks_of_before_at_the_end() {
     let lines: Vec<String> = [vec![""; 26], vec!["b", "", "", "a", "", "", "a"], vec![""; 18]].concat().into_iter().map(str::to_string).collect();
     let change = |src: &[String], key, limit| {
         let src = src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect();
-        Change { key, path: "/r/src/a.rs".into(), src, width: 20, head: vec![], limit: Some(limit), live: None }
+        Change { key, path: "/r/src/a.rs".into(), src, body: None, width: 20, head: vec![], limit: Some(limit), live: None }
     };
     let doc = Document::update(None, change(&lines, 1, 0..10));
     let mut after = lines.clone();
@@ -226,7 +257,7 @@ fn a_large_answer_gives_the_rows_of_the_whole() {
     let src: Vec<String> = (0..300).map(|i| if i % 7 == 0 { String::new() } else { format!("line {i} of a paragraph that wraps at a narrow width") }).collect();
     for path in ["/r/src/a.rs", "/r/docs/notes/2026-11-20-a.md"] {
         let lines = src.iter().map(|l| (l.clone(), crate::text::markdown::Mark::None)).collect();
-        let mut doc = Document::update(None, Change { key: 1, path: path.into(), src: lines, width: 24, head: vec!["head 0".into()], limit: None, live: None });
+        let mut doc = Document::update(None, Change { key: 1, path: path.into(), src: lines, body: None, width: 24, head: vec!["head 0".into()], limit: None, live: None });
         let note = |line: usize, n: usize| crate::text::markdown::Annotation::new(line, vec![crate::text::ink::Row::whole(&format!("note {line}"), crate::text::ink::Ink::default()); n], 1);
         doc.annotate((0..300).step_by(3).map(|line| note(line, 1 + line % 3)).collect());
         doc.reserve(&(1..300).step_by(5).map(|line| (line, 2)).collect::<Vec<_>>());
@@ -234,4 +265,99 @@ fn a_large_answer_gives_the_rows_of_the_whole() {
         is_whole(&doc, 1, &Step::Annotate(vec![]), &None).unwrap_or_else(|e| panic!("{e}"));
         is_fresh(&doc, &src, 24, &Step::Annotate(vec![])).unwrap_or_else(|e| panic!("{e}"));
     }
+}
+
+// DOC-2, BUDGET-1 (A6R-1): a new head of the same text, as the recap shown or hidden at the end of
+// a long note, puts the rows of the new head in place of the rows of the old one: the rows of the
+// text stay where they are, and the work does not grow with the length of the note.
+#[test]
+fn a_new_head_moves_no_row_of_the_text() {
+    let moved = |n: usize| {
+        let lines: Vec<(String, crate::text::markdown::Mark)> = crate::text::markdown::plain(&(0..n).map(|i| format!("paragraph {i} has five words\n\n")).collect::<String>());
+        let change = |key: u64, head: usize, end: usize| Change { key, path: "/r/docs/notes/2026-11-20-a.md".into(), src: lines.clone(), body: None, width: 30, head: (0..head).map(|i| format!("head {i}")).collect(), limit: Some(end - 60..end), live: None };
+        let doc = Document::update(None, change(1, 1, 60));
+        let end = doc.geometry().text.len();
+        let doc = Document::update(Some(doc), change(2, 1, end));
+        let before = super::super::column::rows_moved();
+        let doc = Document::update(Some(doc), change(3, 3, end));
+        let work = super::super::column::rows_moved() - before;
+        is_whole(&doc, 3, &Step::Head(3), &None).unwrap_or_else(|e| panic!("{e}"));
+        work
+    };
+    let (short, long) = (moved(2_000), moved(20_000));
+    assert!(short <= 4 * 1024, "the rows of the chunks of the head: {short}");
+    assert_eq!(short, long, "the same work in a note ten times as long");
+}
+
+// DOC-2, BUDGET-1 (A6R-1): read mode sends a new head or a new width of the text of before, as the
+// recap shown or hidden or a resize at the end of a long note, with the stamp of the text and no
+// lines: the change compares and copies no line, and makes the rows of the whole document.
+#[test]
+fn a_new_key_of_the_same_text_reads_no_line() {
+    let read = |n: usize| {
+        let lines = crate::text::markdown::plain(&(0..n).map(|i| format!("paragraph {i} has five words\n\n")).collect::<String>());
+        let change = |key: u64, (head, width): (usize, usize), src: Vec<(String, crate::text::markdown::Mark)>, end: usize| {
+            Change { key, path: "/r/docs/notes/2026-11-20-a.md".into(), src, body: Some(super::super::Body { stamp: 7, held: false }), width, head: (0..head).map(|i| format!("head {i}")).collect(), limit: Some(end.saturating_sub(60)..end), live: None }
+        };
+        let doc = Document::update(None, change(1, (1, 30), lines.clone(), 60));
+        let end = doc.geometry().text.len();
+        let doc = Document::update(Some(doc), change(2, (1, 30), Vec::new(), end));
+        let before = crate::text::markdown::lines_read();
+        let doc = Document::update(Some(doc), change(3, (3, 30), Vec::new(), end));
+        is_whole(&doc, 3, &Step::Head(3), &None).unwrap_or_else(|e| panic!("{e}"));
+        let doc = Document::update(Some(doc), change(4, (3, 24), Vec::new(), end));
+        let read = crate::text::markdown::lines_read() - before;
+        is_whole(&doc, 3, &Step::Width(24), &None).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(doc.kept().line_count(), lines.len(), "the text of before");
+        read
+    };
+    assert_eq!((read(2_000), read(20_000)), (0, 0), "no line compared or copied");
+}
+
+/// The work of a change: the lines compared or copied, the rows moved in the chunks of the rows,
+/// the blocks rendered.
+fn work_of(doc: &Document, before: (usize, usize, usize)) -> (usize, usize, usize) {
+    let now = (crate::text::markdown::lines_read(), super::super::column::rows_moved(), doc.renders());
+    (now.0 - before.0, now.1 - before.1, now.2 - before.2)
+}
+
+/// The work of a typed key and of the way back to read mode at the end of a note of `n`
+/// paragraphs that the editor of the note pane holds, after End and write mode.
+fn back_from_write_mode(n: usize) -> ((usize, usize, usize), (usize, usize, usize)) {
+    let text: String = (0..n).map(|i| format!("paragraph {i} has five words\n\n")).collect();
+    let path = "/r/docs/notes/2026-11-20-a.md";
+    let change = |key: u64, stamp: Option<u64>, end: usize| {
+        let body = stamp.map(|stamp| super::super::Body { stamp, held: true });
+        Change { key, path: path.into(), src: Vec::new(), body, width: 30, head: vec!["head 0".into()], limit: Some(end.saturating_sub(60)..end), live: None }
+    };
+    let mut e = crate::text::editor::Editor::new(&text);
+    let doc = Document::held(None, change(1, Some(1), 60), &e);
+    let end = doc.geometry().text.len();
+    let doc = Document::held(Some(doc), change(1, Some(1), end), &e);
+    let mut e2 = crate::text::editor::Editor::new(&text).after(e.version());
+    std::mem::swap(&mut e, &mut e2);
+    let doc = Document::written(Some(doc), change(2, None, end), &e);
+    let last = e.lines.len() - 3;
+    let before = (crate::text::markdown::lines_read(), super::super::column::rows_moved(), doc.renders());
+    e.set_line(last, format!("{} and more", e.lines[last]));
+    let doc = Document::written(Some(doc), change(3, None, end), &e);
+    let typed = work_of(&doc, before);
+    let before = (crate::text::markdown::lines_read(), super::super::column::rows_moved(), doc.renders());
+    let doc = Document::held(Some(doc), change(4, Some(2), end), &e);
+    let back = work_of(&doc, before);
+    is_whole(&doc, 1, &Step::Write(vec![]), &None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(doc.kept().line_count(), e.lines.len(), "the lines of the editor");
+    (typed, back)
+}
+
+// DOC-1, DOC-7, BUDGET-1 (A6R-6): at the end of a long note, a typed key in write mode and Esc back
+// to read mode compare and copy only the lines that changed, render only the blocks of the window,
+// and keep the rows of read mode of before write mode where the blocks stay: the work does not
+// grow with the length of the note, and the rows are the rows of the whole document.
+#[test]
+fn the_way_back_from_write_mode_at_the_end_works_in_its_window() {
+    let (short, long) = (back_from_write_mode(2_000), back_from_write_mode(20_000));
+    assert_eq!((short.0.0, short.0.2, short.1.0, short.1.2), (long.0.0, long.0.2, long.1.0, long.1.2), "the lines and the blocks: {short:?} and {long:?}");
+    assert!(long.1.1 <= 4 * 1024, "the rows of the chunks of the window: {long:?}");
+    assert!(short.1.0 <= 10 && short.1.2 <= 60, "the lines that changed, the blocks of the window: {short:?}");
 }

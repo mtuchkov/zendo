@@ -213,7 +213,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let (key, head) = zendo::core::ui::read_key(&a, zendo::core::editor::Pass::Front, &note, width);
         let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(&a, zendo::core::editor::Pass::Front, &note).join("\n"));
         let rows = stale + 3 * k..stale + 3 * (k + 1);
-        a.editor(zendo::core::editor::Msg::Document(Box::new(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows), live: None })));
+        a.editor(zendo::core::editor::Msg::Document(Box::new(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, body: None, width, head, limit: Some(rows), live: None })));
         draw(&mut a, 100, 40);
         assert_eq!(a.docs.writer().view().cursor(), before, "the cursor keeps its place");
     }
@@ -228,7 +228,7 @@ fn render_rows(a: &mut zendo::runtime::Driver, rows: std::ops::Range<usize>) {
     let width = usize::from(zendo::core::ui::read_area(a, area).1.width);
     let (key, head) = zendo::core::ui::read_key(a, zendo::core::editor::Pass::Front, &note, width);
     let src = zendo::text::markdown::plain(&zendo::core::ui::doc_lines(a, zendo::core::editor::Pass::Front, &note).join("\n"));
-    a.editor(zendo::core::editor::Msg::Document(Box::new(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, width, head, limit: Some(rows), live: None })));
+    a.editor(zendo::core::editor::Msg::Document(Box::new(zendo::core::editor::DocumentChange { key, path: note.path.clone(), src, body: None, width, head, limit: Some(rows), live: None })));
 }
 
 // DOC-25, VIEW-6: a render of a window under the same key that finds its blocks in the spare store,
@@ -558,13 +558,15 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
 }
 
 // DOC-4, DOC-25, BUDGET-1 (C5, D27-5): `g` right after a step to a line far down makes the first
-// screen current in one render of a window, before the move, and lands on the line and the row of
-// `g` after page ups to the top, in read mode and after `i` in write mode.
+// screen current in one render of a window at most, before the move: none when the blocks of the
+// first screen are still current, as the render of the step at a new key keeps them (A6R-1). It
+// lands on the line and the row of `g` after page ups to the top, in read mode and after `i` in
+// write mode.
 #[tokio::test]
 async fn g_after_a_step_far_down_lands_where_g_after_page_ups_lands() {
     let (step, made) = top("pages-g-top-step", 2000, false);
     let (paged, _) = top("pages-g-top-paged", 2000, true);
-    assert_eq!(made, 1, "`g` renders the first screen in one window");
+    assert!(made <= 1, "`g` renders the first screen in one window at most: {made}");
     assert!(step[0].0.len() > 10, "the screen shows: {:?}", step[0].0);
     for (k, (s, p)) in step.iter().zip(&paged).enumerate() {
         assert_eq!(s, p, "`g` after the step and after page ups, {}", ["read mode", "write mode"][k]);

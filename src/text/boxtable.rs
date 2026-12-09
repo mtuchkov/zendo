@@ -147,6 +147,7 @@ impl Range {
     /// was found in.
     pub fn shifted(mut self, by: usize) -> Range {
         (self.start.0, self.end.0) = (self.start.0 + by, self.end.0 + by);
+        self.rules.iter_mut().for_each(|r| *r += by);
         self
     }
 

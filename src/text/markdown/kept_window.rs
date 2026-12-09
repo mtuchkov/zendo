@@ -32,6 +32,33 @@ impl Kept {
     /// The rows `rows` current, as `extend`; with `lit`, rows after the first block that is not
     /// current render from the states that the count of the words found (D16-8).
     pub(super) fn window(&mut self, rows: Range<usize>, lit: bool) {
+        self.window_at(rows, lit, self.width);
+    }
+
+    /// The text of before at `width` up to `limit`, as `update` with the same lines: a new head or
+    /// width of the text, which compares and copies no line (BUDGET-1).
+    pub fn rekey(&mut self, width: usize, limit: Option<usize>) {
+        let n = self.src.len();
+        self.apply(Change::known(n, n, n, 0), Vec::new(), width, limit);
+    }
+
+    /// An update of the same text under a new key: the head or the width changed, no line. The
+    /// rows `top..limit`, from the row that `skim_above` named, are made current as a window makes
+    /// them, at `width`: the blocks above them keep their states, with no walk over them (DOC-25,
+    /// BUDGET-1). False when the text changed or no window is named: the update walks.
+    pub(super) fn rekeyed(&mut self, change: &Change, width: usize, limit: Option<usize>) -> bool {
+        let n = self.src.len();
+        let same = (change.same(), change.old_end, change.new_end) == (n, n, n) && !self.blocks.is_empty();
+        let Some((top, end)) = limit.filter(|_| same).and_then(|end| Some((self.skim_row.take()?, end))) else { return false };
+        self.window_at(top..end, true, width);
+        true
+    }
+
+    /// The rows `rows` current at `width`, as `window`: a new width keeps the rows of the old width
+    /// of the blocks out of the rows, not current (DOC-17).
+    fn window_at(&mut self, rows: Range<usize>, lit: bool, width: usize) {
+        // Rows up to the end take the blocks of no rows at the end too (DOC-25).
+        let rows = if rows.end >= self.totals().0 { rows.start..usize::MAX } else { rows };
         // The blocks of no rows just before the rows, as the title, wrap too.
         let mut first = self.blocks_in(rows.clone()).start;
         while first > 0 && self.offsets.get(first - 1).1 == self.offsets.get(first).1 {
@@ -39,8 +66,8 @@ impl Kept {
         }
         let src = std::mem::take(&mut self.src);
         let mut out = std::mem::take(&mut self.blocks);
-        self.begin(out.len(), false);
-        self.changed = usize::MAX;
+        self.begin(out.len(), width != self.width);
+        (self.width, self.changed) = (width, usize::MAX);
         // Rows after the first block that is not current render from the states that the count
         // of the words found, with no walk over the blocks above them (D16-8, BUDGET-1); else the
         // blocks that are not current above the rows are skimmed.

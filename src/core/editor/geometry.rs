@@ -37,12 +37,17 @@ pub struct Document {
     path: std::path::PathBuf,
     kept: Kept,
     key: u64,
+    /// The stamp of the text of read mode that the blocks are of, as the sender named it.
+    body: Option<u64>,
     /// The version of the editor whose lines the blocks are of; none for a text of another source.
     version: Option<u64>,
     head: Vec<String>,
     /// The renders of the blocks that were not current since the key came (DOC-25).
     extended: usize,
     geometry: Rc<Geometry>,
+    /// Write mode: the rows of read mode before it, which the way back keeps where the blocks
+    /// stay (BUDGET-1).
+    read_rows: Option<Rc<Geometry>>,
     /// The geometries made so far: a test counts the work of a change.
     made: usize,
     /// Write mode: the block of the cursor line with that line as source (DOC-7, MODEL-7), and the
@@ -57,8 +62,19 @@ impl Document {
     /// rows that must be current, and the same key makes each block of those rows current (DOC-10,
     /// DOC-25).
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
-        let Change { key, path, src, width, head, limit, live } = change;
-        Self::changed(before, Text::Lines(&src), Change { key, path, src: Vec::new(), width, head, limit, live })
+        let Change { key, path, src, body, width, head, limit, live } = change;
+        // No lines with the stamp of the text of before: a new head or width of that text, which
+        // is not compared or copied (BUDGET-1).
+        let same = src.is_empty() && body.is_some_and(|b| before.as_ref().is_some_and(|d| d.path == path && d.body == Some(b.stamp)));
+        let text = if same { Text::Same } else { Text::Lines(&src) };
+        Self::changed(before, text, Change { key, path, src: Vec::new(), body, width, head, limit, live })
+    }
+
+    /// Read mode of the text that the editor `editor` of the note pane holds, as `update`: the
+    /// editor names the lines that changed since the version of the blocks, as in write mode, and
+    /// no other line is compared or copied (DOC-1, BUDGET-1).
+    pub(crate) fn held(before: Option<Document>, change: Change, editor: &Editor) -> Document {
+        Self::changed(before, Text::Held(editor), change)
     }
 
     /// The document `path` with the lines of the editor `editor` at `width`, as `update`: when the
@@ -69,7 +85,7 @@ impl Document {
     }
 
     fn changed(before: Option<Document>, text: Text, change: Change) -> Document {
-        let Change { key, path, width, head, limit, live, .. } = change;
+        let Change { key, path, body, width, head, limit, live, .. } = change;
         // A new note, with no file yet, is a note (FLOAT-17).
         let code = !path.as_os_str().is_empty() && crate::text::code::is_code(&path);
         let fresh = || (if code { Kept::code(&crate::text::code::lang_of(&path)) } else { Kept::new(true) }).named(&path);
@@ -77,12 +93,18 @@ impl Document {
         let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
         let mut before = before.filter(|d| d.path == path);
         let since = before.as_ref().and_then(|d| d.version);
-        let base = before.as_mut().map(|d| std::mem::take(&mut d.geometry));
+        // The rows of read mode of before: of the read view, or kept through write mode.
+        let base = before.as_mut().and_then(|d| Some(std::mem::take(&mut d.geometry)).filter(|g| g.blocks.is_some()).or_else(|| d.read_rows.take()));
         let mut kept = before.map_or_else(fresh, |d| d.kept);
         // Write mode shows no annotation (DOC-19).
-        kept.show_annotations(matches!(text, Text::Lines(_)));
-        let body = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
-        let extended = match (limit.map(body), same) {
+        let (read, editor) = match text {
+            Text::Editor(e) => (false, Some(e)),
+            Text::Held(e) => (true, Some(e)),
+            _ => (true, None),
+        };
+        kept.show_annotations(read);
+        let below_head = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
+        let extended = match (limit.map(below_head), same) {
             (Some(rows), Some(n)) => {
                 kept.extend(rows);
                 n + 1
@@ -92,23 +114,26 @@ impl Document {
                 rows.iter().for_each(|r| kept.skim_above(r.start));
                 let limit = rows.map(|r| r.end);
                 match text {
+                    Text::Same => kept.rekey(width, limit),
                     Text::Lines(src) => kept.update(src, width, limit),
-                    Text::Editor(e) => kept.update_lines(&e.lines, since.and_then(|v| e.touched_since(v)).map(|s| (s.same, s.after)), width, limit),
+                    Text::Editor(e) | Text::Held(e) => kept.update_lines(&e.lines, since.and_then(|v| e.touched_since(v)).map(|s| (s.same, s.after)), width, limit),
                 }
                 0
             }
         };
-        let version = match text {
-            Text::Lines(_) => None,
-            Text::Editor(e) => Some(e.version()),
+        let (version, body) = (editor.map(Editor::version), body.filter(|_| read).map(|b| b.stamp));
+        // Read mode: the rows of the whole document, from the ones of before that stay (DOC-2);
+        // write mode keeps them for the way back.
+        let (geometry, read_rows) = if read {
+            let rows = make::geometry(base, &kept, &head, rows_key(key, extended), (extended > 0).then(|| rows_key(key, extended - 1)));
+            // The changes of the blocks from here on are the changes of these rows.
+            kept.anchor_rows();
+            (Rc::new(rows), None)
+        } else {
+            (Rc::default(), base)
         };
-        // Read mode: the rows of the whole document, from the ones of before that stay (DOC-2).
-        let geometry = match text {
-            Text::Lines(_) => Rc::new(make::geometry(base, &kept, &head, rows_key(key, extended), (extended > 0).then(|| rows_key(key, extended - 1)))),
-            Text::Editor(_) => Rc::default(),
-        };
-        let made = made + usize::from(matches!(text, Text::Lines(_)));
-        let mut d = Document { path, kept, key, version, head, extended, geometry, made, live: None, lives };
+        let made = made + usize::from(read);
+        let mut d = Document { path, kept, key, body, version, head, extended, geometry, read_rows, made, live: None, lives };
         d.relive(live);
         d
     }
@@ -140,7 +165,7 @@ impl Document {
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: std::path::PathBuf, kept: Kept) -> Document {
-        Document { path, kept, key: Geometry::default().key, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), made: 0, live: None, lives: 0 }
+        Document { path, kept, key: Geometry::default().key, body: None, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), read_rows: None, made: 0, live: None, lives: 0 }
     }
 
     /// The file of the document.
@@ -162,6 +187,12 @@ impl Document {
     /// The key of the rows: what they are of, with no geometry made.
     pub fn key(&self) -> u64 {
         self.key
+    }
+
+    /// The stamp of the text of read mode that the blocks are of, as the change named it: none for
+    /// a text of write mode or with no stamp.
+    pub fn body(&self) -> Option<u64> {
+        self.body
     }
 
     /// The rows of the document, made by the change that made it: empty in write mode, whose view
@@ -219,11 +250,22 @@ fn rows_key(key: u64, extended: usize) -> u64 {
     if extended == 0 { key } else { crate::core::ui::stamp((key, extended)) }
 }
 
-/// The source of the text of a change: lines, or the editor of write mode.
+/// The source of the text of a change: lines, the text of before, the editor that holds the text
+/// of read mode, or the editor of write mode.
 #[derive(Clone, Copy)]
 enum Text<'a> {
     Lines(&'a [(String, Mark)]),
+    Same,
+    Held(&'a Editor),
     Editor(&'a Editor),
+}
+
+/// The stamp of the text of read mode, and whether it is the text that the editor of the note pane
+/// holds, which the change then reads from that editor (DOC-1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Body {
+    pub stamp: u64,
+    pub held: bool,
 }
 
 /// A new text, head or width of the document of the read view; write mode takes the text of the
@@ -233,6 +275,10 @@ pub struct Change {
     pub key: u64,
     pub path: std::path::PathBuf,
     pub src: Vec<(String, Mark)>,
+    /// The stamp of the text of read mode, when the sender knows it: with the stamp of the text of
+    /// before and no `src`, the change is a new head or width of that text, and no line is compared
+    /// or copied (BUDGET-1).
+    pub body: Option<Body>,
     pub width: usize,
     pub head: Vec<String>,
     /// The rows from the top that must be current: the screen and the margin, a screen above it

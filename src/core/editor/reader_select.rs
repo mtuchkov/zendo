@@ -8,11 +8,18 @@ use crate::text::softstop::Dir;
 use std::borrow::Cow;
 use std::time::Instant;
 
-/// The rows from the row `a` less the reach of a table to the row `b` and the reach after it, and
-/// the first of them: the rows that a table at `a` can hold (PANES-35).
-fn near<T: Texts + ?Sized>(text: &T, a: usize, b: usize) -> (usize, Cow<'_, [String]>) {
-    let lo = a.saturating_sub(boxtable::REACH);
-    (lo, text.texts(lo..a.max(b) + boxtable::REACH + 1))
+/// The rows that a table at the row `a` can hold, within its reach above and below it, with one
+/// more row above them, and the first of them (PANES-35): a row above the first one is above the
+/// table too, and a row after the last one is below it.
+fn near<T: Texts + ?Sized>(text: &T, a: usize) -> (usize, Cow<'_, [String]>) {
+    let lo = a.saturating_sub(boxtable::REACH + 1);
+    (lo, text.texts(lo..a + boxtable::REACH + 1))
+}
+
+/// The position `(r, c)` in the rows of `near` from the row `lo`: a row above them is their first
+/// row, which is above the table.
+fn rel(lo: usize, (r, c): Pos) -> Pos {
+    (r.saturating_sub(lo), c)
 }
 
 impl Reader {
@@ -25,8 +32,8 @@ impl Reader {
     /// them.
     fn table_near<'a, T: Texts + ?Sized>(&self, text: &'a T) -> Option<(usize, Cow<'a, [String]>, Range)> {
         let (anchor, cursor) = (self.anchor?, self.cursor());
-        let (lo, rows) = near(text, anchor.0, cursor.0);
-        let t = boxtable::in_table(&rows, (anchor.0 - lo, anchor.1), (cursor.0 - lo, cursor.1))?;
+        let (lo, rows) = near(text, anchor.0);
+        let t = boxtable::in_table(&rows, rel(lo, anchor), rel(lo, cursor))?;
         Some((lo, rows, t))
     }
 
@@ -35,11 +42,13 @@ impl Reader {
     pub fn soft_stop<T: Texts + ?Sized>(&mut self, text: &T, act: &str, before: Pos, now: Instant) {
         let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else { return };
         // The rows that a table at the other end holds, from the first of them, which stays while
-        // the other end stays.
-        let (lo, rows) = near(text, anchor.0, before.0.max(self.row));
-        let rel = |(r, c): Pos| (r.saturating_sub(lo), c);
-        let (row, col) = self.stop.step(&rows, rel(anchor), rel(before), rel(self.cursor()), dir, now);
-        (self.row, self.col) = (row + lo, col);
+        // the other end stays. A cursor that no stop holds keeps the place of the key.
+        let (lo, rows) = near(text, anchor.0);
+        let target = rel(lo, self.cursor());
+        let (row, col) = self.stop.step(&rows, rel(lo, anchor), rel(lo, before), target, dir, now);
+        if (row, col) != target {
+            (self.row, self.col) = (row + lo, col);
+        }
         if dir.horizontal() {
             self.want = self.col;
         }

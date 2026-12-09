@@ -68,7 +68,7 @@ fn the_mark_stays_until_its_end() {
 /// The change of the document of the read view to the file `path` with the lines `lines`.
 fn document_msg(path: &str, lines: &[&str]) -> crate::core::editor::Msg {
     let src = lines.iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
-    let change = crate::core::editor::DocumentChange { key: 1, path: path.into(), src, width: 40, head: vec![], limit: None, live: None };
+    let change = crate::core::editor::DocumentChange { key: 1, path: path.into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
     crate::core::editor::Msg::Document(Box::new(change))
 }
 

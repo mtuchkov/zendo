@@ -121,3 +121,43 @@ fn a_scroll_past_the_rows_follows_with_no_overflow() {
     r.follow(5, 20, 40);
     assert!(r.scroll() <= 5, "{}", r.scroll());
 }
+
+/// 200 rows of text, then a table with box borders on the rows 200 to 204, then 400 rows of text.
+fn table_far_down() -> Vec<String> {
+    let table = ["┌─────┬─────┐", "│ a   │ b   │", "├─────┼─────┤", "│ c   │ d   │", "└─────┴─────┘"];
+    let text = |n: usize| (0..n).map(|i| format!("row {i}"));
+    text(200).chain(table.map(String::from)).chain(text(400)).collect()
+}
+
+// PANES-34, PANES-35: a selection that starts in a cell of a table, with the cursor more than the
+// reach of a table above or below it, is the selection of the whole rows: the head above the table
+// takes the column of the anchor to its top, the head below it to its bottom.
+#[test]
+fn a_far_cursor_selects_the_table_as_the_whole_rows_do() {
+    let t = table_far_down();
+    for cursor in [(10, 3), (0, 0), (99, 1), (500, 2), (604, 0)] {
+        let mut r = Reader::default();
+        r.place(203, 2);
+        r.select();
+        r.place(cursor.0, cursor.1);
+        let whole = crate::text::boxtable::in_table(&t, (203, 2), cursor);
+        assert_eq!(r.table(&t), whole, "the cursor at {cursor:?}");
+    }
+}
+
+// PANES-42: a selection key moves a cursor that is far above or below the table of the anchor by
+// one row: no soft stop holds it, and it does not jump to the rows near the table.
+#[test]
+fn a_far_cursor_moves_by_one_row_out_of_the_table() {
+    let t = table_far_down();
+    for (from, by) in [(50, -1), (50, 1), (0, 1), (99, -1), (450, -1), (450, 1)] {
+        let mut r = Reader::default();
+        r.place(203, 2);
+        r.select();
+        r.place(from, 1);
+        let before = r.cursor();
+        r.move_rows(&t, by);
+        r.soft_stop(&t, if by < 0 { "select_up" } else { "select_down" }, before, std::time::Instant::now());
+        assert_eq!(r.cursor().0, from.saturating_add_signed(by), "from the row {from} by {by}");
+    }
+}

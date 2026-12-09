@@ -228,7 +228,7 @@ impl Kept {
         }
         self.changed = first;
         let r = self.pass.remade;
-        self.pass.remade = Remade { number: r.number + 1, from: first, to: last + 1 };
+        self.remade_now(Remade { number: r.number + 1, from: first, to: last + 1 }, self.blocks.len());
         self.notes.changed = (r.number + 1, blocks.to_vec());
         shifts
     }

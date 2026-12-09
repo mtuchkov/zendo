@@ -56,12 +56,17 @@ pub fn read_key(app: &App, pass: Pass, note: &Note, width: usize) -> (u64, Vec<S
     let t = crate::core::app::info::theme(app);
     let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
     let text: Vec<String> = head.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
-    // A held text with no hash of its lines, which an edit leaves, is keyed by its editor: the
-    // identity of the app, the editor and its version name one text, with no line read (BUDGET-1).
+    (memo::stamp((&text, &note.path, read_body(app, pass, note), width)), text)
+}
+
+/// The stamp of the text of `note` that read mode shows: the text of the library, or of the editor
+/// that holds it. A held text with no hash of its lines, which an edit leaves, is stamped by its
+/// editor: the identity of the app, the editor and its version name one text, with no line read
+/// (BUDGET-1).
+pub fn read_body(app: &App, pass: Pass, note: &Note) -> u64 {
     let seen = app.docs.writer().seen(pass);
     let version = |editor: &crate::text::editor::Editor| memo::stamp((crate::core::app::info::identity(app), &note.path, editor.version()));
-    let body = held_editor(app, pass, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| seen.held_hash().unwrap_or_else(|| version(editor)));
-    (memo::stamp((&text, &note.path, body, width)), text)
+    held_editor(app, pass, note).map_or_else(|| memo::stamp(note.text_hash()), |editor| seen.held_hash().unwrap_or_else(|| version(editor)))
 }
 
 /// The rows of the read view of the open document in `area`: the ones of the model when they are

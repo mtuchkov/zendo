@@ -407,3 +407,116 @@ fn the_end_of_a_long_note_looks_only_at_its_window() {
     assert!(short <= 300, "the blocks and the sums of the window: {short}");
     assert_eq!(short, long, "the same work in a note ten times as long");
 }
+
+// DOC-25, DOC-17: after an edit that opens a fence above, the end of the note renders its last
+// block too, also one that has no rows before the render: its rows are the rows of a new parse.
+#[test]
+fn the_end_renders_a_last_block_of_no_rows() {
+    let text = format!("{}#tag #other\n", paragraphs(400));
+    let mut k = fresh(&text, 40);
+    let open = opened(&text, "```");
+    k.update(&src(&open), 40, Some(100));
+    let t = k.totals().0;
+    k.extend(t - 48..t);
+    let last = k.view(k.block_count() - 1).expect("the last block");
+    let whole = fresh(&open, 40);
+    let want = whole.view(whole.block_count() - 1).expect("the last block of a new parse");
+    assert_eq!((last.state, last.text), (BlockState::Current, want.text), "the last block of the window");
+    assert_eq!(k.text().last(), whole.text().last(), "the last row is the row of a new parse");
+}
+
+/// The blocks and the sums that `key` looks at, and the blocks that its walks take and render, in
+/// a note of `n` paragraphs with a fence opened after its fourth paragraph, after End: the last
+/// rows render from the states that the count of the words found (D16-8). `key` gets the text and
+/// the rows of the note; the rows that it names are checked against a new parse at `width`.
+fn work_after_end(n: usize, width: usize, key: impl Fn(&mut Kept, &str, usize) -> (String, std::ops::Range<usize>)) -> usize {
+    let text = opened(&paragraphs(n), "```");
+    let mut k = Kept::new(true);
+    k.update(&src(&text), 40, Some(100));
+    let t = k.totals().0;
+    k.extend(t - 96..t);
+    let before = (super::worked(), super::walk::blocks_taken(), k.renders());
+    let (now, rows) = key(&mut k, &text, t);
+    let work = super::worked() + super::walk::blocks_taken() + k.renders() - before.0 - before.1 - before.2;
+    let rows = rows.start..rows.end.min(k.totals().0);
+    assert!(k.current_in(rows.clone()), "the rows of the window are current");
+    let whole = fresh(&now, width);
+    let last = (k.blocks_in(rows.clone()).start..k.block_count()).filter_map(|i| k.view(i)).filter(|v| rows.contains(&v.row));
+    for v in last {
+        let w = whole.view(whole.block_of_line(v.line).expect("the block of a new parse")).expect("a view");
+        assert_eq!((v.line, v.lines, v.at, v.text), (w.line, w.lines, w.at, w.text), "a block of the window is the block of a new parse");
+    }
+    assert_eq!(k.totals().1, whole.totals().1, "the words of a new parse");
+    work
+}
+
+/// The work of `key` after End in a short note and in a note ten times as long: the same.
+fn same_work_at_the_end(width: usize, key: impl Fn(&mut Kept, &str, usize) -> (String, std::ops::Range<usize>), what: &str) {
+    let (short, long) = (work_after_end(2_000, width, &key), work_after_end(20_000, width, &key));
+    assert!(short <= 400, "{what}: the blocks and the sums of the window: {short}");
+    assert_eq!(short, long, "{what}: the same work in a note ten times as long");
+}
+
+// BUDGET-1, DOC-25 (A6R-1): at the end of a long note, a new head (the recap shown or hidden) is a
+// new key of the same text: the rows of the window are made current with no walk, and the work
+// does not grow with the length of the note.
+#[test]
+fn a_new_head_at_the_end_looks_only_at_its_window() {
+    same_work_at_the_end(40, |k, text, t| {
+        let taken = super::walk::blocks_taken();
+        k.skim_above(t - 140);
+        k.update(&src(text), 40, Some(t + 96));
+        assert_eq!(super::walk::blocks_taken(), taken, "no walk");
+        (text.to_string(), t - 96..t)
+    }, "a new head");
+}
+
+// BUDGET-1, DOC-25, DOC-17 (A6R-1): a resize at the end of a long note wraps only the blocks of
+// its window again, from the states at their start, at the new width.
+#[test]
+fn a_resize_at_the_end_looks_only_at_its_window() {
+    same_work_at_the_end(30, |k, text, t| {
+        k.skim_above(t - 140);
+        k.update(&src(text), 30, Some(t + 96));
+        (text.to_string(), k.totals().0 - 96..k.totals().0)
+    }, "a resize");
+}
+
+// BUDGET-1, DOC-7, DOC-25 (A6R-6): write mode and the way back at the end of a long note: the lines
+// of the editor with no change (`i`, Esc), and a typed key in the last paragraph, make the rows of
+// the window current with no walk over the blocks above them.
+#[test]
+fn write_mode_at_the_end_looks_only_at_its_window() {
+    let lines = |text: &str| text.lines().map(String::from).collect::<Vec<_>>();
+    same_work_at_the_end(40, |k, text, t| {
+        k.skim_above(t - 140);
+        k.update_lines(&lines(text), None, 40, Some(t + 96));
+        (text.to_string(), t - 96..t)
+    }, "write mode");
+    same_work_at_the_end(40, |k, text, t| {
+        let mut typed = lines(text);
+        let last = typed.len() - 1;
+        typed[last - 2].push('x');
+        k.skim_above(t - 140);
+        k.update_lines(&typed, Some((last - 2, 2)), 40, Some(t + 96));
+        (typed.join("\n") + "\n", t - 96..t)
+    }, "a typed key");
+}
+
+// BUDGET-1, DOC-25 (A6R-4): an edit that changes the state of the blocks after it walks up to the
+// limit, and the old blocks after the limit stay at their places with one splice: the walk takes no
+// more of them in a note ten times as long.
+#[test]
+fn the_walk_keeps_the_blocks_after_the_limit_with_one_splice() {
+    let taken = |n: usize| {
+        let text = paragraphs(n);
+        let mut k = fresh(&text, 40);
+        let before = super::walk::blocks_taken();
+        k.update(&src(&opened(&text, "```")), 40, Some(100));
+        assert!(k.stale().is_some(), "the blocks after the limit are not current");
+        super::walk::blocks_taken() - before
+    };
+    let (short, long) = (taken(2_000), taken(20_000));
+    assert!(short <= 100, "the blocks up to the limit: {short}");
+    assert_eq!(short, long, "the same walk in a note ten times as long");
+}

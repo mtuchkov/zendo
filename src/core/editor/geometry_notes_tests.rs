@@ -5,7 +5,7 @@ use crate::text::ink::{Ink, Row};
 
 fn read(text: &str, key: u64) -> Change {
     let src = text.lines().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
-    Change { key, path: "/r/src/a.rs".into(), src, width: 40, head: vec![], limit: None, live: None }
+    Change { key, path: "/r/src/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None }
 }
 
 fn annotations(of: &[(usize, &[&str])]) -> Vec<Annotation> {

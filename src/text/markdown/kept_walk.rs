@@ -182,14 +182,43 @@ impl Kept {
         }
     }
 
+    /// The walk of the change `change` over the blocks `out` up to the `limit` of rows. An edit
+    /// below a block that is not current, beyond the limit, renders nothing (DOC-17). An edit after
+    /// a block rendered from the state at its start that the count of the words found, as in the
+    /// window at the end of a long note, walks from its block up to the limit: the blocks above it
+    /// keep their states, with no walk over them (D16-8, BUDGET-1).
+    pub(super) fn walk_change(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, limit: Option<usize>) {
+        let first = self.first_block(out, change, limit);
+        match self.stale.filter(|s| *s < first) {
+            Some(s) => {
+                let lit = self.lit_before(out, first, limit);
+                self.resume(src, change, out, first, if lit { limit } else { Some(0) });
+                self.stale = Some(s);
+                if lit {
+                    return;
+                }
+            }
+            None => self.stale = self.resume(src, change, out, first, limit),
+        }
+        self.render_stale(src, out, limit);
+    }
+
+    /// Whether a walk up to `limit` can start at the block `first` of `out` after the first block
+    /// that is not current: the block before it is rendered from the state at its start that the
+    /// count of the words found, so its state at its end is the one of a new parse (D16-8).
+    fn lit_before(&self, out: &[Block], first: usize, limit: Option<usize>) -> bool {
+        limit.is_some() && first.checked_sub(1).is_some_and(|k| out[k].lit(self.width))
+    }
+
     /// The block where the walk starts: the one with the line before the change, or the first
-    /// block that is not current, when it is above the limit (DOC-17).
-    pub(super) fn first_block(&self, old: usize, change: &Change, limit: Option<usize>) -> usize {
+    /// block that is not current, when it is above the limit and the block before the change is
+    /// not rendered from the state that the count of the words found (DOC-17, D16-8).
+    pub(super) fn first_block(&self, out: &[Block], change: &Change, limit: Option<usize>) -> usize {
         let line = change.same().saturating_sub(1);
         let first = self.offsets.search(1..self.offsets.len(), |(end, _, _)| *end <= line);
-        let first = if first < old { first } else { 0 };
+        let first = if first < out.len() { first } else { 0 };
         match self.stale {
-            Some(s) if s < first && limit.is_none_or(|l| self.offsets.get(s).1 < l) => s,
+            Some(s) if s < first && limit.is_none_or(|l| self.offsets.get(s).1 < l) && !self.lit_before(out, first, limit) => s,
             _ => first,
         }
     }

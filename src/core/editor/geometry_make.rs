@@ -15,11 +15,13 @@ use std::rc::Rc;
 pub(super) fn geometry(base: Option<Rc<Geometry>>, kept: &Kept, head: &[String], key: u64, before: Option<u64>) -> Geometry {
     let remade = kept.remade();
     let first = head.len();
-    // The rows of before are of the blocks of the update before, under the same head.
-    let base = base.filter(|b| b.blocks == Some(remade.number.wrapping_sub(1)) && b.head == first && b.text.len() >= first && b.text.range(0..first).eq(head));
+    // The rows of before are of the blocks of an update before, whose changes since are known (as
+    // through write mode); a new head takes the place of the head of before.
+    let since = base.as_ref().and_then(|b| kept.remade_since(b.blocks?));
+    let base = base.zip(since).filter(|(b, _)| b.text.len() >= b.head).map(|(b, since)| (reheaded(b, head), since));
     let (text, rows, code, note) = match (base, kept.noted()) {
-        (Some(base), Some(blocks)) => noted(base, kept, first, blocks),
-        (Some(base), None) => patched(base, kept, first, remade),
+        (Some((base, since)), Some(blocks)) if since == remade => noted(base, kept, first, blocks),
+        (Some((base, since)), _) => patched(base, kept, first, since),
         (None, _) => whole(kept, head),
     };
     let kept_rows = before.map(|k| (k, first + kept.changed()));
@@ -28,6 +30,23 @@ pub(super) fn geometry(base: Option<Rc<Geometry>>, kept: &Kept, head: &[String],
 
 /// The rows, the row of each source line, and whether each row is code and an annotation.
 type Rows = (Column<String>, Vec<usize>, Column<bool>, Column<bool>);
+
+/// The rows of `base` under the head rows `head`: the rows of the head of before go, and the row of
+/// each source line moves by the rows that the head gained or lost, with no other row copied
+/// (BUDGET-1).
+fn reheaded(base: Rc<Geometry>, head: &[String]) -> Rc<Geometry> {
+    if base.head == head.len() && base.text.range(0..head.len()).eq(head) {
+        return base;
+    }
+    let mut g = Rc::try_unwrap(base).unwrap_or_else(|b| (*b).clone());
+    let (old, now) = (g.head, head.len());
+    g.text.splice(0..old, head.iter().cloned());
+    g.code.splice(0..old, std::iter::repeat_n(false, now));
+    g.note.splice(0..old, std::iter::repeat_n(false, now));
+    g.rows.iter_mut().for_each(|r| *r = *r - old + now);
+    g.head = now;
+    Rc::new(g)
+}
 
 /// The rows of each block under `head`.
 fn whole(kept: &Kept, head: &[String]) -> Rows {

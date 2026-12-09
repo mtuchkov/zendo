@@ -18,6 +18,15 @@ pub struct Remade {
     pub to: usize,
 }
 
+/// The blocks that the updates and renders since the update `anchor` changed, as one change: the
+/// blocks before `from` are the ones of then at their places, and so are the last `tail` blocks.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Since {
+    anchor: usize,
+    from: usize,
+    tail: usize,
+}
+
 /// What one update or one render of a window changed so far in the blocks.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Pass {
@@ -46,14 +55,47 @@ pub(super) struct Pass {
     pub(super) skim_row: usize,
     pub(super) window: Option<usize>,
     pub(super) shift: isize,
-    /// What the last update or render changed: it outlives the pass.
+    /// What the last update or render changed, and what all of them changed since a reader took
+    /// the rows of the blocks: they outlive the pass.
     pub(super) remade: Remade,
+    since: Option<Since>,
 }
 
 impl Kept {
     /// An update or a render of a window of the blocks `blocks` starts.
     pub(super) fn begin(&mut self, blocks: usize, resized: bool) {
-        self.pass = Pass { dirty: blocks, tail: blocks, count: blocks, wrapped: self.wrapped, stale: self.stale, resized, remade: self.pass.remade, ..Pass::default() };
+        self.pass = Pass { dirty: blocks, tail: blocks, count: blocks, wrapped: self.wrapped, stale: self.stale, resized, remade: self.pass.remade, since: self.pass.since, ..Pass::default() };
+    }
+
+    /// The last update or render of the `count` blocks changed what `remade` names; the change
+    /// since the anchor of a reader takes it in, unless it changed no block: no block between its
+    /// ends, and as many blocks as before.
+    pub(super) fn remade_now(&mut self, remade: Remade, count: usize) {
+        self.pass.remade = remade;
+        if remade.from < remade.to || count != self.pass.count {
+            self.pass.since = self.pass.since.map(|s| Since { from: s.from.min(remade.from), tail: s.tail.min(count - remade.to), ..s });
+        }
+    }
+
+    /// A reader took the rows of the blocks as they are now: `remade_since` names what changes
+    /// from here on (BUDGET-1).
+    pub fn anchor_rows(&mut self) {
+        self.pass.since = Some(Since { anchor: self.pass.remade.number, from: usize::MAX, tail: usize::MAX });
+    }
+
+    /// What the updates and renders after the update `number` changed, as one change: the last one
+    /// alone, or all of them since the last `anchor_rows` at `number`; none when they are not known.
+    /// A reader of the rows of write mode and back keeps the rows of the blocks that stayed
+    /// (DOC-7, BUDGET-1).
+    pub fn remade_since(&self, number: usize) -> Option<Remade> {
+        let r = self.pass.remade;
+        if number.wrapping_add(1) == r.number {
+            return Some(r);
+        }
+        let s = self.pass.since.filter(|s| s.anchor == number && number < r.number)?;
+        let count = self.blocks.len();
+        let from = s.from.min(count);
+        Some(Remade { number: r.number, from, to: count.saturating_sub(s.tail).max(from) })
     }
 
     /// The source line and the row where the block `i` of `out` starts: from the sums of the blocks
@@ -150,7 +192,8 @@ impl Kept {
         }
         self.wrapped = self.wrapped_in(out);
         let first = from.min(end);
-        self.pass.remade = Remade { number: self.pass.remade.number + 1, from: first, to: out.len().saturating_sub(self.pass.tail).max(first) };
+        let remade = Remade { number: self.pass.remade.number + 1, from: first, to: out.len().saturating_sub(self.pass.tail).max(first) };
+        self.remade_now(remade, out.len());
         let to = (end + 1).min(out.len());
         from.min(to)..to
     }

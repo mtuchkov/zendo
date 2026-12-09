@@ -1813,3 +1813,66 @@ async fn a_draw_in_read_mode_makes_no_block() {
     assert!(screen.iter().any(|row| row.contains("paragraph")), "the note shows: {screen:#?}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The rows of the head of the read view: the title, the date and tags, the recap.
+fn head_rows(a: &zendo::runtime::Driver) -> Vec<String> {
+    let g = kept(a);
+    g.text.range(0..g.head).cloned().collect()
+}
+
+// BUDGET-1, DOC-2, DOC-25 (A6R-1): at the end of a long note, the recap hidden and shown again and
+// a resize are a new head or a new width of the same text: the model compares and copies no line,
+// renders only the blocks of the window, and the window has the rows of the model.
+#[tokio::test]
+async fn a_new_head_or_width_at_the_end_reads_no_line() {
+    let (root, mut a) = long_note_with_recap("doc-text-end-rekey", true);
+    key(&mut a, KeyCode::End);
+    draw(&mut a, 80, 50);
+    assert!(head_rows(&a).iter().any(|r| r.contains("RECAP")), "the head has the recap");
+    for (keys, width, recap) in [("R", 80, false), ("R", 80, true), ("", 60, true)] {
+        let (before, made) = (work(), blocks_made(&a));
+        typ(&mut a, keys);
+        a.send(Msg::Resize { width, height: 50 });
+        let screen = draw(&mut a, width, 50);
+        let lines = work()[0] - before[0];
+        assert_eq!(lines, 0, "{keys:?} at {width}: no line compared or copied");
+        let made = blocks_made(&a) - made;
+        assert!(made <= 80, "{keys:?} at {width}: the blocks of the window: {made}");
+        assert_eq!(head_rows(&a).iter().any(|r| r.contains("RECAP")), recap, "{keys:?}: the recap in the head");
+        assert!(screen.iter().any(|row| row.contains("paragraph 4999")), "the end of the note shows: {screen:#?}");
+        read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// BUDGET-1, DOC-1, DOC-7 (A6R-6): at the end of a long note, a typed key and Esc back to read mode
+// compare and copy only the lines that changed: read mode reads the text that the note pane holds
+// from its editor, which names the lines that changed, and keeps the rows of before write mode
+// where the blocks stay.
+#[tokio::test]
+async fn the_way_back_from_write_mode_at_the_end_reads_its_lines_only() {
+    let paragraphs: Vec<String> = (0..5000).map(|i| format!("paragraph {i}")).collect();
+    let root = repo("doc-text-end-esc", &[(A, &format!("# A\n\n{}", paragraphs.join("\n\n")))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::End);
+    draw(&mut a, 80, 50);
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 80, 50);
+    key(&mut a, KeyCode::End);
+    typ(&mut a, "x");
+    draw(&mut a, 80, 50);
+    let (before, made) = (work(), blocks_made(&a));
+    key(&mut a, KeyCode::Esc);
+    let screen = draw(&mut a, 80, 50);
+    let lines = work()[0] - before[0];
+    assert!(lines <= 4, "Esc compares and copies the lines that changed: {lines}");
+    let made = blocks_made(&a) - made;
+    assert!(made <= 80, "Esc renders the blocks of the window: {made}");
+    assert!(screen.iter().any(|row| row.contains("paragraph 4999x")), "the typed char at the end: {screen:#?}");
+    read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -1,6 +1,21 @@
 use super::*;
 use proptest::prelude::*;
 
+thread_local! {
+    /// The rows that the splits of chunks on this thread moved: a test counts the work of a split.
+    static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// `n` more rows moved by a split of a chunk.
+pub(super) fn moved(n: usize) {
+    MOVED.set(MOVED.get() + n);
+}
+
+/// The rows that the splits of chunks on this thread moved so far.
+pub(super) fn rows_moved() -> usize {
+    MOVED.get()
+}
+
 /// One change of a column: a splice of rows at a place, of a count of rows, with new rows.
 type Op = (usize, usize, Vec<usize>);
 
@@ -52,4 +67,20 @@ fn a_splice_moves_no_row_after_its_chunk() {
         c.chunks[1].as_ptr() != at
     };
     assert!(!moved(100_000), "the chunk after the window keeps its rows in place");
+}
+
+// BUDGET-1, DOC-2: a column made of many rows, as the rows of a whole note, moves each row once
+// into its chunk: the work grows with the rows, not with their square.
+#[test]
+fn a_long_column_moves_each_row_once() {
+    let work = |n: usize| {
+        let before = rows_moved();
+        let c: Column<usize> = (0..n).collect();
+        assert_eq!(c.len(), n);
+        assert_eq!((c[0], c[n - 1], c.get(n / 2).copied()), (0, n - 1, Some(n / 2)));
+        rows_moved() - before
+    };
+    let (short, long) = (work(100_000), work(1_000_000));
+    assert!(short <= 100_000, "the rows of the short column: {short}");
+    assert!(long <= 10 * short, "ten times the rows, ten times the work: {short} and {long}");
 }
