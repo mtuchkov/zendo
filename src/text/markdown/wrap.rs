@@ -8,17 +8,68 @@ pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first
     wrap_rule(spans, width, (first, rest), false)
 }
 
-/// `wrap_with`, but a token wider than a whole row starts on the row that it comes to and breaks
-/// there, so that a row with little room for text shows a part of it (A7R-41).
+/// `wrap_with` that breaks as type does (UAX #14): a token that does not fit the rest of a row
+/// breaks between two wide clusters, as two ideographs are, at the cluster that no longer fits, so
+/// that Chinese or Japanese text after a name starts on its row; a token wider than a whole row
+/// starts on the row that it comes to (A7R-41). A word that fits a row moves whole.
 pub fn wrap_filled<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first: &str, rest: &str) -> Vec<Vec<(String, S)>> {
     wrap_rule(spans, width, (first, rest), true)
 }
 
+/// The rows that a wrap makes: the rows that are done, the row that it fills and its cells.
+struct Rows<'a, S> {
+    lines: Vec<Vec<(String, S)>>,
+    cur: Vec<(String, S)>,
+    cur_w: usize,
+    rest: &'a str,
+}
+
+impl<S: Copy + Default> Rows<'_, S> {
+    /// The row is done; the next one starts with `rest`.
+    fn next_row(&mut self) {
+        self.lines.push(std::mem::take(&mut self.cur));
+        self.cur.push((self.rest.to_string(), S::default()));
+        self.cur_w = self.rest.width();
+    }
+
+    /// `text` goes on the row.
+    fn push(&mut self, text: String, style: S) {
+        self.cur_w += text.width();
+        self.cur.push((text, style));
+    }
+
+    /// A token longer than the row: hard-broken between grapheme clusters, by the cells of each
+    /// cluster: a ZWJ sequence and a flag pair stay whole (A7R-32).
+    fn hard_break(&mut self, tok: &str, style: S, width: usize) {
+        let mut piece = String::new();
+        for cluster in unicode_segmentation::UnicodeSegmentation::graphemes(tok, true) {
+            let cw = cluster.width();
+            if self.cur_w + cw > width {
+                self.cur.push((std::mem::take(&mut piece), style));
+                self.next_row();
+            }
+            piece.push_str(cluster);
+            self.cur_w += cw;
+        }
+        self.cur.push((piece, style));
+    }
+}
+
+/// The byte where `tok` breaks so that its first part fits `room` cells: the last break between
+/// two wide clusters, as between two ideographs, that leaves at most `room` cells before it.
+fn wide_cut(tok: &str, room: usize) -> Option<usize> {
+    let clusters: Vec<(usize, &str)> = unicode_segmentation::UnicodeSegmentation::grapheme_indices(tok, true).collect();
+    let mut used = 0;
+    let fits = clusters.windows(2).take_while(|pair| {
+        used += pair[0].1.width();
+        used <= room
+    });
+    fits.filter(|pair| pair[0].1.width() == 2 && pair[1].1.width() == 2).map(|pair| pair[1].0).last()
+}
+
 /// The wrap of `wrap_with`; with `fill`, the wrap of `wrap_filled`.
 fn wrap_rule<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, (first, rest): (&str, &str), fill: bool) -> Vec<Vec<(String, S)>> {
-    let mut lines: Vec<Vec<(String, S)>> = Vec::new();
-    let mut cur: Vec<(String, S)> = vec![(first.to_string(), S::default())];
-    let mut cur_w = first.width();
+    let mut rows = Rows { lines: Vec::new(), cur: vec![(first.to_string(), S::default())], cur_w: first.width(), rest };
     // Break into (text, style) tokens at spaces, keeping trailing spaces; `None` is a `\n`.
     let tokens = spans.iter().flat_map(|(content, style)| {
         content.split('\n').enumerate().flat_map(move |(i, line)| {
@@ -27,43 +78,31 @@ fn wrap_rule<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, (first, r
         })
     });
     for tok in tokens.collect::<Vec<_>>() {
-        let Some((tok, style)) = tok else {
-            lines.push(std::mem::take(&mut cur));
-            cur.push((rest.to_string(), S::default()));
-            cur_w = rest.width();
+        let Some((mut tok, style)) = tok else {
+            rows.next_row();
             continue;
         };
-        let w = tok.trim_end().width();
         // With `fill`, a token wider than a whole row breaks anyway, so it starts on this row.
-        let breaks = fill && w > width.saturating_sub(rest.width());
-        if cur_w + w > width && cur_w > rest.width().max(first.width()) && !breaks {
-            lines.push(std::mem::take(&mut cur));
-            cur.push((rest.to_string(), S::default()));
-            cur_w = rest.width();
+        let whole = fill && tok.trim_end().width() > width.saturating_sub(rest.width());
+        let fits = rows.cur_w + tok.trim_end().width() <= width;
+        if let Some(at) = (fill && !whole && !fits).then(|| wide_cut(&tok, width.saturating_sub(rows.cur_w))).flatten() {
+            let tail = tok.split_off(at);
+            rows.push(tok, style);
+            rows.next_row();
+            tok = tail;
         }
-        if w > width.saturating_sub(cur_w) && w > 0 {
-            // A single token longer than the line: hard-break it between grapheme clusters, by the
-            // cells of each cluster: a ZWJ sequence and a flag pair stay whole (A7R-32).
-            let mut piece = String::new();
-            for cluster in unicode_segmentation::UnicodeSegmentation::graphemes(tok.as_str(), true) {
-                let cw = cluster.width();
-                if cur_w + cw > width {
-                    cur.push((std::mem::take(&mut piece), style));
-                    lines.push(std::mem::take(&mut cur));
-                    cur.push((rest.to_string(), S::default()));
-                    cur_w = rest.width();
-                }
-                piece.push_str(cluster);
-                cur_w += cw;
-            }
-            cur.push((piece, style));
-            continue;
+        let w = tok.trim_end().width();
+        if rows.cur_w + w > width && rows.cur_w > rest.width().max(first.width()) && !whole {
+            rows.next_row();
         }
-        cur_w += tok.width();
-        cur.push((tok, style));
+        if w > width.saturating_sub(rows.cur_w) && w > 0 {
+            rows.hard_break(&tok, style, width);
+        } else {
+            rows.push(tok, style);
+        }
     }
-    lines.push(cur);
-    lines
+    rows.lines.push(rows.cur);
+    rows.lines
 }
 
 /// Word-wrap pieces to `width` columns: the rows with no theme (MODEL-7).

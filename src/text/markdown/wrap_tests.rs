@@ -20,16 +20,26 @@ fn a_hard_break_keeps_clusters_whole() {
     assert_eq!(rows_of_flags.concat(), flag.repeat(20));
 }
 
-// WRITE-20 (A7R-41): `wrap_filled` starts a token wider than a whole row on the row that it comes
-// to, after the first words; a word that fits a row still moves whole to the next row, and
-// `wrap_with` still moves a long token too (a long link of the chat starts on a row of its own).
+// WRITE-20 (A7R-41): `wrap_filled` breaks as type does (UAX #14): between two wide clusters, as two
+// ideographs are, at the cluster that no longer fits, and inside another token only when the token
+// is wider than a whole row, which then starts on the row that it comes to. A word that fits a
+// row, also one exactly a row wide, moves whole to the next row. `wrap_with` still moves a long
+// token (a long link of the chat starts on a row of its own).
 #[test]
-fn a_filled_wrap_starts_a_long_token_on_the_row_it_comes_to() {
+fn a_filled_wrap_breaks_between_ideographs_and_keeps_words() {
     let filled = |text: &str, width: usize| -> Vec<String> {
         wrap_filled(vec![(text.to_string(), ())], width, "", "").into_iter().map(|row| row.into_iter().map(|(t, ())| t).collect()).collect()
     };
     let long = "漢".repeat(8);
     assert_eq!(filled(&format!("Name: {long}"), 10), ["Name: 漢漢", "漢漢漢漢漢", "漢"]);
     assert_eq!(rows(&format!("Name: {long}"), 10), ["Name: ", "漢漢漢漢漢", "漢漢漢"]);
+    assert_eq!(filled("Name: 漢漢漢", 10), ["Name: 漢漢", "漢"]);
+    assert_eq!(filled("Name: ab漢字漢", 10), ["Name: ab漢", "字漢"]);
+    assert_eq!(filled("Name: abc漢字", 10), ["Name: ", "abc漢字"], "no break between a letter and an ideograph");
+    assert_eq!(filled("Name: abcdefghijkl", 10), ["Name: abcd", "efghijkl"], "a word wider than a row");
+    assert_eq!(filled("Name: is 漢字漢字", 12), ["Name: is 漢", "字漢字"], "English, then Chinese");
     assert_eq!(filled("Name: ordinary", 10), ["Name: ", "ordinary"]);
+    assert_eq!(filled("Name:\na 漢漢漢漢漢漢", 10), ["Name:", "a 漢漢漢漢", "漢漢"]);
+    assert_eq!(filled("Name:\nab abcdefghij", 10), ["Name:", "ab ", "abcdefghij"]);
+    assert_eq!(filled("Name:\nab ordinary", 10), ["Name:", "ab ", "ordinary"]);
 }

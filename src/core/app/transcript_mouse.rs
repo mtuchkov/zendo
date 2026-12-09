@@ -31,10 +31,14 @@ pub(crate) fn wheel_drag(app: &mut App, cmds: &mut Commands, up: bool, n: usize)
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unselect));
         return false;
     }
-    // The text under the pointer moves: a ctrl at the end of the drag selects, it opens no link.
-    app.pointer.update(PointerMsg::Shifted);
+    let before = app.agent.view().transcript().cursor();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up, n }));
     drag_rows(app, cmds);
+    // The text under the pointer moved: a ctrl at the end of the drag selects, it opens no link.
+    // A view that cannot scroll moves no text: a drag of one char stays a click (LINK-9).
+    if app.agent.view().transcript().cursor() != before {
+        app.pointer.update(PointerMsg::Shifted);
+    }
     true
 }
 

@@ -516,3 +516,22 @@ async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
     assert_eq!((a.clip(), a.agent.view().transcript().selection()), (None, None), "nothing is copied or stays selected");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// LINK-1, LINK-9: a wheel turn that scrolls nothing moves no text under the pointer: a drag of one
+// char stays a click, and the release with ctrl opens the link and copies nothing, as without the
+// wheel.
+#[tokio::test]
+async fn a_wheel_turn_that_scrolls_nothing_keeps_the_click() {
+    let root = scratch("transcript-wheel-still", "# N\n");
+    let url = "https://example.com/wheel-still";
+    let mut a = agent_says(&root, &format!("go [link A]({url}) now"));
+    let (x, y) = spot(&mut a, "link A", 2);
+    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::NONE);
+    draw(&mut a, 160, 40);
+    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    assert_eq!(OPENED.lock().unwrap().iter().filter(|p| *p == Path::new(url)).count(), 1, "the link opens: {}", flash(&a));
+    assert_eq!(a.clip(), None, "a click copies nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}

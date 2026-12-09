@@ -411,16 +411,33 @@ fn an_answer_with_its_text_past_the_cut_is_no_answer() {
 }
 
 // WRITE-20 (A7R-41): on the smallest screen with the button the explanation has one row; an answer
-// of one long token, as Chinese or Japanese text is, starts on the row of the name, so that the row
-// shows a part of the answer and not only the name.
+// of a long token, as Chinese or Japanese text is, starts on the row of the name, so that the row
+// shows a part of the answer and not only the name: a token wider than a row, and a sentence of
+// 25 chars (50 cells) that fits a row but not the rest of the row of the name.
 #[test]
 fn a_long_token_of_the_answer_starts_on_the_row_of_the_name() {
-    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 60, 16);
+    for long in ["漢".repeat(700), format!("{}。", "漢字".repeat(12))] {
+        let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 60, 16);
+        let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+        answer(&mut app, at, ticket, Ok(long));
+        let rows = draw(&app, at).0;
+        let named = rows.iter().find(|row| row.contains("Claude:")).expect("the row of the name");
+        // The test buffer shows the second cell of a wide char as a space.
+        assert!(named.contains("Claude: 漢") && named.matches('漢').count() > 10, "{rows:#?}");
+        assert!(named.trim_end().trim_end_matches('│').trim_end().ends_with('…'), "{rows:#?}");
+    }
+}
+
+// WRITE-20 (A7R-41): an English answer of two rows breaks between its words: the first row ends
+// with a whole word.
+#[test]
+fn an_english_answer_breaks_between_its_words() {
+    let told = "The heading of the note loses the word mine, and the first paragraph keeps the text of the version from outside.";
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
-    answer(&mut app, at, ticket, Ok("漢".repeat(700)));
+    answer(&mut app, at, ticket, Ok(told.into()));
     let rows = draw(&app, at).0;
-    let named = rows.iter().find(|row| row.contains("Claude:")).expect("the row of the name");
-    // The test buffer shows the second cell of a wide char as a space.
-    assert!(named.contains("Claude: 漢") && named.matches('漢').count() > 10, "{rows:#?}");
-    assert!(named.trim_end().trim_end_matches('│').trim_end().ends_with('…'), "{rows:#?}");
+    let named = rows.iter().position(|row| row.contains("Claude:")).expect("the row of the name");
+    assert!(!rows[named].contains("outside."), "the answer takes two rows: {rows:#?}");
+    assert!(words(&app, at).contains(&format!("Claude: {told}")), "{rows:#?}");
 }
