@@ -437,8 +437,43 @@ fn a_document_left_after_its_scan_failed_closes() {
     let scan = asks(&step(&mut app, Msg::Large(written)));
     typed(&mut app, "b");
     fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Failed("no file".into()), scan);
-    assert!(app.docs.large().saving(), "the draft waits for a scan of the saved file");
+    assert!(app.docs.large().writing().unwrap().waits_for_scan() && !app.docs.large().saving(), "the draft waits for a scan that does not run");
     open_other(&mut app);
     assert!(app.docs.large().get(doc).is_none() && !app.docs.large().saving(), "it closes");
     assert!(flash(&app).contains("dropped"), "{}", flash(&app));
+}
+
+// A6W-180, WRITE-7, WRITE-34: the scan after a save fails while the document shows, and the user
+// quits: the exit does not wait for that scan. Keys typed during the save are in no file: the
+// first quit stays and names the file, the second quit leaves.
+#[test]
+fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    typed(&mut app, "b");
+    fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Failed("no file".into()), scan);
+    assert!(!app.docs.large().saving() && crate::core::app::cli::writes_done(&app), "the exit waits for no scan");
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(!app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"), "{}", flash(&app));
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(app.quit, "the second quit leaves");
+}
+
+// A6W-180, WRITE-7: with no key typed during the save, the edits are in the file: a quit after the
+// failed scan leaves at once and waits for nothing.
+#[test]
+fn a_quit_after_the_scan_of_a_save_failed_leaves_when_no_edit_is_lost() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Failed("no file".into()), scan);
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(app.quit && crate::core::app::cli::writes_done(&app));
 }

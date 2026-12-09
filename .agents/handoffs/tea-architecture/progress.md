@@ -2703,3 +2703,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-09 09:21 final phase started early: origin/main has 10 commits (side chats and forks, #67/#68), 35 conflicted paths (src/app, src/ui removed on the branch); merge round 1 -> impl-merge1 in .worktrees/critic-s0-m (detached at e2997600), merge commit stays there until checked
 - 12-09 09:23 critic r113 (e2997600): A6W-150 rejected (scan failed before the leave) -> A6W-170 medium -> impl-r28
 - 12-09 09:24 stage 7 measured (r33): large path within budget; A6M-1 medium (10 MB note on the whole path: open 80 ms on the loop) -> user, default defer; harness /tmp/s0-r33.patch to commit with the next fix
+- 12-09 09:38 4d72f296 (0.140.239 A6W-170 + stage 7 harness; 3197) -> critic r114
+- 12-09 09:41 critic r114 (4d72f296): A6W-150/170 accepted (fixed); A6W-180 medium (quit with a stuck shown doc) + A6W-181 low (harness writes .git/HEAD beside the file; cheap, risky) -> impl-r28

@@ -135,6 +135,14 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
         crate::core::app::info::flash(app, "the edits are not saved: the file changed on the disk; quit again to leave without them");
         return false;
     }
+    // The scan after a save failed: the keys typed during the save are in no file (A6W-180,
+    // WRITE-34). The first quit names the file and stays; the exit waits for no scan.
+    if app.docs.large().stranded() {
+        let name = app.docs.large_view().and_then(|view| view.path().file_name()).unwrap_or_default().to_string_lossy().into_owned();
+        send(app, cmds, Step::Warn);
+        crate::core::app::info::flash(app, format!("{name}: the edits typed during its save are in no file: zendo could not read the saved file again; quit again to leave without them"));
+        return false;
+    }
     send(app, cmds, Step::Save);
     true
 }

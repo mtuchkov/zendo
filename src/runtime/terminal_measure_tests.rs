@@ -2,8 +2,10 @@
 //! real loop, the real executor and disk, a test terminal, a budget of zero so that each cycle and
 //! each `update` is a record with its time (BUDGET-2). Run by hand, one file a process:
 //! `ZENDO_MEASURE_FILE=<file> cargo test --release --lib -- --ignored --exact
-//! runtime::terminal::measure::measure_large_document --nocapture`. The folder of the file is the
-//! root of the app; it gets `.git`, a config with `music = false` and the telemetry folder.
+//! runtime::terminal::measure::measure_large_document --nocapture`. The measurement copies the file
+//! into a folder of its own, the root of the app, with `.git`, a config with `music = false` and
+//! the telemetry folder, and removes that folder at its end: the folder of the given file and the
+//! file stay as they are (A6W-181).
 use super::start::begin_with;
 use super::*;
 use crate::runtime::frames::Hold;
@@ -277,19 +279,40 @@ fn phases(seen: &Seen, records: &[serde_json::Value]) -> serde_json::Value {
 
 // BUDGET-1, DOC-27, DOC-31, DOC-32: the cycles of the loop and the memory while the user opens a
 // large document, holds page down, goes to the end and the top, types a key in write mode and saves.
-#[tokio::test]
-#[ignore = "a measurement, run by hand with ZENDO_MEASURE_FILE"]
-async fn measure_large_document() {
-    let file = PathBuf::from(std::env::var("ZENDO_MEASURE_FILE").expect("ZENDO_MEASURE_FILE names the file"));
-    let root = file.parent().unwrap().to_path_buf();
-    let data = root.join("telemetry-data");
-    let _ = std::fs::remove_dir_all(&data);
-    DATA.set(data.clone()).unwrap();
+/// The folder of a measurement and the copy of its file in it; the drop removes the folder.
+struct Measured {
+    root: PathBuf,
+    file: PathBuf,
+}
+
+impl Drop for Measured {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// A folder of its own for the measurement of `file`, which an earlier run left nothing in: a copy
+/// of the file, `.git` and the config of the app. Nothing goes into the folder of `file`.
+fn measured_root(file: &Path) -> Measured {
+    let root = crate::test_folder::temp("zendo-measure-root");
+    let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join(".git/objects")).unwrap();
     std::fs::create_dir_all(root.join(".git/refs")).unwrap();
     std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(root.join("zendo-config.toml"), "music = false\ntips = false\n").unwrap();
+    let copy = root.join(file.file_name().expect("a file name"));
+    std::fs::copy(file, &copy).unwrap();
+    Measured { root, file: copy }
+}
+
+#[tokio::test]
+#[ignore = "a measurement, run by hand with ZENDO_MEASURE_FILE"]
+async fn measure_large_document() {
+    let own = measured_root(Path::new(&std::env::var("ZENDO_MEASURE_FILE").expect("ZENDO_MEASURE_FILE names the file")));
+    let (root, file) = (own.root.clone(), own.file.clone());
+    let data = root.join("telemetry-data");
+    DATA.set(data.clone()).unwrap();
     let user_config = root.join("zendo-config.toml");
-    std::fs::write(&user_config, "music = false\ntips = false\n").unwrap();
     let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
     let locks = Context::new(root.clone()).locks;
     let user = crate::setup::config::layers::load_in(&locks, &config.user_config, None).cfg;
@@ -319,5 +342,25 @@ async fn measure_large_document() {
     let phases = phases(&seen, &records);
     seen.put("phases", phases);
     println!("MEASURE {}", serde_json::Value::Object(seen.report));
-    let _ = std::fs::remove_dir_all(&data);
+    drop(own);
+}
+
+// A6W-181, TEST rules of AGENTS.md: the measurement works in a folder of its own: the folder of
+// the given file keeps what it has, and the copy that the measurement edits is in that folder.
+#[test]
+fn the_measurement_keeps_the_folder_of_its_file() {
+    let given = crate::test_folder::temp("zendo-measure-given");
+    let _ = std::fs::remove_dir_all(&given);
+    std::fs::create_dir_all(&given).unwrap();
+    let file = given.join("big.log");
+    std::fs::write(&file, "line 0\nline 1\n").unwrap();
+    let own = measured_root(&file);
+    let names: Vec<_> = std::fs::read_dir(&given).unwrap().flatten().map(|entry| entry.file_name()).collect();
+    assert_eq!(names, ["big.log"], "the folder of the file keeps what it has");
+    assert!(!own.root.starts_with(&given) && std::fs::read(&own.file).unwrap() == b"line 0\nline 1\n");
+    assert!(own.root.join(".git/HEAD").exists() && own.root.join("zendo-config.toml").exists());
+    let root = own.root.clone();
+    drop(own);
+    assert!(!root.exists(), "the folder of the measurement goes");
+    let _ = std::fs::remove_dir_all(&given);
 }

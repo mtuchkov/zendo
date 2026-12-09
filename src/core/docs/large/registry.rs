@@ -209,9 +209,18 @@ impl LargeDocs {
         self.writing().is_some_and(Writing::on)
     }
 
-    /// A save of a large document runs, or waits for its scan.
+    /// A save of a large document runs, or waits for a scan that runs: the exit waits for it
+    /// (WRITE-7). A draft whose scan after its save failed waits for nothing (A6W-180).
     pub fn saving(&self) -> bool {
-        !self.leaving.is_empty() || self.owners.values().any(|owner| owner.writing().is_some_and(Writing::saving))
+        self.owners.values().any(|owner| !settled(owner))
+    }
+
+    /// The document of the view waits for the scan after its save, which failed, and keys typed
+    /// during that save are in no file (A6W-180, WRITE-34).
+    pub fn stranded(&self) -> bool {
+        let Some(owner) = self.view.as_ref().and_then(|view| self.owners.get(&view.doc())) else { return false };
+        let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
+        stuck && owner.writing().is_some_and(Writing::lost_on_close)
     }
 
     /// A step of write mode on the document of the view: the cursor moves with an edit, and the
