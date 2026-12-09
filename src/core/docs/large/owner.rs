@@ -54,8 +54,8 @@ pub struct Large {
     /// that extends the one before checks the budget of the windows from here, round the file
     /// (A6W-41).
     pub(super) spot: u64,
-    /// The length of the file at the start of the round of the spot: the spot starts from 0 again
-    /// once it passes it, also while the file grows by more than the budget (A6W-60).
+    /// The length at the start of the round of the spot; past it the spot starts from 0 (A6W-60).
+    /// 0: no round yet, the next extending scan starts one; a whole good scan resets both (A6W-80).
     pub(super) round: u64,
     /// The watch told a change while a scan runs: one more scan follows it (A6W-43).
     pub(super) again: bool,
