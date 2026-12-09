@@ -48,7 +48,7 @@ fn new_note_editor() -> Editor {
 /// (UNDO-16).
 fn document(text: &str) -> Editor {
     let mut editor = Editor::new(text);
-    editor.as_document(text);
+    editor.as_own_document();
     editor
 }
 
@@ -99,10 +99,8 @@ impl Writer {
             return;
         }
         let same_path = self.draft.path.as_deref() == Some(path.as_path());
+        // The same text keeps its version, and the key of read mode with it: no line is hashed.
         if same_path && self.draft.editor.lines.iter().map(String::as_str).eq(text.split('\n')) {
-            if self.held_hash().is_none() {
-                self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp_lines(&self.draft.editor.lines)));
-            }
             return;
         }
         let before = self.draft.editor.version();
@@ -112,22 +110,6 @@ impl Writer {
         }
         let hash = Some((editor.version(), crate::core::ui::stamp_lines(&editor.lines)));
         self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };
-    }
-
-    /// Write mode ended: the text as a save leaves it, with the cursor kept in it, and the hash of
-    /// its lines for the key of read mode (BUDGET-1).
-    pub(in crate::core::editor) fn keep_saved(&mut self) {
-        let text = self.draft.editor.text();
-        let saved = text.trim_end();
-        if saved != text {
-            let (row, col) = (self.draft.editor.row, self.draft.editor.col);
-            let before = self.draft.editor.version();
-            self.draft.editor = document(saved).after(before);
-            let e = &mut self.draft.editor;
-            e.row = row.min(e.lines.len().saturating_sub(1));
-            e.col = col.min(e.lines[e.row].chars().count());
-        }
-        self.draft.hash = Some((self.draft.editor.version(), crate::core::ui::stamp_lines(&self.draft.editor.lines)));
     }
 
     /// The hash of the lines of the held text, while the text is the one that it was made of.
@@ -205,6 +187,16 @@ impl Writer {
         draft.editor = document(text).after(before);
         draft.hash = same.map(|(_, hash)| (draft.editor.version(), hash));
         draft.path = Some(path);
+    }
+
+    /// Write mode on the text that the note pane holds, as `start_on` with that text: the editor
+    /// keeps its lines and its version, so no line is copied, compared or hashed, and the rows of
+    /// read mode stay (DOC-1, BUDGET-1). The empty lines at the end go, as from the text of a file.
+    pub(in crate::core::editor) fn start_held(&mut self) {
+        let e = &mut self.draft.editor;
+        e.trim_text_end(true);
+        e.as_own_document();
+        (e.row, e.col, e.want_x, e.anchor, e.date, e.dirty) = (0, 0, None, None, None, false);
     }
 
     /// Write mode starts: the status bar shows no save yet.

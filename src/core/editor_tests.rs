@@ -125,22 +125,29 @@ fn a_new_text_goes_on_from_the_version_before() {
     assert!(w.editor().version() > before);
 }
 
-// DOC-1, UNDO-6, BUDGET-1: however write mode ends, the note pane holds its text as a save leaves
-// it, with the end trimmed and the cursor in it, and the key of read mode is made once.
+// DOC-1, UNDO-6, BUDGET-1 (A6R-11): however write mode ends, the note pane holds its text as a save
+// leaves it, with the end trimmed and the cursor in it. No line is hashed for the key of read mode:
+// a text that write mode did not change keeps the hash of before, and an edited text is keyed by
+// its version.
 #[test]
 fn the_end_of_write_mode_holds_the_saved_text() {
     let mut w = Writer::default();
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntext".into() });
+    let held = w.held_hash().expect("the hash of the held text");
+    update(&mut w, Msg::StartHeld);
     update(&mut w, Msg::Mode(Mode::Write));
-    update(&mut w, Msg::StartOn { text: "# A\n\ntext".into(), path: "/r/a.md".into() });
+    update(&mut w, Msg::Mode(Mode::Read));
+    assert_eq!(w.held_hash(), Some(held), "the same text keeps its hash");
+    update(&mut w, Msg::StartHeld);
+    update(&mut w, Msg::Mode(Mode::Write));
     update(&mut w, Msg::Cursor { row: 2, col: 4 });
     update(&mut w, Msg::TypeStr("x \n\n".into()));
+    let hashed = crate::core::ui::lines_hashed();
     update(&mut w, Msg::Mode(Mode::Read));
     assert_eq!(w.editor().text(), "# A\n\ntextx", "the end is trimmed");
     assert!(w.editor().row < w.editor().lines.len(), "the cursor is in the text");
-    assert!(w.held_hash().is_some(), "the key of read mode is kept");
-    update(&mut w, Msg::Mode(Mode::Write));
-    update(&mut w, Msg::Mode(Mode::Read));
-    assert!(w.held_hash().is_some(), "also when the text is the same");
+    assert_eq!(crate::core::ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(w.held_hash(), None, "the edited text is keyed by its version");
 }
 
 // DOC-2, BUDGET-1 (D27-4): a start on a text other than the held one, as after a change outside
@@ -150,9 +157,7 @@ fn the_end_of_write_mode_holds_the_saved_text() {
 #[test]
 fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
     let mut w = Writer::default();
-    update(&mut w, Msg::Mode(Mode::Write));
-    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() });
-    update(&mut w, Msg::Mode(Mode::Read));
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\none".into() });
     let held = w.held_hash().expect("the key of the held text");
     update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() });
     assert_eq!(w.held_hash(), Some(held), "the same text keeps its hash");

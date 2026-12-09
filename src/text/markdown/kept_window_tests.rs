@@ -520,3 +520,24 @@ fn the_walk_keeps_the_blocks_after_the_limit_with_one_splice() {
     assert!(short <= 100, "the blocks up to the limit: {short}");
     assert_eq!(short, long, "the same walk in a note ten times as long");
 }
+
+// DOC-7, BUDGET-1 (A6R-12): the delete of the first line of a code file takes its block away: the
+// update changes no block between its ends, and the count of the blocks. The change since the anchor
+// of a reader takes it in, also after a later update of the same text: no block keeps its place.
+#[test]
+fn a_block_taken_away_stays_in_the_change_since_the_anchor() {
+    let lines: String = (0..500).map(|i| format!("let value_{i} = compute({i});\n")).collect();
+    let mut k = Kept::code("rs");
+    k.update(&src(&lines), 120, None);
+    k.anchor_rows();
+    let (anchor, count) = (k.remade().number, k.block_count());
+    let gone = lines.replacen("let value_0 = compute(0);\n", "", 1);
+    k.update(&src(&gone), 120, None);
+    let r = k.remade();
+    assert_eq!((r.from, r.to), (0, 0), "the update changes no block between its ends");
+    assert_eq!(k.block_count(), count - 1, "the update takes a block away");
+    k.update(&src(&gone), 120, None);
+    assert_eq!(k.remade().number, anchor + 2, "two updates since the anchor: {:?}", k.remade());
+    let since = k.remade_since(anchor).expect("the change since the anchor is known");
+    assert_eq!(since.from, 0, "no block stays at its place of the anchor: {since:?}");
+}

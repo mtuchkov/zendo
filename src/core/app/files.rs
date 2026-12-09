@@ -37,10 +37,12 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     if new {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartNew));
     } else if let Some(n) = crate::core::app::info::note(app) {
-        // Write mode goes on from the text that read mode shows (DOC-1).
-        let text = crate::core::ui::doc_lines(app, Pass::Front, n).join("\n");
-        let path = n.path.clone();
-        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartOn { text: text.trim_end_matches('\n').to_string(), path }));
+        // Write mode goes on from the text that read mode shows (DOC-1): the text that the note
+        // pane holds stays in its editor, with no copy (BUDGET-1).
+        let held = app.docs.writer().float().is_none() && crate::core::ui::held_editor(app, Pass::Front, n).is_some();
+        let text = || crate::core::ui::doc_lines(app, Pass::Front, n).join("\n").trim_end_matches('\n').to_string();
+        let start = if held { crate::core::editor::Msg::StartHeld } else { crate::core::editor::Msg::StartOn { text: text(), path: n.path.clone() } };
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(start));
         crate::core::app::undo::resume_log(app, cmds);
         crate::core::app::cursor_map::cursor_to_editor(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::KeepScreenRow));

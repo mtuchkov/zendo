@@ -75,6 +75,8 @@ pub enum Msg {
     /// A new note, or the document `path` with `text`, in the editor of the note pane.
     StartNew,
     StartOn { text: String, path: std::path::PathBuf },
+    /// Write mode on the text that the note pane holds, in its editor (DOC-1, BUDGET-1).
+    StartHeld,
     /// The text is on disk in `path` since `at`.
     Saved { path: std::path::PathBuf, at: chrono::DateTime<chrono::Local> },
     /// The text as it goes to disk: the history keeps it as saved.
@@ -239,6 +241,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::Rebase { path, text } => writer.rebase(&text, &path),
         Msg::StartNew => writer.start_new(),
         Msg::StartOn { text, path } => writer.start_on(&text, path),
+        Msg::StartHeld => writer.start_held(),
         Msg::Saved { path, at } => writer.saved(path, at),
         Msg::Flush(text) => writer.editor_mut().flush(&text),
         Msg::Moved { old, new } => writer.moved(&old, &new),

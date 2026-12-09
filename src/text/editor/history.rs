@@ -22,11 +22,24 @@ pub struct History {
     at: (usize, usize),
     /// The editor holds a document: only `flush` records (UNDO-16).
     document: bool,
+    /// The version of the editor whose text `logged` is, when it is known: a document of that text
+    /// takes it with no copy (BUDGET-1).
+    logged_at: Option<u64>,
 }
 
 impl History {
     pub(super) fn of(text: &str) -> Self {
         Self { logged: text.to_string(), ..Default::default() }
+    }
+
+    /// The loglet of a new editor of `text`, whose version is 0.
+    pub(super) fn of_editor(text: &str) -> Self {
+        Self { logged_at: Some(0), ..Self::of(text) }
+    }
+
+    /// The editor of the version `old` has the version `new` now.
+    pub(super) fn renumber(&mut self, old: u64, new: u64) {
+        self.logged_at = (self.logged_at == Some(old)).then_some(new);
     }
 }
 
@@ -53,6 +66,15 @@ impl Editor {
     /// only the saved text (UNDO-16).
     pub fn as_document(&mut self, file: &str) {
         self.history = History { document: true, ..History::of(file) };
+    }
+
+    /// The editor holds a document whose file is its own text, as `as_document` with that text:
+    /// the text is copied only when the loglet does not hold it already (UNDO-16, BUDGET-1).
+    pub fn as_own_document(&mut self) {
+        let held = self.history.logged_at == Some(self.version);
+        debug_assert!(!held || self.history.logged.split('\n').eq(self.lines.iter().map(String::as_str)), "the loglet holds the text");
+        let logged = if held { std::mem::take(&mut self.history.logged) } else { self.text() };
+        self.history = History { document: true, logged, logged_at: Some(self.version), ..Default::default() };
     }
 
     /// The last operation can grow no more: the next change is an operation of its own, also one
@@ -93,6 +115,7 @@ impl Editor {
         let h = &mut self.history;
         h.log.record(Op::diff(&h.logged, saved));
         h.logged = saved.to_string();
+        h.logged_at = None;
     }
 
     /// `ctrl-z`: take back the last change (UNDO-1). False when there is none (UNDO-9). In a
@@ -149,7 +172,7 @@ impl Editor {
         self.anchor = None;
         let h = &mut self.history;
         h.log.record_external(theirs);
-        (h.logged, h.open) = (disk.to_string(), false);
+        (h.logged, h.open, h.logged_at) = (disk.to_string(), false, None);
         true
     }
 
@@ -176,7 +199,7 @@ impl Editor {
         let fits = log.last().is_none_or(|op| op.invert().apply(head).is_some());
         let log = if fits { log } else { Loglet::default() };
         let now = self.text();
-        self.history = History { log, logged: head.to_string(), document: true, ..Default::default() };
+        self.history = History { log, logged: head.to_string(), document: true, logged_at: Some(self.version), ..Default::default() };
         if now != head {
             self.history.log.record_external(Op::diff(head, &now));
             self.history.logged = now;

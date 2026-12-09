@@ -34,8 +34,9 @@ async fn read_mode_shows_the_held_text() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// DOC-1: the note pane holds the open document in read mode, with a version; write mode goes on
-// from that version, with no selection of before.
+// DOC-1, BUDGET-1: the note pane holds the open document in read mode, with a version; write mode
+// goes on from that version, with no selection of before: the text is the same, and so is its
+// version (A6R-11).
 #[tokio::test]
 async fn write_mode_goes_on_from_the_held_version() {
     let root = repo("doc-text-version", &[(A, "# A\n\nfirst\n"), (B, "# B\n\nsecond\n")]);
@@ -50,7 +51,7 @@ async fn write_mode_goes_on_from_the_held_version() {
     let held = a.docs.writer().editor().version();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().editor().version(), held + 1, "write mode goes on from the version of read mode");
+    assert_eq!(a.docs.writer().editor().version(), held, "write mode keeps the version of read mode");
     assert!(a.docs.writer().editor().anchor.is_none(), "no selection");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1875,4 +1876,45 @@ async fn the_way_back_from_write_mode_at_the_end_reads_its_lines_only() {
     assert!(screen.iter().any(|row| row.contains("paragraph 4999x")), "the typed char at the end: {screen:#?}");
     read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The lines that `key` makes the models compare, copy and hash at the end of a note of `n`
+/// paragraphs in write mode: `i`, a typed char, and Esc, twice; the second `i` comes after a save.
+fn write_mode_work_at_the_end(n: usize) -> Vec<(&'static str, usize, usize)> {
+    let paragraphs: Vec<String> = (0..n).map(|i| format!("paragraph {i}")).collect();
+    let root = repo(&format!("doc-text-i-esc-{n}"), &[(A, &format!("# A\n\n{}", paragraphs.join("\n\n")))]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 80, height: 50 });
+    a.open_file(root.join(A));
+    a.tick();
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::End);
+    draw(&mut a, 80, 50);
+    let mut work_of = Vec::new();
+    for _ in 0..2 {
+        for (name, code) in [("i", KeyCode::Char('i')), ("End", KeyCode::End), ("x", KeyCode::Char('x')), ("Esc", KeyCode::Esc)] {
+            let before = work();
+            key(&mut a, code);
+            let screen = draw(&mut a, 80, 50);
+            let after = work();
+            work_of.push((name, after[0] - before[0], after[1] - before[1]));
+            assert!(screen.iter().any(|row| row.contains(&format!("paragraph {}", n - 1))), "{name}: the end of the note shows: {screen:#?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    work_of
+}
+
+// BUDGET-1, DOC-1, DOC-7 (A6R-11): at the end of a long note, `i`, a typed char and Esc compare,
+// copy and hash only the lines that changed, also the second time, after a save: write mode starts
+// on the editor that holds the text, and Esc hashes no line for the key of read mode. The work is
+// the same at two lengths of the note.
+#[tokio::test]
+async fn write_mode_and_back_at_the_end_read_and_hash_only_the_changed_lines() {
+    for n in [2000, 4000] {
+        for (name, read, hashed) in write_mode_work_at_the_end(n) {
+            assert!(read <= 4, "{name} at {n} paragraphs: the lines compared or copied: {read}");
+            assert_eq!(hashed, 0, "{name} at {n} paragraphs: the lines hashed");
+        }
+    }
 }

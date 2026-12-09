@@ -557,11 +557,9 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
     (vec![read, write], made)
 }
 
-// DOC-4, DOC-25, BUDGET-1 (C5, D27-5): `g` right after a step to a line far down makes the first
-// screen current in one render of a window at most, before the move: none when the blocks of the
-// first screen are still current, as the render of the step at a new key keeps them (A6R-1). It
-// lands on the line and the row of `g` after page ups to the top, in read mode and after `i` in
-// write mode.
+// DOC-4, DOC-25, BUDGET-1 (C5, D27-5): `g` right after a step to a line far down makes at most one
+// geometry, and lands on the line and the row of `g` after page ups to the top, in read mode and
+// after `i` in write mode (A6R-10: the count of geometries is a bound, not an exact number).
 #[tokio::test]
 async fn g_after_a_step_far_down_lands_where_g_after_page_ups_lands() {
     let (step, made) = top("pages-g-top-step", 2000, false);

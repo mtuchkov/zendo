@@ -33,6 +33,20 @@ impl Writer {
         }
     }
 
+    /// Write mode ended: the text as a save leaves it, its end trimmed in place, with the cursor kept
+    /// in it. No line that stays is copied, compared or hashed: the key of read mode comes from the
+    /// version of the editor, or from the hash of before when the text is still the one of before
+    /// (BUDGET-1).
+    fn keep_saved(&mut self) {
+        let e = &mut self.draft.editor;
+        if e.trim_text_end(false) {
+            e.as_own_document();
+            e.row = e.row.min(e.lines.len() - 1);
+            e.col = e.col.min(e.lines[e.row].chars().count());
+            (e.want_x, e.anchor, e.date, e.dirty) = (None, None, None, false);
+        }
+    }
+
     /// The view of the active editor: the cursor, the selection and the scroll.
     pub fn view(&self) -> &Reader {
         self.seen(Pass::Front).view()

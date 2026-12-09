@@ -59,7 +59,7 @@ impl Editor {
         if lines.is_empty() {
             lines.push(String::new());
         }
-        Self { history: History::of(text), touched: touched::Touched::new(lines.len()), lines, ..Default::default() }
+        Self { history: History::of_editor(text), touched: touched::Touched::new(lines.len()), lines, ..Default::default() }
     }
 
     pub fn text(&self) -> String {
@@ -114,6 +114,7 @@ impl Editor {
     /// The editor of a new text that takes the place of one with the version `before`: its
     /// version goes on from there (DOC-1).
     pub fn after(mut self, before: u64) -> Self {
+        self.history.renumber(self.version, before + 1);
         self.version = before + 1;
         // No change of a version before it is known.
         self.touched = touched::Touched::new(self.lines.len());
@@ -125,6 +126,22 @@ impl Editor {
     fn changed(&mut self, lines: std::ops::Range<usize>) {
         self.dirty = true;
         self.touch_lines(lines);
+    }
+
+    /// The text with its end trimmed as `str::trim_end` trims it, or with only the empty lines at its
+    /// end taken away when `only_lines`: the lines before stay, with no copy, and the change names
+    /// only the lines at the end (DOC-7, BUDGET-1). True when the text changed.
+    pub fn trim_text_end(&mut self, only_lines: bool) -> bool {
+        let trimmed = |l: &str| if only_lines { l.len() } else { l.trim_end().len() };
+        let keep = self.lines.iter().rposition(|l| trimmed(l) > 0).map_or(1, |i| i + 1);
+        let end = trimmed(&self.lines[keep - 1]);
+        if keep == self.lines.len() && end == self.lines[keep - 1].len() {
+            return false;
+        }
+        self.lines.truncate(keep);
+        self.lines[keep - 1].truncate(end);
+        self.changed(keep - 1..keep);
+        true
     }
 
     /// The line `row` set to `text` from outside the editor: the text has a new version (DOC-1),

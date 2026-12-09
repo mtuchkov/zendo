@@ -7,7 +7,7 @@ use proptest::prelude::*;
 type Action = (u8, usize);
 
 fn action() -> impl Strategy<Value = Action> {
-    (0u8..21, 0usize..64)
+    (0u8..24, 0usize..64)
 }
 
 fn line() -> impl Strategy<Value = String> {
@@ -48,6 +48,9 @@ fn apply(e: &mut Editor, (kind, n): Action) {
         19 => {
             e.set_line(n % e.lines.len(), format!("a line set from outside {n}"));
         }
+        20 => drop(e.trim_text_end(n % 2 == 0)),
+        21 => e.as_own_document(),
+        22 => e.flush(e.text().trim_end()),
         _ => e.vertical(if n % 2 == 0 { 1 } else { -1 }, 12),
     }
     // The app keeps the cursor and the other end in the text, as after a new text (`retitle`).
@@ -147,4 +150,48 @@ fn a_new_editor_knows_no_change_of_an_earlier_one() {
     next.insert('y');
     assert_eq!(next.touched_since(v), None, "the versions before it are not its own");
     assert!(next.touched_since(v + 1).is_some(), "its own versions are known");
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 500,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
+    // UNDO-16, BUDGET-1 (A6R-11): after any actions, a document of the own text of the editor has
+    // that text as the text of its file, whether the loglet held it already or not; a new editor
+    // of a document and one that takes the place of another hold it too.
+    #[test]
+    fn a_document_of_the_own_text_logs_that_text(lines in prop::collection::vec(line(), 1..8), actions in prop::collection::vec(action(), 0..40), before in 0u64..100) {
+        let mut e = Editor::new(&lines.join("\n")).after(before);
+        e.as_own_document();
+        prop_assert_eq!(e.logged().to_string(), e.text(), "a new document");
+        // The code mark (17) on two fences at the top panics in `wrap_code` before this change: it
+        // is left out here, and reported apart.
+        for a in actions.into_iter().filter(|a| a.0 != 17) {
+            apply(&mut e, a);
+            let mut own = e.clone();
+            own.as_own_document();
+            prop_assert_eq!(own.logged().to_string(), e.text(), "after {:?}", a);
+        }
+    }
+}
+
+// DOC-7, BUDGET-1 (A6R-11): the end of the text is trimmed in place, as `str::trim_end` trims it or
+// as only its empty lines go: the change names only the last line that stays.
+#[test]
+fn the_end_of_the_text_is_trimmed_in_place() {
+    for text in ["", "one", "one\n", "one  \n\n  \n", "one\ntwo \n", "  \n\n", "one\n\n\n", "a\n\nb"] {
+        for only_lines in [false, true] {
+            let mut e = Editor::new(text);
+            let v = e.version();
+            let want = if only_lines { text.trim_end_matches('\n') } else { text.trim_end() };
+            assert_eq!(e.trim_text_end(only_lines), want != text, "{text:?} {only_lines}");
+            assert_eq!(e.text(), want, "{text:?} {only_lines}");
+            let last = e.lines.len() - 1;
+            assert!(want == text || e.touched_since(v) == Some(Since { same: last, after: 0 }), "{text:?} {only_lines}: {:?}", e.touched_since(v));
+        }
+    }
 }
