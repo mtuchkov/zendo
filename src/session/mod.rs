@@ -77,7 +77,15 @@ pub const QUIT_AGAIN: Duration = Duration::from_secs(5);
 /// The slots of the terminals: the Claude Code sessions of the five agent sessions, then the
 /// shells of the five terminals (docs/zendo/terminal/terminal.md): slot `n` of a terminal is
 /// `shell(i)`.
-pub const SLOTS: usize = SESSIONS + TERMINALS;
+pub const SLOTS: usize = SESSIONS + TERMINALS + FORK_SLOTS;
+
+/// The slots of the terminals of the forks, after the terminals (FORK-20).
+pub const FORK_SLOTS: usize = 25;
+
+/// Slot `n` holds Claude Code or Codex: of an agent session or of a fork; else a shell.
+pub fn agent(n: usize) -> bool {
+    !(SESSIONS..SESSIONS + TERMINALS).contains(&n)
+}
 
 /// The processes of the terminals: a service of the runtime (ADR 0028). The model has what is
 /// known of them (`app::Terminals`).
@@ -130,13 +138,14 @@ impl Sessions {
         self.cli(n).map(|c| c.with_screen(|s| s.contents())).unwrap_or_default()
     }
 
-    /// Start the Claude Code session of agent session `n` with its session ID, if it does not run.
-    pub fn open(&mut self, n: usize, cmd: (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, root: &Path, size: (u16, u16)) -> std::io::Result<()> {
+    /// Start the Claude Code session of slot `n` with its session ID, if it does not run: of an agent
+    /// session, or of the fork with the zendo session id `zid` (FORK-20).
+    pub fn open(&mut self, (n, zid): (usize, usize), cmd: (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, root: &Path, size: (u16, u16)) -> std::io::Result<()> {
         if self.running(n) {
             return Ok(());
         }
         let dir = root.join(".zendo").join("sessions");
-        let cli = Cli::spawn(cmd, resume, (root, &dir), n, size, self.wakes())?;
+        let cli = Cli::spawn(cmd, resume, (root, &dir), (n, zid), size, self.wakes())?;
         self.took(n, cli);
         Ok(())
     }
@@ -152,13 +161,13 @@ impl Sessions {
         cli.watch(self.watched[n]);
         self.slots[n] = Some(cli);
         self.snapped[n] = None;
-        self.seen[n] = Some(Seen::start(n >= SESSIONS));
+        self.seen[n] = Some(Seen::start(!agent(n)));
     }
 
     /// Input for session `n`: keys, paste. `enter` in a shell starts a command (TERM-27).
     pub fn write(&self, n: usize, bytes: &[u8]) {
         if let Some(c) = self.cli(n) {
-            if n >= SESSIONS && bytes.contains(&b'\r') {
+            if !agent(n) && bytes.contains(&b'\r') {
                 let line = c.with_screen(|s| s.contents_between(s.cursor_position().0, 0, s.cursor_position().0, s.size().1.get()));
                 c.with_recorder(|r| r.enter(&line));
             }

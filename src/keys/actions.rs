@@ -153,6 +153,11 @@ pub const ACTIONS: &[Action] = &[
     a(Chat, Features, "handoff", "open the {cli} session"),
     a(Chat, Features, "insert_output", "put the result of the last command of a terminal into the input; again: the next terminal"),
     a(Chat, Features, "templates", "add a template: the agent writes a new document from it"),
+    a(Chat, Features, "side_open", "open a side chat: a read-only fork of the thread"),
+    a(Chat, Features, "side_close", "close the side chat or the fork that shows"),
+    a(Chat, Features, "side_next", "the next tab of the side chats and forks"),
+    a(Chat, Features, "side_prev", "the previous tab of the side chats and forks"),
+    a(Chat, Features, "fork", "make a fork of the thread: a child session in its own worktree"),
     a(Chat, View, "back", "stop the answer / back to the note"),
     // selection: while text is selected in the note in write mode or in the chat input
     a(Selected, Selection, "copy", "copy the selection"),

@@ -53,6 +53,8 @@ pub enum Msg {
     TakeMessage,
     TakeContext,
     TakeAttach,
+    /// Files and images for the question that goes now, from another input (ASIDE-7).
+    GiveAttach(Vec<Attachment>),
     /// The edits of the input become one step of its history.
     Commit,
     /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
@@ -118,6 +120,7 @@ impl Composer {
         match msg {
             Msg::TypeStr(text) => self.input_mut().type_str(&text),
             Msg::PutBack(text) => self.put_back(&text),
+            Msg::GiveAttach(attach) => self.give_attach(attach),
             Msg::PutFirst { text, label, context } => self.put_first(&text, &label, &context),
             Msg::Context(context) => self.set_context(context),
             Msg::DropContext => self.drop_context(),

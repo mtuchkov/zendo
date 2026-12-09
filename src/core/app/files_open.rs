@@ -166,7 +166,7 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             let past = !to_line(app, cmds, line, GONE);
             if let Some(out) = output.filter(|_| past) {
                 let label = step_label(&out);
-                crate::core::app::chip_keys::chip_msg(app, cmds, app.state.session, crate::core::chat_input::window::Msg::Show { label, lines: out.lines });
+                crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::Show { label, lines: out.lines });
             }
         }
         Some(Place::At { scroll, row, col, text }) => {

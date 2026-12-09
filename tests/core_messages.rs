@@ -245,7 +245,7 @@ fn scenario(root: &std::path::Path, start: zendo::core::app::At, notes: zendo::c
     log.extend("more".chars().enumerate().map(|(i, c)| (key(KeyCode::Char(c)), after(200 + 50 * i as u64))));
     log.push((Msg::Tick, after(2500)));
     log.push((key(KeyCode::Esc), after(2600)));
-    log.push((Msg::Agent(Event::Ready { agent: "mock".into(), can_load: false, can_image: false }), after(2700)));
+    log.push((Msg::Agent(Event::Ready { agent: "mock".into(), can_load: false, can_image: false, can_fork: false }), after(2700)));
     log.push((Msg::Agent(Event::Text { key: zendo::core::app::session_key(0), text: "an answer".into() }), after(2800)));
     log.push((Msg::Tick, after(9000)));
     log

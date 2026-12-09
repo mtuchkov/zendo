@@ -17,6 +17,24 @@ pub(super) fn call(ctx: &Ctx, name: &str, a: &Value) -> Option<Out> {
     })
 }
 
+/// The open forks of the session of `ctx`, from the newest heartbeat of the repository: id, inbox,
+/// worktree, state and name of each (FORK-3).
+pub(super) fn children(ctx: &Ctx) -> Value {
+    let beats = ctx.journal.beats();
+    let fresh = beats.iter().filter(|b| b.repo == ctx.repo).max_by_key(|b| b.at);
+    let mine = |id: usize| super::ids::fork_of(id).is_some_and(|(p, _)| p == ctx.session);
+    let list: Vec<Value> = fresh
+        .into_iter()
+        .flat_map(|b| b.sessions.iter())
+        .filter(|s| mine(s.id))
+        .map(|s| {
+            let id = super::ids::show(s.id);
+            json!({ "id": id, "inbox": super::inbox(s.id), "worktree": format!(".worktrees/{id}"), "state": s.state, "name": s.name })
+        })
+        .collect();
+    json!({ "children": list })
+}
+
 /// The sessions of the repository: id, name, state and the branch of the worktree (BOARD-10).
 pub(super) fn sessions(ctx: &Ctx) -> Value {
     let beats: Vec<_> = ctx.journal.beats().into_iter().filter(|b| b.repo == ctx.repo).collect();

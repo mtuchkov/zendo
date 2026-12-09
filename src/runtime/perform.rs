@@ -120,6 +120,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::WorktreeDiff { wt, diff }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
+        Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::ListFolders { root, parent } => {
             let names = disk::folders_in(&root, &parent);
             vec![Msg::FoldersListed { parent, names }]

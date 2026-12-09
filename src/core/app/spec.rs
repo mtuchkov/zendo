@@ -65,11 +65,11 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     }
     // The task names this file: a title that comes later does not rename it (SPEC-7).
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Titles(crate::core::titles::Msg::KeepName(path.to_path_buf())));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Context(spec_task(&rel)) });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Context(spec_task(&rel)) });
     let scope = crate::core::app::info::scope(app, Pass::Front);
     crate::core::app::chat::ask_about(app, cmds, spec_question(&rel), scope, path.to_path_buf());
     // A task that did not go leaves no context for the next question.
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropContext });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::DropContext });
 }
 
 /// The agent session with the lowest id that never got a question, has no session ID, no
@@ -98,7 +98,7 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
     if rules && text.contains(&question) {
         return crate::core::app::info::flash(app, "the task is in the chat input");
     }
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::PutFirst { text: format!("/new {question}"), label: SPEC_CHIP.to_string(), context: spec_task(rel) } });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::PutFirst { text: format!("/new {question}"), label: SPEC_CHIP.to_string(), context: spec_task(rel) } });
     let starts = app.keys.key(crate::keys::Pane::Chat, "send").map_or("the task waits in the chat input, for a new thread".to_string(), |key| format!("{key} starts a new thread with the task"));
     crate::core::app::info::flash(app, format!("no free agent session: {starts}; delete /new to ask in this one"));
 }

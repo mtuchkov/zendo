@@ -91,6 +91,10 @@ pub(crate) fn draw_pane_terminal(f: &mut Frame, app: &App, fr: &mut Cache, t: &T
 pub(crate) fn name(app: &App, n: usize) -> String {
     use crate::keys::Pane;
     let f_keys = (0..crate::core::app::SESSIONS).all(|k| app.keys.has_default_key(Pane::Global, &format!("session_{k}")));
+    // The terminal of a fork is named by the id of the fork (FORK-20).
+    if n >= crate::core::app::SESSIONS + crate::session::TERMINALS {
+        return format!("fork {}", crate::board::ids::show(app.agent.cli().zendo_id(n)));
+    }
     match n.checked_sub(crate::core::app::SESSIONS) {
         None if f_keys => app.keys.first(Pane::Global, &format!("session_{n}")).to_uppercase(),
         None => n.to_string(),
@@ -114,10 +118,11 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 /// user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
-    let mut mark = if app.agent.cli().state(n) == Some(crate::session::State::Waits) { "!" } else { "" }.to_string();
+    // A question of the agent of one of its side chats or forks also waits for the user (ASIDE-20).
+    let mut mark = if app.agent.cli().state(n) == Some(crate::session::State::Waits) || super::side_tabs::asks(app, n) { "!" } else { "" }.to_string();
     let key_n = crate::core::app::session_key(n);
     let bg = app.bg.of(&key_n).count();
-    if bg > 0 && key_n != crate::core::app::info::key(app) {
+    if bg > 0 && key_n != crate::core::app::side_info::thread_key(app) {
         mark.push_str(&format!(" ⏵{bg}"));
     }
     if name_part.is_empty() { format!("{key}{mark}") } else { format!("{key} {name_part}{mark}") }
@@ -132,7 +137,7 @@ fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
 fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, crate::core::app::At), area: Rect) {
-    let badge = if n < crate::core::app::SESSIONS { " CLAUDE CODE " } else { " TERMINAL " };
+    let badge = if crate::session::agent(n) { " CLAUDE CODE " } else { " TERMINAL " };
     let mut spans = vec![Span::raw(" "), Span::styled(badge, Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
     for m in shown(app) {
         let key = titled(app, m);

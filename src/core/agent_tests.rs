@@ -75,7 +75,7 @@ fn the_group_asks_the_agent_in_order() {
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
     assert!(matches!(&sent[..], [crate::agent::Cmd::Cancel { key }] if *key == crate::core::app::session_key(0)));
-    let images = crate::core::app::LinkMsg::Ready { name: "claude".into(), images: true };
+    let images = crate::core::app::LinkMsg::Ready { name: "claude".into(), images: true, fork: true };
     let mut sent = agent_commands(g.update(Msg::Link(images), t0));
     sent.extend(agent_commands(g.update(Msg::Link(crate::core::app::LinkMsg::NameModel(Some("light".into()))), t0)));
     sent.extend(agent_commands(g.update(Msg::Link(crate::core::app::LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0)));

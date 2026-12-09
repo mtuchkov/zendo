@@ -1,7 +1,6 @@
 //! The tools of the board in the MCP server `zendo` (BOARD-1, BOARD-4 to BOARD-12, BOARD-26).
 
 use super::{Event, Journal, Kind, Msg, State, Status, inbox, inbox_of, new_id, owner_of};
-use crate::core::app::SESSIONS;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -25,11 +24,12 @@ pub fn call(ctx: &Ctx, name: &str, a: &Value) -> Option<Out> {
     let s = |k: &str| a[k].as_str().filter(|v| !v.trim().is_empty());
     Some(match name {
         "sessions" => Ok(super::tools_posts::sessions(ctx)),
+        "children" => Ok(super::tools_posts::children(ctx)),
         "ask" => initiate(ctx, Kind::Question, s("to"), s("text"), s("reply_to")),
         "assign" => assign(ctx, s("to"), s("text"), s("reply_to")),
         "answer" => respond(ctx, s("in_reply_to"), None, s("text")),
         "status" => respond(ctx, s("in_reply_to"), Some(s("status").and_then(Status::parse).ok_or("status is one of accepted, rejected, done, failed")), s("text")),
-        "invite" => invite(ctx, s("channel"), a["session"].as_u64().map(|n| n as usize)),
+        "invite" => invite(ctx, s("channel"), a["session"].as_u64().map(|n| n as usize).or_else(|| a["session"].as_str().and_then(super::ids::parse))),
         "leave" => leave(ctx, s("channel")),
         other => return super::tools_posts::call(ctx, other, a),
     })
@@ -45,7 +45,7 @@ pub(super) fn write(ctx: &Ctx, decide: impl FnOnce(&State) -> Result<Vec<Event>,
 
 /// The result of an initiation: its id and the command that waits for its response (BOARD-26).
 fn sent(ctx: &Ctx, id: &str) -> Value {
-    json!({ "id": id, "wait": format!("{} board watch --session {} --for {id}", ctx.exe, ctx.session) })
+    json!({ "id": id, "wait": format!("{} board watch --session {} --for {id}", ctx.exe, super::ids::show(ctx.session)) })
 }
 
 fn initiate(ctx: &Ctx, kind: Kind, to: Option<&str>, text: Option<&str>, reply_to: Option<&str>) -> Out {
@@ -126,7 +126,7 @@ fn check_response(st: &State, m: &Msg, s: usize, status: Option<Status>) -> Resu
 
 /// `invite`: the owner adds a session to its channel (BOARD-8).
 fn invite(ctx: &Ctx, channel: Option<&str>, session: Option<usize>) -> Out {
-    let session = session.filter(|n| *n < SESSIONS && *n != ctx.session).ok_or("session is one of the other sessions")?;
+    let session = session.filter(|n| super::ids::known(*n) && *n != ctx.session).ok_or("session is one of the other sessions")?;
     write(ctx, |st| {
         let ch = st.resolve(&ctx.repo, ctx.session, channel.unwrap_or_default()).filter(|c| owner_of(c) == Some(ctx.session)).ok_or(NOT_FOUND)?;
         Ok(vec![Event::Invite { repo: ctx.repo.clone(), channel: ch, session }])

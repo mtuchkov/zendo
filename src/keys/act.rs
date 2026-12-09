@@ -95,7 +95,9 @@ acts!(
         Newline = "newline", Backspace = "backspace", Delete = "delete",
         DeleteWord = "delete_word", Clear = "clear", Paste = "paste", Cut = "cut", Undo = "undo",
         Redo = "redo", Bold = "bold", Italic = "italic", NewThread = "new_thread",
-        Handoff = "handoff", InsertOutput = "insert_output", Templates = "templates", Back = "back",
+        Handoff = "handoff", InsertOutput = "insert_output", Templates = "templates",
+        SideOpen = "side_open", SideClose = "side_close", SideNext = "side_next", SidePrev = "side_prev",
+        Fork = "fork", Back = "back",
     }
 );
 

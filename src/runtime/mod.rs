@@ -23,6 +23,7 @@ pub mod range_scan;
 pub mod range_read;
 pub mod pointer;
 mod perform_files;
+mod perform_forks;
 mod perform_backup;
 pub mod services;
 pub mod sources;

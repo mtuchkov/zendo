@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-11-19"
-revision: "4"
+revision: "5"
 date: "2026-11-19"
 parent: "zendo.md"
 prev: "chat-messages.md"
 next: "activity.md"
 level: "the history of the messages of the user: per zendo session, the common history, and the arrows that go through it"
-note: "Draft of the request of the user on 2026-11-18. Revision 2: text chips in the history, `/clear` as a new thread, and a thread that sees the common history of its start, asked by the user on 2026-11-18. Approved by the user on 2026-11-18. Revision 3, asked and approved by the user on 2026-11-19: `/new <text>`, a command of zendo (HISTORY-8 to HISTORY-10, ADR 0027). HISTORY-8 to HISTORY-10 are new identifiers that the user approved. Revision 4, after the code review of 2026-11-19: the queue keeps `/new` as typed, and a question behind it goes to the new thread (HISTORY-10); `/new` does not go to Claude Code (HISTORY-11, a new identifier); approved by the user on 2026-11-19. On 2026-12-01 the text of HISTORY-2, 8 and 9 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of HISTORY-5 and 6 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft of the request of the user on 2026-11-18. Revision 2: text chips in the history, `/clear` as a new thread, and a thread that sees the common history of its start, asked by the user on 2026-11-18. Approved by the user on 2026-11-18. Revision 3, asked and approved by the user on 2026-11-19: `/new <text>`, a command of zendo (HISTORY-8 to HISTORY-10, ADR 0027). HISTORY-8 to HISTORY-10 are new identifiers that the user approved. Revision 4, after the code review of 2026-11-19: the queue keeps `/new` as typed, and a question behind it goes to the new thread (HISTORY-10); `/new` does not go to Claude Code (HISTORY-11, a new identifier); approved by the user on 2026-11-19. On 2026-12-01 the text of HISTORY-2, 8 and 9 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of HISTORY-5 and 6 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 5 (answer of the user on 2026-12-03): a new thread asks first while the checkout of the session has changes that are not committed (HISTORY-12, a new identifier); approved by the user on 2026-12-03."
 ---
 
 # Chat history
@@ -62,6 +62,7 @@ message that is the same as the last message of the thread, with the same chips,
 | HISTORY-9  | Event      | When the user sends `/new` with no text, the system shall start a new thread as the action `chat.new_thread` does and send nothing to the agent. | User, 2026-11-19 |
 | HISTORY-10 | State      | While the zendo session answers, the system shall queue `/new` as every question (CLAUDE-66), as the user typed it, and start the new thread when the turn ends; a question behind it in the queue goes to the new thread. | Design |
 | HISTORY-11 | Unwanted   | If Claude Code runs in the zendo session, then the system shall not send `/new` to Claude Code, shall keep it in the chat input, and shall say that the session is open in Claude Code. | Design |
+| HISTORY-12 | Unwanted   | If the checkout of the zendo session has changes that are not committed when the user starts a new thread (HISTORY-2, HISTORY-8, HISTORY-9), then the system shall ask the user before it starts the thread. | User, 2026-12-03 |
 
 Tests: `up_and_down_go_through_the_messages_of_the_session` (HISTORY-1, HISTORY-5, HISTORY-6),
 `ctrl_n_merges_the_session_into_the_common_history_by_time` (HISTORY-2, HISTORY-4),

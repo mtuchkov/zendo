@@ -32,6 +32,8 @@ pub enum Msg {
 /// A session as the parent knows it (COMP-7).
 #[derive(Clone, Debug, Default)]
 pub struct Session {
+    /// Its id: an agent session, or a fork of one (FORK-18).
+    pub id: usize,
     /// The agent session of its thread.
     pub thread: Option<String>,
     /// It waits for nothing: no answer runs and no question waits, or Claude Code runs.

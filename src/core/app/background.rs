@@ -81,7 +81,7 @@ fn owner(app: &App, under: u32, started: Instant) -> String {
         .map(session_key)
         .filter_map(|k| app.agent.threads().get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
         .max_by_key(|(_, s)| *s)
-        .map_or_else(|| crate::core::app::info::key(app), |(k, _)| k)
+        .map_or_else(|| crate::core::app::side_info::thread_key(app), |(k, _)| k)
 }
 
 #[cfg(test)]

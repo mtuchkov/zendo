@@ -96,8 +96,8 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     crate::core::app::chat::open_panel(app, cmds);
     let key = crate::core::app::info::key(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Clear });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Clear });
     // The chip brings the place and the task; the user writes the idea after it.
     super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).

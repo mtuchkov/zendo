@@ -17,6 +17,10 @@ pub struct AgentSession {
 
 pub struct ChatPane {
     sessions: Vec<AgentSession>,
+    /// The chat input of each tab of a side chat or a fork, by its slot (ASIDE-12).
+    tabs: BTreeMap<usize, Composer>,
+    /// The input of a slot that has none: empty.
+    blank: Composer,
     commands: Vec<Command>,
     /// The drafts in the state, and the last ones that the pane saw, with the time of their change.
     saved: BTreeMap<usize, InputDraft>,
@@ -26,7 +30,7 @@ pub struct ChatPane {
 
 impl Default for ChatPane {
     fn default() -> Self {
-        Self { sessions: (0..SESSIONS).map(|_| AgentSession::default()).collect(), commands: Vec::new(), saved: BTreeMap::new(), seen: BTreeMap::new(), changed: None }
+        Self { sessions: (0..SESSIONS).map(|_| AgentSession::default()).collect(), tabs: BTreeMap::new(), blank: Composer::default(), commands: Vec::new(), saved: BTreeMap::new(), seen: BTreeMap::new(), changed: None }
     }
 }
 
@@ -48,6 +52,8 @@ pub enum Msg {
     Tick(Instant),
     /// The drafts went to the state.
     Saved,
+    /// The tab with the input of slot `n` closed: its input goes (ASIDE-12).
+    Forget(usize),
 }
 
 /// What the chat pane tells its parent.
@@ -71,30 +77,44 @@ impl ChatPane {
             Msg::Load(drafts) => self.load(&drafts),
             Msg::Tick(now) => return self.due(now).then_some(Out::Due).into_iter().collect(),
             Msg::Saved => self.mark_saved(),
+            Msg::Forget(n) => drop(self.tabs.remove(&n)),
         }
         Vec::new()
     }
 
+    /// The input of slot `n`: of an agent session, or of a tab (ASIDE-12).
     pub fn composer(&self, n: usize) -> &Composer {
-        &self.sessions[n.min(SESSIONS - 1)].composer
+        match n {
+            n if n < SESSIONS => &self.sessions[n].composer,
+            n => self.tabs.get(&n).unwrap_or(&self.blank),
+        }
     }
 
     fn composer_mut(&mut self, n: usize) -> &mut Composer {
-        &mut self.sessions[n.min(SESSIONS - 1)].composer
+        if n < SESSIONS {
+            return &mut self.sessions[n].composer;
+        }
+        let commands = &self.commands;
+        self.tabs.entry(n).or_insert_with(|| {
+            let mut c = Composer::default();
+            c.update(ComposerMsg::Commands(commands.clone()));
+            c
+        })
     }
 
     /// The slash commands of the agent go to the input of every session.
     fn set_commands(&mut self, list: Vec<Command>) {
         self.commands = list;
-        for s in &mut self.sessions {
-            s.composer.update(ComposerMsg::Commands(self.commands.clone()));
-            s.composer.update(ComposerMsg::UpdateSlash);
+        for c in self.sessions.iter_mut().map(|s| &mut s.composer).chain(self.tabs.values_mut()) {
+            c.update(ComposerMsg::Commands(self.commands.clone()));
+            c.update(ComposerMsg::UpdateSlash);
         }
     }
 
     /// The session whose input has a chip that `f` picks.
     fn session_with(&self, f: impl Fn(&Chip) -> bool) -> Option<usize> {
-        self.sessions.iter().position(|s| s.composer.chips().iter().any(&f))
+        let tabs = self.tabs.iter().map(|(n, c)| (*n, c));
+        self.sessions.iter().map(|s| &s.composer).enumerate().chain(tabs).find(|(_, c)| c.chips().iter().any(&f)).map(|(n, _)| n)
     }
 
     /// The name of the image at `path` labels its chip, in the input of the session where the

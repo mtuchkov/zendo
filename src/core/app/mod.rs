@@ -64,6 +64,9 @@ use overlays::Overlay;
 pub mod rekey;
 pub mod tips;
 mod say;
+pub mod side_info;
+pub(crate) mod side_chat;
+pub mod forks;
 pub(crate) mod spec;
 pub(crate) mod selection;
 mod tab;
@@ -144,9 +147,8 @@ pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
 pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use crate::core::editor::Mode;
 pub use pointer::{Msg as PointerMsg, Pointer};
-pub use crate::core::editor::{Pos, Reader};
+pub use crate::core::editor::{Draft, Pass, Pos, Reader, Writer};
 pub use work::{Diffed, Work};
-pub use crate::core::editor::{Draft, Pass, Writer};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
 
 use crate::agent::{self, Attachment, Event};
@@ -199,7 +201,6 @@ pub struct Config {
     pub programs: crate::core::shared::Programs,
 }
 
-
 impl Config {
     /// The key of the threads in `.zendo/db.json`: the agent command, with the profile when there is
     /// one, so that each profile has threads of its own (PROFILE-4, PROFILE-6).
@@ -235,7 +236,6 @@ pub struct App {
     pub update: Update,
     /// The help of the keys: its pane, the keymap file, the problems of the keymap.
     pub key_help: KeyHelp,
-
 
     pub focus: Focus,
     /// The docs group: the documents, the editors, the writes, the undo history, the delta (COMP-8).

@@ -165,7 +165,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
     app.tab_run.update(TabMsg::Key);
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<crate::keys::ChatAct>(k) != Some(crate::keys::ChatAct::InsertOutput) {
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropPick });
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::DropPick });
     }
     // Any key ends a mouse selection; the text is already copied.
     app.pointer.update(PointerMsg::Clear);

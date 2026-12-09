@@ -37,6 +37,7 @@ impl Frame<'_> {
         out.extend(self.bg_toggle.map(|area| (area, Target::BgToggle)));
         out.extend(self.new_terminal_button.map(|area| (area, Target::NewTerminal)));
         out.extend(self.session_buttons.iter().map(|(area, n)| (*area, Target::Session(*n))));
+        out.extend(self.side_tabs.iter().map(|(area, key, close)| (*area, Target::SideTab(key.clone(), *close))));
         out.extend(self.tab_buttons.iter().map(|(area, i, close)| (*area, if *close { Target::TabClose(*i) } else { Target::Tab(*i) })));
         out.extend(self.back_button.map(|area| (area, Target::JumpBack)));
         let single = [(self.upgrade_button, Target::Upgrade), (self.spec_button, Target::Spec), (self.sound_button, Target::Sound), (self.find_regex, Target::FindRegex), (self.music_button, Target::Music)];

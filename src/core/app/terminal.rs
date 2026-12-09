@@ -43,7 +43,7 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
 pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
     let order = app.agent.cli().results();
     if order.is_empty() {
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropPick });
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::DropPick });
         return crate::core::app::info::flash(app, "no terminal has the result of a command yet");
     }
     let next = super::chat::input(app, cmds, crate::core::app::ComposerMsg::NextPick(order.len())).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0);

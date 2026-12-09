@@ -6,7 +6,7 @@ use crate::keys::Pane;
 
 /// The waiting view is on the thread `key`.
 pub(crate) fn holds(app: &App, key: &str) -> bool {
-    app.agent.hold().is_some_and(|h| session_key(h.n()) == key)
+    app.agent.hold().is_some_and(|h| crate::core::app::cli::key_of_slot(app, h.n()) == key)
 }
 
 /// The text of the bottom line of the waiting view (HANDOFF-7, HANDOFF-8).

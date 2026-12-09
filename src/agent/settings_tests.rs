@@ -90,6 +90,8 @@ fn shared() -> (Shared, UnboundedReceiver<Event>) {
         commands: Mutex::new(None),
         settings: Mutex::new(HashMap::new()),
         listed: Mutex::new(Vec::new()),
+        read_only: Mutex::new(std::collections::HashSet::new()),
+        forks: Mutex::new(std::collections::HashSet::new()),
     };
     (s, rx)
 }

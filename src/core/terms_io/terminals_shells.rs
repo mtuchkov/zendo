@@ -3,6 +3,32 @@ use super::*;
 use crate::session::output::Output;
 
 impl Terminals {
+    /// The slot of the terminal of the fork `zid` while it runs (FORK-20).
+    pub fn running_fork(&self, zid: usize) -> Option<usize> {
+        self.slot_of_fork(zid).filter(|n| self.running(*n))
+    }
+
+    /// The slot that the fork `zid` has, also while its terminal does not run.
+    pub fn slot_of_fork(&self, zid: usize) -> Option<usize> {
+        self.forks.iter().position(|f| *f == Some(zid)).map(|k| SESSIONS + TERMINALS + k)
+    }
+
+    /// The zendo session id of slot `n`: an agent session, or the fork of a fork slot.
+    pub fn zendo_id(&self, n: usize) -> usize {
+        n.checked_sub(SESSIONS + TERMINALS).and_then(|k| self.forks.get(k).copied().flatten()).unwrap_or(n)
+    }
+
+    /// The slot of the terminal of the fork `zid`: its slot, else a slot that never had a fork,
+    /// else one whose terminal ended, never the slot that waits for the end of a turn (`held`);
+    /// none when all are taken (FORK-20).
+    pub(in crate::core::terms_io) fn fork_slot(&mut self, zid: usize, held: Option<usize>) -> Option<usize> {
+        let first = SESSIONS + TERMINALS;
+        let ended = |k: &usize| self.slots[first + k].is_none() && Some(first + k) != held;
+        let k = self.forks.iter().position(|f| *f == Some(zid)).or_else(|| self.forks.iter().position(Option::is_none)).or_else(|| (0..self.forks.len()).find(ended))?;
+        self.forks[k] = Some(zid);
+        Some(first + k)
+    }
+
     /// Terminal `i` runs a command.
     pub fn busy(&self, i: usize) -> bool {
         self.slot(shell(i)).is_some_and(|slot| slot.fact.busy)
@@ -37,13 +63,13 @@ impl Terminals {
 
     /// The result of the last command of slot `n` (TERM-23).
     pub fn result(&self, n: usize) -> Option<Output> {
-        self.slot(n).filter(|_| n >= SESSIONS)?.fact.result.clone()
+        self.slot(n).filter(|_| !agent(n))?.fact.result.clone()
     }
 
     /// The terminals with a result: the one viewed last first, then the others (TERM-24, TERM-28,
     /// TERM-29).
     pub fn results(&self) -> Vec<usize> {
-        let rest = (SESSIONS..SLOTS).filter(|n| !self.viewed.contains(n));
+        let rest = (SESSIONS..SESSIONS + TERMINALS).filter(|n| !self.viewed.contains(n));
         self.viewed.iter().copied().chain(rest).filter(|n| self.result(*n).is_some()).collect()
     }
 

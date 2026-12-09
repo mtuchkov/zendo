@@ -9,11 +9,12 @@ use std::path::{Path, PathBuf};
 /// The files of `src` that start a program: the programs that the file names as a text, and what
 /// zendo needs them for. A program without a name in the file, as the command of the agent, is in
 /// the reason only.
-const KNOWN: [(&str, &[&str], &str); 20] = [
+const KNOWN: [(&str, &[&str], &str); 21] = [
     ("src/main.rs", &[], "zendo itself: the new version after an upgrade"),
     ("src/agent/acp.rs", &[], "the agent of the chat: the command of `--agent-cmd`"),
     ("src/agent/api/cli.rs", &[], "claude, by its path: the name model and its login check"),
     ("src/docs/disk.rs", &["git"], "a document as it is on main or in the last commit, and the last commit of a file for a recap"),
+    ("src/runtime/perform_forks.rs", &["git"], "changes that are not committed, before a fork closes or a new thread starts"),
     ("src/board/mod.rs", &["git"], "the main checkout of a worktree, for the board"),
     ("src/board/tools_posts.rs", &["git"], "the branch of a session"),
     ("src/music/output.rs", &["paplay", "aplay", "pw-cat"], "the sound of the music on Linux"),

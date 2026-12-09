@@ -16,7 +16,8 @@ use std::time::Instant;
 pub enum TermCmd {
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`; `env`: the variables of the agents (ENV-1).
-    Open { n: usize, command: crate::session::Command, env: std::collections::BTreeMap<String, String>, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
+    /// `zid`: the zendo session of the slot, whose MCP server it gets (SESSIONS-21, FORK-20).
+    Open { n: usize, zid: usize, command: crate::session::Command, env: std::collections::BTreeMap<String, String>, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
     /// Start the shell of terminal `i`; `shell`: its program, `env`: the variables of the agents
     /// for a shell (ENV-5), `home`: its home directory.
     OpenShell { i: usize, root: PathBuf, shell: Option<String>, env: std::collections::BTreeMap<String, String>, home: Option<PathBuf>, size: (u16, u16) },
@@ -46,6 +47,8 @@ pub enum Msg {
     OpenShell { i: usize, root: PathBuf },
     /// The program of slot `n` did not start.
     Failed(usize),
+    /// The slot of the terminal of the fork `zid`: its own, else a free one, never `held` (FORK-20).
+    ForkSlot { zid: usize, held: Option<usize> },
     /// Slot `n` shows now: it is the one viewed last.
     Touch(usize),
     /// Bytes for the program of slot `n`.
@@ -89,6 +92,8 @@ pub enum Out {
     Cmd(TermCmd),
     /// The answer to `CheckQuit`: the quit can decide with the terminals as they are.
     QuitReady(bool),
+    /// The answer to `ForkSlot`; none when all are taken.
+    ForkSlot(Option<usize>),
 }
 
 /// The terminals after the message: what they tell, and the commands for their service.
@@ -104,6 +109,7 @@ fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
         Msg::Open { n, command, id, prompt, root } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
         Msg::OpenShell { i, root } => t.open_shell(i, &root, asks),
         Msg::Failed(n) => t.failed(n),
+        Msg::ForkSlot { zid, held } => return vec![Out::ForkSlot(t.fork_slot(zid, held))],
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
         Msg::Paste { n, text, soft, submit } => t.paste(n, &text, soft, submit, asks),

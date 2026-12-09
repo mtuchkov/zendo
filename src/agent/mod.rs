@@ -5,6 +5,7 @@
 
 mod acp;
 pub mod api;
+mod fork;
 mod model;
 mod sessions;
 mod settings;
@@ -99,6 +100,9 @@ pub enum Cmd {
     Cancel { key: String },
     /// Forget the thread of `key`; the next prompt starts a new session.
     Forget { key: String },
+    /// Fork the session `from` into a new thread `key`, with the MCP servers of the thread
+    /// `servers_of`; a `read_only` fork answers no to each permission (ADR 0032, ASIDE-1, ASIDE-2).
+    Fork { key: String, from: String, servers_of: String, read_only: bool },
     /// Start a new session for `key` with the model of the agent that `model` names, if the agent
     /// has one; else with its default model (NAMES-12, NAMES-13).
     Model { key: String, model: String },
@@ -165,7 +169,7 @@ impl ToolInfo {
 
 #[derive(Clone, Debug)]
 pub enum Event {
-    Ready { agent: String, can_load: bool, can_image: bool },
+    Ready { agent: String, can_load: bool, can_image: bool, can_fork: bool },
     Session { key: String, id: String, resumed: bool },
     UserText { key: String, text: String },
     /// History replayed while an earlier thread loads.
@@ -181,6 +185,9 @@ pub enum Event {
     Blocked { key: String, title: String },
     TurnEnd { key: String, stop: String },
     Error { key: Option<String>, text: String },
+    /// The agent cannot make the fork of `key` at all: it does not fork, or it has no read-only mode
+    /// for a read-only fork (ASIDE-6).
+    Refused { key: String, text: String },
     Exited { text: String },
     /// The slash commands of the agent: name, description, and the hint of its input.
     Commands { list: Vec<Command> },
@@ -227,6 +234,8 @@ pub fn spawn(command: String, env: BTreeMap<String, String>, cwd: PathBuf, log: 
         commands: Mutex::new(None),
         settings: Mutex::new(HashMap::new()),
         listed: Mutex::new(Vec::new()),
+        read_only: Mutex::new(std::collections::HashSet::new()),
+        forks: Mutex::new(std::collections::HashSet::new()),
     });
     tokio::spawn(async move {
         let s = shared.clone();

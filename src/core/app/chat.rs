@@ -43,7 +43,7 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     if app.state.tree {
         crate::core::app::info::scan_tree(app, cmds);
     }
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::ClosePicks });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::ClosePicks });
     open_panel(app, cmds);
     let f = app.keys.hint(crate::keys::Pane::Global, &format!("session_{}", app.state.session), "");
     crate::core::app::info::flash(app, format!("agent session {}{}", app.state.session + 1, if f.is_empty() { f } else { format!(" · {f}") }));
@@ -52,7 +52,8 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
 /// Open the session of the chat before the first question: the last session shows its
 /// messages, and the agent sends its slash commands.
 pub(crate) fn open_session(app: &mut App, cmds: &mut Commands) {
-    let key = crate::core::app::info::key(app);
+    // A side chat gets its session from a fork at its first question (ASIDE-1).
+    let key = crate::core::app::side_info::thread_key(app);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Open(key)));
 }
 
@@ -69,12 +70,19 @@ pub(crate) fn ask_about(app: &mut App, cmds: &mut Commands, question: String, sc
 }
 
 /// A question as the transcript shows it and as it goes to the agent (CLAUDE-59, CLAUDE-62).
-fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
+pub(crate) fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
+    // `/side`, `/btw` and `/fork` are commands of zendo: a tab of the second row (ASIDE-7, FORK-6).
+    if crate::core::side_chats::strip_side(&question).or(crate::core::side_chats::strip_fork(&question)).is_some() {
+        return crate::core::app::forks::open_tab(app, cmds, Question { shown, text: question, doc: q.doc }, scope);
+    }
     // `/new` is a command of zendo: a new thread, then the text (HISTORY-8, ADR 0027). The
     // queue keeps the command as the user typed it; the new thread shows the text (CLAUDE-34).
     let text_of_new = fresh::strip_new(&question).map(str::to_string);
     let is_new = text_of_new.is_some();
+    if !crate::core::app::side_chat::may_start_thread(app, cmds, &Question { shown: shown.clone(), text: question.clone(), doc: q.doc.clone() }, &scope, is_new) {
+        return;
+    }
     let question = text_of_new.unwrap_or(question);
     if (question.is_empty() && !is_new) || crate::core::app::cli::cli_blocks(app, cmds) {
         return;
@@ -115,6 +123,17 @@ pub(crate) fn dispatch(app: &mut App, cmds: &mut Commands, key: String, out: Out
     }
     // The session that the repository kept before this question (CLAUDE-5, CLAUDE-40).
     let known = app.state.session(&app.cfg.threads_key(), &key);
+    // The first question of a tab forks the session of its thread first (ASIDE-1, FORK-1).
+    if crate::core::side_chats::is_tab(&key) && known.is_none() && app.agent.threads().get(&key).is_none_or(|t| t.session.is_none()) {
+        return crate::core::app::side_chat::fork_side(app, cmds, key, out);
+    }
+    let out = Outgoing { text: crate::core::app::side_chat::bounded(app, cmds, &key, out.text), ..out };
+    send_now(app, cmds, key, out, known);
+}
+
+/// Send `out` to the agent in the thread `key` now, as it is: a message of the board takes no
+/// boundary and no notice of a fork.
+pub(crate) fn send_now(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing, known: Option<String>) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Send { key, out, known, now: app.now.instant }));
 }
 
@@ -212,64 +231,6 @@ pub(crate) fn save_drafts(app: &mut App, cmds: &mut Commands) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Chat(ChatMsg::Saved));
 }
 
-/// The text of a question with its context, and the file to attach: the file on screen when
-/// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).
-/// `doc`: the file that the question is about, in place of the file on screen. A question in
-/// the queue goes to the thread as the questions before it leave it (HISTORY-10).
-fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, (Option<PathBuf>, Option<PathBuf>)) {
-    let mut text = String::new();
-    if fresh || !app.agent.threads().get(key).is_some_and(Thread::primed_for_next) {
-        text.push_str(app.docs.files().prompt_text());
-        text.push_str("\n\n");
-    }
-    let mut file = (None, None);
-    if let Some(p) = doc {
-        file = (file_lines(app, &p, key, fresh, &mut text), Some(p));
-    } else if scope == ALL_KEY {
-        text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", app.cfg.notes_dir.display()));
-    } else if crate::core::app::chip_keys::doc_line(app, Pass::Front) == Some(false) {
-        // The user unselected the open document: nothing of it goes (CLAUDE-55).
-    } else if app.docs.files().open_missing() {
-        // No version of the document in this session: no note file (FILES-40).
-    } else if let Some(p) = app.docs.files().current().map(|p| crate::core::app::version::session_path(app, p)).filter(|_| scope != NEW_KEY) {
-        file = (file_lines(app, &p, key, fresh, &mut text), Some(p));
-        if app.docs.writer().mode() == Mode::Write
-            && let Some(line) = app.docs.writer().editor().lines.get(app.docs.writer().editor().row).filter(|l| !l.trim().is_empty()) {
-                text.push_str(&format!("Current line: {line}\n"));
-            }
-    } else {
-        text.push_str(&format!("The note is not saved yet. Its text:\n{}\n", app.docs.writer().editor().text()));
-    }
-    if let Some(c) = input(app, cmds, crate::core::app::ComposerMsg::TakeContext).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Context(v) = o { Some(v) } else { None }).flatten() {
-        text.push_str(&c);
-        text.push('\n');
-    }
-    if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
-        text.push_str(&crate::core::app::board::board_posts_context(app, n));
-    }
-    text.push_str(&format!("Question: {question}"));
-    (text, file)
-}
-
-/// The lines of a question for the file `p`: its rules, when the file did not go with one of
-/// the last questions, and its path. The file to attach, when it has to go.
-fn file_lines(app: &App, p: &Path, key: &str, fresh: bool, text: &mut String) -> Option<PathBuf> {
-    let rel = crate::core::app::info::rel(app, p);
-    let goes = fresh || !app.agent.threads().get(key).is_some_and(|t| t.sent_lately_for_next(&rel));
-    if goes {
-        text.push_str(&rules_for(app, p));
-    }
-    text.push_str(&format!("Note file: {}\n", p.display()));
-    goes.then(|| p.to_path_buf())
-}
-
-/// The rules of project-structure.toml for a file: project rules first, then each folder.
-fn rules_for(app: &App, p: &Path) -> String {
-    let Some(st) = app.docs.files().structure() else { return String::new() };
-    let rules = st.rules_for(app.docs.files().store().rel(p));
-    if rules.is_empty() { rules } else { rules + "\n" }
-}
-
 fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
     let label = super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: label, context: None, attach: Some(a), at_end: false }));
     crate::core::app::info::flash(app, format!("attached {}", label.trim_matches([chips::OPEN, chips::CLOSE])));
@@ -277,7 +238,7 @@ fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
 
 /// A message of the chat input of the active agent session; its outs come back to the caller.
 pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: crate::core::app::ComposerMsg) -> Vec<crate::core::app::ComposerOut> {
-    let session = app.state.session;
+    let session = crate::core::app::side_info::input_slot(app);
     input_of(app, cmds, session, msg)
 }
 
@@ -296,3 +257,7 @@ pub(crate) fn input_of(app: &mut App, cmds: &mut Commands, session: usize, msg: 
 pub(crate) fn label_of(outs: Vec<crate::core::app::ComposerOut>) -> String {
     outs.into_iter().find_map(|o| if let crate::core::app::ComposerOut::Label(l) = o { Some(l) } else { None }).unwrap_or_default()
 }
+
+#[path = "chat_prompt.rs"]
+mod prompt;
+use prompt::prompt_text;

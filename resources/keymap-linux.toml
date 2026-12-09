@@ -199,6 +199,11 @@ new_thread = ["ctrl-n"]  # new thread
 handoff = ["ctrl-o"]  # open the Claude Code session; with a terminal in the chat pane, the full screen
 insert_output = ["alt-o"]  # put the result of the last command of a terminal into the input; again: the next terminal
 templates = ["ctrl-t"]  # add a template: the agent writes a new document from it
+side_open = ["alt-j"]  # open a side chat: a read-only fork of the thread
+side_close = ["alt-k"]  # close the side chat or the fork that shows
+side_next = ["alt-l"]  # the next tab of the side chats and forks
+side_prev = ["alt-h"]  # the previous tab of the side chats and forks
+fork = ["alt-f"]  # make a fork of the thread: a child session in its own worktree
 
 # panes and view
 back = ["esc"]  # stop the answer / back to the note

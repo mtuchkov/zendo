@@ -4,7 +4,7 @@
 //! snapshots of the screens that come as messages (MODEL-2, MODEL-5, ADR 0028).
 use super::TermCmd;
 use crate::core::shared::SESSIONS;
-use crate::session::{Command, Fact, Message, News, SLOTS, Snap, State, TERMINALS, shell};
+use crate::session::{Command, FORK_SLOTS, Fact, Message, News, SLOTS, Snap, State, TERMINALS, agent, shell};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -37,6 +37,8 @@ pub struct Terminals {
     /// The terminals that the user viewed, the last one first (TERM-24).
     viewed: Vec<usize>,
     pub(super) slots: Vec<Option<Slot>>,
+    /// The zendo session id of the fork of each fork slot (FORK-20).
+    forks: Vec<Option<usize>>,
     /// The size of the screen of a session: rows, columns.
     size: (u16, u16),
     /// The size of a terminal in the chat pane.
@@ -70,6 +72,7 @@ impl Default for Terminals {
             shell_env: Default::default(),
             viewed: Vec::new(),
             slots: (0..SLOTS).map(|_| None).collect(),
+            forks: vec![None; FORK_SLOTS],
             size,
             pane_size: size,
             sizes: vec![size; SLOTS],
@@ -111,7 +114,7 @@ impl Terminals {
 
     /// The Claude Code sessions that run, and the terminals that run a command.
     pub fn count(&self) -> usize {
-        self.slots.iter().enumerate().filter(|(n, s)| s.as_ref().is_some_and(|slot| *n < SESSIONS || slot.fact.busy)).count()
+        self.slots.iter().enumerate().filter(|(n, s)| s.as_ref().is_some_and(|slot| agent(*n) || slot.fact.busy)).count()
     }
 
     pub fn state(&self, n: usize) -> Option<State> {
@@ -150,7 +153,7 @@ impl Terminals {
             return;
         }
         self.started(n, State::Works, self.size);
-        asks.push(TermCmd::Open { n, command: command.clone(), env: self.env.clone(), id: id.to_string(), prompt: prompt.map(str::to_string), root: root.to_path_buf(), size: self.size });
+        asks.push(TermCmd::Open { n, zid: self.zendo_id(n), command: command.clone(), env: self.env.clone(), id: id.to_string(), prompt: prompt.map(str::to_string), root: root.to_path_buf(), size: self.size });
     }
 
     /// Start terminal `i` in `root`, if its shell does not run (TERM-12).

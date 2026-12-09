@@ -8,7 +8,10 @@ pub struct ChatPlaces {
     pub side: Rect,
     /// The texts of the buttons of the agent sessions, when they fit in one row at the top.
     pub agents: Option<Vec<String>>,
-    /// The area under the row of the agent buttons, left of the edge.
+    /// The second row of the tabs of the side chats and the forks, when it shows (ASIDE-5,
+    /// ASIDE-23).
+    pub tabs: Option<Rect>,
+    /// The area under the row of the agent buttons and the second row, left of the edge.
     pub inner: Rect,
     /// The area of a terminal that shows in the pane, under its head line (TERM-37, TERM-40).
     pub terminal: Rect,
@@ -41,10 +44,13 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
     let side = Rect { x: area.right().saturating_sub(BUTTON_W + 1), width: BUTTON_W, ..area };
     let agents = agent_row(app, width as usize);
     let top = u16::from(agents.is_some());
+    // The second row stays above the header, also when the buttons are on the right edge (ASIDE-23).
+    let tabs = super::side_tabs::shows(app).then_some(Rect { x: area.x + 3, y: area.y + top, width, height: 1 });
+    let top = top + u16::from(tabs.is_some());
     let inner = Rect { x: area.x + 3, y: area.y + top, width, height: area.height.saturating_sub(top) };
     let terminal = Rect { y: inner.y + 2, height: inner.height.saturating_sub(2), ..inner };
     let rows = app.agent.cli().pane().is_none().then(|| chat_rows(app, inner));
-    ChatPlaces { side, agents, inner, terminal, rows }
+    ChatPlaces { side, agents, tabs, inner, terminal, rows }
 }
 
 fn chat_rows(app: &App, inner: Rect) -> ChatRows {

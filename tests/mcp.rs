@@ -42,8 +42,8 @@ fn zendo_mcp_answers_with_its_session() {
     assert_eq!(session_id(&r), 2);
 }
 
-// SESSIONS-21: zendo starts Claude Code of session 2 with `--mcp-config`; the server in that config
-// answers with session 2.
+// SESSIONS-21, SESSIONS-23: zendo starts Claude Code of agent session 1 (`F7`) with `--mcp-config`;
+// the server in that config answers with zendo session 1, as the server of its chat does.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_claude_code_session_gets_the_server_of_its_session() {
     let root = repo("mcp-cli", &[("docs/notes/2026-11-13-a.md", "# A\n")]);
@@ -61,7 +61,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
     let cfg: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     let server = &cfg["mcpServers"]["zendo"];
     let server_args: Vec<String> = serde_json::from_value(server["args"].clone()).unwrap();
-    assert_eq!(session_id(&ask(env!("CARGO_BIN_EXE_zendo"), &server_args)), 2);
+    assert_eq!(session_id(&ask(env!("CARGO_BIN_EXE_zendo"), &server_args)), 1);
     assert!(std::path::Path::new(server["command"].as_str().unwrap()).is_absolute());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

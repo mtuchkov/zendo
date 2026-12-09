@@ -29,6 +29,8 @@ pub struct Agent {
     titles: crate::core::titles::Titles,
     /// The job of the agent in the background, and the recaps, reviews and metadata that wait.
     jobs: crate::core::jobs::Jobs,
+    /// The side chats and the forks of the agent sessions, the second row of tabs (ASIDE, FORK).
+    sides: crate::core::side_chats::SideChats,
 }
 
 /// A message of the agent group: the message of one child (COMP-5).
@@ -46,6 +48,7 @@ pub enum Msg {
     /// The slash commands of the agent, for the chat inputs.
     Commands(Vec<crate::agent::Command>),
     Jobs(crate::core::jobs::Msg),
+    Sides(crate::core::side_chats::Msg),
     /// The drafts of the chat inputs: their load, the look at their changes, their save.
     Chat(crate::core::app::ChatMsg),
     /// A message of the chat input of agent session `session`: its changes, its edits, its chip
@@ -75,6 +78,7 @@ pub enum Out {
     View(crate::core::app::ViewOut),
     TermIo(crate::core::terms_io::Out),
     Jobs(crate::core::jobs::Out),
+    Sides(crate::core::side_chats::Out),
     Input { session: usize, out: crate::core::app::ComposerOut },
     Edit { session: usize, out: crate::core::chat_input::Out },
     Window { session: usize, out: crate::core::chat_input::window::Out },
@@ -155,6 +159,16 @@ impl Agent {
             Msg::Input { session, msg } => self.chat_msg(session, ChatMsg::Input { session, msg }, out),
             Msg::Chat(msg) => self.chat_msg(0, msg, out),
             Msg::Jobs(msg) => self.jobs.update(msg).into_iter().for_each(|o| self.job_said(o, now, out)),
+            Msg::Sides(msg) => {
+                let outs = self.sides.update(msg);
+                // A tab that closes takes its chat input with it (ASIDE-12).
+                for o in &outs {
+                    if let crate::core::side_chats::Out::Closed { input, .. } = o {
+                        self.chat.update(ChatMsg::Forget(*input));
+                    }
+                }
+                out.extend(outs.into_iter().map(Out::Sides));
+            }
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             Msg::TermIo(msg) => out.extend(crate::core::terms_io::update(&mut self.cli, msg).into_iter().map(term_io_said)),
@@ -210,6 +224,12 @@ impl Agent {
             T::Prompt { key, known, text, attach, reads } => {
                 self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Prompt { key, known, text, attach, reads })), now, out);
             }
+            // The answer of the user to an edit of a fork outside its worktree goes to the
+            // permission of the agent (FORK-10).
+            T::Reply { request, picks } if (crate::core::side_chats::FORK_ASK..crate::core::board_link::BOARD_REQUEST).contains(&request) => {
+                let option = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).cloned();
+                self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Answer { request: request - crate::core::side_chats::FORK_ASK, option })), now, out);
+            }
             T::Reply { request, picks } => {
                 let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
                 let board = self.board.update(crate::core::board_link::Msg::Reply { request, to });
@@ -225,7 +245,9 @@ impl Agent {
             }
             T::Held(key) => {
                 out.push(Out::Reload);
-                self.route(Msg::Hold(crate::core::hold::Msg::TurnEnded(session_of(&key))), now, out);
+                // The slot of a fork is the one that its terminal has (FORK-20).
+                let n = crate::core::side_chats::fork_id(&key).and_then(|zid| self.cli.slot_of_fork(zid)).unwrap_or_else(|| session_of(&key));
+                self.route(Msg::Hold(crate::core::hold::Msg::TurnEnded(n)), now, out);
             }
             other => out.push(Out::Transcript(other)),
         }
@@ -237,14 +259,14 @@ impl Agent {
         let mut late = false;
         for o in outs {
             match o {
-                H::Cancel(n) => self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Cancel { key: crate::core::app::session_key(n) })), now, out),
+                H::Cancel(n) => self.route(Msg::Link(crate::core::app::LinkMsg::Send(crate::agent::Cmd::Cancel { key: self.key_of_slot(n) })), now, out),
                 H::Late(n) => {
-                    self.route(Msg::Transcript(T::Late { key: crate::core::app::session_key(n), now }), now, out);
+                    self.route(Msg::Transcript(T::Late { key: self.key_of_slot(n), now }), now, out);
                     late = true;
                 }
                 // The queued questions go to the chat input first (HANDOFF-11).
                 H::Start { n, stopped } => {
-                    self.route(Msg::Transcript(T::TakeQueue(crate::core::app::session_key(n))), now, out);
+                    self.route(Msg::Transcript(T::TakeQueue(self.key_of_slot(n))), now, out);
                     out.push(Out::StartCli { n, stopped });
                 }
             }
@@ -253,6 +275,13 @@ impl Agent {
         if late {
             out.push(Out::Flash("the turn did not stop within 5 s: {cli} started anyway".into()));
         }
+    }
+}
+
+impl Agent {
+    /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
+    fn key_of_slot(&self, n: usize) -> String {
+        if n < crate::core::app::SESSIONS { crate::core::app::session_key(n) } else { crate::core::side_chats::fork_key(self.cli.zendo_id(n)) }
     }
 }
 

@@ -1,0 +1,69 @@
+//! The second row of tabs under the buttons of the agent sessions: the thread, then each side chat
+//! and each fork of the active agent session (ASIDE-5, ASIDE-9 to ASIDE-11, ASIDE-20, ASIDE-23).
+use super::*;
+
+/// The spinner of a tab whose agent works (ASIDE-10).
+const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
+
+/// The second row shows: the active agent session has a side chat or a fork (ASIDE-5).
+pub(crate) fn shows(app: &App) -> bool {
+    !app.agent.sides().of(crate::core::app::side_info::side_session(app)).is_empty()
+}
+
+/// The texts of the tabs of agent session `n`: the thread by the name of the session, then each tab
+/// with a spinner while its agent works and `!` while its agent asks (ASIDE-9, ASIDE-10,
+/// ASIDE-20). The key of each tab; none: the thread.
+pub(crate) fn tabs(app: &App, n: usize, now: crate::core::app::At) -> Vec<(String, Option<String>)> {
+    let name = crate::core::work::names::session_name(app, n).filter(|s| !s.is_empty()).unwrap_or_else(|| "thread".into());
+    let sides = app.agent.sides().of(n).iter().map(|s| {
+        let t = app.agent.threads().get(s.key());
+        let busy = t.and_then(|t| t.busy).map(|b| format!(" {}", SPIN[(now.since(b).as_millis() / 300) as usize % 4])).unwrap_or_default();
+        let asks = if t.is_some_and(|t| t.asking().is_some()) { "!" } else { "" };
+        (format!(" {}{asks}{busy} ", s.label()), Some(s.key().to_string()))
+    });
+    std::iter::once((format!(" {name} "), None)).chain(sides).collect()
+}
+
+/// A question of the agent of one of the tabs of agent session `n` waits for the user (ASIDE-20).
+pub(crate) fn asks(app: &App, n: usize) -> bool {
+    n < crate::core::app::SESSIONS && app.agent.sides().of(n).iter().any(|s| app.agent.threads().get(s.key()).is_some_and(|t| t.asking().is_some()))
+}
+
+/// Shorten the texts of the tabs until they fit `room` columns, as the session buttons do: the
+/// longest name loses its end, and a tab keeps its first two words (ASIDE-9).
+fn fit(mut tabs: Vec<(String, Option<String>)>, room: usize) -> Vec<(String, Option<String>)> {
+    let width = |t: &[(String, Option<String>)]| t.iter().map(|(s, k)| s.width() + 1 + if k.is_some() { 2 } else { 0 }).sum::<usize>();
+    let least = |s: &str, side: bool| if side { s.split_whitespace().take(2).map(|w| w.chars().count() + 1).sum::<usize>() + 2 } else { 5 };
+    while width(&tabs) > room {
+        let longer = tabs.iter_mut().filter(|(s, k)| s.chars().count() > least(s, k.is_some()));
+        let Some((s, _)) = longer.max_by_key(|(s, _)| s.chars().count()) else { break };
+        let keep: String = s.trim_end().trim_end_matches('…').chars().collect();
+        *s = format!("{}… ", keep.chars().take(keep.chars().count().saturating_sub(1)).collect::<String>());
+    }
+    tabs
+}
+
+/// The second row at `row`, while the active agent session has a tab: the active tab in the accent
+/// color, the others in the second accent, a `×` on each tab but the thread (ASIDE-5, ASIDE-10).
+pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
+    let n = crate::core::app::side_info::side_session(app);
+    if !shows(app) || row.height == 0 {
+        return;
+    }
+    let shown = app.agent.sides().shown(n).map(str::to_string);
+    let mut x = row.x;
+    for (text, key) in fit(tabs(app, n, fr.now()), row.width as usize) {
+        let style = Style::new().bg(if key == shown { t.acc } else { t.acc2 }).fg(t.bg).add_modifier(Modifier::BOLD);
+        let r = Rect { x, width: (text.width() as u16).min(row.right().saturating_sub(x)), height: 1, ..row };
+        f.render_widget(Paragraph::new(Line::styled(text, style)), r);
+        fr.side_tabs.push((r, key.clone(), false));
+        x = r.right();
+        if key.is_some() && x + 2 <= row.right() {
+            let c = Rect { x, width: 2, ..r };
+            f.render_widget(Paragraph::new(Line::styled("× ", style)), c);
+            fr.side_tabs.push((c, key, true));
+            x = c.right();
+        }
+        x += 1;
+    }
+}

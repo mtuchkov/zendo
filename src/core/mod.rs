@@ -21,6 +21,7 @@ pub mod picker;
 pub mod recaps;
 pub mod reviews;
 pub mod side;
+pub mod side_chats;
 pub mod status;
 pub mod tabs;
 pub mod terms_io;

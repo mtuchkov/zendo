@@ -32,6 +32,7 @@ mod read_window;
 mod review;
 mod rekey;
 mod screen;
+mod side_tabs;
 mod status;
 mod tab_row;
 mod back_button;

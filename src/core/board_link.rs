@@ -144,9 +144,9 @@ impl BoardLink {
             Msg::Tick { .. } if std::mem::take(&mut self.stirred) => self.ask(BoardAsk::Poll),
             Msg::Tick { sessions, offline } => {
                 let mut out = if offline { Vec::new() } else { self.deliver(&sessions) };
-                out.extend(self.watched());
+                out.extend(self.watched(&sessions));
                 out.extend(self.choose());
-                self.new_threads(sessions.into_iter().map(|s| s.thread).collect());
+                self.new_threads(sessions.into_iter().filter(|s| s.id < SESSIONS).map(|s| s.thread).collect());
                 self.leases();
                 return out;
             }
@@ -176,10 +176,10 @@ impl BoardLink {
     /// wins come back with the answer of the journal. Offline, no agent runs: the messages wait
     /// for a zendo that can deliver them (BOARD-1 to BOARD-3, BOARD-37).
     fn deliver(&mut self, sessions: &[Session]) -> Vec<Out> {
-        let running = |n: usize| sessions.get(n).is_some_and(|s| s.running);
+        let running = |n: usize| sessions.iter().any(|s| s.id == n && s.running);
         let mut claims = Vec::new();
         let mut out = Vec::new();
-        for (r, _) in sessions.iter().enumerate().filter(|(_, s)| s.ready) {
+        for r in sessions.iter().filter(|s| s.ready).map(|s| s.id) {
             let ids: Vec<String> = self.state.pending(&self.repo, r, &running).iter().map(|m| m.id.clone()).collect();
             if ids.is_empty() {
                 continue;
@@ -200,9 +200,9 @@ impl BoardLink {
     }
 
     /// The messages that a watch printed, once each (BOARD-21).
-    fn watched(&mut self) -> Vec<Out> {
+    fn watched(&mut self, sessions: &[Session]) -> Vec<Out> {
         let mut out = Vec::new();
-        for r in 0..SESSIONS {
+        for r in sessions.iter().map(|s| s.id) {
             for m in self.state.taken_as(&self.repo, r, crate::board::How::Watched) {
                 if self.shown.insert(m.id.clone()) {
                     out.push(Out::Watched { session: r, msg: m.clone() });

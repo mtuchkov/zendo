@@ -72,9 +72,9 @@ impl Services {
     fn term(&mut self, command: TermCmd) {
         let failed = |sink: &UnboundedSender<Msg>, n: usize, error: std::io::Error| drop(sink.send(Msg::TermFailed { n, error: error.to_string() }));
         match command {
-            TermCmd::Open { n, command, env, id, prompt, root, size } => {
+            TermCmd::Open { n, zid, command, env, id, prompt, root, size } => {
                 let resume = Resume { id: &id, prompt: prompt.as_deref() };
-                if let Err(error) = self.terms.open(n, (&command, &env), resume, &root, size) {
+                if let Err(error) = self.terms.open((n, zid), (&command, &env), resume, &root, size) {
                     failed(&self.sink, n, error);
                 }
             }

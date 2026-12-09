@@ -28,7 +28,7 @@ pub fn doc_line(app: &App, pass: Pass) -> Option<bool> {
 pub(crate) fn doc_msg(app: &mut App, cmds: &mut crate::core::app::Commands, toggle: bool) {
     use crate::core::chat_input::window::Msg;
     if let Some((id, stamp)) = doc_id(app, Pass::Front) {
-        chip_msg(app, cmds, app.state.session, if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
+        chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), if toggle { Msg::ToggleDoc { id, stamp } } else { Msg::SyncDoc { id, stamp } });
     }
 }
 
@@ -40,7 +40,7 @@ pub(crate) fn key_chip_view(app: &mut App, cmds: &mut crate::core::app::Commands
     use crate::core::app::ChipMove;
     let page = chip_view_cells(app).1.max(1) as isize;
     let by = match app.keys.get::<ChipAct>(&k) {
-        _ if k.code == KeyCode::Esc => return chip_msg(app, cmds, app.state.session, Msg::Close),
+        _ if k.code == KeyCode::Esc => return chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), Msg::Close),
         Some(ChipAct::Up) => ChipMove::Rows(-1),
         Some(ChipAct::Down) => ChipMove::Rows(1),
         Some(ChipAct::PageUp) => ChipMove::Rows(-page),
@@ -56,7 +56,7 @@ pub(crate) fn key_chip_view(app: &mut App, cmds: &mut crate::core::app::Commands
 /// (CLAUDE-50).
 pub(crate) fn scroll_chip_view(app: &mut App, cmds: &mut crate::core::app::Commands, by: crate::core::app::ChipMove) {
     let width = chip_view_cells(app).0;
-    chip_msg(app, cmds, app.state.session, crate::core::chat_input::window::Msg::Scroll { by, width });
+    chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::Scroll { by, width });
 }
 
 /// The cells of the text of the chip window on the screen: its width and its height; the width of

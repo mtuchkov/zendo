@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn the_board_runs_alone() {
     let mut b = BoardLink::open("/board", "r".into());
-    let session = |thread: &str| Session { thread: Some(thread.into()), ready: true, running: true };
+    let session = |thread: &str| Session { id: 0, thread: Some(thread.into()), ready: true, running: true };
     assert!(b.update(Msg::Tick { sessions: vec![session("a")], offline: false }).is_empty());
     b.update(Msg::Tick { sessions: vec![session("b")], offline: false });
     assert!(b.asks.iter().any(|ask| matches!(ask, BoardAsk::Append(events) if matches!(events.as_slice(), [Event::ThreadEnd { session: 0, .. }]))), "{:?}", b.asks);
@@ -31,7 +31,7 @@ fn line(at: u64, m: crate::board::Msg) -> crate::board::Line {
 
 /// The sessions, each ready and running.
 fn ready() -> Vec<Session> {
-    (0..SESSIONS).map(|_| Session { thread: None, ready: true, running: true }).collect()
+    (0..SESSIONS).map(|id| Session { id, thread: None, ready: true, running: true }).collect()
 }
 
 // COMP-4, BOARD-2, BOARD-10, BOARD-12, BOARD-37: the deliveries alone: a message for a session

@@ -168,10 +168,10 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
     if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
         app.focus = Focus::Claude;
-        return crate::core::app::chip_keys::chip_msg(app, cmds, app.state.session, crate::core::chat_input::window::Msg::ClickChip { label, at: app.now.instant });
+        return crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::ClickChip { label, at: app.now.instant });
     }
     if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
-        return crate::core::app::chip_keys::chip_msg(app, cmds, app.state.session, crate::core::chat_input::window::Msg::ClickMessage { content, at: app.now.instant });
+        return crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::ClickMessage { content, at: app.now.instant });
     }
     if p.on(&Target::DocLine) {
         return crate::core::app::chip_keys::doc_msg(app, cmds, true);
@@ -224,6 +224,8 @@ fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
         crate::core::app::count::count_session_button(app, cmds, n);
         if n < SESSIONS { crate::core::app::chat::switch_session(app, cmds, n) } else { crate::core::app::terminal::open_terminal(app, cmds, n - SESSIONS) }
+    } else if let Some((key, close)) = p.find(|t| if let Target::SideTab(key, close) = t { Some((key.clone(), *close)) } else { None }) {
+        crate::core::app::side_chat::click_side_tab(app, cmds, key, close);
     } else if p.on(&Target::NewTerminal) {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::New));
     } else if p.on(&Target::BgToggle) {

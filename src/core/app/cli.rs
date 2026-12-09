@@ -14,7 +14,15 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
     if crate::core::app::info::handoff_cli(app).is_none() {
         return crate::core::app::info::flash(app, format!("{} has no command line with a resume", crate::core::app::info::agent_label(app)));
     }
-    let (n, key) = (active(app), crate::core::app::info::key(app));
+    let key = crate::core::app::info::key(app);
+    // A fork goes on in a terminal of its own (FORK-20).
+    let n = match crate::core::side_chats::fork_id(&key) {
+        Some(zid) => match fork_slot(app, cmds, zid) {
+            Some(n) => n,
+            None => return crate::core::app::info::flash(app, "too many forks run in terminals: end one first"),
+        },
+        None => active(app),
+    };
     if app.agent.cli().running(n) {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(Some(n))));
         return;
@@ -32,7 +40,7 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
         return;
     }
     let Some(cmd) = crate::core::app::info::handoff_cli(app) else { return };
-    let key = session_key(n);
+    let key = key_of_slot(app, n);
     let id = app.agent.threads().get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key));
     let Some(id) = id else {
         return crate::core::app::info::flash(app, "no thread yet: ask something first");
@@ -46,7 +54,7 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
 /// The program of slot `n` did not start: the model shows no terminal for it.
 pub(crate) fn term_failed(app: &mut App, cmds: &mut Commands, n: usize, error: &str) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Failed(n)));
-    let what = if n < SESSIONS { crate::core::app::info::handoff_cli(app).map_or_else(|| crate::core::app::info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
+    let what = if crate::session::agent(n) { crate::core::app::info::handoff_cli(app).map_or_else(|| crate::core::app::info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
     crate::core::app::info::flash(app, format!("could not start {what}: {error}"));
 }
 
@@ -125,7 +133,8 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
 /// Other questions of the chat of an agent session whose Claude Code session runs, such as a
 /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
 pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
-    if !app.agent.cli().running(active(app)) {
+    // A side chat asks its fork through the agent, also while the thread runs in a terminal (ASIDE-16).
+    if !app.agent.cli().running(active(app)) || crate::core::side_chats::is_side(&crate::core::app::info::key(app)) {
         return false;
     }
     let shows = app.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
@@ -169,9 +178,18 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     false
 }
 
-/// The agent session of the chat.
-fn active(app: &App) -> usize {
-    app.state.session.min(SESSIONS - 1)
+/// The slot of the terminal of the thread that the chat shows: of the fork that shows, else of the
+/// agent session (FORK-20). A fork without a terminal has no slot that runs.
+pub(crate) fn active(app: &App) -> usize {
+    match crate::core::side_chats::fork_id(&crate::core::app::info::key(app)) {
+        Some(zid) => fork_slot_running(app, zid).unwrap_or(usize::MAX),
+        None => app.state.session.min(SESSIONS - 1),
+    }
+}
+
+/// The slot of the terminal of the fork `zid` while it runs (FORK-20).
+pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
+    app.agent.cli().running_fork(zid)
 }
 
 /// What the terminals tell the root: a Claude session started; a Claude Code session ended, so
@@ -180,25 +198,18 @@ fn active(app: &App) -> usize {
 pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::terms_io::Out) {
     use crate::core::terms_io::Out;
     match out {
-        Out::Message(n, crate::session::Message::Session { id, clear }) => crate::core::work::names::claude_session_started(app, cmds, n, id, clear),
+        Out::Message(n, crate::session::Message::Session { id, clear }) if n < SESSIONS => crate::core::work::names::claude_session_started(app, cmds, n, id, clear),
+        Out::Message(n, crate::session::Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
         Out::Message(n, message) => {
-            let msg = crate::core::transcript::Msg::Cli { key: session_key(n), message, now: app.now.instant };
+            let msg = crate::core::transcript::Msg::Cli { key: key_of_slot(app, n), message, now: app.now.instant };
             crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(msg));
         }
-        Out::Ended(n) if n >= SESSIONS => {}
-        Out::Ended(n) => {
-            let key = session_key(n);
-            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Forget { key: key.clone() })));
-            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Remove(key)));
-            if app.agent.view().shown() && active(app) == n {
-                crate::core::app::chat::open_session(app, cmds);
-            }
-            crate::core::app::info::flash(app, format!("{} session {} ended", crate::core::app::info::names(app).cli, n + 1));
-        }
+        Out::Ended(n) if !crate::session::agent(n) => {}
+        Out::Ended(n) => cli_ended(app, cmds, n),
         Out::Finished(n) => crate::core::app::attention::turn_ended(app, cmds, n),
         Out::Cmd(cmd) => cmds.terms.push(Cmd::Term(cmd)),
-        // The quit reads it where it asks (`settle_quit`).
-        Out::QuitReady(_) => {}
+        // The quit and the open of the terminal of a fork read them where they ask.
+        Out::QuitReady(_) | Out::ForkSlot(_) => {}
     }
 }
 
@@ -214,6 +225,10 @@ fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Quit));
     true
 }
+
+#[path = "cli_forks.rs"]
+mod forks;
+pub(crate) use forks::*;
 
 #[cfg(test)]
 #[path = "cli_tests.rs"]

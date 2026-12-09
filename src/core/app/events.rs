@@ -16,14 +16,21 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
     if event_key(&e).is_some_and(|k| app.agent.threads().get(&k).is_some_and(|t| t.dropped)) {
         return on_dropped(app, cmds, e);
     }
+    // A side chat that the user closed: its late messages do not show, and it may not edit.
+    if event_key(&e).is_some_and(|k| crate::core::side_chats::is_side(&k) && app.agent.sides().session_of(&k).is_none()) {
+        return on_closed_side(app, cmds, e);
+    }
     if event_key(&e).as_deref().is_some_and(|k| k.starts_with(crate::core::images::IMAGE_PREFIX)) {
         return crate::core::work::on_image_event(app, cmds, e);
     }
     let msg = match e {
-        Event::Ready { agent, can_image, .. } => {
-            return agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Ready { name: agent, images: can_image }));
+        Event::Ready { agent, can_image, can_fork, .. } => {
+            return agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Ready { name: agent, images: can_image, fork: can_fork }));
         }
-        Event::Session { key, id, resumed } => TMsg::Session { key, id, resumed },
+        Event::Session { key, id, resumed } => {
+            agent_msg(app, cmds, crate::core::agent::Msg::Transcript(TMsg::Session { key: key.clone(), id, resumed }));
+            return crate::core::app::side_chat::side_forked(app, cmds, &key);
+        }
         Event::Replay { key, user, text } => TMsg::Replay { key, user, text },
         Event::UserText { key, text } => TMsg::User { key, text, now },
         Event::Text { key, text } => TMsg::Text { key, text, now },
@@ -34,6 +41,10 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
             info.error = info.error.and_then(|e| e.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_string));
             TMsg::Tool { key, tool: ToolUse { id, title, kind, state, info, ..Default::default() }, now }
         }
+        // A fork asks for each edit outside its worktree (FORK-10).
+        Event::Permission { key, request, title, kind, diffs, choices } if let Some(id) = crate::core::side_chats::fork_id(&key) => {
+            return crate::core::app::forks::fork_permission(app, cmds, id, (key, request, title, kind, diffs, choices));
+        }
         // The agent edits without a question to the user (CLAUDE-33); the tool line shows it.
         Event::Permission { request, choices, .. } => {
             let allow = choices.iter().find(|c| c.allow && !c.always).or_else(|| choices.iter().find(|c| c.allow));
@@ -41,16 +52,30 @@ pub(crate) fn on_agent(app: &mut App, cmds: &mut Commands, e: Event) {
         }
         Event::Blocked { key, title } => TMsg::Item { key, item: Item::Blocked(title), now },
         Event::TurnEnd { key, stop } => {
+            crate::core::app::forks::forks_after_turn(app, cmds, &key);
             if app.docs.writer().say().is_some_and(|s| s.key == key) {
                 crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             }
             TMsg::TurnEnd { held: crate::core::app::hold::holds(app, &key), key, stop, now: app.now }
         }
-        Event::Error { key, text } => TMsg::Item { key: key.unwrap_or_else(|| crate::core::app::info::key(app)), item: Item::Error(error_text(app, text)), now },
+        Event::Refused { key, text } => return crate::core::app::side_chat::side_refused(app, cmds, &key, text),
+        Event::Error { key, text } => return on_error(app, cmds, key, text),
         Event::Exited { text } => return on_exited(app, cmds, text),
         Event::Commands { list } => return agent_msg(app, cmds, crate::core::agent::Msg::Commands(list)),
     };
     agent_msg(app, cmds, crate::core::agent::Msg::Transcript(msg));
+}
+
+/// An error of the agent, in its thread or in the thread of the session. Only an error of a tab
+/// itself fails its fork (ASIDE-18).
+fn on_error(app: &mut App, cmds: &mut Commands, key: Option<String>, text: String) {
+    let tab = key.clone().filter(|k| crate::core::side_chats::is_tab(k));
+    let key = key.unwrap_or_else(|| crate::core::app::side_info::thread_key(app));
+    let item = Item::Error(error_text(app, text));
+    agent_msg(app, cmds, crate::core::agent::Msg::Transcript(TMsg::Item { key, item, now: app.now.instant }));
+    if let Some(tab) = tab {
+        crate::core::app::side_chat::side_failed(app, cmds, &tab);
+    }
 }
 
 /// The question of the thread `key` did not go to the agent: the write of a note that it reads
@@ -67,7 +92,7 @@ pub(crate) fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String,
     let question = app.agent.threads().get(&key).and_then(|t| t.items.iter().rev().find_map(|i| if let Item::User(q) = i { Some(q.clone()) } else { None }));
     crate::core::app::chat_keys::queue_to_input(app, cmds, &key);
     on_agent(app, cmds, Event::TurnEnd { key: key.clone(), stop: "not sent".into() });
-    let session = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(app.state.session);
+    let session = crate::core::app::side_info::slot_of_key(app, &key);
     if let Some(question) = question {
         agent_msg(app, cmds, crate::core::agent::Msg::Input { session, msg: crate::core::app::ComposerMsg::PutBack(question) });
     }
@@ -121,9 +146,9 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::TermIo(out) => super::cli::io_said(app, cmds, out),
             AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
             AgentOut::Input { session, out: crate::core::app::ComposerOut::ListFiles } => cmds.push(Cmd::ListFiles { root: app.cfg.root.clone(), session }),
-            // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`,
-            // `chip_msg`).
-            AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } => {}
+            // The callers of the chat input and of the side chats read the other outs (`chat::input`,
+            // `chat_input_msg`, `chip_msg`, `side_chat::sides_msg`).
+            AgentOut::Input { .. } | AgentOut::Edit { .. } | AgentOut::Window { .. } | AgentOut::Sides(_) => {}
             AgentOut::LinkAsk(cmd) => cmds.link.push(cmd),
             AgentOut::TermsAsk(cmd) => cmds.terms.push(cmd),
         }
@@ -150,20 +175,19 @@ fn from_transcript(app: &mut App, cmds: &mut Commands, out: TOut) {
     match out {
         TOut::KeepSession(key) => keep_session(app, cmds, &key),
         TOut::Dispatch { key, out } => crate::core::app::chat::dispatch(app, cmds, key, out),
-        TOut::Queued { key, parts } => {
-            // The input of the session of the thread, also while another one is active (CLAUDE-47).
-            let n = (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(app.state.session);
-            agent_msg(app, cmds, crate::core::agent::Msg::Input { session: n, msg: crate::core::app::ComposerMsg::PutBack(parts.join("\n")) });
+        // The input of the thread, also while another one is active (CLAUDE-47, ASIDE-12).
+        TOut::Queued { key, parts } | TOut::Unsent { key, parts } => {
+            crate::core::app::side_chat::input_of_key(app, cmds, &key, crate::core::app::ComposerMsg::PutBack(parts.join("\n")));
         }
         TOut::Open(key) => {
             let known = app.state.session(&app.cfg.threads_key(), &key);
             agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Open { key, known })));
         }
-        TOut::CliAnswered(key) => agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(session_of(&key)))),
+        TOut::CliAnswered(key) => agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(crate::core::app::side_info::id_of_key(&key).unwrap_or(SESSIONS)))),
         TOut::Reload => crate::core::app::files::reload(app, cmds),
         TOut::Ended { key, stop, follows, next } => {
             crate::core::app::attention::chat_turn_ended(app, cmds, &key, &stop, follows);
-            if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
+            if let Some(n) = crate::core::app::side_info::id_of_key(&key) {
                 agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::TurnEnded(n)));
             }
             crate::core::app::files::reload(app, cmds);
@@ -178,6 +202,10 @@ fn from_transcript(app: &mut App, cmds: &mut Commands, out: TOut) {
 
 /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
 fn keep_session(app: &mut App, cmds: &mut Commands, key: &str) {
+    // A side chat is not kept (ASIDE-13).
+    if crate::core::side_chats::is_side(key) {
+        return;
+    }
     let Some(id) = app.agent.threads().get(key).and_then(|t| t.session.clone()) else { return };
     if app.state.session(&app.cfg.threads_key(), key).as_ref() != Some(&id) {
         app.state.set_session(&app.cfg.threads_key(), key, id);
@@ -207,7 +235,8 @@ fn event_key(e: &Event) -> Option<String> {
         | Event::Permission { key, .. }
         | Event::Question { key, .. }
         | Event::Blocked { key, .. }
-        | Event::TurnEnd { key, .. } => Some(key.clone()),
+        | Event::TurnEnd { key, .. }
+        | Event::Refused { key, .. } => Some(key.clone()),
         Event::Error { key, .. } => key.clone(),
         _ => None,
     }
@@ -234,6 +263,17 @@ fn in_root(app: &App, p: &str) -> String {
     std::path::Path::new(p).strip_prefix(&app.cfg.root).map_or_else(|_| p.to_string(), |r| r.display().to_string())
 }
 
+/// A late message of a side chat that the user closed: it does not show, and the agent gets *no* to
+/// each of its requests (ASIDE-2, ASIDE-4).
+fn on_closed_side(app: &mut App, cmds: &mut Commands, e: Event) {
+    let cmd = match e {
+        Event::Permission { request, .. } => agent::Cmd::Answer { request, option: None },
+        Event::Question { request, .. } => agent::Cmd::Reply { request, picks: None },
+        _ => return,
+    };
+    agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(cmd)));
+}
+
 /// A late message of a turn that the chat ended (HANDOFF-6): it does not show, the agent may not
 /// edit, and the end of the turn makes the thread take messages again.
 fn on_dropped(app: &mut App, cmds: &mut Commands, e: Event) {
@@ -250,7 +290,9 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Drop));
     agent_msg(app, cmds, crate::core::agent::Msg::Transcript(TMsg::Exited));
     agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Down(text)));
-    let key = crate::core::app::info::key(app);
+    // The forks went with the agent: a side chat must not come back as a session that edits.
+    crate::core::app::side_chat::reopen_sides(app, cmds);
+    let key = crate::core::app::side_info::thread_key(app);
     if crate::core::app::hold::holds(app, &key) {
         return agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::TurnEnded(session_of(&key))));
     }

@@ -104,7 +104,7 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
     if !app.agent.view().shown() {
         return;
     }
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Context(ctx) });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Context(ctx) });
     let scope = scope(app, Pass::Front);
     crate::core::app::chat::ask(app, cmds, format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
 }
@@ -130,14 +130,17 @@ pub fn rel(app: &App, p: &Path) -> String {
     app.docs.files().rel(p)
 }
 
-/// The key of the chat thread: the thread of the active agent session, for every file.
-/// The chat input of the active agent session (ADR 0011).
+/// The chat input that shows: of the tab of a side chat or a fork, else of the active agent
+/// session (ADR 0011, ASIDE-12).
 pub fn composer(app: &App) -> &Composer {
-    app.agent.chat().composer(app.state.session)
+    app.agent.chat().composer(crate::core::app::side_info::input_slot(app))
 }
 
+/// The thread that the chat shows: the tab of a side chat or a fork, else the thread of the active
+/// agent session, for every file.
 pub fn key(app: &App) -> String {
-    session_key(app.state.session.min(SESSIONS - 1))
+    let s = app.state.session.min(SESSIONS - 1);
+    app.agent.sides().shown(s).map_or_else(|| session_key(s), str::to_string)
 }
 
 /// What a question is about: the file on screen, a new note, or all notes. The float is

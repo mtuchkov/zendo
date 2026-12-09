@@ -81,8 +81,10 @@ pub enum Cmd {
     AskApi { api: crate::agent::api::Api, question: crate::agent::api::Question, prompt: String, image: Option<PathBuf> },
     /// The changes of the worktree `wt` against the merge base with main, for its recap.
     WorktreeDiff { root: PathBuf, wt: PathBuf },
-    /// List the files of the repository for the `@` suggestions of agent session `session`.
+    /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
+    /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
+    Forks(crate::core::app::forks::io::ForkAsk),
     /// List the folders in the folder `parent` of the repository, for the completion of a path.
     ListFolders { root: PathBuf, parent: String },
     /// The find panel asks its service, which walks and searches away from the UI loop

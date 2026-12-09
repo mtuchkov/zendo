@@ -30,6 +30,10 @@ pub(crate) fn dispatch_fresh(app: &mut App, cmds: &mut Commands, key: String, ou
 
 /// The agent and the state forget the Claude session of the thread `key`, and its name.
 fn forget_thread(app: &mut App, cmds: &mut Commands, key: &str) {
+    // The side chats of a thread end with it; its forks stay (ASIDE-24, FORK-14).
+    if let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) {
+        crate::core::app::side_chat::close_sides_of(app, cmds, s);
+    }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Forget { key: key.to_string() })));
     if let Some(id) = app.state.take_session(&app.cfg.threads_key(), key) {
         app.state.names.remove(&id);

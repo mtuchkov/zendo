@@ -35,7 +35,7 @@ fn a_link_without_an_agent_sends_nothing() {
 #[test]
 fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
     let mut l = AgentLink::default();
-    l.update(Msg::Ready { name: "claude".into(), images: true });
+    l.update(Msg::Ready { name: "claude".into(), images: true, fork: true });
     assert!(l.ready() && l.images() && l.down().is_none());
     assert_eq!(l.name(), Some("claude"));
     l.update(Msg::Down("the agent ended".into()));

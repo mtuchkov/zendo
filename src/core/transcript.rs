@@ -42,6 +42,14 @@ pub enum Msg {
     /// `out` goes to the agent now: the thread shows it and its turn runs. `known`: the session
     /// of the thread that the repository keeps, to resume (CLAUDE-5).
     Send { key: String, out: Outgoing, known: Option<String>, now: Instant },
+    /// `out` shows in the thread of a tab and its turn runs, but its prompt waits for the fork of
+    /// the thread (ASIDE-1, FORK-13).
+    Hold { key: String, out: Outgoing, now: Instant },
+    /// The thread forgets its session: its next question makes a new one (ASIDE-24).
+    Unsession(String),
+    /// The first question of a tab leaves its thread, which waits no more; it and the questions of
+    /// its queue go back (ASIDE-18).
+    Unsend { key: String, question: String },
     /// A message of the Claude Code session of the thread (CLIMSG-1, CLIMSG-8, CLIMSG-9).
     Cli { key: String, message: crate::session::Message, now: Instant },
     /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
@@ -107,6 +115,8 @@ pub enum Out {
     CliAnswered(String),
     /// The questions of the queue of `key`, to put back into the chat input.
     Queued { key: String, parts: Vec<String> },
+    /// The first question of the tab `key` and its queue left the thread (ASIDE-18).
+    Unsent { key: String, parts: Vec<String> },
     /// Ask the agent to open the session of the thread.
     Open(String),
     /// The answer to the question `request` of the agent; none: cancelled.
@@ -161,6 +171,9 @@ fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
             }
         }
         Msg::Send { key, out, known, now } => return send(threads, key, out, known, now),
+        // The session of the fork is kept when it comes (CLAUDE-40).
+        Msg::Hold { key, out, now } => drop(send(threads, key, out, None, now)),
+        Msg::Unsend { key, question } => return life::unsend(threads, key, question),
         Msg::Cli { key, message, now } => return cli::cli_message(threads, key, message, now).into_iter().collect(),
         Msg::ToCli { key, sent, shown, info, now } => cli::to_cli(threads, &key, sent, shown, info, now),
         Msg::Exited => {
@@ -168,52 +181,7 @@ fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
                 (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
             }
         }
-        other => return life(threads, other),
-    }
-    vec![]
-}
-
-/// The life of a thread: it goes, starts again, opens, ends a late turn; its queue.
-fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
-    match msg {
-        Msg::Remove(key) => drop(threads.remove(&key)),
-        Msg::Fresh { key, keep_queue } => {
-            let queue = threads.remove(&key).map(|t| t.queue).unwrap_or_default();
-            if keep_queue {
-                threads.entry(&key).queue = queue;
-            }
-        }
-        Msg::Next(key) => {
-            let t = threads.entry(&key);
-            return (!t.queue.is_empty()).then(|| Out::Dispatch { out: t.queue.remove(0), key }).into_iter().collect();
-        }
-        Msg::TakeQueue(key) => {
-            let parts: Vec<String> = threads.get_mut(&key).map(|t| t.queue.drain(..).map(|o| o.question).collect()).unwrap_or_default();
-            return (!parts.is_empty()).then_some(Out::Queued { key, parts }).into_iter().collect();
-        }
-        Msg::Open(key) => {
-            let t = threads.entry(&key);
-            let open = !t.opened && t.session.is_none();
-            t.opened |= open;
-            return open.then_some(Out::Open(key)).into_iter().collect();
-        }
-        Msg::Started { key, id, clear } => {
-            let t = threads.entry(&key);
-            t.session = Some(id);
-            if clear {
-                t.items.new_conversation();
-            }
-        }
-        Msg::Late { key, now } => {
-            let t = threads.entry(&key);
-            (t.busy, t.thinking, t.dropped) = (None, false, true);
-            t.push(Item::Info("stopped".into()), now);
-        }
-        Msg::Undrop(key) => threads.entry(&key).dropped = false,
-        Msg::Choose { key, choice } => return ask::choose(threads, &key, choice).into_iter().collect(),
-        Msg::Step { key, item, step } => ask::toggle_step(threads, &key, item, step),
-        Msg::Rename { old, new } => threads.rename(&old, new),
-        _ => {}
+        other => return life::life(threads, other),
     }
     vec![]
 }
@@ -282,6 +250,9 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
 
 #[path = "transcript_tools.rs"]
 mod tools;
+
+#[path = "transcript_life.rs"]
+mod life;
 
 #[path = "transcript_cli.rs"]
 mod cli;

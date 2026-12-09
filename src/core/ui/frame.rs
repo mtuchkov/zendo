@@ -28,6 +28,8 @@ pub struct Frame<'d> {
     /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
     pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
+    /// The tabs of the second row: the key of the tab (none: the thread), and true for `×` (ASIDE-11).
+    pub(super) side_tabs: Vec<(Rect, Option<String>, bool)>,
     /// The tabs of the note pane and the marks of the ends of their row, by the index of the tab,
     /// and whether the place is the `×` of the tab (TABS-8, TABS-18, TABS-20).
     pub(super) tab_buttons: Vec<(Rect, usize, bool)>,
@@ -103,6 +105,7 @@ impl<'d> Frame<'d> {
     /// buttons, the background line, and the fold of the tree.
     fn clear_pane_buttons(&mut self) {
         self.session_buttons.clear();
+        self.side_tabs.clear();
         self.play_buttons.clear();
         self.bg_buttons.clear();
         self.bg_toggle = None;

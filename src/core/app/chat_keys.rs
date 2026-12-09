@@ -13,7 +13,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(ChatAct::Back) if app.docs.writer().say().is_some() => {
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::EndSay));
             super::chat::input(app, cmds, crate::core::app::ComposerMsg::TakeText);
-            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::DropContext });
+            crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::DropContext });
             app.focus = Focus::Note;
         }
         Some(ChatAct::Back) => {
@@ -21,12 +21,17 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
                 crate::core::app::steps::drop_step_read(app, cmds);
                 crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Hide));
                 crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unpin));
-                crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::ClearChips });
+                crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::ClearChips });
             }
             app.focus = Focus::Note;
         }
+        Some(a @ (ChatAct::NewThread | ChatAct::Handoff)) if crate::core::app::side_chat::side_refuses(app, a.name()) => {}
         Some(ChatAct::NewThread) => new_thread(app, cmds, key),
         Some(ChatAct::Handoff) => crate::core::app::cli::open_cli(app, cmds),
+        Some(ChatAct::SideOpen) => crate::core::app::side_chat::open_side(app, cmds, Question::default(), crate::core::app::info::scope(app, Pass::Front)),
+        Some(ChatAct::SideClose) => crate::core::app::side_chat::close_side(app, cmds),
+        Some(ChatAct::Fork) => crate::core::app::forks::open_fork(app, cmds, Question::default(), crate::core::app::info::scope(app, Pass::Front)),
+        Some(a @ (ChatAct::SideNext | ChatAct::SidePrev)) => crate::core::app::side_chat::step_tab(app, cmds, a == ChatAct::SidePrev),
         Some(ChatAct::InsertOutput) => crate::core::app::terminal::insert_output(app, cmds),
         Some(ChatAct::ScrollUp) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up: true, n: crate::core::app::fit::view_height(app) / 2 })),
         Some(ChatAct::ScrollDown) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up: false, n: crate::core::app::fit::view_height(app) / 2 })),
@@ -45,7 +50,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(a) => chat_input_msg(app, cmds, input_act(app, a)),
     }
     crate::core::app::at_keys::update_at(app, cmds);
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::UpdateSlash });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::UpdateSlash });
 }
 
 /// The queued questions of a thread go back into the chat input, before what it holds.
@@ -57,6 +62,12 @@ pub(crate) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &str) {
 /// A command of zendo does not go: zendo cannot start a new thread there, keeps the command
 /// in the input and says why (CLAUDE-28, HISTORY-11).
 fn send_to_claude_code(app: &mut App, cmds: &mut Commands) {
+    // `/side`, `/btw` and `/fork` open a tab in zendo, also while Claude Code runs (ASIDE-16).
+    let typed = crate::core::app::info::composer(app).input().text().trim_start().to_string();
+    if crate::core::side_chats::strip_side(&typed).or(crate::core::side_chats::strip_fork(&typed)).is_some() {
+        remember_input(app, cmds);
+        return crate::core::app::chat::send_input(app, cmds);
+    }
     if fresh::strip_new(crate::core::app::info::composer(app).input().text().trim_start()).is_some() {
         crate::core::app::cli::cli_blocks(app, cmds);
         return;
@@ -73,7 +84,11 @@ fn stop_answer(app: &mut App, cmds: &mut Commands, key: String) {
     queue_to_input(app, cmds, &key);
 }
 
-fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
+pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
+    let dir = crate::core::app::forks::io::checkout_of(app, crate::core::app::side_info::side_session(app));
+    if !crate::core::app::forks::io::confirm_dirty(app, cmds, dir, crate::core::app::forks::io::Then::NewThread(key.clone())) {
+        return;
+    }
     // The messages of the old thread go into the common history (HISTORY-2).
     app.state.history.merge(app.state.session.min(SESSIONS - 1), app.now.local);
     crate::core::app::fresh::fresh_thread(app, cmds, &key);
@@ -84,7 +99,7 @@ fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
 fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::chat_input::Msg) {
     use crate::core::chat_input::Out;
-    let session = app.state.session;
+    let session = crate::core::app::side_info::input_slot(app);
     let outs = crate::core::app::events::agent_update(app, cmds, crate::core::agent::Msg::Edit { session, msg });
     let outs = outs.into_iter().filter_map(|o| if let crate::core::agent::Out::Edit { out, .. } = o { Some(out) } else { None });
     for out in outs.collect::<Vec<_>>() {
@@ -96,7 +111,8 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::chat_inp
             Out::Templates => crate::core::app::at_keys::pick_template(app, cmds),
             Out::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
-            Out::Send if app.agent.cli().running(app.state.session.min(SESSIONS - 1)) => send_to_claude_code(app, cmds),
+            // A side chat asks its fork in zendo, also then (ASIDE-16).
+            Out::Send if app.agent.cli().running(crate::core::app::cli::active(app)) && !crate::core::side_chats::is_side(&crate::core::app::info::key(app)) => send_to_claude_code(app, cmds),
             Out::Send => {
                 remember_input(app, cmds);
                 crate::core::app::chat::send_input(app, cmds);

@@ -145,7 +145,7 @@ fn board_watch() -> Result<Option<i32>> {
 fn mcp_session() -> Option<usize> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.as_slice() {
-        [m, s, n] if m == "mcp" && s == "--session" => n.parse().ok(),
+        [m, s, n] if m == "mcp" && s == "--session" => zendo::board::ids::parse(n),
         _ => None,
     }
 }

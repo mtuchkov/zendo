@@ -13,6 +13,9 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         None => draw_agent_column(f, app, fr, t, side),
     };
     draw_terminals(f, app, fr, t, side, !in_row);
+    if let Some(row) = places.tabs {
+        super::side_tabs::draw(f, app, fr, t, row);
+    }
     // A terminal shows in place of the thread and the input (TERM-37, TERM-40); `update` gave
     // it the size of its area (LAYOUT-3).
     let (Some(rows), None) = (places.rows, app.agent.cli().pane()) else {

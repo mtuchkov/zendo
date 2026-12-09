@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.140.238"
+version = "0.144.0"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -8,7 +8,7 @@ repository = "https://github.com/mtuchkov/zendo"
 
 [dependencies]
 smart-default = "0.7"
-agent-client-protocol = { version = "5.2.0", features = ["process", "stdio"] }
+agent-client-protocol = { version = "5.2.0", features = ["process", "stdio", "unstable_session_fork"] }
 anyhow = "1.0.104"
 chrono = { version = "0.4.45", features = ["serde"] }
 globset = "0.4.21"

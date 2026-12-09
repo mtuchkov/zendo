@@ -137,8 +137,8 @@ pub(crate) fn delta_told(app: &mut App, cmds: &mut crate::core::app::Commands, l
         crate::core::app::info::flash(app, "no changes to ask about");
         return;
     }
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::Default { question: crate::core::app::DELTA_QUESTION.into(), about: "the changes" } });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")) });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Default { question: crate::core::app::DELTA_QUESTION.into(), about: "the changes" } });
     crate::core::app::chat::open_panel(app, cmds);
 }
 

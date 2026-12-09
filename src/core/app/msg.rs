@@ -134,6 +134,8 @@ pub enum Msg {
     WorktreeDiff { wt: PathBuf, diff: String },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
+    /// The answer to a question about the checkouts of the forks.
+    Forks(crate::core::app::forks::io::Told),
     /// The folders in a folder of the repository.
     FoldersListed { parent: String, names: Vec<PathBuf> },
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
@@ -245,6 +247,7 @@ impl Msg {
             Msg::ApiAnswer { .. } => "ApiAnswer",
             Msg::WorktreeDiff { .. } => "WorktreeDiff",
             Msg::FilesListed { .. } => "FilesListed",
+            Msg::Forks(_) => "Forks",
             Msg::FoldersListed { .. } => "FoldersListed",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::Dropped { .. } => "Dropped",

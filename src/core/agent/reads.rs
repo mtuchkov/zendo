@@ -53,4 +53,9 @@ impl Agent {
     pub fn jobs(&self) -> &crate::core::jobs::Jobs {
         &self.jobs
     }
+
+    /// The side chats and the forks of the agent sessions (ASIDE, FORK).
+    pub fn sides(&self) -> &crate::core::side_chats::SideChats {
+        &self.sides
+    }
 }

@@ -23,6 +23,9 @@ pub enum Target {
     TreeMove(PathBuf),
     /// The button of an agent session or of a terminal.
     Session(usize),
+    /// A tab of the second row: the key of its side chat or fork (none: the thread), and true for
+    /// its `×` (ASIDE-4, ASIDE-11).
+    SideTab(Option<String>, bool),
     NewTerminal,
     /// `⏵ 2 running` of the background line (BG-11).
     BgToggle,

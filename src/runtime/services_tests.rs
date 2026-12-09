@@ -67,7 +67,7 @@ async fn a_program_that_does_not_start_says_so() {
     // COMMAND-2 (review R2A-10): the program of a Claude Code session that does not start says so
     // too, with the slot of its agent session.
     let command = crate::session::Command { program: "/zendo-no-such-claude".into(), args: Vec::new(), claude: false };
-    let open = TermCmd::Open { n: 2, command, env: Default::default(), id: "s".into(), prompt: None, root: root.clone(), size: (24, 80) };
+    let open = TermCmd::Open { n: 2, zid: 2, command, env: Default::default(), id: "s".into(), prompt: None, root: root.clone(), size: (24, 80) };
     assert!(services.take(Cmd::Term(open)).is_none(), "the terminals take the command");
     let session = inbox.try_recv().ok();
     let _ = std::fs::remove_dir_all(&root);

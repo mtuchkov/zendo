@@ -156,6 +156,7 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     super::tree::tree(app, cmds, crate::core::app::TreeMsg::OwnMoves(moves));
     crate::core::app::files::look_now(app, cmds);
     crate::core::app::tree::load_structure(app, cmds);
+    crate::core::app::forks::restore_forks(app, cmds);
 }
 
 /// The first documents came.

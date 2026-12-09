@@ -93,3 +93,20 @@ fn a_snapshot_of_a_scrolled_screen_shows_earlier_lines() {
     let text = Snap::of(parser.screen()).screen.contents();
     assert!(text.contains("line-20") && !text.contains("line-50"), "{text}");
 }
+
+// FORK-20: each fork keeps its slot after the slots of the terminals; a new fork gets a free one,
+// never the slot that waits for the end of a turn; the slot names its fork.
+#[test]
+fn a_fork_slot_is_its_own_and_never_the_held_one() {
+    let mut t = Terminals::default();
+    let first = SESSIONS + TERMINALS;
+    let a = t.fork_slot(100, None).unwrap();
+    assert_eq!(a, first);
+    assert_eq!(t.fork_slot(100, None), Some(a), "the same fork, the same slot");
+    assert_eq!((t.zendo_id(a), t.slot_of_fork(100), t.running_fork(100)), (100, Some(a), None));
+    assert_eq!(t.zendo_id(2), 2, "an agent session is its own id");
+    let all: Vec<usize> = (1..FORK_SLOTS).map(|k| t.fork_slot(100 + k, None).unwrap()).collect();
+    assert_eq!(all.len(), FORK_SLOTS - 1);
+    // Every slot had a fork, and none runs: a new fork takes one, but not the held one.
+    assert_ne!(t.fork_slot(200, Some(first)), Some(first));
+}

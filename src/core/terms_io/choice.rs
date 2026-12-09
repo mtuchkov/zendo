@@ -54,7 +54,7 @@ impl Terms {
     pub fn choose(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Next => {
-                let shown = self.view.or(self.pane).filter(|n| *n >= SESSIONS);
+                let shown = self.view.or(self.pane).filter(|n| !crate::session::agent(*n));
                 let open: Vec<usize> = (0..TERMINALS).filter(|i| *i == 0 || self.running(shell(*i))).map(shell).collect();
                 let next = shown.map_or(shell(0), |n| ring_step(&open, n, true));
                 return vec![Out::Open(next - SESSIONS)];

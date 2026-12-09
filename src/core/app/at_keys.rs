@@ -48,7 +48,7 @@ pub(crate) fn key_at(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
 
 /// `ctrl-t` in the chat: the suggestions show only templates.
 pub(crate) fn pick_template(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: app.state.session, msg: crate::core::app::ComposerMsg::PickTemplate });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::PickTemplate });
     update_at(app, cmds);
 }
 

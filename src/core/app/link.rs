@@ -21,6 +21,8 @@ pub struct AgentLink {
     down: Option<String>,
     /// The agent takes images in a prompt (from its ACP capabilities).
     images: bool,
+    /// The agent forks sessions; none until it is ready (ASIDE-6).
+    fork: Option<bool>,
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     name_model: Option<String>,
     /// The pasted images that the name model names (CLAUDE-37).
@@ -60,7 +62,7 @@ pub enum Msg {
     /// The agent process is gone, for the reason `why`.
     Down(String),
     /// The agent is ready: its name, and whether it takes images in a prompt.
-    Ready { name: String, images: bool },
+    Ready { name: String, images: bool, fork: bool },
     /// The model that names the agent sessions; none: the default model of the agent (NAMES-12).
     NameModel(Option<String>),
     /// The light model that `find` gave: it counts after the runtime checked the `claude` login,
@@ -108,7 +110,7 @@ impl AgentLink {
                 return vec![Out::Cmd(crate::core::app::Cmd::StartAgent { command, env, root, log })];
             }
             Msg::Down(why) => (self.running, self.down) = (false, Some(why)),
-            Msg::Ready { name, images } => (self.name, self.images) = (Some(name), images),
+            Msg::Ready { name, images, fork } => (self.name, self.images, self.fork) = (Some(name), images, Some(fork)),
             Msg::NameModel(model) => self.name_model = model,
             Msg::StartApi(Some(api)) => {
                 self.api = ApiState::Pending;
@@ -165,6 +167,11 @@ impl AgentLink {
 
     pub fn images(&self) -> bool {
         self.images
+    }
+
+    /// The agent forks sessions; none before it is ready (ASIDE-6).
+    pub fn can_fork(&self) -> Option<bool> {
+        self.fork
     }
 
     pub fn name_model(&self) -> Option<String> {

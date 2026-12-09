@@ -4,9 +4,18 @@ use super::*;
 use crate::board::SessionInfo;
 use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
 
-/// The agent of session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
+use crate::core::app::side_info::{key_of_id, zendo_ids, zendo_name};
+
+/// The agent of zendo session `n` runs: a thread with an agent session, or Claude Code (BOARD-3).
 fn board_running(app: &App, n: usize) -> bool {
-    app.agent.cli().running(n) || app.agent.threads().get(&session_key(n)).is_some_and(|t| t.session.is_some())
+    board_slot(app, n).is_some() || app.agent.threads().get(&key_of_id(n)).is_some_and(|t| t.session.is_some())
+}
+
+/// The slot of the terminal that runs zendo session `id` now: of an agent session or of a fork
+/// (FORK-20).
+pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
+    let n = if id < SESSIONS { Some(id) } else { crate::core::app::cli::fork_slot_running(app, id) };
+    n.filter(|n| app.agent.cli().running(*n))
 }
 
 /// The board is a subscription while zendo has one: the source watches the journal and the
@@ -15,7 +24,7 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
     let dir = app.agent.board().dir().clone()?;
     let repo = app.agent.board().repo().clone();
     let posts = app.agent.board().state().live_posts().filter(|p| p.post.repo == repo).filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start))).collect();
-    let sessions = (0..SESSIONS).map(|n| SessionInfo { id: n, name: crate::core::work::names::session_name(app, n).unwrap_or_default(), state: board_state(app, n).into() }).collect();
+    let sessions = zendo_ids(app).into_iter().map(|n| SessionInfo { id: n, name: zendo_name(app, n).unwrap_or_default(), state: board_state(app, n).into() }).collect();
     Some(Sub::Board(BoardWatch { dir, repo, posts, sessions }))
 }
 
@@ -23,12 +32,12 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
 /// what follows from the board and from the sessions as they are now. One command runs at a
 /// time: while one runs, the state of the board is not the newest.
 pub fn board_tick(app: &mut App, cmds: &mut Commands) {
-    let session = |n: usize| {
-        let t = app.agent.threads().get(&session_key(n));
+    let session = |id: usize| {
+        let t = app.agent.threads().get(&key_of_id(id));
         let busy = t.is_some_and(|t| t.busy.is_some() || t.asking().is_some());
-        crate::core::board_link::Session { thread: t.and_then(|t| t.session.clone()), ready: !busy || app.agent.cli().running(n), running: board_running(app, n) }
+        crate::core::board_link::Session { id, thread: t.and_then(|t| t.session.clone()), ready: !busy || board_slot(app, id).is_some(), running: board_running(app, id) }
     };
-    let sessions = (0..SESSIONS).map(session).collect();
+    let sessions = zendo_ids(app).into_iter().map(session).collect();
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(BoardMsg::Tick { sessions, offline: app.cfg.offline }));
 }
 
@@ -46,9 +55,9 @@ pub fn board_posts_context(app: &mut App, n: usize) -> String {
 }
 
 fn board_state(app: &App, n: usize) -> &'static str {
-    let t = app.agent.threads().get(&session_key(n));
+    let t = app.agent.threads().get(&key_of_id(n));
     match () {
-        _ if app.agent.cli().running(n) => "claude code",
+        _ if board_slot(app, n).is_some() => "claude code",
         _ if t.is_some_and(|t| t.busy.is_some()) => "works",
         _ if t.is_some_and(|t| t.asking().is_some()) => "waits",
         _ if t.is_some_and(|t| t.session.is_some()) => "idle",
