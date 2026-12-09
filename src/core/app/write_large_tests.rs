@@ -477,3 +477,65 @@ fn a_quit_after_the_scan_of_a_save_failed_leaves_when_no_edit_is_lost() {
     run(&mut app, crate::core::app::conflict::quit);
     assert!(app.quit && crate::core::app::cli::writes_done(&app));
 }
+
+// A6W-190, WRITE-34: the user quits while a save runs and keys typed during it wait; the save
+// writes, and its scan fails: the keys are in no file, so the exit stops, names the file, and the
+// second quit leaves.
+#[test]
+fn a_scan_that_fails_after_the_quit_keeps_zendo_open_once() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    typed(&mut app, "b");
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(app.quit && !crate::core::app::cli::writes_done(&app), "the exit waits for the save");
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Failed("no file".into()), scan);
+    assert!(!app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"), "{}", flash(&app));
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(app.quit, "the second quit leaves");
+}
+
+// A6W-191, WRITE-7: a warning of a quit holds only while the edits are in no file: once a scan
+// takes the edits over the saved file again, a key typed after it is saved by the quit.
+#[test]
+fn a_warning_of_a_quit_ends_when_the_edits_are_safe_again() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (saved, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    typed(&mut app, "b");
+    fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Failed("no file".into()), scan);
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(!app.quit, "the first quit stays");
+    let scan = asks(&run(&mut app, crate::core::app::read::large::touched));
+    answer_all(&mut app, &saved, scan);
+    typed(&mut app, "c");
+    let (again, _) = save_of(&run(&mut app, crate::core::app::conflict::quit), &saved);
+    assert!(again.starts_with("acbline 000000") || again.starts_with("abcline 000000"), "{}", &again[..20]);
+    assert!(app.quit && !crate::core::app::cli::writes_done(&app), "the exit waits for the save");
+}
+
+// A6W-191, WRITE-34: a warning of a quit names the keys before it only: after a save that did not
+// write, a quit warns; a key typed after it is named by the next quit, which stays again.
+#[test]
+fn a_key_after_a_warning_is_named_by_the_next_quit() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    typed(&mut app, "a");
+    let (_, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
+    let LargeMsg::Saved { doc, ticket, path, .. } = written else { panic!("no save") };
+    step(&mut app, Msg::Large(LargeMsg::Saved { doc, ticket, path, answer: Err("the disk is full".into()) }));
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(!app.quit && flash(&app).contains("quit again"), "{}", flash(&app));
+    key(&mut app, KeyCode::Char('i'));
+    typed(&mut app, "b");
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(!app.quit && flash(&app).contains("big.log"), "the new key is named: {}", flash(&app));
+    run(&mut app, crate::core::app::conflict::quit);
+    assert!(app.quit, "the second quit leaves");
+}

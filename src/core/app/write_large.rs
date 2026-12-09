@@ -115,7 +115,7 @@ fn stuck(app: &App) -> bool {
 fn done(app: &mut App, cmds: &mut Commands) -> bool {
     if stuck(app) && !app.docs.large().writing().is_some_and(|writing| writing.warned()) {
         send(app, cmds, Step::Warn);
-        crate::core::app::info::flash(app, crate::core::docs::large::CONFLICT);
+        crate::core::app::info::flash(app, format!("{}: {}", shown_name(app), crate::core::docs::large::CONFLICT));
         return true;
     }
     send(app, cmds, if stuck(app) { Step::Drop } else { Step::Save });
@@ -124,27 +124,26 @@ fn done(app: &mut App, cmds: &mut Commands) -> bool {
 }
 
 /// The quit: the edits of a large document go to the save, and the exit waits for it (WRITE-7).
-/// False when zendo stays open: edits that cannot be saved keep it open once, with a message.
+/// False when zendo stays open: edits in no file keep it open once, and the status line names
+/// the file and why; the second quit leaves without them (WRITE-34, A6W-180, A6W-191).
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
     let Some(writing) = app.docs.large().writing() else { return true };
-    if writing.warned() {
-        return true;
-    }
-    if stuck(app) {
+    let warned = writing.warned();
+    if let Some(why) = app.docs.large().in_no_file() {
+        if warned {
+            return true;
+        }
         send(app, cmds, Step::Warn);
-        crate::core::app::info::flash(app, "the edits are not saved: the file changed on the disk; quit again to leave without them");
-        return false;
-    }
-    // The scan after a save failed: the keys typed during the save are in no file (A6W-180,
-    // WRITE-34). The first quit names the file and stays; the exit waits for no scan.
-    if app.docs.large().stranded() {
-        let name = app.docs.large_view().and_then(|view| view.path().file_name()).unwrap_or_default().to_string_lossy().into_owned();
-        send(app, cmds, Step::Warn);
-        crate::core::app::info::flash(app, format!("{name}: the edits typed during its save are in no file: zendo could not read the saved file again; quit again to leave without them"));
+        crate::core::app::info::flash(app, format!("{}: the edits are in no file: {why}; quit again to leave without them", shown_name(app)));
         return false;
     }
     send(app, cmds, Step::Save);
     true
+}
+
+/// The name of the file of the large document of the note pane.
+fn shown_name(app: &App) -> String {
+    app.docs.large_view().and_then(|view| view.path().file_name()).unwrap_or_default().to_string_lossy().into_owned()
 }
 
 /// The time of the autosave of the edits of a large document, `after` the last edit: none while
@@ -168,30 +167,37 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: LargeMsg) {
         LargeMsg::Saved { path, answer, .. } => Some((path.clone(), answer.as_ref().map(|saved| matches!(saved, Saved::Written(_))).map_err(String::clone), waiting(answer))),
         _ => None,
     };
-    let was = stuck(app);
+    let (was, drops) = (app.docs.large().in_no_file().is_some(), app.docs.large().drops());
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Large(LargeEvent::Answer(msg)));
-    // A scan that makes the edits a conflict says so (A6W-102, A6W-132).
-    if !was && stuck(app) && told.is_none() {
-        let name = app.docs.large_view().and_then(|view| view.path().file_name()).unwrap_or_default().to_string_lossy().into_owned();
-        crate::core::app::info::flash(app, format!("{name}: {}", crate::core::docs::large::CONFLICT));
+    let said = told.and_then(|told| saved_words(app, cmds, told));
+    // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
+    // scan after a save that fails (A6W-102, A6W-132, A6W-190).
+    let lost = (!was).then(|| app.docs.large().in_no_file()).flatten().map(|why| format!("{}: the edits are in no file: {why}", shown_name(app)));
+    let words = said.or(lost);
+    if let Some(words) = &words {
+        crate::core::app::info::flash(app, words.clone());
     }
-    let Some((path, written, waits)) = told else { return };
+    // A quit that waited for the answer stays once; the second quit leaves (WRITE-7, WRITE-34).
+    if app.quit && (words.is_some() || app.docs.large().drops() > drops) {
+        app.quit = false;
+        send(app, cmds, Step::Warn);
+        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        crate::core::app::info::flash(app, format!("{said} · zendo stays open: quit again to leave without the edits"));
+    }
+}
+
+/// The words of a save that did not write; a backup that waits shows its question.
+fn saved_words(app: &mut App, cmds: &mut Commands, (path, written, waits): (PathBuf, Result<bool, String>, Option<Waiting>)) -> Option<String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let why = match (written, waits) {
-        (Ok(true), _) => return,
+    Some(match (written, waits) {
+        (Ok(true), _) => return None,
         (_, Some(waiting)) => {
             crate::core::app::conflict::backup_found(app, cmds, waiting.path.clone(), Found::Both(versions(&waiting)));
             format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
         }
         (Ok(false), None) => format!("{name}: {}", crate::core::docs::large::CONFLICT),
         (Err(error), None) => format!("{name}: not saved: {error}"),
-    };
-    crate::core::app::info::flash(app, why.clone());
-    if app.quit {
-        app.quit = false;
-        send(app, cmds, Step::Warn);
-        crate::core::app::info::flash(app, format!("{why} · zendo stays open: quit again to leave without the edits"));
-    }
+    })
 }
 
 fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {
@@ -208,3 +214,7 @@ fn versions(waiting: &Waiting) -> Versions {
 #[cfg(test)]
 #[path = "write_large_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "write_large_props_tests.rs"]
+mod props;

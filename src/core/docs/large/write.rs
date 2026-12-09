@@ -95,6 +95,8 @@ pub struct Writing {
     asked: u64,
     /// The user was told that a second esc or quit drops edits that cannot be saved.
     pub(super) warned: bool,
+    /// The last save did not write, for a backup that waits or a failure, and no save ran since.
+    pub(super) refused: bool,
 }
 
 /// The chars of a line of the snapshot: the view shows no more of a line.
@@ -104,7 +106,7 @@ impl Writing {
     /// Write mode over the file of `scan`, with no edit.
     pub(super) fn new(scan: &Scan) -> Self {
         let draft = Draft::new(scan);
-        Self { draft, on: true, col: 0, undo: Vec::new(), redo: Vec::new(), since: Vec::new(), sent_lines: 0, wrote: None, save: Latest::new(()), saving: Saving::Idle, again: false, due: false, over: true, conflict: false, snapshot: None, changes: 0, asked: 0, warned: false }
+        Self { draft, on: true, col: 0, undo: Vec::new(), redo: Vec::new(), since: Vec::new(), sent_lines: 0, wrote: None, save: Latest::new(()), saving: Saving::Idle, again: false, due: false, over: true, conflict: false, snapshot: None, changes: 0, asked: 0, warned: false, refused: false }
     }
 
     pub fn draft(&self) -> &Draft {
@@ -191,7 +193,8 @@ impl Writing {
         if self.saving != Saving::Idle {
             push(&mut self.since, op.clone());
         }
-        self.snapshot = None;
+        // A new key is not named by a warning before it (WRITE-34, A6W-191).
+        (self.snapshot, self.warned) = (None, false);
         self.changes += 1;
         true
     }
@@ -207,7 +210,7 @@ impl Writing {
         if self.conflict || !self.draft.edits().edited() {
             return None;
         }
-        (self.saving, self.sent_lines, self.again) = (Saving::Sent, self.draft.edits().lines(), false);
+        (self.saving, self.sent_lines, self.again, self.refused) = (Saving::Sent, self.draft.edits().lines(), false, false);
         Some((self.save.start().0, Box::new(self.draft.clone())))
     }
 
@@ -225,7 +228,7 @@ impl Writing {
             self.snapshot = Some((top, snapshot.into_iter().map(|line| line.chars().take(SNAPSHOT_CHARS).collect()).collect()));
             return true;
         }
-        (self.saving, self.conflict) = (Saving::Idle, self.conflict || changed);
+        (self.saving, self.conflict, self.refused) = (Saving::Idle, self.conflict || changed, !changed);
         self.since.clear();
         false
     }

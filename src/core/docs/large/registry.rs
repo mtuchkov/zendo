@@ -67,6 +67,7 @@ pub struct LargeDocs {
     /// The documents that the note pane left while their save ran: each stays, with its draft,
     /// until its saves and the scans after them end (A6W-131); the exit waits for them (WRITE-7).
     leaving: std::collections::BTreeSet<u64>,
+    drops: u64,
 }
 
 impl LargeDocs {
@@ -192,7 +193,7 @@ impl LargeDocs {
             return outs;
         }
         if owner.writing().is_some_and(Writing::lost_on_close) {
-            outs.push(dropped(owner));
+            outs.push(dropped(&mut self.drops, owner));
         }
         self.leaving.remove(&doc);
         outs.extend(self.close(doc).into_iter().map(Out::Cmd));
@@ -215,12 +216,14 @@ impl LargeDocs {
         self.owners.values().any(|owner| !settled(owner))
     }
 
-    /// The document of the view waits for the scan after its save, which failed, and keys typed
-    /// during that save are in no file (A6W-180, WRITE-34).
-    pub fn stranded(&self) -> bool {
-        let Some(owner) = self.view.as_ref().and_then(|view| self.owners.get(&view.doc())) else { return false };
-        let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
-        stuck && owner.writing().is_some_and(Writing::lost_on_close)
+    /// Why the edits of the document of the view are in no file, when they are (WRITE-34).
+    pub fn in_no_file(&self) -> Option<&'static str> {
+        self.owners.get(&self.view.as_ref()?.doc())?.in_no_file()
+    }
+
+    /// The times that edits of a document that closed were dropped, each with its words.
+    pub fn drops(&self) -> u64 {
+        self.drops
     }
 
     /// A step of write mode on the document of the view: the cursor moves with an edit, and the
@@ -269,7 +272,7 @@ impl LargeDocs {
             }
             // Edits that cannot be saved over the file, or that wait for a scan that failed, go.
             if owner.writing().is_some_and(Writing::lost_on_close) {
-                outs.push(dropped(owner));
+                outs.push(dropped(&mut self.drops, owner));
             }
         }
         outs.extend(self.close(doc).into_iter().map(Out::Cmd));
@@ -286,7 +289,8 @@ fn settled(owner: &Large) -> bool {
 }
 
 /// The words of edits of `owner` that are dropped: they could not be saved over the file.
-fn dropped(owner: &Large) -> Out {
+fn dropped(drops: &mut u64, owner: &Large) -> Out {
+    *drops += 1;
     let name = owner.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     Out::Files(crate::core::app::Effect::Flash(format!("{name}: the edits that were not saved are dropped: they could not be saved over the file on the disk")))
 }

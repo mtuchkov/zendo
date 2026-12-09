@@ -159,6 +159,22 @@ impl super::Large {
         self.scan()
     }
 
+    /// Why the edits are in no file, when they are: they cannot be saved over the file on the
+    /// disk, the scan after their save failed, or their last save did not write (WRITE-34,
+    /// A6W-180, A6W-190).
+    pub(super) fn in_no_file(&self) -> Option<&'static str> {
+        let writing = self.writing.as_ref()?;
+        if writing.waits_for_scan() && !self.scanning() && writing.lost_on_close() {
+            return Some("zendo could not read the saved file again");
+        }
+        let edited = !writing.saving() && writing.draft().edits().edited();
+        match (edited, writing.conflict(), writing.refused) {
+            (true, true, _) => Some("the file changed on the disk"),
+            (true, false, true) => Some("their last save did not write"),
+            _ => None,
+        }
+    }
+
     /// After a scan ended: a save that was asked while one ran goes now.
     pub(super) fn save_due(&mut self) -> Vec<Cmd> {
         let due = self.writing.as_mut().is_some_and(|writing| std::mem::take(&mut writing.due));
