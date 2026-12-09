@@ -13,7 +13,7 @@ impl Files {
     /// The document `path` has the text `body` since `at`: zendo asked for its write. The open
     /// document stays. A note in a worktree is not in the notes of the store (FILES-49).
     pub(super) fn has_text(&mut self, path: PathBuf, body: &str, at: chrono::DateTime<chrono::Local>) {
-        if !path.starts_with(&self.store.dir) && !self.extra.contains(&path) {
+        if !self.loads_read(&path) && !self.extra.contains(&path) {
             self.extra.push(path.clone());
         }
         self.keep_note(Note::of(&path, body.to_string(), at));

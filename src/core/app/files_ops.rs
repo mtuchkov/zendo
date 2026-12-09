@@ -134,19 +134,33 @@ impl Files {
         if let Some(note) = self.notes.edit().iter_mut().find(|n| n.path == old) {
             *note = Note::of(target, note.body().to_string(), note.modified);
         }
-        // A file that left the notes folder stays in the lists as a file opened from outside it.
-        if !target.starts_with(&self.store.dir) && !self.extra.iter().any(|p| p == target) {
+        // A file that left the top of the notes folder, which the loads read, stays in the lists
+        // as a file opened from outside it (B4B-224).
+        if !self.loads_read(target) && !self.extra.iter().any(|p| p == target) {
             self.extra.push(target.to_path_buf());
         }
         self.fill_notes_view(self.today);
     }
 
+    /// A load of the notes reads the file `path`: a note in the top of the notes folder.
+    pub(super) fn loads_read(&self, path: &Path) -> bool {
+        path.parent() == Some(self.store.dir.as_path()) && path.extension().is_some_and(|e| e == "md")
+    }
+
     /// The folder `old` is `target` now, by a move that the library did not follow at its ask: the
     /// notes in it are in the new folder (B4B-190).
     pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) {
-        for note in self.notes.edit().iter_mut().filter(|n| n.path.starts_with(old) && n.path != old) {
-            let to = target.join(note.path.strip_prefix(old).unwrap_or(&note.path));
-            *note = Note::of(&to, note.body().to_string(), note.modified);
+        let inside = |path: &Path| path.strip_prefix(old).ok().filter(|rest| !rest.as_os_str().is_empty()).map(|rest| target.join(rest));
+        for note in self.notes.edit().iter_mut() {
+            if let Some(to) = inside(&note.path) {
+                *note = Note::of(&to, note.body().to_string(), note.modified);
+            }
+        }
+        // The loads look at the files of the folder under its new name (B4B-224).
+        for path in self.extra.iter_mut() {
+            if let Some(to) = inside(path) {
+                *path = to;
+            }
         }
         self.fill_notes_view(self.today);
     }

@@ -49,6 +49,9 @@ pub enum Msg {
     /// The disk refused a move during a quit, with these words: the words after the exit name it
     /// (FAIL-6, B4B-90).
     MoveRefused(String),
+    /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
+    /// (B4B-221, B4B-222).
+    TreeMove { old: std::path::PathBuf, target: std::path::PathBuf, asked: bool },
     /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds
     /// the file, follow it (TABS-14).
     TabsRenamed { old: String, new: String, sessions: Vec<usize> },
@@ -245,6 +248,10 @@ impl Docs {
             }
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
+                vec![]
+            }
+            Msg::TreeMove { old, target, asked } => {
+                self.moving.tree_move(old, target, asked);
                 vec![]
             }
             Msg::KeepLog { rel, at } => self.keep_log(rel, at),

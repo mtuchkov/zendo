@@ -259,13 +259,24 @@ impl Tabs {
         self.jumps.get_mut(path)?.pop()
     }
 
-    /// A rename or a move in zendo (TABS-14).
+    /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223).
     fn rename(&mut self, old: &str, new: &str) {
-        self.docs.iter_mut().filter(|d| d.path == old).for_each(|d| d.path = new.to_string());
-        if let Some(mut js) = self.jumps.remove(old) {
-            js.iter_mut().for_each(|j| j.back.path = new.to_string());
-            self.jumps.insert(new.to_string(), js);
+        self.docs.iter_mut().for_each(|d| d.path = renamed(&d.path, old, new));
+        let moved: Vec<String> = self.jumps.keys().filter(|path| renamed(path, old, new) != **path).cloned().collect();
+        for path in moved {
+            let mut js = self.jumps.remove(&path).unwrap_or_default();
+            js.iter_mut().for_each(|j| j.back.path = renamed(&j.back.path, old, new));
+            self.jumps.insert(renamed(&path, old, new), js);
         }
+    }
+}
+
+/// The path `path` after the rename of `old` to `new`, also when `old` is a folder that holds it.
+pub fn renamed(path: &str, old: &str, new: &str) -> String {
+    match path.strip_prefix(old) {
+        Some("") => new.to_string(),
+        Some(rest) if rest.starts_with('/') => format!("{new}{rest}"),
+        _ => path.to_string(),
     }
 }
 

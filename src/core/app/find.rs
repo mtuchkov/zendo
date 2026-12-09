@@ -83,8 +83,9 @@ pub(crate) fn add_recent(app: &mut App, cmds: &mut Commands, path: &Path) {
 
 /// A rename or a move in zendo keeps the place of the file in the recent files (FIND-8).
 pub(crate) fn rename_recent(app: &mut App, cmds: &mut Commands, old: &str, new: &str) {
-    for o in app.state.recent.iter_mut().filter(|o| o.path == old) {
-        o.path = new.to_string();
+    // A file of a renamed folder follows it too (B4B-223).
+    for o in app.state.recent.iter_mut() {
+        o.path = crate::core::tabs::renamed(&o.path, old, new);
     }
     crate::core::app::cmd::save_state(app, cmds);
 }

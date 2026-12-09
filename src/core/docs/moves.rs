@@ -35,10 +35,10 @@ pub(super) type Waits = (HeldWrite, (PathBuf, PathBuf), PathBuf);
 
 /// The waiting moves, in the order of their asks: each ends at its answer, done or refused; the
 /// writes that wait for the answer of a move to their name, or to a folder of it (B4B-82, B4B-92,
-/// B4B-93); and the moves that the disk refused during a quit, for the words after the exit
-/// (B4B-90, B4B-95).
+/// B4B-93); the moves that the disk refused during a quit, for the words after the exit
+/// (B4B-90, B4B-95); and the moves of the tree that wait for their answers (B4B-221, B4B-222).
 #[derive(Default)]
-pub(super) struct Moves(pub(super) Vec<Ask>, pub(super) Vec<Waits>, pub(super) Vec<String>);
+pub(super) struct Moves(pub(super) Vec<Ask>, pub(super) Vec<Waits>, pub(super) Vec<String>, pub(super) Vec<(PathBuf, PathBuf)>);
 
 impl Moves {
     /// The core asked for the move of `old` to `new`; it goes to the runtime now unless a waiting
@@ -241,10 +241,10 @@ impl Docs {
                 self.moving.rebase(old, target);
                 self.follow(old.clone(), target.clone(), true);
             }
-            // The visit followed at the ask; the editors and the writes follow now (S76-26).
+            // The visit followed at the ask; the editors and the writes follow now (S76-26). The
+            // waiting moves have the names of this move since its ask (B4B-220).
             crate::core::app::Effect::Followed { old, target } => {
                 self.moving.answered(old, target);
-                self.moving.rebase(old, target);
                 self.follow_writes(old.clone(), target.clone());
             }
             _ => {}

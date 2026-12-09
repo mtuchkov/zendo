@@ -79,6 +79,10 @@ pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: 
     let at = app.now.local;
     // A move of a folder answered before this move took its names there (B4B-190).
     let op = app.docs.as_now(op);
+    // A move of the tree ends at its answer, done or refused (B4B-222).
+    if let FileOp::Move { old, target, done: Some(_) } = &op {
+        docs_msg(app, cmds, crate::core::docs::Msg::TreeMove { old: old.clone(), target: target.clone(), asked: false });
+    }
     let moved = matches!(op, FileOp::Move { .. }) && result.is_ok();
     docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Done { op, result, at }));
     // FILES-87: the state keeps the moves of zendo for the next run.
@@ -213,24 +217,32 @@ fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
     if let Some(path) = waits_for_a_move(app, &op) {
         crate::core::app::info::flash(app, format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path)));
     } else if !super::conflict::holds_op(app, cmds, &op) {
+        // The core follows a move of the tree at its answer: until then a file operation of the
+        // tree on its names waits (B4B-221, B4B-222).
+        if let FileOp::Move { old, target, done: Some(_) } = &op {
+            docs_msg(app, cmds, crate::core::docs::Msg::TreeMove { old: old.clone(), target: target.clone(), asked: true });
+        }
         cmds.push(Cmd::File(op));
     }
 }
 
 /// The name of a waiting move, or the folder of one, that `op` would reach before the move: the
 /// file of that name is not there yet (S76-36), and a file or a folder that took the name first,
-/// or a folder that moved or went, would make the move fail (S76-37, S76-40).
+/// or a folder that moved or went, would make the move fail (S76-37, S76-40). Else the old name
+/// of a waiting move of the tree that `op` would reach: the core has the names from before it
+/// (B4B-221, B4B-222).
 fn waits_for_a_move(app: &App, op: &FileOp) -> Option<PathBuf> {
     let names = match op {
         FileOp::Delete { path } | FileOp::Make { path, .. } | FileOp::MakeFolder { path } => vec![path],
         FileOp::Move { old, target, .. } => vec![old, target],
     };
-    names.into_iter().find(|path| app.docs.moves_under(path)).cloned()
+    let core = names.iter().find(|path| app.docs.moves_under(path)).map(|path| (*path).clone());
+    core.or_else(|| names.into_iter().find_map(|path| app.docs.tree_moves_under(path)))
 }
 
 /// What the library asks the root for (ADR 0008): a flash, a file op, and what a file that went,
 /// moved or came changes in the chat, the sessions, the tree and the focus.
-fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
+pub(crate) fn files_said(app: &mut App, cmds: &mut Commands, effect: Effect) {
     match effect {
         Effect::Flash(text) => crate::core::app::info::flash(app, text),
         Effect::Deleted(key) => file_deleted(app, cmds, key),

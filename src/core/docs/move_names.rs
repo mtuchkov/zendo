@@ -69,7 +69,33 @@ impl Moves {
     }
 }
 
+impl Moves {
+    /// The tree asked for the move of `old` to `target` with `asked`, else its answer came.
+    pub(super) fn tree_move(&mut self, old: PathBuf, target: PathBuf, asked: bool) {
+        let at = self.3.iter().position(|(o, t)| *o == old && *t == target);
+        match (asked, at) {
+            (true, _) => self.3.push((old, target)),
+            (false, Some(at)) => drop(self.3.remove(at)),
+            (false, None) => {}
+        }
+    }
+
+    /// The old name of a move of the tree that waits for its answer and that a file operation on
+    /// `path` would reach: `path` is in one of its names, or holds one of them (B4B-221, B4B-222).
+    pub(super) fn tree_under(&self, path: &Path) -> Option<PathBuf> {
+        let meets = |name: &PathBuf| path.starts_with(name) || name.starts_with(path);
+        self.3.iter().find(|(old, target)| meets(old) || meets(target)).map(|(old, _)| old.clone())
+    }
+}
+
 impl super::Docs {
+    /// The old name of a move of the tree that waits and that a file operation of the tree on
+    /// `path` would reach: the operation waits for its answer, since the core has the names of the
+    /// files from before that move (B4B-221, B4B-222).
+    pub(crate) fn tree_moves_under(&self, path: &Path) -> Option<PathBuf> {
+        self.moving.tree_under(path)
+    }
+
     /// The answer of the runtime to a move that the core asked for, under the names of the move
     /// now: a move of a folder that was answered before it took its names there (B4B-190).
     pub(crate) fn as_now(&self, op: crate::core::app::FileOp) -> crate::core::app::FileOp {

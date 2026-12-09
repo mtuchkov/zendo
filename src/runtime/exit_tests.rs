@@ -1408,3 +1408,119 @@ async fn a_save_through_a_folder_renamed_back_keeps_the_newest_text() {
         assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None], "run {run}");
     }
 }
+
+#[tokio::test]
+async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
+    // FILES-13, WRITE-1, FAIL-2 (B4B-220): the title moves `a.md` to `b.md`, back to `a.md` and to
+    // `b.md` again before the first answer, then saves of `b.md` before and after all answers, and
+    // the quit: the note is `b.md` with the newest text, no move waits, and no text is only in a
+    // backup.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-title-there-and-back-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md")], Some(("b.md", "# A\n1\n"))), false);
+        all_answers(&mut app, &executor, &mut answers).await;
+        let waits = app.docs.moves_wait();
+        saves_now(&mut app, &executor, &root, &[("b.md", "# A\n2\n")], true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, &["b.md", "a.md", "b.md~~", "a.md~~"]);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(!waits, "run {run}: a move still waits after all answers");
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        assert_eq!(found, [Some("# A\n2\n".to_string()), None, None, None], "run {run}");
+    }
+}
+
+/// The tree asks for `op` now; the commands go to the executor.
+fn tree_now(app: &mut App, executor: &Executor, op: crate::core::app::FileOp) {
+    let ((), cmds) = crate::core::app::step::run(app, |app, cmds| crate::core::app::files_apply::files_said(app, cmds, crate::core::app::Effect::Do(op)));
+    cmds.into_iter().for_each(|cmd| executor.run(cmd));
+}
+
+/// The rename of the folder `old` of the notes folder of `root` to `new`, as the tree asks it.
+fn folder_rename(root: &std::path::Path, old: &str, new: &str) -> crate::core::app::FileOp {
+    let notes = root.join("docs/notes");
+    crate::core::app::FileOp::Move { old: notes.join(old), target: notes.join(new), done: Some("renamed") }
+}
+
+#[tokio::test]
+async fn a_second_rename_of_a_folder_waits_for_the_first() {
+    // FILES-13, WRITE-1, FAIL-2 (B4B-222): the tree renames `f` to `g`, and before the answer `f`
+    // to `h`; the title moves `f/a.md` to `f/b.md`, with saves of both names, all answers, a save
+    // of `g/b.md` and the quit: the second rename waited and did not go, and the note is one file,
+    // `g/b.md`, with the newest text.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-second-folder-rename-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
+        tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
+        tree_now(&mut app, &executor, folder_rename(&root, "f", "h"));
+        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        moves_now(&mut app, &executor, &root, &[("f/a.md", "f/b.md")]);
+        saves_now(&mut app, &executor, &root, &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")], false);
+        all_answers(&mut app, &executor, &mut answers).await;
+        saves_now(&mut app, &executor, &root, &[("g/b.md", "# A\n3\n")], true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, &["g/b.md", "g/b.md~~", "h/b.md", "f/b.md", "f/a.md"]);
+        let folders = (root.join("docs/notes/f").exists(), root.join("docs/notes/h").exists());
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None, None], "run {run}");
+        assert_eq!(folders, (false, false), "run {run}: no folder f or h");
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        assert!(said.contains("waits"), "run {run}: the screen says why: {said}");
+    }
+}
+
+#[tokio::test]
+async fn a_new_file_in_a_folder_that_is_renamed_waits_for_the_rename() {
+    // FILES-13, NOTE-35, FAIL-2 (B4B-221): the tree renames `f` to `g`, and before the answer asks
+    // a new file `f/n.md`: it waits, and the screen says why; after the answer a new file `g/n.md`
+    // goes, the editor holds it, and the quit does not make the folder `f` again.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-new-file-in-a-renamed-folder-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
+        let notes = root.join("docs/notes");
+        let make = |name: &str| crate::core::app::FileOp::Make { path: notes.join(name), title: Some("N".into()), template: None };
+        tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
+        tree_now(&mut app, &executor, make("f/n.md"));
+        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        all_answers(&mut app, &executor, &mut answers).await;
+        tree_now(&mut app, &executor, make("g/n.md"));
+        all_answers(&mut app, &executor, &mut answers).await;
+        let open = app.docs.writer().path().cloned();
+        saves_now(&mut app, &executor, &root, &[], true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let files = (notes.join("g/n.md").is_file(), notes.join("f").exists());
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(files, (true, false), "run {run}: g/n.md is there, and no folder f");
+        assert_eq!(open, Some(notes.join("g/n.md")), "run {run}");
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        assert!(said.contains("waits"), "run {run}: the screen says why: {said}");
+    }
+}
+
+#[tokio::test]
+async fn a_note_moved_into_a_folder_stays_in_the_library() {
+    // WRITE-1, FAIL-2, FILES-40 (B4B-224): the move of `a.md` to `f/a.md`, saves of both names, all
+    // answers, a load of the notes folder, which reads only its top, a save of `f/a.md` and the
+    // quit: the library kept the note, and `f/a.md` holds the newest text, with no backup.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-moved-into-a-folder-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[("f/other.md", "# O\n")], ("a.md", &[("a.md", "f/a.md")], None), false);
+        saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n1\n"), ("a.md", "# A\n2\n")], false);
+        all_answers(&mut app, &executor, &mut answers).await;
+        let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::files::reload);
+        cmds.into_iter().for_each(|cmd| executor.run(cmd));
+        all_answers(&mut app, &executor, &mut answers).await;
+        let kept = app.docs.files().body_of(&root.join("docs/notes/f/a.md")).map(str::to_string);
+        saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n3\n")], true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, &["f/a.md", "f/a.md~~", "a.md", "a.md~~"]);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(kept.as_deref(), Some("# A\n2\n"), "run {run}: the library keeps the note");
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None], "run {run}");
+    }
+}

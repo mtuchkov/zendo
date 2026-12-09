@@ -116,8 +116,9 @@ pub(crate) fn rename_session_docs(app: &mut App, old: &Path, new: &Path) {
     let known = app.state.session_docs.keys().copied().chain(app.docs.all_tabs().map(|(session, _)| session));
     let sessions: Vec<usize> = known.filter(|session| holds(app, *session, &moved)).collect();
     let (old, new) = (doc_key(app, old), doc_key(app, new));
-    let docs = app.state.session_docs.iter_mut().filter(|(session, d)| sessions.contains(session) && d.path == old);
-    docs.for_each(|(_, d)| d.path = new.clone());
+    // The last document in a renamed folder follows it too (B4B-223).
+    let docs = app.state.session_docs.iter_mut().filter(|(session, _)| sessions.contains(session));
+    docs.for_each(|(_, d)| d.path = crate::core::tabs::renamed(&d.path, &old, &new));
     app.docs.update(crate::core::docs::Msg::TabsRenamed { old, new, sessions });
     crate::core::app::note_tabs::keep_tabs(app);
 }

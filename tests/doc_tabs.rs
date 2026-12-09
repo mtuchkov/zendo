@@ -757,3 +757,35 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     assert!(!current(&a).ends_with("docs/z.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// TABS-14, FIND-8 (B4B-223): a rename of a folder in zendo changes the paths of the tabs and of
+// the recent files under it, as the editor follows its document.
+#[tokio::test]
+async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
+    let d = scratch("rename-folder");
+    let root = d.join("repo");
+    for name in ["docs/f/x.md", "docs/f/y.md"] {
+        std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
+        std::fs::write(root.join(name), "# X\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/f/x.md"), None);
+    a.tick();
+    a.open_in_tab(root.join("docs/f/y.md"), None);
+    a.tick();
+    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/f/x.md", "docs/f/y.md"]);
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'), works: false });
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "g");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(root.join("docs/g/y.md").is_file(), "the folder has its new name");
+    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"]);
+    let recent: Vec<String> = a.state.recent.iter().map(|o| o.path.clone()).collect();
+    assert!(!recent.iter().any(|p| p.starts_with("docs/f/")) && recent.iter().any(|p| p == "docs/g/y.md"), "{recent:?}");
+    drop(a);
+    assert_eq!(tabs(&app(&root)).0, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"], "the state file has the new paths");
+    let _ = std::fs::remove_dir_all(&d);
+}

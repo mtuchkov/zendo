@@ -46,3 +46,16 @@ fn a_switch_to_the_document_of_the_session_drops_the_open() {
     follow_session(&mut app, &mut cmds);
     assert_eq!((app.docs.files().current(), app.docs.files().opening()), (Some(&a), None), "the document of the session stays");
 }
+
+// FILES-53 (B4B-223): a rename of a folder in zendo changes the last document of each session
+// under it; the document of another folder stays.
+#[test]
+fn a_rename_of_a_folder_changes_the_last_documents_under_it() {
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.root = PathBuf::from("/r");
+    app.state.session_docs.insert(0, LastDoc { path: "docs/f/a.md".into(), ..LastDoc::default() });
+    app.state.session_docs.insert(1, LastDoc { path: "docs/fx/a.md".into(), ..LastDoc::default() });
+    rename_session_docs(&mut app, Path::new("/r/docs/f"), Path::new("/r/docs/g"));
+    let last = |n: usize| app.state.session_docs.get(&n).map(|d| d.path.clone());
+    assert_eq!((last(0).as_deref(), last(1).as_deref()), (Some("docs/g/a.md"), Some("docs/fx/a.md")));
+}
