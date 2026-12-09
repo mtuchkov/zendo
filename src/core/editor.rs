@@ -5,7 +5,7 @@
 //! the document, and copies to the clipboard (COMP-7).
 mod float;
 mod geometry;
-pub use geometry::{Annotated, Change as DocumentChange, Document, Geometry, Moved};
+pub use geometry::{Annotated, Change as DocumentChange, Column, Document, Flags, Geometry, LineRows, Moved, Texts};
 pub use crate::text::markdown::Annotation;
 mod kinds;
 pub mod read;

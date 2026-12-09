@@ -65,7 +65,7 @@ impl Kept {
     /// The first row of the first block that is not current: of another width, or with a state
     /// at its start that is not current (DOC-17).
     pub fn stale(&self) -> Option<usize> {
-        self.wrapped.or(self.stale).map(|s| self.offsets[s].1)
+        self.wrapped.or(self.stale).map(|s| self.offsets.get(s).1)
     }
 
     /// The width of its rows, and the number of its source lines.
@@ -85,10 +85,12 @@ impl Kept {
     /// The block `i`, none after the last one.
     pub fn view(&self, i: usize) -> Option<BlockView<'_>> {
         let b = self.blocks.get(i)?;
-        let ((line, row, words_before), (end, last, words)) = (self.offsets[i], self.offsets[i + 1]);
+        let ((line, row, words_before), (end, last, words)) = (self.offsets.get(i), self.offsets.get(i + 1));
         let state = match self.stale {
             _ if b.raw => BlockState::Raw,
-            Some(s) if i >= s => BlockState::Stale,
+            // A block after the first one that is not current is current when it is rendered
+            // from the state at its start that the count of the words found (D16-8).
+            Some(s) if i >= s && !b.lit(self.width) => BlockState::Stale,
             _ if b.width != self.width => BlockState::Stale,
             _ => BlockState::Current,
         };
@@ -120,27 +122,26 @@ impl Kept {
 
     /// The rows and the words of the whole document.
     pub fn totals(&self) -> (usize, usize) {
-        self.offsets.last().map_or((0, 0), |(_, rows, words)| (*rows, *words))
+        self.offsets.last().map_or((0, 0), |(_, rows, words)| (rows, words))
     }
 
     /// The blocks whose rows meet the rows `rows`, with the blocks of no rows between them.
     pub fn blocks_in(&self, rows: Range<usize>) -> Range<usize> {
-        let ends = &self.offsets[1..];
-        let first = ends.partition_point(|(_, end, _)| *end <= rows.start);
-        let last = self.offsets[..self.blocks.len()].partition_point(|(_, row, _)| *row < rows.end);
+        let first = self.offsets.search(1..self.offsets.len(), |(_, end, _)| *end <= rows.start);
+        let last = self.offsets.search(0..self.blocks.len(), |(_, row, _)| *row < rows.end);
         first..last.max(first)
     }
 
     /// The block of the source line `line`, none after the last line.
     pub fn block_of_line(&self, line: usize) -> Option<usize> {
-        let i = self.offsets[1..].partition_point(|(end, _, _)| *end <= line);
+        let i = self.offsets.search(1..self.offsets.len(), |(end, _, _)| *end <= line);
         (i < self.blocks.len()).then_some(i)
     }
 
     /// The block that holds the word after the first `words` words, none when the document has
     /// no more words.
     pub fn block_of_word(&self, words: usize) -> Option<usize> {
-        let i = self.offsets[1..].partition_point(|(_, _, sum)| *sum <= words);
+        let i = self.offsets.search(1..self.offsets.len(), |(_, _, sum)| *sum <= words);
         (i < self.blocks.len()).then_some(i)
     }
 
@@ -152,9 +153,9 @@ impl Kept {
     /// The rows of the blocks `blocks` as plain text, with no copy.
     pub fn text_rows_in(&self, blocks: Range<usize>) -> impl DoubleEndedIterator<Item = &String> + Clone {
         let src = &self.src;
-        self.blocks[blocks.clone()].iter().zip(&self.offsets[blocks]).flat_map(move |(b, (line, _, _))| {
-            let raw = if b.raw { b.lines(src, *line) } else { &[] };
-            let notes = self.notes_at(*line, b.src.len()).iter().flat_map(|n| n.rows.iter());
+        self.blocks[blocks.clone()].iter().zip(self.offsets.range(blocks)).flat_map(move |(b, (line, _, _))| {
+            let raw = if b.raw { b.lines(src, line) } else { &[] };
+            let notes = self.notes_at(line, b.src.len()).iter().flat_map(|n| n.rows.iter());
             notes.chain(&b.text).map(|row| &row.text).chain(raw.iter().map(|(l, _)| l))
         })
     }
@@ -171,15 +172,15 @@ impl Kept {
 
     /// The row of each source line of the blocks `blocks`.
     pub fn rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = usize> + '_ {
-        self.blocks[blocks.clone()].iter().zip(&self.offsets[blocks]).flat_map(|(b, (line, first, _))| {
-            let first = first + self.notes_of(*line, b.src.len());
+        self.blocks[blocks.clone()].iter().zip(self.offsets.range(blocks)).flat_map(|(b, (line, first, _))| {
+            let first = first + self.notes_of(line, b.src.len());
             b.rows.iter().map(move |r| r + first)
         })
     }
 
     /// The source line and the row where the block `i` starts; the ends of the last block after it.
     pub fn start_of(&self, i: usize) -> (usize, usize) {
-        let (line, row, _) = self.offsets[i.min(self.blocks.len())];
+        let (line, row, _) = self.offsets.get(i.min(self.blocks.len()));
         (line, row)
     }
 
@@ -187,7 +188,7 @@ impl Kept {
     /// `code_rows_in`, `note_rows_in` and `rows_in` of the block (DOC-19, BUDGET-1).
     #[allow(clippy::type_complexity)]
     pub fn block_rows(&self, i: usize) -> (impl Iterator<Item = &String>, impl Iterator<Item = bool> + '_, impl Iterator<Item = bool>, impl Iterator<Item = usize> + '_) {
-        let (b, (line, first, _)) = (&self.blocks[i], self.offsets[i]);
+        let (b, (line, first, _)) = (&self.blocks[i], self.offsets.get(i));
         let notes = self.notes_at(line, b.src.len());
         let above: usize = notes.iter().map(|n| n.rows.len()).sum();
         let raw = if b.raw { b.lines(&self.src, line) } else { &[] };
@@ -221,7 +222,7 @@ impl Kept {
 
     /// Whether each row of the blocks `blocks` is code (NOTE-28).
     pub fn code_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = bool> + '_ {
-        let notes = self.offsets[blocks.clone()].iter().zip(&self.blocks[blocks.clone()]).map(|((line, _, _), b)| self.notes_of(*line, b.src.len()));
+        let notes = self.offsets.range(blocks.clone()).zip(&self.blocks[blocks.clone()]).map(|((line, _, _), b)| self.notes_of(line, b.src.len()));
         self.blocks[blocks].iter().zip(notes).flat_map(|(b, above)| std::iter::repeat_n(false, above).chain(b.code.iter().copied()))
     }
 }

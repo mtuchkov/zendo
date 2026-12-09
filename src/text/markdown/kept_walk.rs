@@ -38,10 +38,22 @@ impl Block {
     }
 }
 
+thread_local! {
+    /// The old blocks that the walks of this thread took: a test counts the work of a walk.
+    static TAKEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The old blocks that the walks of this thread took so far (BUDGET-1).
+#[cfg(test)]
+pub(super) fn blocks_taken() -> usize {
+    TAKEN.get()
+}
+
 impl Old {
     /// The next old block, taken out of the blocks `out`, and the old line where it starts.
     fn take(&mut self, out: &mut [Block]) -> Option<(Block, usize)> {
         let block = std::mem::replace(out.get_mut(self.next)?, Block::taken());
+        TAKEN.set(TAKEN.get() + 1);
         let line = self.line;
         self.next += 1;
         self.line += block.src.len();
@@ -91,6 +103,14 @@ impl Kept {
                 let Some(b) = self.spared(part, &w.at) else {
                     let k = from + made.len();
                     self.tags_moved(&old.tags, &made);
+                    // The old blocks from here on are the text of before at their places: they
+                    // stay as they are, and the walk does not pass them (BUDGET-1, DOC-25).
+                    if target == Some(old.line) && change.after(old.line) && old.next < out.len() {
+                        let rest = out.len() - old.next;
+                        out.splice(from..old.next, made).for_each(drop);
+                        self.kept_tail(rest);
+                        return Stop::Limit(k);
+                    }
                     let tail = self.keep_tail(src, change, (&mut made, &mut out[..]), old, &w);
                     self.kept_tail(tail);
                     out.truncate(from);
@@ -159,6 +179,18 @@ impl Kept {
             self.note_tags(&block);
             out.push(block);
             start = end;
+        }
+    }
+
+    /// The block where the walk starts: the one with the line before the change, or the first
+    /// block that is not current, when it is above the limit (DOC-17).
+    pub(super) fn first_block(&self, old: usize, change: &Change, limit: Option<usize>) -> usize {
+        let line = change.same().saturating_sub(1);
+        let first = self.offsets.search(1..self.offsets.len(), |(end, _, _)| *end <= line);
+        let first = if first < old { first } else { 0 };
+        match self.stale {
+            Some(s) if s < first && limit.is_none_or(|l| self.offsets.get(s).1 < l) => s,
+            _ => first,
         }
     }
 

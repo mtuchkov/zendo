@@ -1,8 +1,7 @@
 //! The view of the note: the read cursor, the selection, and the scroll (ADR 0008). The reader does
 //! not see the app: its methods take the rows of the document that the model keeps (DOC-2).
-use crate::text::boxtable::{self, Range};
-use crate::text::softstop::{Dir, SoftStop};
-use std::time::Instant;
+use super::{Flags, Texts};
+use crate::text::softstop::SoftStop;
 pub use super::reader_place::TextPlace;
 
 /// A position in the rendered rows: (row, col in chars).
@@ -31,8 +30,8 @@ pub struct Reader {
     pub(super) at: Option<TextPlace>,
 }
 
-fn len_of(text: &[String], row: usize) -> usize {
-    text.get(row).map_or(0, |l| l.trim_end().chars().count())
+fn len_of<T: Texts + ?Sized>(text: &T, row: usize) -> usize {
+    text.text(row).map_or(0, |l| l.trim_end().chars().count())
 }
 
 impl Reader {
@@ -102,19 +101,20 @@ impl Reader {
     }
 
     /// Move the cursor by rows; the column stays where it can.
-    pub fn move_rows(&mut self, text: &[String], by: isize) {
-        let last = text.len().saturating_sub(1) as isize;
+    pub fn move_rows<T: Texts + ?Sized>(&mut self, text: &T, by: isize) {
+        let last = text.count().saturating_sub(1) as isize;
         self.row = (self.row as isize + by).clamp(0, last.max(0)) as usize;
         self.col = self.want.min(len_of(text, self.row).saturating_sub(1));
     }
 
     /// The cursor goes over the rows of annotations `note` and never into them (DOC-22): from such
     /// a row it goes on to the next row of text in the direction of its move, else back.
-    pub fn off_notes(&mut self, text: &[String], note: &[bool], down: bool) {
-        if note.get(self.row) != Some(&true) {
+    pub fn off_notes<T: Texts + ?Sized, F: Flags + ?Sized>(&mut self, text: &T, note: &F, down: bool) {
+        if note.flag(self.row) != Some(true) {
             return;
         }
-        let (below, above) = ((self.row..note.len()).find(|&r| !note[r]), (0..self.row).rev().find(|&r| !note[r]));
+        let below = (self.row..).map_while(|r| note.flag(r).map(|f| (r, f))).find(|(_, f)| !f).map(|(r, _)| r);
+        let above = (0..self.row).rev().find(|&r| note.flag(r) == Some(false));
         if let Some(row) = if down { below.or(above) } else { above.or(below) } {
             self.row = row;
             self.col = self.want.min(len_of(text, row).saturating_sub(1));
@@ -122,7 +122,7 @@ impl Reader {
     }
 
     /// Move the cursor by one char, across rows.
-    pub fn move_col(&mut self, text: &[String], right: bool) {
+    pub fn move_col<T: Texts + ?Sized>(&mut self, text: &T, right: bool) {
         let len = len_of(text, self.row);
         if !right {
             if self.col > 0 {
@@ -133,7 +133,7 @@ impl Reader {
             }
         } else if self.col + 1 < len {
             self.col += 1;
-        } else if self.row + 1 < text.len() {
+        } else if self.row + 1 < text.count() {
             self.row += 1;
             self.col = 0;
         }
@@ -141,12 +141,12 @@ impl Reader {
     }
 
     /// The char `back` chars before the cursor is a space, or there is none.
-    fn space(&self, text: &[String], back: usize) -> bool {
-        text.get(self.row).and_then(|r| r.chars().nth(self.col - back)).is_none_or(char::is_whitespace)
+    fn space<T: Texts + ?Sized>(&self, text: &T, back: usize) -> bool {
+        text.text(self.row).and_then(|r| r.chars().nth(self.col - back)).is_none_or(char::is_whitespace)
     }
 
     /// One char to the side; true when the cursor moved.
-    fn step(&mut self, text: &[String], right: bool, steps: &mut u32) -> bool {
+    fn step<T: Texts + ?Sized>(&mut self, text: &T, right: bool, steps: &mut u32) -> bool {
         let before = self.cursor();
         self.move_col(text, right);
         *steps += 1;
@@ -155,7 +155,7 @@ impl Reader {
 
     /// The cursor to the start of the next word, or of this or the previous word. The result is
     /// the count of the moves by one char.
-    pub fn move_word(&mut self, text: &[String], right: bool) -> u32 {
+    pub fn move_word<T: Texts + ?Sized>(&mut self, text: &T, right: bool) -> u32 {
         let mut n = 0;
         if right {
             // Over the rest of this word, then over the spaces.
@@ -185,74 +185,6 @@ impl Reader {
         Some(if a <= c { (a, c) } else { (c, a) })
     }
 
-    /// The selection, when it starts in a cell of a table with box borders (PANES-34).
-    pub fn table(&self, text: &[String]) -> Option<Range> {
-        boxtable::in_table(text, self.anchor?, self.cursor())
-    }
-
-    /// A selection in a table: the cursor stops at the edge of its cell, and two quick presses go
-    /// on to the next cell (PANES-42). `before` is the cursor before the key `act`.
-    pub fn soft_stop(&mut self, text: &[String], act: &str, before: Pos, now: Instant) {
-        let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else { return };
-        (self.row, self.col) = self.stop.step(text, anchor, before, self.cursor(), dir, now);
-        if dir.horizontal() {
-            self.want = self.col;
-        }
-    }
-
-    /// The selected rows; without a selection, the paragraph under the cursor, which a blank row
-    /// or a row of an annotation (`note`, DOC-19) ends.
-    pub fn selection_rows(&self, text: &[String], note: &[bool]) -> (usize, usize) {
-        if let Some(((a, _), (b, _))) = self.selection() {
-            return (a, b);
-        }
-        let blank = |i: usize| note.get(i) == Some(&true) || text.get(i).is_none_or(|l| l.trim().is_empty());
-        let (mut a, mut b) = (self.row, self.row);
-        while a > 0 && !blank(a - 1) {
-            a -= 1;
-        }
-        while b + 1 < text.len() && !blank(b + 1) {
-            b += 1;
-        }
-        (a, b)
-    }
-
-    /// The first row of the selection, and the selected text of each row.
-    pub fn selected_rows(&self, text: &[String]) -> Option<(usize, Vec<String>)> {
-        let ((r1, c1), (r2, c2)) = self.selection()?;
-        let part = |(i, line): (usize, &String)| {
-            let r = r1 + i;
-            let chars: Vec<char> = line.trim_end().chars().collect();
-            let from = if r == r1 { c1.min(chars.len()) } else { 0 };
-            let to = if r == r2 { (c2 + 1).min(chars.len()) } else { chars.len() };
-            chars[from..to.max(from)].iter().collect::<String>()
-        };
-        let lines = text.get(r1..=r2.min(text.len().saturating_sub(1))).unwrap_or(&[]);
-        Some((r1, lines.iter().enumerate().map(part).collect()))
-    }
-
-    /// Each selected row that is no row of an annotation (`note`), with its selected text: an
-    /// annotation is no text (DOC-19).
-    pub fn selected_text(&self, text: &[String], note: &[bool]) -> Option<Vec<(usize, String)>> {
-        let (r1, parts) = self.selected_rows(text)?;
-        Some(parts.into_iter().enumerate().map(|(i, p)| (r1 + i, p)).filter(|(r, _)| note.get(*r) != Some(&true)).collect())
-    }
-
-    /// The text of the selection; without a selection, of the paragraph under the cursor; no text
-    /// of an annotation (`note`).
-    pub fn selection_text(&self, text: &[String], note: &[bool]) -> String {
-        if let Some(t) = self.table(text) {
-            return t.text(text).trim().to_string();
-        }
-        if let Some(parts) = self.selected_text(text, note) {
-            return parts.into_iter().map(|(_, p)| p).collect::<Vec<_>>().join("\n").trim().to_string();
-        }
-        let last = text.len().saturating_sub(1);
-        let (a, b) = self.selection_rows(text, note);
-        let rows: Vec<&str> = text.get(a..=b.min(last)).unwrap_or(&[]).iter().map(|s| s.trim_end()).collect();
-        rows.join("\n").trim().to_string()
-    }
-
     /// New rows of the same text above the view: the view starts at the row `scroll`, and the
     /// cursor and the other end of the selection go to the rows `row` and `anchor`, with their
     /// columns (DOC-25, D22-1, D22-2).
@@ -269,9 +201,9 @@ impl Reader {
     }
 
     /// The draw of read mode: the cursor stays in the text, and the view of `h` rows follows it.
-    pub fn fit(&mut self, text: &[String], h: usize) {
-        self.row = self.row.min(text.len().saturating_sub(1));
-        self.follow(self.row, h, text.len());
+    pub fn fit<T: Texts + ?Sized>(&mut self, text: &T, h: usize) {
+        self.row = self.row.min(text.count().saturating_sub(1));
+        self.follow(self.row, h, text.count());
         self.col = self.col.min(len_of(text, self.row).saturating_sub(1));
     }
 
@@ -292,6 +224,9 @@ impl Reader {
         self.cursor_y = vrow.saturating_sub(self.scroll);
     }
 }
+
+#[path = "reader_select.rs"]
+mod select;
 
 #[cfg(test)]
 #[path = "reader_tests.rs"]

@@ -200,7 +200,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 30 });
     a.open_file(root.join(A));
-    let rows = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
+    let rows = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.to_vec();
     let first = rows.iter().position(|text| text.starts_with("word")).expect("the paragraph");
     assert!(rows[first + 1].starts_with("word") && rows[first + 2].starts_with("word"), "it wraps to three rows: {rows:#?}");
     a.reader(zendo::core::editor::read::Msg::Place { row: first, col: 0 });
@@ -253,7 +253,7 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     let model = |a: &zendo::runtime::Driver| zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
     let same_as_view = |a: &zendo::runtime::Driver, when: &str| {
         let kept = model(a);
-        read_view_is(a, &kept.text, &format!("{when}: the rows of the model are the rows of the view"));
+        read_view_is(a, &kept.text.to_vec(), &format!("{when}: the rows of the model are the rows of the view"));
     };
     same_as_view(&a, "at the start");
     assert!(model(&a).text.iter().any(|row| row.contains("RECAP")), "the head has the recap");
@@ -291,7 +291,7 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
     let before = work(&a);
     (0..5).for_each(|_| key(&mut a, KeyCode::Char('j')));
     assert_eq!(work(&a), before, "`update` takes the rows of the code from the model: no render, no geometry");
-    let model = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
+    let model = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.to_vec();
     read_view_is(&a, &model, "the rows of the model are the rows of the view");
     assert!(model.len() > 40, "the lines wrap: {}", model.len());
     let _ = std::fs::remove_dir_all(&root);

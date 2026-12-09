@@ -12,16 +12,17 @@ use std::rc::Rc;
 pub struct Geometry {
     /// What the rows are of: the document, its text, its head and the width.
     pub key: u64,
-    /// The rows as plain text.
-    pub text: Vec<String>,
+    /// The rows as plain text, in chunks: a change of the rows of a window moves no row after
+    /// it (BUDGET-1).
+    pub text: Column<String>,
     /// The row of each source line.
     pub rows: Vec<usize>,
     /// The rows of the head above the text: the title, the date, the recap.
     pub head: usize,
     /// Whether each row is code, whose spaces and bars are text; the head is not (NOTE-28).
-    pub code: Vec<bool>,
+    pub code: Column<bool>,
     /// Whether each row is a row of an annotation, which the cursor goes over (DOC-19, DOC-22).
-    pub note: Vec<bool>,
+    pub note: Column<bool>,
     /// After a render of a window under the same text: the key of the rows before it, and the
     /// first row that it changed; the rows above it are the same (DOC-25).
     pub kept: Option<(u64, usize)>,
@@ -202,6 +203,10 @@ mod tests;
 
 #[path = "geometry_make.rs"]
 mod make;
+
+#[path = "geometry_column.rs"]
+mod column;
+pub use column::{Column, Flags, LineRows, Texts};
 
 #[path = "geometry_notes.rs"]
 mod notes;

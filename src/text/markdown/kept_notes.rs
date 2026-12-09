@@ -150,8 +150,8 @@ impl Kept {
 
     /// Whether each row of the blocks `blocks` is a row of an annotation.
     pub fn note_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = bool> + '_ {
-        self.blocks[blocks.clone()].iter().zip(&self.offsets[blocks]).flat_map(|(b, (line, _, _))| {
-            let above = self.notes_of(*line, b.src.len());
+        self.blocks[blocks.clone()].iter().zip(self.offsets.range(blocks)).flat_map(|(b, (line, _, _))| {
+            let above = self.notes_of(line, b.src.len());
             std::iter::repeat_n(true, above).chain(std::iter::repeat_n(false, b.height()))
         })
     }
@@ -216,7 +216,7 @@ impl Kept {
         let (Some(&(first, _)), Some(&(last, _))) = (blocks.first(), blocks.last()) else { return Vec::new() };
         // The rows of the annotations of a block before: the rows now, less the rows gained.
         let text_row = |&(i, gained): &(usize, isize)| {
-            let (line, row, _) = self.offsets[i];
+            let (line, row, _) = self.offsets.get(i);
             (row + self.notes_of(line, self.blocks[i].src.len()).saturating_add_signed(-gained), gained)
         };
         let shifts = blocks.iter().filter(|(_, gained)| *gained != 0).map(text_row).collect();
@@ -224,7 +224,7 @@ impl Kept {
         for (k, &(i, gained)) in blocks.iter().enumerate() {
             sum += gained;
             let end = blocks.get(k + 1).map_or(self.offsets.len(), |&(next, _)| next + 1);
-            self.offsets[i + 1..end].iter_mut().for_each(|s| s.1 = s.1.saturating_add_signed(sum));
+            self.offsets.add_rows(i + 1..end, sum);
         }
         self.changed = first;
         let r = self.pass.remade;

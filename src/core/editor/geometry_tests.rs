@@ -17,7 +17,7 @@ fn the_document_keeps_its_blocks_across_changes() {
     let edited = Document::update(Some(first), change(path, &DOC.replace("second", "other"), 40));
     assert_eq!(edited.renders() - before, 1, "only the changed block");
     assert!(edited.geometry().text.iter().any(|row| row.contains("other paragraph")));
-    assert_eq!(&edited.geometry().text[..2], ["A", ""], "the head rows come first");
+    assert_eq!(&edited.geometry().text.to_vec()[..2], ["A", ""], "the head rows come first");
     let other = Document::update(Some(edited), change("/r/docs/notes/2026-11-20-b.md", DOC, 40));
     assert_eq!(other.renders(), crate::text::markdown::blocks(&crate::text::markdown::plain(DOC)).len(), "another document renders each block");
 }
@@ -36,7 +36,7 @@ fn the_geometry_is_made_by_a_change() {
     let kept = edited.kept();
     let text: Vec<String> = ["A".to_string(), String::new()].into_iter().chain(kept.text()).collect();
     let rows: Vec<usize> = kept.rows().iter().map(|r| r + 2).collect();
-    assert_eq!((g.key, g.head, &g.text, &g.rows), (8, 2, &text, &rows));
+    assert_eq!((g.key, g.head, &g.text.to_vec(), &g.rows), (8, 2, &text, &rows));
     assert_eq!(g.code.len(), text.len());
 }
 

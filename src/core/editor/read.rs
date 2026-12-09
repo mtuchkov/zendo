@@ -102,7 +102,7 @@ fn corrected(v: &mut super::Reader, msg: Msg) -> Option<Msg> {
     None
 }
 
-fn apply(v: &mut super::Reader, rows: &[String], msg: Msg) -> Vec<Out> {
+fn apply<T: super::Texts + ?Sized>(v: &mut super::Reader, rows: &T, msg: Msg) -> Vec<Out> {
     match msg {
         Msg::Place { row, col } => v.place(row, col),
         Msg::Jump(row) => v.jump(row),

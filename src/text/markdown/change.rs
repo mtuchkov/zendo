@@ -80,6 +80,12 @@ impl Change {
         if line < self.same { Some(line) } else { (line + self.new_end).checked_sub(self.old_end) }
     }
 
+    /// Whether each old line from `line` on is after the change: the new lines at their shifted
+    /// places are the same.
+    pub(super) fn after(&self, line: usize) -> bool {
+        line >= self.old_end
+    }
+
     /// Whether the old lines `line..line + len` are out of the change: the new lines at their
     /// shifted place are the same.
     pub(super) fn unchanged(&self, line: usize, len: usize) -> bool {

@@ -266,7 +266,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     let model = a.docs.writer().document().expect("the model");
     assert_eq!((model.renders(), model.kept().stale(), a.docs.writer().view().scroll()), (renders, stale, scroll), "no render, the same first row that is not current, the same scroll");
     assert!(model.kept().current_in(scroll + 50..scroll + 80), "the rows of the window are narrow now");
-    read_view_is(&a, &zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text, "the window has the new rows");
+    read_view_is(&a, &zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.to_vec(), "the window has the new rows");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -282,7 +282,7 @@ fn text_on_screen(a: &mut zendo::runtime::Driver) -> (Vec<String>, usize) {
         return (rows, plan.vrow - scroll);
     }
     let height = usize::from(zendo::core::ui::read_area(a, lay.note_area().expect("the note pane")).1.height);
-    let text = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text.clone();
+    let text = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text.to_vec();
     (text[scroll..(scroll + height).min(text.len())].to_vec(), a.docs.writer().view().row() - scroll)
 }
 

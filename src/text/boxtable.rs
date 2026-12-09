@@ -143,6 +143,13 @@ pub struct Range {
 }
 
 impl Range {
+    /// The range `by` rows further down: of the rows that start `by` rows above the ones that it
+    /// was found in.
+    pub fn shifted(mut self, by: usize) -> Range {
+        (self.start.0, self.end.0) = (self.start.0 + by, self.end.0 + by);
+        self
+    }
+
     /// The selected display columns of row `r`, end exclusive; `len` is the width of a plain row.
     pub fn span(&self, r: usize, len: usize) -> Option<(usize, usize)> {
         if r < self.start.0 || r > self.end.0 || self.rules.contains(&r) {

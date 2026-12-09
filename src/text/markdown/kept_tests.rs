@@ -325,7 +325,7 @@ fn sums(k: &Kept) -> Vec<(usize, usize, usize, usize, Parse, BlockState)> {
     for (i, b) in k.blocks.iter().enumerate() {
         let state = if b.raw {
             BlockState::Raw
-        } else if k.stale.is_some_and(|s| i >= s) || b.width != k.width {
+        } else if k.stale.is_some_and(|s| i >= s) && !b.lit(k.width) || b.width != k.width {
             BlockState::Stale
         } else {
             BlockState::Current
@@ -386,6 +386,12 @@ fn check_chain(k: &Kept, text: &str, width: usize) -> Result<(), TestCaseError> 
         if v.state == BlockState::Current {
             prop_assert_eq!(v.text, w.text, "the rows of the block {}", i);
         }
+    }
+    // D16-8: a block after the first one that is not current is current only with the rows of a
+    // new parse.
+    for v in (k.stale.unwrap_or(k.block_count())..k.block_count()).filter_map(|i| k.view(i)).filter(|v| v.state == BlockState::Current) {
+        let w = whole.view(whole.block_of_line(v.line).expect("a block")).expect("a view");
+        prop_assert_eq!((v.line, v.lines, v.at, v.text), (w.line, w.lines, w.at, w.text), "the rows of the block at the line {}", v.line);
     }
     Ok(())
 }

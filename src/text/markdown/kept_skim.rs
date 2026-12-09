@@ -41,14 +41,14 @@ impl Kept {
     pub(super) fn skim_before(&mut self, change: &Change) {
         let Some(row) = self.skim_row.take() else { return };
         let line = change.same().saturating_sub(1);
-        let changed = self.offsets[1..].partition_point(|(end, _, _)| *end <= line);
+        let changed = self.offsets.search(1..self.offsets.len(), |(end, _, _)| *end <= line);
         self.skim_to(self.blocks_in(row..row + 1).start.min(changed));
     }
 
     /// The walks of this update or render of a window skim the parts that start above the block `i`
     /// of the old blocks.
     pub(super) fn skim_to(&mut self, i: usize) {
-        let (line, row, _) = self.offsets[i.min(self.offsets.len() - 1)];
+        let (line, row, _) = self.offsets.get(i.min(self.offsets.len() - 1));
         (self.pass.skim, self.pass.skim_row) = (line, row);
     }
 
@@ -113,7 +113,9 @@ impl Kept {
     pub fn open(&mut self, src: &[(String, Mark)], width: usize, line: usize, (above, below): (usize, usize)) {
         self.update(src, width, Some(0));
         let row = self.row_of_line(line);
-        self.extend(row.saturating_sub(above)..row + below);
+        // The open skims the blocks above its window: a later window above it renders from their
+        // states, and an update that renders up to a limit from the top does not render them.
+        self.window(row.saturating_sub(above)..row + below, false);
         if self.is_code() {
             self.skim_rest();
         }

@@ -30,8 +30,8 @@ fn states(k: &Kept) -> Vec<BlockState> {
 }
 
 // DOC-25 (D16-8): a scroll that reaches the blocks that are not current renders the blocks of its
-// rows from the state of a new parse, and no further: the blocks above its rows are skimmed with
-// no render, and the rows of its window are the ones of a new parse.
+// rows from the state of a new parse, and no further: the blocks above its rows keep their state,
+// with no render and no skim, and the rows of its window are the ones of a new parse.
 #[test]
 fn a_scroll_renders_the_blocks_up_to_its_limit() {
     let text = paragraphs(2000);
@@ -43,9 +43,11 @@ fn a_scroll_renders_the_blocks_up_to_its_limit() {
     k.extend(0..stale - 10);
     assert_eq!((k.renders(), k.stale()), (base, Some(stale)), "a limit above the first block that is not current renders nothing");
     k.extend(200..300);
-    assert_eq!(k.stale(), Some(stale), "the blocks above the rows are skimmed, not rendered");
-    let now = k.stale.map(|s| k.view(s).expect("a view").row).expect("the tail after the limit is not current");
-    assert!((300..310).contains(&now), "the first row whose state is not current: {now}");
+    assert_eq!(k.stale(), Some(stale), "the blocks above the rows keep their state");
+    assert!(k.current_in(200..300), "the rows of the window are current");
+    let after = (k.blocks_in(200..300).end..k.block_count()).filter_map(|i| k.view(i)).find(|v| v.state != BlockState::Current);
+    let now = after.map(|v| v.row).expect("the tail after the limit is not current");
+    assert!((300..310).contains(&now), "the first row after the window that is not current: {now}");
     let made = k.renders() - base;
     assert!(made <= (310 - 200) / 2 + 2, "the blocks of the rows 200 to 300: {made}");
     window_is_whole(&k, &open, 200..300);
@@ -127,7 +129,9 @@ fn the_words_of_the_tail_are_counted_once() {
 /// the state of a new parse (DOC-16, DOC-17, D16-8).
 fn window_is_whole(k: &Kept, text: &str, rows: std::ops::Range<usize>) {
     let whole = fresh(text, 40);
-    for i in 0..k.stale.unwrap_or(k.block_count()) {
+    // The blocks up to the first one that is not current, and the blocks of the window after it.
+    let window = k.blocks_in(rows.clone()).filter(|i| k.view(*i).is_some_and(|v| rows.contains(&v.row)));
+    for i in (0..k.stale.unwrap_or(k.block_count())).chain(window) {
         let v = k.view(i).expect("a view");
         let j = whole.block_of_line(v.line).expect("the block of a new parse");
         let w = whole.view(j).expect("a view");
@@ -349,4 +353,57 @@ fn a_wide_change_names_only_the_blocks_after_it_as_kept() {
     gone.remove(201);
     let mut k = open(&twice);
     keeps_the_end(&mut k, usize::MAX, "a line taken away", |k| k.update_lines(&gone, Some((201, 98)), 120, Some(10)));
+}
+
+// BUDGET-1, DOC-25, DOC-10: a window past the rows that are current, as a page down in a long note
+// in read mode asks for, walks only the blocks of the window: the blocks after it stay in their
+// places, and the work does not grow with the length of the note.
+#[test]
+fn a_window_walks_only_its_own_blocks() {
+    let taken = |n: usize, rows: std::ops::Range<usize>| {
+        let mut k = Kept::new(true);
+        k.update(&src(&paragraphs(n)), 40, Some(100));
+        let before = super::walk::blocks_taken();
+        k.extend(rows);
+        super::walk::blocks_taken() - before
+    };
+    let (short, long) = (taken(2_000, 140..188), taken(20_000, 140..188));
+    assert!(short <= 100, "the blocks of the window and its margin: {short}");
+    assert_eq!(short, long, "the same work in a note ten times as long");
+}
+
+/// The blocks and the sums that the window `rows` of a note of `n` paragraphs, opened at its first
+/// screen, looks at, with the paragraphs of the note; the window is checked against a new parse.
+fn window_work(n: usize, rows: impl Fn(usize) -> std::ops::Range<usize>) -> usize {
+    let text = opened(&paragraphs(n), "```");
+    let mut k = Kept::new(true);
+    k.update(&src(&text), 40, Some(100));
+    let rows = rows(k.totals().0);
+    let before = super::worked();
+    k.extend(rows.clone());
+    let work = super::worked() - before;
+    assert!(k.current_in(rows.clone()), "the rows of the window are current");
+    window_is_whole(&k, &text, rows);
+    work
+}
+
+// BUDGET-1, DOC-25, DOC-10: a page down in a long note looks at the blocks and the sums of its
+// window: the count of the words and the sums of the blocks after it stay, with no look at them.
+#[test]
+fn a_page_down_looks_only_at_its_window() {
+    let page = |_| 140..188;
+    let (short, long) = (window_work(2_000, page), window_work(20_000, page));
+    assert!(short <= 200, "the blocks and the sums of the window: {short}");
+    assert_eq!(short, long, "the same work in a note ten times as long");
+}
+
+// BUDGET-1, D16-8, DOC-25: the end of a long note renders its last rows from the states at the
+// start of their blocks that the count of the words found, with no walk and no skim of the blocks
+// above them: the rows are the final rows at once, and the work does not grow with the length.
+#[test]
+fn the_end_of_a_long_note_looks_only_at_its_window() {
+    let end = |rows: usize| rows - 96..rows;
+    let (short, long) = (window_work(2_000, end), window_work(20_000, end));
+    assert!(short <= 300, "the blocks and the sums of the window: {short}");
+    assert_eq!(short, long, "the same work in a note ten times as long");
 }

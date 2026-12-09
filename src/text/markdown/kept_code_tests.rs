@@ -156,3 +156,24 @@ fn an_open_of_code_renders_only_its_window() {
         assert_eq!((v.text, v.state), (w.text, BlockState::Current), "the line {}", v.line);
     }
 }
+
+// BUDGET-1, DOC-3: the runs of code of a window at the end of a long note come from an index of
+// the fences, not from a look at each line above the window: the work does not grow with the
+// length of the note.
+#[test]
+fn the_fences_of_a_window_need_no_look_at_the_lines_above_it() {
+    let looks = |n: usize| {
+        let mut lines: Vec<String> = (0..n).flat_map(|i| [format!("paragraph {i} of the note"), String::new()]).collect();
+        lines.extend(["```rust", "let x = 1;", "```", "the end"].map(str::to_string));
+        let mut k = Kept::new(false);
+        k.update(&src(&lines), 40, None);
+        let rows = k.totals().0;
+        let before = super::code::fence_looks();
+        let runs = k.code_runs(rows - 4..rows);
+        assert_eq!(runs.iter().map(|r| r.lang.as_str()).collect::<Vec<_>>(), ["rust"], "the fence of the window");
+        super::code::fence_looks() - before
+    };
+    let (short, long) = (looks(1_000), looks(10_000));
+    assert!(short <= 20, "the lines of the window: {short}");
+    assert_eq!(short, long, "the same work in a note ten times as long");
+}

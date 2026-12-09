@@ -24,8 +24,8 @@ fn a_reserved_annotation_keeps_its_size() {
     assert_eq!(moved.shifts, [(6, 2)], "only the place with no reserved rows moves the rows");
     let g = d.geometry();
     assert_eq!(&g.rows[..3], &rows[..3], "the reserved places keep their rows");
-    assert_eq!(&g.text[1..6], ["one", "b", "three", "", "c"], "the answer fills them, as many rows as they have");
-    assert_eq!(&g.text[6..8], ["four", "five"]);
+    assert_eq!(&g.text.to_vec()[1..6], ["one", "b", "three", "", "c"], "the answer fills them, as many rows as they have");
+    assert_eq!(&g.text.to_vec()[6..8], ["four", "five"]);
 }
 
 // DOC-19: an answer that changes nothing makes no new rows.

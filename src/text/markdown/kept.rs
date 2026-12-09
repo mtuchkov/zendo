@@ -11,7 +11,7 @@ use super::*;
 use crate::text::ink::Row;
 use lines::Lines;
 pub use sums::Remade;
-use sums::{Pass, Sums};
+use sums::Pass;
 use tags::BlockTags;
 use walk::Stop;
 use words::Light;
@@ -54,6 +54,13 @@ mod code;
 #[path = "kept_notes.rs"]
 mod notes;
 pub use notes::Annotation;
+
+#[path = "kept_offsets.rs"]
+mod offsets;
+#[cfg(test)]
+use offsets::worked;
+use offsets::{Offsets, work};
+
 
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]
@@ -141,8 +148,10 @@ pub struct Kept {
     blocks: Vec<Block>,
     /// The lines of the document, once: a block in it keeps only their count (D21-2).
     src: Vec<(String, Mark)>,
+    /// The lines of `src` that open or close a code fence, in order (DOC-3, BUDGET-1).
+    fences: Vec<usize>,
     /// The source line, the row and the words before each block, and the ends of the last one.
-    offsets: Vec<Sums>,
+    offsets: Offsets,
     /// What the update or the render of a window changed so far (D17-5).
     pass: Pass,
     renders: usize,
@@ -171,7 +180,7 @@ pub struct Kept {
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         let first = Parse::start(skip_title).light();
-        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), offsets: vec![(0, 0, 0)], pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0 }
+        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), fences: Vec::new(), offsets: Offsets::new(), pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0 }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
@@ -211,13 +220,15 @@ impl Kept {
     /// The change `change` with its new lines `lines`, at `width` up to `limit`.
     fn apply(&mut self, change: Change, lines: Vec<(String, Mark)>, width: usize, limit: Option<usize>) {
         change::read(lines.len());
-        self.own_changed(&change);
+        let owned = self.own_changed(&change);
         self.shift_notes(&change, &lines);
+        self.refence(&change, &lines);
         self.src.splice(change.same()..change.old_end, lines);
         self.rehash(&change);
         let src = std::mem::take(&mut self.src);
         let mut out = std::mem::take(&mut self.blocks);
         self.begin(out.len(), width != self.width);
+        self.pass.owned = owned;
         self.skim_before(&change);
         (self.width, self.changed) = (width, 0);
         let first = self.first_block(out.len(), &change, limit);
@@ -244,6 +255,7 @@ impl Kept {
         self.count_tail(src, &mut out);
         let made = self.sums(&out);
         Self::share(&mut out, made);
+        self.share_owned(&mut out);
         self.spare.trim(self.totals().0);
         self.tags_from(&out);
         self.blocks = out;
@@ -268,18 +280,6 @@ impl Kept {
         let s = stale?;
         let next = if s >= old { s - old + k } else { k };
         (next.max(k + 1)..out.len()).find(|&j| !out[j].follows(&out[j - 1]))
-    }
-
-    /// The block where the walk starts: the one with the line before the change, or the first
-    /// block that is not current, when it is above the limit (DOC-17).
-    fn first_block(&self, old: usize, change: &Change, limit: Option<usize>) -> usize {
-        let line = change.same().saturating_sub(1);
-        let first = self.offsets[1..].partition_point(|(end, _, _)| *end <= line);
-        let first = if first < old { first } else { 0 };
-        match self.stale {
-            Some(s) if s < first && limit.is_none_or(|l| self.offsets[s].1 < l) => s,
-            _ => first,
-        }
     }
 }
 

@@ -57,12 +57,31 @@ impl Kept {
 
     /// Before the change `change` replaces the lines of the source: each block with a line in it,
     /// or with the line before it or after it, keeps a copy of its lines.
-    pub(super) fn own_changed(&mut self, change: &Change) {
+    /// The blocks that keep a copy.
+    pub(super) fn own_changed(&mut self, change: &Change) -> Range<usize> {
         let (first, end) = (change.same().saturating_sub(1), change.old_end + 1);
-        let from = self.offsets[1..].partition_point(|(line, _, _)| *line <= first);
+        let from = self.offsets.search(1..self.offsets.len(), |(line, _, _)| *line <= first);
         let (blocks, src) = (&mut self.blocks, &self.src);
-        for (b, (line, _, _)) in blocks.iter_mut().zip(&self.offsets).skip(from).take_while(|(_, (line, _, _))| *line < end) {
-            b.own(src, *line);
+        let mut owned = from..from;
+        for (b, (line, _, _)) in blocks.iter_mut().zip(self.offsets.range(0..self.offsets.len())).skip(from).take_while(|(_, (line, _, _))| *line < end) {
+            b.own(src, line);
+            owned.end += 1;
+        }
+        owned
+    }
+
+    /// The blocks that kept a copy of their lines for the change and that the walk did not pass,
+    /// at their places now, keep none: the sums of the blocks at the end do not pass them
+    /// (BUDGET-1).
+    pub(super) fn share_owned(&self, blocks: &mut [Block]) {
+        let p = &self.pass;
+        let tail = p.count.saturating_sub(p.tail);
+        let now = |j: usize| if j < p.dirty { Some(j) } else { (j >= tail).then(|| j + blocks.len() - p.count) };
+        let owned: Vec<usize> = p.owned.clone().filter_map(now).collect();
+        for i in owned {
+            if let Some(b) = blocks.get_mut(i) {
+                b.src = Lines::At(b.src.len());
+            }
         }
     }
 

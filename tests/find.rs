@@ -470,9 +470,9 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
     all[0] = (A, Box::leak(format!("# Alpha\n\n{note}").into_boxed_str()));
     let root = repo("find-resize-hidden", &all);
     let mut a = under_a_terminal(&root);
-    let wide = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
+    let wide = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.to_vec();
     a.send(Msg::Resize { width: 44, height: 30 });
-    let narrow = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
+    let narrow = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.to_vec();
     let rendered = a.docs.writer().renders();
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);

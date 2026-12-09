@@ -106,7 +106,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let plan = read_plan_lit(app, pass, area, fr.decor());
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;
-    let (Some(shown), Some(note)) = (plan.shown.clone(), crate::core::app::info::note(app).cloned()) else { return draw_no_version(f, app, t, col) };
+    let (Some(shown), Some(note)) = (plan.shown.clone(), crate::core::app::info::note(app)) else { return draw_no_version(f, app, t, col) };
     fr.regions.push((crate::text::select::Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);
     let (h, scroll, row) = (col.height as usize, app.docs.writer().seen(pass).view().scroll(), app.docs.writer().seen(pass).view().row());
@@ -130,11 +130,11 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     if code {
         draw_gutter(f, t, gut, (shown.line0, &shown.line_rows), scroll, active.then_some(row));
     }
-    if let Some(row) = say_row_read(app, pass, &note) {
+    if let Some(row) = say_row_read(app, pass, note) {
         say_arrow(f, app, pass, t, area, col, row);
     }
     let head: Vec<String> = (0..HEAD_ROWS.min(shown.total)).map(|i| shown.text_of(i).to_string()).collect();
-    draw_spec_button(f, app, fr, t, col, &note, &head);
+    draw_spec_button(f, app, fr, t, col, note, &head);
     // The block cursor on the current char; the terminal makes it blink.
     if active && row >= scroll && row < scroll + h {
         let x: usize = shown.text_of(row).chars().take(app.docs.writer().seen(pass).view().col()).map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)).sum();

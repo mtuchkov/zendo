@@ -8,7 +8,7 @@ impl Kept {
     /// The first row that the last update or render of a window changed: the rows before it are
     /// the same (DOC-25).
     pub fn changed(&self) -> usize {
-        self.offsets[self.changed.min(self.blocks.len())].1
+        self.offsets.get(self.changed.min(self.blocks.len())).1
     }
 
     /// Whether each block whose rows meet the rows `rows` is current (DOC-25).
@@ -17,33 +17,86 @@ impl Kept {
     }
 
     /// The same text, with the blocks of the rows `rows` current: a block of another width wraps
-    /// again from the state at its start, and the walk goes on from the first block whose state is
-    /// not current up to the end of the rows; the blocks between are rendered too, since the state
-    /// at the start of the rows comes from them (DOC-25). The rows are the ones before the call:
+    /// again from the state at its start. Rows after the first block that is not current render
+    /// from the states at the start of their blocks that the count of the words found, with no
+    /// walk over the blocks above them (D16-8, BUDGET-1); else the walk goes on from the first
+    /// block whose state is not current up to the end of the rows, and skims the blocks above the
+    /// rows (DOC-25). The rows are the ones before the call:
     /// the skim of the blocks above them takes rows away, and the blocks that were at the rows
     /// are current after it, at their new rows; the caller finds them by their place in the
     /// text, and asks again for the rows that it shows then (D22-4).
     pub fn extend(&mut self, rows: Range<usize>) {
+        self.window(rows, true);
+    }
+
+    /// The rows `rows` current, as `extend`; with `lit`, rows after the first block that is not
+    /// current render from the states that the count of the words found (D16-8).
+    pub(super) fn window(&mut self, rows: Range<usize>, lit: bool) {
         // The blocks of no rows just before the rows, as the title, wrap too.
         let mut first = self.blocks_in(rows.clone()).start;
-        while first > 0 && self.offsets[first - 1].1 == self.offsets[first].1 {
+        while first > 0 && self.offsets.get(first - 1).1 == self.offsets.get(first).1 {
             first -= 1;
         }
         let src = std::mem::take(&mut self.src);
         let mut out = std::mem::take(&mut self.blocks);
         self.begin(out.len(), false);
-        // The blocks that are not current above the rows are skimmed (D16-8).
-        self.skim_to(first);
         self.changed = usize::MAX;
-        // The walk keeps the blocks whose state is the same, also of another width: they wrap
-        // again after it.
-        let mut end = rows.end;
-        while self.rewrap(&src, &mut out, first, end) < end && self.stale.is_some_and(|s| s < out.len()) {
-            self.render_stale(&src, &mut out, Some(rows.end));
-            (first, end) = (self.pass.window.unwrap_or(first), self.limit_now(Some(rows.end)).unwrap_or(end));
+        // Rows after the first block that is not current render from the states that the count
+        // of the words found, with no walk over the blocks above them (D16-8, BUDGET-1); else the
+        // blocks that are not current above the rows are skimmed.
+        if !(lit && self.render_lit(&src, &mut out, first, rows.end)) {
+            self.skim_to(first);
+            // The walk keeps the blocks whose state is the same, also of another width: they wrap
+            // again after it.
+            let mut end = rows.end;
+            while self.rewrap(&src, &mut out, first, end) < end && self.stale.is_some_and(|s| s < out.len()) {
+                self.render_stale(&src, &mut out, Some(rows.end));
+                (first, end) = (self.pass.window.unwrap_or(first), self.limit_now(Some(rows.end)).unwrap_or(end));
+            }
         }
         self.finish(&src, out);
         self.src = src;
+    }
+
+    /// The blocks from the block `first` up to the row `end`, all after the first block that is
+    /// not current: each one whose rows are not of the state at its start that the count of the
+    /// words found renders in place from that state (D16-8, BUDGET-1). False when the first block
+    /// that would render has no such state, or is not one part of the text: a walk renders them.
+    /// A block after it with none ends the renders: the next render of the window walks to it.
+    fn render_lit(&mut self, src: &[(String, Mark)], out: &mut [Block], first: usize, end: usize) -> bool {
+        if self.stale.is_none_or(|s| s >= first) || self.is_code() {
+            return false;
+        }
+        let (mut line, mut row) = self.prefix(out, first);
+        let (count, mut rendered) = (out.len(), false);
+        let mut i = first;
+        while i < count && row < end {
+            if !out[i].lit(self.width) {
+                let Some(block) = self.lit_block(src, &out[i], line) else { return rendered };
+                self.changed = self.changed.min(i);
+                self.touch(i, count);
+                let old = std::mem::replace(&mut out[i], block);
+                self.put_spare(old, src, line);
+                rendered = true;
+            }
+            let n = out[i].src.len();
+            (line, row, i) = (line + n, row + out[i].height() + self.notes_of(line, n), i + 1);
+        }
+        true
+    }
+
+    /// The block `b` at the line `line` rendered from the state at its start that the count of the
+    /// words found; none when it has no such state or is not one part of the text.
+    fn lit_block(&mut self, src: &[(String, Mark)], b: &Block, line: usize) -> Option<Block> {
+        let l = b.light.as_ref().filter(|l| l.aligned)?;
+        let (at, fenced) = (l.at.clone(), l.fenced);
+        let (range, fenced_end) = self.part(src, line, fenced);
+        if range.len() != b.src.len() {
+            return None;
+        }
+        let mut block = self.block(&src[range], at);
+        (block.fenced, block.fenced_end) = (fenced, fenced_end);
+        Some(block)
     }
 
     /// The blocks of another width or skimmed from the block `first`, before the first block whose

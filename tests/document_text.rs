@@ -11,7 +11,7 @@ const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-20-b.md";
 
 fn rows(a: &zendo::runtime::Driver) -> Vec<String> {
-    zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text.clone()
+    zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text.to_vec()
 }
 
 /// The blocks that the models rendered so far, also the live blocks of write mode: the view
@@ -936,7 +936,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     assert_eq!(open(&a.commands_of(Msg::Resize { width: 70, height: 20 }, at(60))), None, "another height asks for no wrap");
     let (again, narrow) = open(&a.commands_of(Msg::Tick, at(200))).expect("one new wrap once the width stays");
     assert!(again > first && narrow < wide, "a new ticket at the new width: {first} {wide} → {again} {narrow}");
-    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.clone();
+    let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.to_vec();
     let row = a.docs.writer().view().row();
     key(&mut a, KeyCode::Down);
     assert_eq!(a.docs.files().current(), Some(&root.join(A)), "the answer of the old wrap does not open it");
@@ -974,12 +974,12 @@ async fn write_mode_keeps_the_rows_in_the_model() {
     let made = a.docs.writer().renders() - before;
     assert!((4..=8).contains(&made), "each typed char renders one or two blocks: {made}");
     let screen = 30;
-    assert_eq!(kept(&a).text[..screen], fresh_rows(&a)[..screen], "the rows of the text of the editor");
+    assert_eq!(kept(&a).text.to_vec()[..screen], fresh_rows(&a)[..screen], "the rows of the text of the editor");
     assert!(kept(&a).text.iter().any(|r| r.contains("xyz")), "the typed chars are in the rows");
     key(&mut a, KeyCode::Down);
     assert_eq!(a.docs.writer().renders() - before, made, "a move renders nothing");
     a.send(Msg::Resize { width: 60, height: 30 });
-    let (rows, fresh) = (kept(&a).text.clone(), fresh_rows(&a));
+    let (rows, fresh) = (kept(&a).text.to_vec(), fresh_rows(&a));
     assert_eq!(rows[..screen], fresh[..screen], "the rows of the screen at the new width");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1051,7 +1051,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
     let made = a.docs.writer().renders() - before;
     assert!(made <= 60, "only the blocks of the screen and the margin render, about 50: {made}");
     let rows = kept(&a);
-    assert!(rows.code[rows.rows[row + 1]..50].iter().all(|c| *c), "the rows of the screen are code");
+    assert!(rows.code.to_vec()[rows.rows[row + 1]..50].iter().all(|c| *c), "the rows of the screen are code");
     assert!(cmds.is_empty(), "no command: {cmds:?}");
     // Page downs bring the bottom of the screen near the blocks that are not current: the blocks of
     // the screen and the margin render at once, and no command goes out (DOC-25).
@@ -1065,7 +1065,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
         let (scroll, d) = (a.docs.writer().view().scroll(), a.docs.writer().document().expect("the model"));
         let body = scroll.saturating_sub(d.head_rows())..scroll + 50 - d.head_rows();
         assert!(d.kept().current_in(body.clone()), "page {page}: the rows of the screen are current: {body:?}");
-        assert!(kept(&a).code[body].iter().all(|c| *c), "page {page}: the rows of the screen are code");
+        assert!(kept(&a).code.to_vec()[body].iter().all(|c| *c), "page {page}: the rows of the screen are code");
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1093,7 +1093,7 @@ async fn a_closed_fence_keeps_the_rows_of_the_tail() {
     assert!(made <= 30, "about a block for each of the 26 keys, no block of the tail: {made}");
     let rows = kept(&a);
     let tail = shown.text.len() - 200;
-    assert_eq!(rows.text[rows.text.len() - tail..], shown.text[shown.text.len() - tail..], "the tail has the rows of before");
+    assert_eq!(rows.text.to_vec()[rows.text.len() - tail..], shown.text.to_vec()[shown.text.len() - tail..], "the tail has the rows of before");
     assert_eq!(rows.text, fresh_rows(&a), "the rows of a new parse");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1113,7 +1113,7 @@ async fn a_key_in_write_mode_makes_no_geometry() {
     key(&mut a, KeyCode::Esc);
     a.tick();
     draw(&mut a, 80, 50);
-    read_view_is(&a, &kept(&a).text, "read mode has the rows that the read view draws");
+    read_view_is(&a, &kept(&a).text.to_vec(), "read mode has the rows that the read view draws");
     assert!(a.docs.writer().geometries() > before, "read mode makes its geometry");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1126,7 +1126,7 @@ async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
     typ(&mut a, "```");
     key(&mut a, KeyCode::Esc);
     a.tick();
-    let model = a.docs.writer().document().expect("the model keeps the rows").geometry().text.clone();
+    let model = a.docs.writer().document().expect("the model keeps the rows").geometry().text.to_vec();
     read_view_is(&a, &model, "the rows that the read view draws");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -1204,7 +1204,7 @@ async fn read_mode_draws_only_the_window() {
     let plan = zendo::core::ui::read_plan(&a, zendo::core::editor::Pass::Front, area);
     let shown = plan.shown.expect("the read view shows the note");
     assert!(shown.lines.len() <= 3 * usize::from(plan.col.height), "the rows of the window: {}", shown.lines.len());
-    read_view_is(&a, &kept(&a).text, "the window has the rows of the model");
+    read_view_is(&a, &kept(&a).text.to_vec(), "the window has the rows of the model");
     assert!(screen.contains("RECAP"), "the head has the recap: {screen}");
     let colored = zendo::core::ui::rows_colored();
     view_alone(&a, 80, 50);
@@ -1223,7 +1223,7 @@ async fn read_mode_draws_only_the_window() {
         assert!(a.docs.writer().view().scroll() > scroll, "the page moves");
         let came = blocks_made(&a) - made;
         assert!(came <= 26, "the blocks of the rows that come into the window: {came}");
-        let model = kept(&a).text.clone();
+        let model = kept(&a).text.to_vec();
         let first = model[a.docs.writer().view().scroll()..].iter().find(|row| !row.is_empty()).expect("a row of text");
         assert!(screen.iter().any(|row| row.contains(first.as_str())), "the screen of the scroll shows {first}: {screen:#?}");
     }
@@ -1496,7 +1496,7 @@ async fn read_mode_renders_the_window_after_esc_and_a_resize() {
     key(&mut a, KeyCode::Char('G'));
     let screen = draw(&mut a, 60, 50);
     assert!(screen.iter().any(|row| row.contains("paragraph 4999")), "the end of the note shows: {screen:#?}");
-    read_view_is(&a, &kept(&a).text, "the window at the end");
+    read_view_is(&a, &kept(&a).text.to_vec(), "the window at the end");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1585,7 +1585,7 @@ fn screen_is_whole(a: &mut zendo::runtime::Driver, whole: &zendo::text::markdown
     assert!(d.kept().current_in(body.clone()), "{when}: the rows of the screen are rendered: {body:?}");
     let first = d.kept().view(d.kept().blocks_in(body.clone()).start).expect("the first block of the screen");
     let from = whole.view(whole.block_of_line(first.line).expect("the block of a new parse")).expect("a view").row;
-    let rows = kept(a).text.clone();
+    let rows = kept(a).text.to_vec();
     let text = whole.text();
     let at = |row: usize| row + from - first.row;
     let end = body.end.min(rows.len() - head).min(text.len() + first.row - from);

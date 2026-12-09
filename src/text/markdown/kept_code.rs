@@ -6,6 +6,23 @@ use super::change::Change;
 use crate::text::decor::{CHUNK, Chunks, Run, Text, hashes};
 use std::ops::Range;
 
+thread_local! {
+    /// The lines that the search of the fences of this thread looked at: a test counts the work.
+    static LOOKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The lines that the search of the fences of this thread looked at so far (BUDGET-1).
+#[cfg(test)]
+pub(super) fn fence_looks() -> usize {
+    LOOKS.get()
+}
+
+/// Whether the line `text` opens or closes a code fence; the search counts it.
+fn is_fence_line(text: &str) -> bool {
+    LOOKS.set(LOOKS.get() + 1);
+    text.trim_start().starts_with("```")
+}
+
 impl Kept {
     /// The lines of a code file in the language `lang`, the extension of the file or its name
     /// (DOC-8).
@@ -82,12 +99,12 @@ impl Kept {
         let body = self.front_lines();
         let want = lines.start.max(body.start) - body.start..lines.end.min(body.end).saturating_sub(body.start);
         let yaml = (!want.is_empty()).then(|| Run { lang: "yaml".into(), every: false, first: body.start, len: body.len(), want });
-        let is_fence = |i: &usize| *i >= front && self.src[*i].0.trim_start().starts_with("```");
-        // A fence is open at the first block after an odd number of fence lines: the last one opens it.
-        let (above, last) = (front..lines.start).filter(is_fence).fold((0, None), |(n, _), i| (n + 1, Some(i)));
-        let mut heads: Vec<usize> = last.filter(|_| above % 2 == 1).into_iter().collect();
+        // A fence is open at the first block after an odd number of fence lines: the last one opens
+        // it. The index of the fences tells them with no look at the lines (BUDGET-1).
+        let fences = &self.fences[self.fences_from(front)..self.fences_from(lines.start.max(front))];
+        let mut heads: Vec<usize> = fences.last().copied().filter(|_| fences.len() % 2 == 1).into_iter().collect();
         let mut at = heads.last().map_or(lines.start, |h| self.fence_end(*h) + 1);
-        while let Some(head) = (at..lines.end).find(is_fence) {
+        while let Some(head) = self.fences.get(self.fences_from(at.max(front))).copied().filter(|h| *h < lines.end) {
             heads.push(head);
             at = self.fence_end(head) + 1;
         }
@@ -113,7 +130,24 @@ impl Kept {
 
     /// The line that closes the fence that the line `head` opens, or the end of the document.
     fn fence_end(&self, head: usize) -> usize {
-        (head + 1..self.src.len()).find(|i| self.src[*i].0.trim_start().starts_with("```")).unwrap_or(self.src.len())
+        self.fences.get(self.fences_from(head + 1)).copied().unwrap_or(self.src.len())
+    }
+
+    /// The place in the index of the fences of the first fence line at `line` or after it.
+    fn fences_from(&self, line: usize) -> usize {
+        self.fences.partition_point(|l| *l < line)
+    }
+
+    /// The index of the fences after the change `change` with its new lines `lines`: the entries
+    /// of the old lines of the change go, the ones after it move with their lines, and the fence
+    /// lines of the new lines come in; no other line is looked at (BUDGET-1).
+    pub(super) fn refence(&mut self, change: &Change, lines: &[(String, Mark)]) {
+        let (cut, tail) = (self.fences_from(change.same()), self.fences_from(change.old_end));
+        let moved: Vec<usize> = self.fences[tail..].iter().map(|l| l - change.old_end + change.new_end).collect();
+        let new = lines.iter().enumerate().filter(|(_, (text, _))| is_fence_line(text)).map(|(i, _)| change.same() + i);
+        self.fences.truncate(cut);
+        self.fences.extend(new);
+        self.fences.extend(moved);
     }
 
     /// The first line after the front matter, where a fence can start.
