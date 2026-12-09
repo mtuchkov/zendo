@@ -72,8 +72,23 @@ fn a_filled_wrap_keeps_each_mark_of_cjk_type() {
     let filled = |text: &str| -> Vec<String> {
         wrap_filled(vec![(text.to_string(), ())], 10, "", "").into_iter().map(|row| row.into_iter().map(|(t, ())| t).collect()).collect()
     };
-    for mark in "ゝゞヽヾ〻゛゜ㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ〞〟".chars() {
+    // A7R-81: also the white brackets, `゠` and the small comma and full stop.
+    for mark in "ゝゞヽヾ〻゛゜ㇰㇱㇲㇳㇴㇵㇶㇷㇸㇹㇺㇻㇼㇽㇾㇿ〞〟〛｠゠﹐﹒".chars() {
         assert_eq!(filled(&format!("Name: 漢字{mark}漢")), ["Name: 漢".to_string(), format!("字{mark}漢")], "{mark}");
     }
-    assert_eq!(filled("Name: 漢〝字漢"), ["Name: 漢", "〝字漢"]);
+    for mark in "〝〚｟".chars() {
+        assert_eq!(filled(&format!("Name: 漢{mark}字漢")), ["Name: 漢".to_string(), format!("{mark}字漢")], "{mark}");
+    }
+}
+
+// WRITE-20 (A7R-80): in a token wider than a row, Latin text between ideographs stays whole: a row
+// breaks beside an ideograph, not between two narrow clusters, unless the Latin run is itself
+// wider than a row.
+#[test]
+fn a_filled_wrap_keeps_a_latin_word_inside_chinese_text() {
+    let filled = |text: &str| -> Vec<String> {
+        wrap_filled(vec![(text.to_string(), ())], 10, "", "").into_iter().map(|row| row.into_iter().map(|(t, ())| t).collect()).collect()
+    };
+    assert_eq!(filled("漢字漢字abcdefgh漢字"), ["漢字漢字", "abcdefgh漢", "字"]);
+    assert_eq!(filled("漢字abcdefghijkl漢字"), ["漢字", "abcdefghij", "kl漢字"]);
 }

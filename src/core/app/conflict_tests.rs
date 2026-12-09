@@ -461,3 +461,13 @@ fn no_row_of_the_explanation_starts_with_a_closing_mark() {
         assert!(rows.iter().map(inside).all(|row| !row.starts_with(['，', '。', '」']) && !row.ends_with(['「', '（'])), "{told}: {rows:#?}");
     }
 }
+
+// WRITE-20 (A7R-80): at 40 by 24 a file name inside a Chinese answer stays whole on its row.
+#[test]
+fn a_file_name_inside_a_chinese_answer_stays_whole() {
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 40, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("标题被改写了，删除了README.md中的两段，新增了一个列表和三行说明。".into()));
+    let rows = draw(&app, at).0;
+    assert!(rows.iter().any(|row| row.contains("README.md")), "{rows:#?}");
+}
