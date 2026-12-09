@@ -49,7 +49,8 @@ pub struct Machine {
     pub measured: bool,
     /// The folder of the lock files of the writes of user data, where the start reads the keymap
     /// file (WRITE-17, A3R-82, A3R-92): the program gives `atomic::user_locks`, a test the folder of
-    /// its own.
+    /// its own. Empty, as in `Machine::default()`: the start reads the keymap with no lock, which
+    /// only a test that writes no settings may do (A3R-100).
     pub locks: PathBuf,
 }
 

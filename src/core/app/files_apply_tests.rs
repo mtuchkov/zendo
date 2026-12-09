@@ -902,6 +902,23 @@ fn the_cursor_keeps_its_place_in_the_typed_path() {
     let mut cmds = crate::core::app::Commands::default();
     super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char('x')));
     assert_eq!(field_of(&app).map(|(text, _)| text).as_deref(), Some("docs/notes/ggx/n"));
+    // B4B-323: a cursor inside the moved part stays at its column, at most the end of the new part.
+    let app = question_then_move(crate::core::app::TreeAct::New { folder: false }, (Some("docs/notes/folder/n"), 4), ("docs/notes/folder", "docs/notes/f"));
+    assert_eq!(field_of(&app), Some(("docs/notes/f/n".to_string(), 12)));
+}
+
+#[test]
+fn the_follow_of_a_typed_path_is_one_undo_step() {
+    // UNDO-1, FILES-16 (B4B-322): the follow of a typed path is one change of the field: `undo`
+    // takes it back first, then the typing.
+    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    let mut app = question_then_move(crate::core::app::TreeAct::New { folder: false }, (Some("docs/notes/f/n"), 0), ("docs/notes/f", "docs/notes/g"));
+    app.keys = crate::keys::Keymap::defaults();
+    let key = app.keys.keys_of(crate::keys::Pane::Field, "undo").first().cloned().expect("the undo key");
+    let mods = if key.ctrl { KeyModifiers::CONTROL } else { KeyModifiers::NONE };
+    let mut cmds = crate::core::app::Commands::default();
+    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::new(key.code, mods));
+    assert_eq!(field_of(&app).map(|(text, _)| text).as_deref(), Some("docs/notes/f/n"), "undo takes back the follow");
 }
 
 #[test]
@@ -916,4 +933,17 @@ fn the_file_of_a_question_follows_a_move() {
     let moved = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'm'), (None, 0), ("docs/notes", "docs/n2"));
     let prompt = moved.docs.files().prompt().cloned();
     assert!(matches!(&prompt, Some(FilePrompt::Move(rel, folder)) if rel.as_path() == std::path::Path::new("docs/n2/f/a.md") && folder.text() == "docs/n2/f"), "{prompt:?}");
+    // B4B-321: the name keeps the column of its cursor.
+    let rename = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (None, 4), ("docs/notes/f/a.md", "docs/notes/f/bb.md"));
+    assert_eq!(field_of(&rename), Some(("bb.md".to_string(), 0)));
+    // B4B-323: a name that the user changed stays; a rename of a folder above the file changes
+    // its path, not its name.
+    let changed = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (Some("x.md"), 0), ("docs/notes/f/a.md", "docs/notes/f/b.md"));
+    assert_eq!(field_of(&changed).map(|(text, _)| text).as_deref(), Some("x.md"));
+    let above = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (None, 0), ("docs/notes", "docs/n2"));
+    let prompt = above.docs.files().prompt().cloned();
+    assert!(matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == std::path::Path::new("docs/n2/f/a.md") && name.text() == "a.md"), "{prompt:?}");
+    // B4B-323: the folder that a file goes to follows its own rename as a whole.
+    let folder = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'm'), (Some("docs/notes/h"), 0), ("docs/notes/h", "docs/notes/k"));
+    assert_eq!(field_of(&folder).map(|(text, _)| text).as_deref(), Some("docs/notes/k"));
 }

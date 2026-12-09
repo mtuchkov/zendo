@@ -76,3 +76,32 @@ fn delete_word_and_clear() {
     key(&mut f, Some("clear"), KeyCode::Null);
     assert!(f.is_empty());
 }
+
+// TEXT-1, UNDO-1 (B4B-320, B4B-322): a new text from outside the typing goes in as one change
+// that `undo` takes back before the typing; the cursor goes to the char asked, at most the end,
+// with no selection.
+#[test]
+fn a_replaced_text_is_one_undo_step_with_its_cursor() {
+    let mut f = typed("docs/f/n");
+    f.replace_at("docs/gg/n", 7);
+    assert_eq!((f.text(), f.cursor(), f.selection()), ("docs/gg/n", 7, None));
+    assert_eq!(key(&mut f, Some("undo"), KeyCode::Null), Typed::Changed);
+    assert_eq!(f.text(), "docs/f/n", "the first undo takes back the new text");
+    key(&mut f, Some("undo"), KeyCode::Null);
+    assert_ne!(f.text(), "docs/f/n", "the next undo takes back the typing");
+    let mut g = typed("ab");
+    g.replace_at("xyz", 9);
+    assert_eq!(g.cursor(), 3, "at most the end");
+}
+
+// UNDO-1 (B4B-322): a new text that differs from the typing by one char right after its last
+// typed char is still its own change: `undo` takes back only the new text.
+#[test]
+fn a_replaced_text_never_joins_the_typing_before_it() {
+    let mut f = typed("docs/f");
+    f.replace_at("docs/ff", 7);
+    key(&mut f, Some("undo"), KeyCode::Null);
+    assert_eq!(f.text(), "docs/f", "the first undo takes back only the new text");
+    key(&mut f, Some("undo"), KeyCode::Null);
+    assert_eq!(f.text(), "", "the next undo takes back the typing");
+}
