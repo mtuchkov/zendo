@@ -6,7 +6,7 @@ date: "2026-12-09"
 parent: "document.md"
 prev: "annotations.md"
 level: "a document larger than the budget of its windows: what stays in memory, the reads off the loop, the edit and the save"
-note: "The user approved the requirements DOC-27 to DOC-33 on 2026-12-09, with two decisions: the save of a large document reads the whole file under the lock (DOC-31), and a large document is editable (DOC-32). The code implements DOC-27, DOC-28, DOC-30 and DOC-33 for the documents; the transcript (DOC-27), the read ahead of DOC-29, DOC-31 and DOC-32 are not implemented yet."
+note: "The user approved the requirements DOC-27 to DOC-32 on 2026-12-09, with two decisions: the save of a large document reads the whole file under the lock (DOC-31), and a large document is editable (DOC-32). Decisions of the user of 2026-12-09 after the review: DOC-27 holds the head, the tail and the windows of the places viewed, in the ring of the document, together within 10 MB, not at most three windows; the base that the save of DOC-31 checks is the length and the block sums of the file; a large document shows no line numbers (DOC-34), a file of 10 MB or less is held whole and read again after a change from outside, and DOC-33, the bound on the scans that make the line numbers right, is not a requirement any more. The code implements DOC-27, DOC-28, DOC-30 and DOC-34 for the documents, and the save of DOC-31 without its wiring into write mode; the transcript (DOC-27), the read ahead of DOC-29, the wiring of DOC-31 and DOC-32 are not implemented yet."
 ---
 
 # The document: large documents
@@ -16,10 +16,10 @@ Parent: [The document](document.md). The writes of user data are in
 
 ## The windows
 
-The text of a large document is not all in memory. Three windows of it are: the head, the start
-of the file; the tail, its end; and the place, the lines round the view. Each window has a margin,
-and together they stay within 10 MB. The rest of the text stays on the disk. The transcript keeps
-its text in the same way.
+The text of a large document is not all in memory. In memory are the head, the start of the
+file; the tail, its end; and the windows of the places viewed, the lines round each view, in the
+ring of the document. Each window has a margin, and together they stay within 10 MB. The rest of
+the text stays on the disk. The transcript keeps its text in the same way.
 
 Each document keeps its buffers in a ring of its own. A read for one document never pushes out
 the buffers of another.
@@ -33,23 +33,23 @@ a "loading" row in place of each line that it does not have; then it shows the t
 While the user scrolls, the core reads ahead of the view as many screens as the user has scrolled
 so far, so that a long scroll does not wait for a read at each screen.
 
-A different program can rewrite a part of the file that no window holds. The scans of the file
-find such a change within a bound, and the line numbers are right again after it.
+The scans find a change of a part that no window holds only later, so a large document shows no
+line numbers. A file of 10 MB or less is held whole and read again after a change.
 
 ## Edits and the save
 
-The user edits a large document as any other document. The save of a document larger than its
-windows reads the whole file on the disk under its lock, applies the edits, and writes the file
-with the rules of the [writes of user data](../file-writes/file-writes.md). The memory holds the
-whole text only during the save.
+The user edits a large document as any other document. The save reads the whole file under its
+lock. If the length and the block sums of the file are those of the last scan, the base of a large
+document, the save applies the edits and writes the file with the rules of the
+[writes of user data](../file-writes/file-writes.md). The memory holds the whole text only then.
 
 ## Architecturally significant requirements
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| DOC-27 | Ubiquitous | The system shall hold in memory at most three windows of the text of a document or of the transcript, each with a margin, within 10 MB together, and shall keep the rest of the text on the disk. | User, 2026-12-09 |
+| DOC-27 | Ubiquitous | The system shall hold in memory, of the text of a document or of the transcript, only the head, the tail and the windows of the places viewed, in the ring of the document, each with a margin, together within 10 MB, and shall keep the rest of the text on the disk. | User, 2026-12-09 |
 | DOC-28 | State | While the view needs text that is not in memory, the system shall read it off the loop, and the view shall show a "loading" row in its place until the read ends and then the text. | User, 2026-12-09 |
-| DOC-31 | Event | When the system saves a document that is larger than its windows, the system shall read the whole file on the disk under its lock, apply the edits, and write the file with the rules of the writes of user data. | User, 2026-12-09 |
+| DOC-31 | Event | When the system saves a document that is larger than its windows, the system shall read the whole file on the disk under its lock, and, if the length and each block sum of the file are those of the last scan, apply the edits and write the file with the rules of the writes of user data; else it shall write nothing and send the conflict message. | User, 2026-12-09 |
 | DOC-32 | Ubiquitous | The system shall let the user edit a document of each size in write mode. | User, 2026-12-09 |
 
 ### Acceptance tests
@@ -80,7 +80,7 @@ whole text only during the save.
 - Given a file larger than the budget of its windows, open in write mode, with an edit.
 - When the save runs.
 - Then the file holds the whole text of the file with the edit, and the write took the lock and
-  the backup of the writes of user data.
+  the backup of the writes of user data; a changed file is not written.
 
 **`a_large_document_opens_in_write_mode`** (unit test; verifies DOC-32)
 
@@ -94,8 +94,9 @@ whole text only during the save.
 | -- | ------- | ----------- | ------ |
 | DOC-29 | State | While the user scrolls a document, the system shall read ahead of the view as many screens as the user has scrolled so far. | User, 2026-12-09 |
 | DOC-30 | Ubiquitous | Each document shall keep its buffers in a ring of its own, so that the buffers of one document never push out those of another. | User, 2026-12-09 |
-| DOC-33 | Unwanted | If a different program rewrites in place a block of the file that no window holds, then the line numbers shall be right after at most about 2 × ceil(length / budget) scans that each extend the one before, and the system shall check a file of at most the budget whole at each scan. | User, 2026-12-09 |
+| DOC-34 | Ubiquitous | The system shall show no line numbers for a document that is larger than the budget of its windows. | User, 2026-12-09 |
 
 Tests that verify detailed requirements: the tests of `src/text/windows/ring_tests.rs` (DOC-30);
-`a_round_of_the_spot_covers_the_length_at_its_start`,
-`a_file_that_grows_by_the_budget_is_checked_round` and `a_whole_scan_starts_a_new_round` (DOC-33).
+`a_large_document_shows_no_line_numbers` (DOC-34).
+
+Retired on 2026-12-09: DOC-33 (a bound on the scans that make the line numbers right).

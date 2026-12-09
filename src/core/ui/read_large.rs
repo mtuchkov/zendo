@@ -1,5 +1,6 @@
 //! Read mode of a large document (A6b draft, stage 3a): one row for each line of the view, from
-//! the windows of its owner, as plain text cut at the width of the column: no markdown, no wrap.
+//! the windows of its owner, as plain text cut at the width of the column: no markdown, no wrap,
+//! and no line numbers, which a change from outside can make wrong until a scan finds it (DOC-34).
 //! A line that no window holds yet shows as loading; after a failure, the words of the failure.
 use super::*;
 

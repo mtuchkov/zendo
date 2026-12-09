@@ -58,7 +58,7 @@ fn big_file(name: &str, text: &str) -> (PathBuf, PathBuf, PathBuf) {
     (folder, locks, path)
 }
 
-// A6b (user, 2026-12-09): the save of a large document reads the whole file under its lock,
+// DOC-31 (A6b, user 2026-12-09): the save of a large document reads the whole file under its lock,
 // applies the edits and writes it in place (WRITE-8): the file holds the edited text, keeps its
 // identity, and no backup stays.
 #[test]
@@ -74,9 +74,9 @@ fn a_save_writes_the_edited_text_in_place() {
     assert_eq!(names(&folder), ["big.md"], "no backup stays");
 }
 
-// A6b (user, 2026-12-09), WRITE-10: a file that is not the file that the edits are over is not
-// written over: a byte changed in a block that no window holds, a file that grew, a file that is
-// gone. The save answers a conflict, and the file stays as it is.
+// DOC-31, WRITE-13 (A6b, user 2026-12-09): a file without the length and the block sums of its
+// scan is not written over: a byte changed in a block that no window holds, a file that grew, a
+// file that is gone. The save answers a conflict, and the file stays as it is.
 #[test]
 fn a_file_changed_on_disk_is_a_conflict() {
     let text = long_text(50_000);

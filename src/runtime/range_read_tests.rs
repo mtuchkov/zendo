@@ -366,3 +366,71 @@ fn a_rewrite_after_the_spot_passed_the_end_is_found() {
     let file = std::fs::read_to_string(&path).unwrap().lines().count();
     assert_eq!(docs.get(doc).unwrap().lines(), Some(file));
 }
+
+/// The app with the file `name` of `text` in the folder of `context` open in read mode on a
+/// screen of 100 by 30: the open, the scan and each read done by the runtime of `context`.
+fn opened_from_disk(context: &super::super::perform::Context, name: &str, text: &str) -> crate::core::app::App {
+    let path = context.root.join(name);
+    std::fs::write(&path, text).unwrap();
+    let mut app = crate::core::app::new::tests::app();
+    let cmds = crate::core::app::step::update(&mut app, Msg::Resize { width: 100, height: 30 }, crate::testing::now());
+    perform_all(&mut app, context, cmds);
+    let mut cmds = crate::core::app::Commands::default();
+    crate::core::app::files::open_file(&mut app, &mut cmds, path);
+    let cmds = crate::core::app::step::finish(&mut app, cmds);
+    app.focus = crate::core::app::Focus::Note;
+    perform_all(&mut app, context, cmds);
+    app
+}
+
+/// Does each open, scan and read among `cmds` through the runtime of `context`, and those of
+/// their answers.
+fn perform_all(app: &mut crate::core::app::App, context: &super::super::perform::Context, mut cmds: Vec<Cmd>) {
+    while let Some(cmd) = cmds.pop() {
+        if matches!(cmd, Cmd::OpenDocument { .. } | Cmd::Large(_)) {
+            for msg in super::super::perform::perform(cmd, context) {
+                cmds.extend(crate::core::app::step::update(app, msg, crate::testing::now()));
+            }
+        }
+    }
+}
+
+/// The rows of the screen of 100 by 30 of `app`.
+fn screen(app: &mut crate::core::app::App) -> Vec<String> {
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+    terminal.draw(|f| drop(crate::core::ui::draw(f, app, crate::testing::now(), crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).unwrap();
+    let buffer = terminal.backend().buffer().clone();
+    (0..30).map(|y| (0..100).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>()).collect()
+}
+
+/// Whether the screen shows the text of the file and no number: the lines of the file of the
+/// test have no digit, so a number on the screen is a line number.
+fn text_with_no_number(app: &mut crate::core::app::App) -> bool {
+    let rows = screen(app);
+    rows.iter().any(|row| row.contains("fn alpha()")) && !rows.iter().any(|row| row.contains("loading…") || row.chars().any(|c| c.is_ascii_digit()))
+}
+
+// DOC-34: a code file larger than the budget of its windows shows no line number, also after page
+// downs far from its head; the same file held whole shows its line numbers. The budget is lowered
+// for the test.
+#[test]
+fn a_large_document_shows_no_line_numbers() {
+    let folder = test_folder::temp("zendo-large-no-line-numbers");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let text: String = std::iter::repeat_n("fn alpha() { beta(); }\n", 8_000).collect();
+    let mut context = super::super::perform::Context::new(folder.clone());
+    let mut whole = opened_from_disk(&context, "whole.rs", &text);
+    assert!(whole.docs.large_view().is_none() && screen(&mut whole).iter().any(|row| row.contains(" 1 fn alpha()")), "{:?}", screen(&mut whole));
+    context.large = 64 << 10;
+    let mut large = opened_from_disk(&context, "large.rs", &text);
+    assert!(large.docs.large_view().is_some(), "the file opens from its windows");
+    for _ in 0..20 {
+        assert!(text_with_no_number(&mut large), "{:?}", screen(&mut large));
+        let key = ratatui::crossterm::event::KeyEvent::new(ratatui::crossterm::event::KeyCode::PageDown, ratatui::crossterm::event::KeyModifiers::NONE);
+        let cmds = crate::core::app::step::update(&mut large, Msg::Key(key), crate::testing::now());
+        perform_all(&mut large, &context, cmds);
+    }
+    assert!(text_with_no_number(&mut large) && large.docs.large_view().is_some_and(|view| view.top() > 400), "past the head window: {:?}", screen(&mut large));
+    let _ = std::fs::remove_dir_all(&folder);
+}

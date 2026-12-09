@@ -320,7 +320,7 @@ fn a_file_that_grows_while_scanned_opens() {
     assert_eq!(large.failed(), None);
 }
 
-// DOC-28, DOC-33 (A6b read off the loop), A6W-30, A6W-31, A6W-41: a read of a file that grew gives its text
+// DOC-28 (A6b read off the loop), A6W-30, A6W-31, A6W-41: a read of a file that grew gives its text
 // and is no change; the owner scans the new part once for each view, with the bytes of its
 // windows and of its spot for the scan to check.
 #[test]
@@ -527,7 +527,7 @@ fn long_text(lines: usize) -> String {
     (0..lines).map(|n| format!("line {n:03}\n")).collect()
 }
 
-// DOC-28, DOC-33 (A6b read off the loop), A6W-41: each scan that extends the scan before also checks the
+// DOC-28 (A6b read off the loop), A6W-41: each scan that extends the scan before also checks the
 // bytes of the budget of the blocks after the ones that the scan before checked, round the file,
 // so that a rewrite of a block that no window holds is found after a bounded number of scans.
 #[test]
@@ -542,7 +542,7 @@ fn each_scan_checks_the_next_blocks_in_turn() {
     }
 }
 
-// DOC-28, DOC-33 (A6b read off the loop), A6W-41, A6W-50: in a file that grows before each scan, the spot
+// DOC-28 (A6b read off the loop), A6W-41, A6W-50: in a file that grows before each scan, the spot
 // goes round the old length: once it reached the end, the next scan checks from 0 again.
 #[test]
 fn the_spot_starts_again_in_a_growing_file() {

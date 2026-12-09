@@ -6,7 +6,7 @@ date: "2026-11-21"
 parent: "file-writes.md"
 next: "write-conflicts.md"
 level: "a file that a different program changes: the base of a write, the watch of the folder, the lock"
-note: "From the part Other writers of the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-09 the user approved the new text of WRITE-10, WRITE-13, WRITE-14 and WRITE-15: a save compares the text of the base, not its hash (the code compares the bytes of the text); the prose and the acceptance tests of WRITE-10 and WRITE-11 changed with it."
+note: "From the part Other writers of the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-09 the user approved the new text of WRITE-10, WRITE-13, WRITE-14 and WRITE-15: a save compares the text of the base, not its hash (the code compares the bytes of the text); the prose and the acceptance tests of WRITE-10 and WRITE-11 changed with it. On 2026-12-09 the user decided that the base is the text of the file for a document held whole, and the length and the block sums of the file for a large document (WRITE-13, DOC-31)."
 ---
 
 # Other writers
@@ -70,7 +70,7 @@ for them, only the check of the text of the base remains.
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| WRITE-13 | Event | When the core reads a file, the model shall keep the text of the file on the disk as the base, and each write command of that file shall hold the base. | User, 2026-11-20; User, 2026-12-09 |
+| WRITE-13 | Event | When the core reads a file, the model shall keep as the base the text of the file on the disk for a document held whole, and the length and the block sums of the file for a document larger than the budget of its windows, and each write command of that file shall hold the base. | User, 2026-11-20; User, 2026-12-09 |
 | WRITE-14 | Event | When a write of zendo ends, the model shall set the base to the text of the written content, so that the event about that write changes nothing. | User, 2026-11-20; User, 2026-12-09 |
 | WRITE-31 | Event | When a write of zendo ends, the core shall take each read of that file that started earlier as old, and shall read the file again. | User, 2026-11-28 |
 | WRITE-33 | Unwanted | If the first read of a file fails, then the system shall show the reason and shall not write that file until a read of it succeeds. | User, 2026-11-29 |

@@ -80,7 +80,7 @@ fn rounds(spots: &[(u64, Range<u64>)]) -> Vec<(u64, usize)> {
     starts.windows(2).map(|pair| (spots[pair[0]].0, pair[1] - pair[0])).collect()
 }
 
-// DOC-28, DOC-33 (A6b read off the loop), A6W-41, A6W-60: a round of the spot covers the length of the
+// DOC-28 (A6b read off the loop), A6W-41, A6W-60: a round of the spot covers the length of the
 // file at its start, in ceil(length / budget) scans, also when the file grows by a quarter of the
 // budget before each scan.
 #[test]
@@ -93,7 +93,7 @@ fn a_round_of_the_spot_covers_the_length_at_its_start() {
     }
 }
 
-// DOC-28, DOC-33 (A6b read off the loop), A6W-41, A6W-60: in a file that grows by the budget or more
+// DOC-28 (A6b read off the loop), A6W-41, A6W-60: in a file that grows by the budget or more
 // before each scan, each byte that the file has at a scan is checked within 2 × ceil(length /
 // budget) scans from it.
 #[test]
@@ -103,7 +103,7 @@ fn a_file_that_grows_by_the_budget_is_checked_round() {
     }
 }
 
-// DOC-28, DOC-33 (A6b read off the loop), A6W-41, A6W-70: a whole scan starts a new round of the spot from
+// DOC-28 (A6b read off the loop), A6W-41, A6W-70: a whole scan starts a new round of the spot from
 // 0: in a file that shrank below the length at the start of the round and then grows slowly, each
 // byte is checked within 2 × ceil(length / budget) scans.
 #[test]
