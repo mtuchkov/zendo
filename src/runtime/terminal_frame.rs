@@ -100,9 +100,9 @@ fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor,
     let mut hits = Vec::new();
     let decor = executor.decor().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
-    let started = Instant::now();
+    let started = crate::runtime::budget::now();
     let frame = canvas.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
-    executor.viewed((started, Instant::now()));
+    executor.viewed((started, crate::runtime::budget::now()));
     let backend = canvas.backend();
     let cursor = backend.cursor_visible().then(|| backend.cursor_position());
     Ok((frame, cursor, hits))

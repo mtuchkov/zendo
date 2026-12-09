@@ -211,11 +211,11 @@ fn send(app: &mut App, executor: &Executor, msg: Msg) {
 fn send_at(app: &mut App, executor: &Executor, msg: Msg, at: crate::core::app::At) {
     #[cfg(test)]
     let seen = scenario::recording().then(|| (format!("{msg:?}"), scenario::state_of(app)));
-    let (kind, started) = (msg.kind(), Instant::now());
+    let (kind, started) = (msg.kind(), crate::runtime::budget::now());
     let commands = of_core(crate::core::app::step::update(app, msg, at));
     #[cfg(test)]
     scenario::updated(app, seen, kind);
-    executor.updated(kind, (started, Instant::now()));
+    executor.updated(kind, (started, crate::runtime::budget::now()));
     executor_run(executor, commands);
 }
 

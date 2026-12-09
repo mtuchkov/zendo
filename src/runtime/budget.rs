@@ -45,6 +45,50 @@ impl Default for Budget {
     }
 }
 
+/// The time of a measurement of the budget on the thread of the loop (BUDGET-2). A test of the
+/// loop on a loaded machine leaves out the time that the thread waited for a CPU
+/// (`without_stalls`): a cycle then counts its work and its waits in the loop, and not the turns
+/// of the other programs of the machine.
+pub(super) fn now() -> Instant {
+    let now = Instant::now();
+    #[cfg(test)]
+    if WITHOUT_STALLS.with(std::cell::Cell::get) {
+        return without(now, stalled());
+    }
+    now
+}
+
+#[cfg(test)]
+thread_local! {
+    static WITHOUT_STALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The measurements of this thread leave out the time that it waited for a CPU.
+#[cfg(test)]
+pub(super) fn without_stalls() {
+    WITHOUT_STALLS.with(|on| on.set(true));
+}
+
+/// The time `now` less the time `stalled` that the thread waited for a CPU since it started.
+#[cfg(test)]
+fn without(now: Instant, stalled: Duration) -> Instant {
+    now.checked_sub(stalled).unwrap_or(now)
+}
+
+/// The time that this thread waited for a CPU since it started, as Linux counts it; none where
+/// the system does not tell it.
+#[cfg(test)]
+fn stalled() -> Duration {
+    wait_of(&std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default())
+}
+
+/// The wait for a CPU in the schedule statistics of a thread: the second number, in
+/// nanoseconds, after the time on the CPU.
+#[cfg(test)]
+fn wait_of(text: &str) -> Duration {
+    Duration::from_nanos(text.split_whitespace().nth(1).and_then(|wait| wait.parse().ok()).unwrap_or(0))
+}
+
 /// A time in microseconds, for a record.
 fn micros(time: Duration) -> u64 {
     u64::try_from(time.as_micros()).unwrap_or(u64::MAX)

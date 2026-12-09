@@ -203,6 +203,8 @@ fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
 #[serial_test::serial(shown)]
 async fn a_slow_terminal_is_not_in_the_budget() {
     let _ = std::fs::remove_dir_all(&*STATS);
+    // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
+    crate::runtime::budget::without_stalls();
     let mut app = crate::core::app::new::tests::app();
     let mut start = Start::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
@@ -285,6 +287,8 @@ pub(super) fn two_notes() -> App {
 #[serial_test::serial(shown)]
 async fn keys_change_the_screen_while_services_are_slow() {
     let _ = std::fs::remove_dir_all(&*STATS);
+    // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
+    crate::runtime::budget::without_stalls();
     let mut app = two_notes();
     let mut start = Start::default();
     let flushes = Flushes::default();

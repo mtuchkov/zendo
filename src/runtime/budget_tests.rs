@@ -125,3 +125,34 @@ fn the_dropped_records_are_counted_at_the_end() {
     assert_eq!((last["kind"].as_str(), last["dropped"].as_u64()), (Some("slow_dropped"), Some(3)), "{last}");
     assert!(budget.dropped().is_none(), "counted once");
 }
+
+
+// BUDGET-2: a test of the loop on a loaded machine measures without the time that the thread of
+// the loop waited for a CPU: a span in which the thread waited 30 ms more is 30 ms shorter.
+#[test]
+fn a_measurement_without_stalls_leaves_out_the_wait_for_a_cpu() {
+    let c = Clock(Instant::now());
+    let (from, to) = c.span(10, 50);
+    let span = without(to, ms(35)).saturating_duration_since(without(from, ms(5)));
+    assert_eq!(span, ms(10));
+}
+
+// BUDGET-2: the wait for a CPU is the second number of the schedule statistics of the thread, in
+// nanoseconds; a text that has none is no wait.
+#[test]
+fn the_wait_for_a_cpu_is_read_from_the_statistics_of_the_thread() {
+    assert_eq!(wait_of("290606 25038 4\n"), Duration::from_nanos(25038));
+    assert_eq!(wait_of(""), Duration::ZERO);
+    if cfg!(target_os = "linux") {
+        let (before, now_wait) = (stalled(), stalled());
+        assert!(std::fs::read_to_string("/proc/thread-self/schedstat").is_ok_and(|text| text.split_whitespace().count() == 3) && now_wait >= before);
+    }
+}
+
+// BUDGET-2: only a test that asks measures without the stalls; the clock of the program is the
+// clock.
+#[test]
+fn a_measurement_of_the_program_is_the_clock() {
+    let (before, measured, after) = (Instant::now(), now(), Instant::now());
+    assert!(before <= measured && measured <= after);
+}
