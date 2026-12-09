@@ -87,16 +87,15 @@ pub fn untold_notices() -> Vec<String> {
     run().values_mut().filter(|s| !s.said).filter_map(|s| s.told.clone().inspect(|_| s.said = true)).collect()
 }
 
-/// As `refuse_unread`, after a new read of `path`, which tries a held lock once: a change of a file
-/// that a second zendo holds, of which this run has no whole text, is refused at once; it does not
-/// wait for the lock, and lands in no file that was chosen without its text (A3R-40).
-pub(crate) fn refuse_held(locks: &Path, path: &Path) -> Result<(), String> {
-    let blind = run().get_mut(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| std::mem::take(&mut s.blind));
-    let _ = read_settings(locks, path);
-    refuse_unread(locks, path).and_then(|()| match blind {
+/// The refusal of a change of the file `path` that was chosen without its text, while a second
+/// zendo held it (A3R-40, A3R-52); the mark goes, and the next choice reads the file again. A
+/// lock that the change meets is no refusal: the change waits for it, within the wait of the lock,
+/// and edits the whole text that it reads under the lock (A3R-75).
+pub(crate) fn refuse_blind(locks: &Path, path: &Path) -> Result<(), String> {
+    match run().get_mut(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| std::mem::take(&mut s.blind)) {
         true => Err(format!("cannot write {}: a second zendo holds its lock or held it while zendo chose the file, so zendo could not read it: try again", path.display())),
         false => Ok(()),
-    })
+    }
 }
 
 /// The file `path`, locked in `locks`, was chosen for a change without its text, or with it

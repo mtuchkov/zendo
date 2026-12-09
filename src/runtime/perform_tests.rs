@@ -420,6 +420,10 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     let pause = std::time::Duration::from_millis(20);
     let now = crate::atomic::meet_halfway_for(&context.locks, &keymap, (Some(b"[read]\nas"), b"[read]\nask = [\"alt-x\"]\n"), pause, || keys_now(&context.locks, &config, None, keymap.clone()));
     assert!(now.problems.is_empty(), "the whole keymap: {:?}", now.problems);
+    // The config too: its whole text names the keymap file (A3R-81).
+    let named = format!("keymap = {:?}\n", keymap.display().to_string());
+    let now = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"keym"), named.as_bytes()), pause, || keys_now(&context.locks, &config, None, keymap.clone()));
+    assert_eq!(now.file, Some(keymap.display().to_string()), "the whole config");
     let theirs = format!("keymap = {:?}\ntips = false\n", keymap.display().to_string());
     let tips = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"tip"), theirs.as_bytes()), pause, || perform(Cmd::LoadTips { config: config.clone(), profile: None }, &context));
     assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");

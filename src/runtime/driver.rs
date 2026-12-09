@@ -56,13 +56,13 @@ impl Driver {
     }
 
     /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
-    /// gets them from the system.
+    /// gets them from the system. The settings are read under the locks of the context (A3R-82).
     pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
-        let user = crate::setup::config::layers::load(&config.user_config, config.agent_env.profile.as_deref()).cfg;
-        crate::text::highlight::init(user.highlight.as_ref());
         let context = Context::new(config.root.clone());
+        let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, config.agent_env.profile.as_deref()).cfg;
+        crate::text::highlight::init(user.highlight.as_ref());
         let at = clock::now();
-        let (app, first) = crate::core::app::new::init(config, &user, machine, at, super::app_identity(), false);
+        let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
         let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None };
         driver.perform(first, at);
@@ -293,6 +293,8 @@ impl Deref for Driver {
     }
 }
 
-
 #[path = "driver_steps.rs"]
 pub(super) mod steps;
+#[cfg(test)]
+#[path = "driver_tests.rs"]
+mod tests;

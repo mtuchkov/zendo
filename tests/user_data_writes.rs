@@ -9,9 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
-/// The files of `src` that write files of zendo itself, with what they write, and the files that
-/// name a crate of system calls (`SYSTEM_CRATES`), with what they do with it.
-const OWN: [(&str, &str); 30] = [
+/// The files of `src` that write files of zendo itself, with what they write.
+const OWN: [(&str, &str); 23] = [
     ("src/atomic.rs", "the atomic write itself, to a temporary file and a rename"),
     ("src/atomic/in_place.rs", "the writer of user data: the write in place with a backup, under a lock, that the writer of the runtime calls for each document (ADR 0029, WRITE-8)"),
     ("src/atomic/lock.rs", "the lock files of zendo itself in the folder of the locks (WRITE-17)"),
@@ -35,13 +34,6 @@ const OWN: [(&str, &str); 30] = [
     ("src/setup/sync/mirror.rs", "the stage of the sync of the notes in `.git/zendo/stage`: copies of the notes that only git reads, so that no git reads a note that a write changes in place (B4B-1)"),
     ("src/runtime/tty.rs", "the terminal of stdout, opened again by its name for the writer of the frames; no file is written (FAIL-8)"),
     ("src/tea_demo/runtime/test_folder.rs", "the lock file of the folder of a test of the tea demo, in the folder of the locks of the checkout"),
-    ("src/board/mod.rs", "rustix: a test whether the process of a session lives; no file is written"),
-    ("src/procs/macos.rs", "libc: the lists of the processes on macOS; no file is written"),
-    ("src/procs/mod.rs", "rustix: the process group and its signals; no file is written"),
-    ("src/session/pty_io.rs", "rustix: the poll of the terminal of a session and the writes to it, a pty; no file is written"),
-    ("src/session/stops.rs", "rustix: the signals to the processes of a session; no file is written"),
-    ("src/session/teller.rs", "rustix: the foreground group of the terminal of a session; no file is written"),
-    ("src/setup/config/change.rs", "rustix: the check of the access of the user to a folder (A3R-14); no file is written"),
 ];
 
 /// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
@@ -49,10 +41,63 @@ const OWN: [(&str, &str); 30] = [
 /// the closed rule of `SYSTEM_CRATES`.
 const WRITES: [&str; 6] = ["fs::write(", "File::create(", "File::create_new(", "OpenOptions::new(", "File::options(", "fs::copy("];
 
-/// The crates of system calls. A file of `src` that names one of them, by a path, an import, a glob
-/// or in a macro, can open, make or rename a file in a form that no list of calls holds for good;
-/// it is a possible write, and goes into `OWN` with its reason (A3R-70).
-const SYSTEM_CRATES: [&str; 2] = ["libc", "rustix"];
+/// The crates of system calls. A file of `src` that names one of them can open, make or rename a
+/// file in a form that no list of calls holds for good, so it names only the items of its entry of
+/// `SYSTEM_CALLS` (A3R-70, A3R-80). A crate that `Cargo.toml` renames counts by its new name too.
+const SYSTEM_CRATES: [&str; 3] = ["libc", "rustix", "nix"];
+
+/// The files of `src` that name a crate of system calls, each with what it does with it and the
+/// closed set of the items that it may name: an item, or a path in it (`rustix::fs::OFlags` holds
+/// `rustix::fs::OFlags::NONBLOCK`). Any other item of such a crate, and any glob of it, fails the
+/// check. These files are still checked for the writes of `std::fs`.
+const SYSTEM_CALLS: [(&str, &str, &[&str]); 10] = [
+    ("src/bin/zendo-mock-panic/main.rs", "a mock program of the tests: whether its output blocks", &["rustix::fs::OFlags", "rustix::fs::fcntl_getfl"]),
+    ("src/board/mod.rs", "whether the process of a session lives", &["rustix::process::Pid", "rustix::process::test_kill_process"]),
+    (
+        "src/procs/macos.rs",
+        "the processes, their groups and their arguments on macOS",
+        &[
+            "libc::CTL_KERN",
+            "libc::KERN_PROCARGS2",
+            "libc::PROC_PIDTBSDINFO",
+            "libc::SZOMB",
+            "libc::c_int",
+            "libc::pid_t",
+            "libc::proc_bsdinfo",
+            "libc::proc_listchildpids",
+            "libc::proc_listpgrppids",
+            "libc::proc_pidinfo",
+            "libc::sysctl",
+        ],
+    ),
+    ("src/procs/mod.rs", "the process group of zendo and the signals to a group", &["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getpgrp", "rustix::process::kill_process_group"]),
+    ("src/runtime/tty.rs", "the name of the terminal and whether its output blocks", &["rustix::fs::OFlags", "rustix::fs::fcntl_getfl", "rustix::termios::ttyname"]),
+    ("src/session/pty.rs", "a second descriptor of the pty of a session", &["rustix::io::fcntl_dupfd_cloexec"]),
+    (
+        "src/session/pty_io.rs",
+        "the reads and the writes of the pty of a session, with a poll and no block; a pty is no file",
+        &[
+            "rustix::event::PollFd",
+            "rustix::event::PollFlags",
+            "rustix::event::Timespec",
+            "rustix::event::poll",
+            "rustix::fs::OFlags",
+            "rustix::fs::fcntl_getfl",
+            "rustix::fs::fcntl_setfl",
+            "rustix::io::Errno",
+            "rustix::io::fcntl_dupfd_cloexec",
+            "rustix::io::read",
+            "rustix::io::write",
+        ],
+    ),
+    (
+        "src/session/stops.rs",
+        "the signals to the processes of a session and the group of its terminal",
+        &["rustix::process::Pid", "rustix::process::Signal", "rustix::process::getsid", "rustix::process::kill_process", "rustix::process::kill_process_group", "rustix::termios::tcgetpgrp"],
+    ),
+    ("src/session/teller.rs", "the foreground group of the terminal of a session", &["rustix::termios::tcgetpgrp"]),
+    ("src/setup/config/change.rs", "the check of the access of the user to a folder (A3R-14)", &["rustix::fs::Access", "rustix::fs::AtFlags", "rustix::fs::CWD", "rustix::fs::accessat", "rustix::io::Errno"]),
+];
 
 /// The functions of `std::fs` that write a file, which an import can name with no `fs::` before
 /// them, also under a name of its own (`use std::fs::write as put`, A3R-13).
@@ -212,7 +257,8 @@ fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
     let imported = |name: &str, path: &[String]| match path {
         [std, fs, f] if std == "std" && fs == "fs" => imports.contains(&f.as_str()),
         [std, fs] if std == "std" && fs == "fs" => name == "*" && !imports.is_empty(),
-        _ => false,
+        // An import of a write of another crate, under any name: `use tokio::fs::write as w` (A3R-83).
+        _ => ends(path),
     };
     calls.iter().any(|w| text.contains(w))
         || code.macros.iter().map(|m| code.spelled(m)).any(|m| calls.iter().any(|c| m.contains(c)))
@@ -220,23 +266,10 @@ fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
         || code.bound.iter().any(|(name, path)| imported(name, path))
 }
 
-/// `text` names a crate of `SYSTEM_CRATES` anywhere in its code, also in the body of a macro; not
-/// in a comment or a string.
-fn names_a_system_crate(text: &str) -> bool {
-    fn any(tokens: proc_macro2::TokenStream) -> bool {
-        tokens.into_iter().any(|t| match t {
-            proc_macro2::TokenTree::Ident(name) => SYSTEM_CRATES.iter().any(|c| name == c),
-            proc_macro2::TokenTree::Group(group) => any(group.stream()),
-            _ => false,
-        })
-    }
-    text.parse::<proc_macro2::TokenStream>().is_ok_and(any)
-}
-
-/// `text` may write a file in another way than through `zendo::atomic`: a write of `std::fs`, or
-/// a crate of system calls (A3R-70).
+/// `text` may write a file in another way than through `zendo::atomic`, by `std::fs` or an import
+/// of a write.
 fn may_write(text: &str) -> bool {
-    writes(text, &WRITES, &WRITE_IMPORTS) || names_a_system_crate(text)
+    writes(text, &WRITES, &WRITE_IMPORTS)
 }
 
 /// The files of `src`, by their path from the root of the crate, with their text.
@@ -257,6 +290,95 @@ fn writers(files: &[(String, String)], does: &dyn Fn(&str) -> bool) -> Vec<Strin
 /// The files of `files` that may write a file and are not in `OWN`.
 fn unlisted(files: &[(String, String)]) -> Vec<String> {
     writers(files, &may_write).into_iter().filter(|f| !listed(&OWN, f)).collect()
+}
+
+/// The names of the crates of system calls in the code: `SYSTEM_CRATES`, and the name of each
+/// dependency of the manifest `cargo` that renames one of them (`sys = { package = "rustix" }`).
+fn system_crates(cargo: &str) -> Vec<String> {
+    let manifest: toml::Table = cargo.parse().unwrap_or_default();
+    let tables = ["dependencies", "dev-dependencies", "build-dependencies"].into_iter().filter_map(|t| manifest.get(t).and_then(toml::Value::as_table));
+    let renamed = tables.flat_map(|t| t.iter()).filter(|(_, d)| d.get("package").and_then(toml::Value::as_str).is_some_and(|p| SYSTEM_CRATES.contains(&p))).map(|(name, _)| name.replace('-', "_"));
+    SYSTEM_CRATES.iter().map(|c| c.to_string()).chain(renamed).collect()
+}
+
+/// Two tokens `::` at `i`.
+fn path_sep(list: &[proc_macro2::TokenTree], i: usize) -> bool {
+    let colon = |t: Option<&proc_macro2::TokenTree>| matches!(t, Some(proc_macro2::TokenTree::Punct(p)) if p.as_char() == ':');
+    colon(list.get(i)) && colon(list.get(i + 1))
+}
+
+/// The path that starts at `list[i]` after `path`, into `out`: a group of a `use` gives each of
+/// its paths, and a glob gives `…::*`. The index after the path.
+fn chain(list: &[proc_macro2::TokenTree], mut i: usize, mut path: Vec<String>, out: &mut Vec<String>) -> usize {
+    use proc_macro2::{Delimiter, TokenTree};
+    loop {
+        match list.get(i) {
+            Some(TokenTree::Ident(id)) if id == "self" => {}
+            Some(TokenTree::Ident(id)) => path.push(id.to_string()),
+            Some(TokenTree::Punct(p)) if p.as_char() == '*' => {
+                out.push(format!("{}::*", path.join("::")));
+                return i + 1;
+            }
+            Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace => {
+                let inner: Vec<TokenTree> = g.stream().into_iter().collect();
+                inner.split(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ',')).filter(|part| !part.is_empty()).for_each(|part| {
+                    chain(part, 0, path.clone(), out);
+                });
+                return i + 1;
+            }
+            _ => {
+                out.push(path.join("::"));
+                return i;
+            }
+        }
+        if !path_sep(list, i + 1) {
+            out.push(path.join("::"));
+            return i + 1;
+        }
+        i += 3;
+    }
+}
+
+/// The items of the crates `crates` that the tokens `tokens` name: each path that starts with the
+/// name of one of them, also in the body of a macro; not in a comment or a string.
+fn items_in(tokens: proc_macro2::TokenStream, crates: &[String], out: &mut Vec<String>) {
+    let list: Vec<proc_macro2::TokenTree> = tokens.into_iter().collect();
+    let mut i = 0;
+    while i < list.len() {
+        match &list[i] {
+            proc_macro2::TokenTree::Ident(id) if crates.iter().any(|c| id == c) => i = chain(&list, i, Vec::new(), out),
+            proc_macro2::TokenTree::Group(g) => {
+                items_in(g.stream(), crates, out);
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+}
+
+/// The items of the crates of system calls that `text` names.
+fn system_items(text: &str, crates: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(tokens) = text.parse::<proc_macro2::TokenStream>() {
+        items_in(tokens, crates, &mut out);
+    }
+    out
+}
+
+/// The items of the crates of system calls that the file `file` names with no place in its entry
+/// of `SYSTEM_CALLS`: each, for a file with no entry; each glob, which no entry closes.
+fn system_misuse(file: &str, text: &str, crates: &[String]) -> Vec<String> {
+    let allowed: &[&str] = SYSTEM_CALLS.iter().find(|(f, _, _)| listed(&[(f, "")], file)).map(|(_, _, items)| *items).unwrap_or_default();
+    let ok = |item: &String| !item.ends_with('*') && allowed.iter().any(|a| item == a || item.strip_prefix(a).is_some_and(|rest| rest.starts_with("::")));
+    let mut wrong: Vec<String> = system_items(text, crates).into_iter().filter(|i| !ok(i)).collect();
+    wrong.sort();
+    wrong.dedup();
+    wrong
+}
+
+/// The crates of system calls of this crate, by their names in the code.
+fn our_system_crates() -> Vec<String> {
+    system_crates(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap())
 }
 
 /// `file` is in `list`: its name, or a folder that ends with `/`.
@@ -288,6 +410,18 @@ fn user_data_is_written_in_place() {
     assert!(renames.is_empty(), "these files write a file by a temporary file and a rename (atomic::write), which replaces the file of the user; write user data in place with atomic::in_place or atomic::Locked::write, or add the file to RENAMES when it writes a file of zendo itself:\n{renames:#?}");
     let stale = stale(&RENAMES, &writers);
     assert!(stale.is_empty(), "these entries of RENAMES write no file by a rename any more; remove them:\n{stale:#?}");
+}
+
+// FAIL-2, A3R-70, A3R-80: each file of `src` that names a crate of system calls has its entry in
+// `SYSTEM_CALLS` and names only its items; each entry names a file that still names such a crate.
+#[test]
+fn system_calls_name_only_their_items() {
+    let (files, crates) = (source_texts(), our_system_crates());
+    let wrong: Vec<(String, Vec<String>)> = files.iter().map(|(f, t)| (f.clone(), system_misuse(f, t, &crates))).filter(|(_, w)| !w.is_empty()).collect();
+    assert!(wrong.is_empty(), "these files name items of a crate of system calls that their entry of SYSTEM_CALLS does not hold: a system call can open, make or rename a file outside zendo::atomic (FAIL-2); write through zendo::atomic, or add the items with the reason:\n{wrong:#?}");
+    let naming: Vec<&String> = files.iter().filter(|(_, t)| !system_items(t, &crates).is_empty()).map(|(f, _)| f).collect();
+    let stale: Vec<&str> = SYSTEM_CALLS.iter().map(|(f, _, _)| *f).filter(|f| !naming.iter().any(|n| listed(&[(f, "")], n))).collect();
+    assert!(stale.is_empty(), "these entries of SYSTEM_CALLS name no crate of system calls any more; remove them:\n{stale:#?}");
 }
 
 // FAIL-2, A3R-13: the check sees a write by `File::create_new` and a write or a rename that an
@@ -365,36 +499,57 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
     assert!(!writes("use std::fs as f;\nmacro_rules! get { ($p:expr) => { f::read($p) }; }", &WRITES, &WRITE_IMPORTS));
 }
 
-// FAIL-2, A3R-53, A3R-61, A3R-70, A3R-71: a file that names a crate of system calls, `libc` or
-// `rustix`, may open, make or rename a file by a system call: by a path, an import, a glob, an
-// alias, in the body of a macro. Each such file is a possible write, whatever its form, and goes
-// into `OWN` with its reason; a file that names neither is judged by its writes of `std::fs`.
+// FAIL-2, A3R-53, A3R-61, A3R-70, A3R-71, A3R-83: an item of a crate of system calls in a file with
+// no entry in `SYSTEM_CALLS`, whatever its form: a path, an import, a glob, an alias, in the body
+// of a macro, by the name that `Cargo.toml` gives the crate. A mention in a comment or a string is
+// no item.
 #[test]
-fn a_file_that_names_a_crate_of_system_calls_may_write() {
+fn each_form_of_a_system_call_is_an_item() {
+    let crates = system_crates("[dependencies]\nsys = { package = \"rustix\", version = \"1\" }\nother = \"1\"\n");
+    assert_eq!(crates, ["libc", "rustix", "nix", "sys"]);
     let forms = [
         "fn p(a: &Path) { let _ = rustix::fs::open(a, OFlags::WRONLY | OFlags::CREATE, Mode::RUSR); }",
         "fn p(a: &CStr) { unsafe { libc::open(a.as_ptr(), libc::O_WRONLY) }; }",
-        "fn p(a: &Path) { let _ = rustix::fs::openat2(CWD, a, OFlags::WRONLY, Mode::RUSR, ResolveFlags::empty()); }",
-        "fn p(a: &CStr) { unsafe { libc::creat(a.as_ptr(), 0o600) }; }",
         "fn p(a: &Path, b: &Path) { let _ = rustix::fs::renameat_with(CWD, a, CWD, b, RenameFlags::NOREPLACE); }",
         "fn p(a: &CStr, b: &CStr) { unsafe { libc::renameat2(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), 0) }; }",
         "use rustix::*;\nfn p(a: &Path) { let _ = fs::open(a, fs::OFlags::WRONLY, fs::Mode::RUSR); }",
-        "use rustix::*;\nfn p(a: &Path, b: &Path) { let _ = fs::renameat(fs::CWD, a, fs::CWD, b); }",
         "use libc::*;\nfn p(a: &CStr, b: &CStr) { unsafe { rename(a.as_ptr(), b.as_ptr()) }; }",
         "use rustix::fs as rfs;\nuse rfs::open as o;\nmacro_rules! put { ($p:expr) => { o($p, OFlags::WRONLY, Mode::RUSR) }; }",
         "macro_rules! put { ($p:expr) => { ::rustix::fs::open($p, OFlags::WRONLY, Mode::RUSR) }; }",
+        "use nix::fcntl::open;",
+        "fn p(a: &Path) { let _ = sys::fs::open(a, OFlags::WRONLY, Mode::RUSR); }",
     ];
     for form in forms {
-        assert!(may_write(form), "{form}");
+        assert!(!system_misuse("src/x.rs", form, &crates).is_empty(), "{form}");
     }
-    assert!(!may_write("use std::fs::{metadata, File};\n// rustix::fs::open is not called here\nfn p(a: &Path) { let _ = metadata(a); let _ = File::open(a); let _ = \"libc::open\"; }"));
+    let none = "use std::fs::metadata;\n// rustix::fs::open is not called here\nfn p(a: &Path) { let _ = metadata(a); let _ = \"libc::open\"; }";
+    assert!(system_misuse("src/x.rs", none, &crates).is_empty());
 }
 
-// FAIL-2, A3R-70: a file of `OWN` may name a crate of system calls, with its reason, also for no
-// write, such as a signal; the same file outside `OWN` is a possible write that the check names.
+// FAIL-2, A3R-80: a file of `SYSTEM_CALLS` names only its items, takes no glob of a crate of
+// system calls, and is still checked for the writes of `std::fs`. The three writes that the review
+// put into `change.rs`, the writer of the settings, are each caught.
 #[test]
-fn a_file_that_names_a_crate_of_system_calls_needs_its_place_in_own() {
-    let text = "use libc::*;\nfn stop(pid: i32) { unsafe { kill(pid, SIGTERM) }; }".to_string();
-    assert!(unlisted(&[("src/procs/mod.rs".into(), text.clone())]).is_empty(), "a file of OWN");
-    assert_eq!(unlisted(&[("src/procs/other.rs".into(), text)]), ["src/procs/other.rs"]);
+fn a_file_of_system_calls_is_still_checked_for_writes() {
+    let file = "src/setup/config/change.rs";
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+    let crates = our_system_crates();
+    assert!(system_misuse(file, &text, &crates).is_empty() && unlisted(&[(file.into(), text.clone())]).is_empty(), "the file as it is");
+    let with = |extra: &str| (file.to_string(), format!("{text}\n{extra}\n"));
+    assert_eq!(unlisted(&[with("fn put(p: &Path) { let _ = std::fs::write(p, b\"x\"); }")]), [file]);
+    let renamed = with("fn mv(a: &Path, b: &Path) { let _ = rustix::fs::renameat(rustix::fs::CWD, a, rustix::fs::CWD, b); }").1;
+    assert_eq!(system_misuse(file, &renamed, &crates), ["rustix::fs::renameat"]);
+    let opened = with("fn cut(a: &Path) { let _ = rustix::fs::open(a, rustix::fs::OFlags::WRONLY | rustix::fs::OFlags::TRUNC, rustix::fs::Mode::RUSR); }").1;
+    assert_eq!(system_misuse(file, &opened, &crates), ["rustix::fs::Mode::RUSR", "rustix::fs::OFlags::TRUNC", "rustix::fs::OFlags::WRONLY", "rustix::fs::open"]);
+    let glob = "use libc::*;\nfn stop(pid: i32) { unsafe { kill(pid, SIGTERM) }; }";
+    assert_eq!(system_misuse("src/procs/mod.rs", glob, &crates), ["libc::*"], "no entry closes a glob");
+}
+
+// FAIL-2, A3R-83: an import of a write of another crate counts under any name, also when only a
+// macro calls it.
+#[test]
+fn an_import_of_a_write_of_any_crate_counts() {
+    assert!(writes("use tokio::fs::write as w;\nmacro_rules! put { ($p:expr) => { w($p, b\"x\") }; }", &WRITES, &WRITE_IMPORTS));
+    assert!(writes("use tokio::fs::rename as mv;", &RENAME_WRITES, &RENAME_IMPORTS));
+    assert!(!writes("use tokio::fs::read as r;\nmacro_rules! get { ($p:expr) => { r($p) }; }", &WRITES, &WRITE_IMPORTS));
 }

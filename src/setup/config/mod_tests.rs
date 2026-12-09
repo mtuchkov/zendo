@@ -148,11 +148,29 @@ fn a_save_keeps_the_settings_of_a_config_written_halfway() {
     assert_eq!(text, "# mine\nwidth = 80\nagent = \"my agent\"\nsound = false\nmusic = false\n");
 }
 
-// CMD-19, WRITE-17, A3R-1: two saves of the config at one time: both settings stay.
+// CMD-19, WRITE-17, A3R-1, A3R-75: two saves of the config at one time: both settings stay. The
+// save that comes while the other writes is not refused for the lock that it meets, however long
+// the other holds it within the wait: it waits for the lock and changes the whole new text. The
+// order comes from signals: the other save ends its write when this save has started.
 #[test]
 fn two_saves_of_the_config_at_one_time_keep_both() {
     let (locks, path) = config_with("both", "# mine\nsound = true\n");
-    let saved = crate::atomic::meet_halfway(&locks, &path, None, b"# mine\nsound = false\n", || UserConfig::update(&locks, &path, |u| u.music = Some(false)));
+    let held = crate::atomic::lock(&locks, &path).unwrap();
+    std::fs::write(path.with_file_name("config.toml~~"), "# mine\nsound = true\n").unwrap();
+    std::fs::write(&path, "# mine\nsou").unwrap();
+    assert_eq!(super::settings_read::refuse_blind(&locks, &path), Ok(()), "a lock that the save meets is no refusal");
+    let (started, go) = std::sync::mpsc::channel();
+    let saved = std::thread::scope(|s| {
+        let path = &path;
+        s.spawn(move || {
+            go.recv().unwrap();
+            std::fs::write(path, "# mine\nsound = false\n").unwrap();
+            std::fs::remove_file(path.with_file_name("config.toml~~")).unwrap();
+            drop(held);
+        });
+        started.send(()).unwrap();
+        UserConfig::update(&locks, path, |u| u.music = Some(false))
+    });
     assert_eq!(saved, Ok(()));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "# mine\nsound = false\nmusic = false\n");
 }
