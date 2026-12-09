@@ -143,6 +143,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::HeadRead { ticket, rel, text })),
         Msg::DocumentOpened { ticket, path, read, kept, refused: None } => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
         Msg::DocumentOpened { ticket, path, refused: Some(why), .. } => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),
+        Msg::LargeOpened { ticket, path, budget } => crate::core::app::read::large::opened(app, cmds, ticket, path, budget),
         Msg::Annotated(answer) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Annotated(answer))),
         Msg::LinkFound { ticket, or, opening } => crate::core::app::link_open::link_found(app, cmds, ticket, or, opening),
         Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),

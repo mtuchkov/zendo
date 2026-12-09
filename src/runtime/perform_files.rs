@@ -115,6 +115,10 @@ pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refus
 pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (crate::core::app::Wrap, crate::core::app::Visible)) -> Msg {
     // A file that is there and that zendo cannot read opens with its reason, not as an empty
     // note (FAIL-6, S71-21); a file that is not there is a new note.
+    // A file longer than the windows of a large document hold opens from them (A6b draft).
+    if text.is_none() && notes::larger_than(&path, context.large) {
+        return Msg::LargeOpened { ticket, path, budget: context.large };
+    }
     let loaded = text.is_none().then(|| notes::load_in(&context.locks, &path));
     let refused = loaded.as_ref().and_then(|l| l.as_ref().err()).filter(|_| path.exists()).map(unreadable);
     let read = loaded.and_then(Result::ok);
@@ -149,7 +153,8 @@ const NOT_UTF8: &str = "the file is not UTF-8 text, and zendo does not write ove
 /// around the source line `line` rendered (FIND-3, BUDGET-1).
 pub(super) fn find_preview(context: &Context, ticket: crate::core::app::Ticket, path: &Path, line: usize, (width, height): (usize, usize)) -> Msg {
     use crate::text::markdown::Kept;
-    let note = notes::load_in(&context.locks, path).ok();
+    // A large document has no preview: it is not read whole (A6b draft).
+    let note = (!notes::larger_than(path, context.large)).then(|| notes::load_in(&context.locks, path).ok()).flatten();
     let kept = note.as_ref().map(|note| {
         let mut kept = (if crate::text::code::is_code(path) { Kept::code(&crate::text::code::lang_of(path)) } else { Kept::new(true) }).named(path);
         kept.open(&crate::text::markdown::plain(note.body()), width, line, (height, height));
@@ -198,10 +203,11 @@ pub(super) fn diff(context: &Context, ask: crate::text::decor::DiffAsk) -> Vec<M
 /// The notes of `dir` and the files `extra` that can be read, the newest first; the files of
 /// `extra` that are there no more, not the ones that the load may not look at (S76-22); and the files that a second zendo writes now, whose text the
 /// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
-pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf]) -> Result<Loaded, String> {
+/// A file longer than `large` is not read whole: it opens from its windows (A6b draft).
+pub(super) fn load_notes(locks: &Path, dir: &Path, extra: &[PathBuf], large: u64) -> Result<Loaded, String> {
     let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
-    let (mut all, mut busy) = store.load_all_busy(locks).map_err(|error| format!("{error:#}"))?;
-    let more: Vec<&PathBuf> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path)).collect();
+    let (mut all, mut busy) = store.load_all_busy(locks, large).map_err(|error| format!("{error:#}"))?;
+    let more: Vec<&PathBuf> = extra.iter().filter(|path| !all.iter().any(|note| &note.path == *path) && !notes::larger_than(path, large)).collect();
     for path in more {
         match notes::load_in(locks, path) {
             Ok(note) => all.push(note),
@@ -268,3 +274,7 @@ impl Placed {
         path
     }
 }
+
+#[cfg(test)]
+#[path = "perform_files_tests.rs"]
+mod tests;

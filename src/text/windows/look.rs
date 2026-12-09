@@ -7,6 +7,22 @@ use std::ops::Range;
 
 use super::{Kind, Windows};
 
+thread_local! {
+    /// The lines and the bytes of the windows that the looks of this thread went over: a test
+    /// counts the work of a key (BUDGET-1).
+    static LOOKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The lines and the bytes of the windows that the looks of this thread went over so far.
+#[cfg(test)]
+pub fn looked() -> u64 {
+    LOOKED.get()
+}
+
+fn look(bytes: u64) {
+    LOOKED.set(LOOKED.get() + bytes);
+}
+
 /// A line as the windows hold it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Line<'a> {
@@ -58,6 +74,7 @@ impl Windows {
     /// Each line of `lines` with where a window holds it.
     fn walk(&self, lines: Range<usize>) -> impl Iterator<Item = (usize, Option<Found>)> + '_ {
         lines.scan(None, move |next: &mut Option<u64>, line| {
+            look(1);
             let found = self.find(line, next.take());
             *next = found.as_ref().filter(|found| found.whole).map(|found| found.end);
             Some((line, found))
@@ -73,10 +90,12 @@ impl Windows {
         let start = start.or_else(|| self.start_of(line))?;
         let (kind, window) = self.holding(start)?;
         let [first, second] = self.parts(kind, start..window.end)?;
-        Some(match first.iter().chain(second).position(|&byte| byte == b'\n') {
+        let found = match first.iter().chain(second).position(|&byte| byte == b'\n') {
             Some(at) => Found { kind, start, end: start + at as u64 + 1, whole: true },
             None => Found { kind, start, end: window.end, whole: window.end == self.index.bytes() },
-        })
+        };
+        look(found.end - start);
+        Some(found)
     }
 
     /// The start of `line`, after its newline before it in the text of the block that holds it.
@@ -87,6 +106,7 @@ impl Windows {
         let (kind, window) = self.holding(from)?;
         let [first, second] = self.parts(kind, from..window.end)?;
         let newline = first.iter().chain(second).enumerate().filter(|(_, byte)| **byte == b'\n').nth(nth.checked_sub(1)?);
+        look(newline.map_or(window.end - from, |(at, _)| at as u64 + 1));
         newline.map(|(at, _)| from + at as u64 + 1)
     }
 

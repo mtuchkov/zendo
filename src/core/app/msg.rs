@@ -83,6 +83,9 @@ pub enum Msg {
     /// the blocks of its body; no blocks: it could not be read (DOC-9). `refused`: why a file that
     /// is there could not be read, without its name (S71-21, S71-28).
     DocumentOpened { ticket: u64, path: PathBuf, read: Option<Box<Note>>, kept: Option<Box<crate::text::markdown::Kept>>, refused: Option<String> },
+    /// The answer of the open `ticket` of `path`, a file longer than `budget`: it opens from the
+    /// windows of a large document, with that budget, and is not read whole (A6b draft).
+    LargeOpened { ticket: u64, path: PathBuf, budget: u64 },
     /// The answer of a source of annotations of a document (DOC-19, DOC-24).
     Annotated(Box<crate::core::editor::Annotated>),
     /// The saved state of zendo and the undo history.
@@ -215,6 +218,7 @@ impl Msg {
             Msg::LinkFound { .. } => "LinkFound",
             Msg::OpenedOutside { .. } => "OpenedOutside",
             Msg::DocumentOpened { .. } => "DocumentOpened",
+            Msg::LargeOpened { .. } => "LargeOpened",
             Msg::Annotated(_) => "Annotated",
             Msg::StateLoaded(_) => "StateLoaded",
             Msg::ApiFound { .. } => "ApiFound",

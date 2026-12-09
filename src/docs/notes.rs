@@ -99,12 +99,13 @@ impl Store {
     /// The notes in the folder, read under their locks in `locks` (WRITE-17). A missing folder is
     /// no error: zendo creates it with the first note.
     pub fn load_all(&self, locks: &Path) -> Result<Vec<Note>> {
-        self.load_all_busy(locks).map(|(notes, _)| notes)
+        self.load_all_busy(locks, u64::MAX).map(|(notes, _)| notes)
     }
 
     /// The notes in the folder as `load_all` gives them, and the notes that a second zendo writes
-    /// now: their read is busy, and the caller keeps the text that it knows (S71-23).
-    pub fn load_all_busy(&self, locks: &Path) -> Result<(Vec<Note>, Vec<PathBuf>)> {
+    /// now: their read is busy, and the caller keeps the text that it knows (S71-23). A note
+    /// longer than `large` bytes is not read: it opens from its windows (A6b draft).
+    pub fn load_all_busy(&self, locks: &Path, large: u64) -> Result<(Vec<Note>, Vec<PathBuf>)> {
         let (mut notes, mut busy) = (Vec::new(), Vec::new());
         let dir = match fs::read_dir(&self.dir) {
             Ok(d) => d,
@@ -113,7 +114,7 @@ impl Store {
         };
         for entry in dir {
             let path = entry?.path();
-            if path.extension().is_some_and(|e| e == "md") {
+            if path.extension().is_some_and(|e| e == "md") && !larger_than(&path, large) {
                 match load_in(locks, &path) {
                     Ok(note) => notes.push(note),
                     Err(error) if is_busy(&error) => busy.push(path),
@@ -149,6 +150,12 @@ pub fn load(path: &Path) -> Result<Note> {
 /// halfway (WRITE-17).
 pub fn load_in(locks: &Path, path: &Path) -> Result<Note> {
     note_of(path, String::from_utf8(crate::atomic::read(locks, path)?)?)
+}
+
+/// The file `path` is a file longer than `large` bytes: a large document, which zendo does not
+/// read whole (A6b draft).
+pub fn larger_than(path: &Path, large: u64) -> bool {
+    fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() > large)
 }
 
 /// A read that a write of a second zendo kept from the file (S71-20).

@@ -25,11 +25,13 @@ pub struct Context {
     /// The cache of the view for the highlight of code: the commands fill it, the draw reads it
     /// (DOC-3, TICKET-9).
     pub decor: std::sync::Arc<std::sync::Mutex<crate::text::decor::Decor>>,
+    /// A file longer than this opens from its windows, not read whole (A6b draft); a test lowers it.
+    pub large: u64,
 }
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default() }
+        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: crate::text::windows::BUDGET }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -101,7 +103,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let (state, logs) = (crate::setup::state::State::load(&root), crate::setup::logs::Logs::load(&root));
             vec![Msg::StateLoaded(crate::core::app::Saved { state: Box::new(state), logs: Box::new(logs) })]
         }
-        Cmd::LoadNotes { ticket, dir, extra } => match files::load_notes(&context.locks, &dir, &extra) {
+        Cmd::LoadNotes { ticket, dir, extra } => match files::load_notes(&context.locks, &dir, &extra, context.large) {
             Ok((notes, gone, busy)) => vec![Msg::NotesLoaded { ticket, notes, gone, busy }],
             Err(error) => vec![Msg::NotesFailed { ticket, error }],
         },

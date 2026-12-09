@@ -26,6 +26,7 @@ pub(crate) use memo::{Fast, stamp, stamp_lines, stamp_text};
 mod overlays;
 mod paint;
 mod read;
+mod read_large;
 mod read_plan;
 mod read_window;
 mod review;

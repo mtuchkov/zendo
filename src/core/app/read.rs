@@ -2,11 +2,22 @@
 use super::*;
 use crate::keys::ReadAct;
 
+#[path = "read_large.rs"]
+pub(crate) mod large;
+
 /// Move the read cursor by rows; the view follows it, the column stays where it can.
 fn move_cursor(app: &mut App, cmds: &mut Commands, by: isize) {
     crate::core::app::fit::reach(app, cmds, by);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::MoveRows { by }));
     crate::core::work::interact(app, cmds, 1);
+}
+
+/// A turn of the wheel over the read view of the note pane.
+pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
+    if !large::wheel(app, cmds, up, n) {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Wheel { up, n }));
+        crate::core::work::interact(app, cmds, 1);
+    }
 }
 
 /// Move the read cursor by chars, across rows.
@@ -18,6 +29,9 @@ pub(crate) fn move_col(app: &mut App, cmds: &mut Commands, by: isize) {
 pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>) {
     let page = crate::core::app::fit::view_height(app).saturating_sub(3).max(1) as isize;
     let Some(act) = act else { return };
+    if large::key(app, cmds, act, page) {
+        return;
+    }
     if act.name().starts_with("select_") {
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Select));
     }

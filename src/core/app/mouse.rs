@@ -291,10 +291,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
             let width = crate::core::app::fit::text_width(app);
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Vertical { delta: if up { -(n as isize) } else { n as isize }, width }));
         }
-        Some(Region::Note) => {
-            crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Wheel { up, n }));
-            crate::core::work::interact(app, cmds, 1);
-        }
+        Some(Region::Note) => crate::core::app::read::wheel(app, cmds, up, n),
         None => {}
     }
 }

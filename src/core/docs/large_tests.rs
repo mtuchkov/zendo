@@ -222,7 +222,8 @@ fn a_changed_file_is_scanned_again() {
     let LargeCmd::Index { doc: 3, known: Some(known), .. } = scan_in(&cmds) else { panic!("a scan with the scan before: {cmds:?}") };
     assert_eq!(*known, scan_of(&text));
     assert!(cancels(&cmds).contains(&(Task::Large(3, Part::Head), ticket_of(&head))));
-    assert_eq!((large.lines(), shown(&large, 40..41)), (None, vec!["loading".to_string()]));
+    // The windows of the scan before show while the scan runs (A6W-51): they do not hold the line.
+    assert_eq!((large.lines(), shown(&large, 40..41)), (Some(100), vec!["loading".to_string()]));
     assert!(large.update(answer(&head, &text)).is_empty(), "the read of the old scan is dropped");
     let longer = format!("{text}line 100\n");
     let again = large.update(answer(&scan_in(&cmds), &longer));
@@ -446,10 +447,10 @@ fn a_good_read_of_another_part_keeps_the_count_of_changes() {
     assert_eq!(large.failed(), Some(CHANGING));
 }
 
-// A6b draft (read off the loop), A6W-40: a new view ends the row of changes: the read that saw
-// them is no longer asked for, and its part may not be read again.
+// A6b draft (read off the loop), A6W-40, A6W-52: a new view keeps the row of changes, and lets a
+// good read of any part end it: the read that saw the last change may not be asked again.
 #[test]
-fn a_new_view_ends_the_count_of_changes() {
+fn a_good_read_after_a_new_view_ends_the_count_of_changes() {
     let mut text = text();
     let (mut large, first) = scanned(&text);
     large.update(answer(&read_of(&first, Part::Head), &text));
@@ -463,8 +464,62 @@ fn a_new_view_ends_the_count_of_changes() {
         large.update(answer(&read_of(&reads, Part::Tail), &text));
     }
     assert!(large.show(60..62).is_empty(), "the read of the place waits");
+    let ahead = read_of(&large.ahead(70..72), Part::Ahead);
+    large.update(answer(&ahead, &text));
     scan_in(&large.update(failing(&place, Failure::Changed)));
     assert_eq!((large.failed(), large.stopped), (None, false), "no stop");
+}
+
+// A6b draft (read off the loop), A6W-52: a file that changes at each read stops after `RETRIES`
+// changes also while the view moves: a new view does not start the count again.
+#[test]
+fn a_file_that_changes_at_each_read_stops_while_the_view_moves() {
+    let text = text();
+    let (mut large, _) = scanned(&text);
+    let mut place = read_of(&large.show(20..22), Part::Place);
+    for view in 1..RETRIES as usize {
+        let scan = scan_in(&large.update(failing(&place, Failure::Changed)));
+        let reads = large.update(answer(&scan, &text));
+        place = read_of(&reads, Part::Place);
+        assert!(large.show(20 + 10 * view..22 + 10 * view).is_empty(), "the read of the place waits");
+    }
+    assert!(asks(&large.update(failing(&place, Failure::Changed))).is_empty(), "no scan without an end");
+    assert_eq!((large.failed(), large.stopped), (Some(CHANGING), true));
+}
+
+// A6b draft (read off the loop), A6W-51: while the watch tells of the file faster than a scan
+// ends, the reads of the view go before the scan of each touch, and the lines show also while
+// that scan runs.
+#[test]
+fn a_watch_faster_than_the_scans_still_shows_the_lines() {
+    let text = text();
+    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
+    assert!(large.show(40..42).is_empty());
+    let mut scan = scan_in(&cmds);
+    for _ in 0..5 {
+        assert!(large.touched().is_empty(), "the scan that runs is not cancelled");
+        let reads = large.update(answer(&scan, &text));
+        assert!(asks(&reads).iter().all(|ask| matches!(ask, LargeCmd::Read { .. })), "the reads go first: {reads:?}");
+        let next: Vec<Cmd> = [Part::Head, Part::Tail, Part::Place].into_iter().flat_map(|part| large.update(answer(&read_of(&reads, part), &text))).collect();
+        assert_eq!(shown(&large, 40..42), ["line 40", "line 41"]);
+        scan = scan_in(&next);
+        assert_eq!(shown(&large, 40..42), ["line 40", "line 41"], "the lines show while the scan runs");
+        assert_eq!(large.lines(), Some(100));
+    }
+}
+
+// A6b draft (read off the loop), A6W-51: the scan of a touch that waits for the reads does not
+// wait for a read that failed.
+#[test]
+fn a_failed_read_does_not_hold_back_the_scan_of_a_touch() {
+    let text = text();
+    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
+    large.show(40..42);
+    large.touched();
+    let reads = large.update(answer(&scan_in(&cmds), &text));
+    large.update(answer(&read_of(&reads, Part::Head), &text));
+    large.update(answer(&read_of(&reads, Part::Tail), &text));
+    scan_in(&large.update(failing(&read_of(&reads, Part::Place), Failure::Failed("EIO".into()))));
 }
 
 /// The text of `lines` lines of 9 bytes, `line 000` on.
@@ -485,41 +540,6 @@ fn each_scan_checks_the_next_blocks_in_turn() {
         assert!(held.contains(&spot), "{spot:?} in {held:?}");
         large.update(grown_scan(&scan, &text));
     }
-}
-
-// A6b draft (read off the loop), A6W-43: the watch that tells a change while a scan runs does
-// not cancel it: the scan ends, and one more scan follows, from the scan that ended.
-#[test]
-fn a_touch_while_a_scan_runs_scans_once_more_after_it() {
-    let text = text();
-    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
-    assert!(large.touched().is_empty(), "the scan that runs is not cancelled");
-    assert!(large.touched().is_empty());
-    let next = large.update(answer(&scan_in(&cmds), &text));
-    let LargeCmd::Index { known: Some(known), .. } = scan_in(&next) else { panic!("one more scan: {next:?}") };
-    assert_eq!(*known, scan_of(&text));
-    assert!(asks(&next).iter().all(|ask| matches!(ask, LargeCmd::Index { .. })), "no read before it: {next:?}");
-    let reads = large.update(answer(&scan_in(&next), &text));
-    read_of(&reads, Part::Head);
-}
-
-// A6b draft (read off the loop), A6W-43: after a stop, the scan of the watch and a good read show
-// the document again.
-#[test]
-fn a_stopped_document_shows_again_after_the_watch() {
-    let text = text();
-    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
-    let mut scan = scan_in(&cmds);
-    for _ in 1..RETRIES {
-        scan = scan_in(&large.update(failing(&scan, Failure::Changed)));
-    }
-    large.update(failing(&scan, Failure::Changed));
-    assert_eq!((large.failed(), large.lines()), (Some(CHANGING), None));
-    let again = scan_in(&large.touched());
-    let reads = large.update(answer(&again, &text));
-    assert_eq!((large.failed(), large.lines()), (None, Some(100)));
-    large.update(answer(&read_of(&reads, Part::Head), &text));
-    assert_eq!(shown(&large, 0..2), ["line 00", "line 01"]);
 }
 
 // A6b draft (read off the loop), A6W-41, A6W-50: in a file that grows before each scan, the spot
@@ -569,4 +589,39 @@ fn a_touch_while_a_scan_fails_scans_once_more() {
     assert!(large.touched().is_empty());
     scan_in(&large.update(failing(&scan, Failure::Changed)));
     assert!(!large.stopped, "the touch ends the stop");
+}
+
+// A6b draft (read off the loop), A6W-43: the watch that tells a change while a scan runs does
+// not cancel it: the scan ends, and one more scan follows, from the scan that ended.
+#[test]
+fn a_touch_while_a_scan_runs_scans_once_more_after_it() {
+    let text = text();
+    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
+    assert!(large.touched().is_empty(), "the scan that runs is not cancelled");
+    assert!(large.touched().is_empty());
+    let next = large.update(answer(&scan_in(&cmds), &text));
+    let LargeCmd::Index { known: Some(known), .. } = scan_in(&next) else { panic!("one more scan: {next:?}") };
+    assert_eq!(*known, scan_of(&text));
+    assert!(asks(&next).iter().all(|ask| matches!(ask, LargeCmd::Index { .. })), "no read before it: {next:?}");
+    let reads = large.update(answer(&scan_in(&next), &text));
+    read_of(&reads, Part::Head);
+}
+
+// A6b draft (read off the loop), A6W-43: after a stop, the scan of the watch and a good read show
+// the document again.
+#[test]
+fn a_stopped_document_shows_again_after_the_watch() {
+    let text = text();
+    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
+    let mut scan = scan_in(&cmds);
+    for _ in 1..RETRIES {
+        scan = scan_in(&large.update(failing(&scan, Failure::Changed)));
+    }
+    large.update(failing(&scan, Failure::Changed));
+    assert_eq!((large.failed(), large.lines()), (Some(CHANGING), None));
+    let again = scan_in(&large.touched());
+    let reads = large.update(answer(&again, &text));
+    assert_eq!((large.failed(), large.lines()), (None, Some(100)));
+    large.update(answer(&read_of(&reads, Part::Head), &text));
+    assert_eq!(shown(&large, 0..2), ["line 00", "line 01"]);
 }

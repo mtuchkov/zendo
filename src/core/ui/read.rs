@@ -106,6 +106,9 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let plan = read_plan_lit(app, pass, area, fr.decor());
     let (gut, col, code) = (plan.gut, plan.col, plan.code);
     fr.text_width = col.width as usize;
+    if super::read_large::draw(f, app, fr, t, col) {
+        return;
+    }
     let (Some(shown), Some(note)) = (plan.shown.clone(), crate::core::app::info::note(app)) else { return draw_no_version(f, app, t, col) };
     fr.regions.push((crate::text::select::Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) = (plan.word_limit, plan.word_count, plan.over_limit);

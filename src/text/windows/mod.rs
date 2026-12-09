@@ -16,6 +16,8 @@ use std::ops::Range;
 
 pub use index::{BLOCK, LineIndex};
 pub use look::Line;
+#[cfg(test)]
+pub use look::looked;
 use ring::Ring;
 
 /// The bytes that the windows of one document hold at most: 10 MiB.

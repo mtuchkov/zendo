@@ -44,6 +44,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     app.rekey.update(rekey::Msg::Follow((app.focus, app.docs.writer().mode(), app.overlays.top())));
     crate::core::app::find::fit_preview(app, cmds);
     crate::core::app::files_open::rewrap(app, cmds);
+    crate::core::app::read::large::fit(app, cmds);
 }
 
 /// The rows of the main area: the keys that move by a page take them.

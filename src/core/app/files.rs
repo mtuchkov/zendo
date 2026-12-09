@@ -243,6 +243,7 @@ pub(crate) fn disk_seen(app: &mut App, cmds: &mut Commands, seen: crate::docs::d
         crate::core::app::tree::load_structure(app, cmds);
     }
     if changed.notes {
+        crate::core::app::read::large::touched(app, cmds);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::ReloadSoon));
         crate::core::work::mark_tree(app, cmds);
     }

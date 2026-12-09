@@ -65,6 +65,10 @@ pub struct Large {
     /// A scan for an append that a read told started since the last view: at most one for each
     /// view, so that a file that keeps growing is not scanned without an end.
     pub(super) extended: bool,
+    /// The scan of a touch that came while the windows of a new scan held nothing: it waits until
+    /// the reads of the head, the tail and the view end, so that a file that the watch tells of
+    /// faster than a scan ends still shows its lines between two scans (A6W-51).
+    pub(super) pending: bool,
 }
 
 impl Large {
@@ -72,7 +76,7 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Cmd>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false };
+        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false };
         let cmds = large.scan();
         (large, cmds)
     }
@@ -86,9 +90,16 @@ impl Large {
         self.scanned.value().as_ref().filter(|_| !self.scanned.is_waiting() && !self.stopped)
     }
 
-    /// The lines of the document, once its scan ended.
+    /// The windows that the view shows: of the last scan, also while a new scan runs, which may
+    /// extend them or give new ones (A6W-51); none after a stop.
+    fn kept(&self) -> Option<&Scanned> {
+        self.scanned.value().as_ref().filter(|_| !self.stopped)
+    }
+
+    /// The lines of the document, once its scan ended; while a new scan runs, the lines of the
+    /// scan before.
     pub fn lines(&self) -> Option<usize> {
-        self.ready().map(|scanned| scanned.windows.index().lines())
+        self.kept().map(|scanned| scanned.windows.index().lines())
     }
 
     /// The words of the last failure, until a good answer of a scan or a read.
@@ -98,11 +109,12 @@ impl Large {
 
     /// The view shows `view`, a span of lines: the read of the lines that no window holds, when no
     /// read of the place waits; else the view waits for it (A6W-21). A view never scans the file:
-    /// after a failure, `touched` does (A6W-31). A new view ends the row of changes, unless the
-    /// owner stopped: the read that saw them is no longer asked for (A6W-40).
+    /// after a failure, `touched` does (A6W-31). A new view keeps the row of changes, and lets a
+    /// good read of any part end it, as the read that saw the last change may not be asked again
+    /// (A6W-40): a file that changes at each read stops also while the view moves (A6W-52).
     pub fn show(&mut self, view: Range<usize>) -> Vec<Cmd> {
         if !self.stopped && self.view.as_ref() != Some(&view) {
-            (self.changes, self.changed) = (0, None);
+            self.changed = None;
         }
         (self.view, self.extended) = (Some(view), false);
         self.want()
@@ -110,16 +122,38 @@ impl Large {
 
     /// The watch tells that the file changed on disk: it is scanned again, from the windows that
     /// the owner keeps, also after a failure or a stop (A6W-24, A6W-31). A scan that runs is not
-    /// cancelled, so that a file that the watch tells of faster than a scan ends still opens: one
-    /// more scan follows it (A6W-43). The reads that wait are cancelled, as the scan may give
-    /// another index, whose windows a read of the old sums must not fill.
+    /// cancelled: one more scan follows it (A6W-43). When the windows of the scan that ended hold
+    /// nothing yet while a view shows, the reads of the head, the tail and the view go first, and
+    /// the scan follows when they end: the document shows its lines between two scans, also when
+    /// the watch tells of the file faster than a scan ends (A6W-51). The reads that wait are
+    /// cancelled by the scan, as it may give another index, whose windows a read of the old sums
+    /// must not fill.
     pub fn touched(&mut self) -> Vec<Cmd> {
         if self.scanned.is_waiting() {
             self.again = true;
             return Vec::new();
         }
         (self.stopped, self.extended) = (false, false);
-        self.scan()
+        if !self.blank() {
+            return self.scan();
+        }
+        self.pending = true;
+        let first = self.ready().map(|scanned| scanned.windows.first_reads()).unwrap_or_default();
+        let mut cmds: Vec<Cmd> = first.into_iter().flat_map(|read| self.ask(read.kind.into(), read)).collect();
+        cmds.extend(self.want());
+        cmds
+    }
+
+    /// A view shows, no read waits, and the windows of a scan that ended well hold nothing of a
+    /// document that has lines (A6W-51).
+    fn blank(&self) -> bool {
+        let empty = |scanned: &Scanned| scanned.windows.held().is_empty() && !scanned.windows.first_reads().is_empty();
+        self.view.is_some() && self.failed.is_none() && self.idle() && self.ready().is_some_and(empty)
+    }
+
+    /// No read of the owner waits.
+    fn idle(&self) -> bool {
+        self.reads.iter().all(|read| !read.is_waiting())
     }
 
     /// The read of the lines `lines` ahead of the view, when no read ahead waits: its text goes
@@ -134,7 +168,7 @@ impl Large {
     /// loading, or failed after a failure, and a line past the end has no row.
     pub fn rows(&self, view: Range<usize>) -> Vec<Row<'_>> {
         let missing = if self.failed.is_some() { Row::Failed } else { Row::Loading };
-        let Some(scanned) = self.ready() else { return view.map(|_| missing.clone()).collect() };
+        let Some(scanned) = self.kept() else { return view.map(|_| missing.clone()).collect() };
         let row = |line| match line {
             Line::Held(text) => Some(Row::Text(text)),
             Line::Cut(text) => Some(Row::Cut(text)),
@@ -173,7 +207,7 @@ impl Large {
     /// the spot (A6W-41) before it extends the scan before.
     pub(super) fn scan(&mut self) -> Vec<Cmd> {
         let mut cmds = self.cancel_reads();
-        self.again = false;
+        (self.again, self.pending) = (false, false);
         let known = self.scanned.value().as_ref().map(|scanned| Box::new(Scan { index: scanned.windows.index().clone(), sums: scanned.sums.clone(), stamp: scanned.stamp }));
         let windows = self.scanned.value().as_ref().map(|scanned| scanned.windows.held().into_iter().map(|held| held.bytes).collect::<Vec<_>>()).unwrap_or_default();
         let spot = known.as_ref().map(|known| self.spot(known.stamp.len));
@@ -210,9 +244,19 @@ impl Large {
         cancel.into_iter().chain([Cmd::Large(LargeCmd::Read { doc: self.doc, part, ticket, path: self.path.clone(), read, check })]).collect()
     }
 
+    /// The read of the place for the view; once no read waits, the scan of a touch that waited
+    /// for the reads (A6W-51).
+    pub(super) fn want(&mut self) -> Vec<Cmd> {
+        let cmds = self.place();
+        if self.pending && cmds.is_empty() && self.idle() {
+            return self.scan();
+        }
+        cmds
+    }
+
     /// The read of the place for the view, unless a read of the place waits, or a read of the head
     /// or the tail that waits holds the whole view.
-    pub(super) fn want(&mut self) -> Vec<Cmd> {
+    fn place(&mut self) -> Vec<Cmd> {
         let (Some(view), false) = (self.view.clone(), self.reads[slot(Part::Place)].is_waiting()) else { return Vec::new() };
         let Some(scanned) = self.ready() else { return Vec::new() };
         let Some(read) = scanned.windows.want(view.clone()) else { return Vec::new() };
@@ -246,6 +290,10 @@ impl Large {
             return cmds;
         }
         self.failed = Some(failure.words());
+        // The scan of a touch that waited for the reads does not wait for a read that failed.
+        if self.pending && self.idle() {
+            return self.scan();
+        }
         Vec::new()
     }
 }

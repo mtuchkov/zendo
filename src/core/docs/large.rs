@@ -29,9 +29,24 @@ use crate::text::windows::{Kind, LineIndex, Read};
 mod answer;
 mod owner;
 mod registry;
+mod view;
 
 pub use owner::Large;
 pub use registry::{LargeDocs, LargeEvent};
+pub use view::{Move, View};
+
+impl super::Docs {
+    /// The large documents, and the read view of the one that the note pane shows (A6b draft).
+    pub fn large(&self) -> &LargeDocs {
+        &self.large
+    }
+
+    /// The read view of the large document that the note pane shows, while it is the current
+    /// document.
+    pub fn large_view(&self) -> Option<&View> {
+        self.large.shown().filter(|view| self.files.current().map(std::path::PathBuf::as_path) == Some(view.path()))
+    }
+}
 
 /// The changes of the file in a row, with no good read of the part whose read saw the last change
 /// between them, after which the owner stops and tells `CHANGING` (A6W-20, A6W-40).
