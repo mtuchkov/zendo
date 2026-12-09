@@ -128,8 +128,9 @@ pub(crate) struct View {
     doc: Option<std::path::PathBuf>,
     mode: Mode,
     focus: Focus,
+    /// The stack of the overlays: it follows the open flags of their parts before each message
+    /// and after it (`step::step`), so it holds them at the click and at the answer (A5R-61).
     overlays: Vec<crate::core::app::Overlay>,
-    open: [(crate::core::app::Overlay, bool); 9],
     sides: [(crate::core::side::Side, bool); 4],
     tree: String,
     cli: Option<usize>,
@@ -143,7 +144,6 @@ fn view_of(app: &App) -> View {
         mode: app.docs.writer().mode(),
         focus: app.focus,
         overlays: app.overlays.bottom_up().collect(),
-        open: crate::core::app::overlays::open_now(app),
         sides: crate::core::app::overlays::sides_now(app),
         tree: app.state.tree_view.clone(),
         cli: app.agent.cli().view(),

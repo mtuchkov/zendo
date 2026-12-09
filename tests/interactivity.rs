@@ -443,12 +443,12 @@ fn open_tree_in_chat(a: &mut App) {
     a.focus_on(Focus::Claude);
 }
 
-// INTER-9, TICKET-1 (A5R-40, A5R-50): the file of a step click opens only in the view of the click: any
-// panel, overlay, side panel or pane that the user opens or focuses before the answer of the read
-// keeps the screen as it is. With no change, the same answer opens the file.
+// INTER-9, TICKET-1 (A5R-40, A5R-50, A5R-60): the file of a step click opens only in the view of
+// the click: any panel, overlay, side panel or pane that the user opens, closes or focuses before
+// the answer of the read keeps the screen as it is. With no change, the same answer opens the file.
 #[tokio::test]
 async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_screen() {
-    let changes: [(&str, Change, Change); 10] = [
+    let changes: [(&str, Change, Change); 11] = [
         ("help", |_| {}, |a| a.step(|app, _| zendo::core::app::input::open_help(app, zendo::keys::Pane::Read))),
         ("find", |_| {}, |a| a.open_find()),
         ("picker", |_| {}, |a| a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open))),
@@ -459,6 +459,8 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).
         ("tree view", open_tree_in_chat, |a| a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Text))),
+        // Only the tree flag of the side panels changes: the focus stays in the chat (A5R-60).
+        ("tree close", open_tree_in_chat, |a| a.step(zendo::core::app::tree::toggle_tree)),
         ("session view", |_| {}, |a| a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(Some(0))))),
     ];
     let opened: Vec<&str> = changes
