@@ -55,6 +55,12 @@ impl Editor {
         self.history = History { document: true, ..History::of(file) };
     }
 
+    /// The last operation can grow no more: the next change is an operation of its own, also one
+    /// typed char right after it (UNDO-7).
+    pub fn end_group(&mut self) {
+        self.history.open = false;
+    }
+
     /// Record the change since the last commit as an operation of the loglet (UNDO-2, UNDO-7).
     /// A new operation trims the undone ones (UNDO-3). A document records only at `flush`.
     pub fn commit(&mut self) {

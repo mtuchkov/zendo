@@ -85,15 +85,13 @@ impl Field {
     /// The new text `text` from outside the typing, as one change that `undo` takes back before
     /// the typing; the cursor at the char `at`, at most the end, with no selection (UNDO-1).
     pub fn replace_at(&mut self, text: &str, at: usize) {
-        // The typing before is its own change, and a move of the cursor ends its group, so the new
-        // text never joins it, also one char right after its last char.
+        // The typing before, the new text and the keys after it are three changes: neither joins
+        // the next (UNDO-7). The text goes in as it is, a tab too.
         self.e.commit();
-        let end = self.text().chars().count();
-        self.e.col = if self.e.col == 0 { end } else { 0 };
+        self.e.end_group();
+        self.e.set_text(&one_line(text));
         self.e.commit();
-        (self.e.anchor, self.e.col) = (Some((0, 0)), end);
-        self.e.type_str(&one_line(text));
-        self.e.commit();
+        self.e.end_group();
         (self.e.anchor, self.e.col, self.e.want_x) = (None, at.min(self.text().chars().count()), None);
     }
 

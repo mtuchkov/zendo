@@ -92,6 +92,31 @@ fn a_replaced_text_is_one_undo_step_with_its_cursor() {
     let mut g = typed("ab");
     g.replace_at("xyz", 9);
     assert_eq!(g.cursor(), 3, "at most the end");
+    // FILES-16 (B4B-331): the new text keeps a tab as it is.
+    let mut t = Field::new("a\tb");
+    t.replace_at("x\ty", 1);
+    assert_eq!((t.text(), t.cursor()), ("x\ty", 1));
+}
+
+// UNDO-1, UNDO-7 (B4B-330): a key right after a one-char new text is a change of its own: `undo`
+// takes back only the key, then the new text.
+#[test]
+fn a_key_after_a_replaced_text_never_joins_it() {
+    let mut f = typed("docs/f/n");
+    (0..2).for_each(|_| drop(key(&mut f, None, KeyCode::Left)));
+    f.replace_at("docs/ff/n", 7);
+    key(&mut f, None, KeyCode::Char('x'));
+    assert_eq!(f.text(), "docs/ffx/n");
+    key(&mut f, Some("undo"), KeyCode::Null);
+    assert_eq!(f.text(), "docs/ff/n", "the first undo takes back only the key");
+    key(&mut f, Some("undo"), KeyCode::Null);
+    assert_eq!(f.text(), "docs/f/n", "the next undo takes back the new text");
+    let mut g = typed("docs/ff/n");
+    (0..2).for_each(|_| drop(key(&mut g, None, KeyCode::Left)));
+    g.replace_at("docs/f/n", 6);
+    key(&mut g, None, KeyCode::Backspace);
+    key(&mut g, Some("undo"), KeyCode::Null);
+    assert_eq!(g.text(), "docs/f/n", "the first undo takes back only the backspace");
 }
 
 // UNDO-1 (B4B-322): a new text that differs from the typing by one char right after its last

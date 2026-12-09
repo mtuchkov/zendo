@@ -43,8 +43,9 @@ pub fn app_identity() -> u64 {
 }
 
 /// The facts of the machine that the core shows: the runtime reads them once, at the start. The
-/// program adds the fonts, the message board and the folder of the locks of the user; a test has
-/// none, so its start reads the keymap with no lock (WRITE-17, A3R-100).
+/// program adds the fonts, the message board and the folder of the locks of the user (`main`); the
+/// test driver sets the folder of the locks of its context (`Driver::on_machine`), so each start
+/// reads the keymap under a lock (WRITE-17, A3R-100, A3R-110).
 pub fn machine() -> crate::core::app::Machine {
     crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system(), ..Default::default() }
 }
