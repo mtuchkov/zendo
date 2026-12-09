@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "find-regex.md"
 next: "length.md"
 level: "where the notes live when the user has a private notes repo, and how zendo keeps it in sync"
-note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user."
+note: "Draft of the design that the user decided on 2026-11-11. Not reviewed by the user, except NOTESREP-20 and NOTESREP-21, the lock of the index that a git of the sync left when zendo ended it, which the user approved on 2026-12-09."
 ---
 
 # Notes repo
@@ -97,6 +97,8 @@ The user turns the notes repo on with `zendo setup --notes-repo <folder or git U
 | NOTESREP-17 | Event      | When a commit of the notes works after a failure, the system shall remove the failure from the status. | User, 2026-11-18 |
 | NOTESREP-18 | Ubiquitous | `zendo doctor` shall show the pid and the folder of the zendo that syncs the notes repo now, and report a `.git/index.lock` older than one minute while no zendo syncs. | User, 2026-11-18 |
 | NOTESREP-19 | State      | While the status shows that the notes are offline, the system shall try the remote at each interval, also with nothing to push, and remove "offline" from the status when the remote answers. | User, 2026-11-18 |
+| NOTESREP-20 | Unwanted   | If the system ends its own git of the notes sync at the time limit, and the lock file of the index that this git left is unchanged at the next interval, then the system shall delete that lock file and sync. | User, 2026-12-09 |
+| NOTESREP-21 | Ubiquitous | The system shall not delete a lock file of the index that any other process left, nor one that it cannot show to be its own (no `/proc`: the lock stays and is shown). | User, 2026-12-09 |
 
 Tests that verify detailed requirements: `two_machines_sync_their_own_folders` (NOTESREP-5,
 NOTESREP-9), `move_puts_the_notes_of_the_repo_into_the_folder_of_this_machine` (NOTESREP-10,
@@ -106,6 +108,7 @@ NOTESREP-11), `without_a_notes_repo_the_commands_say_how_to_turn_it_on`,
 `a_lock_file_that_cannot_open_does_not_stop_the_sync`, `exit_with_a_busy_lock_says_who_syncs`
 (NOTESREP-15), `index_lock_shows_after_three_failures_and_then_clears` (NOTESREP-16, NOTESREP-17),
 `a_failure_clears_without_a_new_note` (NOTESREP-17), `an_old_index_lock_without_a_sync_is_stale`
-(NOTESREP-18), `offline_clears_when_the_network_comes_back` (NOTESREP-19).
+(NOTESREP-18), `offline_clears_when_the_network_comes_back` (NOTESREP-19); the tests of the lock of the index in
+`src/setup/sync/git_tests.rs` (NOTESREP-20, NOTESREP-21).
 
 See [ADR 0004](../architecture/decisions/0004-notes-in-a-private-git-repo.md).

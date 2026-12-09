@@ -8,6 +8,7 @@ prev: "../file-writes/file-writes.md"
 children:
   - "document-edits.md"
   - "annotations.md"
+  - "large-documents.md"
 level: "the layers of a document and the part that owns each layer: the text and the geometry in the model, the decoration in the cache of the view"
 note: "From the chapter The document of the zendo book, the target architecture (User, 2026-11-20)."
 ---
@@ -18,7 +19,8 @@ Sources: the chapter
 [The document: text, geometry and decoration](../../../book/15-document.md) of the zendo book.
 
 Parent: [Internals of the TUI](../internals.md). Children:
-[Open, edit and parse](document-edits.md) and [Annotations](annotations.md). What the user sees of
+[Open, edit and parse](document-edits.md), [Annotations](annotations.md) and
+[Large documents](large-documents.md). What the user sees of
 a document is in [Notes](../../notes.md), [Write mode](../../write.md) and
 [Code files](../../files/files-code.md).
 

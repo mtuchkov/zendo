@@ -83,7 +83,7 @@ fn asked(cmds: &[Cmd]) -> Vec<(u64, String)> {
     cmds.iter().filter_map(|c| if let Cmd::AskApi { question: Question::Lost(ticket), prompt, .. } = c { Some((*ticket, prompt.clone())) } else { None }).collect()
 }
 
-// WRITE-20, MOUSE-4, ASYNC-4, OVERLAY-2: the question shows the button "explain" on a screen of
+// WRITE-20, WRITE-36, WRITE-37, MOUSE-4, ASYNC-4, OVERLAY-2: the question shows the button "explain" on a screen of
 // 80 by 24; a click asks the light model, as a command, with the lost changes and both versions,
 // and the question says that Claude explains; a second click asks no second time.
 #[test]
@@ -101,7 +101,7 @@ fn a_click_on_explain_asks_claude_with_the_lost_changes_and_both_versions() {
     assert!(app.docs.conflicts().shown().is_some(), "the question stays");
 }
 
-// WRITE-20, TICKET-1: the answer of the question shows in the box of the question.
+// WRITE-20, WRITE-37, TICKET-1: the answer of the question shows in the box of the question.
 #[test]
 fn the_answer_of_claude_shows_in_the_question() {
     let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
@@ -112,7 +112,7 @@ fn the_answer_of_claude_shows_in_the_question() {
     assert!(shown.contains("Which version") && shown.contains("keep the file"), "{shown}");
 }
 
-// WRITE-20, TICKET-1: an answer after the choice of a version is old: it shows nowhere, also not
+// WRITE-20, WRITE-38, TICKET-1: an answer after the choice of a version is old: it shows nowhere, also not
 // in a later question of the same file.
 #[test]
 fn a_late_answer_after_the_choice_is_dropped() {
@@ -129,7 +129,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     assert!(place_of(&app, at, &Target::ConflictExplain).is_some(), "the new question can ask again");
 }
 
-// WRITE-20, TICKET-1: new versions of the two files make the question new: an answer about the
+// WRITE-20, WRITE-38, TICKET-1: new versions of the two files make the question new: an answer about the
 // old ones is old.
 #[test]
 fn an_answer_about_older_versions_is_dropped() {
@@ -142,7 +142,7 @@ fn an_answer_about_older_versions_is_dropped() {
     assert!(!shown.contains("old words") && !shown.contains("Claude explains"), "{shown}");
 }
 
-// WRITE-20, FAIL-1, FAIL-6: with no light model, a click asks nothing, and the question says
+// WRITE-20, WRITE-39, FAIL-1, FAIL-6: with no light model, a click asks nothing, and the question says
 // that no model can explain and what to do; a failed answer says why.
 #[test]
 fn with_no_light_model_the_question_says_so() {
@@ -200,7 +200,7 @@ fn question_words(app: &App) -> String {
     format!("{} {explanation}", crate::core::app::conflict::question(app).1)
 }
 
-// WRITE-20, TICKET-1 (A7R-5): only the answer with the ticket of the question that runs counts:
+// WRITE-20, WRITE-38, TICKET-1 (A7R-5): only the answer with the ticket of the question that runs counts:
 // after new versions and a second click, the answer of the first ticket changes nothing.
 #[test]
 fn the_answer_of_an_old_ticket_is_dropped() {
@@ -217,7 +217,7 @@ fn the_answer_of_an_old_ticket_is_dropped() {
     assert!(question_words(&app).contains("Claude: new words"), "{}", question_words(&app));
 }
 
-// WRITE-20 (A7R-1, A7R-6): the prompt has a bound: each version and the list of the lost changes
+// WRITE-20, WRITE-37 (A7R-1, A7R-6): the prompt has a bound: each version and the list of the lost changes
 // is cut at 20,000 chars, on a char, and the prompt says so; a version of 20,000 chars is whole.
 #[test]
 fn the_prompt_is_cut_at_its_limits() {

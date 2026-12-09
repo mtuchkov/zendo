@@ -19,7 +19,7 @@ fn spans_of(text: &str) -> Vec<std::ops::Range<u64>> {
         .collect()
 }
 
-// A6b draft (windows): an empty document has no line and no block.
+// DOC-27 (A6b windows): an empty document has no line and no block.
 #[test]
 fn an_empty_document_has_no_line() {
     let index = LineIndex::default();
@@ -27,7 +27,7 @@ fn an_empty_document_has_no_line() {
     assert_eq!(index.reach(0..1), None);
 }
 
-// A6b draft (windows): a final newline makes no empty last line, as `str::lines`; a text without
+// DOC-27 (A6b windows): a final newline makes no empty last line, as `str::lines`; a text without
 // one has its last line all the same.
 #[test]
 fn the_final_newline_makes_no_line() {
@@ -36,7 +36,7 @@ fn the_final_newline_makes_no_line() {
     assert_eq!(index_in_chunks("a\r\n\r\nb", 4, 2).lines(), 3);
 }
 
-// A6b draft (windows): the reach of lines starts at the block of the newline before the first
+// DOC-27 (A6b windows): the reach of lines starts at the block of the newline before the first
 // line and ends with the block of the newline after the last, or at the end of the document.
 #[test]
 fn the_reach_of_lines_is_in_whole_blocks() {
@@ -51,7 +51,7 @@ fn the_reach_of_lines_is_in_whole_blocks() {
     assert_eq!(index.reach(2..2), None);
 }
 
-// A6b draft (windows): the index takes a word a block, whatever the length of the lines.
+// DOC-27 (A6b windows): the index takes a word a block, whatever the length of the lines.
 #[test]
 fn the_index_takes_a_word_a_block() {
     for line in ["\n", "short\n", &format!("{}\n", "x".repeat(5000))] {
@@ -67,7 +67,7 @@ fn the_index_takes_a_word_a_block() {
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig { cases: 1000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
 
-    // A6b draft (windows): the index, built from chunks of any size, counts the lines of
+    // DOC-27 (A6b windows): the index, built from chunks of any size, counts the lines of
     // `str::lines`, with `\r\n` and without a final newline, and the reach of each span of lines
     // holds their bytes in whole blocks.
     #[test]

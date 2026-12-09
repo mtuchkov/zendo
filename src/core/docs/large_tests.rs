@@ -94,7 +94,7 @@ fn scanned(text: &str) -> (Large, Vec<Cmd>) {
     scanned_with(text, SHAPE)
 }
 
-// A6b draft (read off the loop): the open asks for the scan; until it ends each line of the view
+// DOC-28 (A6b read off the loop): the open asks for the scan; until it ends each line of the view
 // is loading; then the head and the tail are read, and the place of the view when the view asks.
 // Each line shows its text when the read that holds it ends.
 #[test]
@@ -117,7 +117,7 @@ fn a_line_is_loading_until_its_read_ends() {
     assert_eq!(shown(&large, 98..103), ["line 98", "line 99"], "no row past the end");
 }
 
-// A6b draft (read off the loop), A6W-22: a read names the stamp of the scan and the sums of the
+// DOC-28 (A6b read off the loop), A6W-22: a read names the stamp of the scan and the sums of the
 // blocks that it reads, for the runtime to check.
 #[test]
 fn a_read_names_the_sums_of_its_blocks() {
@@ -127,7 +127,7 @@ fn a_read_names_the_sums_of_its_blocks() {
     assert_eq!(*check, Check { stamp: Stamp { len: 800, ..Stamp::default() }, block: 64, first: 4, sums: vec![4, 5] });
 }
 
-// A6b draft (read off the loop), A6W-21, A6W-26: one read of the place is in flight at a time: a
+// DOC-28 (A6b read off the loop), A6W-21, A6W-26: one read of the place is in flight at a time: a
 // new view waits for it, it ends, and the owner asks for the read of the new view itself.
 #[test]
 fn one_read_of_the_place_is_in_flight() {
@@ -144,7 +144,7 @@ fn one_read_of_the_place_is_in_flight() {
     assert_eq!(shown(&large, 70..72), ["line 70", "line 71"]);
 }
 
-// A6b draft (read off the loop), A6W-3, A6W-21: a read of an old view that ends after the view
+// DOC-28 (A6b read off the loop), A6W-3, A6W-21: a read of an old view that ends after the view
 // moved to lines that a window holds is dropped when it would push that window out of the ring.
 #[test]
 fn a_late_read_does_not_push_out_the_view() {
@@ -159,7 +159,7 @@ fn a_late_read_does_not_push_out_the_view() {
     assert_eq!(shown(&large, 40..41), ["loading"]);
 }
 
-// A6b draft (read off the loop), A6W-32: a late read that needs room pushes out the oldest
+// DOC-28 (A6b read off the loop), A6W-32: a late read that needs room pushes out the oldest
 // windows first: when only the oldest is outside the view, the read is kept, and the window of
 // the view stays.
 #[test]
@@ -179,7 +179,7 @@ fn a_late_read_pushes_out_the_oldest_window_first() {
     assert_eq!((shown(&large, 70..71), shown(&large, 20..21)), (vec!["line 70".to_string()], vec!["loading".to_string()]));
 }
 
-// A6b draft (read off the loop), A6W-26: the read ahead has a slot of its own, one in flight;
+// DOC-28 (A6b read off the loop), A6W-26: the read ahead has a slot of its own, one in flight;
 // its text goes into the ring only when it pushes out no window of the view.
 #[test]
 fn a_read_ahead_keeps_the_window_of_the_view() {
@@ -198,7 +198,7 @@ fn a_read_ahead_keeps_the_window_of_the_view() {
     assert_eq!(shown(&roomy, 70..71), ["line 70"], "a read ahead with room is kept");
 }
 
-// A6b draft (read off the loop): a view whose read waits asks for it once, and a view that a
+// DOC-28 (A6b read off the loop): a view whose read waits asks for it once, and a view that a
 // read of the head that waits holds asks for no read of the place.
 #[test]
 fn a_view_does_not_ask_twice() {
@@ -209,7 +209,7 @@ fn a_view_does_not_ask_twice() {
     assert_eq!(asks(&first).len(), 2);
 }
 
-// A6b draft (read off the loop): a file that changed after the scan, told by the runtime or by
+// DOC-28 (A6b read off the loop): a file that changed after the scan, told by the runtime or by
 // a read that ends short, makes the document scan again with the scan before: the reads that
 // wait are cancelled, the lines are loading, and the answers of the old scan are dropped.
 #[test]
@@ -234,7 +234,7 @@ fn a_changed_file_is_scanned_again() {
     scan_in(&cmds);
 }
 
-// A6b draft (read off the loop), A6W-20: a scan that extends the scan before keeps the windows:
+// DOC-28 (A6b read off the loop), A6W-20: a scan that extends the scan before keeps the windows:
 // the lines that a window held show at once, and only the new tail is read.
 #[test]
 fn an_append_keeps_the_windows() {
@@ -253,7 +253,7 @@ fn an_append_keeps_the_windows() {
     assert!(large.show(40..42).is_empty(), "the view is held");
 }
 
-// A6b draft (read off the loop), A6W-20, A6W-24, A6W-31: a file that changes at each scan is
+// DOC-28 (A6b read off the loop), A6W-20, A6W-24, A6W-31: a file that changes at each scan is
 // scanned `RETRIES` times in a row, then the owner stops and tells it, and each line shows the
 // failure. A view does not scan it again; the watch does, once.
 #[test]
@@ -272,7 +272,7 @@ fn a_file_that_keeps_changing_fails() {
     assert_eq!(large.failed(), Some(CHANGING));
 }
 
-// A6b draft (read off the loop), A6W-31: the stop keeps the scan before: the scan that the watch
+// DOC-28 (A6b read off the loop), A6W-31: the stop keeps the scan before: the scan that the watch
 // asks for extends it, and does not read the whole file again.
 #[test]
 fn a_stop_keeps_the_scan_before() {
@@ -289,7 +289,7 @@ fn a_stop_keeps_the_scan_before() {
     assert!(matches!(scan_in(&large.touched()), LargeCmd::Index { known: Some(_), .. }));
 }
 
-// A6b draft (read off the loop), A6W-24: a scan that fails is tried again when the watch tells a
+// DOC-28 (A6b read off the loop), A6W-24: a scan that fails is tried again when the watch tells a
 // change, not by a view, and a good answer clears the failure.
 #[test]
 fn a_failed_scan_is_tried_again() {
@@ -302,7 +302,7 @@ fn a_failed_scan_is_tried_again() {
     assert_eq!((large.failed(), large.lines()), (None, Some(100)));
 }
 
-// A6b draft (read off the loop), A6W-31: a file that grows while its first scan runs opens with
+// DOC-28 (A6b read off the loop), A6W-31: a file that grows while its first scan runs opens with
 // the bytes that the scan read, after one scan of the rest; the scan of the rest does not go on
 // by itself.
 #[test]
@@ -320,7 +320,7 @@ fn a_file_that_grows_while_scanned_opens() {
     assert_eq!(large.failed(), None);
 }
 
-// A6b draft (read off the loop), A6W-30, A6W-31, A6W-41: a read of a file that grew gives its text
+// DOC-28, DOC-33 (A6b read off the loop), A6W-30, A6W-31, A6W-41: a read of a file that grew gives its text
 // and is no change; the owner scans the new part once for each view, with the bytes of its
 // windows and of its spot for the scan to check.
 #[test]
@@ -346,7 +346,7 @@ fn a_read_of_a_grown_file_is_news() {
     scan_in(&large.update(LargeMsg::Read { doc, part, ticket, read, answer: Ok(bytes), grown: true }));
 }
 
-// A6b draft (read off the loop), A6W-23, A6W-24: a read that fails keeps its words for the lines
+// DOC-28 (A6b read off the loop), A6W-23, A6W-24: a read that fails keeps its words for the lines
 // that no window holds, a read past the end scans nothing again, and a later good read clears it.
 #[test]
 fn a_good_read_clears_the_failure() {
@@ -363,7 +363,7 @@ fn a_good_read_clears_the_failure() {
     assert_eq!((large.failed(), shown(&large, 40..41)), (None, vec!["line 40".to_string()]));
 }
 
-// A6b draft (read off the loop), TICKET-1, A6W-25: an answer that the document does not wait for
+// DOC-28 (A6b read off the loop), TICKET-1, A6W-25: an answer that the document does not wait for
 // is dropped: the answer of an old scan, a read that it did not ask for, an answer for another
 // document.
 #[test]
@@ -385,7 +385,7 @@ fn an_answer_that_no_request_waits_for_is_dropped() {
     assert_eq!(large.lines(), Some(100));
 }
 
-// A6b draft (read off the loop), TICKET-7: the close of a document cancels each request that
+// DOC-28 (A6b read off the loop), TICKET-7: the close of a document cancels each request that
 // waits.
 #[test]
 fn a_close_cancels_the_reads_that_wait() {
@@ -398,7 +398,7 @@ fn a_close_cancels_the_reads_that_wait() {
     assert_eq!(cancelled, [head, tail, (Task::Large(3, Part::Place), ticket_of(&place)), (Task::Large(3, Part::Ahead), ticket_of(&ahead))]);
 }
 
-// A6b draft (read off the loop), A6W-26, A6W-35: a line not read yet gets the bytes of an average
+// DOC-28 (A6b read off the loop), A6W-26, A6W-35: a line not read yet gets the bytes of an average
 // line of its block, for its height, and a line longer than a block the bytes to the block of its
 // end.
 #[test]
@@ -416,7 +416,7 @@ fn grown_scan(ask: &LargeCmd, text: &str) -> LargeMsg {
     LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(scan_of(text))), grown: true, more: false }
 }
 
-// A6b draft (read off the loop), A6W-40: the scan after a read that saw a change checks the bytes
+// DOC-28 (A6b read off the loop), A6W-40: the scan after a read that saw a change checks the bytes
 // of that read, also when no window holds them, and also after a stop.
 #[test]
 fn the_scan_after_a_changed_read_checks_its_bytes() {
@@ -427,7 +427,7 @@ fn the_scan_after_a_changed_read_checks_its_bytes() {
     assert!(held.contains(&(256..384)), "the bytes of the read: {held:?}");
 }
 
-// A6b draft (read off the loop), A6W-40: a good read of another part does not end the count of
+// DOC-28 (A6b read off the loop), A6W-40: a good read of another part does not end the count of
 // the changes: a read that keeps changing while the file grows stops the owner after `RETRIES`.
 #[test]
 fn a_good_read_of_another_part_keeps_the_count_of_changes() {
@@ -447,7 +447,7 @@ fn a_good_read_of_another_part_keeps_the_count_of_changes() {
     assert_eq!(large.failed(), Some(CHANGING));
 }
 
-// A6b draft (read off the loop), A6W-40, A6W-52: a new view keeps the row of changes, and lets a
+// DOC-28 (A6b read off the loop), A6W-40, A6W-52: a new view keeps the row of changes, and lets a
 // good read of any part end it: the read that saw the last change may not be asked again.
 #[test]
 fn a_good_read_after_a_new_view_ends_the_count_of_changes() {
@@ -470,7 +470,7 @@ fn a_good_read_after_a_new_view_ends_the_count_of_changes() {
     assert_eq!((large.failed(), large.stopped), (None, false), "no stop");
 }
 
-// A6b draft (read off the loop), A6W-52: a file that changes at each read stops after `RETRIES`
+// DOC-28 (A6b read off the loop), A6W-52: a file that changes at each read stops after `RETRIES`
 // changes also while the view moves: a new view does not start the count again.
 #[test]
 fn a_file_that_changes_at_each_read_stops_while_the_view_moves() {
@@ -487,7 +487,7 @@ fn a_file_that_changes_at_each_read_stops_while_the_view_moves() {
     assert_eq!((large.failed(), large.stopped), (Some(CHANGING), true));
 }
 
-// A6b draft (read off the loop), A6W-51: while the watch tells of the file faster than a scan
+// DOC-28 (A6b read off the loop), A6W-51: while the watch tells of the file faster than a scan
 // ends, the reads of the view go before the scan of each touch, and the lines show also while
 // that scan runs.
 #[test]
@@ -508,7 +508,7 @@ fn a_watch_faster_than_the_scans_still_shows_the_lines() {
     }
 }
 
-// A6b draft (read off the loop), A6W-51: the scan of a touch that waits for the reads does not
+// DOC-28 (A6b read off the loop), A6W-51: the scan of a touch that waits for the reads does not
 // wait for a read that failed.
 #[test]
 fn a_failed_read_does_not_hold_back_the_scan_of_a_touch() {
@@ -527,7 +527,7 @@ fn long_text(lines: usize) -> String {
     (0..lines).map(|n| format!("line {n:03}\n")).collect()
 }
 
-// A6b draft (read off the loop), A6W-41: each scan that extends the scan before also checks the
+// DOC-28, DOC-33 (A6b read off the loop), A6W-41: each scan that extends the scan before also checks the
 // bytes of the budget of the blocks after the ones that the scan before checked, round the file,
 // so that a rewrite of a block that no window holds is found after a bounded number of scans.
 #[test]
@@ -542,7 +542,7 @@ fn each_scan_checks_the_next_blocks_in_turn() {
     }
 }
 
-// A6b draft (read off the loop), A6W-41, A6W-50: in a file that grows before each scan, the spot
+// DOC-28, DOC-33 (A6b read off the loop), A6W-41, A6W-50: in a file that grows before each scan, the spot
 // goes round the old length: once it reached the end, the next scan checks from 0 again.
 #[test]
 fn the_spot_starts_again_in_a_growing_file() {
@@ -557,7 +557,7 @@ fn the_spot_starts_again_in_a_growing_file() {
     }
 }
 
-// A6b draft (read off the loop), A6W-40, A6W-53: the bytes of the read that saw a change are
+// DOC-28 (A6b read off the loop), A6W-40, A6W-53: the bytes of the read that saw a change are
 // checked until a scan ends well, and not by the scans after it.
 #[test]
 fn a_good_scan_ends_the_doubt() {
@@ -574,7 +574,7 @@ fn a_good_scan_ends_the_doubt() {
     assert!(!held.contains(&doubt), "{doubt:?} in {held:?}");
 }
 
-// A6b draft (read off the loop), A6W-43, A6W-53: a touch while a scan runs that then fails, or
+// DOC-28 (A6b read off the loop), A6W-43, A6W-53: a touch while a scan runs that then fails, or
 // that stops the owner, still gives one more scan.
 #[test]
 fn a_touch_while_a_scan_fails_scans_once_more() {
@@ -591,7 +591,7 @@ fn a_touch_while_a_scan_fails_scans_once_more() {
     assert!(!large.stopped, "the touch ends the stop");
 }
 
-// A6b draft (read off the loop), A6W-43: the watch that tells a change while a scan runs does
+// DOC-28 (A6b read off the loop), A6W-43: the watch that tells a change while a scan runs does
 // not cancel it: the scan ends, and one more scan follows, from the scan that ended.
 #[test]
 fn a_touch_while_a_scan_runs_scans_once_more_after_it() {
@@ -607,7 +607,7 @@ fn a_touch_while_a_scan_runs_scans_once_more_after_it() {
     read_of(&reads, Part::Head);
 }
 
-// A6b draft (read off the loop), A6W-43: after a stop, the scan of the watch and a good read show
+// DOC-28 (A6b read off the loop), A6W-43: after a stop, the scan of the watch and a good read show
 // the document again.
 #[test]
 fn a_stopped_document_shows_again_after_the_watch() {

@@ -5,8 +5,9 @@ revision: "1"
 date: "2026-11-21"
 parent: "file-writes.md"
 prev: "other-writers.md"
+next: "waiting-backup.md"
 level: "unsaved text and a change of the file from outside: the silent merge, the conflict with its two versions, and the later reconcile"
-note: "From the decisions of the user of 2026-11-21 on conflicts, and from the part Other writers of the chapter File writes and external consistency of the zendo book. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-19, WRITE-20, WRITE-26, WRITE-27, of the prose and of the acceptance tests changed with it. On 2026-12-08 the user approved WRITE-34, the quit while a text of zendo waits for the choice of a version."
+note: "From the decisions of the user of 2026-11-21 on conflicts, and from the part Other writers of the chapter File writes and external consistency of the zendo book. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-19, WRITE-20, WRITE-26, WRITE-27, of the prose and of the acceptance tests changed with it. On 2026-12-08 the user approved WRITE-34, the quit while a text of zendo waits for the choice of a version. On 2026-12-09 the user approved the words the base in place of the base hash in the prose, as in WRITE-10 to WRITE-15."
 ---
 
 # Write conflicts
@@ -14,7 +15,7 @@ note: "From the decisions of the user of 2026-11-21 on conflicts, and from the p
 Sources: the decisions of the user on 2026-11-21; the part "Other writers" of the chapter
 [File writes and external consistency](../../../book/14-file-writes.md) of the zendo book.
 
-Parent: [File writes](file-writes.md). The base hash and the watch of the folder are in
+Parent: [File writes](file-writes.md). The base and the watch of the folder are in
 [Other writers](other-writers.md). The merge with OT and its undo are in
 [Undo in documents](../../panes/text-input/undo-documents.md).
 

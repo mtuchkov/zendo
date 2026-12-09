@@ -227,7 +227,7 @@ fn an_empty_folder_is_nothing_to_commit() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-16, NOTESREP-18 (answer of the user of 2026-12-08 on B4B-1): zendo ends its own git at
+// NOTESREP-20, NOTESREP-16, NOTESREP-18 (answer of the user of 2026-12-08 on B4B-1): zendo ends its own git at
 // the time limit while a hook runs, and the git leaves `.git/index.lock`. The next interval removes
 // that lock and commits.
 #[test]
@@ -253,7 +253,7 @@ fn the_lock_of_a_git_that_zendo_ends_goes_at_the_next_interval() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-16, NOTESREP-18: a lock of the index that zendo did not cause stays, and the commit
+// NOTESREP-21, NOTESREP-16, NOTESREP-18: a lock of the index that zendo did not cause stays, and the commit
 // says why it fails.
 #[test]
 fn a_lock_that_zendo_did_not_make_stays() {
@@ -266,7 +266,7 @@ fn a_lock_that_zendo_did_not_make_stays() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-201): zendo ends its fetch at the time limit while a git of
+// NOTESREP-21, NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-201): zendo ends its fetch at the time limit while a git of
 // the user holds the lock of the index (a commit that waits for its editor). The fetch takes no
 // lock of the index, so the lock is not zendo's: it stays, the commit says why, and the commit of
 // the user ends as the user wants.
@@ -302,7 +302,7 @@ fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-16, FAIL-1 (B4B-201): zendo ended its own commit and recorded its lock, and a live
+// NOTESREP-20, NOTESREP-21, NOTESREP-16, FAIL-1 (B4B-201): zendo ended its own commit and recorded its lock, and a live
 // process has the lock open. The lock stays while it does; then the next interval removes it.
 #[test]
 fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
@@ -332,7 +332,7 @@ fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-16, NOTESREP-18 (B4B-201): only a git of zendo that writes the index, and that starts
+// NOTESREP-21, NOTESREP-16, NOTESREP-18 (B4B-201): only a git of zendo that writes the index, and that starts
 // with no lock of the index, may leave a lock that zendo removes. The command is the first word
 // that is no option and no value of `-c`, as the stage gives it.
 #[test]
@@ -370,7 +370,7 @@ fn a_lock_that_zendo_left(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     (base, repo, locks)
 }
 
-// NOTESREP-16, NOTESREP-18, FAIL-1, FAIL-6 (B4B-210): where the system shows no processes (no
+// NOTESREP-21, NOTESREP-16, NOTESREP-18, FAIL-1, FAIL-6 (B4B-210): where the system shows no processes (no
 // `/proc`, as on macOS), zendo cannot be sure that no git uses the lock that its own git left: the
 // lock stays, and the failure names it with the step to delete it by hand when no git runs.
 #[test]
@@ -385,7 +385,7 @@ fn with_no_processes_to_see_the_lock_stays_and_the_status_names_it() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-211): zendo recorded a lock as the lock of its own git,
+// NOTESREP-20, NOTESREP-21, NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-211): zendo recorded a lock as the lock of its own git,
 // and a git of the user runs in the repo with no open file of the lock (as a commit that waits
 // for its editor after its own write of the index). The lock stays while that git runs; then the
 // next interval removes it.

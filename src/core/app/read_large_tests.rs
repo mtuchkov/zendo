@@ -84,7 +84,7 @@ fn loading(app: &mut App) -> bool {
     screen(app).iter().any(|row| row.contains("loading…"))
 }
 
-// A6b draft (stage 3a): a file larger than the budget of its windows opens from them, not read
+// DOC-27, DOC-28 (A6b stage 3a): a file larger than the budget of its windows opens from them, not read
 // whole: until its scan ends the view is loading; then the head shows when its read ends.
 #[test]
 fn a_large_document_shows_loading_rows_then_its_text() {
@@ -108,7 +108,7 @@ fn read(text: &str) -> App {
     app
 }
 
-// A6b draft (stage 3a): End shows the last lines from the tail window, with no read; Home the
+// DOC-27 (A6b stage 3a): End shows the last lines from the tail window, with no read; Home the
 // first lines from the head.
 #[test]
 fn end_shows_the_tail_with_no_read() {
@@ -120,7 +120,7 @@ fn end_shows_the_tail_with_no_read() {
     assert!(shows(&mut app, 0) && !shows(&mut app, 19_999));
 }
 
-// A6b draft (stage 3a): a page down far from the head and the tail asks for a read of the place:
+// DOC-28 (A6b stage 3a): a page down far from the head and the tail asks for a read of the place:
 // the view is loading until the read ends, then shows its lines. The key does not wait for it.
 #[test]
 fn a_page_down_reads_the_place_and_shows_loading_then_text() {
@@ -142,7 +142,7 @@ fn a_page_down_reads_the_place_and_shows_loading_then_text() {
     panic!("no page down left the head");
 }
 
-// A6b draft (stage 3a): write mode on a large document is refused with a line that says why;
+// A6b stage 3a, until stage 5 lands: write mode on a large document is refused with a line that says why;
 // an action that needs the whole text too.
 #[test]
 fn write_mode_is_refused_with_its_line() {
@@ -176,7 +176,7 @@ fn work_of_keys(lines: usize, keys: &[KeyCode]) -> (u64, usize, u64) {
     (crate::text::windows::looked() - looked, cmds, bytes)
 }
 
-// A6b draft (stage 3a), BUDGET-1: the keys that move in a large document do the same work in a
+// A6b stage 3a, BUDGET-1: the keys that move in a large document do the same work in a
 // document ten times as long: the lines of the screen, not of the file.
 #[test]
 fn a_key_does_no_work_in_the_size_of_the_file() {
@@ -190,7 +190,7 @@ fn a_key_does_no_work_in_the_size_of_the_file() {
     assert_eq!(short, long, "the same work in a file ten times as long");
 }
 
-// A6b draft (stage 3a): the wheel over the note pane moves the view of a large document.
+// A6b stage 3a: the wheel over the note pane moves the view of a large document.
 #[test]
 fn the_wheel_moves_the_view() {
     let mut app = read(&text(20_000));

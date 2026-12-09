@@ -4,7 +4,7 @@ fn view(height: usize) -> View {
     View::new(1, "/docs/big.log".into(), height)
 }
 
-// A6b draft (stage 3a): End shows the last lines of the document, with the cursor on the last
+// A6b stage 3a: End shows the last lines of the document, with the cursor on the last
 // one; Home the first lines.
 #[test]
 fn end_and_home_show_the_ends_of_the_document() {
@@ -15,7 +15,7 @@ fn end_and_home_show_the_ends_of_the_document() {
     assert_eq!((v.lines(), v.row()), (0..30, 0));
 }
 
-// A6b draft (stage 3a): the cursor moves by lines and the view follows it with a margin, as in the
+// A6b stage 3a: the cursor moves by lines and the view follows it with a margin, as in the
 // read view of a note; a move past the ends stops at them.
 #[test]
 fn the_view_follows_the_cursor() {
@@ -30,7 +30,7 @@ fn the_view_follows_the_cursor() {
     assert_eq!((v.top(), v.row()), (970, 999));
 }
 
-// A6b draft (stage 3a): the wheel moves the view and the cursor; a shorter document or a lower
+// A6b stage 3a: the wheel moves the view and the cursor; a shorter document or a lower
 // screen keeps the view in the document.
 #[test]
 fn the_wheel_and_a_new_size_keep_the_view_in_the_document() {

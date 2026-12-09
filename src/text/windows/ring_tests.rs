@@ -1,6 +1,6 @@
 use super::*;
 
-// A6b draft (windows): the oldest window gives its room to a new one, the newer stay.
+// DOC-30 (A6b windows): the oldest window gives its room to a new one, the newer stay.
 #[test]
 fn the_oldest_window_goes_first() {
     let mut ring = Ring::new(10);
@@ -13,7 +13,7 @@ fn the_oldest_window_goes_first() {
     assert_eq!(ring.slice(0..1), None);
 }
 
-// A6b draft (windows): a window that wraps round the end of the buffer reads as one.
+// DOC-30 (A6b windows): a window that wraps round the end of the buffer reads as one.
 #[test]
 fn a_window_wraps_round_the_end() {
     let mut ring = Ring::new(10);
@@ -26,7 +26,7 @@ fn a_window_wraps_round_the_end() {
     assert_eq!(ring.held(), 10);
 }
 
-// A6b draft (windows): a text longer than the ring is refused, and the ring keeps its windows.
+// DOC-30 (A6b windows): a text longer than the ring is refused, and the ring keeps its windows.
 #[test]
 fn a_text_longer_than_the_ring_is_refused() {
     let mut ring = Ring::new(4);
@@ -35,7 +35,7 @@ fn a_text_longer_than_the_ring_is_refused() {
     assert_eq!(ring.ranges().collect::<Vec<_>>(), vec![(0..2)]);
 }
 
-// A6b draft (windows): the ring of one document does not touch the ring of another.
+// DOC-30 (A6b windows): the ring of one document does not touch the ring of another.
 #[test]
 fn the_rings_of_two_documents_are_apart() {
     let (mut one, mut two) = (Ring::new(8), Ring::new(8));
@@ -49,7 +49,7 @@ fn the_rings_of_two_documents_are_apart() {
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig { cases: 500, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
 
-    // A6b draft (windows), A6W-5: each window that the ring keeps reads as its text, the windows
+    // DOC-30 (A6b windows), A6W-5: each window that the ring keeps reads as its text, the windows
     // that it keeps are the newest, an empty text keeps none, and the buffer never grows past the
     // ring.
     #[test]

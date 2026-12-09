@@ -17,7 +17,7 @@ fn indexed(ask: &LargeCmd, lines: usize) -> LargeMsg {
     LargeMsg::Indexed { doc, ticket, answer: Ok(Box::new(Scan { index, ..Scan::default() })), grown: false, more: false }
 }
 
-// A6b draft (read off the loop), A6W-25, A6W-26: the registry routes each answer to the owner of
+// DOC-28 (A6b read off the loop), A6W-25, A6W-26: the registry routes each answer to the owner of
 // its document; a document that closed takes no answer, and its number is never given again, so
 // that its late answer cannot reach the owner of a document that opened after it.
 #[test]
@@ -39,7 +39,7 @@ fn an_answer_goes_to_the_owner_of_its_document() {
     assert_eq!(docs.get(third).unwrap().lines(), Some(5));
 }
 
-// A6b draft (read off the loop), A6W-34: an answer of the runtime goes from `step` through the
+// DOC-28 (A6b read off the loop), A6W-34: an answer of the runtime goes from `step` through the
 // docs group to the owner of its document, which asks for its first reads.
 #[test]
 fn an_answer_goes_through_the_step_to_its_owner() {

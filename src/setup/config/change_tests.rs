@@ -10,7 +10,7 @@ fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {
     (dir.join("locks"), dir.join("config.toml"))
 }
 
-// WRITE-23, WRITE-26, FAIL-6, FAIL-7, A3R-2: a save while a backup of the config from a write that
+// WRITE-35, WRITE-23, WRITE-26, FAIL-6, FAIL-7: a save while a backup of the config from a write that
 // did not end is there: the config does not change, and the message names the two files and the
 // step, not the editor of zendo, which does not open the config.
 #[test]
@@ -26,7 +26,7 @@ fn a_save_names_a_left_backup_of_the_config_and_the_step() {
     assert_eq!(left_backups(&locks, &path), vec![error], "the start names the same backup");
 }
 
-// WRITE-23, WRITE-17: the backup of a write that a second zendo runs now is not left: the start
+// WRITE-35, WRITE-23, WRITE-17: the backup of a write that a second zendo runs now is not left: the start
 // names no backup while the lock of the file is held.
 #[test]
 fn the_backup_of_a_running_write_is_not_left() {

@@ -9,6 +9,7 @@ next: "../document/document.md"
 children:
   - "other-writers.md"
   - "write-conflicts.md"
+  - "waiting-backup.md"
 level: "the write of user data by the runtime: the queue of a path, the write itself, a failure, the saved state, the exit"
 note: "From the chapter File writes and external consistency of the zendo book, the target architecture (User, 2026-11-20). The write in place is the decision of the user of 2026-11-21 (the book takes priority, ADR 0029); failures.md follows it in its revision 2. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of WRITE-8, WRITE-23, WRITE-24 and of the section How a file is written changed with it. On 2026-12-08 the user approved the new text of WRITE-4: the 300 ms and the quit that waits for writes."
 ---
@@ -18,8 +19,8 @@ note: "From the chapter File writes and external consistency of the zendo book, 
 Sources: the chapter [File writes and external consistency](../../../book/14-file-writes.md) of the
 zendo book.
 
-Parent: [Internals of the TUI](../internals.md). Children: [Other writers](other-writers.md), for a
-file that a different program changes, and [Write conflicts](write-conflicts.md). The [failure default](../../failures.md) holds for each
+Parent: [Internals of the TUI](../internals.md). Children: [Other writers](other-writers.md),
+[Write conflicts](write-conflicts.md) and [A backup that waits](waiting-backup.md). The [failure default](../../failures.md) holds for each
 write (FAIL-1 to FAIL-3, FAIL-7). The decision for the write in place is in
 [ADR 0029](../../../architecture/decisions/0029-user-data-written-in-place-with-a-backup.md).
 

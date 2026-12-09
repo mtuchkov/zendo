@@ -53,7 +53,7 @@ fn kinds(windows: &Windows) -> Vec<(Kind, Range<u64>)> {
     windows.held().into_iter().map(|window| (window.kind, window.bytes)).collect()
 }
 
-// A6b draft (windows): a document that fits the head is read once, and all its lines are held.
+// DOC-27 (A6b windows): a document that fits the head is read once, and all its lines are held.
 #[test]
 fn a_small_document_is_one_read() {
     let text = "one\r\ntwo\nthree";
@@ -65,14 +65,14 @@ fn a_small_document_is_one_read() {
     assert_eq!(windows.want(0..3), None);
 }
 
-// A6b draft (windows): an empty document asks for no read.
+// DOC-27 (A6b windows): an empty document asks for no read.
 #[test]
 fn an_empty_document_reads_nothing() {
     let windows = windows_of("", 1024, 10, 4);
     assert_eq!((windows.first_reads(), windows.want(0..10)), (vec![], None));
 }
 
-// A6b draft (windows): a large document holds its head and its tail in whole blocks, and not its
+// DOC-27 (A6b windows): a large document holds its head and its tail in whole blocks, and not its
 // middle, until a read of the blocks round the view.
 #[test]
 fn the_head_the_tail_and_the_place() {
@@ -90,7 +90,7 @@ fn the_head_the_tail_and_the_place() {
     assert_eq!(windows.want(500..510), None);
 }
 
-// A6b draft (windows): the read of the place leaves out the lines at its ends that the head holds,
+// DOC-27 (A6b windows): the read of the place leaves out the lines at its ends that the head holds,
 // and not those of a place window, which the read may push out of the ring.
 #[test]
 fn a_read_leaves_out_the_pinned_lines() {
@@ -103,7 +103,7 @@ fn a_read_leaves_out_the_pinned_lines() {
     assert_eq!(windows.want(98..110), Some(Read { kind: Kind::Place, bytes: 928..1152 }));
 }
 
-// A6b draft (windows): a line longer than the ring is held as its start, and the windows read it
+// DOC-27 (A6b windows): a line longer than the ring is held as its start, and the windows read it
 // once.
 #[test]
 fn a_line_longer_than_the_ring_is_cut() {
@@ -114,7 +114,7 @@ fn a_line_longer_than_the_ring_is_cut() {
     assert!(windows.memory() <= 80);
 }
 
-// A6b draft (windows), A6W-1: a view that the ring cannot hold is read once: the lines that one
+// DOC-27 (A6b windows), A6W-1: a view that the ring cannot hold is read once: the lines that one
 // read of the ring from the view holds, and no read again for the lines past its reach.
 #[test]
 fn a_view_longer_than_the_ring_is_read_once() {
@@ -130,7 +130,7 @@ fn a_view_longer_than_the_ring_is_read_once() {
     assert_eq!(windows.line(539), Line::NotRead);
 }
 
-// A6b draft (windows), A6W-9: a line that no window holds is not read yet, and a line past the end
+// DOC-27 (A6b windows), A6W-9: a line that no window holds is not read yet, and a line past the end
 // of the document is past, also when the windows hold nothing: the view shows "loading" only for
 // the first.
 #[test]
@@ -145,7 +145,7 @@ fn a_line_not_read_is_apart_from_a_line_past_the_end() {
     assert_eq!(empty.line(0), Line::Past);
 }
 
-// A6b draft (windows), A6W-6: the tail holds the end of the document; when the last block alone is
+// DOC-27 (A6b windows), A6W-6: the tail holds the end of the document; when the last block alone is
 // longer than the pinned window, the document has no tail.
 #[test]
 fn the_tail_holds_the_end_or_is_not_read() {
@@ -154,7 +154,7 @@ fn the_tail_holds_the_end_or_is_not_read() {
     assert_eq!(windows.first_reads(), [Read { kind: Kind::Head, bytes: 0..10 }]);
 }
 
-// A6b draft (windows), A6W-5: an empty read of a place keeps no window.
+// DOC-27 (A6b windows), A6W-5: an empty read of a place keeps no window.
 #[test]
 fn an_empty_read_keeps_no_window() {
     let text = numbered(100);
@@ -163,7 +163,7 @@ fn an_empty_read_keeps_no_window() {
     assert_eq!(windows.held(), []);
 }
 
-// A6b draft (windows): a line that a window cuts ends before a char that the cut splits, and
+// DOC-27 (A6b windows): a line that a window cuts ends before a char that the cut splits, and
 // before a `\r` that may start its terminator.
 #[test]
 fn a_cut_ends_at_a_whole_char() {
@@ -177,7 +177,7 @@ fn a_cut_ends_at_a_whole_char() {
     assert_eq!(windows.line(0), Line::Cut("a".repeat(9).into()));
 }
 
-// A6b draft (windows): a read whose text is not as long as the read, or not at a block start, or
+// DOC-27 (A6b windows): a read whose text is not as long as the read, or not at a block start, or
 // longer than its window, keeps nothing.
 #[test]
 fn a_read_that_does_not_fit_keeps_nothing() {
@@ -194,7 +194,7 @@ fn a_read_that_does_not_fit_keeps_nothing() {
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig { cases: 400, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
 
-    // A6b draft (windows), A6W-1, A6W-4, A6W-7: while the user scrolls, the held text is the text
+    // DOC-27 (A6b windows), A6W-1, A6W-4, A6W-7: while the user scrolls, the held text is the text
     // of the file, a walk over lines in a row finds what each look finds, the memory stays within
     // the budget, the head and the tail stay, each read is in whole blocks, and each view is read
     // once: then `want` asks for nothing, and a line of the view is not held only when one read of
@@ -239,7 +239,7 @@ proptest::proptest! {
     }
 }
 
-// A6b draft (read off the loop), A6W-21: the room of the ring is what its windows leave of it;
+// DOC-28 (A6b read off the loop), A6W-21: the room of the ring is what its windows leave of it;
 // a read that fits the room pushes out no window.
 #[test]
 fn the_room_is_what_the_windows_leave() {
@@ -251,7 +251,7 @@ fn the_room_is_what_the_windows_leave() {
     assert_eq!(windows.room(), ring - (read.bytes.end - read.bytes.start));
 }
 
-// A6b draft (read off the loop), A6W-20: an append grows the index and keeps the windows; the
+// DOC-28 (A6b read off the loop), A6W-20: an append grows the index and keeps the windows; the
 // last line that the append goes on is no longer whole, and the tail is read again.
 #[test]
 fn an_append_keeps_the_windows() {
