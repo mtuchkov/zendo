@@ -6,11 +6,14 @@ use super::{Conflicts, Out, Waiting, name, rows};
 /// The most chars of each version, and of the list of the lost changes, that go to the model: the
 /// prompt has a bound.
 const PART_CHARS: usize = 20_000;
-/// The most chars of the answer that the question shows: it fits the screen (S74-9).
-const ANSWER_CHARS: usize = 600;
-/// The most chars of an error that the question shows: the list of the lost changes stays
-/// (S74-9).
-const ERROR_CHARS: usize = 200;
+/// The most chars of the name of the note in the prompt: with the three parts, the prompt has at
+/// most 62,000 chars.
+const NAME_CHARS: usize = 80;
+/// The most cells of the answer that the question shows: it fits the screen, and the list of the
+/// lost changes stays (S74-9).
+const ANSWER_CELLS: usize = 600;
+/// The most cells of an error that the question shows (S74-9).
+const ERROR_CELLS: usize = 200;
 
 /// The light model at a click on the button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,8 +64,8 @@ impl Conflicts {
         let asked = |w: &&mut Waiting| w.chosen.is_none() && w.explain == Some(Explain::Asking(ticket));
         if let Some(waiting) = self.waiting.values_mut().find(asked) {
             waiting.explain = Some(match answer {
-                Ok(text) => Explain::Told(short(&text, ANSWER_CHARS)),
-                Err(why) => Explain::Failed(short(&why, ERROR_CHARS)),
+                Ok(text) => Explain::Told(short(&text, ANSWER_CELLS)),
+                Err(why) => Explain::Failed(short(&why, ERROR_CELLS)),
             });
         }
         Vec::new()
@@ -97,10 +100,16 @@ pub(super) fn words(explain: Option<&Explain>, agent: &str) -> String {
     }
 }
 
-/// The answer or the error on one line, at most `limit` chars.
-fn short(text: &str, limit: usize) -> String {
+/// The answer or the error on one line, at most `cells` wide on the screen: a wide char takes two
+/// cells.
+fn short(text: &str, cells: usize) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    match line.char_indices().nth(limit) {
+    let mut used = 0;
+    let end = line.char_indices().find(|(_, c)| {
+        used += unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0);
+        used > cells
+    });
+    match end {
         Some((at, _)) => format!("{}…", &line[..at]),
         None => line,
     }
@@ -117,6 +126,10 @@ fn cut(text: &str, what: &str) -> String {
 
 /// The question to the model: the lost changes, and both versions, each with a bound.
 fn prompt(name: &str, lost: &[String], file: &str, backup: &str) -> String {
+    let name = match name.char_indices().nth(NAME_CHARS) {
+        Some((at, _)) => format!("{}…", &name[..at]),
+        None => name.to_string(),
+    };
     format!(
         "You help the user of zendo, a notes app in a terminal, choose between two versions of the note {name}. \
          Another program changed the file while zendo had changes of its own: the file {name} keeps the version \

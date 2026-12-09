@@ -281,3 +281,29 @@ fn while_the_light_model_is_checked_the_button_waits() {
     crate::core::app::step::update(&mut app, Msg::ApiChecked(Some(api())), at);
     assert_eq!(asked(&click(&mut app, at, &Target::ConflictExplain)).len(), 1);
 }
+
+// WRITE-20, OVERLAY-2 (A7R-11): the answer is cut by its width on the screen: an answer of wide
+// chars leaves the lost changes and the answers of the question on 80 by 24.
+#[test]
+fn a_wide_answer_leaves_the_list_on_the_screen() {
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("漢".repeat(700)));
+    let shown = question_words(&app);
+    assert!(shown.contains(&format!("{}…", "漢".repeat(300))) && !shown.contains(&"漢".repeat(301)), "{shown}");
+    let screen = draw(&app, at).0.join("\n");
+    assert!(screen.contains("− # A mine") && screen.contains("+ # A theirs") && screen.contains("keep the file"), "{screen}");
+}
+
+// WRITE-20 (A7R-1): the bound of the prompt holds also with a long file name: a name of 255
+// chars and each part past its limit give at most 62,000 chars.
+#[test]
+fn the_prompt_has_a_bound_also_with_a_long_name() {
+    let name = format!("{}.md", "a".repeat(252));
+    let over = "ж".repeat(30_000);
+    let lost: String = (0..5_000).map(|n| format!("paragraph {n} of zendo\n\n")).collect();
+    let (mut app, at, _) = asking_at(&name, Some(api()), &over, &format!("{over}\n\n{lost}"), 200, 60);
+    let prompt = asked(&click(&mut app, at, &Target::ConflictExplain))[0].1.clone();
+    assert!(prompt.chars().count() <= 62_000, "{}", prompt.chars().count());
+    assert!(prompt.contains("three short sentences"), "the instruction stays");
+}

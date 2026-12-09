@@ -78,7 +78,8 @@ fn a_question_without_the_cli_gives_an_error() {
 fn the_explanation_of_lost_changes_has_its_own_system_prompt() {
     let lost = Question::Lost(1).system();
     assert!(lost.contains("explain") && !lost.contains("few words"), "{lost}");
-    for other in [Question::Keys(1), Question::Image("a.png".into()), Question::Name { n: 0, id: "s".into() }] {
+    let title = Question::Title { opened: chrono::Local::now(), old: None };
+    for other in [Question::Keys(1), Question::Image("a.png".into()), Question::Name { n: 0, id: "s".into() }, title] {
         assert!(other.system().contains("few words"), "{other:?}");
     }
 }

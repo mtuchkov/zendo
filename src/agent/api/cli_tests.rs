@@ -2,7 +2,8 @@ use super::*;
 use std::path::PathBuf;
 
 /// A mock `claude` in a folder of its own: `auth status` prints `status`; `-p` with the flags of
-/// `args` prints the stream-json lines of an answer `answer`, or fails when the input has no `ask`.
+/// `args` writes its arguments to `claude.args` and prints the stream-json lines of an answer
+/// `answer`, or fails when the input has no `ask`.
 fn mock_claude(name: &str, status: &str, answer: &str) -> PathBuf {
     let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-claude-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
@@ -11,6 +12,7 @@ fn mock_claude(name: &str, status: &str, answer: &str) -> PathBuf {
     let script = format!(
         "#!/bin/sh\n[ \"$1 $2\" = \"auth status\" ] && {{ echo '{status}'; exit 0; }}\n\
          case \"$*\" in *'--tools  --strict-mcp-config --setting-sources  '*) ;; *) exit 7 ;; esac\n\
+         printf '%s\\n' \"$@\" > \"$0.args\"\n\
          read line\necho \"$line\" > \"$0.in\"\n\
          echo '{{\"type\":\"system\",\"subtype\":\"init\"}}'\n\
          echo '{{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"{answer}\"}}'\n"
@@ -58,6 +60,24 @@ fn an_effort_goes_into_the_arguments() {
 fn the_system_prompt_of_the_question_goes_into_the_arguments() {
     let a = args("claude-haiku-5-5", None, "explain it");
     assert!(a.windows(2).any(|w| w == ["--system-prompt", "explain it"]), "{a:?}");
+}
+
+// WRITE-20, NAMES-21 (A7R-10): `api::ask` sends the system prompt of its own question: the
+// explanation of lost changes gets its prompt, and a title gets the prompt of names.
+#[cfg(unix)]
+#[test]
+fn each_question_sends_its_own_system_prompt() {
+    let path = mock_claude("system", "{\"loggedIn\": true}", "ok");
+    let sent = |question: &Question| {
+        assert_eq!(crate::agent::api::ask(&api(&path), question, "q", None).as_deref(), Ok("ok"));
+        let args = std::fs::read_to_string(path.with_extension("args")).unwrap();
+        args.lines().skip_while(|a| *a != "--system-prompt").nth(1).unwrap_or_default().to_string()
+    };
+    let title = Question::Title { opened: chrono::Local::now(), old: None };
+    assert_eq!(sent(&Question::Lost(1)), Question::Lost(1).system());
+    assert_eq!(sent(&title), Question::Keys(1).system());
+    assert_ne!(Question::Lost(1).system(), Question::Keys(1).system());
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
 // NAMES-21: `claude auth status` decides whether the CLI is a credential.
