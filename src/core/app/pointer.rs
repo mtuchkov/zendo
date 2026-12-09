@@ -23,8 +23,8 @@ pub struct Pointer {
     /// Ctrl was held at the press: a click opens a link, also when the release comes without ctrl,
     /// as some terminals send it (LINK-1).
     ctrl: bool,
-    /// The pointer left the char of the press by more than one char or its row: a drag, not a
-    /// shaky click (LINK-9, PANES-52).
+    /// The pointer left the char of the press by more than one char or its row, or the view
+    /// scrolled under it: a drag, not a shaky click (LINK-9, PANES-52).
     moved: bool,
 }
 
@@ -41,6 +41,9 @@ pub enum Msg {
     Hold(KeyModifiers),
     /// A drag: the pointer is `moved` cells from the press.
     Drag { moved: (i32, i32), mods: KeyModifiers },
+    /// The view scrolled under a drag: the text under the pointer moved, so the press is no
+    /// click (LINK-9).
+    Shifted,
     /// The button is up: the selection is final; one that holds no text (`false`) goes away.
     Release(KeyModifiers, bool),
     /// A pane edge is in a drag; the drag ends.
@@ -60,6 +63,7 @@ impl Pointer {
             Msg::Clear => (self.sel, self.ctrl) = (None, false),
             Msg::Hold(mods) => self.hold(mods),
             Msg::Drag { moved, mods } => self.drag_by(moved, mods),
+            Msg::Shifted => self.moved |= self.sel.is_some(),
             Msg::Release(mods, holds) => drop(self.release(mods, holds)),
             Msg::Grab(grab) => self.grab = Some(grab),
             Msg::LetGo => self.grab = None,
@@ -81,7 +85,8 @@ impl Pointer {
         }
     }
 
-    /// The drag left the char of the press by more than one char or its row.
+    /// The drag left the char of the press by more than one char or its row, or the view
+    /// scrolled under it.
     pub fn moved(&self) -> bool {
         self.moved
     }

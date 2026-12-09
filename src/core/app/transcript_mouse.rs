@@ -31,6 +31,8 @@ pub(crate) fn wheel_drag(app: &mut App, cmds: &mut Commands, up: bool, n: usize)
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Unselect));
         return false;
     }
+    // The text under the pointer moves: a ctrl at the end of the drag selects, it opens no link.
+    app.pointer.update(PointerMsg::Shifted);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up, n }));
     drag_rows(app, cmds);
     true

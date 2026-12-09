@@ -70,3 +70,17 @@ fn a_pane_edge_stays_in_the_grab_until_the_release() {
     p.update(Msg::LetGo);
     assert_eq!(p.grabbed(), None);
 }
+
+// LINK-9: a scroll of the view under a drag moves the text under the pointer: the press is no
+// click any more. With no press, nothing moves.
+#[test]
+fn a_scroll_under_a_drag_is_a_move() {
+    let mut p = Pointer::default();
+    p.update(Msg::Shifted);
+    assert!(!p.moved(), "no press, no move");
+    press(&mut p, 2, 3);
+    p.drag_by((1, 0), KeyModifiers::NONE);
+    assert!(!p.moved(), "a shaky click");
+    p.update(Msg::Shifted);
+    assert!(p.moved(), "the view scrolled under the drag");
+}

@@ -462,3 +462,57 @@ async fn a_path_in_code_of_a_scrolled_transcript_opens() {
     assert_eq!(line(&a), 20, "a code block");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The app with 60 rows of links in the transcript, `go link NN now`, and the screen place of the
+/// char `at` of `link 55`.
+fn rows_of_links(name: &str) -> (PathBuf, App, (u16, u16)) {
+    let root = scratch(name, "# N\n");
+    let text: String = (0..60).map(|i| format!("go [link {i}](https://example.com/wheel-{i}) now\n\n")).collect();
+    let mut a = agent_says(&root, &text);
+    let at = spot(&mut a, "link 55", 2);
+    (root, a, at)
+}
+
+fn wheel_opened() -> Vec<PathBuf> {
+    OPENED.lock().unwrap().iter().filter(|p| p.to_string_lossy().contains("example.com/wheel-")).cloned().collect()
+}
+
+fn mouse_at(a: &mut App, kind: MouseEventKind, (x, y): (u16, u16), modifiers: KeyModifiers) {
+    a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers });
+}
+
+// LINK-1, LINK-9, PANES-43, PANES-50: the wheel in a drag moves the text under the pointer: the
+// press is no click any more. Ctrl at the end of the drag selects whole lines, the release copies
+// the selection that shows and opens no link, also not the one that scrolled under the press.
+#[tokio::test]
+async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
+    let (root, mut a, (x, y)) = rows_of_links("transcript-wheel-ctrl");
+    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(bar.contains("MOUSE SELECTION"), "a drag that the wheel scrolled selects: {bar}");
+    let t = a.agent.view().transcript();
+    let shows = t.text(&a.agent.view().rows(a.agent.threads()));
+    assert!(shows.contains("link 54"), "the rows that the wheel showed are selected: {shows:?}");
+    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    assert_eq!(wheel_opened(), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
+    assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-9, PANES-50: a ctrl drag of one char is a click; a wheel turn ends it: the release opens no
+// link, also not the one that scrolled under the press, and nothing stays selected.
+#[tokio::test]
+async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
+    let (root, mut a, (x, y)) = rows_of_links("transcript-wheel-click");
+    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::CONTROL);
+    draw(&mut a, 160, 40);
+    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    assert_eq!(wheel_opened(), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
+    assert_eq!((a.clip(), a.agent.view().transcript().selection()), (None, None), "nothing is copied or stays selected");
+    let _ = std::fs::remove_dir_all(&root);
+}
