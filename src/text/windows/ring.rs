@@ -37,10 +37,14 @@ impl Ring {
     }
 
     /// Keeps `text`, the bytes of the file from `start`, as the newest window; the oldest windows
-    /// give their room to it. A text longer than the ring is refused, and the ring is not changed.
+    /// give their room to it. A text longer than the ring is refused, and the ring is not changed;
+    /// an empty text keeps no window, so that empty reads do not pile up in the list.
     pub fn push(&mut self, start: u64, text: &[u8]) -> bool {
         if text.len() > self.cap {
             return false;
+        }
+        if text.is_empty() {
+            return true;
         }
         while self.cap - self.used < text.len() {
             self.windows.pop_front().into_iter().for_each(|slot| self.used -= len(&slot.bytes));

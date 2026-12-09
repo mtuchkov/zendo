@@ -23,6 +23,8 @@ pub enum Task {
     Chip(usize),
     /// The file of a step that a click opens (INTER-9).
     Step,
+    /// The scan or a read of a window of the large document `0` (A6b draft).
+    Large(u64, crate::core::docs::large::Part),
 }
 
 impl Cmd {
@@ -37,6 +39,7 @@ impl Cmd {
             Cmd::Read { why: Why::Step { ticket, .. }, .. } => Some((Task::Step, *ticket)),
             Cmd::FindLink { ticket, .. } => Some((Task::Link, *ticket)),
             Cmd::OpenChip { session, ticket, .. } => Some((Task::Chip(*session), *ticket)),
+            Cmd::Large(command) => Some(command.task()),
             _ => None,
         }
     }

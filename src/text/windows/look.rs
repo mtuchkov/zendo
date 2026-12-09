@@ -14,8 +14,10 @@ pub enum Line<'a> {
     Held(Cow<'a, str>),
     /// The start of a line that is longer than the window that holds it.
     Cut(Cow<'a, str>),
-    /// No window holds the start of the line, or the line is past the end.
-    NotHeld,
+    /// No window holds the start of the line: a read of it has not ended yet.
+    NotRead,
+    /// The line is past the end of the document.
+    Past,
 }
 
 /// Where a window holds a line: from its start to `end`, its end when `whole`.
@@ -29,12 +31,17 @@ struct Found {
 impl Windows {
     /// The text of `line`.
     pub fn line(&self, line: usize) -> Line<'_> {
-        self.lines(line..line + 1).next().unwrap_or(Line::NotHeld)
+        self.lines(line..line + 1).next().unwrap_or(Line::Past)
     }
 
     /// The text of each line of `lines`, in a row.
     pub fn lines(&self, lines: Range<usize>) -> impl Iterator<Item = Line<'_>> + '_ {
-        self.walk(lines).map(|(_, found)| found.map_or(Line::NotHeld, |found| self.text_of(&found)))
+        let past = self.index.lines();
+        self.walk(lines).map(move |(line, found)| match found {
+            Some(found) => self.text_of(&found),
+            None if line >= past => Line::Past,
+            None => Line::NotRead,
+        })
     }
 
     /// Whether the windows hold `line` as well as a window can: whole, or, for a line longer than
@@ -95,7 +102,7 @@ impl Windows {
     }
 
     fn text_of(&self, found: &Found) -> Line<'_> {
-        let Some(bytes) = self.slice(found.kind, found.start..found.end) else { return Line::NotHeld };
+        let Some(bytes) = self.slice(found.kind, found.start..found.end) else { return Line::NotRead };
         if found.whole { Line::Held(text(bytes, whole_line)) } else { Line::Cut(text(bytes, cut_line)) }
     }
 

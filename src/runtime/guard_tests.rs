@@ -34,6 +34,20 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
     assert_eq!(name_of(&Cmd::Ring), "Ring");
 }
 
+// A6b draft (read off the loop), FAIL-1: a scan or a read of a large document that panics answers
+// with its ticket and the failure, so that the document does not wait for it.
+#[test]
+fn a_read_of_a_large_document_that_panics_answers_its_ticket() {
+    use crate::core::docs::large::{Failure, LargeCmd, LargeMsg};
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let read = crate::text::windows::Read { kind: crate::text::windows::Kind::Place, bytes: 0..64 };
+    let stamp = crate::core::docs::large::Stamp { len: 64, modified: None, inode: None };
+    let answer = failed(Cmd::Large(LargeCmd::Read { doc: 2, ticket, path: "/r/big.md".into(), read, stamp }));
+    assert!(matches!(&answer[..], [Msg::Large(LargeMsg::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. })] if *t == ticket && error.contains("a defect")), "{answer:?}");
+    let scan = failed(Cmd::Large(LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into() }));
+    assert!(matches!(&scan[..], [Msg::Large(LargeMsg::Indexed { doc: 2, answer: Err(Failure::Failed(_)), .. })]), "{scan:?}");
+}
+
 // A command that does not panic gives its messages as they are.
 #[test]
 fn a_command_that_ends_gives_its_messages() {

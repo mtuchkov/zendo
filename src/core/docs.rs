@@ -283,6 +283,7 @@ impl Docs {
 }
 
 mod backups;
+pub mod large;
 mod loads;
 mod move_names;
 mod moves;

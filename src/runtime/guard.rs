@@ -58,6 +58,8 @@ enum Asked {
     Scan(crate::docs::tree::Scan),
     /// The key of the input of a diff of the delta pane.
     Diff(u64),
+    /// A scan or a read of a large document: its answer holds the failure (A6b draft).
+    Large(crate::core::docs::large::LargeCmd),
     /// The place in the journal of the board that the command read from.
     Board((u64, u64), Vec<crate::core::board_link::Again>),
     /// No answer, an answer that the core does not wait for, or an answer that has no value
@@ -94,6 +96,7 @@ impl Asked {
             Cmd::FindMeta { .. } => Asked::Titles,
             Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
             Cmd::Diff(ask) => Asked::Diff(ask.key),
+            Cmd::Large(command) => Asked::Large(command.clone()),
             Cmd::Board(command) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
             _ => Asked::Nothing,
         }
@@ -117,6 +120,7 @@ impl Asked {
             Asked::Note(path) => Msg::NoteWritten { path, result: Err(error) },
             Asked::Backup(path) => Msg::Backup { path, found: crate::core::app::conflicts::Found::Failed(error) },
             Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
+            Asked::Large(command) => Msg::Large(command.failed(error)),
             Asked::Font(family, name) => Msg::FontSet { family, name, result: Err(error) },
             Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
             Asked::Config(setting) => Msg::ConfigSet { setting, failure: Some(error) },

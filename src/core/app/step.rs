@@ -156,6 +156,8 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::DiskSeen(seen) => crate::core::app::files::disk_seen(app, cmds, *seen),
         Msg::StructureLoaded(now) => crate::core::app::files::structure_loaded(app, cmds, *now),
         Msg::FilesMarked { ticket, marks } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Marked { ticket, marks })),
+        // A6b draft: no view holds a large document yet; its owner takes these answers later.
+        Msg::Large(_) => {}
         Msg::TreeScanned(answer) => {
             super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scanned { answer, now: app.now.instant });
         }

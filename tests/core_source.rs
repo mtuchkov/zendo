@@ -20,6 +20,9 @@ mod writes;
 /// The code that becomes the core.
 const CORE: [&str; 1] = ["src/core"];
 
+/// The models outside the core that the core is to use: data and pure functions, as the core.
+const MODELS: [&str; 1] = ["src/text/windows"];
+
 /// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
 /// the environment, the clipboard, and the functions of the services that read or write.
 const IO: [&str; 46] = [
@@ -128,6 +131,14 @@ fn the_core_reads_no_clock() {
 #[test]
 fn the_model_holds_no_handle() {
     none("holds a handle", &HANDLES);
+}
+
+// A6b draft (windows), A6W-8: the model of the windows of a large document does no IO, reads no
+// clock and holds no handle: it says which bytes to read, and the runtime reads them.
+#[test]
+fn the_models_outside_the_core_are_pure() {
+    let found = lines_with(&code(&MODELS), &[&IO[..], &CLOCK, &HANDLES].concat());
+    assert!(!code(&MODELS).is_empty() && found.is_empty(), "a model outside the core does IO, reads a clock or holds a handle: {found:?}");
 }
 
 /// The fields that hold commands and the functions that take them out, in one file: a command

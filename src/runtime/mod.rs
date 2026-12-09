@@ -16,6 +16,7 @@ mod folder_watch;
 pub mod frames;
 pub mod line_scan;
 pub mod perform;
+pub mod range_read;
 pub mod pointer;
 mod perform_files;
 mod perform_backup;

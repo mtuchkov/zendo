@@ -15,12 +15,29 @@ fn fill(windows: &mut Windows, text: &str, read: &Read) {
 
 /// Reads what `first_reads` asks for.
 fn open(windows: &mut Windows, text: &str) {
-    windows.first_reads().iter().for_each(|read| fill(windows, text, read));
+    for read in windows.first_reads() {
+        let read = planned(windows, read);
+        fill(windows, text, &read);
+    }
 }
 
 /// Reads for `view` until the windows hold it, at most `rounds` reads.
 fn scroll(windows: &mut Windows, text: &str, view: Range<usize>, rounds: usize) -> usize {
-    (0..rounds).take_while(|_| windows.want(view.clone()).map(|read| fill(windows, text, &read)).is_some()).count()
+    let mut step = || windows.want(view.clone()).map(|read| planned(windows, read)).map(|read| fill(windows, text, &read));
+    (0..rounds).take_while(|_| step().is_some()).count()
+}
+
+/// `read`, a read that the windows planned, after a check of the rule of whole blocks (A6W-7): it
+/// starts at a block start, and ends at a block end, at the end of the document, or inside its
+/// first block when that block alone is longer than its window. A tail ends at the end (A6W-6).
+fn planned(windows: &Windows, read: Read) -> Read {
+    let (block, end) = (windows.index().block(), windows.index().bytes());
+    let Range { start, end: stop } = read.bytes.clone();
+    assert!(start.is_multiple_of(block), "{read:?} starts inside a block of {block}");
+    let first = stop - start <= windows.cap(read.kind) && windows.cap(read.kind) < block && stop < start + block;
+    assert!(stop.is_multiple_of(block) || stop == end || first, "{read:?} ends inside a block of {block}");
+    assert!(read.kind != Kind::Tail || stop == end, "{read:?} is a tail that does not end at {end}");
+    read
 }
 
 /// The text of `n` lines `line <i>`, each ended by a newline: ten bytes a line.
@@ -43,7 +60,7 @@ fn a_small_document_is_one_read() {
     let mut windows = windows_of(text, 1024, 10, 4);
     assert_eq!(windows.first_reads(), [Read { kind: Kind::Head, bytes: 0..14 }]);
     open(&mut windows, text);
-    assert_eq!(windows.lines(0..4).collect::<Vec<_>>(), [held("one"), held("two"), held("three"), Line::NotHeld]);
+    assert_eq!(windows.lines(0..4).collect::<Vec<_>>(), [held("one"), held("two"), held("three"), Line::Past]);
     assert_eq!(windows.first_reads(), []);
     assert_eq!(windows.want(0..3), None);
 }
@@ -64,8 +81,8 @@ fn the_head_the_tail_and_the_place() {
     open(&mut windows, &text);
     assert_eq!(kinds(&windows), [(Kind::Head, 0..48), (Kind::Tail, 9952..10000)]);
     assert_eq!((windows.line(3), windows.line(4)), (held("line 0003"), Line::Cut("line 000".into())));
-    assert_eq!((windows.line(995), windows.line(996)), (Line::NotHeld, held("line 0996")));
-    assert_eq!(windows.line(500), Line::NotHeld);
+    assert_eq!((windows.line(995), windows.line(996)), (Line::NotRead, held("line 0996")));
+    assert_eq!(windows.line(500), Line::NotRead);
     let read = windows.want(500..510).expect("the middle is not held");
     assert_eq!(read, Read { kind: Kind::Place, bytes: 4976..5120 });
     fill(&mut windows, &text, &read);
@@ -95,6 +112,55 @@ fn a_line_longer_than_the_ring_is_cut() {
     assert_eq!(scroll(&mut windows, &text, 1..2, 5), 1);
     assert_eq!(windows.line(1), Line::Cut("x".repeat(58).into()));
     assert!(windows.memory() <= 80);
+}
+
+// A6b draft (windows), A6W-1: a view that the ring cannot hold is read once: the lines that one
+// read of the ring from the view holds, and no read again for the lines past its reach.
+#[test]
+fn a_view_longer_than_the_ring_is_read_once() {
+    let text = format!("a\n{}\nb\n", "x".repeat(100));
+    let mut windows = windows_of(&text, 80, 0, 4);
+    assert_eq!(scroll(&mut windows, &text, 1..3, 10), 1);
+    assert_eq!((windows.line(1), windows.line(2)), (Line::Cut("x".repeat(58).into()), Line::NotRead));
+    let text = numbered(1000);
+    let mut windows = windows_of(&text, 400, 2, 16);
+    open(&mut windows, &text);
+    assert_eq!(scroll(&mut windows, &text, 500..540, 10), 1);
+    assert!((500..528).all(|line| windows.has(line)));
+    assert_eq!(windows.line(539), Line::NotRead);
+}
+
+// A6b draft (windows), A6W-9: a line that no window holds is not read yet, and a line past the end
+// of the document is past, also when the windows hold nothing: the view shows "loading" only for
+// the first.
+#[test]
+fn a_line_not_read_is_apart_from_a_line_past_the_end() {
+    let text = numbered(100);
+    let mut windows = windows_of(&text, 800, 2, 16);
+    assert_eq!((windows.line(0), windows.line(99), windows.line(100)), (Line::NotRead, Line::NotRead, Line::Past));
+    open(&mut windows, &text);
+    assert_eq!(windows.lines(48..52).collect::<Vec<_>>(), vec![Line::NotRead; 4]);
+    assert_eq!(windows.lines(98..102).collect::<Vec<_>>(), [held("line 0098"), held("line 0099"), Line::Past, Line::Past]);
+    let empty = windows_of("", 800, 2, 16);
+    assert_eq!(empty.line(0), Line::Past);
+}
+
+// A6b draft (windows), A6W-6: the tail holds the end of the document; when the last block alone is
+// longer than the pinned window, the document has no tail.
+#[test]
+fn the_tail_holds_the_end_or_is_not_read() {
+    let text = numbered(100);
+    let windows = windows_of(&text, 80, 1, 64);
+    assert_eq!(windows.first_reads(), [Read { kind: Kind::Head, bytes: 0..10 }]);
+}
+
+// A6b draft (windows), A6W-5: an empty read of a place keeps no window.
+#[test]
+fn an_empty_read_keeps_no_window() {
+    let text = numbered(100);
+    let mut windows = windows_of(&text, 800, 2, 16);
+    (0..1000).for_each(|_| windows.take(&Read { kind: Kind::Place, bytes: 16..16 }, Vec::new()).expect("an empty read fits"));
+    assert_eq!(windows.held(), []);
 }
 
 // A6b draft (windows): a line that a window cuts ends before a char that the cut splits, and
@@ -128,17 +194,19 @@ fn a_read_that_does_not_fit_keeps_nothing() {
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig { cases: 400, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
 
-    // A6b draft (windows): while the user scrolls, the held text is the text of the file, a walk
-    // over lines in a row finds what each look finds, the memory stays within the budget, the
-    // head and the tail stay, and each view that fits the ring is held after one read.
+    // A6b draft (windows), A6W-1, A6W-4, A6W-7: while the user scrolls, the held text is the text
+    // of the file, a walk over lines in a row finds what each look finds, the memory stays within
+    // the budget, the head and the tail stay, each read is in whole blocks, and each view is read
+    // once: then `want` asks for nothing, and a line of the view is not held only when one read of
+    // the ring from the start of the view does not reach it.
     #[test]
     fn the_windows_hold_the_file(
         lines in proptest::collection::vec("[a-zé\r]{0,30}(\r\n|\n)", 1..120),
         last in "[a-zé]{0,5}",
-        budget in 40u64..2000,
+        budget in 16u64..600,
         margin in 0usize..6,
         block in 1u64..40,
-        views in proptest::collection::vec((0usize..130, 1usize..8), 1..12),
+        views in proptest::collection::vec((0usize..130, 1usize..12), 1..12),
     ) {
         let text = lines.concat() + &last;
         let mut windows = windows_of(&text, budget, margin, block);
@@ -147,19 +215,22 @@ proptest::proptest! {
         let expected: Vec<&str> = text.lines().collect();
         for (top, height) in views {
             let view = top..top + height;
-            let rounds = scroll(&mut windows, &text, view.clone(), 4);
+            let rounds = scroll(&mut windows, &text, view.clone(), 3);
+            proptest::prop_assert!(rounds <= 1 && windows.want(view.clone()).is_none(), "view {:?} rounds {}", view, rounds);
             proptest::prop_assert!(windows.memory() <= budget);
             let shown = view.start.min(expected.len())..view.end.min(expected.len());
-            let reach = windows.index().reach(shown.clone()).map_or(0, |reach| reach.end - reach.start);
-            let fits = reach + block <= windows.cap(Kind::Place);
-            proptest::prop_assert!(!fits || (rounds <= 1 && shown.clone().all(|line| windows.has(line))), "view {:?} rounds {}", view, rounds);
+            let far = |line: usize| windows.index().reach(shown.start..line + 1).is_some_and(|reach| reach.end - reach.start + block > windows.cap(Kind::Place));
+            let missed: Vec<usize> = shown.clone().filter(|&line| !windows.has(line) && !far(line)).collect();
+            proptest::prop_assert!(missed.is_empty(), "view {:?}: lines {:?} are in reach and not held", view, missed);
+            proptest::prop_assert_eq!(windows.line(expected.len()), Line::Past);
             let walk: Vec<_> = windows.lines(0..expected.len()).collect();
             for (n, line) in expected.iter().enumerate() {
                 proptest::prop_assert_eq!(&walk[n], &windows.line(n));
                 match windows.line(n) {
                     Line::Held(got) => proptest::prop_assert_eq!(got.as_ref(), *line),
                     Line::Cut(got) => proptest::prop_assert!(line.starts_with(got.as_ref())),
-                    Line::NotHeld => {}
+                    Line::NotRead => {}
+                    Line::Past => proptest::prop_assert!(false, "line {} of {} is past the end", n, expected.len()),
                 }
             }
             let still: Vec<_> = windows.held().into_iter().filter(|held| held.kind != Kind::Place).collect();
@@ -167,4 +238,3 @@ proptest::proptest! {
         }
     }
 }
-

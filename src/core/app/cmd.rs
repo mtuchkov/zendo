@@ -119,6 +119,8 @@ pub enum Cmd {
     RecapInput { root: PathBuf, candidates: Vec<(String, Option<String>)>, auto: bool },
     /// Look at the disk beside the documents: the notes folder, the checkouts, the structure file.
     LookAtDisk(crate::docs::disk::Look),
+    /// A scan or a read of a byte range of a large document, off the loop (A6b draft).
+    Large(crate::core::docs::large::LargeCmd),
     /// Read `project-structure.toml` of `root`.
     LoadStructure { root: PathBuf },
     /// Tell which files of `known` (path from `root`, hash of the text) have a different text now;
@@ -275,7 +277,7 @@ impl Cmd {
             Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) => false,
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
-            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } => false,
+            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) => false,
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) => false,
             Cmd::ListFiles { .. } | Cmd::ListFolders { .. } => false,
             Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,

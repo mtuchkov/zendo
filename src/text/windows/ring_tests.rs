@@ -49,8 +49,9 @@ fn the_rings_of_two_documents_are_apart() {
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig { cases: 500, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
 
-    // A6b draft (windows): each window that the ring keeps reads as its text, the windows that it
-    // keeps are the newest, and the buffer never grows past the ring.
+    // A6b draft (windows), A6W-5: each window that the ring keeps reads as its text, the windows
+    // that it keeps are the newest, an empty text keeps none, and the buffer never grows past the
+    // ring.
     #[test]
     fn the_ring_keeps_the_newest_windows(cap in 1usize..40, sizes in proptest::collection::vec(0usize..50, 0..30)) {
         let mut ring = Ring::new(cap);
@@ -58,7 +59,7 @@ proptest::proptest! {
         for (n, size) in sizes.into_iter().enumerate() {
             let start = n as u64 * 100;
             let text: Vec<u8> = (0..size).map(|i| (n * 7 + i) as u8).collect();
-            if ring.push(start, &text) {
+            if ring.push(start, &text) && !text.is_empty() {
                 kept.push((start, text));
             }
             proptest::prop_assert!(ring.held() <= cap);

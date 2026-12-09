@@ -148,6 +148,8 @@ pub enum Msg {
     StructureLoaded(Box<crate::docs::disk::StructureNow>),
     /// The files whose text differs from the last visit that counted, for the ask `ticket`.
     FilesMarked { ticket: Ticket, marks: std::collections::BTreeSet<PathBuf> },
+    /// The answer of a scan or a read of a large document (A6b draft).
+    Large(crate::core::docs::large::LargeMsg),
     /// The answer to a scan of the file tree.
     TreeScanned(Box<crate::docs::tree::Scanned>),
     /// A file operation ended. A new file comes with its first text.
@@ -192,6 +194,13 @@ impl Msg {
             Msg::DeltaTold { .. } => "DeltaTold",
             Msg::Drawn { .. } => "Drawn",
             Msg::Frame => "Frame",
+            answer => answer.answer_kind(),
+        }
+    }
+
+    /// The type of an answer of the runtime to a command.
+    fn answer_kind(&self) -> &'static str {
+        match self {
             Msg::Wrote { .. } => "Wrote",
             Msg::NoteWritten { .. } => "NoteWritten",
             Msg::WritesEnded { .. } => "WritesEnded",
@@ -239,6 +248,10 @@ impl Msg {
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::KeysWritten { .. } => "KeysWritten",
+            Msg::Large(_) => "Large",
+            // The messages that `kind` names itself.
+            Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::CommandFailed { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
+            Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Pulse | Msg::Highlighted | Msg::Diffed(..) | Msg::DiffFailed(_) | Msg::DeltaTold { .. } | Msg::Drawn { .. } | Msg::Frame => self.kind(),
         }
     }
 }
