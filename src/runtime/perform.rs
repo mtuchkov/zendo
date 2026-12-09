@@ -79,7 +79,8 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::FileDone { op, result }]
         }
         Cmd::SetConfig { config, profile, setting } => {
-            let file = config::layers::file_for(&config, profile.as_deref(), setting.key());
+            // One folder of locks for the choice of the file and its change (A3R-60).
+            let file = config::layers::file_for_in(&context.locks, &config, profile.as_deref(), setting.key());
             let failure = UserConfig::update(&context.locks, &file, |user| setting.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }

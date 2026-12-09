@@ -60,13 +60,13 @@ fn tabs(a: &App) -> (Vec<String>, usize) {
 }
 
 /// The paths of the tabs of agent session 0 that the next start reads, after `a` ends. The driver
-/// of a test writes each save before its step returns, with no timing: the state file has the
-/// tabs of the model, unless the write of `.zendo/db.json` failed (FAIL-1), such as on a full disk
-/// of the temporary folder. The first assertion names that case apart from a wrong path.
+/// of a test writes each save before its step returns, with no timing. The first assertion says
+/// what it sees, the state file without the tabs of the model, apart from a wrong path after the
+/// restart; it names the causes that can give it and asserts none (B4B-290).
 fn saved_tabs(a: App, root: &Path) -> Vec<String> {
     let paths = |tabs: Option<&zendo::setup::doc_tabs::Tabs>| tabs.map(|t| t.docs.iter().map(|d| d.path.clone()).collect::<Vec<String>>()).unwrap_or_default();
     let (model, file) = (paths(a.state.session_tabs.get(&0)), paths(zendo::setup::state::State::load(root).session_tabs.get(&0)));
-    assert_eq!(file, model, "the last save is not in the state file: its write failed (FAIL-1), such as on a full disk; the status bar: {:?}", a.status.flash());
+    assert_eq!(file, model, "the state file lacks the last tabs of the model: the last change asked for no save, or the write of the state failed (FAIL-1); the status bar: {:?}", a.status.flash());
     drop(a);
     tabs(&app(root)).0
 }

@@ -383,3 +383,26 @@ fn a_setting_takes_the_lock_of_the_runtime() {
     assert!(matches!(&set()[..], [Msg::ConfigSet { failure: None, .. }]));
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = false\n");
 }
+
+// PROFILE-23, WRITE-17, A3R-60: a setting with the profile file of the run chooses its file and
+// changes it under the one folder of the locks of the runtime. While a second zendo holds the
+// profile file, of which the run has no whole text, the setting is refused, and neither file changes.
+#[test]
+fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
+    use crate::core::app::Setting;
+    let dir = folder("set-profile");
+    let config = dir.join("config.toml");
+    let profile = crate::setup::config::layers::profile_file(&config, "work");
+    std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    std::fs::write(&config, "sound = true\n").unwrap();
+    std::fs::write(&profile, "music = false\n").unwrap();
+    let context = context(&dir);
+    let held = crate::atomic::lock(&context.locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    let set = perform(Cmd::SetConfig { config: config.clone(), profile: Some("work".into()), setting: Setting::Sound(false) }, &context);
+    drop(held);
+    assert!(matches!(&set[..], [Msg::ConfigSet { failure: Some(_), .. }]), "the held profile refuses the setting");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = true\n", "the config stays");
+    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "mus", "the profile stays");
+}

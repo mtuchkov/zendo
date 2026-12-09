@@ -39,7 +39,22 @@ const OWN: [(&str, &str); 23] = [
 /// The calls that write a file: also `std::fs::…`, and `OpenOptions::new()` and `File::options()`
 /// with their options on the next lines.
 /// An open of a file by a system call (`rustix`, `libc`) can make or change a file too (A3R-53).
-const WRITES: [&str; 10] = ["fs::write(", "File::create(", "File::create_new(", "OpenOptions::new(", "File::options(", "fs::copy(", "rustix::fs::open(", "rustix::fs::openat(", "libc::open(", "libc::openat("];
+const WRITES: [&str; 14] = [
+    "fs::write(",
+    "File::create(",
+    "File::create_new(",
+    "OpenOptions::new(",
+    "File::options(",
+    "fs::copy(",
+    "rustix::fs::open(",
+    "rustix::fs::openat(",
+    "rustix::fs::openat2(",
+    "libc::open(",
+    "libc::openat(",
+    "libc::open64(",
+    "libc::openat64(",
+    "libc::creat(",
+];
 
 /// The functions of `std::fs` that write a file, which an import can name with no `fs::` before
 /// them, also under a name of its own (`use std::fs::write as put`, A3R-13).
@@ -62,7 +77,7 @@ const RENAMES: [(&str, &str); 10] = [
 
 /// The calls of the write by a temporary file and a rename, and the rename itself, which also
 /// puts a new file in place of a file of the user (A3R-3).
-const RENAME_WRITES: [&str; 4] = ["atomic::write(", "atomic::write_with(", "atomic::replace(", "fs::rename("];
+const RENAME_WRITES: [&str; 8] = ["atomic::write(", "atomic::write_with(", "atomic::replace(", "fs::rename(", "rustix::fs::renameat(", "libc::rename(", "libc::renameat(", "libc::renameat2("];
 
 /// The rename of `std::fs` by an import (`use std::fs::rename as mv`, A3R-13).
 const RENAME_IMPORTS: [&str; 1] = ["rename"];
@@ -139,13 +154,15 @@ impl Code {
     fn spelled(&self, tokens: &str) -> String {
         let ident = |c: char| c.is_alphanumeric() || c == '_' || c == ':';
         self.bound.iter().filter(|(name, _)| name != "*").fold(tokens.to_string(), |text, (name, to)| {
-            let (from, into) = (format!("{name}::"), format!("{}::", to.join("::")));
+            let path = to.join("::");
             let mut out = String::new();
             let mut i = 0;
             while let Some(c) = text[i..].chars().next() {
-                if text[i..].starts_with(&from) && !text[..i].ends_with(ident) {
-                    out.push_str(&into);
-                    i += from.len();
+                // The name starts a path, or is called (A3R-61: `o(…)` for `use rustix::fs::open as o`).
+                let next = text[i..].strip_prefix(name.as_str()).and_then(|rest| rest.chars().next()).filter(|n| text[i + name.len()..].starts_with("::") || *n == '(');
+                if next.is_some() && !text[..i].ends_with(ident) {
+                    out.push_str(&path);
+                    i += name.len();
                 } else {
                     out.push(c);
                     i += c.len_utf8();
@@ -196,10 +213,13 @@ fn writes(text: &str, calls: &[&str], imports: &[&str]) -> bool {
     let code = Code::of(text);
     let targets: Vec<Vec<&str>> = calls.iter().map(|c| c.trim_end_matches('(').split("::").collect()).collect();
     let ends = |p: &[String]| targets.iter().any(|t| p.len() >= t.len() && p[p.len() - t.len()..].iter().zip(t).all(|(a, b)| a == b));
+    // A glob brings each function of its module: `use libc::*` brings `libc::open` (A3R-61).
+    let module = |p: &[String]| targets.iter().any(|t| t.len() > 1 && p.len() >= t.len() - 1 && p[p.len() + 1 - t.len()..].iter().zip(t).all(|(a, b)| a == b));
     let imported = |name: &str, path: &[String]| match path {
-        [std, fs, f] if std == "std" && fs == "fs" => imports.contains(&f.as_str()),
-        [std, fs] if std == "std" && fs == "fs" => name == "*" && !imports.is_empty(),
-        _ => false,
+        [std, fs, f] if std == "std" && fs == "fs" && imports.contains(&f.as_str()) => true,
+        [std, fs] if std == "std" && fs == "fs" && name == "*" => !imports.is_empty(),
+        _ if name == "*" => module(path),
+        _ => ends(path),
     };
     calls.iter().any(|w| text.contains(w))
         || code.macros.iter().map(|m| code.spelled(m)).any(|m| calls.iter().any(|c| m.contains(c)))
@@ -328,4 +348,33 @@ fn the_check_sees_the_writes_through_macros_modules_and_system_calls() {
     }
     assert!(writes("use std::fs as f;\nmacro_rules! mv { ($a:expr, $b:expr) => { f::rename($a, $b) }; }", &RENAME_WRITES, &RENAME_IMPORTS));
     assert!(!writes("use std::fs as f;\nmacro_rules! get { ($p:expr) => { f::read($p) }; }", &WRITES, &WRITE_IMPORTS));
+}
+
+// FAIL-2, A3R-61: the check sees an open or a rename by each system call of `rustix` and `libc`
+// that makes or changes a file, also through a glob import of the module and through a name of an
+// import that a macro calls.
+#[test]
+fn the_check_sees_each_system_call_that_writes() {
+    let opens = [
+        "use rustix::fs::*;\nfn p(a: &Path) { let _ = open(a, OFlags::WRONLY, Mode::RUSR); }",
+        "use libc::*;\nfn p(a: &CStr) { unsafe { open(a.as_ptr(), O_WRONLY) }; }",
+        "fn p(a: &Path) { let _ = rustix::fs::openat2(CWD, a, OFlags::WRONLY, Mode::RUSR, ResolveFlags::empty()); }",
+        "fn p(a: &CStr) { unsafe { libc::creat(a.as_ptr(), 0o600) }; }",
+        "fn p(a: &CStr) { unsafe { libc::open64(a.as_ptr(), libc::O_WRONLY) }; }",
+        "fn p(a: &CStr) { unsafe { libc::openat64(libc::AT_FDCWD, a.as_ptr(), libc::O_WRONLY) }; }",
+        "use rustix::fs::open as o;\nmacro_rules! put { ($p:expr) => { o($p, OFlags::WRONLY, Mode::RUSR) }; }",
+    ];
+    for form in opens {
+        assert!(writes(form, &WRITES, &WRITE_IMPORTS), "{form}");
+    }
+    let renames = [
+        "fn p(a: &Path, b: &Path) { let _ = rustix::fs::renameat(CWD, a, CWD, b); }",
+        "fn p(a: &CStr, b: &CStr) { unsafe { libc::rename(a.as_ptr(), b.as_ptr()) }; }",
+        "fn p(a: &CStr, b: &CStr) { unsafe { libc::renameat(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr()) }; }",
+        "use libc::*;\nfn p(a: &CStr, b: &CStr) { unsafe { rename(a.as_ptr(), b.as_ptr()) }; }",
+    ];
+    for form in renames {
+        assert!(writes(form, &RENAME_WRITES, &RENAME_IMPORTS), "{form}");
+    }
+    assert!(!writes("use rustix::fs::{stat, OFlags};\nfn p(a: &Path) { let _ = stat(a); }", &WRITES, &WRITE_IMPORTS));
 }

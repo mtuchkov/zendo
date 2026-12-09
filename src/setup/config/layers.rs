@@ -138,14 +138,9 @@ pub fn profile_file(config: &Path, name: &str) -> PathBuf {
 }
 
 /// The file that a change of the setting `key` in zendo goes to: the profile file of the run when it
-/// sets the setting, else the config (PROFILE-23).
-pub fn file_for(config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
-    file_for_in(&crate::atomic::user_locks(), config, profile, key)
-}
-
-/// As `file_for`, with the files read under their locks in `locks`. A profile file that a second
-/// zendo holds, of which this run read no whole text, gets the change: its lock then refuses it or
-/// lets it read the whole text, and no guess sends the change to the config (A3R-31).
+/// sets the setting, else the config (PROFILE-23). The files are read under their locks in `locks`,
+/// the folder of the change too (A3R-60). A profile file that a second zendo holds, of which this
+/// run read no whole text, gets the change, which is then refused (A3R-31, A3R-52).
 pub fn file_for_in(locks: &Path, config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
     let sets = |p: &PathBuf| {
         let (sets, blind) = (read_raw(&text_in(locks, p)).all.contains_key(key), super::refuse_unread(locks, p).is_err());

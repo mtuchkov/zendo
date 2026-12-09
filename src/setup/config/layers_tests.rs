@@ -335,11 +335,11 @@ fn setup_writes_notes_false_into_a_new_profile_file() {
 fn a_change_goes_into_the_file_that_sets_it() {
     let config = files("file-for", "sound = true\n", &[("work", "music = false\nsound = 5\n")]);
     let profile = profile_file(&config, "work");
-    assert_eq!(file_for(&config, Some("work"), "music"), profile);
-    assert_eq!(file_for(&config, Some("work"), "sound"), profile);
-    assert_eq!(file_for(&config, Some("work"), "tips"), config);
-    assert_eq!(file_for(&config, Some("home"), "music"), config, "no file of the profile");
-    assert_eq!(file_for(&config, None, "music"), config);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "music"), profile);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "sound"), profile);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "tips"), config);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("home"), "music"), config, "no file of the profile");
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, None, "music"), config);
 }
 
 // PROFILE-17, CMD-27: a setting that changes from a table that does not read, or from a table to a
