@@ -36,7 +36,7 @@ pub enum Msg {
     /// Scroll by `n` rows: up is away from the end.
     Scroll { up: bool, n: usize },
     /// The wheel while the transcript has the keys: the view and the cursor move by `n` rows, as
-    /// in read mode, so the view that follows the cursor goes on to the first row (PANES-14).
+    /// in read mode, so the view that follows the cursor goes on to the first row (PANES-14, PANES-59).
     Wheel { up: bool, n: usize },
     /// A click on row `y` and column `x` of a view of `h` rows (PANES-46).
     Click { y: usize, h: usize, x: usize },

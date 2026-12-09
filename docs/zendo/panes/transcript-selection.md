@@ -1,8 +1,8 @@
 ---
 status: "implemented"
 approved: "2026-11-19"
-revision: "1"
-date: "2026-11-19"
+revision: "2"
+date: "2026-12-09"
 parent: "panes.md"
 prev: "selection.md"
 next: "keymap.md"

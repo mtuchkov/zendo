@@ -11,7 +11,7 @@ pub(crate) fn click_rows(app: &mut App, cmds: &mut Commands, y: usize, h: usize,
 
 /// The wheel over the transcript: while it has the keys, its cursor goes along with the view, as
 /// in read mode, so the view that follows the cursor scrolls on; else only the view scrolls
-/// (PANES-14).
+/// (PANES-14, PANES-59).
 pub(crate) fn wheel_rows(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
     use crate::core::app::ViewMsg;
     let msg = if crate::core::ui::transcript_holds(app) { ViewMsg::Wheel { up, n } } else { ViewMsg::Scroll { up, n } };
