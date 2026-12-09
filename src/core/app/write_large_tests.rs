@@ -422,3 +422,23 @@ fn a_left_document_whose_file_keeps_changing_after_its_save_closes() {
     assert!(app.docs.large().get(doc).is_none() && !app.docs.large().saving(), "it closes");
     assert!(flash(&app).contains("dropped"), "{}", flash(&app));
 }
+
+// A6W-170, WRITE-7, WRITE-18: the scan after a save fails while the document shows, and then the
+// user leaves it: no request of it runs, so it closes at once; the exit does not wait for it, and
+// the keys typed after the save go with the words that say so.
+// (The keys go in before the scan fails: after it the document shows its failure.)
+#[test]
+fn a_document_left_after_its_scan_failed_closes() {
+    let text = text(20_000);
+    let mut app = writing(&text);
+    let doc = app.docs.large_view().expect("the view").doc();
+    typed(&mut app, "a");
+    let (_, written) = save_of(&run(&mut app, |app, cmds| super::send(app, cmds, Step::Save)), &text);
+    let scan = asks(&step(&mut app, Msg::Large(written)));
+    typed(&mut app, "b");
+    fail_scans(&mut app, doc, &crate::core::docs::large::Failure::Failed("no file".into()), scan);
+    assert!(app.docs.large().saving(), "the draft waits for a scan of the saved file");
+    open_other(&mut app);
+    assert!(app.docs.large().get(doc).is_none() && !app.docs.large().saving(), "it closes");
+    assert!(flash(&app).contains("dropped"), "{}", flash(&app));
+}

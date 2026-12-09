@@ -272,3 +272,7 @@ mod tests;
 #[cfg(test)]
 #[path = "terminal_scenario_tests.rs"]
 mod scenario;
+
+#[cfg(test)]
+#[path = "terminal_measure_tests.rs"]
+mod measure;
