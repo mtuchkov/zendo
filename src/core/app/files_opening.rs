@@ -138,6 +138,20 @@ impl Files {
         self.opening = None;
         self.place = None;
     }
+
+    /// The file that opens has the new name that `follow` gives it: the open goes on under that
+    /// name with a new ticket, from when it started, and starts write mode as it would have
+    /// (B4B-262). None when no open moved.
+    pub(super) fn open_moved(&mut self, follow: impl Fn(&std::path::Path) -> Option<PathBuf>) -> Option<Effect> {
+        let o = self.opening.as_ref()?;
+        let (to, since, write) = (follow(&o.path)?, o.since, o.write);
+        self.drop_open();
+        let effect = self.open(to, since);
+        if let Some(o) = &mut self.opening {
+            o.write = write;
+        }
+        effect
+    }
 }
 
 impl Opening {

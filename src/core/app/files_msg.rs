@@ -18,8 +18,9 @@ pub enum Msg {
     /// A key while a question about a file is open, with its action of `[question]`, in the
     /// repository `root`.
     Prompt { key: KeyEvent, act: Option<crate::keys::QuestionAct>, root: PathBuf },
-    /// The operation of the last question waits: the question opens again with its text (B4B-245).
-    AskAgain,
+    /// The operation of the last question waits for the reason `why`: the question opens again
+    /// with its text, and its line says why (B4B-245, B4B-261).
+    AskAgain(String),
     /// `project-structure.toml` as the runtime read it; the tree view `saved` and `all` of the state.
     Structure { now: Box<StructureNow>, saved: String, all: bool },
     /// The runtime did the file operation `op` at `at`, or refused it.
@@ -91,17 +92,23 @@ pub enum Msg {
 }
 
 impl Files {
+    /// Why the operation of the open question waits, until its next key (B4B-261).
+    pub fn prompt_waits(&self) -> Option<&str> {
+        self.prompt_why.as_ref().filter(|(prompt, _)| self.prompt.as_ref() == Some(prompt)).map(|(_, why)| why.as_str())
+    }
+
     pub fn update(&mut self, msg: Msg) -> Vec<Effect> {
         let said = match msg {
             Msg::Tree { act, works } => self.tree_act(act, works),
             Msg::Confirm(yes) => self.key_confirm(yes),
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
-            Msg::AskAgain => {
+            Msg::AskAgain(why) => {
                 self.prompt = self.prompt.take().or_else(|| self.prompt_asked.take());
+                self.prompt_why = self.prompt.clone().map(|prompt| (prompt, why));
                 None
             }
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
-            Msg::Done { op, result, at } => self.done(op, result, at),
+            Msg::Done { op, result, at } => return self.done(op, result, at),
             Msg::Loaded { ticket, notes, gone, waiting, busy } => {
                 let taken = self.loaded(ticket, notes, &gone, |path| waiting.iter().any(|w| w == path));
                 if !taken {
@@ -136,13 +143,15 @@ impl Files {
     }
 
     /// The answer of a file operation: the library follows it, and tells the parent.
-    fn done(&mut self, op: crate::core::app::FileOp, result: Result<Option<String>, crate::core::app::Refusal>, at: chrono::DateTime<chrono::Local>) -> Option<Effect> {
+    fn done(&mut self, op: crate::core::app::FileOp, result: Result<Option<String>, crate::core::app::Refusal>, at: chrono::DateTime<chrono::Local>) -> Vec<Effect> {
         use crate::core::app::FileOp;
-        Some(match (op, result) {
+        // A file that opens in a renamed folder opens under its new name (B4B-262).
+        let mut reopen = None;
+        let effect = match (op, result) {
             (FileOp::Delete { path }, Ok(_)) => Effect::Deleted(self.deleted(&path)),
             (FileOp::Move { old, target, done: Some(done) }, Ok(_)) => {
                 self.moved(&old, &target);
-                self.moved_inside(&old, &target);
+                reopen = self.moved_inside(&old, &target);
                 self.record_move(&old, &target);
                 Effect::Moved { old, target, done }
             }
@@ -160,7 +169,8 @@ impl Files {
                 Effect::MadeFolder(path)
             }
             (op, Err(refusal)) => Effect::Refused { op, refusal },
-        })
+        };
+        [Some(effect), reopen].into_iter().flatten().collect()
     }
 
     /// The changes that tell the parent nothing but a load of the documents to ask for.

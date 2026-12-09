@@ -680,5 +680,43 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     let said = crate::core::app::step::finish(&mut app, cmds);
     assert!(!said.iter().any(|cmd| matches!(cmd, Cmd::File(_))), "{said:?}");
     assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
-    assert_eq!(text(&app), Some(typed), "the question stays with the typed name");
+    assert_eq!(text(&app), Some(typed.clone()), "the question stays with the typed name");
+    // B4B-261: the line of the question on the screen shows the typed name and why it waits.
+    let at = crate::testing::now();
+    crate::core::app::step::update(&mut app, Msg::Resize { width: 160, height: 30 }, at);
+    let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(160, 30)).expect("a terminal");
+    terminal.draw(|f| drop(crate::core::ui::draw(f, &app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).expect("a draw");
+    let buffer = terminal.backend().buffer().clone();
+    let last: String = (0..160).map(|x| buffer[(x, 29)].symbol().to_string()).collect();
+    assert!(last.contains(&typed) && last.contains("waits"), "{last}");
+}
+
+#[test]
+fn an_open_under_a_renamed_folder_goes_on_under_the_new_name() {
+    // DOC-12, FILES-13 (B4B-262): `f/a.md` shows, the user opens `f/b.md`, and the answer of the
+    // rename of `f` to `g` from the tree comes before the answer of the open: the open goes on as
+    // `g/b.md`, and its read goes to the runtime.
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, mut cmds) = one_note(&at("f/a.md"));
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/b.md"));
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    assert_eq!(app.docs.files().opening(), Some(&at("f/b.md")));
+    let done = Msg::FileDone { op: FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }, result: Ok(None) };
+    let said = crate::core::app::step::update(&mut app, done, crate::testing::now());
+    assert_eq!(app.docs.files().opening(), Some(&at("g/b.md")), "the open follows the folder");
+    assert!(said.iter().any(|cmd| matches!(cmd, Cmd::OpenDocument { path, .. } if *path == at("g/b.md"))), "{said:?}");
+}
+
+#[test]
+fn the_note_of_a_spec_task_follows_a_renamed_folder() {
+    // SPEC-11, FILES-13 (B4B-243, B4B-262): the note `f/a.md` of a spec task shows as it is; after
+    // the rename of `f` to `g` from the tree it shows as it is under its new name.
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, mut cmds) = one_note(&at("f/a.md"));
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::KeepAsIs(at("f/a.md"))));
+    let done = Msg::FileDone { op: FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }, result: Ok(None) };
+    drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
+    assert!(app.docs.files().as_is(&at("g/a.md")), "the note shows as it is under its new name");
 }

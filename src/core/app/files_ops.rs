@@ -32,6 +32,7 @@ impl Files {
     pub(super) fn key_prompt(&mut self, k: KeyEvent, act: Option<crate::keys::QuestionAct>, root: &Path) -> Option<Effect> {
         let mut prompt = self.prompt.take()?;
         self.prompt_asked = Some(prompt.clone());
+        self.prompt_why = None;
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
                 (FilePrompt::Delete(rel), Some(crate::keys::QuestionAct::Yes)) => self.delete(root, rel),
@@ -150,7 +151,7 @@ impl Files {
 
     /// The folder `old` is `target` now, by a move that the library did not follow at its ask: the
     /// notes in it, and the open document, are in the new folder (B4B-190, B4B-243).
-    pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) {
+    pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) -> Option<Effect> {
         let inside = |path: &Path| path.strip_prefix(old).ok().filter(|rest| !rest.as_os_str().is_empty()).map(|rest| target.join(rest));
         for note in self.notes.edit().iter_mut() {
             if let Some(to) = inside(&note.path) {
@@ -164,11 +165,10 @@ impl Files {
                 *path = to;
             }
         }
-        // The file that opens has another name: its answer names the old one (DOC-12).
-        if self.opening().is_some_and(|p| inside(p).is_some()) {
-            self.drop_open();
-        }
         self.fill_notes_view(self.today);
+        // The file that opens has another name: its answer would name the old one (DOC-12), so
+        // the open goes on under the new name (B4B-262).
+        self.open_moved(inside)
     }
 
     /// A path for a note with `title` in `dir` that no document of the lists has:

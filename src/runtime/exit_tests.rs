@@ -1578,3 +1578,30 @@ async fn a_note_in_a_renamed_folder_stays_in_the_library() {
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
     }
 }
+
+#[tokio::test]
+async fn a_refused_title_move_takes_back_each_move_after_it() {
+    // FILES-13, WRITE-1, FAIL-2 (B4B-260): `b.md` is another file; the title moves `a.md` to
+    // `b.md`, back, there and back again before the first answer: the first is refused, and each
+    // held move after it goes back with it, so nothing waits, the saves after it reach `a.md`, and
+    // `b.md` keeps its text.
+    for run in 0..20 {
+        let root = crate::runtime::test_folder::temp(&format!("zendo-refused-four-title-moves-{run}"));
+        let moves = [("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md"), ("b.md", "a.md")];
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &moves, Some(("a.md", "# A\n1\n"))), false);
+        all_answers(&mut app, &executor, &mut answers).await;
+        let said = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+        let waits = app.docs.moves_wait();
+        saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], false);
+        all_answers(&mut app, &executor, &mut answers).await;
+        saves_now(&mut app, &executor, &root, &[("a.md", "# A\n3\n")], true);
+        let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+        drop(executor);
+        let found = texts(&root, &["a.md", "b.md", "a.md~~", "b.md~~"]);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(!waits, "run {run}: a move still waits");
+        assert_eq!(found, [Some("# A\n3\n".to_string()), Some("other\n".to_string()), None, None], "run {run}");
+        assert!(said.contains("exists"), "run {run}: the screen says why: {said}");
+        assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
+    }
+}

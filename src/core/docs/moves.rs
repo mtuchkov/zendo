@@ -68,13 +68,16 @@ impl Moves {
         .collect()
     }
 
-    /// The moves that wait for the move to `path`, and the ones that wait for them, in order.
+    /// The moves that wait for the move to `path`, and the ones that wait for them, in the order
+    /// of the asks after that move: each held move that leaves the name where the one before it
+    /// goes, also a name that the chain had before (B4B-260).
     pub(super) fn held_after(&self, path: &Path) -> Vec<(PathBuf, PathBuf)> {
-        let mut chain = Vec::new();
-        let mut at = path.to_path_buf();
-        while let Some(ask) = self.0.iter().find(|ask| !ask.sent && ask.old == at && !chain.iter().any(|(old, _)| *old == ask.old)) {
-            chain.push((ask.old.clone(), ask.new.clone()));
-            at = ask.new.clone();
+        let start = self.0.iter().position(|ask| ask.sent && ask.new == path).map_or(0, |at| at + 1);
+        let mut chain: Vec<(PathBuf, PathBuf)> = Vec::new();
+        for ask in self.0[start..].iter().filter(|ask| !ask.sent) {
+            if ask.old == chain.last().map_or(path, |(_, new)| new.as_path()) {
+                chain.push((ask.old.clone(), ask.new.clone()));
+            }
         }
         chain
     }
