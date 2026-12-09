@@ -395,3 +395,32 @@ fn each_screen_with_the_button_has_a_row_for_the_explanation() {
     let at_80 = heights(80);
     assert_eq!(at_80, (at_80.first().copied().unwrap_or(0)..=24).collect::<Vec<u16>>(), "{shown:?}");
 }
+
+// WRITE-20 (A7R-40): an answer whose visible text comes only after the cut shows no text, so it is
+// no answer: the question says so, and the button asks again.
+#[test]
+fn an_answer_with_its_text_past_the_cut_is_no_answer() {
+    let late = [format!("{}The heading loses mine.", "\u{200b}".repeat(700)), format!("{}a", "\u{fe0f}".repeat(3_000))];
+    for answered in late {
+        let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 80, 24);
+        let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+        answer(&mut app, at, ticket, Ok(answered));
+        assert!(question_words(&app).contains("gave no answer"), "{}", question_words(&app));
+        assert_eq!(asked(&click(&mut app, at, &Target::ConflictExplain)).len(), 1, "the button asks again");
+    }
+}
+
+// WRITE-20 (A7R-41): on the smallest screen with the button the explanation has one row; an answer
+// of one long token, as Chinese or Japanese text is, starts on the row of the name, so that the row
+// shows a part of the answer and not only the name.
+#[test]
+fn a_long_token_of_the_answer_starts_on_the_row_of_the_name() {
+    let (mut app, at, _) = asking(Some(api()), FILE, BACKUP, 60, 16);
+    let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
+    answer(&mut app, at, ticket, Ok("漢".repeat(700)));
+    let rows = draw(&app, at).0;
+    let named = rows.iter().find(|row| row.contains("Claude:")).expect("the row of the name");
+    // The test buffer shows the second cell of a wide char as a space.
+    assert!(named.contains("Claude: 漢") && named.matches('漢').count() > 10, "{rows:#?}");
+    assert!(named.trim_end().trim_end_matches('│').trim_end().ends_with('…'), "{rows:#?}");
+}

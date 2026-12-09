@@ -106,32 +106,43 @@ fn words(explain: &Explain, agent: &str) -> String {
     }
 }
 
-/// The answer of the model, cut. An answer with no visible char, one that is no white space and
-/// takes a cell, is no answer, and the button asks again (A7R-22). A control char has no width.
+/// The answer of the model, cut. An answer whose kept part has no visible char, one that is no
+/// white space and takes a cell, is no answer, and the button asks again (A7R-22, A7R-40). A
+/// control char has no width.
 fn told(text: &str) -> Explain {
     let visible = |c: char| !c.is_whitespace() && unicode_width::UnicodeWidthChar::width(c).is_some_and(|w| w > 0);
-    if !text.chars().any(visible) {
+    let (kept, cut) = kept(text, ANSWER_CELLS);
+    if !kept.chars().any(visible) {
         return Explain::Failed("it gave no answer".into());
     }
-    Explain::Told(short(text, ANSWER_CELLS))
+    Explain::Told(if cut { format!("{kept}…") } else { kept })
 }
 
-/// The answer or the error on one line, at most `cells` wide on the screen, cut between grapheme
-/// clusters: a wide cluster takes two cells, and a cluster of no width one, so that chars of no
-/// width have a bound; a cluster takes at most 4 bytes for each cell that is left.
+/// The answer or the error on one line, at most `cells` wide on the screen, with "…" at a cut.
 fn short(text: &str, cells: usize) -> String {
+    match kept(text, cells) {
+        (kept, true) => format!("{kept}…"),
+        (kept, false) => kept,
+    }
+}
+
+/// The part of `text` on one line that fits `cells` cells, and whether the rest is cut: the cut
+/// is between grapheme clusters; a wide cluster takes two cells, and a cluster of no width one, so
+/// that chars of no width have a bound; a cluster takes at most 4 bytes for each cell.
+fn kept(text: &str, cells: usize) -> (String, bool) {
     use unicode_segmentation::UnicodeSegmentation;
-    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let (mut used, mut bytes) = (0, 0);
     let end = line.grapheme_indices(true).find(|(_, g)| {
         used += unicode_width::UnicodeWidthStr::width(*g).max(1);
         bytes += g.len();
         used > cells || bytes > 4 * cells
     });
-    match end {
-        Some((at, _)) => format!("{}…", &line[..at]),
-        None => line,
+    let end = end.map(|(at, _)| at);
+    if let Some(at) = end {
+        line.truncate(at);
     }
+    (line, end.is_some())
 }
 
 /// `text` with at most `PART_CHARS` chars, cut on a char; the cut says that the rest of `what`

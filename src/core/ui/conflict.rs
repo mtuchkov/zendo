@@ -16,16 +16,20 @@ const EXPLAIN: &str = "[ explain the lost changes ]";
 /// file, and the row that counts the rest (S77-2).
 const LIST_FIRST: usize = 4;
 
-/// The rows of `text`, `width` wide, in `color`.
-fn wrapped(width: u16, text: &str, color: Color) -> Vec<Line<'static>> {
-    markdown::wrap(vec![Span::styled(text.to_string(), Style::new().fg(color))], width.saturating_sub(4) as usize, "  ", "  ")
+/// The rows of `text`, `width` wide, in `color`; with `fill`, a token wider than a row starts on
+/// the row that it comes to (A7R-41).
+fn wrapped(width: u16, text: &str, color: Color, fill: bool) -> Vec<Line<'static>> {
+    let wrap = if fill { markdown::wrap_filled } else { markdown::wrap_with };
+    let rows = wrap(vec![(text.to_string(), Style::new().fg(color))], width.saturating_sub(4) as usize, "  ", "  ");
+    rows.into_iter().map(|row| Line::from(row.into_iter().map(|(text, style)| Span::styled(text, style)).collect::<Vec<_>>())).collect()
 }
 
 /// The rows of the words of the question and of the explanation, `width` wide.
 fn texts(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, Vec<Line<'static>>) {
-    let words = wrapped(width, &crate::core::app::conflict::question(app).1, t.fg);
-    // One cell stays free for the "…" of a cut.
-    let explanation = crate::core::app::conflict::explanation(app).map(|text| wrapped(width.saturating_sub(1), &text, t.ext.doc));
+    let words = wrapped(width, &crate::core::app::conflict::question(app).1, t.fg, false);
+    // One cell stays free for the "…" of a cut. The explanation can get one row: a long token of
+    // the answer, as Chinese text is, starts on the row of the name.
+    let explanation = crate::core::app::conflict::explanation(app).map(|text| wrapped(width.saturating_sub(1), &text, t.ext.doc, true));
     (words, explanation.unwrap_or_default())
 }
 

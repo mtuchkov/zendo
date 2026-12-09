@@ -2,8 +2,20 @@
 use super::*;
 
 /// Word-wrap pieces of text, each with a style, to `width` columns: the pieces of each row. The
-/// first row starts with `first`, the others with `rest`, in the default style.
+/// first row starts with `first`, the others with `rest`, in the default style. A token wider than
+/// the rest of a row starts on the next row.
 pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first: &str, rest: &str) -> Vec<Vec<(String, S)>> {
+    wrap_rule(spans, width, (first, rest), false)
+}
+
+/// `wrap_with`, but a token wider than a whole row starts on the row that it comes to and breaks
+/// there, so that a row with little room for text shows a part of it (A7R-41).
+pub fn wrap_filled<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first: &str, rest: &str) -> Vec<Vec<(String, S)>> {
+    wrap_rule(spans, width, (first, rest), true)
+}
+
+/// The wrap of `wrap_with`; with `fill`, the wrap of `wrap_filled`.
+fn wrap_rule<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, (first, rest): (&str, &str), fill: bool) -> Vec<Vec<(String, S)>> {
     let mut lines: Vec<Vec<(String, S)>> = Vec::new();
     let mut cur: Vec<(String, S)> = vec![(first.to_string(), S::default())];
     let mut cur_w = first.width();
@@ -22,7 +34,9 @@ pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first
             continue;
         };
         let w = tok.trim_end().width();
-        if cur_w + w > width && cur_w > rest.width().max(first.width()) {
+        // With `fill`, a token wider than a whole row breaks anyway, so it starts on this row.
+        let breaks = fill && w > width.saturating_sub(rest.width());
+        if cur_w + w > width && cur_w > rest.width().max(first.width()) && !breaks {
             lines.push(std::mem::take(&mut cur));
             cur.push((rest.to_string(), S::default()));
             cur_w = rest.width();
