@@ -64,14 +64,25 @@ pub(super) fn started(app: &mut App) -> Vec<crate::core::app::Cmd> {
     commands
 }
 
-/// The executor with its services, and what the start of the program hands over: the first
-/// commands of the core start, and the answer of the update check comes as a message.
+/// The executor of the program with its services, and what the start hands over to it.
 pub(super) fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    begin_with(app, start, results, services)
+}
+
+/// The executor of the program, with the services on the disk.
+fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // The lock files of the documents are of the user: two zendo of two folders that write one
     // file wait for each other (WRITE-17).
     let mut context = Context::new(app.cfg.root.clone());
     context.locks = crate::atomic::user_locks();
-    let executor = Executor::start(context, results.clone());
+    Executor::start(context, results)
+}
+
+/// The executor that `build` makes, and what the start of the program hands over to it: the
+/// first commands of the core start, and the answer of the update check comes as a message. A
+/// test gives its own `build`, with fake services, and runs the rest as the program does.
+pub(super) fn begin_with(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>, build: fn(&App, mpsc::UnboundedSender<Msg>) -> Executor) -> Executor {
+    let executor = build(app, results.clone());
     if let Some(telemetry) = start.telemetry.take() {
         executor.set_telemetry(telemetry);
     }

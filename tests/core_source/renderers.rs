@@ -85,7 +85,7 @@ pub fn named(text: &str, module: &Uses) -> Vec<String> {
 }
 
 /// The paths of the code, also in the tokens of a macro.
-struct Paths(Vec<Vec<String>>);
+pub struct Paths(pub Vec<Vec<String>>);
 
 impl<'ast> Visit<'ast> for Paths {
     fn visit_item_use(&mut self, _: &'ast syn::ItemUse) {}

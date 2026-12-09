@@ -878,6 +878,9 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     (C42, 2026-12-08, S76-36) A delete or rename in the tree of a name that a waiting move of a
     note goes to is refused with "the move of <name> waits: try again in a moment" instead of being
     queued behind the move. Default: keep the refusal; the wait is usually milliseconds.
+    (C42 extended, B4B-221/222) The same refusal now also covers a file operation of the tree on a
+    name that a waiting move of the tree goes to or comes from (a second rename of the same folder,
+    a new file in a folder being renamed). Default: keep the refusal.
     (C46, 2026-12-08, S81-70) What a quit stops: zendo hangs up each terminal and kills its program
     if it ignores the hang-up; a background job of a shell that ignores the hang-up, a foreground
     job that ignores it, and a child of a direct program that ignores it survive the quit.

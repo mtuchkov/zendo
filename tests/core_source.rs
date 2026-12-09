@@ -12,6 +12,8 @@ use syn::visit::Visit;
 mod paths;
 #[path = "core_source/renderers.rs"]
 mod renderers;
+#[path = "core_source/runtime_paths.rs"]
+mod runtime_paths;
 #[path = "core_source/writes.rs"]
 mod writes;
 
@@ -238,7 +240,9 @@ fn the_core_does_not_name_the_runtime() {
     // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time. The unit
     // tests of the core count too: they take their time and their folders from `crate::testing`
     // and `crate::test_folder`, and a test of the seam with the runtime lives in the runtime.
-    let found = lines_with(&code_of(&CORE, true), &["runtime::", "crate::runtime"]);
+    let mut paths = Vec::new();
+    CORE.iter().for_each(|folder| files(Path::new(folder), true, &mut paths));
+    let found: Vec<String> = paths.iter().flat_map(|path| runtime_paths::of(&std::fs::read_to_string(path).unwrap()).into_iter().map(move |reach| format!("{}: {reach}", path.display()))).collect();
     assert!(found.is_empty(), "the core or its tests name the runtime:\n{found:#?}");
 }
 

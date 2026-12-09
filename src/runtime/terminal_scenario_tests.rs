@@ -137,13 +137,16 @@ fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
     Vec::new()
 }
 
-/// The executor of a test with the fake services that record, and the first commands of the
-/// start.
-fn begin_recorded(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+/// The executor of a test with the fake services that record.
+fn recording_services(_: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(answers, Context::default(), results);
     executor.slow_services(look, walk);
-    executor_run(&executor, std::mem::take(&mut start.first));
     executor
+}
+
+/// The start of the program with the fake services that record (A12R-20).
+fn begin_recorded(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    super::start::begin_with(app, start, results, recording_services)
 }
 
 /// An input event, read now.
@@ -289,11 +292,9 @@ fn slow_delete(command: Cmd, _: &Context) -> Vec<Msg> {
     vec![Msg::FileDone { op, result: Ok(None) }]
 }
 
-/// The executor of a test whose delete of a file is slow; the tree scans the disk.
+/// The start of the program with a disk whose delete of a file is slow; the tree scans the disk.
 fn begin_slow_delete(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    let executor = Executor::start_with(slow_delete, Context::new(app.cfg.root.clone()), results);
-    executor_run(&executor, std::mem::take(&mut start.first));
-    executor
+    super::start::begin_with(app, start, results, |app, results| Executor::start_with(slow_delete, Context::new(app.cfg.root.clone()), results))
 }
 
 /// The background of the row of `name` on the screen `buffer`, in the second cell after the name:
