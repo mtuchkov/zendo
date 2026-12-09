@@ -360,9 +360,10 @@ fn core_key(core: &mut zendo::core::app::App, code: KeyCode) -> Vec<zendo::core:
     zendo::core::app::step::update(core, zendo::core::app::Msg::Key(key), zendo::runtime::clock::now())
 }
 
-// INTER-9, TICKET-1, TICKET-7 (A5R-3, A5R-10, A5R-20): the user switches the agent session, closes
-// the chat with `c` or with `esc` in the chat or in the note pane, or starts a new note, before
-// the file of a step click is read: the read is cancelled, and its late answer opens nothing.
+// INTER-9, TICKET-1, TICKET-7 (A5R-3, A5R-10, A5R-20, A5R-30): the user switches the agent session,
+// closes the chat with `c` or with `esc` in the chat or in the note pane, or starts a new note, in
+// the note pane or in a float, before the file of a step click is read: the read is cancelled, and
+// its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
     let switch: Leave = |core| zendo::core::app::step::run(core, |app, cmds| zendo::core::app::chat::switch_session(app, cmds, 1)).1;
@@ -376,13 +377,14 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         core_key(core, KeyCode::Esc)
     };
     let write: Leave = |core| zendo::core::app::step::run(core, |app, cmds| zendo::core::app::files::start_write(app, cmds, true)).1;
-    for (name, leave) in [("switch", switch), ("close", close), ("esc-chat", esc_in_chat), ("esc-note", esc_in_note), ("write", write)] {
+    let float: Leave = |core| zendo::core::app::step::run(core, zendo::core::app::float::open_float).1;
+    for (name, leave) in [("switch", switch), ("close", close), ("esc-chat", esc_in_chat), ("esc-note", esc_in_note), ("write", write), ("float", float)] {
         let (root, mut core) = step_core(&format!("inter-click-then-{name}"));
         zendo::core::app::step::run(&mut core, zendo::core::app::chat::open_panel);
         let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
         let left = leave(&mut core);
         assert_eq!(cancels_of(&left), [task], "{name}: the read of the click is cancelled: {left:?}");
-        assert!(!core.agent.view().shown() || ["switch", "write"].contains(&name), "{name}: the chat is closed");
+        assert!(!core.agent.view().shown() || ["switch", "write", "float"].contains(&name), "{name}: the chat is closed");
         let (before, mode) = (shown_doc(&core), core.docs.writer().mode());
         step_answer(&mut core, why);
         assert_eq!((shown_doc(&core), core.docs.writer().mode()), (before, mode), "{name}: the late answer opens nothing");

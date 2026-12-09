@@ -13,6 +13,8 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
     if app.docs.writer().mode() == Mode::Write {
         crate::core::app::files::save(app, cmds);
     }
+    // The new note is the latest wish of the user: a step file that waits opens no more (A5R-30).
+    crate::core::app::steps::drop_step_read(app, cmds);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::OpenFloat { at: app.now.local, error: app.cfg.notes_off.clone() }));
 }
 
