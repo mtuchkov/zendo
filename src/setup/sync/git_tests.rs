@@ -265,3 +265,89 @@ fn a_lock_that_zendo_did_not_make_stays() {
     assert!(repo.join(".git/index.lock").exists(), "the lock of another program stays");
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-201): zendo ends its fetch at the time limit while a git of
+// the user holds the lock of the index (a commit that waits for its editor). The fetch takes no
+// lock of the index, so the lock is not zendo's: it stays, the commit says why, and the commit of
+// the user ends as the user wants.
+#[test]
+fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
+    let (base, repo, locks) = notes_repo("user-lock");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    git(&base, &["init", "-q", "--bare", "remote.git"], Duration::from_secs(5)).unwrap();
+    git(&repo, &["remote", "add", "origin", &base.join("remote.git").to_string_lossy()], Duration::from_secs(5)).unwrap();
+    git(&repo, &["config", "remote.origin.uploadpack", "sleep 4; git-upload-pack"], Duration::from_secs(5)).unwrap();
+    let editor = base.join("editor.sh");
+    std::fs::write(&editor, "#!/bin/sh\nsleep 4\necho by the user > \"$1\"\n").unwrap();
+    std::fs::set_permissions(&editor, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let fetch = {
+        let repo = repo.clone();
+        std::thread::spawn(move || run(&repo, &["fetch", "-q", "origin"], Duration::from_millis(1500)))
+    };
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::write(repo.join("a/~/n.md"), "# n by the user\n").unwrap();
+    let user = Command::new("git").arg("-C").arg(&repo).args(["commit", "-q", "-a"]).env("GIT_EDITOR", &editor).spawn().unwrap();
+    let fetched = fetch.join().unwrap();
+    let made = commit_in(&repo, &dir, "notes", &locks);
+    let stays = repo.join(".git/index.lock").exists();
+    // The git of the user ends before any check, so that a failed check leaves no process.
+    let ended = user.wait_with_output().unwrap().status.success();
+    assert!(fetched.as_ref().is_err_and(|e| e.contains("took more than")), "{fetched:?}");
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(stays, "the lock of the user stays");
+    assert!(ended, "the commit of the user ends");
+    assert_eq!(git(&repo, &["log", "-1", "--format=%s"], Duration::from_secs(5)).unwrap(), "by the user");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, FAIL-1 (B4B-201): zendo ended its own commit and recorded its lock, and a live
+// process has the lock open. The lock stays while it does; then the next interval removes it.
+#[test]
+fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
+    let (base, repo, locks) = notes_repo("open-lock");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
+    assert!(run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700)).is_err());
+    git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
+    let lock = repo.join(".git/index.lock");
+    let mut holder = Command::new("sh").args(["-c", "exec 3<\"$1\"; sleep 30", "sh"]).arg(&lock).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), lock.exists());
+    // The holder ends before any check, so that a failed check leaves no process.
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(stays, "a process has the lock open");
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert!(!lock.exists());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, NOTESREP-18 (B4B-201): only a git of zendo that writes the index, and that starts
+// with no lock of the index, may leave a lock that zendo removes. The command is the first word
+// that is no option and no value of `-c`, as the stage gives it.
+#[test]
+fn only_a_git_that_writes_the_index_may_leave_a_lock() {
+    let (base, repo, _locks) = notes_repo("writers");
+    let stage = ["-c", "core.excludesFile=/dev/null", "--work-tree=/x", "read-tree", "-m", "-u", "a", "b"];
+    assert_eq!(super::command(&stage), "read-tree");
+    let may = |args: &[&str]| super::super::killed::may_leave_lock(&repo, &super::command(args));
+    for writer in [&["add", "-A"][..], &["commit", "-q"], &["merge", "x"], &["update-index", "-q", "--refresh"], &["checkout-index", "-a"], &stage] {
+        assert!(may(writer), "{writer:?}");
+    }
+    for reader in [&["fetch", "-q", "origin"][..], &["push", "origin"], &["status", "--porcelain"], &["-c", "commit", "fetch"]] {
+        assert!(!may(reader), "{reader:?}");
+    }
+    std::fs::write(repo.join(".git/index.lock"), "").unwrap();
+    assert!(!may(&["commit", "-q"]), "a lock that was there before the git is not zendo's");
+    let _ = std::fs::remove_dir_all(&base);
+}

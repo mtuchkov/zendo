@@ -27,7 +27,7 @@ pub(super) fn pull(repo: &Path, locks: &Path, branch: &str) -> Result<(), State>
     stage.end_pull(locks)?;
     run(repo, &["fetch", "-q", "origin", branch], LIMIT).map_err(State::Offline)?;
     let up = git(repo, &["rev-parse", "--verify", "FETCH_HEAD^{commit}"], LIMIT).map_err(failed)?;
-    stage.integrate(locks, &up, (HashSet::new(), false))
+    stage.integrate(locks, &up, HashSet::new())
 }
 
 /// The notes that a pull wrote, by their path in the repo.
@@ -36,32 +36,24 @@ type Written = HashSet<OsString>;
 impl Stage {
     /// A pull that did not end ends first: until it ends, no landed note goes into a commit.
     pub(super) fn end_pull(&self, locks: &Path) -> Result<(), State> {
-        self.mark().map_or(Ok(()), |(up, written)| self.integrate(locks, &up, (written, false)))
-    }
-
-    /// With no remote, a pull that a kill stopped ends with no network, and each note keeps the
-    /// text that it has here: the branch takes the commit of the pull, so the notes that it wrote
-    /// are no changes of this machine when the remote comes back (B4B-180).
-    pub(super) fn end_pull_here(&self, locks: &Path) -> Result<(), State> {
-        self.mark().map_or(Ok(()), |(up, written)| self.integrate(locks, &up, (written, true)))
+        self.mark().map_or(Ok(()), |(up, written)| self.integrate(locks, &up, written))
     }
 
     /// The notes, the branch, the index and the stage get the commit `up` of the remote. `written`
-    /// names the notes that this pull wrote before it stopped; with `here`, a note that changed
-    /// here keeps its text and opens no conflict.
-    pub(super) fn integrate(&self, locks: &Path, up: &str, (written, here): (Written, bool)) -> Result<(), State> {
+    /// names the notes that this pull wrote before it stopped.
+    pub(super) fn integrate(&self, locks: &Path, up: &str, written: Written) -> Result<(), State> {
         let failed = State::Failed;
         let head = head(&self.repo);
         let has = |head: &str| git(&self.repo, &["merge-base", "--is-ancestor", up, head], LIMIT).is_ok();
         if head.as_deref().is_some_and(has) {
             return self.pulling(None).and_then(|()| self.conflict_ended()).map_err(failed);
         }
-        let met = meet(&self.repo, locks, head.as_deref(), up, (&written, here))?;
+        let met = meet(&self.repo, locks, head.as_deref(), up, &written)?;
         if !met.open.is_empty() {
             return Err(self.conflict(locks, up, &met.open.iter().collect::<Vec<_>>()));
         }
         let mark = |note: Option<&OsString>| note.map_or_else(|| self.pulling(Some((up, &written))), |note| self.wrote(note));
-        let landed = land(&self.repo, &met.theirs, locks, (&written, here), &mark).map_err(failed)?;
+        let landed = land(&self.repo, &met.theirs, locks, &written, &mark).map_err(failed)?;
         let both = conflicted(&met.theirs, &landed);
         if !both.is_empty() {
             return Err(self.conflict(locks, up, &both));

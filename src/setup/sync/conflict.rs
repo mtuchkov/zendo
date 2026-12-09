@@ -24,15 +24,16 @@ pub(super) fn recheck(repo: &Path, locks: &Path) {
     }
 }
 
-/// With no remote, the notes stay on this machine as they are: a pull that a kill stopped ends
-/// with no network, each note keeping its text here (`end_pull_here`), and an open conflict ends,
-/// so that neither opens it again; the edits here go into the next commit (B4B-131, B4B-160,
-/// B4B-180).
+/// With no remote, the notes stay on this machine as they are. A pull that a kill stopped ends
+/// first with no network, as online: the branch takes its commit, so the notes that it wrote are
+/// no changes of this machine (B4B-180), and a note that changed here and there is a conflict,
+/// which stays until the note holds the text of the other machine (B4B-200). Then an open
+/// conflict ends, and the edits here go into the next commit (B4B-131, B4B-160).
 pub(super) fn no_remote(repo: &Path, locks: &Path) -> Result<(), State> {
     let stage = Stage::of(repo).map_err(State::Failed)?;
     if stage.mark().is_some() {
         stage.ready().and_then(|()| stage.follow()).map_err(State::Failed)?;
-        stage.end_pull_here(locks)?;
+        stage.end_pull(locks)?;
     }
     stage.conflict_ended().map_err(State::Failed)
 }
@@ -62,7 +63,7 @@ impl Stage {
         // A pull that a kill stopped ends first, with the notes that it wrote, as online (B4B-160).
         self.end_pull(locks)?;
         match self.read_conflict() {
-            Some((Some(up), _)) => self.integrate(locks, &up, (Default::default(), false)),
+            Some((Some(up), _)) => self.integrate(locks, &up, Default::default()),
             _ => Ok(()),
         }
     }

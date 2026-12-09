@@ -26,6 +26,10 @@ pub(super) fn fed<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8
 /// As `fed`, with the environment variables `env` for git: an index of its own, for example.
 pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, env: &[(&str, &OsStr)], limit: Duration) -> Result<Vec<u8>, String> {
     let started = std::time::SystemTime::now();
+    let name = command(args);
+    // Only a git of zendo that takes the lock of the index, which no lock holds now, may leave a
+    // lock that zendo removes (`killed.rs`, B4B-201).
+    let may_leave_lock = env.is_empty() && super::killed::may_leave_lock(repo, &name);
     let mut child = Command::new("git")
         .arg("-C")
         .arg(repo)
@@ -41,7 +45,6 @@ pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
     if let (Some(bytes), Some(mut pipe)) = (input, child.stdin.take()) {
         std::thread::spawn(move || std::io::Write::write_all(&mut pipe, &bytes));
     }
-    let name = args.iter().map(|a| a.as_ref().to_string_lossy()).find(|a| !a.starts_with('-')).unwrap_or_default();
     let (stdout, stderr) = (drain(child.stdout.take()), drain(child.stderr.take()));
     let end = Instant::now() + limit;
     let status = loop {
@@ -50,8 +53,7 @@ pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
             Ok(None) if Instant::now() >= end => {
                 let _ = child.kill();
                 let _ = child.wait();
-                // A git with the index of the repo may leave its lock: zendo records it (`killed.rs`).
-                if env.is_empty() {
+                if may_leave_lock {
                     super::killed::killed(repo, child.id(), started);
                 }
                 return Err(format!("git {name} took more than {} s", limit.as_secs()));
@@ -68,6 +70,13 @@ pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
         e if e.is_empty() => Err(format!("git {name} ended with {status}")),
         e => Err(e),
     }
+}
+
+/// The command of git in `args`: the first word that is no option and no value of `-c` or `-C`.
+fn command<S: AsRef<OsStr>>(args: &[S]) -> String {
+    let words: Vec<String> = args.iter().map(|a| a.as_ref().to_string_lossy().into_owned()).collect();
+    let valued = |i: usize| i > 0 && matches!(words[i - 1].as_str(), "-c" | "-C");
+    words.iter().enumerate().find(|(i, w)| !w.starts_with('-') && !valued(*i)).map(|(_, w)| w.clone()).unwrap_or_default()
 }
 
 /// A thread that reads `pipe` to its end.

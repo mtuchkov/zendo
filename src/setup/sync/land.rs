@@ -60,13 +60,13 @@ pub(super) fn diff_all(repo: &Path, from: &str, to: &str) -> Result<Vec<Change>,
 /// mark of the pull names exactly the notes that hold the pulled text. A note of `written`, which
 /// this pull wrote before it stopped, holds a change of this machine on top of the pulled text
 /// when it changed since, also back to its old text (B4B-71, B4B-104). What became of each.
-pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, (written, here): (&HashSet<OsString>, bool), mark: &dyn Fn(Option<&OsString>) -> Result<(), String>) -> Result<Vec<Landed>, String> {
+pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, written: &HashSet<OsString>, mark: &dyn Fn(Option<&OsString>) -> Result<(), String>) -> Result<Vec<Landed>, String> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
     let ids: Vec<&str> = changes.iter().flat_map(|c| [c.old.as_str(), c.new.as_str()]).filter(|id| !absent(id)).collect();
     let blobs = blobs(repo, &ids)?;
-    let check = |c: &Change| put(repo, locks, c, &blobs, (false, written.contains(&c.path), here)).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
+    let check = |c: &Change| put(repo, locks, c, &blobs, (false, written.contains(&c.path))).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
     let checked: Vec<Landed> = changes.iter().map(check).collect();
     let stop = checked.iter().any(|l| !matches!(l, Landed::Done | Landed::Ready));
     if stop || !checked.contains(&Landed::Ready) {
@@ -74,7 +74,7 @@ pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, (written, here
     }
     mark(None)?;
     let write = |c: &Change| {
-        let landed = put(repo, locks, c, &blobs, (true, written.contains(&c.path), here)).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
+        let landed = put(repo, locks, c, &blobs, (true, written.contains(&c.path))).unwrap_or_else(|e| Landed::Failed(format!("{}: {e}", Path::new(&c.path).display())));
         if landed == Landed::Wrote {
             mark(Some(&c.path))?;
         }
@@ -85,7 +85,7 @@ pub(super) fn land(repo: &Path, changes: &[Change], locks: &Path, (written, here
 
 /// The note of `change` with the contents of its blobs. A blob that git does not give is a
 /// failure, never an empty note.
-fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>, write: (bool, bool, bool)) -> std::io::Result<Landed> {
+fn put(repo: &Path, locks: &Path, change: &Change, blobs: &HashMap<String, Vec<u8>>, write: (bool, bool)) -> std::io::Result<Landed> {
     let side = |mode: &str, id: &str| match absent(id) {
         true => Ok(None),
         false => blobs.get(id).map(|b| Some(Entry::of(mode, b))).ok_or_else(|| std::io::Error::other(format!("git has no object {id}"))),
@@ -154,10 +154,10 @@ impl Entry {
 }
 
 /// The note `change.path` gets the new side when it holds the old one, under the lock of the
-/// writer; with `write` false it is only checked. A note that changed here is a conflict, or keeps
-/// its text with `here`. A note that this pull wrote before (`wrote`)
+/// writer; with `write` false it is only checked. A note that changed here is a conflict. A note
+/// that this pull wrote before (`wrote`)
 /// keeps its text, whatever it is now, as a change of this machine.
-fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), (write, wrote, here): (bool, bool, bool)) -> std::io::Result<Landed> {
+fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>, Option<Entry>), (write, wrote): (bool, bool)) -> std::io::Result<Landed> {
     let path = repo.join(&change.path);
     // The folder before the lock: the lock file is named by the real path of the note.
     if let (true, Some(_), Some(folder)) = (write, &new, path.parent()) {
@@ -172,8 +172,7 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
         return Ok(Landed::Done);
     }
     if now != old {
-        // With `here`, the text of this machine stays (a pull of a repo with no remote, B4B-180).
-        return Ok(if here { Landed::Done } else { Landed::Conflict });
+        return Ok(Landed::Conflict);
     }
     if !write {
         return Ok(Landed::Ready);
@@ -241,7 +240,7 @@ pub(super) fn holding(repo: &Path, changes: &[&Change], locks: &Path) -> Result<
     }
     let ids: Vec<&str> = changes.iter().flat_map(|c| [c.old.as_str(), c.new.as_str()]).filter(|id| !absent(id)).collect();
     let blobs = blobs(repo, &ids)?;
-    Ok(changes.iter().map(|c| put(repo, locks, c, &blobs, (false, false, false)).is_ok_and(|l| l == Landed::Done)).collect())
+    Ok(changes.iter().map(|c| put(repo, locks, c, &blobs, (false, false)).is_ok_and(|l| l == Landed::Done)).collect())
 }
 
 #[cfg(test)]

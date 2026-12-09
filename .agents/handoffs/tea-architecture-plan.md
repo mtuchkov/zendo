@@ -96,6 +96,11 @@ does the work of PgDn, Down and End in the size of the screen, not of the text (
 with a margin: the head (Home), the tail (End) and the place of the view; together within
 10 MB; the rest stays on disk and is read by a command off the loop (a read of up to about
 5 MiB fits 8 ms with a cold cache). A draft requirement goes to the user before an ID.
+The user added (2026-12-08): while the user scrolls (scroll, PgDn, PgUp held or repeated), prefetch
+in a streaming way: ahead of the view, as many screens as the user has scrolled so far, so the
+buffers are not processed again at each move of the window; each document keeps its buffers in
+a ring (circular buffer) of its own, so the buffers of one document never push out those of
+another.
 
 Drafts for the review of the user (no ID until approved):
 - (A4, NOTESREP) "If the system ends its own git of the notes sync at the time limit, and the lock
