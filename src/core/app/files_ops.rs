@@ -31,6 +31,7 @@ impl Files {
     /// `act` is the action of the key in `[question]`; `esc` is fixed (PANES-48).
     pub(super) fn key_prompt(&mut self, k: KeyEvent, act: Option<crate::keys::QuestionAct>, root: &Path) -> Option<Effect> {
         let mut prompt = self.prompt.take()?;
+        self.prompt_asked = Some(prompt.clone());
         let Some(text) = prompt.field_mut() else {
             return match (&prompt, act) {
                 (FilePrompt::Delete(rel), Some(crate::keys::QuestionAct::Yes)) => self.delete(root, rel),
@@ -148,7 +149,7 @@ impl Files {
     }
 
     /// The folder `old` is `target` now, by a move that the library did not follow at its ask: the
-    /// notes in it are in the new folder (B4B-190).
+    /// notes in it, and the open document, are in the new folder (B4B-190, B4B-243).
     pub(super) fn moved_inside(&mut self, old: &Path, target: &Path) {
         let inside = |path: &Path| path.strip_prefix(old).ok().filter(|rest| !rest.as_os_str().is_empty()).map(|rest| target.join(rest));
         for note in self.notes.edit().iter_mut() {
@@ -156,11 +157,16 @@ impl Files {
                 *note = Note::of(&to, note.body().to_string(), note.modified);
             }
         }
-        // The loads look at the files of the folder under its new name (B4B-224).
-        for path in self.extra.iter_mut() {
+        // The loads look at the files of the folder under its new name (B4B-224); the open
+        // document and the note of a spec task follow it too (B4B-243).
+        for path in self.extra.iter_mut().chain([&mut self.current, &mut self.as_is].into_iter().flatten()) {
             if let Some(to) = inside(path) {
                 *path = to;
             }
+        }
+        // The file that opens has another name: its answer names the old one (DOC-12).
+        if self.opening().is_some_and(|p| inside(p).is_some()) {
+            self.drop_open();
         }
         self.fill_notes_view(self.today);
     }

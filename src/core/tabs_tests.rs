@@ -210,3 +210,18 @@ fn the_cross_of_a_copy_closes_the_copy() {
     assert!(did(&mut t, Msg::CloseAt(1)));
     assert_eq!((paths(&t), t.index()), (vec!["a.md", "b.md"], 1));
 }
+
+#[test]
+fn the_jumps_of_a_file_in_a_renamed_folder_follow_it() {
+    // TABS-14, JUMP-2 (B4B-223, B4B-244): the way back of a file in the folder `docs/f` goes on
+    // after the rename of the folder to `docs/g`, under the new name; a folder `docs/fx` beside it
+    // keeps its name.
+    let mut t = Tabs::default();
+    let jump = |path: &str, line| Jump { back: LastDoc { path: path.into(), ..LastDoc::default() }, line };
+    t.update(Msg::Jump(jump("docs/f/a.md", 10)));
+    t.update(Msg::Jump(jump("docs/fx/a.md", 20)));
+    t.update(Msg::Rename { old: "docs/f".into(), new: "docs/g".into() });
+    assert!(t.last_jump("docs/f/a.md").is_none(), "the old name has no way back");
+    assert_eq!(t.last_jump("docs/g/a.md").map(|j| (j.back.path.as_str(), j.line)), Some(("docs/g/a.md", 10)));
+    assert_eq!(t.last_jump("docs/fx/a.md").map(|j| j.line), Some(20));
+}

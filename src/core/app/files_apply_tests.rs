@@ -623,3 +623,62 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
     assert!(said.iter().any(|cmd| matches!(cmd, Cmd::NoteFollowed { asked } if *asked == at("g/a.md"))), "{said:?}");
     assert!(!app.docs.moves_wait(), "the title move ended");
 }
+
+#[test]
+fn the_open_document_follows_a_renamed_folder() {
+    // FILES-13, TABS-14 (B4B-243): the open note `f/a.md` in write mode, and the answer of the
+    // rename of its folder `f` to `g` from the tree: the library, not only the editor, has the
+    // document as `g/a.md`.
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, mut cmds) = one_note(&at("f/a.md"));
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    crate::core::app::files::start_write(&mut app, &mut cmds, false);
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    assert_eq!(app.docs.files().current(), Some(&at("f/a.md")));
+    let done = Msg::FileDone { op: FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }, result: Ok(None) };
+    drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
+    assert_eq!(app.docs.writer().path(), Some(&at("g/a.md")), "the editor follows the folder");
+    assert_eq!(app.docs.files().current(), Some(&at("g/a.md")), "the library follows the folder");
+}
+
+#[test]
+fn a_rename_of_a_folder_that_holds_a_waiting_tree_move_waits() {
+    // FILES-13, S76-36 (B4B-222, B4B-244): while the rename of `p/f` to `p/g` from the tree waits,
+    // a rename of the folder `p` that holds it waits too, and the screen says why; after the
+    // answer it goes.
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, _) = one_note(&at("p/f/a.md"));
+    let rename = |old: &str, target: &str| FileOp::Move { old: at(old), target: at(target), done: Some("renamed") };
+    assert!(goes(&mut app, rename("p/f", "p/g")), "the first rename goes");
+    assert!(!goes(&mut app, rename("p", "q")), "the rename of the folder that holds it waits");
+    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    let done = Msg::FileDone { op: rename("p/f", "p/g"), result: Ok(None) };
+    drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
+    assert!(goes(&mut app, rename("p", "q")), "after the answer it goes");
+}
+
+#[test]
+fn a_question_whose_operation_waits_stays_open_with_its_name() {
+    // FILES-16, S76-36 (B4B-245): while the rename of `f` to `g` from the tree waits, the question
+    // of a new file with the name `f/n` typed and `enter`: no file command goes, the screen says
+    // why, and the question stays open with the typed name.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, _) = one_note(&at("f/a.md"));
+    app.cfg.root = PathBuf::from("/r");
+    assert!(goes(&mut app, FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }), "the rename goes");
+    let mut cmds = crate::core::app::Commands::default();
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act: crate::core::app::TreeAct::New { folder: false }, works: false }));
+    let typed = "docs/notes/f/n".to_string();
+    let text = |app: &App| app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string());
+    let suggested = text(&app).unwrap_or_default();
+    for _ in 0..suggested.chars().count() {
+        super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace));
+    }
+    typed.chars().for_each(|c| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c))));
+    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Enter));
+    let said = crate::core::app::step::finish(&mut app, cmds);
+    assert!(!said.iter().any(|cmd| matches!(cmd, Cmd::File(_))), "{said:?}");
+    assert!(app.status.flash().as_ref().is_some_and(|(text, _)| text.contains("waits")), "the screen says why");
+    assert_eq!(text(&app), Some(typed), "the question stays with the typed name");
+}

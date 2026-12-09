@@ -62,8 +62,10 @@ pub struct Files {
     shown_for: Option<PathBuf>,
     /// `alt-/`: the find panel and the recent files (FIND-1).
     find: Find,
-    /// `delete`, `f2` or `m` on a file: the question in the status bar.
+    /// `delete`, `f2` or `m` on a file: the question in the status bar; and the last question
+    /// that got a key, which opens again when its operation waits (B4B-245).
     prompt: Option<FilePrompt>,
+    prompt_asked: Option<FilePrompt>,
     /// The folders that the path of the question can go on with, as the runtime listed them.
     folders: ops::Folders,
     /// The worktree views: the popup before a file action, the recap timer.

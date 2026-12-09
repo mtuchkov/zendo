@@ -18,6 +18,8 @@ pub enum Msg {
     /// A key while a question about a file is open, with its action of `[question]`, in the
     /// repository `root`.
     Prompt { key: KeyEvent, act: Option<crate::keys::QuestionAct>, root: PathBuf },
+    /// The operation of the last question waits: the question opens again with its text (B4B-245).
+    AskAgain,
     /// `project-structure.toml` as the runtime read it; the tree view `saved` and `all` of the state.
     Structure { now: Box<StructureNow>, saved: String, all: bool },
     /// The runtime did the file operation `op` at `at`, or refused it.
@@ -94,6 +96,10 @@ impl Files {
             Msg::Tree { act, works } => self.tree_act(act, works),
             Msg::Confirm(yes) => self.key_confirm(yes),
             Msg::Prompt { key, act, root } => self.key_prompt(key, act, &root),
+            Msg::AskAgain => {
+                self.prompt = self.prompt.take().or_else(|| self.prompt_asked.take());
+                None
+            }
             Msg::Structure { now, saved, all } => self.structure_loaded(*now, &saved, all),
             Msg::Done { op, result, at } => self.done(op, result, at),
             Msg::Loaded { ticket, notes, gone, waiting, busy } => {

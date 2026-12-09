@@ -55,13 +55,16 @@ impl Moves {
         }
     }
 
-    /// The move to `target` is done: the moves from there that waited for it go to the runtime.
+    /// The move to `target` is done: the first move from there that waited for it goes to the
+    /// runtime. A later move from there waits for the move before it, which goes to `target`
+    /// again (B4B-242).
     pub(super) fn release(&mut self, target: &Path) -> Vec<(PathBuf, PathBuf)> {
-        let held = self.0.iter_mut().filter(|ask| !ask.sent && ask.old == target);
+        let held = self.0.iter_mut().find(|ask| !ask.sent && ask.old == target);
         held.map(|ask| {
             ask.sent = true;
             (ask.old.clone(), ask.new.clone())
         })
+        .into_iter()
         .collect()
     }
 

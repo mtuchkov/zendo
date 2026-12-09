@@ -216,6 +216,8 @@ fn take_back(app: &mut App, cmds: &mut Commands, old: &Path, target: &Path) {
 fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
     if let Some(path) = waits_for_a_move(app, &op) {
         crate::core::app::info::flash(app, format!("the move of {} waits: try again in a moment", crate::core::app::info::rel(app, &path)));
+        // The question opens again with the typed name (B4B-245).
+        docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskAgain));
     } else if !super::conflict::holds_op(app, cmds, &op) {
         // The core follows a move of the tree at its answer: until then a file operation of the
         // tree on its names waits (B4B-221, B4B-222).
