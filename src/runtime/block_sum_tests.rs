@@ -40,18 +40,19 @@ fn swapped(text: &[u8], a: usize, b: usize) -> Vec<u8> {
     words.concat()
 }
 
-// A6b draft (read off the loop), A6W-42: a change of the top bit of one word and of bit 28 of the
-// next word, or of the next word of its lane, or of the two top bits of a word and of a byte of the
+// A6b draft (read off the loop), A6W-42, A6W-53: a change of the top bit of one word and of bit 28
+// or bit 63 of the next word, or of the next word of its lane, or of the two top bits of a word and of a byte of the
 // next, changes the sum, at each word of a block.
 #[test]
 fn a_change_of_two_bits_in_two_words_changes_the_sum() {
     let text = bytes(64 << 10);
     let whole = Sum::of(&text);
-    for (word, next) in (0..text.len() / 8 - 4).flat_map(|word| [(word, word + 1), (word, word + 4)]) {
+    let pairs = (0..text.len() / 8 - 4).flat_map(|word| [(word, word + 1, 3, 0x10), (word, word + 4, 3, 0x10), (word, word + 4, 7, 0x80), (word, word + 1, 7, 0x80)]);
+    for (word, next, byte, bit) in pairs {
         let mut changed = text.clone();
         changed[8 * word + 7] ^= 0x80;
-        changed[8 * next + 3] ^= 0x10;
-        assert_ne!(Sum::of(&changed), whole, "words {word} and {next}");
+        changed[8 * next + byte] ^= bit;
+        assert_ne!(Sum::of(&changed), whole, "words {word} and {next}, bit {bit:#x} of byte {byte}");
     }
     assert_ne!(Sum::of(b"abcdefg\xE1abcd"), Sum::of(b"abcdefgaabct"));
     for (top, next) in [(0xC0u8, 0x01u8), (0x40, 0x80), (0xC0, 0xFF)] {

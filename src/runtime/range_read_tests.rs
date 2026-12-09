@@ -279,26 +279,41 @@ fn write_at(path: &Path, at: u64, text: &[u8]) {
     file.write_all(text).unwrap();
 }
 
+/// Rewrites four bytes at `at` in place as newlines, in a file of `lines` lines that grows by a
+/// line before each read, with the view on `view`: the commands run until the view shows its
+/// lines, fewer than `limit`.
+fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usize>, limit: usize) {
+    let path = file_with(name, &log_lines(lines));
+    let mut docs = crate::core::docs::large::LargeDocs::default();
+    let (doc, cmds) = docs.open(path.clone(), LOG);
+    assert!(drive(&mut docs, cmds, 50, || {}) < 50);
+    write_at(&path, at, b"\n\n\n\n");
+    let mut lines = lines;
+    let mut grow = || {
+        append_line(&path, lines);
+        lines += 1;
+    };
+    let show = docs.show(doc, view.clone());
+    let run = drive(&mut docs, show, 200, &mut grow);
+    assert!(run < limit, "scans and reads without an end: {run} commands");
+    assert_eq!(docs.get(doc).unwrap().failed(), None);
+    assert_eq!(rows_of(&docs, doc, view.clone()), lines_of(&path, view), "the numbers of the lines after the rewrite");
+}
+
 // A6b draft (read off the loop), A6W-40: a rewrite in place of a block that no window holds, in a
 // file that grows before each read, ends: the scan after the read that saw the change checks the
 // block of that read, and the view shows the new text with the line numbers of the file.
 #[test]
 fn a_rewritten_block_in_a_growing_file_ends() {
-    let path = file_with("zendo-range-read-rewrite-grows", &log_lines(1300));
-    let mut docs = crate::core::docs::large::LargeDocs::default();
-    let (doc, cmds) = docs.open(path.clone(), LOG);
-    assert!(drive(&mut docs, cmds, 50, || {}) < 50);
-    write_at(&path, 600_100, b"\n\n\n\n");
-    let mut lines = 1300;
-    let mut grow = || {
-        append_line(&path, lines);
-        lines += 1;
-    };
-    let show = docs.show(doc, 640..642);
-    let run = drive(&mut docs, show, 200, &mut grow);
-    assert!(run < 16, "scans and reads without an end: {run} commands");
-    assert_eq!(docs.get(doc).unwrap().failed(), None);
-    assert_eq!(rows_of(&docs, doc, 640..642), lines_of(&path, 640..642), "the numbers of the lines after the rewrite");
+    rewrite_while_growing("zendo-range-read-rewrite-grows", (1300, 600_100), 640..642, 16);
+}
+
+// A6b draft (read off the loop), A6W-40, A6W-53: the same for block 30 of 40, which the spot
+// reaches only in its fourth scan: the check of the bytes of the read that saw the change ends it
+// at the first scan, in 8 commands (a scan, three reads, a scan, three reads).
+#[test]
+fn a_rewritten_late_block_in_a_growing_file_ends() {
+    rewrite_while_growing("zendo-range-read-rewrite-late", (2600, 1_970_100), 1990..1992, 12);
 }
 
 // A6b draft (read off the loop), A6W-41: a rewrite in place of a block that no window holds, plus
@@ -323,4 +338,31 @@ fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
     }
     assert_eq!(docs.get(doc).unwrap().lines(), Some(1307));
     assert_eq!(rows_of(&docs, doc, 1290..1300), lines_of(&path, 1290..1300));
+}
+
+/// For each line of `lines`: its append, a touch of the watch, and a view at the tail.
+fn grow_and_touch(docs: &mut crate::core::docs::large::LargeDocs, doc: u64, path: &Path, lines: Range<usize>) {
+    for line in lines {
+        append_line(path, line);
+        let touched = docs.touched(doc);
+        assert!(drive(docs, touched, 50, || {}) < 50);
+        let show = docs.show(doc, line - 10..line);
+        assert!(drive(docs, show, 50, || {}) < 50);
+    }
+}
+
+// A6b draft (read off the loop), A6W-41, A6W-50: in a file that grows before each scan, the spot
+// goes round the old length and starts from 0 again: a rewrite after the spot passed the end is
+// found within 3 scans (20 blocks, a budget of 8 blocks).
+#[test]
+fn a_rewrite_after_the_spot_passed_the_end_is_found() {
+    let path = file_with("zendo-range-read-spot-round", &log_lines(1300));
+    let mut docs = crate::core::docs::large::LargeDocs::default();
+    let (doc, cmds) = docs.open(path.clone(), LOG);
+    assert!(drive(&mut docs, cmds, 50, || {}) < 50);
+    grow_and_touch(&mut docs, doc, &path, 1300..1304);
+    write_at(&path, 600_100, b"\n\n\n\n");
+    grow_and_touch(&mut docs, doc, &path, 1304..1307);
+    let file = std::fs::read_to_string(&path).unwrap().lines().count();
+    assert_eq!(docs.get(doc).unwrap().lines(), Some(file));
 }

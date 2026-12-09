@@ -44,8 +44,11 @@ impl super::Large {
                 return cmds;
             }
         };
+        // The spot goes round the old length, also while the file grows: once it reached the old
+        // end, the next scan checks from 0 again (A6W-41, A6W-50).
         if let Some(old) = old.as_ref().filter(|_| grown) {
-            self.spot = self.spot(old.stamp.len).end;
+            let end = self.spot(old.stamp.len).end;
+            self.spot = if end < old.stamp.len { end } else { 0 };
         }
         let kept = old.map(|old| old.windows).filter(|_| grown);
         let windows = kept.and_then(|mut windows| windows.grow(scan.index.clone()).then_some(windows));

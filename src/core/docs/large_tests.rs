@@ -521,3 +521,52 @@ fn a_stopped_document_shows_again_after_the_watch() {
     large.update(answer(&read_of(&reads, Part::Head), &text));
     assert_eq!(shown(&large, 0..2), ["line 00", "line 01"]);
 }
+
+// A6b draft (read off the loop), A6W-41, A6W-50: in a file that grows before each scan, the spot
+// goes round the old length: once it reached the end, the next scan checks from 0 again.
+#[test]
+fn the_spot_starts_again_in_a_growing_file() {
+    let mut text = long_text(300);
+    let (mut large, _) = scanned(&text);
+    for spot in [0..1024, 1024..2048, 2048..2718, 0..1024, 1024..2048] {
+        let scan = scan_in(&large.touched());
+        let LargeCmd::Index { held, .. } = &scan else { unreachable!() };
+        assert!(held.contains(&spot), "{spot:?} in {held:?}");
+        text.push_str("line xxx\n");
+        large.update(grown_scan(&scan, &text));
+    }
+}
+
+// A6b draft (read off the loop), A6W-40, A6W-53: the bytes of the read that saw a change are
+// checked until a scan ends well, and not by the scans after it.
+#[test]
+fn a_good_scan_ends_the_doubt() {
+    let text = long_text(300);
+    let (mut large, _) = scanned(&text);
+    let place = read_of(&large.show(200..202), Part::Place);
+    let LargeCmd::Read { read, .. } = &place else { unreachable!() };
+    let doubt = read.bytes.clone();
+    let scan = scan_in(&large.update(failing(&place, Failure::Changed)));
+    let LargeCmd::Index { held, .. } = &scan else { unreachable!() };
+    assert!(held.contains(&doubt));
+    large.update(answer(&scan, &text));
+    let LargeCmd::Index { held, .. } = scan_in(&large.touched()) else { unreachable!() };
+    assert!(!held.contains(&doubt), "{doubt:?} in {held:?}");
+}
+
+// A6b draft (read off the loop), A6W-43, A6W-53: a touch while a scan runs that then fails, or
+// that stops the owner, still gives one more scan.
+#[test]
+fn a_touch_while_a_scan_fails_scans_once_more() {
+    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
+    assert!(large.touched().is_empty());
+    scan_in(&large.update(failing(&scan_in(&cmds), Failure::Failed("EIO".into()))));
+    let (mut large, cmds) = Large::open(3, "/docs/log.md".into(), SHAPE);
+    let mut scan = scan_in(&cmds);
+    for _ in 1..RETRIES {
+        scan = scan_in(&large.update(failing(&scan, Failure::Changed)));
+    }
+    assert!(large.touched().is_empty());
+    scan_in(&large.update(failing(&scan, Failure::Changed)));
+    assert!(!large.stopped, "the touch ends the stop");
+}
