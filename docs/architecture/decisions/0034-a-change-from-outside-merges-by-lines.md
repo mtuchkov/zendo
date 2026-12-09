@@ -8,7 +8,7 @@ sources:
   - "ADR 0014 (operations on a text for undo and redo), ADR 0029 (the backup name~~)"
 ---
 
-# 0032 A change from outside merges by lines
+# 0034 A change from outside merges by lines
 
 ## Context
 

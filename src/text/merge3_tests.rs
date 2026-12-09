@@ -461,7 +461,7 @@ fn against_git(name: &str, triples: &[(String, String, String, bool)]) -> usize 
     wrong
 }
 
-// WRITE-12, WRITE-18 (S74-24, ADR 0032): the sets of the ADR against `git merge-file`, which take
+// WRITE-12, WRITE-18 (S74-24, ADR 0034): the sets of the ADR against `git merge-file`, which take
 // minutes: `cargo test --release --lib merge3::tests::the_sets_of_the_adr -- --ignored --nocapture`.
 // Single edits: each base of up to four lines of `a`, `b` and blank lines, each single edit a side
 // (`single_edits`), each pair, as files and as texts of the editor. Two edits: each base of up to

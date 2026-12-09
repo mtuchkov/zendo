@@ -1,5 +1,5 @@
 //! A three-way merge by lines, the diff3 of `git merge-file` (WRITE-12, WRITE-18, the draft ADR
-//! 0032): the changes of two texts from one base, each a list of hunks of lines. Hunks of the two
+//! 0034): the changes of two texts from one base, each a list of hunks of lines. Hunks of the two
 //! sides that change a common line of the base, or that touch, form one chunk: the two sides of a
 //! chunk meet unless they make the same text there (S74-15). Only hunks that stand apart merge,
 //! each whole, so no line of either side breaks (S74-4, S74-5). The merge also gives the changes

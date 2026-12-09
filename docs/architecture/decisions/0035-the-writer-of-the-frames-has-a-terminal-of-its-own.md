@@ -8,7 +8,7 @@ sources:
   - "ADR 0028 (a core that decides and a runtime that does)"
 ---
 
-# 0033 The writer of the frames has a terminal of its own
+# 0035 The writer of the frames has a terminal of its own
 
 ## Context
 

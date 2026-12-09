@@ -952,7 +952,7 @@ its old name; a direct write becomes a message (`a.focus = X` becomes `a.focus_o
     buffer"; 8.1d summed the updates and the view, which leaves out the loop's own work (0.28 ms
     p50, 5.5 ms at most). Default: the clock starts at the first message that makes the loop draw
     and stops at the filled buffer, as the spec words it.
-    (C37, 2026-12-08, ADR 0033) Two open questions in the draft ADR 0033 (the writer's own
+    (C37, 2026-12-08, ADR 0035) Two open questions in the draft ADR 0035 (the writer's own
     terminal): the stdout fallback may still put part of a frame after the way back when that
     terminal blocks at a panic (default: keep the fallback); the way back waits for a terminal that
     never reads (default: accept).

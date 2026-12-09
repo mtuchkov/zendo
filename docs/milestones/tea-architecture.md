@@ -88,6 +88,6 @@ Not completed: the user has not reviewed this record.
   terminals and the exit. The checks at 80 × 24 and the acceptance with real Claude did not run.
 
 Open for the user: the time budget on very large notes and lines; the choices of the
-measurements; the questions of ADR 0033 on the terminal of the frame writer; the words for Enter
+measurements; the questions of ADR 0035 on the terminal of the frame writer; the words for Enter
 inside an indent; the text of the open question of ATTN-1; a run where zendo ignored every key,
 not reproduced; the numbers of the core baseline; the four specifications and their parent.
