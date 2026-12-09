@@ -683,7 +683,7 @@ fn a_question_whose_operation_waits_stays_open_with_its_name() {
     assert_eq!(text(&app), Some(typed.clone()), "the question stays with the typed name");
     // B4B-261, B4B-280: the line of the question on the screen shows the typed name, the way out
     // and why it waits, also on 80 columns.
-    for width in [160, 80] {
+    for width in [160, 80, 60] {
         let last = last_row(&mut app, width);
         assert!(last.contains(&typed) && last.contains("waits") && last.contains("esc cancel"), "{width}: {last}");
     }
@@ -830,4 +830,90 @@ fn the_note_of_a_spec_task_follows_a_renamed_folder() {
     let done = Msg::FileDone { op: FileOp::Move { old: at("f"), target: at("g"), done: Some("renamed") }, result: Ok(None) };
     drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
     assert!(app.docs.files().as_is(&at("g/a.md")), "the note shows as it is under its new name");
+}
+
+#[test]
+fn the_note_of_a_spec_task_that_opens_follows_its_rename() {
+    // SPEC-11, DOC-12 (B4B-312): `f/a.md` shows; the open of `f/b.md`, the note of a spec task,
+    // waits when the tree renames it to `f/c.md`: the open goes on as `f/c.md`, and the note shows
+    // as it is under its new name.
+    let at = |name: &str| PathBuf::from("/r/docs/notes").join(name);
+    let (mut app, mut cmds) = one_note(&at("f/a.md"));
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/a.md"));
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::KeepAsIs(at("f/b.md"))));
+    crate::core::app::files::open_file(&mut app, &mut cmds, at("f/b.md"));
+    drop(crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds)));
+    assert!(app.docs.files().as_is(&at("f/b.md")) && app.docs.files().opening() == Some(&at("f/b.md")));
+    let done = Msg::FileDone { op: FileOp::Move { old: at("f/b.md"), target: at("f/c.md"), done: Some("renamed") }, result: Ok(None) };
+    drop(crate::core::app::step::update(&mut app, done, crate::testing::now()));
+    assert_eq!(app.docs.files().opening(), Some(&at("f/c.md")), "the open follows the file");
+    assert!(app.docs.files().as_is(&at("f/c.md")), "the note shows as it is under its new name");
+}
+
+/// The question that the tree act `act` opens, with the field set to `typed` and the cursor
+/// `left` chars before its end; then the tree moves `old` to `new`, from the root `/r`.
+fn question_then_move(act: crate::core::app::TreeAct, (typed, left): (Option<&str>, usize), (old, new): (&str, &str)) -> App {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    let (mut app, mut cmds) = one_note(&PathBuf::from("/r/docs/notes/f/a.md"));
+    app.cfg.root = PathBuf::from("/r");
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Tree { act, works: false }));
+    if let Some(typed) = typed {
+        let now = app.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().chars().count()).unwrap_or_default();
+        (0..now).for_each(|_| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Backspace)));
+        typed.chars().for_each(|c| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char(c))));
+    }
+    (0..left).for_each(|_| super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Left)));
+    super::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::PromptMoved { old: old.into(), new: new.into() }));
+    drop(crate::core::app::step::finish(&mut app, cmds));
+    app
+}
+
+/// The text of the field of the question, and its cursor.
+fn field_of(app: &App) -> Option<(String, usize)> {
+    app.docs.files().prompt().and_then(|p| p.field()).map(|f| (f.text().to_string(), f.cursor()))
+}
+
+#[test]
+fn a_new_name_typed_as_the_moved_path_stays() {
+    // FILES-13, FILES-16 (B4B-310): a new folder or file typed as the very path that the tree
+    // moves names the place that the move frees: it stays; a path under a moved folder follows it,
+    // with its end `/` (B4B-313).
+    use crate::core::app::TreeAct;
+    let cases = [
+        (TreeAct::New { folder: true }, "docs/notes/f", ("docs/notes/f", "docs/notes/g"), "docs/notes/f"),
+        (TreeAct::New { folder: false }, "docs/notes/a.md", ("docs/notes/a.md", "docs/notes/b.md"), "docs/notes/a.md"),
+        (TreeAct::New { folder: false }, "docs/notes/f/", ("docs/notes/f", "docs/notes/g"), "docs/notes/g/"),
+        (TreeAct::New { folder: true }, "docs/notes/f/s", ("docs/notes", "docs/n2"), "docs/n2/f/s"),
+    ];
+    for (act, typed, moved, want) in cases {
+        let app = question_then_move(act, (Some(typed), 0), moved);
+        assert_eq!(field_of(&app).map(|(text, _)| text).as_deref(), Some(want), "{typed} after {moved:?}");
+    }
+}
+
+#[test]
+fn the_cursor_keeps_its_place_in_the_typed_path() {
+    // TEXT-1, FILES-16 (B4B-311): the cursor after `docs/notes/f`, in `docs/notes/f/n`, stays
+    // after the folder when the tree renames it to `gg`; a key then goes there.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    let mut app = question_then_move(crate::core::app::TreeAct::New { folder: false }, (Some("docs/notes/f/n"), 2), ("docs/notes/f", "docs/notes/gg"));
+    assert_eq!(field_of(&app), Some(("docs/notes/gg/n".to_string(), 13)));
+    let mut cmds = crate::core::app::Commands::default();
+    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::from(KeyCode::Char('x')));
+    assert_eq!(field_of(&app).map(|(text, _)| text).as_deref(), Some("docs/notes/ggx/n"));
+}
+
+#[test]
+fn the_file_of_a_question_follows_a_move() {
+    // FILES-13, FILES-16 (B4B-310, B4B-313): the rename question of `f/a.md` with its name not
+    // changed follows the rename of the file, name and all, so `enter` moves nothing; the move
+    // question of `f/a.md` to the folder `f` follows the rename of `docs/notes`.
+    use crate::core::app::{FilePrompt, TreeAct};
+    let rename = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'r'), (None, 0), ("docs/notes/f/a.md", "docs/notes/f/b.md"));
+    let prompt = rename.docs.files().prompt().cloned();
+    assert!(matches!(&prompt, Some(FilePrompt::Rename(rel, name)) if rel.as_path() == std::path::Path::new("docs/notes/f/b.md") && name.text() == "b.md"), "{prompt:?}");
+    let moved = question_then_move(TreeAct::File(Some("docs/notes/f/a.md".into()), 'm'), (None, 0), ("docs/notes", "docs/n2"));
+    let prompt = moved.docs.files().prompt().cloned();
+    assert!(matches!(&prompt, Some(FilePrompt::Move(rel, folder)) if rel.as_path() == std::path::Path::new("docs/n2/f/a.md") && folder.text() == "docs/n2/f"), "{prompt:?}");
 }
