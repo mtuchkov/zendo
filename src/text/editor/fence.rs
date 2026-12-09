@@ -72,10 +72,17 @@ impl Editor {
         // A selection that ends at the start of a line does not take that line.
         let r2 = if c2 == 0 { r2 - 1 } else { r2 };
         let fenced = r2 > r1 && fence(&self.lines[r1]).is_some() && fence(&self.lines[r2]).is_some();
+        // A text of only the two fences keeps one empty line.
+        let emptied = fenced && self.lines.len() == 2;
         if fenced {
             self.lines.remove(r2);
             self.lines.remove(r1);
-            (self.row, self.col) = (r2 - 2, self.len(r2 - 2));
+            if emptied {
+                self.lines.push(String::new());
+            }
+            // The cursor at the end of the last line between the fences; with none, at the end of
+            // the line before them, or at the start of the text.
+            (self.row, self.col) = r2.checked_sub(2).map_or((0, 0), |row| (row, self.len(row)));
         } else {
             let indent: String = self.lines[r1].chars().take_while(|c| *c == ' ').collect();
             self.lines.insert(r2 + 1, format!("{indent}```"));
@@ -84,6 +91,6 @@ impl Editor {
         }
         self.anchor = None;
         // The lines between the fences moved: from the first fence to the last one.
-        self.touch(r1..if fenced { r2 - 1 } else { r2 + 3 });
+        self.touch(r1..if fenced { (r2 - 1).max(r1 + usize::from(emptied)) } else { r2 + 3 });
     }
 }

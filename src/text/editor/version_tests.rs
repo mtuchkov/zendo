@@ -168,9 +168,7 @@ proptest! {
         let mut e = Editor::new(&lines.join("\n")).after(before);
         e.as_own_document();
         prop_assert_eq!(e.logged().to_string(), e.text(), "a new document");
-        // The code mark (17) on two fences at the top panics in `wrap_code` before this change: it
-        // is left out here, and reported apart.
-        for a in actions.into_iter().filter(|a| a.0 != 17) {
+        for a in actions {
             apply(&mut e, a);
             let mut own = e.clone();
             own.as_own_document();

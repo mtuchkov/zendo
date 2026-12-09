@@ -59,6 +59,32 @@ fn code_on_lines_puts_fences_around_them() {
     assert_eq!(e.text(), "a\nb\nc");
 }
 
+// TEXT-6 (A6R-13): the code key on two fences with no line between them takes them away: the
+// cursor goes to the end of the line before them, or to the start of the text, and a text of only
+// the two fences becomes one empty line.
+#[test]
+fn code_on_two_fences_with_nothing_between_takes_them_away() {
+    for (text, anchor, after, cursor) in [
+        ("```\n```\n\n\n", (1, 2), "\n\n", (0, 0)),
+        ("```\n```", (1, 3), "", (0, 0)),
+        ("one\n```\n```\ntwo", (2, 3), "one\ntwo", (0, 3)),
+    ] {
+        let mut e = Editor::new(text);
+        let r1 = text.split('\n').position(|l| l == "```").expect("a fence");
+        e.anchor = Some(anchor);
+        (e.row, e.col) = (r1, 0);
+        let (old, v) = (e.lines.clone(), e.version());
+        e.wrap_code();
+        assert_eq!(e.text(), after, "{text:?}");
+        assert_eq!(e.lines.len(), after.split('\n').count(), "{text:?}: a line for each line of the text");
+        // DOC-7: the lines that the change names as the same are the same.
+        let Since { same, after } = e.touched_since(v).expect("the change is known");
+        assert!(old[..same] == e.lines[..same] && old[old.len() - after..] == e.lines[e.lines.len() - after..], "{text:?}: {same} {after}");
+        assert_eq!((e.row, e.col), cursor, "{text:?}");
+        assert!(e.anchor.is_none(), "{text:?}: no selection");
+    }
+}
+
 // TEXT-5: the code key in one line marks the selection or the word with backticks.
 #[test]
 fn code_in_a_line_marks_backticks() {
