@@ -305,7 +305,6 @@ fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
 // NOTESREP-20, NOTESREP-21, NOTESREP-16, FAIL-1 (B4B-201): zendo ended its own commit and recorded its lock, and a live
 // process has the lock open. The lock stays while it does; then the next interval removes it.
 #[test]
-#[ignore = "fails on the GitHub runner: issue #70"]
 fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
     let (base, repo, locks) = notes_repo("open-lock");
     let dir = repo.join("a");
@@ -320,7 +319,9 @@ fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
     assert!(run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700)).is_err());
     git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
     let lock = repo.join(".git/index.lock");
-    let mut holder = Command::new("sh").args(["-c", "exec 3<\"$1\"; sleep 30", "sh"]).arg(&lock).spawn().unwrap();
+    // `exec`: the holder is the process that has the lock open, so its kill closes the lock; a shell
+    // such as dash forks its last command, which would keep the lock open (issue #70).
+    let mut holder = Command::new("sh").args(["-c", "exec 3<\"$1\"; exec sleep 30", "sh"]).arg(&lock).spawn().unwrap();
     std::thread::sleep(Duration::from_millis(200));
     let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), lock.exists());
     // The holder ends before any check, so that a failed check leaves no process.
