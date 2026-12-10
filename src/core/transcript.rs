@@ -47,6 +47,9 @@ pub enum Msg {
     Hold { key: String, out: Outgoing, now: Instant },
     /// The thread forgets its session: its next question makes a new one (ASIDE-24).
     Unsession(String),
+    /// The thread `to` starts with the items of the thread `from` as they are now: the copy of the
+    /// history of a thread for its fork (FORK-1).
+    Copy { from: String, to: String },
     /// The first question of a tab leaves its thread, which waits no more; it and the questions of
     /// its queue go back (ASIDE-18).
     Unsend { key: String, question: String },
