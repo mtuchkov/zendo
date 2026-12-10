@@ -47,3 +47,20 @@ async fn the_upgrade_button_upgrades() {
     assert!(a.update.upgrade_now() && a.quit);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// CMD-29: in a development build that run-dev.sh started, the upgrade button says to run
+// install-dev.sh, and zendo neither quits nor upgrades.
+#[tokio::test]
+async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
+    let root = repo("upgrade-button-dev", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
+    let machine = zendo::core::app::Machine { dev: true, ..zendo::runtime::machine() };
+    let mut a = App::on_machine(config(&root), machine).unwrap();
+    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
+    let rows = draw(&mut a, 160, 30);
+    let at = find(&rows, "[upgrade]").expect("the upgrade button");
+    click(&mut a, at);
+    let flash = a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
+    assert!(flash.contains("install-dev.sh"), "{flash}");
+    assert!(!a.update.upgrade_now() && !a.quit);
+    let _ = std::fs::remove_dir_all(&root);
+}

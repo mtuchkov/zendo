@@ -233,10 +233,15 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, o: &mut Out) -> bool 
 }
 
 /// `zendo upgrade`: build the latest `main` from GitHub when it is newer, then run `zendo doctor --fix`.
-pub async fn upgrade(force: bool) -> bool {
+/// A development build (`dev`) does not upgrade (CMD-29).
+pub async fn upgrade(force: bool, dev: bool) -> bool {
     let mut o = Out::new();
     o.head("zendo upgrade");
     o.ok("installed", version_line());
+    if dev {
+        o.fail("dev build", crate::core::version::DEV_BUILD);
+        return false;
+    }
     // Built from your clone: the clone pulls from its own origin.
     if let Some(src) = local_clone() {
         return upgrade_clone(&src, force, &mut o).await;

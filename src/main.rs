@@ -168,7 +168,7 @@ async fn main() -> Result<()> {
         Run::Notes(paths, agent, action) => std::process::exit(if doctor::notes(&paths, agent, &action).await { 0 } else { 1 }),
         Run::Init(paths, agent) => std::process::exit(if doctor::init(&paths, agent) { 0 } else { 1 }),
         Run::Doctor(paths, agent, flags) => std::process::exit(if doctor::doctor(&paths, agent, flags).await { 0 } else { 1 }),
-        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force).await { 0 } else { 1 }),
+        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force, dev_build()).await { 0 } else { 1 }),
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = zendo::setup::exe::exe();
@@ -261,7 +261,7 @@ fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
 
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.
 async fn upgrade_and_restart(exe: Option<PathBuf>) {
-    if !doctor::upgrade(false).await {
+    if !doctor::upgrade(false, dev_build()).await {
         std::process::exit(1);
     }
     if let Some(exe) = exe {
@@ -279,7 +279,17 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
 /// The machine of the program: its fonts, its board, whether it measures, and the folder of the
 /// locks of its writes, where its start reads the keymap (WRITE-17, A3R-92).
 fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> zendo::core::app::Machine {
-    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), ..zendo::runtime::machine() }
+    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: dev_build(), ..zendo::runtime::machine() }
+}
+
+/// A development build that run-dev.sh started: `ZENDO_DEV` is set (CMD-29).
+fn dev_build() -> bool {
+    is_dev(std::env::var_os("ZENDO_DEV"))
+}
+
+/// The value of `ZENDO_DEV` marks a development build when it is not empty (CMD-29).
+fn is_dev(var: Option<std::ffi::OsString>) -> bool {
+    var.is_some_and(|v| !v.is_empty())
 }
 
 #[cfg(test)]

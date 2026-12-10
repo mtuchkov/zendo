@@ -8,7 +8,12 @@ pub struct Update {
     latest: Option<String>,
     /// Quit, upgrade, and start again.
     now: bool,
+    /// A development build that run-dev.sh started: it does not upgrade (CMD-29).
+    dev: bool,
 }
+
+/// What the upgrade of a development build says (CMD-29).
+pub const DEV_BUILD: &str = "a development build does not upgrade: run install-dev.sh";
 
 /// A message of the version.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,12 +34,18 @@ pub enum Out {
 }
 
 impl Update {
+    /// The version of a development build (`dev`) or of an installed one (CMD-29).
+    pub fn of_dev_build(dev: bool) -> Self {
+        Self { dev, ..Self::default() }
+    }
+
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Found(found) => {
                 let newer = self.found(found);
                 newer.then(|| Out::Flash("a new version of zendo is available".into())).into_iter().collect()
             }
+            Msg::Upgrade if self.dev => vec![Out::Flash(DEV_BUILD.into())],
             Msg::Upgrade => {
                 self.upgrade();
                 vec![Out::Quit]

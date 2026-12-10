@@ -55,6 +55,8 @@ pub struct Machine {
     /// its own. Empty, as in `Machine::default()`: the start reads the keymap with no lock, which
     /// only a test that writes no settings may do (A3R-100).
     pub locks: PathBuf,
+    /// A development build that run-dev.sh started (`ZENDO_DEV`): it does not upgrade (CMD-29).
+    pub dev: bool,
 }
 
 /// The first model, and the commands that bring the rest: the saved state, the documents,
@@ -69,7 +71,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
-    let Machine { version, dates, fonts, board, measured, .. } = machine;
+    let Machine { version, dates, fonts, board, measured, dev, .. } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
@@ -93,7 +95,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         side: Default::default(),
         picker: Default::default(),
         state: Default::default(),
-        update: Default::default(),
+        update: crate::core::version::Update::of_dev_build(dev),
         focus: Default::default(),
         tab_run: Default::default(),
         status: Default::default(),

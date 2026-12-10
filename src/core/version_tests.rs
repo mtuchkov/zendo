@@ -24,3 +24,15 @@ fn the_version_runs_alone() {
     assert_eq!(u.update(Msg::Upgrade), [Out::Quit]);
     assert!(u.upgrade_now());
 }
+
+// CMD-29: a development build does not upgrade: the upgrade says to run install-dev.sh and
+// does not quit, so no upgrade runs at the quit.
+#[test]
+fn a_dev_build_does_not_upgrade() {
+    let mut u = Update::of_dev_build(true);
+    assert_eq!(u.update(Msg::Upgrade), [Out::Flash(DEV_BUILD.into())]);
+    assert!(DEV_BUILD.contains("install-dev.sh"), "{DEV_BUILD}");
+    assert!(!u.upgrade_now());
+    let mut released = Update::of_dev_build(false);
+    assert_eq!(released.update(Msg::Upgrade), [Out::Quit]);
+}
