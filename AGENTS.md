@@ -215,6 +215,10 @@ Rules:
 - IF `main` changed since the last checks of the pull request, THEN the agent shall merge `main`
   into the branch, set a version above `main`, and merge the pull request only after its checks
   pass again.
+- WHEN a pull request closes an issue of the type Feature or Task, its description shall have a
+  section `## Requirement changes` with an item for each changed requirement: its ID, a summary of
+  the change, and the specification file that holds the diff. `.githooks/pr-requirements.sh`
+  checks it in CI.
 
 <!-- zendo -->
 ## Project structure
