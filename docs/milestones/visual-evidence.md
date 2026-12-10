@@ -17,10 +17,11 @@ The test renderer comes in a later milestone, after the review of the specificat
 ## Scope
 
 In scope: EVID-5, EVID-19 and EVID-21, the script `.githooks/evidence-comment.sh` and the step of
-the investigation that runs it.
+the investigation that runs it; of EVID-23, the file `tests/evidence_scratch.rs` that git ignores
+and that `tests/traceability.rs` does not read.
 
-Out of scope: the test renderer, EVID-1 to EVID-4, EVID-6 to EVID-17 and EVID-22 to EVID-26, in
-the milestone after the review of the specification.
+Out of scope: the test renderer, EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-22, the rest of EVID-23,
+and EVID-24 to EVID-26, in the milestone after the review of the specification.
 
 ## Temporary behavior
 

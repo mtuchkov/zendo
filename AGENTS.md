@@ -235,7 +235,9 @@ Rules:
   shall report 1 passed. The renderer names the first picture `<scenario>-before` and the next
   `<scenario>-after`.
 - The agent shall not commit the evidence test, and shall stage each file by its name: the
-  pictures live only in the comments of the pull request and of the issue. The committed test of
+  pictures live only in the comments of the pull request and of the issue. After the second run,
+  the agent shall write `tests/evidence_scratch.rs` empty, before the full check and the commit:
+  other checks read each file of `tests/`. The committed test of
   the change stays text based: it gives raw input to the view and compares the lines of the frame.
 - The test that saves a picture shall name the area that shows the change, so that a red rectangle
   with a margin marks it and the change stays visible.

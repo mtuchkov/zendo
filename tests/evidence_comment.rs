@@ -144,6 +144,7 @@ fn the_fix_asks_for_pictures_before_and_after() {
         "Do not commit the evidence test",
         "`tests/evidence_scratch.rs`",
         "stage each file by its name",
+        "After the second run, write `tests/evidence_scratch.rs` empty",
         "describe the change of the screen in words",
         "ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence",
         "GH_REPO: ${{ github.repository }}",
