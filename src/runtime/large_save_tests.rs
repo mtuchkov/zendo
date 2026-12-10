@@ -179,7 +179,7 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
 fn stops_halfway(times: usize) -> impl Fn(Step) -> io::Result<()> {
     let left = AtomicUsize::new(times);
     move |step: Step| match step {
-        Step::Put(path, content) if left.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| left.checked_sub(1)).is_ok() => {
+        Step::Put(path, content) if take_one(&left) => {
             disk(Step::Put(path, &content[..content.len() / 2]))?;
             Err(io::Error::other("the disk is full"))
         }
@@ -255,4 +255,16 @@ fn a_large_document_saves_its_edits_from_the_file() {
     press(&mut app, &context, KeyCode::Char('z'), KeyModifiers::CONTROL);
     press(&mut app, &context, KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(fs::read(&path).unwrap(), text.as_bytes(), "undo after the save takes the edit back");
+}
+
+/// Takes one of the times left, unless none is left.
+fn take_one(left: &AtomicUsize) -> bool {
+    let mut now = left.load(Ordering::SeqCst);
+    while now > 0 {
+        match left.compare_exchange(now, now - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(seen) => now = seen,
+        }
+    }
+    false
 }

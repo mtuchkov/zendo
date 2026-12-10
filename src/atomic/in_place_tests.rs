@@ -37,7 +37,7 @@ fn path_of<'a>(step: &Step<'a>) -> &'a Path {
 fn stops_halfway(target: &Path, times: usize) -> impl Fn(Step) -> io::Result<()> {
     let (target, left) = (target.to_owned(), AtomicUsize::new(times));
     move |step: Step| {
-        let stops = !matches!(step, Step::Folder(_)) && path_of(&step) == target && left.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| left.checked_sub(1)).is_ok();
+        let stops = !matches!(step, Step::Folder(_)) && path_of(&step) == target && take_one(&left);
         match step {
             Step::Backup(path, content) if stops => disk(Step::Backup(path, &content[..content.len() / 2]))?,
             Step::Put(path, content) if stops => disk(Step::Put(path, &content[..content.len() / 2]))?,
@@ -303,4 +303,16 @@ fn the_end_of_a_write_lets_the_lock_go_while_a_program_holds_a_copy() {
     drop(locked);
     assert!(crate::atomic::try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
     drop(copy);
+}
+
+/// Takes one of the times left, unless none is left.
+fn take_one(left: &AtomicUsize) -> bool {
+    let mut now = left.load(Ordering::SeqCst);
+    while now > 0 {
+        match left.compare_exchange(now, now - 1, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(seen) => now = seen,
+        }
+    }
+    false
 }

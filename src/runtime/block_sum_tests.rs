@@ -35,7 +35,7 @@ fn a_change_of_one_byte_changes_the_sum() {
 
 /// The text of `bytes` with the words `a` and `b`, of 8 bytes each, swapped.
 fn swapped(text: &[u8], a: usize, b: usize) -> Vec<u8> {
-    let mut words: Vec<[u8; 8]> = text.chunks_exact(8).map(|word| word.try_into().unwrap()).collect();
+    let mut words: Vec<[u8; 8]> = text.as_chunks::<8>().0.to_vec();
     words.swap(a, b);
     words.concat()
 }

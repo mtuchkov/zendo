@@ -72,15 +72,14 @@ impl Sum {
             self.stripe(&tail);
             self.held = 0;
         }
-        let mut stripes = bytes.chunks_exact(STRIPE);
-        stripes.by_ref().for_each(|stripe| self.stripe(stripe));
-        let rest = stripes.remainder();
+        let (stripes, rest) = bytes.as_chunks::<STRIPE>();
+        stripes.iter().for_each(|stripe| self.stripe(stripe));
         self.tail[..rest.len()].copy_from_slice(rest);
         self.held = rest.len();
     }
 
     fn stripe(&mut self, stripe: &[u8]) {
-        self.lanes.iter_mut().zip(stripe.chunks_exact(8)).for_each(|(lane, bytes)| *lane = round(*lane, word(bytes)));
+        self.lanes.iter_mut().zip(stripe.as_chunks::<8>().0).for_each(|(lane, bytes)| *lane = round(*lane, word(bytes)));
     }
 
     /// The sum of the bytes so far: the length, the fold of the lanes, the last bytes a word at a

@@ -146,7 +146,7 @@ pub(super) fn save(docs: &mut Docs, (path, body, new): (PathBuf, Shared, bool), 
     // the moves take it from (B4B-92).
     // Through the move of a folder, the library has the note under its new folder; a file that a
     // move leaves itself is not followed: a new note that took its name is another note (NOTE-35).
-    let in_folder = Some(docs.moving.last_name(&path)).filter(|_| !docs.moving.from(&path));
+    let in_folder = (!docs.moving.from(&path)).then(|| docs.moving.last_name(&path));
     let known = [Some(named.clone()), Some(docs.moving.source_of(&path)), in_folder].iter().flatten().find_map(|name| docs.files.shared_body_of(name)).cloned();
     // A new note whose write failed is still new: its write goes to a free name (S76-18).
     let new = new || docs.writes.new_again(&path);

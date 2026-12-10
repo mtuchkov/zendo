@@ -128,7 +128,7 @@ fn a_change_of_two_bytes_changes_the_hash() {
         "//! The same char of a text, and the same char of another text: (a, b) and [c, d] and \"e\".\n//! A second line.\n",
     ];
     assert!(texts.iter().all(|t| t.len() > 96), "room for each place and distance");
-    for (text, first) in texts.iter().zip([b'(', b'"']) {
+    for (text, first) in texts.iter().zip(*b"(\"") {
         let (long, short) = (stamp_text(text), stamp(text));
         let same: Vec<String> = two_byte_edits(text, first).filter(|t| stamp_text(t) == long || stamp(t.as_str()) == short).take(3).collect();
         assert!(same.is_empty(), "texts with the old hash: {same:#?}");

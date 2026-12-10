@@ -15,7 +15,7 @@ impl Windows {
         let head = Read { kind: Kind::Head, bytes: self.forward(0, head.end, self.pinned_cap()) };
         let tail = self.index.reach(lines.saturating_sub(2 * self.shape.margin)..lines).and_then(|tail| self.back(tail.start, self.pinned_cap())).map(|bytes| Read { kind: Kind::Tail, bytes });
         let tail = tail.filter(|tail| tail.bytes.end > head.bytes.end && self.tail.is_none());
-        Some(head).filter(|_| self.head.is_none()).into_iter().chain(tail).collect()
+        self.head.is_none().then_some(head).into_iter().chain(tail).collect()
     }
 
     /// The read of the place for `view`, a span of lines, when the windows do not hold all its
