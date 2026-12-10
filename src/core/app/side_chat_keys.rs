@@ -51,6 +51,19 @@ pub(crate) fn step_tab(app: &mut App, cmds: &mut Commands, back: bool) {
     crate::core::app::forks::open_fork_session(app, cmds);
 }
 
+/// The actions of `[chat]` for the tabs of the second row, from the chat input or the transcript
+/// (ASIDE-4, ASIDE-11, ASIDE-19). False for another action.
+pub(crate) fn tab_key(app: &mut App, cmds: &mut Commands, act: Option<crate::keys::ChatAct>) -> bool {
+    use crate::keys::ChatAct;
+    match act {
+        Some(ChatAct::SideOpen) => open_side(app, cmds, Question::default(), crate::core::app::info::scope(app, Pass::Front)),
+        Some(ChatAct::SideClose) => close_side(app, cmds),
+        Some(a @ (ChatAct::SideNext | ChatAct::SidePrev)) => step_tab(app, cmds, a == ChatAct::SidePrev),
+        _ => return false,
+    }
+    true
+}
+
 /// A tab shows: an action of the thread that it does not have says so (ASIDE-15). A fork goes on in
 /// a terminal of its own (FORK-20).
 pub(crate) fn side_refuses(app: &mut App, action: &str) -> bool {

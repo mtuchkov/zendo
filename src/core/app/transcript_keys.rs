@@ -3,10 +3,14 @@
 use super::*;
 use crate::keys::TranscriptAct;
 
-/// The keys of the transcript.
-pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<TranscriptAct>) {
+/// The keys of the transcript. A key without an action of the transcript can be a key of the tabs of
+/// the second row of `[chat]`: they work wherever the focus is in the chat (ASIDE-4, ASIDE-11).
+pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<TranscriptAct>, chat: Option<crate::keys::ChatAct>) {
     let page = crate::core::app::fit::view_height(app).saturating_sub(3).max(1) as isize;
-    let Some(act) = act else { return };
+    let Some(act) = act else {
+        crate::core::app::side_chat::tab_key(app, cmds, chat);
+        return;
+    };
     // `bottom` takes the new rows into the frozen transcript (PANES-54).
     if act == TranscriptAct::Bottom {
         return crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Refreeze(Refreeze::End)));

@@ -28,10 +28,8 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(a @ (ChatAct::NewThread | ChatAct::Handoff)) if crate::core::app::side_chat::side_refuses(app, a.name()) => {}
         Some(ChatAct::NewThread) => new_thread(app, cmds, key),
         Some(ChatAct::Handoff) => crate::core::app::cli::open_cli(app, cmds),
-        Some(ChatAct::SideOpen) => crate::core::app::side_chat::open_side(app, cmds, Question::default(), crate::core::app::info::scope(app, Pass::Front)),
-        Some(ChatAct::SideClose) => crate::core::app::side_chat::close_side(app, cmds),
+        Some(a @ (ChatAct::SideOpen | ChatAct::SideClose | ChatAct::SideNext | ChatAct::SidePrev)) => drop(crate::core::app::side_chat::tab_key(app, cmds, Some(a))),
         Some(ChatAct::Fork) => crate::core::app::forks::open_fork(app, cmds, Question::default(), crate::core::app::info::scope(app, Pass::Front)),
-        Some(a @ (ChatAct::SideNext | ChatAct::SidePrev)) => crate::core::app::side_chat::step_tab(app, cmds, a == ChatAct::SidePrev),
         Some(ChatAct::InsertOutput) => crate::core::app::terminal::insert_output(app, cmds),
         Some(ChatAct::ScrollUp) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up: true, n: crate::core::app::fit::view_height(app) / 2 })),
         Some(ChatAct::ScrollDown) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(crate::core::app::ViewMsg::Scroll { up: false, n: crate::core::app::fit::view_height(app) / 2 })),
