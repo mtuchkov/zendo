@@ -23,11 +23,11 @@ fn command(lang: &str, lines: &[&str]) -> Option<String> {
     let text: Vec<&str> = lines.iter().copied().filter(|l| !l.trim().is_empty()).collect();
     let prompts: Vec<&str> = text.iter().filter_map(|l| after_prompt(l)).collect();
     let shell = LANGS.contains(&lang.to_lowercase().as_str());
-    let all_prompts = !text.is_empty() && prompts.len() == text.len();
+    let starts_with_prompt = text.first().is_some_and(|l| after_prompt(l).is_some());
     let out = match (shell, prompts.is_empty()) {
         (true, true) => lines.join("\n"),
         (true, false) => prompts.join("\n"),
-        (false, _) if all_prompts => prompts.join("\n"),
+        (false, _) if starts_with_prompt => prompts.join("\n"),
         _ => return None,
     };
     let out = out.trim_matches('\n').to_string();
