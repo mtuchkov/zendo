@@ -5,7 +5,7 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the test renderer and the investigation"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs EVID-1 to EVID-23 are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence."
+note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs EVID-1 to EVID-25 are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence."
 ---
 
 # Visual evidence
@@ -95,9 +95,9 @@ The repository is public, so the pictures hold only test data (User, 2026-12-10)
 
 - Given `.github/workflows/investigate.yml`.
 - When the test reads it.
-- Then the prompt of the fix asks for the pictures on `main` before any change of the code, and
-  the step after it attaches them to the issue and to the open pull request, and a failure of
-  that step does not fail the investigation.
+- Then the prompt asks for an evidence test, run by name once on `main` before any change of the
+  code and once on the fix, not committed; the step after it attaches the pictures to the issue
+  and to the open pull request, and its failure does not fail the investigation.
 
 **Evidence on a real issue** (GitHub check; verifies EVID-5, EVID-19)
 
