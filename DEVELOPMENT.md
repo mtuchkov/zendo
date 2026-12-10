@@ -12,7 +12,7 @@ check, and the development build. To install zendo as a user, read
 | cargo-nextest | current | To run the tests, as CI does. |
 | actionlint | 1.7.12, as CI | To check a change of `.github/workflows/` before the commit. |
 | git | any | For the hooks and the worktrees. |
-| GitHub CLI (`gh`) | current | For issues and pull requests, and for `.githooks/pr-requirements.sh`. |
+| GitHub CLI (`gh`) | 2.99.0 or newer | For issues and pull requests, `.githooks/pr-requirements.sh`, and the pictures of the screen (`--attach`, `.githooks/evidence-comment.sh`). |
 | Node.js and Claude Code | as in [INSTALLATION.md](INSTALLATION.md) | Only to run zendo with real Claude. The tests use the mock agent. |
 
 ## 1. Rust

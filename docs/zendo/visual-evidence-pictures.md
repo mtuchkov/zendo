@@ -29,10 +29,11 @@ margin lets a rectangle around an area at the edge of the frame fit in the pictu
 | EVID-9  | Unwanted   | If the font has no glyph for a symbol, then the test renderer shall draw a placeholder of the width of the cells of the symbol. | User, 2026-12-10 |
 | EVID-10 | Ubiquitous | The test renderer shall take its font only from a dev-dependency crate that carries a free monospace font with its license, never from the system, and the repository shall hold no font file. | User, 2026-12-10; FONT-1 |
 | EVID-11 | Ubiquitous | The test renderer shall draw each picture in the theme Ink. | User, 2026-12-10 |
-| EVID-12 | Event      | When a test saves one frame, the test renderer shall write one PNG of at most 1600 px wide and at most 300 KB. | User, 2026-12-10 |
-| EVID-13 | Event      | When a test saves a series of frames, the test renderer shall write one GIF of at most 2 MB, 15 s and 10 frames per second, and shall add each frame that is equal to the frame before it to the time of that frame. | User, 2026-12-10 |
+| EVID-12 | Event      | When a test saves one frame, the test renderer shall write one PNG of at most 300 KB, where the frame without the margin of EVID-17 is at most 1600 px wide. | User, 2026-12-10 |
+| EVID-13 | Event      | When a test saves a series of frames, the test renderer shall write one GIF of the width of EVID-12, of at most 2 MB, 15 s and 10 frames per second, and shall add each frame that is equal to the frame before it to the time of that frame. | User, 2026-12-10 |
 | EVID-14 | Event      | When the test renderer makes a GIF, the test renderer shall take its palette from the colors of the frames, with the colors of the theme and the red of the rectangle first. | User, 2026-12-10 |
 | EVID-15 | Unwanted   | If a frame is larger than 200 × 60 cells, or a picture is over its limit, then the test renderer shall fail the test and shall write no file. | Design |
+| EVID-21 | Ubiquitous | The comment shall show the picture `<scenario>-before` of a scenario first and its picture `<scenario>-after` next to it, in one comment. | User, 2026-12-10 |
 | EVID-17 | Ubiquitous | The test renderer shall add a margin of at least one cell around the frame, so that the rectangle of an area at the edge of the frame fits in the picture. | User, 2026-12-10 |
 
 ### Tests
@@ -55,6 +56,12 @@ margin lets a rectangle around an area at the edge of the frame fit in the pictu
 - Given a frame of 201 × 60 cells.
 - When a test saves it.
 - Then the test fails, and the folder has no file.
+
+**`a_scenario_gets_one_comment_before_and_after`** (unit test; verifies EVID-21)
+
+- Given the pictures `menu-after`, `menu-before` and `new tab-after`.
+- When `.githooks/evidence-comment.sh` runs.
+- Then one comment holds `menu-before` and then `menu-after`, and one holds `new tab-after`.
 
 **`the_margin_holds_a_rectangle_at_the_edge`** (unit test; verifies EVID-17)
 
