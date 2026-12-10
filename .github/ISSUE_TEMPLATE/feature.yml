@@ -1,0 +1,28 @@
+name: Change request
+description: A new behavior, or a change of a behavior that a requirement defines.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste screenshots, logs or paths that show personal data. A change of behavior needs
+        an approved requirement before the code changes.
+  - type: textarea
+    id: now
+    attributes:
+      label: Now
+      description: What zendo does now, and where.
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: Wanted
+      description: What zendo should do, and why.
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirements
+      description: The IDs of the requirements that the change touches, if any.
