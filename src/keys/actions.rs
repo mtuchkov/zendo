@@ -280,4 +280,12 @@ pub const ACTIONS: &[Action] = &[
     // tip
     a(Tip, App, "ok", "close the tip menu"),
     a(Tip, App, "toggle", "the option: do not show tips at start"),
+    // tools
+    a(Tools, Navigation, "up", "the tool above; on the top tool, back to the input"),
+    a(Tools, Navigation, "down", "the tool below"),
+    a(Tools, Navigation, "left", "the tool on the left"),
+    a(Tools, Navigation, "right", "the tool on the right"),
+    a(Tools, Features, "toggle", "turn a checkbox on or off"),
+    a(Tools, Features, "confirm", "turn a checkbox on or off, or run a tool"),
+    a(Tools, View, "back", "back to the input"),
 ];

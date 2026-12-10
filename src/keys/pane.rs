@@ -30,10 +30,12 @@ pub enum Pane {
     Chip,
     /// The tip menu at the start (TIPS-3).
     Tip,
+    /// The chat tools under the chat input, while the cursor is on them (TOOLS-7).
+    Tools,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 16] = [Pane::Global, Pane::Read, Pane::Write, Pane::Chat, Pane::Selected, Pane::Field, Pane::Transcript, Pane::Tree, Pane::Delta, Pane::Session, Pane::List, Pane::Theme, Pane::Question, Pane::Date, Pane::Chip, Pane::Tip];
+    pub const ALL: [Pane; 17] = [Pane::Global, Pane::Read, Pane::Write, Pane::Chat, Pane::Selected, Pane::Field, Pane::Transcript, Pane::Tree, Pane::Delta, Pane::Session, Pane::List, Pane::Theme, Pane::Question, Pane::Date, Pane::Chip, Pane::Tip, Pane::Tools];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -53,6 +55,7 @@ impl Pane {
             Pane::Date => "date",
             Pane::Chip => "chip",
             Pane::Tip => "tip",
+            Pane::Tools => "tools",
         }
     }
 

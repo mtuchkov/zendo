@@ -197,6 +197,13 @@ acts!(
 );
 
 acts!(
+    /// The actions of the chat tools under the chat input (TOOLS-7 to TOOLS-12).
+    ToolsAct {
+        Up = "up", Down = "down", Left = "left", Right = "right", Toggle = "toggle", Confirm = "confirm", Back = "back",
+    }
+);
+
+acts!(
     /// The actions of the tip menu (TIPS-3, TIPS-5).
     TipAct {
         Ok = "ok", Toggle = "toggle",
@@ -260,7 +267,7 @@ act_of_panes!(
     Global: GlobalAct, Read: ReadAct, Write: WriteAct, Chat: ChatAct, Selected: SelectedAct,
     Field: FieldAct, Transcript: TranscriptAct, Tree: TreeAct, Delta: DeltaAct,
     Session: SessionAct, List: ListAct, Theme: ThemeAct, Question: QuestionAct, Date: DateAct,
-    Chip: ChipAct, Tip: TipAct,
+    Chip: ChipAct, Tip: TipAct, Tools: ToolsAct,
 );
 
 #[cfg(test)]

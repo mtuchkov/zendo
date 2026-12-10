@@ -54,7 +54,8 @@ part of zendo.
 | [Watch the board](board-watch.md)            | `zendo board watch`: the messages of a session during its turn, for the Monitor of Claude Code |
 | [Chat](chat.md)                              | The chat input: chips, attachments, `@` file suggestions        |
 | [Model and effort](chat-settings.md)          | `/model` and `/effort`: the settings of the agent session from the chat input |
-| [Chips and the open document](chat-chips.md) | The chip window, images, the choice of the open document      |
+| [Chips of the chat input](chat-chips.md)     | The chip window, images                                        |
+| [Chat tools](chat-tools.md)                  | The tools under the chat input: the choice of the open document |
 | [Chips in a question](chat-messages.md)      | How chips go to the agent and to Claude Code, and show in the transcript |
 | [Chat history](chat-history.md)              | The messages of the user per zendo session, the common history, `up` and `down` |
 | [Activity of the agent](activity.md)         | The status line, steps, questions and commands of a turn in the chat |
@@ -76,3 +77,5 @@ part of zendo.
 | [Telemetry log](telemetry.md)                | The events of the actions in rolling files in the data folder, for a later analytics service |
 | [Internals of the TUI](internals/internals.md) | The core and the runtime of the TUI: one specification for each chapter of the zendo book |
 | [The tea demo](tea-demo/tea-demo.md)                 | `zendo tea-demo`: the example of the architecture of the book |
+| [Visual evidence](visual-evidence.md) | Pictures of the screen before and after a change, rendered from the frames of tests |
+| [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds: the cells, the font, the red rectangle, the limits |

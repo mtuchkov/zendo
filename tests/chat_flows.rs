@@ -38,12 +38,14 @@ async fn one_thread_for_every_file_and_the_file_goes_once() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.open_panel();
+    select_open_document(&mut a);
     let first = ask(&mut a, "what is in it").await;
     assert!(first.contains("file link") && first.contains("2026-11-12-a.md"), "the file goes with the first question: {first}");
     let again = ask(&mut a, "and now").await;
     assert!(!again.contains("file link"), "not again for the same file: {again}");
     a.open_file(root.join(B));
     a.open_panel();
+    select_open_document(&mut a);
     let other = ask(&mut a, "and this one").await;
     assert!(other.contains("2026-11-12-b.md"), "the other file goes with its first question: {other}");
     let users = a.agent.threads()[CHAT_KEY].items.iter().filter(|i| matches!(i, Item::User(_))).count();
@@ -246,6 +248,7 @@ async fn edit_is_applied_without_a_question() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.open_panel();
+    select_open_document(&mut a);
     a.focus_on(Focus::Claude);
     typ(&mut a, "what is missing");
     key(&mut a, KeyCode::Enter);

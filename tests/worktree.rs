@@ -3,7 +3,7 @@
 //! checkout (SESSIONS-23).
 
 mod common;
-use common::{app, ask_slow_in, draw, key, until};
+use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -353,6 +353,8 @@ async fn a_question_names_the_document_of_its_session() {
     a.open_file(root.join(".worktrees/1/a.md"));
     a.switch_session(2);
     a.settle();
+    a.open_panel();
+    select_open_document(&mut a);
     ask(&mut a).await;
     assert_eq!(attached(&a, 2).as_deref(), Some(".worktrees/2/a.md"));
     let _ = std::fs::remove_dir_all(&root);
@@ -402,6 +404,27 @@ async fn a_missing_document_says_so_and_comes_back() {
     write(root.join(".worktrees/2/new.md"), "# new\n\nnow in two\n");
     a.look();
     assert!(screen(&mut a).contains("now in two"), "it shows as soon as it exists");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TOOLS-5: the choice of the open document stays when the session gets a checkout of its own and
+// the note pane follows the document into it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_choice_of_the_document_stays_when_the_session_gets_a_checkout() {
+    let root = two_worktrees("tools-checkout");
+    let mut a = app(&root);
+    a.switch_session(3);
+    a.settle();
+    a.open_file(root.join("a.md"));
+    a.settle();
+    a.open_panel();
+    select_open_document(&mut a);
+    git(&root, &["worktree", "add", "-q", ".worktrees/3", "-b", "agent3"]);
+    a.look();
+    let moved = root.join(".worktrees/3/a.md");
+    until(&mut a, |a| a.docs.files().current() == Some(&moved)).await;
+    a.open_panel();
+    assert!(draw(&mut a, 160, 40).iter().any(|r| r.contains("[x] open document")), "the choice stays");
     let _ = std::fs::remove_dir_all(&root);
 }
 

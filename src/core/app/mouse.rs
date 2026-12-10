@@ -34,11 +34,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
                 return match question {
                     Overlay::Tips => super::tips::click_tips(app, cmds, &p),
                     Overlay::KeyFloat => crate::core::app::rekey::click_key_float(app, cmds, &p),
-                    Overlay::MusicQuestion => {
-                        if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
-                            crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(keep));
-                        }
-                    }
+                    Overlay::MusicQuestion => crate::core::app::music::click_music(app, cmds, &p),
                     Overlay::Conflict => super::conflict::click_conflict(app, cmds, &p),
                     Overlay::CodexTrust => crate::core::app::cli::codex_hooks::click(app, cmds, &p),
                     _ => crate::core::app::undo::click_external_question(app, cmds, &p),
@@ -154,6 +150,7 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
 fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     app.pointer.update(PointerMsg::Clear);
+    crate::core::app::chip_keys::tools::click(app, cmds, p.on(&Target::DocLine));
     if app.picker.open() && app.font_tip.list().is_some() && crate::core::app::fonts::click_font_list(app, cmds, p) {
         return;
     }
@@ -175,7 +172,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::ClickMessage { content, at: app.now.instant });
     }
     if p.on(&Target::DocLine) {
-        return crate::core::app::chip_keys::doc_msg(app, cmds, true);
+        return crate::core::app::chip_keys::tools::doc_msg(app, cmds, true);
     }
     if click_tree(app, cmds, p) {
         return;

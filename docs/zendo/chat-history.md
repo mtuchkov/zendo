@@ -38,7 +38,8 @@ that has no thread yet sees the whole common history, until its first message st
 
 **The arrows.** `up` on the first row of the chat input shows the message before; `down` on the
 last row shows the next message. After the newest message, `down` puts back the text and the chips
-that the user wrote before the first `up`. While the suggestions of `@` or `/` are open, the arrows
+that the user wrote before the first `up`; the next `down` goes to the
+[chat tools](chat-tools.md) (TOOLS-6). While the suggestions of `@` or `/` are open, the arrows
 choose a suggestion.
 
 **What a message keeps.** The history keeps the text of the message and its text chips: a
