@@ -6,13 +6,13 @@ date: "2026-11-18"
 parent: "terminal.md"
 next: "terminal-view.md"
 level: "shell blocks in the transcript: what a shell block is, the play buttons, F5 and alt-F5, which terminal takes a block"
-note: "From the requests of the user on 2026-11-12, split from terminal.md. Revision 2 (the user, 2026-11-17): TERM-11 refers to TERM-52 for `F5` in a terminal; the user approved it and marked it implemented on 2026-11-18. Revision 3 (draft from the requests of the user on 2026-11-17, not reviewed): `alt-F5` and `▶▶` run and watch (terminal-watch.md); a terminal belongs to a session while its watch runs and 10 min after it. On 2026-12-01 the user approved the new text of TERM-21: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-1, 10 and 11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "From the requests of the user on 2026-11-12, split from terminal.md. Revision 2 (the user, 2026-11-17): TERM-11 refers to TERM-52 for `F5` in a terminal; the user approved it and marked it implemented on 2026-11-18. Revision 3 (draft from the requests of the user on 2026-11-17, not reviewed): `alt-F5` and `▶▶` run and watch (terminal-watch.md); a terminal belongs to a session while its watch runs and 10 min after it. On 2026-12-01 the user approved the new text of TERM-21: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-1, 10 and 11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of TERM-7 changed for issue #95 (not reviewed): a block is a prompt block when its first line with text starts with `$ `, so that it can hold output lines."
 ---
 
 # Shell blocks
 
 **Shell blocks.** A shell block is a fenced code block of a shell language, or a code block where
-each line with text starts with the prompt `$ `. From a prompt block, zendo takes only the text
+the first line with text starts with the prompt `$ `. From a prompt block, zendo takes only the text
 after each `$ `; the other lines are output. zendo shows a green play button `▶` and a play-and-watch button `▶▶` on the
 first line of each shell block in the transcript.
 
@@ -78,7 +78,7 @@ The tests are in `tests/terminal.rs`. They put answers with ` ```sh ` blocks int
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| TERM-7  | Ubiquitous | The system shall take as a shell block each fenced code block with the language `sh`, `bash`, `zsh`, `fish`, `shell` or `console`, and each code block where each line with text starts with `$ `. | Design |
+| TERM-7  | Ubiquitous | The system shall take as a shell block each fenced code block with the language `sh`, `bash`, `zsh`, `fish`, `shell` or `console`, and each code block where the first line with text starts with `$ `. | Design; User, 2026-12-10 (issue #95) |
 | TERM-8  | Ubiquitous | The system shall show a green play button `▶` on the first line of each shell block in the transcript. | User, 2026-11-12 |
 | TERM-9  | Event      | When the user takes a block with `$ ` prompts, the system shall put into the shell only the text after each prompt, one command on each line. | Design |
 | TERM-10 | Event      | When the user clicks the play button of a shell block, the system shall do what the action `global.terminal` does. | Design |
