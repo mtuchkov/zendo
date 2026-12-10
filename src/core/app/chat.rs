@@ -160,8 +160,12 @@ pub(crate) fn paste_into_chat(app: &mut App, cmds: &mut Commands, text: String) 
 }
 
 /// The text of a paste into the chat, with the files that it names: dropped files become
-/// chips, a long text is a chip (CLAUDE-42), the rest is text.
+/// chips, a long text is a chip (CLAUDE-42), the rest is text. A terminal sends each line end of
+/// a paste as `\r` (xterm, GNOME Terminal): it is a line end, so the chip counts and quotes the
+/// lines of the paste (CLAUDE-20, CLAUDE-41).
 pub(crate) fn pasted_into_chat(app: &mut App, cmds: &mut Commands, s: &str, files: Option<Vec<PathBuf>>) {
+    let text = s.replace("\r\n", "\n").replace('\r', "\n");
+    let s = text.as_str();
     match files {
         Some(paths) => paths.into_iter().for_each(|p| attach(app, cmds, Attachment::of(p))),
         None if chips::paste_is_chip(s) => {
