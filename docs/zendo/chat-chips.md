@@ -1,13 +1,13 @@
 ---
-status: "draft"
-approved: "2026-11-17"
+status: "approved"
+approved: "2026-12-10"
 revision: "2"
 date: "2026-11-17"
 parent: "zendo.md"
 prev: "chat-settings.md"
 next: "chat-tools.md"
 level: "what the user sees of a chip before a question goes: the chip window and images"
-note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17. On 2026-12-01 the text of CLAUDE-50 (the actions of `chip` are new: the chip window has no actions in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 (draft, not reviewed): on the request of the user on 2026-12-10 the choice of the open document moved to chat-tools.md; CLAUDE-54 to CLAUDE-56 retired."
+note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17. Approved by the user on 2026-11-17. On 2026-12-01 the text of CLAUDE-50 (the actions of `chip` are new: the chip window has no actions in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2: on the request of the user on 2026-12-10 the choice of the open document moved to chat-tools.md; CLAUDE-54 to CLAUDE-56 retired; approved by the user on 2026-12-10."
 ---
 
 # Chips of the chat input

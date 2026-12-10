@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-10"
 revision: "2"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "chat-chips.md"
 next: "chat-messages.md"
 level: "what the user sees and does with the chat tools under the chat input: the choice of the open document and the keys of the tools"
-note: "Draft from the request of the user on 2026-12-10: the line of the open document moves under the chat input, is off by default, and becomes the first of the chat tools, with keys. It replaces CLAUDE-54 to CLAUDE-56 of chat-chips.md. Open point 1 has a default that holds until the user answers. Revision 2, from the user on 2026-12-10: the choice follows a rename and the first save, the cursor belongs to its session, and the tool takes the document that the screen shows (TOOLS-5, TOOLS-15, TOOLS-16)."
+note: "Draft from the request of the user on 2026-12-10: the line of the open document moves under the chat input, is off by default, and becomes the first of the chat tools, with keys. It replaces CLAUDE-54 to CLAUDE-56 of chat-chips.md. Open point 1 has a default that holds until the user answers. Revision 2, from the user on 2026-12-10: the choice follows a rename and the first save, the cursor belongs to its session, and the tool takes the document that the screen shows (TOOLS-5, TOOLS-15, TOOLS-16). The user approved TOOLS-1 to TOOLS-16 and the answer to open point 1 on 2026-12-10."
 ---
 
 # Chat tools
@@ -58,6 +59,5 @@ Tests: `tests/chat_tools.rs`, `tests/side_chats.rs`, `src/core/chat_input/tools_
 
 ## Open points
 
-| Open question | Affects | Answered by |
-| ------------- | ------- | ----------- |
-| 1. Does a document that opens again keep its earlier choice? Default: no, it starts with `[ ]`. | TOOLS-2, TOOLS-5 | User |
+None: the user answered open point 1 on 2026-12-10: a document that opens again starts with `[ ]`
+(TOOLS-2).
