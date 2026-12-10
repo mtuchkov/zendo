@@ -37,6 +37,8 @@ jobs:
       if: steps.state.outputs.skip != 'true'
       env:
         COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+        # The model reads the text of anyone: it gets no token to act on the repository.
+        GH_TOKEN: ""
         TITLE: ${{ github.event.issue.title }}
         BODY: ${{ github.event.issue.body }}
       run: |

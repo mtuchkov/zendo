@@ -1,0 +1,120 @@
+name: Checks approval
+
+# The checks of a pull request can wait for an approval; .githooks/fix-checks.sh then adds the label
+# "awaiting approval" to the pull request (and Investigate to its issue) in place of a failure. The
+# owner adds the label "approved" to the pull request: the job approves the waiting runs and resumes
+# the fix of the checks until they all pass (.githooks/fix-checks.sh). While it runs, the pull
+# request has the label "fixing checks", so the workflow Version merge leaves it alone.
+# The issue `N` of the branch `fix/issue-N` ends as "investigated" when every check passes, keeps
+# "awaiting approval" when the checks wait again, and else gets "queued" and "investigation failed".
+# It runs the script of `main` (pull_request_target), only for the label of the owner on a branch of
+# this repository, with the token of the owner (ZENDO_AUTOMATION_PAT). The approval holds only for the
+# head the owner labeled: when the branch moved, it approves nothing and asks for the label again.
+
+on:
+  pull_request_target:
+    types: [ labeled ]
+
+concurrency:
+  group: checks-approval-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  resume:
+    if: >-
+      github.event.label.name == 'approved' &&
+      github.event.sender.login == github.repository_owner &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      GH_TOKEN: ${{ secrets.ZENDO_AUTOMATION_PAT }}
+      PR: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+    - name: Approve the waiting runs
+      id: approve
+      run: |
+        head=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)
+        if [ "$head" != "$SHA" ]; then
+          gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label approved
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "The branch moved after the label \`approved\` ($SHA, now $head): nothing was approved. Add the label again to approve the new head."
+          echo "::warning::the head moved from $SHA to $head"
+          echo "stale=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        gh label create "fixing checks" -R "$GITHUB_REPOSITORY" --color 1D76DB \
+          --description "An automatic fix of the checks runs on this pull request" 2>/dev/null || true
+        gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label approved --remove-label "awaiting approval" --add-label "fixing checks"
+        for id in $(gh run list -R "$GITHUB_REPOSITORY" --commit "$SHA" --json databaseId,conclusion \
+          -q '.[] | select(.conclusion == "action_required") | .databaseId'); do
+          if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve" --silent; then
+            echo "approved run $id"
+          elif gh run rerun "$id" -R "$GITHUB_REPOSITORY"; then
+            echo "ran run $id again"
+          else
+            echo "::warning::could not approve run $id"
+          fi
+        done
+    - uses: actions/checkout@v4
+      if: steps.approve.outputs.stale != 'true'
+      with:
+        fetch-depth: 0
+        token: ${{ secrets.ZENDO_AUTOMATION_PAT }}
+    - name: Install cargo-nextest
+      if: steps.approve.outputs.stale != 'true'
+      uses: taiki-e/install-action@v2
+      with:
+        tool: nextest
+    - uses: actions/setup-node@v4
+      if: steps.approve.outputs.stale != 'true'
+    - name: Install the Claude Code CLI
+      if: steps.approve.outputs.stale != 'true'
+      run: npm install -g @anthropic-ai/claude-code
+    - name: Wait for the checks of the pull request and fix them
+      if: steps.approve.outputs.stale != 'true'
+      id: checks
+      env:
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        APPROVED_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        cp .githooks/fix-checks.sh .githooks/context.sh "$RUNNER_TEMP/"
+        code=0
+        sh "$RUNNER_TEMP/fix-checks.sh" "$PR" || code=$?
+        if [ "$code" = 3 ]; then
+          echo "awaiting=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        exit "$code"
+    - name: Set the state of the pull request and of its issue
+      if: always()
+      env:
+        OUTCOME: ${{ steps.checks.outcome }}
+        STALE: ${{ steps.approve.outputs.stale }}
+        AWAITING: ${{ steps.checks.outputs.awaiting }}
+        RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        if [ "$STALE" = true ]; then
+          echo "the head of #$PR moved after the approval: it still awaits an approval"
+          exit 0
+        fi
+        gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label "fixing checks"
+        if [ "$OUTCOME" = success ] && [ "$AWAITING" = true ]; then
+          state="awaiting approval"
+        elif [ "$OUTCOME" = success ]; then
+          state=passed
+        else
+          state=failed
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "The automatic fix of the checks stopped before every check passed: $RUN"
+        fi
+        echo "the checks of #$PR: $state"
+        case $BRANCH in fix/issue-*) ;; *) exit 0 ;; esac
+        issue=${BRANCH#fix/issue-}
+        case $state in
+        passed) gh issue edit "$issue" -R "$GITHUB_REPOSITORY" --remove-label "awaiting approval" --add-label investigated ;;
+        failed) gh issue edit "$issue" -R "$GITHUB_REPOSITORY" --remove-label "awaiting approval" --add-label queued --add-label "investigation failed" ;;
+        esac
