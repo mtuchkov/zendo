@@ -20,8 +20,8 @@ git ignores, so the pictures go only into the comments of the pull request and o
 committed test of the change stays text based: it gives raw input to the view and compares the
 lines of the frame (User, 2026-12-10). The agent runs the evidence test by its name once on `main`
 and once on the change; the first picture of a scenario is the picture before, the next is the
-picture after, so the second run comes after the last change of the code. The checks that read
-the files of `tests/` skip the evidence test.
+picture after, so a run after each later change of the code replaces the picture after. The
+checks that read the files of `tests/` skip the evidence test; clippy checks it as every test.
 
 ## Detailed requirements
 
@@ -55,6 +55,13 @@ the files of `tests/` skip the evidence test.
 - Given the repository.
 - When the test asks git about `tests/evidence_scratch.rs`.
 - Then git ignores it, and git does not ignore `tests/evidence_comment.rs`.
+
+**`the_check_reads_the_tests_but_not_the_evidence_scratch`** and
+**`the_check_of_the_writes_skips_the_evidence_scratch`** (unit tests; verify EVID-23)
+
+- Given the paths `tests/board.rs` and `tests/evidence_scratch.rs`.
+- When `tests/traceability.rs` and `tests/core_source.rs` choose the files to read.
+- Then they read `tests/board.rs` and skip `tests/evidence_scratch.rs`.
 
 **`no_committed_test_writes_evidence`** (source check; verifies EVID-23)
 
