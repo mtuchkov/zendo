@@ -52,7 +52,7 @@ pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
     let strip = |s: &str| crate::core::side_chats::strip_side(s).unwrap_or_default().to_string();
     let (shown, text) = (strip(&q.shown), strip(&q.text));
     if !text.is_empty() {
-        crate::core::app::chat::ask_question(app, cmds, Question { shown, text, doc: q.doc }, scope);
+        crate::core::app::chat::ask_question(app, cmds, Question { shown, text, ..q }, scope);
     }
 }
 

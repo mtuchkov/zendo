@@ -110,6 +110,7 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::chat_inp
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
             Out::Templates => crate::core::app::at_keys::pick_template(app, cmds),
+            Out::Below => crate::core::app::chip_keys::tools::enter(app, cmds),
             Out::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).

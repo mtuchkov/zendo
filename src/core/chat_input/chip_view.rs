@@ -1,5 +1,5 @@
 //! The chip window: what a chip of the chat input brings, after a double-click (CLAUDE-48 to
-//! CLAUDE-53); and the choice of the open document above the input (CLAUDE-54 to CLAUDE-56).
+//! CLAUDE-53).
 use super::Composer;
 use crate::core::shared::Ticket;
 use std::time::{Duration, Instant};
@@ -40,14 +40,6 @@ pub fn context_lines(ctx: &str) -> Vec<(String, bool)> {
     }).collect()
 }
 
-/// A stamp of a text: it changes when the text changes.
-pub(crate) fn text_stamp(text: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut h);
-    h.finish()
-}
-
 impl Composer {
     pub fn view(&self) -> Option<&ChipView> {
         self.view.as_ref()
@@ -84,23 +76,6 @@ impl Composer {
         let double = self.last_click.as_ref().is_some_and(|(l, t)| l == label && now.duration_since(*t) < DOUBLE_CLICK);
         self.last_click = (!double).then(|| (label.to_string(), now));
         double
-    }
-
-    /// The open document `id` with the stamp of its text goes with the question (CLAUDE-55).
-    pub(crate) fn doc_selected(&self, id: &str, stamp: u64) -> bool {
-        self.doc_skip.as_ref().is_none_or(|(i, s)| i != id || *s != stamp)
-    }
-
-    pub(in crate::core::chat_input) fn toggle_doc(&mut self, id: &str, stamp: u64) {
-        self.doc_skip = if self.doc_selected(id, stamp) { Some((id.to_string(), stamp)) } else { None };
-    }
-
-    /// Another document or another text: the choice goes, and the document is selected again
-    /// (CLAUDE-56).
-    pub(in crate::core::chat_input) fn sync_doc(&mut self, id: &str, stamp: u64) {
-        if self.doc_selected(id, stamp) {
-            self.doc_skip = None;
-        }
     }
 }
 

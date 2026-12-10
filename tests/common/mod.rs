@@ -103,6 +103,18 @@ pub fn status_bar(rows: &[String]) -> String {
     rows[rule + 1].clone()
 }
 
+/// The user selects the chat tool `open document` of the chat on the screen with a click: a
+/// question goes without the open document until then (TOOLS-3, TOOLS-4).
+pub fn select_open_document(app: &mut App) {
+    use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    draw(app, 160, 40);
+    let r = app.screen().doc_line().expect("the tool `open document` under the chat input");
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        app.on_mouse(MouseEvent { kind, column: r.x, row: r.y, modifiers: KeyModifiers::NONE });
+    }
+    assert!(draw(app, 160, 40).iter().any(|r| r.contains("[x] open document")), "the tool is selected");
+}
+
 pub fn key(app: &mut App, code: KeyCode) {
     app.on_key(KeyEvent::new(code, KeyModifiers::NONE));
 }

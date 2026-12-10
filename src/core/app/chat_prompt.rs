@@ -4,9 +4,10 @@ use super::*;
 
 /// The text of a question with its context, and the file to attach: the file on screen when
 /// it did not go with one of the last ATTACH_EVERY questions. `fresh`: for a new thread (`/new`).
-/// `doc`: the file that the question is about, in place of the file on screen. A question in
-/// the queue goes to the thread as the questions before it leave it (HISTORY-10).
-pub(super) fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, scope: &str, key: &str, fresh: bool, doc: Option<PathBuf>) -> (String, (Option<PathBuf>, Option<PathBuf>)) {
+/// `doc`: the file that the question is about, in place of the file on screen; else the file on
+/// screen goes only `with_doc` (TOOLS-3). A question in the queue goes to the thread as the
+/// questions before it leave it (HISTORY-10).
+pub(super) fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, scope: &str, key: &str, fresh: bool, (doc, with_doc): (Option<PathBuf>, bool)) -> (String, (Option<PathBuf>, Option<PathBuf>)) {
     let mut text = String::new();
     if fresh || !app.agent.threads().get(key).is_some_and(Thread::primed_for_next) {
         text.push_str(app.docs.files().prompt_text());
@@ -17,8 +18,8 @@ pub(super) fn prompt_text(app: &mut App, cmds: &mut Commands, question: &str, sc
         file = (file_lines(app, &p, key, fresh, &mut text), Some(p));
     } else if scope == ALL_KEY {
         text.push_str(&format!("Notes folder: {}\nSearch across all notes in that folder.\n", app.cfg.notes_dir.display()));
-    } else if crate::core::app::chip_keys::doc_line(app, Pass::Front) == Some(false) {
-        // The user unselected the open document: nothing of it goes (CLAUDE-55).
+    } else if !with_doc {
+        // The user did not select the open document: nothing of it goes (TOOLS-3).
     } else if app.docs.files().open_missing() {
         // No version of the document in this session: no note file (FILES-40).
     } else if let Some(p) = app.docs.files().current().map(|p| crate::core::app::version::session_path(app, p)).filter(|_| scope != NEW_KEY) {

@@ -54,7 +54,8 @@ part of zendo.
 | [Watch the board](board-watch.md)            | `zendo board watch`: the messages of a session during its turn, for the Monitor of Claude Code |
 | [Chat](chat.md)                              | The chat input: chips, attachments, `@` file suggestions        |
 | [Model and effort](chat-settings.md)          | `/model` and `/effort`: the settings of the agent session from the chat input |
-| [Chips and the open document](chat-chips.md) | The chip window, images, the choice of the open document      |
+| [Chips of the chat input](chat-chips.md)     | The chip window, images                                        |
+| [Chat tools](chat-tools.md)                  | The tools under the chat input: the choice of the open document |
 | [Chips in a question](chat-messages.md)      | How chips go to the agent and to Claude Code, and show in the transcript |
 | [Chat history](chat-history.md)              | The messages of the user per zendo session, the common history, `up` and `down` |
 | [Activity of the agent](activity.md)         | The status line, steps, questions and commands of a turn in the chat |

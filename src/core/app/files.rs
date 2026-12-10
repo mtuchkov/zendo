@@ -275,7 +275,7 @@ pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     crate::core::app::board::board_tick(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(app.now.instant)));
     crate::core::app::attention::attention_tick(app, cmds);
-    crate::core::app::chip_keys::doc_msg(app, cmds, false);
+    crate::core::app::chip_keys::tools::doc_msg(app, cmds, false);
     crate::core::app::wake::settle_times(app, cmds);
 }
 

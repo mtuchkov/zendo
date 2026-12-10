@@ -258,11 +258,13 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
 }
 
 // ASIDE-2, ASIDE-17: an edit that the agent of a side chat asks for gets no; the file stays.
+// TOOLS-13: the open document that the user selected in the main input goes with `/side`.
 #[tokio::test]
 async fn a_side_chat_answers_no_to_each_permission() {
     let (root, mut a) = side_app("side-no", &[]);
     a.open_file(root.join(NOTE));
     a.open_panel();
+    select_open_document(&mut a);
     ask_thread(&mut a, "first").await;
     let text = std::fs::read_to_string(root.join(NOTE)).unwrap();
     send(&mut a, "/side add a line");

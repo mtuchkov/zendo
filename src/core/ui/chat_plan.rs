@@ -26,11 +26,11 @@ pub struct ChatRows {
     pub body: Rect,
     /// The background processes.
     pub bg: Rect,
-    /// The line of the open document.
-    pub doc: Rect,
     pub input: Rect,
     /// The suggestions of `@` and `/`.
     pub picks: Rect,
+    /// The chat tools under the input and its suggestions (TOOLS-1).
+    pub doc: Rect,
     /// The width and the rows of the text of the input.
     pub in_w: usize,
     pub in_h: u16,
@@ -65,11 +65,11 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
         Constraint::Length(1),
         Constraint::Min(1),
         Constraint::Length(super::background::height(app)),
-        Constraint::Length(1),
         Constraint::Length(in_h + 2),
         Constraint::Length(at_h),
+        Constraint::Length(1),
     ];
-    let [head, _, body, bg, doc, input, picks] = Layout::vertical(heights).areas(inner);
+    let [head, _, body, bg, input, picks, doc] = Layout::vertical(heights).areas(inner);
     ChatRows { head, body, bg, doc, input, picks, in_w, in_h }
 }
 

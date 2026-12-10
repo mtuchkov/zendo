@@ -4,7 +4,7 @@ approved: "2026-11-17"
 revision: "2"
 date: "2026-11-17"
 parent: "zendo.md"
-prev: "chat-chips.md"
+prev: "chat-tools.md"
 next: "chat-history.md"
 level: "how the chips of a question go to the agent and to Claude Code, and how the transcript shows them"
 note: "Draft of the requests of the user on 2026-11-17, with the answers of the user to the open questions in the chat on 2026-11-17, and the escapes of CLAUDE-61 asked by the user on 2026-11-17. Approved by the user on 2026-11-17. Revision 2 (2026-11-17, not reviewed yet): a pasted text in the input keeps a run of `\\` at its end; the transcript keeps the label of a chip of its own questions; the test names as in the code."
@@ -13,7 +13,7 @@ note: "Draft of the requests of the user on 2026-11-17, with the answers of the 
 # Chips in a question
 
 The chat input and its chips are in [Chat](chat.md); the chip window is in
-[Chips and the open document](chat-chips.md). This document is a sibling of them, under
+[Chips of the chat input](chat-chips.md). This document is a sibling of them, under
 [zendo](zendo.md).
 
 **What goes.** A question goes to the agent, or to the Claude Code session of the agent session

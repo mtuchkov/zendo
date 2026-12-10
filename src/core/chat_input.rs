@@ -5,6 +5,7 @@
 pub mod composer;
 mod composer_msg;
 pub mod window;
+pub mod tools;
 pub use composer::at::{AT_ROWS, AtKey, AtPick};
 pub use composer::slash::Slash;
 pub use composer::{Composer, Question};
@@ -37,6 +38,9 @@ pub enum Out {
     Copy(String),
     /// The input goes: `send` or `send now` on a message that is not in a code block.
     Send,
+    /// `down` on the last row, while no message of the history shows: the chat tools take the
+    /// cursor (TOOLS-6).
+    Below,
 }
 
 /// The update of the input: a key that edits it.
@@ -83,6 +87,7 @@ impl Composer {
             // On the edge of the input, up and down take the messages before (HISTORY-1, HISTORY-5).
             ChatAct::Up if self.input().on_edge(-1, w) && self.recall_back(&history) => {}
             ChatAct::Down if self.input().on_edge(1, w) && self.recall_forward(&history) => {}
+            ChatAct::Down if self.input().on_edge(1, w) => return vec![Out::Below],
             ChatAct::Backspace => self.input_mut().delete_selection_or(Editor::backspace),
             ChatAct::Delete => self.input_mut().delete(),
             ChatAct::Left => self.input_mut().left(),

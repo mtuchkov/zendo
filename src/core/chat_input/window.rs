@@ -1,6 +1,6 @@
-//! The chip window as a component (COMP-1, COMP-4; CLAUDE-48 to CLAUDE-56, CLAUDE-63 to
+//! The chip window as a component (COMP-1, COMP-4; CLAUDE-48 to CLAUDE-53, CLAUDE-63 to
 //! CLAUDE-65): what a chip of the chat input or of a message brings, after a double-click, and the
-//! choice of the open document above the input. Its model is the composer of a session; the
+//! chat tools under the input (TOOLS-1 to TOOLS-12). Its model is the composer of a session; the
 //! parent gives the session, the document and the time, and opens the file of a chip with the
 //! runtime (COMP-7).
 use crate::agent::Attachment;
@@ -29,10 +29,8 @@ pub enum Msg {
     Scroll { by: super::composer::chip_view::ChipMove, width: usize },
     /// `esc` closes the window (CLAUDE-51).
     Close,
-    /// A click on the line of the open document `id` with the stamp of its text (CLAUDE-55).
-    ToggleDoc { id: String, stamp: u64 },
-    /// Another document or another text selects the open document again (CLAUDE-56).
-    SyncDoc { id: String, stamp: u64 },
+    /// A message of the chat tools under the input (TOOLS-1 to TOOLS-12).
+    Tools(super::tools::Msg),
 }
 
 /// What the chip window tells its parent.
@@ -79,8 +77,7 @@ impl Composer {
             }
             Msg::Scroll { by, width } => self.scroll_view(by, width),
             Msg::Close => return self.close_view().map(Out::Cancel).into_iter().collect(),
-            Msg::ToggleDoc { id, stamp } => self.toggle_doc(&id, stamp),
-            Msg::SyncDoc { id, stamp } => self.sync_doc(&id, stamp),
+            Msg::Tools(msg) => self.tools.update(msg),
         }
         Vec::new()
     }

@@ -1,5 +1,5 @@
-//! The chips of the chat input on the screen, the line of the open document above the input, and
-//! the chip window (CLAUDE-48 to CLAUDE-54).
+//! The chips of the chat input on the screen, the chat tools under the input, and the chip window
+//! (CLAUDE-48 to CLAUDE-53, TOOLS-1, TOOLS-10).
 use super::*;
 use crate::core::app::ChipView;
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
@@ -30,11 +30,16 @@ pub(crate) fn transcript_chip_rects(chips: &[(usize, u16, u16, String)], body: R
     chips.iter().filter(shown).map(|(row, x, w, c)| (Rect { x: body.x + x, y: body.y + (row - start) as u16, width: *w, height: 1 }, c.clone())).collect()
 }
 
-/// `[x] open document` or `[ ] open document` above the chat input; its place for the mouse.
+/// The tool `[x] open document` or `[ ] open document` under the chat input, in the color of the
+/// cursor while the cursor is on it; its place for the mouse (TOOLS-1, TOOLS-10).
 pub(crate) fn draw_doc_line(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) -> Option<Rect> {
-    let on = crate::core::app::chip_keys::doc_line(app, pass)?;
+    let on = crate::core::app::chip_keys::tools::doc_line(app, pass)?;
     let (mark, color) = if on { ("[x]", t.acc) } else { ("[ ]", t.dim) };
-    let text = vec![Span::styled(mark, Style::new().fg(color)), Span::styled(" open document", Style::new().fg(if on { t.fg } else { t.dim }))];
+    let text = if crate::core::app::chip_keys::tools::cursor(app, pass) == Some(0) {
+        vec![Span::styled(format!("{mark} open document"), Style::new().fg(t.bg).bg(t.acc).add_modifier(Modifier::BOLD))]
+    } else {
+        vec![Span::styled(mark, Style::new().fg(color)), Span::styled(" open document", Style::new().fg(if on { t.fg } else { t.dim }))]
+    };
     let r = Rect { x: area.x + 1, width: 17.min(area.width.saturating_sub(1)), height: 1, ..area };
     f.render_widget(Paragraph::new(Line::from(text)), r);
     Some(r)

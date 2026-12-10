@@ -34,7 +34,7 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     }
 
     let dim = Style::new().fg(t.dim);
-    // The line of the open document says what the question is about; only all notes show here (CLAUDE-58).
+    // The chat tools say whether the open document goes; only all notes show here (CLAUDE-58).
     let scope = if crate::core::app::info::scope(app, pass) == ALL_KEY { "ALL NOTES" } else { "" };
     let agent = crate::core::app::info::profile(app).map_or("AGENT".to_string(), |p| p.name.to_uppercase());
     let left = agent.as_str();
@@ -76,6 +76,8 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
     f.render_widget(Block::new().style(Style::new().bg(t.bg)), input);
     let box_in = Rect { x: input.x + 1, y: input.y + 1, width: input.width.saturating_sub(2), height: in_h };
     let focused = app.focus == Focus::Claude && !app.agent.view().transcript().on();
+    // The cursor on a chat tool: the input shows no cursor (TOOLS-10).
+    let typing = focused && crate::core::app::chip_keys::tools::cursor(app, pass).is_none();
     let mark = Span::styled("› ", Style::new().fg(if focused { t.acc } else { t.dim }));
     let text_area = Rect { x: box_in.x + 2, width: box_in.width.saturating_sub(2), ..box_in };
     if crate::core::app::info::composer(app).input().is_empty() {
@@ -83,7 +85,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
         let room = text_area.width as usize;
         let hint = if hint.width() <= room { hint } else { hint.chars().take(room.saturating_sub(1)).collect::<String>() + "…" };
         f.render_widget(Paragraph::new(Line::from(vec![mark, Span::styled(hint, Style::new().fg(t.dim))])), Rect { height: 1, ..box_in });
-        if focused {
+        if typing {
             f.set_cursor_position((text_area.x, text_area.y));
         }
         return;
@@ -108,7 +110,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
     fr.chip_rects = chip_rects(text_area, &rows);
     f.render_widget(Paragraph::new(Line::from(mark)), Rect { height: 1, width: 2, ..box_in });
     f.render_widget(Paragraph::new(lines), text_area);
-    if focused {
+    if typing {
         f.set_cursor_position((text_area.x + (vx as u16).min(text_area.width.saturating_sub(1)), text_area.y + (vrow - top) as u16));
     }
 }

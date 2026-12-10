@@ -202,44 +202,6 @@ async fn a_gone_file_shows_its_error_in_the_chip_window() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// CLAUDE-54 to CLAUDE-56: the line above the input says that the open document goes; a click
-// unselects it, and the question goes without anything of the document; another document, or a
-// change of the text, selects it again.
-#[tokio::test]
-async fn the_open_document_can_stay_out_of_the_question() {
-    let root = repo("chip-open-doc", &files());
-    let mut a = app(&root);
-    a.open_file(root.join(A));
-    a.open_panel();
-    a.focus_on(Focus::Claude);
-    let line = |a: &mut App| draw_buf(a, 160, 30).0.into_iter().find(|r| r.contains("open document")).unwrap_or_default();
-    assert!(line(&mut a).contains("[x] open document"));
-    let r = a.screen().doc_line().expect("the line of the open document");
-    click(&mut a, r.x, r.y);
-    assert!(line(&mut a).contains("[ ] open document"));
-    let answer = ask(&mut a, "what is it").await;
-    assert!(answer.contains("No note file") && !answer.contains("file link"), "{answer}");
-    assert!(line(&mut a).contains("[ ] open document"), "the choice stays");
-    a.open_file(root.join(B));
-    a.tick();
-    assert!(line(&mut a).contains("[x] open document"), "another document");
-    a.open_file(root.join(A));
-    a.tick();
-    assert!(line(&mut a).contains("[x] open document"), "back to the first one: selected again");
-    let r = a.screen().doc_line().unwrap();
-    click(&mut a, r.x, r.y);
-    assert!(line(&mut a).contains("[ ] open document"));
-    std::fs::write(root.join(A), "# A\n\na longer text now\n").unwrap();
-    // The next look at the disk brings the new text; zendo looks once a second.
-    a.look();
-    assert!(line(&mut a).contains("[x] open document"), "the text changed");
-    let answer = ask(&mut a, "and now").await;
-    assert!(answer.contains("file link"), "{answer}");
-    typ(&mut a, "/");
-    assert!(!line(&mut a).contains("open document"), "no line for a slash command");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // CLAUDE-62, CLAUDE-63, CLAUDE-65: the transcript shows a question with its chips as chips; a
 // double-click on one opens its chip window; a chip that zendo does not know says so.
 #[tokio::test]

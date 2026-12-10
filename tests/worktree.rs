@@ -3,7 +3,7 @@
 //! checkout (SESSIONS-23).
 
 mod common;
-use common::{app, ask_slow_in, draw, key, until};
+use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -353,6 +353,8 @@ async fn a_question_names_the_document_of_its_session() {
     a.open_file(root.join(".worktrees/1/a.md"));
     a.switch_session(2);
     a.settle();
+    a.open_panel();
+    select_open_document(&mut a);
     ask(&mut a).await;
     assert_eq!(attached(&a, 2).as_deref(), Some(".worktrees/2/a.md"));
     let _ = std::fs::remove_dir_all(&root);
