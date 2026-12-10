@@ -1,6 +1,6 @@
 name: Change request
 description: A new behavior, or a change of a behavior that a requirement defines.
-labels: ["enhancement"]
+type: Feature
 body:
   - type: markdown
     attributes:
