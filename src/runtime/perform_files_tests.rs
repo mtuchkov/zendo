@@ -107,6 +107,11 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
     assert!(shown.contains("**bold**") && shown.contains("# Grow"), "plain rows past the budget");
     assert_eq!(a.docs.files().current(), Some(&grow), "the screen stays on the note");
     key(&mut a, KeyCode::Char('i'));
+    assert_eq!(a.docs.writer().mode(), crate::core::app::Mode::Write);
+    // Write mode shows plain rows too (DOC-35, A6W-220): the line under the heading, which the
+    // cursor is not on, keeps its marks.
+    assert_eq!(a.docs.writer().editor().row, 0, "the cursor is on the heading");
+    assert!(screen(&a).contains("first **bold** words"), "plain rows in write mode");
     key(&mut a, KeyCode::Char('Z'));
     a.save();
     let text = std::fs::read_to_string(&grow).unwrap();

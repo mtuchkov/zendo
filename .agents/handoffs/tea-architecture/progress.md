@@ -2724,3 +2724,5 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-09 11:44 user: MRG-20 deferred. impl-r28 (A6W-121) stopped: weekly limit, resets Dec 12 3am PT; its state: fix done, both mutants fail, release measurement not done; no patch yet
 - 12-09 11:49 user: the /tmp/zendo-* sweep at 06:26 was the user. r39 (A6W-121, option b plain rows; 16 MiB reload 18.5 s -> 0.24 s) check started
 - 12-09 15:39 user: approved DOC-35 (open note past the budget: plain rows); A8R-5: the user will test the whole branch by hand
+- 12-09 15:45 b482cbdf (0.144.8 A6W-121 plain rows + DOC-35; 3264) -> critic r118; main working tree synced for the commit's files
+- 12-09 15:53 critic r118 (b482cbdf): A6W-91/121 accepted (fixed); A6W-220 medium (test misses write mode) -> impl-r28; 221 low deferred
