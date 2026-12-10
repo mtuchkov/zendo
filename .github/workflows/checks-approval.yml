@@ -8,7 +8,8 @@ name: Checks approval
 # The issue `N` of the branch `fix/issue-N` ends as "investigated" when every check passes, keeps
 # "awaiting approval" when the checks wait again, and else gets "queued" and "investigation failed".
 # It runs the script of `main` (pull_request_target), only for the label of the owner on a branch of
-# this repository, with the token of the owner (ZENDO_AUTOMATION_PAT).
+# this repository, with the token of the owner (ZENDO_AUTOMATION_PAT). The approval holds only for the
+# head the owner labeled: when the branch moved, it approves nothing and asks for the label again.
 
 on:
   pull_request_target:
@@ -37,6 +38,13 @@ jobs:
     steps:
     - name: Approve the waiting runs
       run: |
+        head=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)
+        if [ "$head" != "$SHA" ]; then
+          gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label approved
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "The branch moved after the label \`approved\` ($SHA, now $head): nothing was approved. Add the label again to approve the new head."
+          echo "::error::the head moved from $SHA to $head"
+          exit 1
+        fi
         gh label create "fixing checks" -R "$GITHUB_REPOSITORY" --color 1D76DB \
           --description "An automatic fix of the checks runs on this pull request" 2>/dev/null || true
         gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label approved --remove-label "awaiting approval" --add-label "fixing checks"
@@ -65,6 +73,7 @@ jobs:
       id: checks
       env:
         CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        APPROVED_SHA: ${{ github.event.pull_request.head.sha }}
       run: |
         cp .githooks/fix-checks.sh "$RUNNER_TEMP/fix-checks.sh"
         code=0

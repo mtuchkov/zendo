@@ -103,7 +103,17 @@ stateDiagram-v2
 - GitHub runs no `pull_request` check on a pull request that conflicts with `main`: only a merge of
   `main` makes the checks run again.
 - A run that waits for an approval counts before the checks that passed: `gh pr checks` lists only
-  the runs that started.
+  the runs that started. The checks of Checks approval itself do not count.
+- The label `approved` holds for the head that the owner labeled. When the branch moved since,
+  Checks approval approves nothing, and the pull request asks for the label again.
+- Version merge asks GitHub again while the mergeability is `UNKNOWN`, and each merge job checks
+  the labels again when it starts: a job may wait for another on the same pull request.
+
+## Trust
+
+The jobs that fix a branch run its code (hooks, build scripts, tests) with the token of the owner.
+They trust every person who can push a branch of this repository, as GitHub does: such a person can
+already run a workflow with the secrets. They never run on a branch of a fork.
 
 ## Labels
 

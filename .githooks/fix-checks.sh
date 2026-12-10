@@ -6,6 +6,9 @@
 # to the pull request and stops: the owner adds the label "approved", and the workflow Checks approval
 # approves the runs and starts this script again.
 #   GH_TOKEN=… CLAUDE_CODE_OAUTH_TOKEN=… GITHUB_REPOSITORY=owner/repo .githooks/fix-checks.sh <pull request>
+# With APPROVED_SHA, the head of the branch shall be that commit: an approval holds for the revision the
+# owner saw. Else it adds "awaiting approval" again, comments and exits 3.
+# The checks of the workflow Checks approval do not count: it runs this script.
 # Exit 0 when every check passed, 3 when the checks wait for an approval, 1 else.
 # The script switches the branch: run a copy of it outside the work tree.
 set -eu
@@ -13,6 +16,7 @@ repo="${GITHUB_REPOSITORY:?}"
 pr="${1:?usage: fix-checks.sh <pull request>}"
 run="${GITHUB_SERVER_URL:-https://github.com}/$repo/actions/runs/${GITHUB_RUN_ID:-}"
 report=$(mktemp)
+checks=$(mktemp)
 
 branch=$(gh pr view "$pr" -R "$repo" --json headRefName -q .headRefName)
 issue=""
@@ -22,6 +26,21 @@ git config user.email 4992379+mtuchkov@users.noreply.github.com
 git config core.hooksPath .githooks
 git fetch -q origin "$branch" main
 git switch -q -C "$branch" "origin/$branch"
+
+await_approval() {
+	gh label create "awaiting approval" -R "$repo" --color FBCA04 \
+		--description "The checks wait for an approval; add the label approved to resume" 2>/dev/null || true
+	gh label create approved -R "$repo" --color 0E8A16 \
+		--description "The owner approves the waiting checks; the automatic fix resumes" 2>/dev/null || true
+	gh pr edit "$pr" -R "$repo" --add-label "awaiting approval"
+	gh pr comment "$pr" -R "$repo" --body "$1 Add the label \`approved\`: the waiting runs are approved and the automatic fix of the checks resumes. $run"
+	exit 3
+}
+
+if [ -n "${APPROVED_SHA:-}" ] && [ "$(git rev-parse HEAD)" != "$APPROVED_SHA" ]; then
+	echo "the head of $branch moved after the approval of $APPROVED_SHA" >&2
+	await_approval "The branch moved after the approval of $APPROVED_SHA: the new head needs an approval."
+fi
 
 # Exit 0 when every check of the head passed, 1 when one failed or the pull request conflicts with
 # main (GitHub then runs no check), 2 when no check started, 3 when the runs wait for an approval.
@@ -35,15 +54,24 @@ wait_checks() {
 		waiting=$(gh run list -R "$repo" --commit "$(git rev-parse HEAD)" --json conclusion \
 			-q '[.[] | select(.conclusion == "action_required")] | length')
 		[ "$waiting" = 0 ] || return 3
-		code=0
-		gh pr checks "$pr" -R "$repo" >"$report" 2>&1 || code=$?
-		case $code in
-		0) return 0 ;;
-		8) ;;
-		*)
-			grep -q "no checks reported" "$report" || return 1
-			[ "$i" -lt 20 ] || return 2
+		if gh pr checks "$pr" -R "$repo" --json name,bucket,workflow,link >"$checks" 2>"$report"; then
+			state=$(jq -r '[.[] | select(.workflow != "Checks approval")]
+				| if length == 0 then "none"
+				elif any(.bucket == "fail" or .bucket == "cancel") then "fail"
+				elif any(.bucket == "pending") then "pending"
+				else "pass" end' "$checks")
+		elif grep -q "no checks reported" "$report"; then
+			state=none
+		else
+			return 1
+		fi
+		case $state in
+		pass) return 0 ;;
+		fail)
+			jq -r '.[] | select(.workflow != "Checks approval") | "\(.bucket)\t\(.workflow)\t\(.name)\t\(.link)"' "$checks" >"$report"
+			return 1
 			;;
+		none) [ "$i" -lt 20 ] || return 2 ;;
 		esac
 		sleep 30
 	done
@@ -66,14 +94,8 @@ while true; do
 		exit 1
 		;;
 	3)
-		gh label create "awaiting approval" -R "$repo" --color FBCA04 \
-			--description "The checks wait for an approval; add the label approved to resume" 2>/dev/null || true
-		gh label create approved -R "$repo" --color 0E8A16 \
-			--description "The owner approves the waiting checks; the automatic fix resumes" 2>/dev/null || true
-		gh pr edit "$pr" -R "$repo" --add-label "awaiting approval"
-		gh pr comment "$pr" -R "$repo" --body "The checks of this pull request wait for an approval. Add the label \`approved\` to approve them; the automatic fix of the checks then resumes. $run"
 		echo "the checks of #$pr wait for an approval"
-		exit 3
+		await_approval "The checks of this pull request wait for an approval."
 		;;
 	esac
 	round=$((round + 1))

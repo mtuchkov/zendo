@@ -51,6 +51,13 @@ jobs:
         : > "$list"
         while read -r n branch sha mergeable; do
           [ -n "$n" ] || continue
+          # GitHub computes the mergeability lazily: UNKNOWN means not computed yet.
+          tries=0
+          while [ "$mergeable" = UNKNOWN ] && [ "$tries" -lt 6 ]; do
+            sleep 10
+            tries=$((tries + 1))
+            mergeable=$(gh pr view "$n" -R "$GITHUB_REPOSITORY" --json mergeable -q .mergeable)
+          done
           if [ "$EVENT" = pull_request ]; then
             [ "$sha" = "$SHA" ] || continue
           else
@@ -97,16 +104,40 @@ jobs:
     - name: Read the pull request
       id: pr
       run: |
-        gh pr view "$N" -R "$GITHUB_REPOSITORY" --json headRefName,headRefOid \
-          -q '"branch=\(.headRefName)\nsha=\(.headRefOid)"' > "$RUNNER_TEMP/pr"
-        cat "$RUNNER_TEMP/pr" >> "$GITHUB_OUTPUT"
-        sed 's/^branch=/BRANCH=/;s/^sha=/SHA=/' "$RUNNER_TEMP/pr" >> "$GITHUB_ENV"
+        # The job may have waited for its slot: check the labels and the state again.
+        gh pr view "$N" -R "$GITHUB_REPOSITORY" --json state,headRefName,headRefOid,labels \
+          -q '"state=\(.state)\nbranch=\(.headRefName)\nsha=\(.headRefOid)\nlabels=\([.labels[].name] | join(","))"' > "$RUNNER_TEMP/pr"
+        cat "$RUNNER_TEMP/pr"
+        state=$(sed -n 's/^state=//p' "$RUNNER_TEMP/pr")
+        branch=$(sed -n 's/^branch=//p' "$RUNNER_TEMP/pr")
+        labels=",$(sed -n 's/^labels=//p' "$RUNNER_TEMP/pr"),"
+        skip=""
+        [ "$state" = OPEN ] || skip="the pull request is $state"
+        case $labels in
+        *",version merge failed,"* | *",awaiting approval,"* | *",fixing checks,"*) skip="its labels: $labels" ;;
+        esac
+        case $branch in
+        fix/issue-*)
+          if gh issue view "${branch#fix/issue-}" -R "$GITHUB_REPOSITORY" --json labels -q '.labels[].name' 2>/dev/null | grep -qx investigate; then
+            skip="the investigation of #${branch#fix/issue-} runs"
+          fi
+          ;;
+        esac
+        if [ -n "$skip" ]; then
+          echo "skip #$N: $skip"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        grep -E '^(branch|sha)=' "$RUNNER_TEMP/pr" >> "$GITHUB_OUTPUT"
+        grep -E '^(branch|sha)=' "$RUNNER_TEMP/pr" | sed 's/^branch=/BRANCH=/;s/^sha=/SHA=/' >> "$GITHUB_ENV"
     - uses: actions/checkout@v4
+      if: steps.pr.outputs.skip != 'true'
       with:
         ref: ${{ steps.pr.outputs.sha }}
         fetch-depth: 0
         token: ${{ secrets.ZENDO_AUTOMATION_PAT }}
     - name: Prepare the branch
+      if: steps.pr.outputs.skip != 'true'
       run: |
         git switch -c "$BRANCH"
         git config user.name mtuchkov
@@ -114,6 +145,7 @@ jobs:
         git config core.hooksPath .githooks
         git fetch -q origin main
     - name: Merge main and set a version above it
+      if: steps.pr.outputs.skip != 'true'
       uses: anthropics/claude-code-action@v1
       with:
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -147,6 +179,7 @@ jobs:
             assistant, and no `Co-Authored-By` line.
           - If a conflict needs a decision of the owner, run `git merge --abort` and stop.
     - name: Check the version and push
+      if: steps.pr.outputs.skip != 'true'
       run: |
         if [ "$(git rev-parse HEAD)" = "$SHA" ]; then
           echo "::error::the agent made no commit"
