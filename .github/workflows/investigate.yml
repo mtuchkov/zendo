@@ -11,7 +11,7 @@ on:
     types: [ labeled ]
 
 concurrency:
-  group: investigate
+  group: investigate-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
