@@ -35,6 +35,7 @@ children:
   - "cli-messages.md"
   - "cli-activity.md"
   - "codex-cli.md"
+  - "codex-hooks.md"
   - "back-to-the-agent.md"
   - "side-chats.md"
   - "forks.md"

@@ -10,7 +10,7 @@ use zendo::runtime::Driver as App;
 use zendo::session::{Command, State};
 
 fn mock() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true }
+    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 /// An app with the mock command line, and agent sessions 1 and 2 with session IDs.
@@ -210,7 +210,7 @@ async fn quit_asks_while_sessions_run() {
 
 /// The mock command line in the place of `codex resume`: a tool without the hooks of Claude Code.
 fn codex_mock() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["resume".into()], claude: false }
+    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["resume".into()], claude: false, codex: None }
 }
 
 // CODEXCLI-1, CODEXCLI-2: ctrl-o in a Codex session starts `codex resume <thread id>`, without

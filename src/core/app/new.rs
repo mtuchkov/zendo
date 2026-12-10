@@ -30,6 +30,8 @@ pub struct Facts {
     /// The bytes past which an open note shows as plain rows, with no markdown; none: the budget
     /// of the windows of a document (A6W-121). A test lowers it.
     pub plain_past: Option<u64>,
+    /// The Codex config and the popup of the trust of the hooks of zendo (CODEXCLI-6).
+    pub codex: crate::core::codex_trust::CodexTrust,
 }
 
 /// What the runtime read from the machine at the start, and the core cannot read itself: the
@@ -57,6 +59,9 @@ pub struct Machine {
     pub locks: PathBuf,
     /// A development build that install-dev.sh made (`ZENDO_DEV_BUILD`): it does not upgrade (CMD-29).
     pub dev: bool,
+    /// The Codex home of the process, `$CODEX_HOME` or `~/.codex`, where the Codex config is
+    /// (CODEXCLI-6); none: zendo does not look at the trust of its hooks, as in a test.
+    pub codex: Option<PathBuf>,
 }
 
 /// The first model, and the commands that bring the rest: the saved state, the documents,
@@ -71,9 +76,11 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
-    let Machine { version, dates, fonts, board, measured, dev, .. } = machine;
+    let Machine { version, dates, fonts, board, measured, dev, codex, .. } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
+    // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
+    let codex_config = codex.map(|home| crate::setup::codex_trust::config_of(&cfg.agent_env.vars, home));
     let terminals = crate::core::terms_io::Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
     let mut app = App {
         identity,
@@ -88,7 +95,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         music: crate::music::Music::from_config(user),
         agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
-        machine: Facts { version, dates, plain_past: None },
+        machine: Facts { version, dates, plain_past: None, codex: crate::core::codex_trust::CodexTrust::of(codex_config) },
         screen: ratatui::layout::Size::new(80, 24),
         sized: false,
         unfit: false,

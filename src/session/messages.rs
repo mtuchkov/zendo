@@ -45,11 +45,19 @@ pub struct Inbox {
     transcript: Option<Tail>,
     /// The texts of Claude that the chat got since the last prompt, so that none shows twice.
     said: Vec<String>,
+    /// Codex: its hooks tell only a new conversation, which `/new` starts as `startup` too, and
+    /// zendo reads no transcript of it (CODEXCLI-5, FORK-22).
+    codex: bool,
 }
 
 impl Inbox {
     pub fn new(path: PathBuf) -> Self {
-        Inbox { path, stamp: Stamp::default(), read: 0, transcript: None, said: Vec::new() }
+        Inbox { path, stamp: Stamp::default(), read: 0, transcript: None, said: Vec::new(), codex: false }
+    }
+
+    /// The inbox of a Codex session.
+    pub fn codex(path: PathBuf) -> Self {
+        Inbox { codex: true, ..Inbox::new(path) }
     }
 
     /// The messages since the last call: the prompts and the new conversations of the hooks, then
@@ -59,8 +67,10 @@ impl Inbox {
         let text = if self.stamp.changed(&self.path) { new_lines(&self.path, &mut self.read) } else { String::new() };
         let lines: Vec<serde_json::Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
         let mut steps = self.transcript.as_mut().map(Tail::take).unwrap_or_default();
-        lines.iter().for_each(|v| steps.extend(self.follow(v)));
-        let hooks: Vec<Message> = lines.iter().filter_map(parse).collect();
+        if !self.codex {
+            lines.iter().for_each(|v| steps.extend(self.follow(v)));
+        }
+        let hooks: Vec<Message> = lines.iter().filter_map(|v| parse(v, self.codex)).collect();
         let split = hooks.iter().rposition(|m| matches!(m, Message::Prompt(_) | Message::Session { .. })).map_or(0, |i| i + 1);
         let (first, answers) = hooks.split_at(split);
         let all = first.iter().cloned().chain(steps).chain(answers.iter().cloned());
@@ -105,13 +115,15 @@ pub(super) fn new_lines(path: &Path, read: &mut u64) -> String {
     String::from_utf8_lossy(&new[..end]).into_owned()
 }
 
-/// The message in the input of a hook; none for another event or an empty text (CLIMSG-6).
-fn parse(v: &serde_json::Value) -> Option<Message> {
+/// The message in the input of a hook; none for another event or an empty text (CLIMSG-6). In
+/// Codex, `/new` starts a conversation as `startup` (FORK-22).
+fn parse(v: &serde_json::Value, codex: bool) -> Option<Message> {
+    let new = |source: &str| source == "clear" || (codex && source == "startup");
     let text = |field: &str| v[field].as_str().filter(|s| !s.trim().is_empty()).map(str::to_string);
     match v["hook_event_name"].as_str()? {
         "UserPromptSubmit" => text("prompt").map(Message::Prompt),
         "Stop" => text("last_assistant_message").map(Message::Answer),
-        "SessionStart" => text("session_id").map(|id| Message::Session { id, clear: v["source"] == "clear" }),
+        "SessionStart" => text("session_id").map(|id| Message::Session { id, clear: new(v["source"].as_str().unwrap_or_default()) }),
         _ => None,
     }
 }

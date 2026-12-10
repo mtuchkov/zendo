@@ -108,7 +108,7 @@ fn a_fork_has_an_inbox_on_the_board() {
 const NOTE: &str = "docs/notes/2026-12-03-parser.md";
 
 fn mock_cli() -> zendo::session::Command {
-    zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true }
+    zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 /// The app of `root` whose mock agent records forks and prompts, with the board in `dir` and the
@@ -780,4 +780,44 @@ async fn a_second_press_in_another_session_asks_again() {
     assert!(flash(&a).contains("`.worktrees/2` has changes"), "{}", flash(&a));
     session_2_untouched(&a);
     remove(&[&root]);
+}
+
+/// The app of `fork_app` with the mock command line as Codex, whose config trusts the hooks of
+/// zendo, and a fork of session 0 that answered once.
+async fn codex_fork(name: &str) -> (PathBuf, PathBuf, App) {
+    let root = repo(name, &[("README.txt", "x\n")]);
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    std::fs::create_dir_all(root.join("locks")).unwrap();
+    let home = root.join("codex-home");
+    zendo::setup::codex_trust::record(&root.join("locks"), &home.join("config.toml")).unwrap();
+    let dir = board_dir(name);
+    let codex = zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["resume".into()], claude: false, codex: Some(false) };
+    let machine = zendo::core::app::Machine { board: Some((dir.clone(), zendo::board::repo_of(&root))), codex: Some(home), locks: root.join("locks"), ..zendo::runtime::machine() };
+    let mut cfg = zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(codex), ..Default::default() }, ..config(&root) };
+    cfg.agent_env.vars.insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
+    let mut a = App::on_machine(cfg, machine).unwrap();
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    (root, dir, a)
+}
+
+// FORK-22, CODEXCLI-5: in Codex, the resume of its thread closes no fork, and `/new`, which its
+// hook tells as a new conversation, closes the forks of the thread.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_conversation_in_codex_closes_the_forks() {
+    let (root, dir, mut a) = codex_fork("fork-codex-new").await;
+    alt(&mut a, 'h');
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, |a| a.terminal_text(n).contains("hooks.SessionStart="));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    a.tick();
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the resume is no new conversation");
+    // ctrl-n: the mock command line reports the start of a session of `/new` of Codex.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL));
+    wait(&mut a, |a| tabs(a, 0).is_empty());
+    a.stop_all();
+    remove(&[&root, &dir]);
 }

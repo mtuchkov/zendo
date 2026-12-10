@@ -11,7 +11,7 @@ use super::State;
 use std::path::Path;
 
 /// The hook events and the state that each one reports.
-const EVENTS: [(&str, &str); 6] = [
+pub(super) const EVENTS: [(&str, &str); 6] = [
     ("UserPromptSubmit", "works"),
     ("PreToolUse", "works"),
     ("PostToolUse", "works"),
@@ -23,15 +23,20 @@ const EVENTS: [(&str, &str); 6] = [
 /// Append the input of the hook to the file of the messages as one line, and print nothing:
 /// Claude Code adds the output of a "prompt sent" hook to the context (CLIMSG-2, CLIMSG-5). JSON has
 /// no raw new line in a string, so the new lines that `tr` takes out are only between tokens.
-const MESSAGE_HOOK: &str = r#"{ tr -d '
+pub(super) const MESSAGE_HOOK: &str = r#"{ tr -d '
 '; echo; } >> "$ZENDO_MESSAGES""#;
+
+/// The command of a hook that reports the state `state`.
+pub(super) fn state_command(state: &str) -> String {
+    format!("printf {state} > \"$ZENDO_STATE\"")
+}
 
 /// The settings with the hooks, as JSON.
 pub fn settings() -> String {
     let hooks: serde_json::Map<String, serde_json::Value> = EVENTS
         .iter()
         .map(|(event, state)| {
-            let hook = serde_json::json!({ "type": "command", "command": format!("printf {state} > \"$ZENDO_STATE\"") });
+            let hook = serde_json::json!({ "type": "command", "command": state_command(state) });
             let message = serde_json::json!({ "type": "command", "command": MESSAGE_HOOK });
             let reports = matches!(*event, "UserPromptSubmit" | "Stop");
             let mut group = serde_json::json!({ "hooks": if reports { vec![hook, message] } else { vec![hook] } });

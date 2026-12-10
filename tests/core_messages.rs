@@ -371,7 +371,7 @@ impl zendo::runtime::sources::Ptys for Screens {
 }
 
 fn claude() -> zendo::session::Command {
-    zendo::session::Command { program: "claude".into(), args: Vec::new(), claude: true }
+    zendo::session::Command { program: "claude".into(), args: Vec::new(), claude: true, codex: None }
 }
 
 // SUB-1, SUB-2: the model alone decides which sources run. The user opens the session of

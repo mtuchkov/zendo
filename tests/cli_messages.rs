@@ -11,7 +11,7 @@ use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
 fn mock() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true }
+    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 /// The chat on agent session 1, with its Claude Code session running and on the full screen.

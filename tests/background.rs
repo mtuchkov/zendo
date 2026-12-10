@@ -77,7 +77,7 @@ async fn a_background_process_shows_after_the_turn() {
 async fn a_claude_code_session_shows_its_background_process() {
     clean(&["6201"]);
     let root = repo("bg-cli", &[]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.focus_on(Focus::Claude);

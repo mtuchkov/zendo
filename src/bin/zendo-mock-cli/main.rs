@@ -6,7 +6,9 @@
 //! hooks of Claude Code do. On `enter`, the inputs of the "prompt sent" and "stop" hooks go to the
 //! file in `$ZENDO_MESSAGES`: the line, and `answer: <the line>`. At the start the input of the
 //! "session start" hook of a resume goes there with the session ID after `--resume`, and on
-//! `ctrl-l` the one of a `/clear` with a new session ID. Each input names the transcript of the
+//! `ctrl-l` the one of a `/clear` with a new session ID; `ctrl-n` the one of a `/new` of Codex, with
+//! the source `startup`. With `-c` it is Codex: its hooks report only the start of a session.
+//! The session ID follows `--resume`, or `resume` for Codex. Each input names the transcript of the
 //! session, a file beside `$ZENDO_MESSAGES`; a prompt appends to it, as Claude Code does: the text
 //! `step: <the line>`, a call of the tool `Bash`, and the text `answer: <the line>`.
 
@@ -76,7 +78,8 @@ fn main() {
     let _ = terminal::enable_raw_mode();
     let args: Vec<String> = std::env::args().skip(1).collect();
     print!("mock cli: {}\r\n", args.join(" "));
-    if let Some(id) = args.iter().skip_while(|a| *a != "--resume").nth(1) {
+    let codex = args.iter().any(|a| a == "-c");
+    if let Some(id) = args.iter().skip_while(|a| *a != "--resume" && *a != "resume").nth(1) {
         session_start(id, "resume");
     }
     let _ = std::io::stdout().flush();
@@ -104,12 +107,18 @@ fn main() {
                 session_start(&format!("cleared-{}", std::process::id()), "clear");
                 continue;
             }
+            0x0e => {
+                session_start(&format!("new-{}", std::process::id()), "startup");
+                continue;
+            }
             b'\r' | b'\n' => {
                 print!("got: {}\r\n", String::from_utf8_lossy(&line));
                 background(&String::from_utf8_lossy(&line));
                 QUIET.fetch_or(line == b"hush", Ordering::Relaxed);
                 let _ = std::io::stdout().flush();
-                hooks(&String::from_utf8_lossy(&line));
+                if !codex {
+                    hooks(&String::from_utf8_lossy(&line));
+                }
                 line.clear();
                 continue;
             }

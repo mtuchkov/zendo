@@ -279,7 +279,8 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
 /// The machine of the program: its fonts, its board, whether it measures, and the folder of the
 /// locks of its writes, where its start reads the keymap (WRITE-17, A3R-92).
 fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> zendo::core::app::Machine {
-    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), ..zendo::runtime::machine() }
+    let codex = Some(zendo::setup::codex_trust::home(&std::env::vars().collect(), &PathBuf::from(std::env::var_os("HOME").unwrap_or_default())));
+    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), codex, ..zendo::runtime::machine() }
 }
 
 #[cfg(test)]

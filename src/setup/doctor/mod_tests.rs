@@ -201,3 +201,11 @@ fn the_upgrade_of_a_dev_build_says_to_run_install_dev() {
     assert!(!marks.exists(), "started: {}", std::fs::read_to_string(&marks).unwrap_or_default());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// CODEXCLI-11: the upgrade runs `zendo doctor --fix` with no one to answer: its input is no
+// terminal, so it asks nothing and skips the repairs that need an answer.
+#[test]
+fn the_fix_after_an_upgrade_gets_no_input() {
+    let out = without_input(std::process::Command::new("sh").args(["-c", "readlink /proc/self/fd/0"])).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "/dev/null");
+}

@@ -3,6 +3,8 @@
 
 mod agent_checks;
 mod checks;
+mod codex_hooks;
+pub use codex_hooks::Fix;
 mod fix;
 mod fonts;
 mod notes;
@@ -46,6 +48,12 @@ pub struct Paths {
     /// The folder of the lock files of the writes of user data (WRITE-17): `atomic::user_locks`,
     /// the folder of the runtime too.
     pub locks: PathBuf,
+}
+
+/// `c` with no input: the program that it runs finds no terminal and asks nothing, as
+/// `zendo doctor --fix` after an upgrade (CODEXCLI-11).
+pub(super) fn without_input(c: &mut std::process::Command) -> &mut std::process::Command {
+    c.stdin(std::process::Stdio::null())
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).

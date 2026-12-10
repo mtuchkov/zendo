@@ -151,7 +151,7 @@ async fn screen(a: &mut App, text: &str) {
 async fn a_message_reaches_claude_code() {
     let root = repo("board-cli", &[("README.txt", "x\n")]);
     let dir = board_dir("cli");
-    let handoff = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true });
+    let handoff = Some(zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None });
     let mut a = app_on_with(&root, &dir, zendo::core::app::Programs { handoff, ..Default::default() });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();

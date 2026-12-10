@@ -40,6 +40,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
                         }
                     }
                     Overlay::Conflict => super::conflict::click_conflict(app, cmds, &p),
+                    Overlay::CodexTrust => crate::core::app::cli::codex_hooks::click(app, cmds, &p),
                     _ => crate::core::app::undo::click_external_question(app, cmds, &p),
                 };
             }

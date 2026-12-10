@@ -22,6 +22,17 @@ pub fn perform(ask: ForkAsk, root: &Path) -> Vec<Msg> {
     vec![Msg::Forks(told)]
 }
 
+/// The answer to a question about the Codex config, from the disk (CODEXCLI-6, CODEXCLI-7).
+pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
+    use crate::core::codex_trust::{Ask, Told};
+    use crate::setup::codex_trust::{is_trusted, record};
+    let told = match ask {
+        Ask::Check { config, start } => Told::Checked { trusted: is_trusted(&config), start },
+        Ask::Record { config, start } => Told::Recorded { error: record(locks, &config).err().map(|e| e.to_string()), start },
+    };
+    vec![Msg::Codex(told)]
+}
+
 /// The checkout at `dir` has changes of its files that are not committed; false when `dir` is no
 /// checkout or git cannot say. A new file that git does not track does not count: a new thread or
 /// the close of a fork leaves it where it is.

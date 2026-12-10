@@ -85,6 +85,8 @@ pub enum Cmd {
     ListFiles { root: PathBuf, session: usize },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
     Forks(crate::core::app::forks::io::ForkAsk),
+    /// A question about the trust of the hooks of zendo in the Codex config (CODEXCLI-6).
+    Codex(crate::core::codex_trust::Ask),
     /// List the folders in the folder `parent` of the repository, for the completion of a path.
     ListFolders { root: PathBuf, parent: String },
     /// The find panel asks its service, which walks and searches away from the UI loop

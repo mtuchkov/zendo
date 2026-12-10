@@ -105,7 +105,7 @@ impl Profile {
     /// options of Claude Code (CODEXCLI-1, CODEXCLI-2).
     pub fn handoff_command(&self) -> Option<crate::session::Command> {
         let args = self.handoff?.iter().map(|s| s.to_string()).collect();
-        Some(crate::session::Command { program: self.cli.into(), args, claude: self.kind == Kind::Claude })
+        Some(crate::session::Command { program: self.cli.into(), args, claude: self.kind == Kind::Claude, codex: (self.kind == Kind::Codex).then_some(false) })
     }
 
     /// The names of this agent in the text of the UI (CODEXCLI-4).
