@@ -147,6 +147,25 @@ async fn a_pasted_text_is_a_chip_that_starts_with_its_text() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// CLAUDE-20, CLAUDE-41, CLAUDE-42: xterm and GNOME Terminal send each line end of a paste as `\r`
+// (issue #77). The chip says the true number of lines and holds the lines of the paste.
+#[tokio::test]
+async fn a_paste_with_carriage_returns_is_a_chip_of_its_lines() {
+    let root = repo("flow-paste-cr", &files());
+    let mut a = app(&root);
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    let lines = ["# Loopback entries; do not change.", "# For historical reasons, localhost precedes localhost.localdomain:", "127.0.0.1   localhost localhost.localdomain localhost4 localhost4.localdomain4", "::1         localhost localhost.localdomain localhost6 localhost6.localdomain6"];
+    a.on_paste(format!("{}\r", lines.join("\r")));
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "⟦# Loopback entr… · 4 lines⟧ ");
+    let ctx = zendo::core::app::info::composer(&a).chips()[0].context.clone().unwrap_or_default();
+    let quoted: Vec<String> = lines.iter().map(|l| format!("> {l}")).collect();
+    assert_eq!(ctx, format!("Text that the user pasted:\n{}", quoted.join("\n")), "the chip holds the lines of the paste and nothing else");
+    a.on_paste("first\r\nsecond".into());
+    assert!(zendo::core::app::info::composer(&a).input().text().ends_with("⟦first second · 2 lines⟧ "), "a Windows line end is one line end: {}", zendo::core::app::info::composer(&a).input().text());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // NOTE-25, NOTE-27: ctrl-shift-s shows the arrow and puts the chip of the place in the input; the end of the answer removes it.
 #[tokio::test]
 async fn say_marks_the_place_until_the_answer_ends() {
