@@ -59,11 +59,3 @@ fn the_program_starts_with_its_folder_of_locks() {
     let machine = super::machine((Vec::new(), std::path::PathBuf::new(), String::new()), None, false);
     assert_eq!(machine.locks, zendo::atomic::user_locks());
 }
-
-// CMD-29: run-dev.sh sets ZENDO_DEV=1; an unset or empty ZENDO_DEV is an installed build.
-#[test]
-fn zendo_dev_marks_a_dev_build() {
-    assert!(super::is_dev(Some("1".into())));
-    assert!(!super::is_dev(None));
-    assert!(!super::is_dev(Some("".into())));
-}

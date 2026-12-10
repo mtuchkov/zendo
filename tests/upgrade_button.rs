@@ -48,7 +48,7 @@ async fn the_upgrade_button_upgrades() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// CMD-29: in a development build that run-dev.sh started, the upgrade button says to run
+// CMD-29: in a development build that install-dev.sh made, the upgrade button says to run
 // install-dev.sh, and zendo neither quits nor upgrades.
 #[tokio::test]
 async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {

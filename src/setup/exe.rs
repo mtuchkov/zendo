@@ -16,6 +16,12 @@ pub fn live(path: &Path) -> PathBuf {
     PathBuf::from(text.strip_suffix(" (deleted)").unwrap_or(&text))
 }
 
+/// This program is a development build: install-dev.sh built it with the mark
+/// `ZENDO_DEV_BUILD=1` (CMD-29).
+pub fn dev_build() -> bool {
+    option_env!("ZENDO_DEV_BUILD") == Some("1")
+}
+
 #[cfg(test)]
 #[path = "exe_tests.rs"]
 mod tests;

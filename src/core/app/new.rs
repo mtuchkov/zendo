@@ -55,7 +55,7 @@ pub struct Machine {
     /// its own. Empty, as in `Machine::default()`: the start reads the keymap with no lock, which
     /// only a test that writes no settings may do (A3R-100).
     pub locks: PathBuf,
-    /// A development build that run-dev.sh started (`ZENDO_DEV`): it does not upgrade (CMD-29).
+    /// A development build that install-dev.sh made (`ZENDO_DEV_BUILD`): it does not upgrade (CMD-29).
     pub dev: bool,
 }
 

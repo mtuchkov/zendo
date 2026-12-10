@@ -8,7 +8,7 @@ pub struct Update {
     latest: Option<String>,
     /// Quit, upgrade, and start again.
     now: bool,
-    /// A development build that run-dev.sh started: it does not upgrade (CMD-29).
+    /// A development build that install-dev.sh made: it does not upgrade (CMD-29).
     dev: bool,
 }
 

@@ -1,6 +1,8 @@
 #!/bin/sh
 # zendo: build this checkout and install it as `zendo-dev`, beside the installed `zendo`.
 # The installed `zendo` stays as it is. Safe to run again; never waits for input.
+# The build has the mark of a development build (ZENDO_DEV_BUILD=1): it does not upgrade, and
+# `zendo-dev upgrade` and the upgrade button say to run this script again (CMD-29).
 #
 #   ./install-dev.sh
 #
@@ -22,7 +24,7 @@ die() { printf 'zendo-dev %s\n' "$*" >&2; exit 1; }
 command -v cargo >/dev/null 2>&1 || die "cargo is not on PATH. Install Rust, or run install.sh first."
 
 say "building $(sed -n 's/^version = "\(.*\)"/\1/p' "$here/Cargo.toml" | head -n 1) from $here"
-cargo build --release --manifest-path "$here/Cargo.toml" </dev/null
+ZENDO_DEV_BUILD=1 cargo build --release --manifest-path "$here/Cargo.toml" </dev/null
 
 built="$target/release/zendo"
 [ -x "$built" ] || die "the build did not make $built"

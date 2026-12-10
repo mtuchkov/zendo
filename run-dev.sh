@@ -6,8 +6,8 @@
 #   ./run-dev.sh            # the TUI in the current folder
 #   ./run-dev.sh doctor     # any command of zendo
 #
-# It does not offer upgrades: an upgrade would replace this build with the released one. It marks
-# the build as a development build (ZENDO_DEV=1), so `upgrade` and the upgrade button say to run
+# It turns the update check off. The build of install-dev.sh does not upgrade, also when you
+# start ~/.local/bin/zendo-dev without this script: `upgrade` and the upgrade button say to run
 # install-dev.sh (CMD-29).
 # While the installed `zendo` runs, start `zendo-dev` in another repository: each writes the
 # files and the worktrees of the repository where it runs.
@@ -26,6 +26,5 @@ if [ ! -x "$bin" ]; then
 fi
 
 ZENDO_NO_UPDATE_CHECK=1
-ZENDO_DEV=1
-export ZENDO_NO_UPDATE_CHECK ZENDO_DEV
+export ZENDO_NO_UPDATE_CHECK
 exec "$bin" "$@"
