@@ -8,7 +8,8 @@ name: Version merge
 #   conflicts with `main` (GitHub runs no check on it, so its version is not checked).
 # The agent only commits; the job checks the version against `main` and pushes with the token of the
 # owner (ZENDO_AUTOMATION_PAT), so that the checks of the pull request run again.
-# It skips a pull request from a fork, a pull request with the label "version merge failed", and the
+# It skips a pull request from a fork; a pull request with the label "version merge failed",
+# "awaiting approval" or "fixing checks" (the workflow Checks approval resumes or fixes it); and the
 # branch `fix/issue-N` while issue N has the label "investigate": the workflow Investigate still works
 # on it and fixes its checks itself. After a failure the pull request gets the label "version merge
 # failed" until the owner removes it.
@@ -43,8 +44,11 @@ jobs:
           --json number,headRefName,headRefOid,isCrossRepository,labels,mergeable \
           -q '.[] | select(.isCrossRepository | not)
                   | select([.labels[].name] | index("version merge failed") | not)
+                  | select([.labels[].name] | index("awaiting approval") | not)
+                  | select([.labels[].name] | index("fixing checks") | not)
                   | "\(.number) \(.headRefName) \(.headRefOid) \(.mergeable)"')
-        pulls=""
+        list="$RUNNER_TEMP/pulls"
+        : > "$list"
         while read -r n branch sha mergeable; do
           [ -n "$n" ] || continue
           if [ "$EVENT" = pull_request ]; then
@@ -64,11 +68,11 @@ jobs:
             ;;
           esac
           echo "#$n: merge main"
-          pulls="$pulls $n"
+          echo "$n" >> "$list"
         done <<EOF
         $open
         EOF
-        echo "pulls=$(printf '%s\n' $pulls | jq -Rsc 'split("\n") | map(select(. != "") | tonumber)')" >> "$GITHUB_OUTPUT"
+        echo "pulls=$(jq -Rsc 'split("\n") | map(select(. != "") | tonumber)' "$list")" >> "$GITHUB_OUTPUT"
 
   merge:
     needs: find
