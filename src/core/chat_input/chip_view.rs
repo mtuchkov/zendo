@@ -3,6 +3,7 @@
 use super::Composer;
 use crate::core::shared::Ticket;
 use std::time::{Duration, Instant};
+use unicode_width::UnicodeWidthStr;
 
 /// Two clicks on one chip within this time are a double-click.
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(500);
@@ -32,12 +33,45 @@ impl ChipView {
     }
 }
 
-/// The lines of a context: the quoted text plain, without `> `; the line of its source dim.
+/// The lines of a context: the quoted text plain, without `> `; the line of its source dim. The
+/// cells of the rows of a table line up in columns (CLAUDE-48).
 pub fn context_lines(ctx: &str) -> Vec<(String, bool)> {
-    ctx.lines().map(|l| match l.strip_prefix("> ").or((l == ">").then_some("")) {
+    let lines = ctx.lines().map(|l| match l.strip_prefix("> ").or((l == ">").then_some("")) {
         Some(q) => (q.to_string(), false),
         None => (l.to_string(), true),
-    }).collect()
+    }).collect();
+    in_columns(lines)
+}
+
+/// The cells between two columns of a table in the chip window.
+const CELL_GAP: usize = 2;
+
+/// The rows of a table, a tab between their cells (PANES-40), in columns: in each run of lines
+/// with a tab, a cell is as wide as the widest cell of its column, and two spaces follow it. The
+/// screen draws no tab, so without this the cells of a row run into one another.
+fn in_columns(mut lines: Vec<(String, bool)>) -> Vec<(String, bool)> {
+    let tabbed = |l: &(String, bool)| l.0.contains('\t');
+    for run in lines.chunk_by_mut(|a, b| tabbed(a) && tabbed(b)).filter(|run| run.iter().any(tabbed)) {
+        let widths = run.iter().flat_map(|(l, _)| l.split('\t').enumerate()).fold(Vec::new(), |mut widths: Vec<usize>, (i, cell)| {
+            widths.resize(widths.len().max(i + 1), 0);
+            widths[i] = widths[i].max(cell.width());
+            widths
+        });
+        run.iter_mut().for_each(|(l, _)| *l = padded(l, &widths));
+    }
+    lines
+}
+
+/// The cells of `row` with the spaces that fill each cell but the last to the width of its column.
+fn padded(row: &str, widths: &[usize]) -> String {
+    let last = row.split('\t').count() - 1;
+    row.split('\t').zip(widths).enumerate().fold(String::new(), |mut out, (i, (cell, w))| {
+        out.push_str(cell);
+        if i < last {
+            out.extend(std::iter::repeat_n(' ', w - cell.width() + CELL_GAP));
+        }
+        out
+    })
 }
 
 /// A stamp of a text: it changes when the text changes.
