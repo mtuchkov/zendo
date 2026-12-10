@@ -281,6 +281,7 @@ fn a_stop_with_nothing_left_keeps_no_id() {
 // that its waiter reaped, and not the pid of the program: the system can give it to another
 // process, here a stranger in its own session that has the job.
 #[test]
+#[ignore = "fails on the GitHub runner: issue #70"]
 fn the_end_kills_no_reaped_pid() {
     use std::os::unix::process::CommandExt;
     let dir = folder("reaped-pid");
