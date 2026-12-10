@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-10"
-version: "0.144.32"
+version: "0.144.33"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
 note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review."

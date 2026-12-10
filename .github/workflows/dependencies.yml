@@ -1,0 +1,28 @@
+name: Dependencies
+
+# `zendo upgrade` and install.sh build with `cargo install --locked`, so a crate of Cargo.lock that
+# its authors yank gives every user a warning, and a crate with an advisory gives every user the
+# flaw. This check fails on both. A crate can be yanked without a change of the repository, so the
+# check also runs each week.
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ "Cargo.lock", "Cargo.toml", ".github/workflows/dependencies.yml" ]
+  pull_request:
+    branches: [ "main" ]
+    paths: [ "Cargo.lock", "Cargo.toml", ".github/workflows/dependencies.yml" ]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install cargo-audit
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-audit
+    - name: Check Cargo.lock for yanked crates and security advisories
+      run: cargo audit --deny yanked
