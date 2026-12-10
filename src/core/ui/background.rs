@@ -1,6 +1,6 @@
 //! The background line above the chat input: the background processes of the agent session, with a
-//! `×` to stop each, and under `⏷` the list of all of them (docs/zendo/background.md: BG-1, BG-3,
-//! BG-8, BG-11, BG-12).
+//! `×` to stop each, and under `⏷` the list of all of them above the line
+//! (docs/zendo/background.md: BG-1, BG-3, BG-8, BG-11, BG-12).
 use super::*;
 use crate::core::app::{Bg, ran};
 
@@ -100,9 +100,13 @@ pub(super) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Re
     let w = area.width as usize;
     let Some(first) = line(app, w, fr.now()) else { return };
     let n = app.bg.of(&crate::core::app::side_info::thread_key(app)).count();
-    fr.bg_toggle = Some(Rect { width: head(app, n).chars().count() as u16, height: 1, ..area });
-    let all = std::iter::once(first).chain(if app.bg.open() { rows(app, w, fr.now()) } else { Vec::new() });
-    for (y, (text, spots)) in all.enumerate().take(area.height as usize) {
+    fr.bg_toggle = Some(Rect { y: area.bottom() - 1, width: head(app, n).chars().count() as u16, height: 1, ..area });
+    // The list above the line: the area grows upward, so the line, and its mark, stay in their
+    // place under the pointer (BG-11).
+    let list = if app.bg.open() { rows(app, w, fr.now()) } else { Vec::new() };
+    let all: Vec<(String, Spots)> = list.into_iter().chain([first]).collect();
+    let skip = all.len().saturating_sub(area.height as usize);
+    for (y, (text, spots)) in all.into_iter().skip(skip).enumerate() {
         let row = Rect { y: area.y + y as u16, height: 1, ..area };
         f.render_widget(Paragraph::new(Line::styled(text, Style::new().fg(t.dim))), row);
         for (name, x, end, pgid) in spots {
