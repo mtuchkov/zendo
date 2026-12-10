@@ -94,7 +94,7 @@ while true; do
 - Every other commit raises the version too. Check each commit message with .githooks/commit-msg. No commit message names any tool, model or assistant, and no Co-Authored-By line.
 - Run 'cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc'; commit only a tree that passes. 'sh .githooks/version-bump.sh above HEAD origin/main' shall pass.
 - Do not push. If a failure needs a decision of the owner, change nothing and stop." \
-		--model claude-opus-5-5 --max-turns 150 \
+		--model claude-opus-5-5 --effort high --max-turns 150 \
 		--settings '{"includeCoAuthoredBy": false}' \
 		--allowedTools "Read,Edit,Write,Grep,Glob,Bash(cargo:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git add:*),Bash(git commit:*),Bash(git merge --no-commit origin/main:*),Bash(git merge --abort:*),Bash(.githooks/commit-msg:*),Bash(sh .githooks/version-bump.sh:*),Bash(gh pr view:*)"
 	if [ "$(git rev-parse HEAD)" = "$head" ]; then

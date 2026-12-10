@@ -3,8 +3,10 @@ name: Investigate
 # A person with the right to label issues adds the label "investigate". The job finds the root cause
 # with the skill .skills/root-cause. For a Bug or a Task it opens a draft pull request with the fix;
 # for a Feature it suggests the behavior and the requirements in a comment. It never merges: the
-# owner approves the requirements and merges. After it opens the pull request, it waits for all its
-# checks; while one fails it fixes the cause (and merges `main` with a version above it when the
+# owner approves the requirements and merges. The agents of a Bug or a Task run Claude Opus 5.5 with
+# the effort high. After it opens the pull request, a critic reviews the change and a fixer addresses
+# its findings, for at least one and at most five rounds (.githooks/critic.sh). Then it waits for all
+# its checks; while one fails it fixes the cause (and merges `main` with a version above it when the
 # version check fails), pushes and waits again, until every check passes. It stops early only when a
 # fix makes no commit or no check starts; else the timeout of the job ends it (.githooks/fix-checks.sh).
 # The issue keeps the label "investigate" until then, so the workflow Version merge leaves the branch
@@ -66,6 +68,7 @@ jobs:
         settings: '{"includeCoAuthoredBy": false}'
         claude_args: >-
           --model claude-opus-5-5
+          --effort high
           --max-turns 200
           --allowedTools "Read,Edit,Write,Grep,Glob,Bash(cargo:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git add:*),Bash(git commit:*),Bash(git switch -c fix/issue-${{ github.event.issue.number }}:*),Bash(git push -u origin fix/issue-${{ github.event.issue.number }}:*),Bash(.githooks/commit-msg:*),Bash(sh .githooks/version-bump.sh:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr create:*),Bash(gh pr view:*)"
         prompt: |
@@ -134,6 +137,20 @@ jobs:
     - name: Install the Claude Code CLI
       if: steps.issue.outputs.mode == 'fix'
       run: npm install -g @anthropic-ai/claude-code
+    - name: Review the change with a critic and fix its findings
+      if: steps.issue.outputs.mode == 'fix'
+      env:
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        BRANCH: fix/issue-${{ github.event.issue.number }}
+        CRITIC_ROUNDS: "5"
+      run: |
+        pr=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --base main --head "$BRANCH" --json number -q '.[0].number // ""')
+        if [ -z "$pr" ]; then
+          echo "no pull request of $BRANCH: nothing to review"
+          exit 0
+        fi
+        cp .githooks/critic.sh "$RUNNER_TEMP/critic.sh"
+        sh "$RUNNER_TEMP/critic.sh" "$pr"
     - name: Wait for the checks of the pull request and fix them
       id: checks
       if: steps.issue.outputs.mode == 'fix'

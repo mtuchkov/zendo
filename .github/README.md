@@ -10,7 +10,7 @@ the top of each workflow describes its details.
 |---|---|---|---|---|
 | Triage | `triage.yml` | an issue is opened | sets the type and the priority, adds `triage: auto`; for an issue of the owner adds `queued` | workflow; owner for `queued` |
 | Investigation queue | `investigate-queue.yml` | label `queued`, end of Investigate, every 30 minutes, by hand | moves `queued` to `investigate` by priority, at most two at a time | owner |
-| Investigate | `investigate.yml` | label `investigate` | finds the root cause; a Bug or a Task gets a draft pull request whose checks it fixes until they pass; a Feature gets a comment | owner |
+| Investigate | `investigate.yml` | label `investigate` | finds the root cause; a Bug or a Task gets a draft pull request, one to five rounds of a critic, and a fix of its checks until they pass; a Feature gets a comment | owner |
 | Version merge | `version-merge.yml` | end of Version | merges `main` into a pull request whose version is not above `main` or that conflicts with `main` | owner |
 | Checks approval | `checks-approval.yml` | label `approved` on a pull request, from the owner | approves the waiting runs and resumes the fix of the checks | owner |
 | Rust | `rust.yml` | pull request, push to `main` | build, clippy, tests in four parts, doctests | workflow |
@@ -23,8 +23,10 @@ the top of each workflow describes its details.
 The automation acts with the token of the owner (`ZENDO_AUTOMATION_PAT`): an event of the token of
 the workflow starts no other workflow, and the owner is the author of the commits and pull requests.
 The agents only commit; the jobs check the version with `.githooks/version-bump.sh` and push.
+`.githooks/critic.sh` runs the critic: it reviews the pull request and posts its findings, a fixer
+addresses them, and so on until the critic passes, at least one and at most five rounds.
 `.githooks/fix-checks.sh` holds the loop that fixes the checks of a pull request; Investigate and
-Checks approval run it.
+Checks approval run it. For a Bug or a Task every agent runs Claude Opus 5.5 with the effort high.
 
 ## Issue
 
@@ -41,7 +43,9 @@ stateDiagram-v2
         direction TB
         [*] --> RootCause
         RootCause --> Suggested: Feature, comment posted
-        RootCause --> FixingChecks: Bug or Task, draft PR opened
+        RootCause --> Critic: Bug or Task, draft PR opened
+        Critic --> Critic: VERDICT FIX, agent fixes, job pushes<br/>(at most five rounds)
+        Critic --> FixingChecks: VERDICT PASS, fifth round,<br/>or a fix without commit
         RootCause --> NoFix: Bug or Task, cause not settled, comment posted
         FixingChecks --> FixingChecks: a check fails or PR conflicts with main<br/>agent fixes, job pushes
         FixingChecks --> ChecksPass: every check passes
