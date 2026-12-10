@@ -218,3 +218,18 @@ async fn fish_starts_as_it_is() {
     let rc = "set -gx ZENDO_RC from-rc\nfunction fish_prompt; echo -n 'PROMPT> '; end\n";
     the_shell_starts_as_it_is("out-fish", "fish", ".config/fish/config.fish", rc);
 }
+
+// TERM-27, TERM-33: a shell without marks and a prompt of a theme (oh-my-zsh): the command that the
+// user typed is the result, without the prompt (issue #96).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_typed_command_without_marks_has_no_prompt() {
+    let (root, mut a) = app_with("out-typed", "bash", "PS1='➜  at-repo git:(x) ✗ '\n");
+    key(&mut a, KeyCode::F(5));
+    wait(&mut a, 10, |a| a.terminal_text(5).contains("✗"));
+    "echo zendo-out; false".chars().for_each(|c| key(&mut a, KeyCode::Char(c)));
+    key(&mut a, KeyCode::Enter);
+    wait(&mut a, 10, |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.done && o.text.contains("zendo-out")));
+    let o = a.agent.cli().result(shell(0)).unwrap();
+    assert_eq!((o.command.as_str(), o.exit, o.text.as_str()), ("echo zendo-out; false", None, "zendo-out"));
+    done(&root, &mut a);
+}

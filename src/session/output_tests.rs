@@ -38,12 +38,48 @@ fn a_command_that_runs_gives_what_it_printed() {
 fn without_marks_enter_to_free() {
     let mut r = Recorder::default();
     r.feed(b"$ ");
+    r.key("$");
     r.enter("$ echo plain");
     r.feed(b"echo plain\r\nplain\r\n$ ");
     assert!(r.waits());
     r.free();
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.exit, o.text.as_str(), o.done), ("$ echo plain", None, "plain", true));
+    assert_eq!((o.command.as_str(), o.exit, o.text.as_str(), o.done), ("echo plain", None, "plain", true));
+}
+
+// TERM-27, TERM-33: without marks, the prompt of a theme (oh-my-zsh) that does not end with `$ `
+// is not a part of the command; only the first key after the prompt tells the prompt (issue #96).
+#[test]
+fn without_marks_the_command_has_no_prompt() {
+    let mut r = Recorder::default();
+    r.feed("➜  at-repo git:(x) ✗ ".as_bytes());
+    r.key("➜  at-repo git:(x) ✗");
+    r.key("➜  at-repo git:(x) ✗ e");
+    r.enter("➜  at-repo git:(x) ✗ echo zendo-out; false");
+    r.feed("echo zendo-out; false\r\nzendo-out\r\n➜  at-repo git:(x) ✗ ".as_bytes());
+    r.free();
+    let o = r.result().unwrap();
+    assert_eq!((o.command.as_str(), o.text.as_str()), ("echo zendo-out; false", "zendo-out"));
+    // The next command: a new prompt, and an empty command line keeps the result.
+    r.key("➜  at-repo git:(x) ✗");
+    r.enter("➜  at-repo git:(x) ✗");
+    r.feed("\r\n➜  at-repo git:(x) ✗ ".as_bytes());
+    r.free();
+    assert_eq!(r.result().unwrap().command, "echo zendo-out; false");
+}
+
+// TERM-27: a key while the command runs goes to the program, and does not tell the prompt.
+#[test]
+fn a_key_while_the_command_runs_is_not_the_prompt() {
+    let mut r = Recorder::default();
+    r.key("$");
+    r.enter("$ cat");
+    r.key("abc");
+    r.feed(b"cat\r\n$ ");
+    r.free();
+    r.key("> ");
+    r.enter("> ls");
+    assert_eq!(r.result().unwrap().command, "ls");
 }
 
 // TERM-27: a command that is quiet for a long time (`sleep 1; echo first`) ends only when the
