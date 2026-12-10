@@ -198,7 +198,14 @@ pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
 pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::terms_io::Out) {
     use crate::core::terms_io::Out;
     match out {
-        Out::Message(n, crate::session::Message::Session { id, clear }) if n < SESSIONS => crate::core::work::names::claude_session_started(app, cmds, n, id, clear),
+        Out::Message(n, crate::session::Message::Session { id, clear }) if n < SESSIONS => {
+            // `/clear` typed in Claude Code: the thread ends, and its side chats and forks with it
+            // (FORK-22, ASIDE-24).
+            if clear {
+                crate::core::app::side_chat::close_children_of(app, cmds, n);
+            }
+            crate::core::work::names::claude_session_started(app, cmds, n, id, clear);
+        }
         Out::Message(n, crate::session::Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
         Out::Message(n, message) => {
             let msg = crate::core::transcript::Msg::Cli { key: key_of_slot(app, n), message, now: app.now.instant };

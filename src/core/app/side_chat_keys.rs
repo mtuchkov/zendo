@@ -4,8 +4,8 @@
 use super::*;
 
 /// `/new` and `/clear` start a new thread: not in a side chat or a fork, and only after a second
-/// press while the checkout has changes; the side chats of the old thread close (HISTORY-2,
-/// HISTORY-8, HISTORY-12, ASIDE-24). False when the question does not go now; what the user sent
+/// press while the checkout or a fork has changes; the side chats and the forks of the old thread
+/// close (HISTORY-2, HISTORY-8, HISTORY-12, ASIDE-24, FORK-21). False when the question does not go now; what the user sent
 /// goes back when it does not go at all.
 pub(crate) fn may_start_thread(app: &mut App, cmds: &mut Commands, q: &Question, scope: &str, is_new: bool) -> bool {
     let clear = q.text.split_whitespace().next() == Some("/clear");
@@ -18,20 +18,27 @@ pub(crate) fn may_start_thread(app: &mut App, cmds: &mut Commands, q: &Question,
         return false;
     }
     let then = crate::core::app::forks::io::Then::Ask { session: s, key: crate::core::app::info::key(app), q: q.clone(), scope: scope.to_string() };
-    if !crate::core::app::forks::io::confirm_dirty(app, cmds, crate::core::app::forks::io::checkout_of(app, s), then) {
+    if !crate::core::app::forks::io::confirm_dirty(app, cmds, then) {
         return false;
     }
-    if clear {
-        close_sides_of(app, cmds, s);
+    // A `/new` that waits for the end of the turn closes them now, after the check (HISTORY-10).
+    if clear || is_new {
+        close_children_of(app, cmds, s);
     }
     true
 }
 
-/// The thread of agent session `s` ends: its side chats close with it; its forks stay (ASIDE-24,
-/// FORK-14).
-pub(crate) fn close_sides_of(app: &mut App, cmds: &mut Commands, s: usize) {
-    let keys: Vec<String> = app.agent.sides().of(s).iter().filter(|x| x.fork().is_none()).map(|x| x.key().to_string()).collect();
-    keys.iter().for_each(|k| close_side_key(app, cmds, k));
+/// The thread of agent session `s` ends: its side chats and its forks close with it, but a fork
+/// that runs in its terminal, which does not close (ASIDE-24, FORK-20, FORK-21).
+pub(crate) fn close_children_of(app: &mut App, cmds: &mut Commands, s: usize) {
+    let tabs: Vec<(String, Option<usize>)> = app.agent.sides().of(s).iter().map(|x| (x.key().to_string(), x.fork())).collect();
+    for (key, fork) in tabs {
+        match fork {
+            Some(id) if crate::core::app::cli::fork_slot_running(app, id).is_some() => {}
+            Some(_) => crate::core::app::forks::end_fork(app, cmds, &key),
+            None => close_side_key(app, cmds, &key),
+        }
+    }
 }
 
 /// A click on a tab of the second row: show its chat, or close the tab with `×` (ASIDE-4,

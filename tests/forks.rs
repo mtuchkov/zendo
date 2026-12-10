@@ -362,6 +362,64 @@ async fn closing_a_fork_with_changes_asks_first() {
     remove(&[&root]);
 }
 
+// FORK-21, FORK-8: a new thread of the parent closes its forks; they do not come back after a
+// restart.
+#[tokio::test]
+async fn a_new_thread_closes_the_forks() {
+    let (root, dir, mut a) = fork_app("fork-new-thread");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    alt(&mut a, 'h');
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
+    drop(a);
+    let b = app_on(&root, &dir);
+    assert!(tabs(&b, 0).is_empty(), "the fork does not come back: {:?}", tabs(&b, 0));
+    remove(&[&root, &dir]);
+}
+
+// FORK-21, HISTORY-10: `/new` that waits for the end of the turn of the parent closes the forks
+// when the user sends it, after the check, not later without one.
+#[tokio::test]
+async fn a_queued_new_thread_closes_the_forks_at_once() {
+    let (root, dir, mut a) = answered_fork("fork-queued-new").await;
+    alt(&mut a, 'h');
+    send(&mut a, "second");
+    assert!(a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_some()), "the turn runs");
+    send(&mut a, "/new");
+    assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
+    until(&mut a, |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    assert!(tabs(&a, 0).is_empty());
+    remove(&[&root, &dir]);
+}
+
+// FORK-21, FORK-19, HISTORY-12: `/new` in the parent asks first while the worktree of a fork has
+// changes that are not committed; the second press closes the fork and starts the new thread.
+#[tokio::test]
+async fn a_new_thread_asks_while_a_fork_has_changes() {
+    let root = git_repo("new-thread-fork");
+    let mut a = app(&root);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
+    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    alt(&mut a, 'h');
+    send(&mut a, "/new");
+    assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
+    assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
+    assert!(a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.session.is_some()), "the thread stays");
+    key(&mut a, KeyCode::Enter);
+    assert!(tabs(&a, 0).is_empty(), "the second press closes the fork");
+    assert!(a.agent.threads().get(CHAT_KEY).is_none_or(|t| t.session.is_none()), "and starts a new thread");
+    assert!(root.join(".worktrees/0-0/README.txt").exists(), "the worktree stays");
+    remove(&[&root]);
+}
+
 /// The MCP config that the terminal of slot `n` got.
 fn cli_mcp(root: &Path, n: usize) -> Value {
     serde_json::from_str(&std::fs::read_to_string(root.join(format!(".zendo/sessions/{}.mcp.json", n + 1))).unwrap()).unwrap()
@@ -456,6 +514,123 @@ async fn a_fork_in_its_terminal_does_not_close() {
     alt(&mut a, 'k');
     assert_eq!(tabs(&a, 0).len(), 1);
     assert!(flash(&a).contains("end it there first"), "{}", flash(&a));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-21, FORK-20: a new thread of the parent does not start while its fork runs in its terminal,
+// as the fork does not close then.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_thread_waits_for_a_fork_in_its_terminal() {
+    let (root, dir, mut a) = answered_fork("fork-cli-new-thread").await;
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, |a| a.terminal_text(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    alt(&mut a, 'h');
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
+    assert!(flash(&a).contains("fork 0-0 runs in its terminal"), "{}", flash(&a));
+    assert!(a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.session.is_some()), "the thread stays");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+/// Agent session 0 of `a` goes on in Claude Code in its terminal, and the chat shows again.
+fn parent_in_claude_code(a: &mut App) -> usize {
+    alt(a, 'h');
+    ctrl(a, 'o');
+    let n = view(a).unwrap();
+    wait(a, |a| a.terminal_text(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    n
+}
+
+// FORK-21, HISTORY-11, SESSIONS-4: `/new` and `chat.new_thread` while the thread of the parent runs
+// in Claude Code do not go, start no new thread and close no fork.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_thread_that_does_not_go_keeps_the_forks() {
+    let (root, dir, mut a) = answered_fork("fork-new-in-cli").await;
+    parent_in_claude_code(&mut a);
+    let id = a.agent.threads().get(CHAT_KEY).and_then(|t| t.session.clone());
+    send(&mut a, "/new");
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
+    key(&mut a, KeyCode::Esc);
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
+    assert_eq!(a.agent.threads().get(CHAT_KEY).and_then(|t| t.session.clone()), id, "the thread stays");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-22, ASIDE-24: `/clear` typed in Claude Code closes the forks of its thread when its hook
+// tells zendo, with no question.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_in_claude_code_closes_the_forks() {
+    let (root, dir, mut a) = answered_fork("fork-clear-in-cli").await;
+    alt(&mut a, 'h');
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, |a| a.terminal_text(n).contains("--resume"));
+    // ctrl-l: the mock command line reports the start of a session after `/clear`.
+    a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
+    wait(&mut a, |a| tabs(a, 0).is_empty());
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-23, FORK-19: `/clear` in the chat of a thread that runs in Claude Code asks first while the
+// worktree of a fork has changes; the second press closes the fork and sends `/clear` there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_for_claude_code_asks_while_a_fork_has_changes() {
+    let root = git_repo("clear-cli-fork");
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    let dir = board_dir("clear-cli-fork");
+    let mut a = app_on(&root, &dir);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
+    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    let n = parent_in_claude_code(&mut a);
+    send(&mut a, "/clear");
+    assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
+    assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
+    assert_eq!(info::composer(&a).input().text(), "/clear", "the first press sends nothing");
+    key(&mut a, KeyCode::Enter);
+    assert!(tabs(&a, 0).is_empty(), "the second press closes the fork");
+    wait(&mut a, |a| a.terminal_text(n).contains("got: /clear"));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-23, FORK-20: `/clear` in the tab of a fork that runs in its terminal goes to its Claude Code;
+// it is no new thread of the parent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_in_a_fork_goes_to_its_terminal() {
+    let (root, dir, mut a) = answered_fork("fork-clear-own-cli").await;
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, |a| a.terminal_text(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    send(&mut a, "/clear");
+    wait(&mut a, |a| a.terminal_text(n).contains("got: /clear"));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-23, FORK-21: `/clear` for Claude Code with clean checkouts closes the forks at once and goes
+// to Claude Code.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_for_claude_code_closes_the_forks() {
+    let (root, dir, mut a) = answered_fork("fork-clear-clean").await;
+    let n = parent_in_claude_code(&mut a);
+    send(&mut a, "/clear");
+    assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
+    wait(&mut a, |a| a.terminal_text(n).contains("got: /clear"));
     a.stop_all();
     remove(&[&root, &dir]);
 }

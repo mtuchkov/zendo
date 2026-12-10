@@ -1,6 +1,6 @@
 ---
 status: "draft"
-revision: "3"
+revision: "4"
 date: "2026-11-21"
 children:
   - "zendo-documents.md"
@@ -38,6 +38,7 @@ children:
   - "back-to-the-agent.md"
   - "side-chats.md"
   - "forks.md"
+  - "forks-close.md"
   - "forks-talk.md"
   - "side-chats-tabs.md"
   - "zendo-session.md"
@@ -74,7 +75,7 @@ children:
   - "telemetry.md"
   - "internals/internals.md"
 level: "what zendo is, its parts, and the qualities that hold for all parts"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 2, from the user on 2026-11-21: zendo does not wait for Claude at the start, and the status bar shows when Claude does not answer (ZENDO-2 changed); the list of the documents moved to zendo-documents.md, to keep this document within two pages. Revision 3, from the user on 2026-11-30: zendo takes a folder for a git repository by the rules of git (ZENDO-8, ZENDO-9); the user approved these two requirements."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 2, from the user on 2026-11-21: zendo does not wait for Claude at the start, and the status bar shows when Claude does not answer (ZENDO-2 changed); the list of the documents moved to zendo-documents.md, to keep this document within two pages. Revision 3, from the user on 2026-11-30: zendo takes a folder for a git repository by the rules of git (ZENDO-8, ZENDO-9); the user approved these two requirements. Revision 4, from the user on 2026-12-10: each agent gets every feature that ACP and the agent allow, and each deviation is documented (ZENDO-10); the user approved this requirement."
 ---
 
 # zendo
@@ -104,7 +105,6 @@ rules of the project. Claude edits the files without a question to the user.
 
 zendo counts the visits where the user really worked on a file. It shows what changed since the last
 such visit, and asks Claude for a short recap of each changed file while the user does not use zendo.
-zendo keeps its state in the repository, in a folder that git ignores.
 
 ## Main design choices
 
@@ -135,6 +135,7 @@ zendo keeps its state in the repository, in a folder that git ignores.
 | ZENDO-7 | Ubiquitous | The system shall keep its state of a repository in that repository, in a folder that git ignores.                                  | User, 2026-11-11 |
 | ZENDO-8 | Ubiquitous | The system shall treat a folder as a git repository only if its `.git` is a git directory, with `HEAD`, `objects` and `refs`, or a file that names such a directory. | User, 2026-11-30; `gitrepository-layout(5)` |
 | ZENDO-9 | Event      | When the system looks for the repository of a folder, the system shall take the nearest folder at or above it that is a git repository (ZENDO-8), and shall look neither above a folder of `GIT_CEILING_DIRECTORIES` nor, unless `GIT_DISCOVERY_ACROSS_FILESYSTEM` is true, on another file system. | User, 2026-11-30; `git(1)`, Environment Variables |
+| ZENDO-10 | Ubiquitous | The system shall give each agent every feature that ACP and the agent allow; the specification of an agent shall list each feature that it lacks, with the reason. | User, 2026-12-10 |
 
 ### Acceptance tests
 
@@ -187,7 +188,7 @@ zendo keeps its state in the repository, in a folder that git ignores.
 - When zendo looks for the repository of `a/b`.
 - Then zendo finds none.
 
-Retired in revision 1: ZENDO-4 (only the user, an allowed edit, or the title step changes a file), because Claude and the terminal of zendo also change files (User, 2026-11-12). Retired identifiers are never reused.
+Retired in revision 1: ZENDO-4 (only the user, an allowed edit, or the title step changes a file; User, 2026-11-12).
 
 The specification is complete when the acceptance tests of every architecturally significant
 requirement in this document and its children pass.

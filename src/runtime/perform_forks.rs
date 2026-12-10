@@ -13,7 +13,7 @@ pub fn perform(ask: ForkAsk, root: &Path) -> Vec<Msg> {
             let free = |n: &usize| !root.join(".worktrees").join(ids::show(ids::fork(parent, *n))).exists();
             Told::Number { parent, n: (start..ids::FORKS).find(free), q, scope }
         }
-        ForkAsk::Dirty { dir, then } => Told::Dirty { dirty: uncommitted(&dir), then },
+        ForkAsk::Dirty { dirs, then } => Told::Dirty { dirty: dirs.into_iter().find(|d| uncommitted(d)), then },
         ForkAsk::Edit(edit) => {
             let outside = edit.blind || resolved(&edit.tree).is_none_or(|tree| edit.paths.iter().any(|p| resolved(p).is_none_or(|p| !p.starts_with(&tree))));
             Told::Edit { edit, outside }

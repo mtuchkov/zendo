@@ -35,6 +35,13 @@ and answers of the Codex session ([Claude Code messages in the chat](cli-message
 activity ([Activity of a Claude Code session](cli-activity.md)). When the session ends, zendo
 opens the agent session again, and the chat shows the thread as the adapter loads it.
 
+**Deviations (ZENDO-10).** Codex in a terminal does not get these features, because Codex sends
+zendo no hooks:
+
+- the prompts and answers in the chat (CLIMSG), and the activity (CLIACT);
+- the close of the side chats and the forks when a new conversation starts in the terminal
+  (FORK-22, [Forks: close](forks-close.md)).
+
 ## Architecturally significant requirements
 
 | ID         | Pattern    | Requirement                                                                                                                                          | Source           |
