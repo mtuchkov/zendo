@@ -1,0 +1,30 @@
+name: Requirement change
+description: A change of a behavior that an approved requirement defines.
+type: Task
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste screenshots, logs or paths that show personal data. The changed requirement
+        needs approved text before the code changes.
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirements
+      description: The IDs of the requirements to change (for example FILES-73).
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: Now
+      description: What zendo does now, as the requirement says.
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: Wanted
+      description: What zendo should do instead, and why.
+    validations:
+      required: true

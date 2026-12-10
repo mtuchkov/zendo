@@ -1,0 +1,55 @@
+name: Bug
+description: zendo does something wrong or loses data.
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste screenshots, logs or paths that show personal data: user names, host names,
+        e-mail addresses, tokens, or the text of private notes. Describe what you saw in words.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you saw, in your words.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The keys and commands, one per line, from the start of zendo.
+      placeholder: |
+        1. Open `small.md`, press `i`.
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What zendo should do.
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirements
+      description: The IDs of the requirements that the behavior breaks, if you know them (for example WRITE-18).
+  - type: dropdown
+    id: data
+    attributes:
+      label: Data
+      description: Did zendo lose or change text or a file that you did not ask it to change?
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `zendo --version`, and the operating system.
+    validations:
+      required: true

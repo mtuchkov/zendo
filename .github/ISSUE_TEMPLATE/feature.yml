@@ -1,0 +1,21 @@
+name: Feature
+description: A new behavior that no requirement covers yet.
+type: Feature
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste screenshots, logs or paths that show personal data. A new behavior needs an
+        approved requirement before the code changes.
+  - type: textarea
+    id: wanted
+    attributes:
+      label: Wanted
+      description: What zendo should do, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: Now
+      description: What you do now without it.
