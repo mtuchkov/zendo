@@ -5,7 +5,7 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the test renderer and the investigation"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs EVID-1 to EVID-22 are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence."
+note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs EVID-1 to EVID-23 are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence."
 ---
 
 # Visual evidence

@@ -137,6 +137,8 @@ fn the_fix_asks_for_pictures_before_and_after() {
     for text in [
         "before you change any code",
         "names the first picture `<scenario>-before` and the next `<scenario>-after`",
+        "an evidence test: an ignored test that saves the pictures of one scenario",
+        "cargo test --test <file> -- --ignored --exact <name>",
         "describe the change of the screen in words",
         "ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence",
         "GH_REPO: ${{ github.repository }}",

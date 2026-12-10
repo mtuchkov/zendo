@@ -2,7 +2,7 @@
 status: "draft"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.144.34"
+version: "0.144.35"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
 note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review."
@@ -19,8 +19,8 @@ The test renderer comes in a later milestone, after the review of the specificat
 In scope: EVID-5, EVID-19 and EVID-21, the script `.githooks/evidence-comment.sh` and the step of the
 investigation that runs it.
 
-Out of scope: the test renderer, EVID-1 to EVID-4, EVID-6 to EVID-17 and EVID-22, in the milestone after the
-review of the specification.
+Out of scope: the test renderer, EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-22 and EVID-23, in
+the milestone after the review of the specification.
 
 ## Temporary behavior
 
