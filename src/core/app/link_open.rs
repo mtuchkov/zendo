@@ -85,7 +85,7 @@ fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {
     match or {
         NoLink::Nothing => {}
         NoLink::Write => crate::core::app::files::start_write(app, cmds, false),
-        NoLink::Input => crate::core::app::transcript_keys::key_transcript(app, cmds, Some(crate::keys::TranscriptAct::Input)),
+        NoLink::Input => crate::core::app::transcript_keys::key_transcript(app, cmds, Some(crate::keys::TranscriptAct::Input), None),
     }
 }
 

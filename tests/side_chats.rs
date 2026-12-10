@@ -290,6 +290,29 @@ async fn closing_a_side_chat_ends_its_session() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// ASIDE-4, ASIDE-11, ASIDE-19: the keys of the second row work also with the focus in the
+// transcript of the chat (issue #92).
+#[tokio::test]
+async fn the_tab_keys_work_in_the_transcript() {
+    let (root, mut a) = side_app("side-transcript", &[]);
+    a.open_panel();
+    ask_thread(&mut a, "first").await;
+    send(&mut a, "/btw why?");
+    let side = info::key(&a);
+    common::until(&mut a, |a| answered(a, &side)).await;
+    key(&mut a, KeyCode::Tab);
+    assert_eq!(zendo::core::app::input::key_pane(&a), zendo::keys::Pane::Transcript, "the focus is in the transcript");
+    alt(&mut a, 'h');
+    assert_eq!(info::key(&a), CHAT_KEY, "chat.side_prev shows the thread");
+    alt(&mut a, 'l');
+    assert_eq!(info::key(&a), side, "chat.side_next shows the side chat");
+    alt(&mut a, 'k');
+    assert_eq!(info::key(&a), CHAT_KEY, "chat.side_close shows the thread");
+    assert!(a.agent.sides().of(0).is_empty(), "the side chat is closed");
+    common::until(&mut a, |_| record(&root, "mock-forks.json").first().is_some_and(|f| f["closed"] == true)).await;
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // ASIDE-5, ASIDE-9: the second row shows the thread, the side chats and the forks of the active
 // session only.
 #[tokio::test]

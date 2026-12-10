@@ -233,7 +233,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let keys = &app.keys;
     match pane {
         Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, keys.get(&k)),
-        Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, keys.get(&k)),
+        Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, keys.get(&k), keys.get(&k)),
         Pane::Delta => crate::core::app::modes::key_delta(app, cmds, keys.get(&k)),
         Pane::Tree => crate::core::app::tree::key_tree(app, cmds, keys.get(&k)),
         Pane::Write => crate::core::app::write::key_write(app, cmds, k, keys.get(&k)),
