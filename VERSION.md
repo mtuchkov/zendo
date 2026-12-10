@@ -34,8 +34,11 @@ The version of zendo is the package version in `Cargo.toml`, in the format `MAJO
   open pull request against the new `main` and sets the commit status `version against main` on its
   head. Two branches can raise the version to the same number; git merges the equal lines without a
   conflict, and this status fails before the second branch merges.
-- WHEN the workflow `version.yml` fails on a pull request from a branch of this repository, the
-  workflow `.github/workflows/version-merge.yml` starts an agent that merges `main` into the branch
-  and sets a version above `main` in the merge commit. The job pushes only when
+- WHEN the workflow `version.yml` fails on a pull request from a branch of this repository, or
+  after a push to `main` a pull request fails the status `version against main` or conflicts with
+  `main`, the workflow `.github/workflows/version-merge.yml` starts an agent that merges `main` into
+  the branch and sets a version above `main` in the merge commit. The job pushes only when
   `.githooks/version-bump.sh` passes; else the pull request gets the label `version merge failed`
-  and a comment, and the workflow skips it until the owner removes the label.
+  and a comment, and the workflow skips it until the owner removes the label. It skips the branch
+  `fix/issue-N` while issue N has the label `investigate`: the workflow Investigate waits for the
+  checks of its pull request and fixes them itself, the version included.
