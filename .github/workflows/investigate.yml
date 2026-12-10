@@ -41,6 +41,7 @@ jobs:
     - name: Read the type of the issue
       id: issue
       run: |
+        echo "since=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
         type=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N" -q '.type.name // ""')
         case $type in
           Bug | Task) echo "mode=fix" >> "$GITHUB_OUTPUT" ;;
@@ -111,6 +112,16 @@ jobs:
             Suggested behavior, Suggested requirements (in the EARS style of `AGENTS.md`, without
             new IDs: the owner assigns them), Open questions for the owner.
           - Do not name any tool, model or assistant in the comment.
+    - name: Check that the investigation posted its comment
+      env:
+        SINCE: ${{ steps.issue.outputs.since }}
+      run: |
+        posted=$(gh api "repos/$GITHUB_REPOSITORY/issues/$N/comments?since=$SINCE" \
+          -q '[.[] | select(.body | startswith("**Investigation (automatic)**"))] | length')
+        if [ "$posted" = "0" ]; then
+          echo "::error::the investigation ended without its comment on #$N"
+          exit 1
+        fi
     - name: Swap the label
       if: success()
       run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label investigated
