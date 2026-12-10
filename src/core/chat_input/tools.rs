@@ -25,6 +25,9 @@ pub enum Msg {
     /// The open document is `id` now, or none is open: another document starts off, and so does
     /// the next one after none (TOOLS-2, TOOLS-5).
     SyncDoc { id: Option<String> },
+    /// The file or folder `old` has the name `new` now: the choice of a document in it follows it
+    /// (TOOLS-5).
+    Moved { old: String, new: String },
 }
 
 impl Tools {
@@ -46,7 +49,18 @@ impl Tools {
             Msg::ToggleDoc { id } => self.doc = (!self.doc_selected(&id)).then_some(id),
             Msg::SyncDoc { id } if self.doc != id => self.doc = None,
             Msg::SyncDoc { .. } => {}
+            Msg::Moved { old, new } => self.doc = self.doc.take().map(|d| renamed(&d, &old, &new)),
         }
+    }
+}
+
+/// The id `id` after the file or folder `old` got the name `new`: a document in a folder that moved
+/// moves with it.
+fn renamed(id: &str, old: &str, new: &str) -> String {
+    match id.strip_prefix(old) {
+        Some("") => new.to_string(),
+        Some(rest) if rest.starts_with('/') => format!("{new}{rest}"),
+        _ => id.to_string(),
     }
 }
 

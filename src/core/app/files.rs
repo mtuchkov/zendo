@@ -90,9 +90,9 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: app.now.local }));
     // A new note does not take a file that is there (NOTE-35).
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: path.clone(), body: body.clone(), at: app.now.local, new });
-    // The document of the editor is the open one; the note of a float is not, and the open
-    // document of the screen behind stays.
+    // The editor's document is the open one, and a new note keeps its chat tool (TOOLS-5); a float's is not.
     if app.docs.writer().float().is_none() {
+        crate::core::app::chip_keys::tools::first_save(app, cmds, new, &path);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Saved { path, body, at: app.now.local }));
     }
     crate::core::work::mark_edited(app, cmds);

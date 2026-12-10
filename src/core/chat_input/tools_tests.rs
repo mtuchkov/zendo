@@ -53,3 +53,25 @@ fn no_open_document_ends_the_choice() {
     t.update(Msg::SyncDoc { id: Some(doc("a")) });
     assert!(!t.doc_selected("a"), "the same document, opened again, starts off");
 }
+
+// TOOLS-5: a rename or a move of the selected document keeps its choice under the new name.
+#[test]
+fn a_moved_document_keeps_its_choice() {
+    let mut t = Tools::default();
+    t.update(Msg::ToggleDoc { id: doc("a") });
+    t.update(Msg::Moved { old: doc("b"), new: doc("c") });
+    assert!(t.doc_selected("a"), "another file moved: no change");
+    t.update(Msg::Moved { old: doc("a"), new: doc("z") });
+    assert!(t.doc_selected("z") && !t.doc_selected("a"));
+}
+
+// TOOLS-5: the choice of a document follows a rename of its folder, and only of its own folder.
+#[test]
+fn a_moved_folder_takes_the_choice_with_it() {
+    let mut t = Tools::default();
+    t.update(Msg::ToggleDoc { id: doc("docs/f/x.md") });
+    t.update(Msg::Moved { old: doc("docs/fo"), new: doc("docs/g") });
+    assert!(t.doc_selected("docs/f/x.md"), "a folder with the same start is another folder");
+    t.update(Msg::Moved { old: doc("docs/f"), new: doc("docs/g") });
+    assert!(t.doc_selected("docs/g/x.md"));
+}

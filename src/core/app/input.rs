@@ -69,7 +69,7 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
         Pane::Write
     } else if app.agent.view().shown() && app.focus == Focus::Claude && app.agent.view().transcript().on() {
         Pane::Transcript
-    } else if app.agent.view().shown() && app.focus == Focus::Claude && crate::core::app::chip_keys::tools::cursor(app, Pass::Front).is_some() {
+    } else if app.agent.view().shown() && app.focus == Focus::Claude && crate::core::app::chip_keys::tools::cursor(app).is_some() {
         Pane::Tools
     } else if app.agent.view().shown() && app.focus == Focus::Claude {
         Pane::Chat

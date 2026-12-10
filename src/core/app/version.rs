@@ -27,7 +27,7 @@ pub fn session_path(app: &App, p: &Path) -> PathBuf {
 
 /// The checkout of agent session `session` holds the file `p`: its worktree, or the main checkout
 /// while it has none; a file outside the repo is in each of them.
-fn holds(app: &App, session: usize, p: &Path) -> bool {
+pub(crate) fn holds(app: &App, session: usize, p: &Path) -> bool {
     let Some(doc) = doc_rel(app, p) else { return true };
     let checkout = app.docs.files().worktree_of(session).map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt));
     checkout.join(doc) == p

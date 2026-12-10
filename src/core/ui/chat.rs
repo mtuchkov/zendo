@@ -26,7 +26,7 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let (in_w, in_h) = (rows.in_w, rows.in_h);
     fr.input_width = in_w;
     let (head, body, bg, doc, input, picks) = (rows.head, rows.body, rows.bg, rows.doc, rows.input, rows.picks);
-    (fr.input_rect, fr.doc_line) = (Some(input), draw_doc_line(f, app, pass, t, doc));
+    (fr.input_rect, fr.doc_line) = (Some(input), draw_doc_line(f, app, t, doc));
     if let Some(p) = crate::core::app::info::composer(app).at() {
         draw_at(f, t, picks, p);
     } else if crate::core::app::info::composer(app).slash().open {
@@ -77,7 +77,7 @@ fn draw_input(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, input: Rect, 
     let box_in = Rect { x: input.x + 1, y: input.y + 1, width: input.width.saturating_sub(2), height: in_h };
     let focused = app.focus == Focus::Claude && !app.agent.view().transcript().on();
     // The cursor on a chat tool: the input shows no cursor (TOOLS-10).
-    let typing = focused && crate::core::app::chip_keys::tools::cursor(app, pass).is_none();
+    let typing = focused && crate::core::app::chip_keys::tools::cursor(app).is_none();
     let mark = Span::styled("› ", Style::new().fg(if focused { t.acc } else { t.dim }));
     let text_area = Rect { x: box_in.x + 2, width: box_in.width.saturating_sub(2), ..box_in };
     if crate::core::app::info::composer(app).input().is_empty() {

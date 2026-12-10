@@ -195,3 +195,72 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
     assert!(tool_line(&mut a).contains("[ ] open document"), "and its cursor on the tools");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TOOLS-5, TOOLS-16: the tool is about the document of the note pane, what the user sees when the
+// question goes: a float with a new note over it does not change the choice, and a rename keeps it
+// under the new name.
+#[tokio::test]
+async fn the_choice_stays_with_the_document_of_the_note_pane() {
+    let root = repo("tools-follow", &files());
+    let mut a = chat(&root);
+    select_open_document(&mut a);
+    a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+    typ(&mut a, "A new note.");
+    assert!(tool_line(&mut a).contains("[x] open document"), "the float does not change the tool behind it");
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    a.focus_on(Focus::Claude);
+    assert!(tool_line(&mut a).contains("[x] open document"), "back from the float: the choice is there");
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(A.into()), 'r'), works: false });
+    for _ in 0..60 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "c.md");
+    key(&mut a, KeyCode::Enter);
+    let moved = root.join("docs/notes/c.md");
+    until(&mut a, |a| a.docs.files().current() == Some(&moved)).await;
+    a.focus_on(Focus::Claude);
+    assert!(tool_line(&mut a).contains("[x] open document"), "the rename keeps the choice");
+    let answer = ask(&mut a, "what is it").await;
+    assert!(answer.contains("file link") && answer.contains("c.md"), "the document goes under its new name: {answer}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TOOLS-5: a rename of the folder of the selected document keeps the choice.
+#[tokio::test]
+async fn a_rename_of_the_folder_keeps_the_choice() {
+    let root = repo("tools-folder", &[("docs/f/x.md", "# X\n\ntext\n")]);
+    let mut a = app(&root);
+    a.open_file(root.join("docs/f/x.md"));
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    select_open_document(&mut a);
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'), works: false });
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "g");
+    key(&mut a, KeyCode::Enter);
+    let moved = root.join("docs/g/x.md");
+    until(&mut a, |a| a.docs.files().current() == Some(&moved)).await;
+    a.focus_on(Focus::Claude);
+    assert!(tool_line(&mut a).contains("[x] open document"), "the folder rename keeps the choice");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TOOLS-5: a new note of the note pane keeps its choice when its first save gives it a file.
+#[tokio::test]
+async fn a_new_note_keeps_its_choice_after_its_first_save() {
+    let root = repo("tools-new-note", &files());
+    let mut a = chat(&root);
+    a.focus_on(Focus::Note);
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    typ(&mut a, "A new idea");
+    select_open_document(&mut a);
+    a.save();
+    a.tick();
+    assert!(a.docs.writer().path().is_some(), "the note has its file");
+    a.focus_on(Focus::Claude);
+    assert!(tool_line(&mut a).contains("[x] open document"), "the first save keeps the choice");
+    let _ = std::fs::remove_dir_all(&root);
+}

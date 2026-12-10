@@ -407,6 +407,27 @@ async fn a_missing_document_says_so_and_comes_back() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// TOOLS-5: the choice of the open document stays when the session gets a checkout of its own and
+// the note pane follows the document into it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_choice_of_the_document_stays_when_the_session_gets_a_checkout() {
+    let root = two_worktrees("tools-checkout");
+    let mut a = app(&root);
+    a.switch_session(3);
+    a.settle();
+    a.open_file(root.join("a.md"));
+    a.settle();
+    a.open_panel();
+    select_open_document(&mut a);
+    git(&root, &["worktree", "add", "-q", ".worktrees/3", "-b", "agent3"]);
+    a.look();
+    let moved = root.join(".worktrees/3/a.md");
+    until(&mut a, |a| a.docs.files().current() == Some(&moved)).await;
+    a.open_panel();
+    assert!(draw(&mut a, 160, 40).iter().any(|r| r.contains("[x] open document")), "the choice stays");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FILES-43
 #[tokio::test]
 async fn choosing_a_terminal_keeps_the_document() {

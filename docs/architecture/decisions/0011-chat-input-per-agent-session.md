@@ -6,7 +6,7 @@ sources:
   - "The user, 2026-11-17: the message of the user in the chat shall be per session; the chat text box is a part of the session, and the chat pane is a container for the session tabs and the active session."
   - "The user, 2026-11-17: the only error seen is the shared chat input on a switch of the session; keep the input of each session across a restart of zendo."
   - "../../zendo/threads.md (CLAUDE-43 to CLAUDE-47)"
-  - "../../zendo/chat-chips.md (CLAUDE-48 to CLAUDE-53) and ../../zendo/chat-tools.md (TOOLS-1 to TOOLS-14): the chip window and the choice of the open document live in the input of a session."
+  - "../../zendo/chat-chips.md (CLAUDE-48 to CLAUDE-53) and ../../zendo/chat-tools.md (TOOLS-1 to TOOLS-16): the chip window and the choice of the open document live in the input of a session."
   - "ADR 0003 (state in the repository), ADR 0005 (sessions in own terminals), ADR 0008 (app state in sub-states)"
 ---
 

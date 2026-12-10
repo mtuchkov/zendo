@@ -273,6 +273,25 @@ async fn a_side_chat_answers_no_to_each_permission() {
     assert_eq!(std::fs::read_to_string(root.join(NOTE)).unwrap(), text, "the file does not change");
     let prompts = record(&root, "mock-prompts.json");
     assert_eq!(prompts.last().unwrap()["mode"], "read-only", "{prompts:?}");
+    let note = root.join(NOTE).display().to_string();
+    assert!(prompts.last().unwrap()["text"].as_str().is_some_and(|t| t.contains(&format!("Note file: {note}"))), "the side question names the selected document: {prompts:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TOOLS-3, TOOLS-13: a side question from an input where the user did not select the open
+// document goes without it.
+#[tokio::test]
+async fn a_side_question_goes_without_the_document_that_is_not_selected() {
+    let (root, mut a) = side_app("side-no-doc", &[]);
+    a.open_file(root.join(NOTE));
+    a.open_panel();
+    ask_thread(&mut a, "first").await;
+    send(&mut a, "/btw what is it?");
+    let side = info::key(&a);
+    common::until(&mut a, |a| answered(a, &side)).await;
+    let prompts = record(&root, "mock-prompts.json");
+    let text = prompts.last().and_then(|p| p["text"].as_str()).unwrap_or_default().to_string();
+    assert!(text.contains("what is it?") && !text.contains("Note file:"), "{prompts:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
