@@ -74,6 +74,7 @@ children:
   - "tea-demo/tea-demo.md"
   - "visual-evidence.md"
   - "visual-evidence-pictures.md"
+  - "visual-evidence-tests.md"
   - "telemetry.md"
   - "internals/internals.md"
 level: "what zendo is, its parts, and the qualities that hold for all parts"

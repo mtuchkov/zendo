@@ -138,10 +138,12 @@ fn the_fix_asks_for_pictures_before_and_after() {
         "before you change any code",
         "names the first picture `<scenario>-before` and the next `<scenario>-after`",
         "an evidence test in `tests/`: an ignored test that saves the pictures of one scenario",
-        "cargo test --test <file> -- --ignored --exact <name>",
+        "cargo test --test evidence_scratch -- --ignored --exact <name>",
         "check that each run reports 1 passed",
         "The scenario is the name of the evidence test",
         "Do not commit the evidence test",
+        "`tests/evidence_scratch.rs`",
+        "stage each file by its name",
         "describe the change of the screen in words",
         "ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence",
         "GH_REPO: ${{ github.repository }}",
@@ -152,4 +154,14 @@ fn the_fix_asks_for_pictures_before_and_after() {
     ] {
         assert!(workflow.contains(text), "investigate.yml has {text}");
     }
+}
+
+#[test]
+fn the_evidence_test_file_stays_out_of_git() {
+    // EVID-23: git ignores the file of the evidence test, so it cannot go into a commit.
+    let root = env!("CARGO_MANIFEST_DIR");
+    let out = Command::new("git").args(["-C", root, "check-ignore", "-q", "tests/evidence_scratch.rs"]).status().unwrap();
+    assert!(out.success(), "git ignores tests/evidence_scratch.rs");
+    let out = Command::new("git").args(["-C", root, "check-ignore", "-q", "tests/evidence_comment.rs"]).status().unwrap();
+    assert!(!out.success(), "git keeps the other tests");
 }

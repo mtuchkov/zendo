@@ -1,4 +1,6 @@
 /target
+# The evidence test of a change: its pictures go only into comments (EVID-23).
+/tests/evidence_scratch.rs
 /.worktrees/
 .zendo/
 

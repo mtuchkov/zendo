@@ -82,15 +82,17 @@ jobs:
           - Where the fix changes what the screen shows, follow "Visual evidence" of `AGENTS.md`:
             save the pictures of the scenario on `main` and on the fix, with a red rectangle around
             the area of the change. Write an evidence test in `tests/`: an ignored test that saves
-            the pictures of one scenario and checks nothing. The scenario is the name of the
+            the pictures of one scenario and checks nothing, in the file
+            `tests/evidence_scratch.rs`, which git ignores. The scenario is the name of the
             evidence test, with a suffix of its own for each further picture. Run it with
-            `cargo test --test <file> -- --ignored --exact <name>` once on `main` before you change
-            any code outside the test, and once on the fix, and check that each run reports
-            1 passed. The renderer names the first picture `<scenario>-before` and the next
-            `<scenario>-after` (EVID-22) in `$ZENDO_EVIDENCE_DIR`; the next step attaches them to
-            the issue and to the pull request. Do not post them yourself. Do not commit the
-            evidence test: the committed test of the fix stays text based. While the code has no
-            test renderer, describe the change of the screen in words in the pull request.
+            `cargo test --test evidence_scratch -- --ignored --exact <name>` once on `main`
+            before you change any code outside the test, and once on the fix, and check that
+            each run reports 1 passed. The renderer names the first picture `<scenario>-before`
+            and the next `<scenario>-after` (EVID-22) in `$ZENDO_EVIDENCE_DIR`; the next step
+            attaches them to the issue and to the pull request. Do not post them yourself. Do not
+            commit the evidence test: the committed test of the fix stays text based; stage each
+            file by its name. While the code has no test renderer, describe the change of the
+            screen in words in the pull request.
           - Push the branch and open a draft pull request to `main` with `gh pr create --draft`. Its
             description follows `.github/pull_request_template.md`, starts with
             `Closes #${{ github.event.issue.number }}`, and for a Task has the section

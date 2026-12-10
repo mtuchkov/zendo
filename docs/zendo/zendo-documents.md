@@ -79,3 +79,4 @@ part of zendo.
 | [The tea demo](tea-demo/tea-demo.md)                 | `zendo tea-demo`: the example of the architecture of the book |
 | [Visual evidence](visual-evidence.md) | Pictures of the screen before and after a change, rendered from the frames of tests |
 | [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds: the cells, the font, the red rectangle, the limits |
+| [Visual evidence: the evidence tests](visual-evidence-tests.md) | The evidence test of a change, the names of the pictures, and the comments |

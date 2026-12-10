@@ -5,14 +5,15 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the test renderer and the investigation"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs EVID-1 to EVID-25 are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence."
+note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs EVID-1 to EVID-26 are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence."
 ---
 
 # Visual evidence
 
-Parent: [zendo](zendo.md). Sibling: [The pictures](visual-evidence-pictures.md), the detailed rules
-of a picture. The view is a function of the model and of `now` ([The view](internals/view.md),
-VIEW-2, VIEW-8), so a test makes the same frames each time.
+Parent: [zendo](zendo.md). Siblings: [The pictures](visual-evidence-pictures.md), the detailed
+rules of a picture, and [The evidence tests](visual-evidence-tests.md). The view is a function of
+the model and of `now` ([The view](internals/view.md), VIEW-2, VIEW-8), so a test makes the same
+frames each time.
 
 ## What the reviewer sees
 

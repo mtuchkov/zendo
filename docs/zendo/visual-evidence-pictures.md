@@ -4,14 +4,16 @@ revision: "1"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "visual-evidence.md"
-level: "what one picture of the test renderer holds: the cells, the font, the marks, the limits, the names; and how the pictures go into comments"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review. EVID-21 to EVID-25 come from a code review of 2026-12-10."
+next: "visual-evidence-tests.md"
+level: "what one picture of the test renderer holds: the cells, the font, the marks, the limits"
+note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review."
 ---
 
 # Visual evidence: the pictures
 
-Parent: [zendo](zendo.md). Sibling: [Visual evidence](visual-evidence.md), what the reviewer sees and
-the architecturally significant requirements.
+Parent: [zendo](zendo.md). Siblings: [Visual evidence](visual-evidence.md), what the reviewer
+sees and the architecturally significant requirements, and
+[The evidence tests](visual-evidence-tests.md), the names of the pictures and the comments.
 
 ## A picture
 
@@ -34,11 +36,6 @@ margin lets a rectangle around an area at the edge of the frame fit in the pictu
 | EVID-14 | Event      | When the test renderer makes a GIF, the test renderer shall take its palette from the colors of the frames, with the colors of the theme and the red of the rectangle first. | User, 2026-12-10 |
 | EVID-15 | Unwanted   | If a frame is larger than 200 × 60 cells, or a picture is over its limit, then the test renderer shall fail the test and shall write no file. | Design |
 | EVID-17 | Ubiquitous | The test renderer shall add a margin of at least one cell around the frame, so that the rectangle of an area at the edge of the frame fits in the picture. | User, 2026-12-10 |
-| EVID-21 | Ubiquitous | The workflow and the agent shall attach the pictures `<scenario>-before` and `<scenario>-after` of one scenario and one file type to one comment, the picture before first. | User, 2026-12-10 |
-| EVID-22 | Event      | When a test saves a picture of a scenario, the test renderer shall name it `<scenario>-before` while the folder holds no picture of that scenario and file type, and `<scenario>-after` in all other cases. | Design |
-| EVID-23 | Ubiquitous | The tests of zendo shall write into the folder of `ZENDO_EVIDENCE_DIR` only from an evidence test: a test in `tests/` that the normal run ignores, that saves the pictures of one scenario, that checks nothing, and that is not committed. | User, 2026-12-10 |
-| EVID-24 | Ubiquitous | The scenario of a picture shall be the name of its evidence test, and each further picture of the same test shall add a suffix of its own: `<test>-<suffix>`. | User, 2026-12-10 |
-| EVID-25 | Unwanted   | If `ZENDO_EVIDENCE_DIR` is not set, then an evidence test shall fail and shall save no picture. | Design |
 
 ### Tests
 
@@ -60,38 +57,6 @@ margin lets a rectangle around an area at the edge of the frame fit in the pictu
 - Given a frame of 201 × 60 cells.
 - When a test saves it.
 - Then the test fails, and the folder has no file.
-
-**`a_scenario_gets_one_comment_before_and_after`** (unit test; verifies EVID-21)
-
-- Given the pictures `menu-before.png`, `menu-after.png`, `menu-after.gif`, `new tab-after.gif`
-  and `tab-before.gif`.
-- When `.githooks/evidence-comment.sh` runs.
-- Then one comment holds `menu-before.png` and then `menu-after.png`, and each other picture comes
-  alone.
-
-**`the_second_run_saves_the_picture_after`** (unit test; verifies EVID-22)
-
-- Given an empty folder of the evidence.
-- When a test saves the picture of the scenario `menu` two times.
-- Then the folder holds `menu-before.png` and `menu-after.png`.
-
-**`no_committed_test_writes_evidence`** (source check; verifies EVID-23)
-
-- Given the tests of zendo in git.
-- When the check reads them.
-- Then no test saves into the folder of `ZENDO_EVIDENCE_DIR`.
-
-**`an_evidence_test_needs_its_folder`** (unit test; verifies EVID-25)
-
-- Given no `ZENDO_EVIDENCE_DIR` for the child process of an evidence test.
-- When the evidence test runs.
-- Then it fails, and no picture is saved.
-
-**`more_pictures_of_a_test_get_suffixes`** (unit test; verifies EVID-24)
-
-- Given an evidence test `menu` that saves a frame, then a frame with the suffix `open`.
-- When it runs on an empty folder.
-- Then the folder holds `menu-before.png` and `menu-open-before.png`.
 
 **`the_margin_holds_a_rectangle_at_the_edge`** (unit test; verifies EVID-17)
 

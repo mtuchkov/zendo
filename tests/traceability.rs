@@ -202,6 +202,21 @@ fn the_report_finds_each_kind_of_gap() {
     assert_eq!(r.waits_for_review, ["draft.md: tests name 1 of 3 requirements"]);
 }
 
+#[test]
+fn the_check_reads_the_tests_but_not_the_evidence_scratch() {
+    // EVID-23: the evidence test of a change is not in git, so the check does not read it.
+    assert!(checked_test("/repo/tests/board.rs"));
+    assert!(!checked_test("/repo/tests/evidence_scratch.rs"));
+    assert!(!checked_test("/repo/tests/traceability.rs"));
+    assert!(!checked_test("/repo/tests/notes.md"));
+}
+
+/// A file of `tests` that the check reads. This file is not read: its sample texts hold IDs that no
+/// specification has. The evidence test of a change is not in git (EVID-23).
+fn checked_test(path: &str) -> bool {
+    path.ends_with(".rs") && !path.ends_with("traceability.rs") && !path.ends_with("evidence_scratch.rs")
+}
+
 fn files(dir: &Path, keep: &dyn Fn(&str) -> bool, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
@@ -228,8 +243,7 @@ fn the_specifications_and_the_tests_agree() {
     files(&root.join("docs/zendo"), &|p| p.ends_with(".md"), &mut docs);
     let specs: Vec<Spec> = docs.iter().map(|p| spec(&p.strip_prefix(root).unwrap().to_string_lossy(), &std::fs::read_to_string(p).unwrap())).collect();
     assert!(specs.iter().any(|s| !s.asr.is_empty()), "the check found no requirement in docs/zendo");
-    // This file is not read: its sample texts hold IDs that no specification has.
-    let tests = text("tests", &|p| p.ends_with(".rs") && !p.ends_with("traceability.rs")) + &text("src", &|p| p.ends_with("_tests.rs"));
+    let tests = text("tests", &checked_test) + &text("src", &|p| p.ends_with("_tests.rs"));
     let code = text("src", &|p| p.ends_with(".rs") && !p.ends_with("_tests.rs"));
     let r = report(&specs, &tests, &code);
     println!("Specifications that wait for the review of the user:\n{}", r.waits_for_review.join("\n"));
