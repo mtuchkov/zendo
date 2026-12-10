@@ -117,6 +117,10 @@ pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let from = refork.or_else(|| app.agent.threads().get(&parent).and_then(|t| t.session.clone())).or_else(|| app.state.session(&app.cfg.threads_key(), &parent));
     let Some(from) = from else { return };
     let fork = fork_id(key).is_some();
+    if fork {
+        // The agent copies the session without its messages: the tab shows the copy (FORK-1).
+        crate::core::app::events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Copy { from: parent.clone(), to: key.to_string() }));
+    }
     let servers_of = if fork { key.to_string() } else { parent };
     let cmd = agent::Cmd::Fork { key: key.to_string(), from, servers_of, read_only: !fork };
     crate::core::app::events::agent_msg(app, cmds, AgentMsg::Link(crate::core::app::LinkMsg::Send(cmd)));

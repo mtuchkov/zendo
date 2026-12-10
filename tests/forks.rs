@@ -204,6 +204,26 @@ async fn a_fork_is_a_child_session_in_its_own_worktree() {
     remove(&[&root, &dir]);
 }
 
+// FORK-1: the transcript of a new fork starts with the copy of the history of its thread: the
+// question and the answer of the parent, then the first question of the fork (issue #83).
+#[tokio::test]
+async fn a_new_fork_shows_the_history_of_its_thread() {
+    let (root, dir, mut a) = fork_app("fork-history");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let parent = a.agent.threads().get(CHAT_KEY).unwrap().items.to_vec();
+    send(&mut a, "/fork go");
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    let items = a.agent.threads().get("(fork 0-0)").unwrap().items.to_vec();
+    let first = items.iter().position(|i| matches!(i, Item::User(q) if q == "first")).unwrap_or_else(|| panic!("{items:?}"));
+    let go = items.iter().position(|i| matches!(i, Item::User(q) if q == "go")).unwrap_or_else(|| panic!("{items:?}"));
+    assert!(first < go, "{items:?}");
+    assert!(items[first..go].iter().any(|i| matches!(i, Item::Agent(_))), "the answer of the parent shows: {items:?}");
+    assert_eq!(format!("{:?}", &items[..parent.len()]), format!("{parent:?}"), "the copy is the thread as it was");
+    assert_eq!(a.agent.threads().get(CHAT_KEY).unwrap().items.len(), parent.len(), "the thread does not change");
+    remove(&[&root, &dir]);
+}
+
 // FORK-10: an edit of a fork in its worktree goes at once; one outside it is a question to the user.
 #[tokio::test]
 async fn a_fork_asks_for_an_edit_outside_its_worktree() {

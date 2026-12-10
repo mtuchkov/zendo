@@ -44,12 +44,22 @@ pub(super) fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
                 (t.session, t.opened) = (None, false);
             }
         }
+        Msg::Copy { from, to } => copy(threads, &from, &to),
         Msg::Choose { key, choice } => return ask::choose(threads, &key, choice).into_iter().collect(),
         Msg::Step { key, item, step } => ask::toggle_step(threads, &key, item, step),
         Msg::Rename { old, new } => threads.rename(&old, new),
         _ => {}
     }
     vec![]
+}
+
+/// The items of `from` go before the items of `to`, in their order; a question of the agent that
+/// waits for an answer stays in `from` only (FORK-1).
+fn copy(threads: &mut Threads, from: &str, to: &str) {
+    let open = |i: &Item| matches!(i, Item::Question(a) if !a.done);
+    let items: Vec<Item> = threads.get(from).map(|t| t.items.iter().filter(|i| !open(i)).cloned().collect()).unwrap_or_default();
+    let t = threads.entry(to);
+    items.into_iter().rev().for_each(|i| t.items.insert(0, i));
 }
 
 /// The first question of a tab leaves its thread: the other items stay, the turn ends, and the
