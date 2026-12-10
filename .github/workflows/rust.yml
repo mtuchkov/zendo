@@ -10,21 +10,43 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
+  lint:
 
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
+    - uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: lint
     - name: Build
       run: cargo build --verbose
     - name: Lint (clippy, with the limits of AGENTS.md)
       run: cargo clippy --all-targets -- -D warnings
+
+  # The tests run in four parts, each on a runner of its own: the run of all tests needs about
+  # 13 minutes on the 4 cores of one runner. Each part builds the tests itself, from a shared cache.
+  test:
+    name: test (${{ matrix.shard }}/4)
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3, 4 ]
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: test
     - name: Install cargo-nextest
       uses: taiki-e/install-action@v2
       with:
         tool: nextest
-    - name: Run tests, each in a process of its own (with the file and function limits of tests/code_size.rs)
-      run: cargo nextest run --no-fail-fast
+    - name: Run part ${{ matrix.shard }} of the tests, each in a process of its own (with the file and function limits of tests/code_size.rs)
+      run: cargo nextest run --no-fail-fast --partition count:${{ matrix.shard }}/4
     - name: Run doctests (cargo-nextest does not run them)
+      if: matrix.shard == 1
       run: cargo test --doc
