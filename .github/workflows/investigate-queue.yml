@@ -1,0 +1,49 @@
+name: Investigation queue
+
+# Starts one investigation at a time, by priority. An issue with the label "queued" waits; when no
+# investigation runs, the queue moves the label "investigate" to the queued issue of the highest
+# priority (P0 first, then the oldest issue). It acts with the token of the owner, so that the label
+# starts the workflow Investigate.
+
+on:
+  issues:
+    types: [ labeled ]
+  workflow_run:
+    workflows: [ Investigate ]
+    types: [ completed ]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: investigation-queue
+  cancel-in-progress: false
+
+jobs:
+  next:
+    if: github.event_name != 'issues' || github.event.label.name == 'queued'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: read
+    env:
+      GH_TOKEN: ${{ secrets.ZENDO_AUTOMATION_PAT }}
+    steps:
+    - name: Start the queued issue of the highest priority when no investigation runs
+      run: |
+        running=$(gh run list -R "$GITHUB_REPOSITORY" --workflow investigate.yml --limit 20 --json status \
+          -q '[.[] | select(.status != "completed")] | length')
+        labeled=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label investigate --json number -q 'length')
+        if [ "$running" != "0" ] || [ "$labeled" != "0" ]; then
+          echo "an investigation runs: $running runs, $labeled issues with the label investigate"
+          exit 0
+        fi
+        next=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label queued --limit 200 --json number,labels -q '
+          map({n: .number, p: ([.labels[].name | select(startswith("priority: P")) | ltrimstr("priority: P") | tonumber] | min // 9)})
+          | sort_by(.p, .n) | .[0].n // empty')
+        if [ -z "$next" ]; then
+          echo "the queue is empty"
+          exit 0
+        fi
+        gh issue edit "$next" -R "$GITHUB_REPOSITORY" --remove-label queued --add-label investigate
+        echo "started the investigation of #$next"

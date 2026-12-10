@@ -10,6 +10,10 @@ on:
   issues:
     types: [ labeled ]
 
+concurrency:
+  group: investigate
+  cancel-in-progress: false
+
 jobs:
   investigate:
     if: github.event.label.name == 'investigate'
