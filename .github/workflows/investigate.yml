@@ -77,6 +77,9 @@ jobs:
             assistant, and no `Co-Authored-By` line.
           - Run `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`;
             commit only a tree that passes.
+          - Where the fix changes what the screen shows, follow "Visual evidence" of `AGENTS.md`:
+            save the pictures of the scenario on `main` and on the fix, with a red rectangle around
+            the area of the change, into `$RUNNER_TEMP/evidence`, and name them in the comment.
           - Push the branch and open a draft pull request to `main` with `gh pr create --draft`. Its
             description follows `.github/pull_request_template.md`, starts with
             `Closes #${{ github.event.issue.number }}`, and for a Task has the section

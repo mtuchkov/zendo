@@ -220,6 +220,20 @@ Rules:
   the change, and the specification file that holds the diff. `.githooks/pr-requirements.sh`
   checks it in CI.
 
+## Visual evidence
+
+- WHEN a change alters what the screen of zendo shows, the agent shall save pictures of the screen
+  before the change (on `main`) and after it, with the test renderer of
+  [Visual evidence](docs/zendo/visual-evidence.md): a PNG for one state, a GIF for the steps of a
+  scenario.
+- The test that saves a picture shall name the area that shows the change, so that a red rectangle
+  with a margin marks it and the change stays visible.
+- The agent shall push the pictures to the branch `evidence` under `<issue>/` and shall show them
+  in the pull request by their raw URL, at most 4 in one comment.
+- The pictures shall come only from test data, never from the files of the user.
+- IF the change shows nothing on the screen, or the code has no test renderer yet, THEN this rule
+  does not apply.
+
 <!-- zendo -->
 ## Project structure
 
