@@ -82,7 +82,7 @@ jobs:
         CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         APPROVED_SHA: ${{ github.event.pull_request.head.sha }}
       run: |
-        cp .githooks/fix-checks.sh "$RUNNER_TEMP/fix-checks.sh"
+        cp .githooks/fix-checks.sh .githooks/context.sh "$RUNNER_TEMP/"
         code=0
         sh "$RUNNER_TEMP/fix-checks.sh" "$PR" || code=$?
         if [ "$code" = 3 ]; then

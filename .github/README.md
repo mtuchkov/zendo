@@ -13,6 +13,7 @@ the top of each workflow describes its details.
 | Investigate | `investigate.yml` | label `investigate` | finds the root cause; a Bug or a Task gets a draft pull request, one to five rounds of a critic, and a fix of its checks until they pass; a Feature gets a comment | owner |
 | Version merge | `version-merge.yml` | end of Version | merges `main` into a pull request whose version is not above `main` or that conflicts with `main` | owner |
 | Checks approval | `checks-approval.yml` | label `approved` on a pull request, from the owner | approves the waiting runs and resumes the fix of the checks | owner |
+| Lock | `lock.yml` | an issue or a pull request is opened, by hand | locks the conversation of one opened by the owner, a member or a collaborator; by hand, of every open one of them | workflow |
 | Rust | `rust.yml` | pull request, push to `main` | build, clippy, tests in four parts, doctests | workflow |
 | Version | `version.yml` | pull request, push to `main` | the version rises with every commit and is above `main`; after a push to `main`, sets the status `version against main` on each open pull request | workflow |
 | Commit messages | `commit-messages.yml` | pull request, push to `main` | commit messages and the title of the pull request | workflow |
@@ -110,6 +111,17 @@ stateDiagram-v2
   the labels again when it starts: a job may wait for another on the same pull request.
 
 ## Trust
+
+Anyone can comment on a public issue or pull request, and a comment can carry instructions for an
+agent. So:
+
+- Lock locks each issue and pull request of the collaborators: only people with write access can
+  comment on it.
+- The agents never read GitHub themselves. `.githooks/context.sh` writes the issue or the pull request
+  for them with only the comments of the owner, the members and the collaborators; the body of an
+  issue of anyone else is marked as an untrusted report.
+- Triage gives its model no token to act on the repository, and reads only a type and a priority
+  from its answer.
 
 The jobs that fix a branch run its code (hooks, build scripts, tests) with the token of the owner.
 They trust every person who can push a branch of this repository, as GitHub does: such a person can

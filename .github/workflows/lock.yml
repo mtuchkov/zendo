@@ -1,0 +1,42 @@
+name: Lock
+
+# Locks the conversation of each issue and pull request that the owner, a member or a collaborator
+# opens: then only people with write access can comment. The agents read the comments of an issue
+# and of a pull request (.githooks/context.sh), and a comment of anyone could carry instructions for
+# them. An issue or a pull request of anyone else stays open for discussion; the agents still read
+# only the comments of the collaborators there. By hand, it locks every open one of the collaborators.
+# pull_request_target runs the workflow of `main` and checks out nothing: no code of a fork runs.
+
+on:
+  issues:
+    types: [ opened ]
+  pull_request_target:
+    types: [ opened ]
+  workflow_dispatch:
+
+jobs:
+  lock:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+        github.event.issue.author_association || github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      N: ${{ github.event.issue.number || github.event.pull_request.number }}
+    steps:
+    - name: Lock the conversation
+      run: |
+        if [ -n "$N" ]; then
+          numbers=$N
+        else
+          numbers=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            -q '.[] | select(.locked | not)
+                    | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")) | .number')
+        fi
+        for n in $numbers; do
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$n/lock" --silent && echo "locked #$n"
+        done
