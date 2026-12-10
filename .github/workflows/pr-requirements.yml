@@ -1,0 +1,21 @@
+name: Requirement changes
+
+on:
+  pull_request:
+    types: [ opened, edited, synchronize, reopened ]
+    branches: [ "main" ]
+
+jobs:
+  description:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+    - uses: actions/checkout@v4
+    - name: A pull request that closes a Feature or a Task summarizes its requirement changes
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: sh .githooks/pr-requirements.sh "$PR"
