@@ -193,6 +193,31 @@ pub fn flash_red(app: &mut App, messages: impl IntoIterator<Item = String>) {
     flash_each(app, messages);
 }
 
+/// The kind of the message of the status bar: its color (PROFILE-19, FAIL-4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Said {
+    Notice,
+    Warning,
+    Error,
+}
+
+/// The warning of a failure that holds now, the first by its weight: a text in no file, the parse
+/// of `project-structure.toml`, the agent that does not answer. The view takes it from the model,
+/// so it stays while its cause holds and goes with it (FAIL-4, WRITE-34).
+pub fn warning(app: &App) -> Option<String> {
+    let late = || agent_late(app).then(|| format!("{} does not answer · zendo doctor", agent_label(app)));
+    crate::core::app::conflict::warning(app).or_else(|| crate::core::app::write_large::warning(app)).or_else(|| app.docs.files().structure_error().map(|_| crate::docs::structure::does_not_parse())).or_else(late)
+}
+
+/// The kind of the message `text` of the status bar.
+pub fn said(app: &App, text: &str) -> Said {
+    match () {
+        _ if app.red.contains(text) => Said::Error,
+        _ if warning(app).is_some_and(|w| w == text) => Said::Warning,
+        _ => Said::Notice,
+    }
+}
+
 /// Show `messages` one after another, each for the time of a flash, so that no message hides
 /// another (ENV-7).
 pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {

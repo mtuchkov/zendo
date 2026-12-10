@@ -4,7 +4,7 @@ revision: "2"
 date: "2026-11-21"
 parent: "zendo.md"
 level: "what zendo does when a dependency fails, for every feature"
-note: "Draft of the failure default that AGENTS.md asks for, from the defects that reached main from 2026-11-12 to 2026-11-17 and the behavior of zendo 0.113. Updated with the atomic write of zendo 0.113.6. Revision 1 was approved by the user on 2026-11-18. Revision 2, draft from the decision of the user of 2026-11-21 that the zendo book takes priority: a write of user data is in place, with a backup (ADR 0029); FAIL-2 changed, FAIL-7 is new, the section Design follows the book. Revision 2 is not reviewed by the user. The code of zendo 0.126 implements revision 1: a temporary file and a rename. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of the section Design (FAIL-2) changed with it."
+note: "Draft of the failure default that AGENTS.md asks for, from the defects that reached main from 2026-11-12 to 2026-11-17 and the behavior of zendo 0.113. Updated with the atomic write of zendo 0.113.6. Revision 1 was approved by the user on 2026-11-18. Revision 2, draft from the decision of the user of 2026-11-21 that the zendo book takes priority: a write of user data is in place, with a backup (ADR 0029); FAIL-2 changed, FAIL-7 is new, the section Design follows the book. Revision 2 is not reviewed by the user. Issue #75 (2026-12-10): a failure that holds stays in the status bar as a warning, in a color of its own (FAIL-4 changed, the term warning is new). The code of zendo 0.126 implements revision 1: a temporary file and a rename. On 2026-12-07 the user chose the backup name `name~~` in place of `name~`, so that the backups of Emacs and vim do not block a save; the texts of the section Design (FAIL-2) changed with it."
 ---
 
 # Failure default
@@ -23,12 +23,13 @@ Parent: [zendo](zendo.md).
 - A dependency **fails** when it is missing, is not valid, changes during use, or gives no answer.
 - **User data** is a file that the user can edit: a note, the config, the keymap, a file of the
   repository.
+- A **warning** is the message of a failure that still holds.
 
 ## The default
 
 zendo stays up when a dependency fails. It shows the failure once, says what fixes it, and does not
-change user data because of the failure. When the dependency works again, the failure goes from the
-screen. A write of user data that fails leaves the file with the content that it had: zendo restores
+change user data because of the failure. Until the dependency works again, the failure stays in
+the status bar as a warning, in a color of its own; then it goes from the screen. A write of user data that fails leaves the file with the content that it had: zendo restores
 the file from the backup of the write. If zendo itself stops during a write, the backup stays beside
 the file and keeps that content; zendo uses it for the reconcile at the recovery (WRITE-23).
 
@@ -77,13 +78,14 @@ its own setting (CMD-17).
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| FAIL-4 | Event      | When a dependency that failed works again, the system shall remove its failure from the screen. | Design |
+| FAIL-4 | Event      | When a dependency that failed works again, the system shall remove its failure from the screen; until then, the system shall show the failure as a warning in the status bar, in the color of a warning, while no newer message shows. | Design; User, issue #75 |
 | FAIL-5 | Unwanted   | If a dependency that holds user data is not valid, then the system shall not write values that it did not read from the dependency in place of its content. | Design |
 | FAIL-6 | Ubiquitous | The message of a failure shall name the dependency and, where one exists, the command or the key that fixes it. | Design |
 | FAIL-7 | Unwanted   | If zendo stops during a write of user data, then the backup of the write shall stay beside the file, with the content that the file had before the write. | User, 2026-11-21 |
 | FAIL-8 | Unwanted | If the TUI ends by an error or a panic, then the system shall give the terminal back as it got it, before it prints the failure. | User, 2026-11-28 |
 
-Tests that verify detailed requirements: `offline_clears_when_the_network_comes_back` (FAIL-4),
+Tests that verify detailed requirements: `offline_clears_when_the_network_comes_back` and
+`a_warning_stays_while_its_cause_holds` (FAIL-4),
 `a_saved_setting_changes_one_line` (FAIL-5); `a_link_stays_a_link`,
 `the_file_keeps_its_permissions` and `a_saved_setting_keeps_a_linked_config_a_link` (FAIL-2,
 FAIL-3).

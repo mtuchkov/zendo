@@ -22,7 +22,8 @@ pub struct Theme {
     pub acc3: Color,
     pub add: Color,
     pub del: Color,
-    /// A tab of a file outside the repository and the notes (TABS-6, TABS-7).
+    /// A tab of a file outside the repository and the notes (TABS-6, TABS-7), and a warning in the
+    /// status bar (FAIL-4).
     pub danger: Color,
     /// The colors of file extensions in the file tree.
     pub ext: Ext,

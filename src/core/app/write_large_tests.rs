@@ -443,8 +443,8 @@ fn a_document_left_after_its_scan_failed_closes() {
     assert!(flash(&app).contains("dropped"), "{}", flash(&app));
 }
 
-// A6W-180, WRITE-7, WRITE-34: the scan after a save fails while the document shows, and the user
-// quits: the exit does not wait for that scan. Keys typed during the save are in no file: the
+// A6W-180, WRITE-7, WRITE-34, FAIL-4: the scan after a save fails while the document shows, and
+// the user quits: the exit does not wait for that scan. Keys typed during the save are in no file: the
 // first quit stays and names the file, the second quit leaves.
 #[test]
 fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
@@ -459,6 +459,9 @@ fn a_quit_after_the_scan_of_a_save_failed_names_the_edits_and_does_not_wait() {
     assert!(!app.docs.large().saving() && crate::core::app::cli::writes_done(&app), "the exit waits for no scan");
     run(&mut app, crate::core::app::conflict::quit);
     assert!(!app.quit && flash(&app).contains("big.log") && flash(&app).contains("quit again"), "{}", flash(&app));
+    // FAIL-4: the message is the warning, which stays while the edits are in no file.
+    assert_eq!(crate::core::app::info::warning(&app), Some(flash(&app)));
+    assert_eq!(crate::core::app::info::said(&app, &flash(&app)), crate::core::app::info::Said::Warning);
     run(&mut app, crate::core::app::conflict::quit);
     assert!(app.quit, "the second quit leaves");
 }

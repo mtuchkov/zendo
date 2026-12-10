@@ -842,3 +842,45 @@ fn a_message_before_the_last_one_is_refused() {
     let _ = std::fs::remove_dir_all(&root);
     app.send_at(Msg::Tick, now);
 }
+
+/// The status bar of `buf`: its text, and the color of the cell where `text` starts.
+fn status_text(buf: &Buffer, text: &str) -> (String, Option<ratatui::style::Color>) {
+    let row = |y: u16| (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>();
+    let y = (0..buf.area.height).rev().find(|y| row(*y).starts_with("────")).expect("the rule") + 1;
+    let bar = row(y);
+    let color = bar.find(text).map(|i| buf[(bar[..i].chars().count() as u16, y)].fg);
+    (bar, color)
+}
+
+/// `project-structure.toml` of `root` gets `text`, with a time of change of its own.
+fn structure_gets(root: &std::path::Path, text: &str, secs: u64) {
+    let path = root.join("project-structure.toml");
+    std::fs::write(&path, text).unwrap();
+    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(secs)).unwrap();
+}
+
+// FAIL-4, FAIL-1, FAIL-6: a failure that holds is a warning. It stays in the status bar after the
+// time of a message, in the color of a warning, and it goes when the dependency works again.
+#[test]
+fn a_warning_stays_while_its_cause_holds() {
+    let root = repo("messages-warning", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n"), ("project-structure.toml", "")]);
+    let mut app = app(&root);
+    structure_gets(&root, "[[[\n", 1_000);
+    app.look();
+    let said = "project-structure.toml does not parse · zendo doctor --fix";
+    assert_eq!(app.status.flash().as_ref().map(|(text, _)| text.as_str()), Some(said), "the failure shows");
+    let mut at = clock::now();
+    at.instant += Duration::from_secs(60);
+    app.send_at(Msg::Tick, at);
+    let (bar, color) = status_text(&screen(&mut app, at), said);
+    assert!(bar.contains(said), "a minute after the failure, the warning stays: {bar}");
+    assert_eq!(color, Some(zendo::core::app::info::theme(&app).danger), "the color of a warning");
+    structure_gets(&root, "", 2_000);
+    app.look();
+    at.instant += Duration::from_secs(60);
+    app.send_at(Msg::Tick, at);
+    let (bar, _) = status_text(&screen(&mut app, at), said);
+    assert!(!bar.contains("does not parse"), "the file parses again: the warning goes: {bar}");
+    let _ = std::fs::remove_dir_all(root);
+}

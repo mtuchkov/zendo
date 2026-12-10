@@ -35,7 +35,7 @@ impl Files {
             }
             Some(Err(e)) => {
                 self.structure_error = Some(e.lines().next().unwrap_or("").to_string());
-                said = Effect::flash(format!("{} does not parse · zendo doctor --fix", structure::FILE));
+                said = Effect::flash(structure::does_not_parse());
             }
             None => {
                 self.tree.structure = None;
