@@ -1,6 +1,6 @@
 //! Visual evidence (docs/zendo/visual-evidence.md): `.githooks/evidence-comment.sh` attaches the
-//! pictures of the screen to comments, and the investigation asks for them (EVID-5, EVID-19,
-//! EVID-21, and the temporary rule of the milestone visual-evidence).
+//! pictures of the screen to comments, and the fix of an investigation changes snapshots only on
+//! purpose (EVID-5, EVID-21, EVID-28, EVID-31, and the milestone visual-evidence).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -11,15 +11,15 @@ const WORKFLOW: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.github/workflows/i
 const END: &str = "--end-of-call--";
 
 /// A fake `gh` in `dir/bin`: it writes each argument of each call on a line of `dir/calls`, ends
-/// each call with `END`, and shows `help` for `--help`.
+/// each call with `END`, shows `help` for `--help`, and shows the calls so far for `view`.
 fn fake_gh(dir: &Path, help: &str) -> PathBuf {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let gh = bin.join("gh");
     let calls = dir.join("calls");
     let body = format!(
-        "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = --help ] && {{ printf '%s\\n' '{help}'; exit 0; }}; done\nprintf '%s\\n' \"$@\" '{END}' >> '{}'\n",
-        calls.display()
+        "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = --help ] && {{ printf '%s\\n' '{help}'; exit 0; }}; done\n[ \"$2\" = view ] && {{ cat '{calls}' 2>/dev/null; exit 0; }}\nprintf '%s\\n' \"$@\" '{END}' >> '{calls}'\n",
+        calls = calls.display()
     );
     std::fs::write(&gh, body).unwrap();
     std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -127,44 +127,37 @@ fn an_old_gh_posts_nothing_and_names_the_version() {
 }
 
 #[test]
-fn the_fix_asks_for_pictures_before_and_after() {
-    // EVID-19, EVID-5, and the milestone visual-evidence: the prompt of the fix asks for the pictures before the change
-    // first, names them, and asks for words while no renderer exists; the step after the fix
-    // attaches them to the issue and to the open pull request, and its failure does not fail
-    // the investigation.
+fn the_fix_updates_the_snapshots_it_means_to_change() {
+    // EVID-28, EVID-31, and the milestone visual-evidence: the fix changes a snapshot only on
+    // purpose and commits it; the workflow of the pull request shows the pictures, so the
+    // investigation makes and attaches none itself.
     // The prompt wraps its lines: compare with each run of white space as one space.
     let workflow = std::fs::read_to_string(WORKFLOW).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
     for text in [
-        "before you change any code",
-        "names the first picture `<scenario>-before` and the next `<scenario>-after`",
-        "an evidence test in `tests/`: an ignored test that saves the pictures of one scenario",
-        "cargo test --test evidence_scratch -- --ignored --exact <name>",
-        "Check that each run reports 1 passed",
-        "The scenario is the name of the evidence test",
-        "Do not commit the evidence test",
-        "`tests/evidence_scratch.rs`",
-        "stage each file by its name",
-        "run it again after each later change of the code",
-        "The evidence test passes clippy like every test",
-        "While the code has no test renderer, write no evidence test",
-        "describe the change of the screen in words",
-        "ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence",
-        "GH_REPO: ${{ github.repository }}",
-        "continue-on-error: true",
-        "evidence-comment.sh \"$ZENDO_EVIDENCE_DIR\" issue \"$N\"",
-        "gh pr list --head \"fix/issue-$N\" --state open",
-        "evidence-comment.sh \"$ZENDO_EVIDENCE_DIR\" pr \"$pr\"",
+        "ZENDO_UPDATE_SNAPSHOTS=1",
+        "only where the change of the screen is the purpose of the fix",
+        "commit the snapshots",
+        "While the code has no snapshot tests, describe the change of the screen in words",
     ] {
         assert!(workflow.contains(text), "investigate.yml has {text}");
     }
+    for text in ["evidence_scratch", "ZENDO_EVIDENCE_DIR", "evidence-comment.sh"] {
+        assert!(!workflow.contains(text), "investigate.yml has no {text}");
+    }
 }
 
+
 #[test]
-fn the_evidence_test_file_stays_out_of_git() {
-    // EVID-23: git ignores the file of the evidence test, so it cannot go into a commit.
-    let root = env!("CARGO_MANIFEST_DIR");
-    let out = Command::new("git").args(["-C", root, "check-ignore", "-q", "tests/evidence_scratch.rs"]).status().unwrap();
-    assert!(out.success(), "git ignores tests/evidence_scratch.rs");
-    let out = Command::new("git").args(["-C", root, "check-ignore", "-q", "tests/evidence_comment.rs"]).status().unwrap();
-    assert!(!out.success(), "git keeps the other tests");
+fn a_second_run_posts_no_picture_again() {
+    // EVID-5: a run again after a failure, or after a run that posted, posts each picture once;
+    // an extension in capitals is a picture too.
+    let dir = zendo::test_folder::temp("evidence-again");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "B.PNG", "menu-before.gif", "menu-after.gif"]);
+    ok(&run(&dir, &bin, &folder, "issue", "7"));
+    let first = calls(&dir);
+    ok(&run(&dir, &bin, &folder, "issue", "7"));
+    assert_eq!(calls(&dir), first, "the second run posts nothing");
+    let comments: Vec<Vec<String>> = first.iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["menu-before.gif", "menu-after.gif"], vec!["B.PNG", "a.png"]], "{first:?}");
 }

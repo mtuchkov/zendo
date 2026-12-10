@@ -2,50 +2,48 @@
 status: "draft"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.144.35"
+version: "0.145.10"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review."
+note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review. Revised on 2026-12-10: snapshots replace the evidence tests."
 ---
 
-# Milestone: visual evidence, the comments before the renderer
+# Milestone: visual evidence, the comments before the snapshots
 
-The rule and the workflow of [Visual evidence](../zendo/visual-evidence.md) come first: the script
-that attaches the pictures to comments, and the fix job of the investigation that asks for them.
-The test renderer comes in a later milestone, after the review of the specification.
+The rules of [Visual evidence](../zendo/visual-evidence.md) and the script that attaches pictures to
+comments come first. The snapshot tests, the test renderer and the step of the workflow of a pull
+request come in a later milestone, after the review of the specification.
 
 ## Scope
 
-In scope: EVID-5, EVID-19 and EVID-21, the script `.githooks/evidence-comment.sh` and the step of
-the investigation that runs it; of EVID-23, the file `tests/evidence_scratch.rs` that git ignores
-and that the checks of `tests/` do not read.
+In scope: EVID-5 and EVID-21, the script `.githooks/evidence-comment.sh`; EVID-31 in the prompt
+of the fix of an investigation; the rule Visual evidence of `AGENTS.md`.
 
-Out of scope: the test renderer, EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-22, the rest of EVID-23,
-and EVID-24 to EVID-26, in the milestone after the review of the specification.
+Out of scope: the snapshot tests, the test renderer, the step of the workflow of a pull request and
+the perception tests: EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-27 to EVID-30 and EVID-32 to
+EVID-39, in the milestone after the review of the specification.
 
 ## Temporary behavior
 
-Until the test renderer is in the code, no test makes a picture. The step of the investigation finds
-no picture and posts no comment.
+Until the snapshot tests are in the code, a change of the screen has no picture.
 
 | ID      | Pattern | Requirement | Source |
 | ------- | ------- | ----------- | ------ |
-| EVID-20 | State   | While the code has no test renderer, the agent shall write no evidence test and shall describe a change of the screen in words in the pull request, in place of the pictures of the rule Visual evidence of `AGENTS.md`. | User, 2026-12-10 |
+| EVID-20 | State   | While the code has no snapshot tests, the agent shall describe a change of the screen in words in the pull request, in place of the pictures of the rule Visual evidence of `AGENTS.md`. | User, 2026-12-10 |
 
 ## Acceptance
 
-The milestone is accepted when these acceptance tests of the specification pass:
-`the_evidence_comments_hold_at_most_four_pictures`, `the_fix_asks_for_pictures_before_and_after`
-and `a_scenario_gets_one_comment_before_and_after`. In addition: `no_picture_posts_no_comment` and
-`an_old_gh_posts_nothing_and_names_the_version` pass (EVID-5), and
-`the_fix_asks_for_pictures_before_and_after` finds the request for words in the prompt (EVID-20);
-`the_evidence_test_file_stays_out_of_git`, `the_check_reads_the_tests_but_not_the_evidence_scratch`
-and `the_check_of_the_writes_skips_the_evidence_scratch` pass (EVID-23).
-That test names EVID-20 in words only: `tests/traceability.rs` reads the IDs of `docs/zendo`, not
-of the milestones.
+The milestone is accepted when these tests pass: `the_evidence_comments_hold_at_most_four_pictures`,
+`a_second_run_posts_no_picture_again`, `a_scenario_gets_one_comment_before_and_after`,
+`no_picture_posts_no_comment`, `an_old_gh_posts_nothing_and_names_the_version` (EVID-5, EVID-21),
+and `the_fix_updates_the_snapshots_it_means_to_change` (EVID-31, and the request for words of
+EVID-20). That test names EVID-20 in words only: `tests/traceability.rs` reads the IDs of
+`docs/zendo`, not of the milestones.
 
 ## Open items
 
 | Open item | Affected | Needed from |
 | --------- | -------- | ----------- |
-| The runner of GitHub has `gh` 2.99.0 or newer. Default: with an older one, the step fails with the version in its log, and the investigation goes on. | EVID-5 | The first investigation with pictures |
+| How much time do the snapshot tests add to `cargo nextest run`? Default: if the full set adds more than 20 %, a pull request runs the snapshots of the panels that it changes, and a job runs all of them each night. | EVID-27 | The milestone of the snapshot tests |
+| Is the cost of GIF snapshots small enough to use them for more than perception tests? | EVID-35 | A measurement on the first perception tests |
+| The runner of GitHub has `gh` 2.99.0 or newer. | EVID-5 | The first pull request with pictures |

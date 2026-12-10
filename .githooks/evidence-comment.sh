@@ -1,17 +1,20 @@
 #!/bin/sh
 # Attach the pictures of the screen in a folder to comments of an issue or a pull request
-# (Visual evidence, EVID-5, EVID-21). PNG and GIF only.
+# (Visual evidence, EVID-5, EVID-21). PNG and GIF only, the extension in any case.
 #
 #   .githooks/evidence-comment.sh <folder> issue <number>
 #   .githooks/evidence-comment.sh <folder> pr <number or branch>
 #
 # <scenario>-before.png and <scenario>-after.png of one scenario go into one comment, the picture
 # before first; so do the two .gif pictures. A picture before or after with no pair comes alone.
-# Each other picture goes into comments of at most 4 pictures.
-# No folder or no picture: no comment. gh 2.99.0 or newer (`--attach`) is necessary; gh takes the
-# repository from the clone or from GH_REPO. Never waits for input.
+# Each other picture goes into comments of at most 4 pictures. Each comment names its pictures in
+# a hidden mark, so a run again posts no picture twice. No folder or no picture: no comment.
+# gh 2.99.0 or newer (`--attach`) is necessary; gh takes the repository from the clone or from
+# GH_REPO. Never waits for input.
 
 set -eu
+LC_ALL=C
+export LC_ALL
 
 die() { printf 'evidence-comment: %s\n' "$*" >&2; exit 1; }
 
@@ -20,30 +23,46 @@ dir=$1 kind=$2 target=$3
 case $kind in issue | pr) ;; *) die "the kind is issue or pr, not '$kind'" ;; esac
 shift 3
 
+picture() {
+	case $1 in *.[pP][nN][gG] | *.[gG][iI][fF]) [ -f "$1" ] ;; *) return 1 ;; esac
+}
+
 found=0
-for f in "$dir"/*.png "$dir"/*.gif; do
-	[ -f "$f" ] && found=1 && break
+for f in "$dir"/*; do
+	picture "$f" && found=1 && break
 done
 [ "$found" = 1 ] || exit 0
 
 gh "$kind" comment --help 2>/dev/null </dev/null | grep -q -- '--attach' ||
 	die "gh has no --attach: update gh to 2.99.0 or newer"
 
-body='**Visual evidence**: pictures of the screen from test data, before and after the change.'
-post() { gh "$kind" comment "$target" --body "$body" "$@" </dev/null; }
+posted=$(gh "$kind" view "$target" --json comments -q '.comments[].body' </dev/null)
+text='**Visual evidence**: pictures of the screen from test data, before and after the change.'
+
+# Post one comment with the pictures of "--attach <file>" pairs, unless a comment holds its mark.
+post() {
+	mark='<!-- evidence:'
+	for a in "$@"; do
+		[ "$a" = --attach ] || mark="$mark ${a##*/}"
+	done
+	mark="$mark -->"
+	case $posted in *"$mark"*) return 0 ;; esac
+	gh "$kind" comment "$target" --body "$text
+$mark" "$@" </dev/null
+}
 
 n=0
 for f in "$dir"/*; do
-	[ -f "$f" ] || continue
+	picture "$f" || continue
 	case $f in
-	*-before.png | *-before.gif)
+	*-before.*)
 		after="${f%-before.*}-after.${f##*.}"
 		if [ -f "$after" ]; then post --attach "$f" --attach "$after"; else post --attach "$f"; fi
 		;;
-	*-after.png | *-after.gif)
+	*-after.*)
 		[ -f "${f%-after.*}-before.${f##*.}" ] || post --attach "$f"
 		;;
-	*.png | *.gif)
+	*)
 		set -- "$@" --attach "$f"
 		n=$((n + 1))
 		if [ "$n" -eq 4 ]; then

@@ -77,6 +77,7 @@ part of zendo.
 | [Telemetry log](telemetry.md)                | The events of the actions in rolling files in the data folder, for a later analytics service |
 | [Internals of the TUI](internals/internals.md) | The core and the runtime of the TUI: one specification for each chapter of the zendo book |
 | [The tea demo](tea-demo/tea-demo.md)                 | `zendo tea-demo`: the example of the architecture of the book |
-| [Visual evidence](visual-evidence.md) | Pictures of the screen before and after a change, rendered from the frames of tests |
+| [Visual evidence](visual-evidence.md) | Snapshots of the screen in git, and pictures of each changed snapshot before and after |
 | [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds: the cells, the font, the red rectangle, the limits |
-| [Visual evidence: the evidence tests](visual-evidence-tests.md) | The evidence test of a change, the names of the pictures, and the comments |
+| [Visual evidence: the snapshots](visual-evidence-snapshots.md) | The scenarios with snapshots, their files, their update, and the comments with their pictures |
+| [Visual evidence: perception](visual-evidence-perception.md) | The perception tests: what the user can notice in time, the guidelines, the GIF evidence |

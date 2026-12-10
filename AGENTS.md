@@ -222,34 +222,25 @@ Rules:
 
 ## Visual evidence
 
-- WHEN a change alters what the screen of zendo shows, the agent shall save pictures of the screen
-  before the change (on `main`) and after it, with the test renderer of
-  [Visual evidence](docs/zendo/visual-evidence.md): a PNG for one state, a GIF for the steps of a
-  scenario.
-- The pictures shall come from an evidence test in `tests/evidence_scratch.rs`, which git ignores:
-  an ignored test that saves the pictures of one scenario and checks nothing. The scenario is the
-  name of the evidence test; each further picture of the test gets a suffix of its own.
-- The agent shall set `ZENDO_EVIDENCE_DIR` to one empty folder outside the working tree, and shall
-  run the evidence test with `cargo test --test evidence_scratch -- --ignored --exact <name>` once
-  on `main`, before it changes any code outside the test, once after the change, and again after
-  each later change of the code. Each run shall report 1 passed. The renderer names the first
-  picture `<scenario>-before` and the next `<scenario>-after`.
-- The agent shall not commit the evidence test, and shall stage each file by its name: the
-  pictures live only in the comments of the pull request and of the issue. The checks that read
-  the files of `tests/` skip the evidence test; it passes clippy like every test. The committed
-  test of the change stays text based: it gives raw input to the view and compares the lines of
-  the frame.
-- The test that saves a picture shall name the area that shows the change, so that a red rectangle
-  with a margin marks it and the change stays visible.
-- The agent shall attach the pictures to a comment of the pull request with
-  `.githooks/evidence-comment.sh <folder> pr <number>`: the two pictures of a scenario in one
-  comment, at most 4 in one comment. It needs `gh` 2.99.0 or newer. In the investigation, the step
-  after the fix attaches them, and the agent does not. No branch and no file of the repository
-  holds the pictures.
-- The pictures shall come only from test data, never from the files of the user.
-- IF the change shows nothing on the screen, THEN this rule does not apply.
+- Each screen scenario shall have a snapshot in git, `tests/snapshots/<scenario>.frames`: one
+  scenario for each panel and one for each main edge case of a panel. The test of the scenario
+  gives raw input to the view and compares the frames with the snapshot as text
+  ([Visual evidence](docs/zendo/visual-evidence.md)).
+- WHEN a change alters what the screen shows on purpose, the agent shall update the snapshots of
+  that change with `ZENDO_UPDATE_SNAPSHOTS=1` and shall commit them. The agent shall not update a
+  snapshot that the change does not explain: a failing snapshot test then shows a defect.
+- WHEN a change alters what the user perceives over time (an animation, a short state, a blink),
+  the agent shall add a perception test, whose snapshot keeps the time between its frames
+  ([Perception](docs/zendo/visual-evidence-perception.md)).
+- The workflow of the pull request shows each changed snapshot as a picture before (the snapshot
+  on `main`) and after, at most 20; the agent does not make or post these pictures. To attach
+  pictures by hand, the agent uses `.githooks/evidence-comment.sh <folder> pr <number>`, which
+  needs `gh` 2.99.0 or newer.
+- WHEN a critic reviews a change that changes snapshots, the critic shall check that each changed
+  snapshot follows from the change of the code.
+- The snapshots and the pictures shall come only from test data, never from the files of the user.
 - The [milestone Visual evidence](docs/milestones/visual-evidence.md) states what applies until
-  the test renderer is in the code.
+  the snapshot tests are in the code.
 
 <!-- zendo -->
 ## Project structure

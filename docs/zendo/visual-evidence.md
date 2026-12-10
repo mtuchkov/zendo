@@ -1,62 +1,65 @@
 ---
 status: "draft"
-revision: "1"
+revision: "2"
 date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
-level: "what a reviewer of a change of the screen sees, and the responsibilities of the test renderer and the investigation"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs EVID-1 to EVID-26 are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence."
+level: "what a reviewer of a change of the screen sees, and the responsibilities of the snapshots, the test renderer, the workflow and the critic"
+note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review; EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10)."
 ---
 
 # Visual evidence
 
-Parent: [zendo](zendo.md). Siblings: [The pictures](visual-evidence-pictures.md), the detailed
-rules of a picture, and [The evidence tests](visual-evidence-tests.md). The view is a function of
-the model and of `now` ([The view](internals/view.md), VIEW-2, VIEW-8), so a test makes the same
-frames each time.
+Parent: [zendo](zendo.md). Siblings: [The pictures](visual-evidence-pictures.md), what one picture
+holds; [The snapshots](visual-evidence-snapshots.md), the scenarios and their files; and
+[Perception](visual-evidence-perception.md), the tests of what the user can notice in time.
 
 ## What the reviewer sees
 
-An issue or a pull request about a change of the screen has pictures of the screen in a comment: a
-PNG of one frame, or a GIF of the steps of a scenario, before the change and after it. A red
-rectangle marks the area that shows the change, with a margin, so the change itself stays visible.
-A test makes the pictures from test data in its own folder. They are attachments of the comment.
-The repository is public, so the pictures hold only test data (User, 2026-12-10).
+A pull request that changes the screen has a comment with a picture of each changed scenario before
+the change and after it: a PNG of a frame, or a GIF of a perception test. A red rectangle with a
+margin marks the cells that changed, so the change itself stays visible. The pictures are
+attachments of the comment, and they show only test data, because the repository is public (User,
+2026-12-10).
 
 ## Design
 
-- Design: the test renderer is test code. It draws the buffer and the cursor of the test backend of
-  ratatui, which the screen tests use already. Its crates are dev-dependencies (User, 2026-12-10).
-- Design: zendo needs no utility (`AGENTS.md`): the renderer reads the font file itself and starts
-  no program.
-- Design: the font comes with the crates of the tests, so each machine has the same font and the
-  pictures of two machines can be compared (User, 2026-12-10). A font of the system differs from
-  machine to machine. The repository holds no font file, so FONT-1 of [Fonts](fonts.md) stays valid.
-- Design: a scenario uses a fixed root folder in place of the temp folder, so no path of the
-  machine shows on the screen.
-- Design: "before" is the scenario on `main`, "after" is the same scenario on the change.
-- Design: GitHub has no store of files for a repository. The pictures are attachments of comments,
-  which `gh` 2.99.0 and newer uploads with `--attach`; no branch holds them (User, 2026-12-10).
-  `.githooks/evidence-comment.sh` attaches them for the workflow and for each agent.
+- Design: each screen scenario has a snapshot in git: a text file of its frames. Its test compares
+  the frames of the code with the snapshot, so a change of the screen that nobody meant fails the
+  test. A run with `ZENDO_UPDATE_SNAPSHOTS=1` writes the new snapshot (User, 2026-12-10).
+- Design: "before" is the snapshot on `main`, "after" is the snapshot of the pull request. The
+  picture before never changes during the pull request, and it matches the picture after of the
+  change that wrote it (User, 2026-12-10).
+- Design: the pictures show each change to the reviewer, and a critic checks that each changed
+  snapshot follows from the change of the code (User, 2026-12-10).
+- Design: the test renderer is test code: it draws the cells of a snapshot. Its crates are
+  dev-dependencies, and it reads its font from them, so each machine draws the same picture. The
+  repository holds no font file, so FONT-1 of [Fonts](fonts.md) stays valid (User, 2026-12-10).
+- Design: GitHub has no store of files for a repository. `gh` 2.99.0 and newer attaches the
+  pictures to comments with `--attach`; `.githooks/evidence-comment.sh` does it (User, 2026-12-10).
 
 ## Architecturally significant requirements
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| EVID-1  | Ubiquitous | The test renderer shall make a picture of a frame of the test backend with no terminal, no display, no network and no program outside the tests of zendo and their crates. | User, 2026-12-10 |
+| EVID-1  | Ubiquitous | The test renderer shall make a picture of a snapshot with no terminal, no display, no network and no program outside the tests of zendo and their crates. | User, 2026-12-10 |
 | EVID-2  | Ubiquitous | The test renderer and its crates shall be reachable only from test code and shall add nothing to the binary of zendo. | User, 2026-12-10 |
-| EVID-3  | Ubiquitous | The same frames and the same cursor shall give the same bytes of the picture on every machine. | User, 2026-12-10; VIEW-2 |
-| EVID-4  | Ubiquitous | The test renderer shall write a picture only into the folder of the test or into the folder that `ZENDO_EVIDENCE_DIR` names, and never into the working tree. | User, 2026-12-10 |
-| EVID-5  | Event      | When an investigation makes pictures, the workflow shall attach them to comments on the issue and on the pull request of the fix, at most 4 pictures in one comment. | User, 2026-12-10 |
-| EVID-6  | Ubiquitous | The pictures shall show only test data: no path, user name or file of the machine that runs the test. | User, 2026-12-10 |
-| EVID-16 | Optional   | Where a test names the area that shows the change, the test renderer shall draw a red rectangle around the area, at least one cell outside it on each side, and shall not cover a cell of the area. | User, 2026-12-10 |
-| EVID-19 | Event      | When the fix of an investigation changes what the screen shows, the investigation shall save the pictures of the scenario on `main` and on the fix. | User, 2026-12-10 |
+| EVID-3  | Ubiquitous | The same snapshot shall give the same bytes of the picture on every machine. | User, 2026-12-10; VIEW-2 |
+| EVID-4  | Ubiquitous | The test renderer shall write a picture only into a folder outside the working tree that its caller names. | User, 2026-12-10 |
+| EVID-6  | Ubiquitous | The snapshots and the pictures shall show only test data: no path, user name or file of the machine that runs the test. | User, 2026-12-10 |
+| EVID-27 | Ubiquitous | The test of a screen scenario shall compare the frames that the code makes with the snapshot of the scenario in git. | User, 2026-12-10 |
+| EVID-28 | Unwanted   | If the frames of a scenario differ from its snapshot, then the test shall fail, unless `ZENDO_UPDATE_SNAPSHOTS=1` asks it to write the new snapshot. | User, 2026-12-10 |
+| EVID-29 | Event      | When a pull request changes snapshots, the workflow shall attach to it a picture of each changed snapshot from `main` and from the pull request. | User, 2026-12-10 |
+| EVID-31 | Event      | When a critic reviews a change that changes snapshots, the critic shall check that each changed snapshot follows from the change of the code. | User, 2026-12-10 |
+
+Retired in revision 2: EVID-19, EVID-22 to EVID-26 (the evidence tests that ran on `main` and on
+the change, replaced by the snapshots).
 
 ### Acceptance tests
 
 **`a_frame_renders_without_a_terminal`** (unit test; verifies EVID-1, EVID-3)
 
-- Given a frame of 80 × 24 cells on the test backend, with colors, modifiers and a visible cursor.
+- Given a snapshot of 80 × 24 cells with colors, modifiers and a visible cursor.
 - When the test renderer makes a PNG of it two times.
 - Then each file is a valid PNG, and both have the checksum that the test holds, on every machine.
 
@@ -67,47 +70,46 @@ The repository is public, so the pictures hold only test data (User, 2026-12-10)
 - Then the image and font crates are only dev-dependencies, and no code outside the tests uses the
   renderer.
 
-**`a_picture_goes_to_the_test_folder`** (unit test; verifies EVID-4)
+**`a_picture_goes_to_the_named_folder`** (unit test; verifies EVID-4)
 
-- Given a test folder and no folder from the environment.
-- When a test saves a PNG and a GIF.
-- Then both files are in the test folder, and the working tree has no new file.
+- Given a folder of the test.
+- When the renderer makes a PNG and a GIF into it.
+- Then both files are in that folder, and the working tree has no new file.
 
-**`a_scenario_picture_holds_no_machine_path`** (unit test; verifies EVID-6)
+**`a_snapshot_holds_no_machine_path`** (unit test; verifies EVID-6)
 
 - Given a scenario on a fixed root folder, in a temp folder of the test.
-- When the test saves its frames.
-- Then no frame holds the path of the temp folder, the home folder or the user name.
+- When the test writes its snapshot.
+- Then the snapshot holds no path of the temp folder, the home folder or the user name.
 
-**`a_red_rectangle_frames_the_change`** (unit test; verifies EVID-16)
+**`a_changed_frame_fails_its_snapshot`** (unit test; verifies EVID-27, EVID-28)
 
-- Given a frame of 20 × 5 cells and an area of 4 × 2 cells in its top left corner.
-- When the test renderer makes a PNG with that area.
-- Then the rectangle is red and lies outside the cells of the area, and each pixel of the area is
-  the same as in the PNG without the area.
+- Given a scenario and its snapshot, and a change of one cell of the frame.
+- When the test runs, and then runs with `ZENDO_UPDATE_SNAPSHOTS=1`.
+- Then the first run fails and names the scenario; the second run passes and writes the snapshot.
 
-**`the_evidence_comments_hold_at_most_four_pictures`** (unit test; verifies EVID-5)
+**`the_pull_request_shows_its_changed_snapshots`** (unit test; verifies EVID-29)
 
-- Given a folder with seven pictures, one with a space in its name, a text file, and a fake `gh`.
-- When `.githooks/evidence-comment.sh` runs for a pull request.
-- Then `gh` gets two comments with 4 and 3 attachments, each picture once, and no text file.
+- Given a repository where a branch changes one snapshot, adds one and deletes one.
+- When the step of the workflow runs.
+- Then it attaches before and after of the changed snapshot, only after of the new one, and only
+  before of the deleted one.
 
-**`the_fix_asks_for_pictures_before_and_after`** (source check; verifies EVID-19, EVID-5)
+**`the_fix_updates_the_snapshots_it_means_to_change`** (source check; verifies EVID-31)
 
 - Given `.github/workflows/investigate.yml`.
 - When the test reads it.
-- Then the prompt asks for an evidence test, run by name once on `main` before any change of the
-  code and once on the fix, not committed; the step after it attaches the pictures to the issue
-  and to the open pull request, and its failure does not fail the investigation.
+- Then the prompt of the fix updates snapshots only where the change of the screen is its purpose,
+  and the investigation itself attaches no picture.
 
-**Evidence on a real issue** (GitHub check; verifies EVID-5, EVID-19)
+**A critic on a real pull request** (review check; verifies EVID-31)
 
-- Given a Bug whose fix changes the screen.
-- When the investigation runs.
-- Then the issue and the pull request show the pictures in comments.
+- Given a pull request that changes a snapshot that its change of the code does not explain.
+- When a critic reviews it.
+- Then the review names that snapshot as a finding.
 
 ## Open points
 
 | Open question | Affects | Answered by |
 | ------------- | ------- | ----------- |
-| None. | | |
+| How much time do the snapshot tests add to `cargo nextest run`? The milestone measures it; if too much, the full set runs each night. | EVID-27 | Measurement |
