@@ -121,6 +121,12 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     write(&mut keys, b"c");
     write(&mut keys, b"\t");
     write(&mut keys, b"i");
+    // The open document goes with the question: `down` to the chat tools, `space` selects it, and
+    // `k` goes back to the input (TOOLS-4, TOOLS-6, TOOLS-8).
+    write(&mut keys, b"\x1b[B");
+    write(&mut keys, b" ");
+    until("the tool is selected", &screen, || shows("[x] open document"));
+    write(&mut keys, b"k");
     write(&mut keys, b"hello there\r");
     until("the turn ends", &screen, || shows("the faq") && shows("Done."));
     let opened = || std::fs::read_to_string(dir.join("opened")).unwrap_or_default();

@@ -48,6 +48,7 @@ children:
   - "chat.md"
   - "chat-settings.md"
   - "chat-chips.md"
+  - "chat-tools.md"
   - "chat-messages.md"
   - "chat-history.md"
   - "activity.md"

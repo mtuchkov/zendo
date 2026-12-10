@@ -69,6 +69,8 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
         Pane::Write
     } else if app.agent.view().shown() && app.focus == Focus::Claude && app.agent.view().transcript().on() {
         Pane::Transcript
+    } else if app.agent.view().shown() && app.focus == Focus::Claude && crate::core::app::chip_keys::tools::cursor(app).is_some() {
+        Pane::Tools
     } else if app.agent.view().shown() && app.focus == Focus::Claude {
         Pane::Chat
     } else if app.docs.work().delta_open() && app.focus == Focus::Delta {
@@ -233,6 +235,7 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     let keys = &app.keys;
     match pane {
         Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, keys.get(&k)),
+        Pane::Tools => crate::core::app::chip_keys::tools::key_tools(app, cmds, keys.get(&k)),
         Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, keys.get(&k)),
         Pane::Delta => crate::core::app::modes::key_delta(app, cmds, keys.get(&k)),
         Pane::Tree => crate::core::app::tree::key_tree(app, cmds, keys.get(&k)),

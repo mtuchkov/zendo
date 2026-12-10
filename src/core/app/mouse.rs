@@ -153,6 +153,7 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 /// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
 fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     app.pointer.update(PointerMsg::Clear);
+    crate::core::app::chip_keys::tools::click(app, cmds, p.on(&Target::DocLine));
     if app.picker.open() && app.font_tip.list().is_some() && crate::core::app::fonts::click_font_list(app, cmds, p) {
         return;
     }
@@ -174,7 +175,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return crate::core::app::chip_keys::chip_msg(app, cmds, crate::core::app::side_info::input_slot(app), crate::core::chat_input::window::Msg::ClickMessage { content, at: app.now.instant });
     }
     if p.on(&Target::DocLine) {
-        return crate::core::app::chip_keys::doc_msg(app, cmds, true);
+        return crate::core::app::chip_keys::tools::doc_msg(app, cmds, true);
     }
     if click_tree(app, cmds, p) {
         return;

@@ -26,7 +26,7 @@ also add a line, in every terminal. The input grows up to a quarter of the panel
 text chip. A paste of more than one line, or of more than 200 chars, is a text chip too: it starts
 with the pasted text, and a short paste stays text. A file chip shows the last 4 chars of its folder and the first 10 chars of its
 name, as `ates/specificat`. The arrows step over a chip as one unit, and the chip at the cursor
-shows in the accent color; `backspace` and `delete` remove it. A double-click on a chip shows what it brings ([Chips and the open document](chat-chips.md)). `@` and the start of a name show the
+shows in the accent color; `backspace` and `delete` remove it. A double-click on a chip shows what it brings ([Chips of the chat input](chat-chips.md)). `@` and the start of a name show the
 4 best files under the input; the arrows choose, `tab` or `enter` adds the file as a chip. `ctrl-t`
 does the same for templates: the chip tells the agent to write a new document from the template, for
 example a specification from the notes the user names with `@`.
