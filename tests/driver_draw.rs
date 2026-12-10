@@ -39,9 +39,21 @@ fn long_text(i: usize) -> String {
     (0..(3 + i % 7)).map(|k| format!("item {i} paragraph {k} {}", "word ".repeat(10 + (i * 7 + k * 3) % 60))).collect::<Vec<_>>().join("\n\n")
 }
 
+/// A repository whose files all have one fixed time of change. The header of a file shows that
+/// time to the minute, and the two apps of a test write their repositories at different times:
+/// with the time of the write, a minute that ends between them makes the frames differ (#129).
+fn pinned_repo(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+    let root = repo(name, files);
+    let at = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_795_000_000);
+    for (path, _) in files {
+        std::fs::File::options().write(true).open(root.join(path)).unwrap().set_modified(at).unwrap();
+    }
+    root
+}
+
 fn chat(name: &str, n: usize) -> (std::path::PathBuf, App) {
     let doc: String = (0..400).map(|i| format!("line {i} of the note {}\n\n", "text ".repeat(i % 30))).collect();
-    let root = repo(name, &[("docs/notes/2026-11-18-n.md", &format!("# N\n\n{doc}"))]);
+    let root = pinned_repo(name, &[("docs/notes/2026-11-18-n.md", &format!("# N\n\n{doc}"))]);
     let mut a = app(&root);
     a.agent_msg(zendo::core::agent::Msg::View(ViewMsg::Show));
     let k = zendo::core::app::info::key(&a);
@@ -97,7 +109,7 @@ fn the_loop_and_the_full_fit_show_the_same_screen_under_a_stream() {
 fn a_step_alone_gets_the_full_fit_before_the_draw() {
     let (w, h) = (140u16, 40u16);
     let open = |name: &str| {
-        let root = repo(name, &[("docs/notes/2026-11-18-n.md", "# N\n\nthe first note\n"), ("docs/b.md", "# B\n\nthe text of the other file\n")]);
+        let root = pinned_repo(name, &[("docs/notes/2026-11-18-n.md", "# N\n\nthe first note\n"), ("docs/b.md", "# B\n\nthe text of the other file\n")]);
         let mut a = app(&root);
         a.send(Msg::Resize { width: w, height: h });
         (root, a)
