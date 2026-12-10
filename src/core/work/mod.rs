@@ -98,7 +98,11 @@ pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
     {
         return (format!("since your last visit · {}", s.at.format("%a %-d %b %H:%M")), Some(&s.text), crate::core::ui::stamp(&s.hash));
     }
-    let label = if app.docs.work().base() == Base::LastVisit { "vs git HEAD (no visit saved yet)" } else { "vs git HEAD" };
+    let label = match app.docs.work().base() {
+        Base::LastVisit => "vs git HEAD (no visit saved yet)",
+        Base::GitHead => "vs git HEAD",
+        Base::Main => "vs main",
+    };
     let read = app.docs.work().head_reads();
     match app.docs.work().head_of(&rel) {
         Some(Some(text)) => (label.into(), Some(text), read),
@@ -154,13 +158,24 @@ pub(crate) fn work_said(app: &mut App, cmds: &mut crate::core::app::Commands, ou
     use crate::core::app::WorkOut;
     match out {
         WorkOut::Open(open) => app.focus = if open { Focus::Delta } else { Focus::Note },
-        WorkOut::Head { rel, ticket } => {
-            let source = crate::docs::disk::Source::Head { root: app.cfg.root.clone(), rel: rel.clone() };
+        WorkOut::Head { rel, ticket, commit } => {
+            let source = head_source(app.cfg.root.clone(), &rel, commit);
             cmds.push(crate::core::app::Cmd::Read { why: crate::core::app::Why::DeltaHead(rel, ticket), source });
         }
         WorkOut::Ended(v) => visit_ended(app, cmds, v),
         WorkOut::Cancel(ticket) => cmds.push(crate::core::app::Cmd::Cancel(crate::core::app::Task::Head, ticket)),
     }
+}
+
+/// Where the text of `rel` in `commit` comes from. A worktree shares the branches of the
+/// repository: its file in `main` is the file without the folder of the worktree (WORK-6).
+fn head_source(root: std::path::PathBuf, rel: &str, commit: Base) -> crate::docs::disk::Source {
+    use crate::docs::disk::Source;
+    if commit != Base::Main {
+        return Source::Head { root, rel: rel.to_string() };
+    }
+    let doc = crate::docs::tree::worktree::split(rel).map_or(rel, |(_, rest)| rest);
+    Source::Main { root, doc: doc.to_string() }
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.

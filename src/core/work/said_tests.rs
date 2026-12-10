@@ -94,3 +94,25 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     crate::core::app::step::update(&mut app, Msg::FilesMarked { ticket: older, marks: [std::path::PathBuf::from("old.md")].into() }, at);
     assert_eq!(app.docs.files().marked(), &[std::path::PathBuf::from("new.md")].into(), "the marks of the newer ask stay");
 }
+
+// WORK-6: with the base `main`, the delta asks for the open file in the last commit of `main`,
+// also for a file of a worktree, whose branches are those of the repository.
+#[test]
+fn the_delta_reads_main_for_the_main_base() {
+    use crate::core::app::{Cmd, WorkMsg};
+    use crate::docs::disk::Source;
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let work = |app: &mut App, cmds: &mut crate::core::app::Commands, msg| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(msg));
+    work(&mut app, &mut cmds, WorkMsg::Toggle);
+    work(&mut app, &mut cmds, WorkMsg::SwitchBase);
+    work(&mut app, &mut cmds, WorkMsg::SwitchBase);
+    let mut sources = Vec::new();
+    for rel in ["a.md", ".worktrees/1/b.md"] {
+        work(&mut app, &mut cmds, WorkMsg::AskHead(rel.into()));
+        let asked = crate::core::app::step::finish(&mut app, std::mem::take(&mut cmds));
+        sources.extend(asked.into_iter().filter_map(|c| if let Cmd::Read { source, .. } = c { Some(source) } else { None }));
+    }
+    let root = app.cfg.root.clone();
+    assert_eq!(sources, [Source::Main { root: root.clone(), doc: "a.md".into() }, Source::Main { root, doc: "b.md".into() }]);
+}

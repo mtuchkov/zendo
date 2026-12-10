@@ -148,7 +148,7 @@ pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use crate::core::editor::Mode;
 pub use pointer::{Msg as PointerMsg, Pointer};
 pub use crate::core::editor::{Draft, Pass, Pos, Reader, Writer};
-pub use work::{Diffed, Work};
+pub use work::{Base, Diffed, Work};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
 
 use crate::agent::{self, Attachment, Event};
@@ -170,15 +170,6 @@ pub enum Focus {
     Note,
     Delta,
     Claude,
-}
-
-/// What the delta compares the note with.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Base {
-    /// The text at the end of your last visit that counted as work.
-    #[default]
-    LastVisit,
-    GitHead,
 }
 
 #[derive(Default)]

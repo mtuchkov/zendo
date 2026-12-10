@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "files/files.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104); not reviewed by the user."
 ---
 
 # Work, delta and recaps
@@ -16,9 +16,9 @@ edits the file, or scrolls and clicks in it many times. When such a visit ends, 
 of the file as the base for the delta.
 
 The delta pane shows what changed in the open file, in the style of git-delta: line numbers, and the
-changed words marked inside the changed lines. The base is the last visit that counted, or the git
-`HEAD`. The delta notices changes from outside zendo, for example from Claude Code, git or another
-editor.
+changed words marked inside the changed lines. The base is the last visit that counted, the git
+`HEAD`, or the last commit of the branch `main`. The delta notices changes from outside zendo, for
+example from Claude Code, git or another editor.
 
 A recap is a short summary of a file by Claude. The user asks for one, or zendo writes recaps itself
 while Claude and the user are idle. Recaps never go into the chat. A recap says what the file is
@@ -31,7 +31,7 @@ and the lines show marked in read mode and write mode until the user opens anoth
 does not keep a review.
 
 Keys: `d` in read mode or `ctrl-d` in write mode opens the delta; in the delta, `b` switches the
-base and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows or hides the recap; `ctrl-r` twice asks for a review.
+base (last visit, `HEAD`, `main`) and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows or hides the recap; `ctrl-r` twice asks for a review.
 
 ## Architecturally significant requirements
 
@@ -67,7 +67,7 @@ base and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows 
 | ------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | WORK-4  | Event      | When a visit that counts ends, the system shall keep the text of the file as the base for the delta.                              | User, 2026-11-11 |
 | WORK-5  | Ubiquitous | The system shall show the delta with line numbers, and mark the changed words in the changed lines.                               | User, 2026-11-11 |
-| WORK-6  | Event      | When the user runs the action `delta.base`, the system shall switch the base between the last visit that counted and the git `HEAD`. | Design           |
+| WORK-6  | Event      | When the user runs the action `delta.base`, the system shall switch the base in turn to the last visit that counted, the git `HEAD`, and the last commit of the branch `main`. | Issue #104       |
 | WORK-7  | Event      | When a file changes outside zendo, the system shall show the change in the note and the delta without a restart.                   | Design           |
 | WORK-8  | Event      | When the user runs the action `delta.ask` and sends an empty question, the system shall ask Claude a default question about the changes. | Design      |
 | WORK-9  | Event      | When the user runs the action `read.recap` or `delta.recap`, the system shall ask Claude for a recap of the open file.                          | User, 2026-11-11 |
@@ -79,4 +79,5 @@ base and `a` asks Claude about the changes. `r` asks for a recap now; `R` shows 
 Tests that verify detailed requirements: `recaps_on_request_and_when_idle` (WORK-12),
 `ctrl_r_twice_marks_the_confusing_lines` and `a_review_has_a_summary_and_lines` (WORK-13),
 `changed_words_are_marked` (WORK-5),
+`the_base_goes_in_turn_to_head_and_main` and `the_delta_reads_main_for_the_main_base` (WORK-6),
 `counts_and_numbers` (WORK-5).

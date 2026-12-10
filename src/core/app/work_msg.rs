@@ -19,7 +19,7 @@ pub enum Msg {
     /// The screen shows the delta: `max` is the last first row of its text, and the scroll stays
     /// in the text.
     Fit(usize),
-    /// The other base: the last visit or git HEAD.
+    /// The next base: the last visit, git HEAD or `main` (WORK-6).
     SwitchBase,
     /// Ask for the text of `rel` in git HEAD, when it was not asked yet; ask again after a look.
     AskHead(String),
@@ -47,8 +47,8 @@ pub enum Msg {
 pub enum Out {
     /// The pane is open, or closed.
     Open(bool),
-    /// Read the text of `rel` in git HEAD for `ticket`.
-    Head { rel: String, ticket: Ticket },
+    /// Read the text of `rel` in the commit `commit`, git HEAD or `main`, for `ticket`.
+    Head { rel: String, ticket: Ticket, commit: super::Base },
     /// The read of the text in git HEAD with this ticket is old: a new one replaced it, or the
     /// pane closed (TICKET-6, TICKET-7).
     Cancel(Ticket),
@@ -90,7 +90,7 @@ impl Work {
             }
             Msg::AskHead(rel) => {
                 let Some((ticket, replaced)) = self.ask_head(&rel) else { return Vec::new() };
-                return replaced.map(Out::Cancel).into_iter().chain([Out::Head { rel, ticket }]).collect();
+                return replaced.map(Out::Cancel).into_iter().chain([Out::Head { rel, ticket, commit: self.base().commit() }]).collect();
             }
             Msg::HeadAgain => {
                 self.head_again();

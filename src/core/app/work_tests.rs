@@ -79,3 +79,28 @@ fn the_close_of_the_delta_cancels_the_read_of_the_head() {
     w.update(Msg::Toggle);
     assert!(matches!(&w.update(Msg::AskHead("a.md".into()))[..], [Out::Head { .. }]), "asked again");
 }
+
+// WORK-6: the action `delta.base` switches the base in turn to the last visit, git HEAD and the
+// last commit of `main`, each from the top of the delta; the text of git HEAD does not stand for
+// the text of `main`.
+#[test]
+fn the_base_goes_in_turn_to_head_and_main() {
+    let mut w = Work::default();
+    let mut bases = vec![w.base()];
+    for _ in 0..3 {
+        w.scroll_delta(false, 4);
+        w.switch_base();
+        assert_eq!(w.delta_scroll(), 0);
+        bases.push(w.base());
+    }
+    assert_eq!(bases, [Base::LastVisit, Base::GitHead, Base::Main, Base::LastVisit]);
+    w.switch_base();
+    let (ticket, _) = w.ask_head("a.md").expect("the text in git HEAD is asked");
+    w.head_read(ticket, "a.md".into(), Some("head".into()));
+    assert_eq!(w.head_of("a.md"), Some(&Some("head".to_string())));
+    w.switch_base();
+    assert_eq!(w.head_of("a.md"), None, "the text of HEAD is not the text of main");
+    let (ticket, _) = w.ask_head("a.md").expect("the text in main is asked");
+    w.head_read(ticket, "a.md".into(), Some("main".into()));
+    assert_eq!(w.head_of("a.md"), Some(&Some("main".to_string())));
+}

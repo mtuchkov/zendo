@@ -1,7 +1,35 @@
 //! The work on a document: the delta and its base, and the visit that counts (ADR 0008). The
 //! jobs of the agent are `crate::core::jobs`. The work does not see the app.
-use super::{Base, ENGAGED, Latest, Ticket, Visit};
+use super::{ENGAGED, Latest, Ticket, Visit};
 use std::path::PathBuf;
+
+/// What the delta compares the note with (WORK-6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Base {
+    /// The text at the end of your last visit that counted as work.
+    #[default]
+    LastVisit,
+    GitHead,
+    /// The last commit of the branch `main`.
+    Main,
+}
+
+impl Base {
+    /// The base that the action `delta.base` switches to.
+    pub fn next(self) -> Self {
+        match self {
+            Self::LastVisit => Self::GitHead,
+            Self::GitHead => Self::Main,
+            Self::Main => Self::LastVisit,
+        }
+    }
+
+    /// The commit whose text the delta reads: `main` for its base, else git HEAD, which also
+    /// stands in for a last visit that is not saved yet.
+    pub fn commit(self) -> Self {
+        if self == Self::Main { Self::Main } else { Self::GitHead }
+    }
+}
 
 #[derive(smart_default::SmartDefault)]
 pub struct Work {
@@ -9,10 +37,13 @@ pub struct Work {
     delta_base: Base,
     delta_scroll: usize,
     visit: Option<Visit>,
-    /// The file of the delta pane in git HEAD: its path, and its text there; none: a new file.
-    head: Latest<Option<(String, Option<String>)>>,
-    /// The path whose text in git HEAD the model asked for last.
-    head_asked: Option<String>,
+    /// The file of the delta pane in a commit, git HEAD or `main`: the commit, its path, and its
+    /// text there; none: a new file.
+    head: Latest<Option<(Base, String, Option<String>)>>,
+    /// The commit and the path whose text the model asked for last.
+    head_asked: Option<(Base, String)>,
+    /// The commit of the last ask, whose ticket is the one that waits.
+    head_commit: Base,
     /// The texts of git HEAD that came: the identity of the last one in the key of the diff.
     head_reads: u64,
     /// The key of the input of the diff that the runtime makes now: one at a time (ASYNC-4).
@@ -96,18 +127,23 @@ impl Work {
     /// What the delta compares the note with.
     /// The text of `rel` in git HEAD, when the runtime told it: none inside for a new file.
     pub fn head_of(&self, rel: &str) -> Option<&Option<String>> {
-        self.head.value().as_ref().filter(|(of, _)| of == rel).map(|(_, text)| text)
+        let commit = self.delta_base.commit();
+        self.head.value().as_ref().filter(|(c, of, _)| *c == commit && of == rel).map(|(_, _, text)| text)
     }
 
-    /// A ticket to ask for the text of `rel` in git HEAD, when the model did not ask for it yet.
+    /// A ticket to ask for the text of `rel` in the commit of the base, git HEAD or `main`, when
+    /// the model did not ask for it yet.
     /// The ask that it replaces, whose ticket comes too, is cancelled (TICKET-6).
     fn ask_head(&mut self, rel: &str) -> Option<(Ticket, Option<Ticket>)> {
-        if self.head_asked.as_deref() == Some(rel) {
+        let asked = (self.delta_base.commit(), rel.to_string());
+        if self.head_asked.as_ref() == Some(&asked) {
             return None;
         }
-        self.head_asked = Some(rel.to_string());
+        self.head_commit = asked.0;
+        self.head_asked = Some(asked);
         Some(self.head.start())
     }
+
 
     /// The pane closed: the read of the text in git HEAD that waits ends, and the pane asks
     /// again when it opens; the ticket of the read, which is cancelled (TICKET-7).
@@ -125,7 +161,7 @@ impl Work {
     }
 
     fn head_read(&mut self, ticket: Ticket, rel: String, text: Option<String>) {
-        if self.head.resolve(ticket, Some((rel, text))) {
+        if self.head.resolve(ticket, Some((self.head_commit, rel, text))) {
             self.head_reads += 1;
         }
     }
@@ -172,7 +208,7 @@ impl Work {
 
     /// The other base, from the top of the delta.
     fn switch_base(&mut self) {
-        self.delta_base = if self.delta_base == Base::LastVisit { Base::GitHead } else { Base::LastVisit };
+        self.delta_base = self.delta_base.next();
         self.delta_scroll = 0;
     }
 
