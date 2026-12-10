@@ -1,13 +1,12 @@
 ---
-status: "approved"
-approved: "2026-11-19"
-revision: "6"
-date: "2026-11-19"
+status: "draft"
+revision: "7"
+date: "2026-12-10"
 parent: "zendo.md"
 prev: "board-watch.md"
 next: "chat-settings.md"
 level: "the chat input: lines, chips, attachments and @ file suggestions"
-note: "Split from claude.md; the user approved the requirements in the chat on 2026-11-14, with CLAUDE-17 for `Image #n` chips and CLAUDE-37 to CLAUDE-39 for image names. Revision 3: CLAUDE-41 and CLAUDE-42 (text chips, approved by the user on 2026-11-13 as CLAUDE-35 and CLAUDE-36 in feat/paste-chips) got new numbers, because main gave those numbers to other requirements. Revision 4: a link to the chip window and the open document in chat-chips.md, asked and approved by the user on 2026-11-17. Revision 5: the queue was CLAUDE-33, the same ID as a requirement of claude.md; it is now CLAUDE-66 (the user, 2026-11-17). Revision 6, asked and approved by the user on 2026-11-19: CLAUDE-28 keeps the commands of zendo, `/new` (ADR 0027). On 2026-12-01 the text of CLAUDE-19, 23, 29, 30 and 36 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of CLAUDE-25 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Split from claude.md; the user approved the requirements in the chat on 2026-11-14, with CLAUDE-17 for `Image #n` chips and CLAUDE-37 to CLAUDE-39 for image names. Revision 3: CLAUDE-41 and CLAUDE-42 (text chips, approved by the user on 2026-11-13 as CLAUDE-35 and CLAUDE-36 in feat/paste-chips) got new numbers, because main gave those numbers to other requirements. Revision 4: a link to the chip window and the open document in chat-chips.md, asked and approved by the user on 2026-11-17. Revision 5: the queue was CLAUDE-33, the same ID as a requirement of claude.md; it is now CLAUDE-66 (the user, 2026-11-17). Revision 6, asked and approved by the user on 2026-11-19: CLAUDE-28 keeps the commands of zendo, `/new` (ADR 0027). On 2026-12-01 the text of CLAUDE-19, 23, 29, 30 and 36 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of CLAUDE-25 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 7, a draft for issue #103: CLAUDE-28 suggests the commands of the agent also after a space in the input, and the commands of zendo, with `/side`, `/btw` and `/fork`, at the start; it waits for the review of the user."
 ---
 
 # Chat
@@ -45,11 +44,13 @@ answer and puts the queued questions back into the input. While the Claude Code 
 agent session runs, the question goes to it (see [Sessions](sessions.md)).
 
 **Slash commands.** zendo passes the slash commands of the agent through. The agent sends its
-list (ACP `available_commands_update`). `/` and the start of a name at the start of the input show
-the 4 best commands with their descriptions; the arrows choose, `tab` (or `enter` on a name that is
-not complete) takes one. The command goes to the agent as the user typed it. zendo has commands of
-its own, which it does itself and does not send: `/new` ([Chat history](chat-history.md)). They show
-in the list with the commands of the agent, and win over a command of the agent with the same name
+list (ACP `available_commands_update`). `/` and the start of a name show the 4 best commands with
+their descriptions; the arrows choose, `tab` (or `enter` on a name that is not complete) takes one.
+A command of the agent shows at the start of the input and after a space anywhere in it, as in
+Claude Code; the input goes to the agent as the user typed it. zendo has commands of its own, which
+it does itself and does not send: `/new` ([Chat history](chat-history.md)), `/side`, `/btw` ([Side
+chats](side-chats.md)) and `/fork` ([Forks](forks.md)). They work only at the start of the input,
+so they show only there, with the commands of the agent, and win over a command of the agent with the same name
 ([ADR 0027](../architecture/decisions/0027-zendo-slash-commands.md)). Where the agent lists no `/model` or `/effort`, zendo has them
 ([The model and the effort of the session](chat-settings.md)).
 
@@ -74,7 +75,7 @@ data when the agent takes images, and every other file as a link to it.
 | CLAUDE-36 | Event      | When the user runs the action `global.next_pane` in the chat input or the transcript after another key, a click, a paste, or a pause of 2 seconds, the system shall move the keys to the other pane of the two; when the user runs it again, the system shall move the focus around the panes and back into the chat at the pane where the runs started. | User, 2026-11-13 |
 | CLAUDE-66 | Event      | When the user sends a question while the agent answers, the system shall show it in a queue under the answer, and send it when the turn ends. | User, 2026-11-12 |
 | CLAUDE-34 | Event      | When the user presses `esc` while the agent answers, the system shall stop the answer and put the queued questions back into the chat input. | User, 2026-11-12 |
-| CLAUDE-28 | Event      | When the user types `/` at the start of the chat input, the system shall show the slash commands of the agent and of zendo that match, do a command of zendo itself, and send a command of the agent to the agent as the user typed it. | User, 2026-11-12; User, 2026-11-19 |
+| CLAUDE-28 | Event      | When the user types `/` at the start of the chat input or after a space in it, the system shall show the slash commands of the agent that match, and at the start of the input also the commands of zendo that match, do a command of zendo itself, and send a command of the agent to the agent as the user typed it. | User, 2026-11-12; User, 2026-11-19; issue #103 |
 | CLAUDE-18 | Optional   | Where the agent takes images, the system shall send an attached image as image data; otherwise as a link to the file.         | User, 2026-11-12 |
 | CLAUDE-19 | Event      | When the user runs the action `chat.send` after a `\` at the end of the chat input, the system shall replace the `\` with a new line.    | User, 2026-11-12 |
 | CLAUDE-20 | Ubiquitous | The system shall label a text chip with the first 15 chars of its text.                                 | User, 2026-11-12 |

@@ -90,7 +90,7 @@ async fn ctrl_j_is_a_new_line_and_the_status_bar_says_so() {
 
 // CLAUDE-28: slash commands pass through: the list comes from the agent, `/` shows it, `tab` takes one, and
 // the command goes to the agent as typed. The `/new` of zendo shows in place of the `/new` of the agent
-// (ADR 0027).
+// (ADR 0027). After a space, `/` shows only the commands of the agent (issue #103).
 #[tokio::test]
 async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     let root = repo("chat-slash", &files());
@@ -103,6 +103,14 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     let screen = draw(&mut a, 160, 30);
     assert!(screen.iter().any(|r| r.contains("/new") && r.contains("a new thread")), "{screen:#?}");
     assert!(!screen.iter().any(|r| r.contains("the new of the agent")), "{screen:#?}");
+    a.composer(zendo::core::app::ComposerMsg::TakeText);
+    typ(&mut a, "/si");
+    let screen = draw(&mut a, 160, 30);
+    assert!(screen.iter().any(|r| r.contains("/side") && r.contains("a side chat")), "`/side` of zendo (issue #103): {screen:#?}");
+    a.composer(zendo::core::app::ComposerMsg::TakeText);
+    typ(&mut a, "first the risks, then /");
+    let names: Vec<String> = zendo::core::app::info::composer(&a).slash().hits.iter().map(|c| c.name.clone()).collect();
+    assert!(names.contains(&"review".to_string()) && !names.contains(&"new".to_string()), "after a space only the commands of the agent: {names:?}");
     a.composer(zendo::core::app::ComposerMsg::TakeText);
     typ(&mut a, "/rev");
     assert!(zendo::core::app::info::composer(&a).slash().open, "`/` and a part of a name show the commands");

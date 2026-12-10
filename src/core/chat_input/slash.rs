@@ -1,6 +1,7 @@
-//! `/` at the start of the chat input: the slash commands of the agent and of zendo. zendo passes
-//! the commands of the agent through: the list comes from the agent, and the command goes to the
-//! agent as the user typed it. zendo does its own commands itself (CLAUDE-28, ADR 0027).
+//! `/` in the chat input: the slash commands of the agent and of zendo. zendo passes the commands
+//! of the agent through: the list comes from the agent, and the command goes to the agent as the
+//! user typed it. They show at the start of the input and after a space. zendo does its own
+//! commands itself, and only at the start of the input (CLAUDE-28, ADR 0027).
 use super::Composer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use crate::agent::Command;
@@ -16,7 +17,26 @@ pub struct Slash {
 }
 
 /// The commands of zendo: zendo does them itself and does not send them (ADR 0027).
-pub const OWN: &[(&str, &str, &str)] = &[("new", "a new thread; the text after it goes to the new thread", "text for the new thread")];
+pub const OWN: &[(&str, &str, &str)] = &[
+    ("new", "a new thread; the text after it goes to the new thread", "text for the new thread"),
+    ("side", "a side chat on a copy of the thread; the text after it is its first question", "question"),
+    ("btw", "a side chat, as /side", "question"),
+    ("fork", "a fork of the agent session; the text after it is its first question", "question"),
+];
+
+/// The command is one of zendo: the list of `with_own` has no command of the agent of that name.
+fn is_own(c: &Command) -> bool {
+    OWN.iter().any(|(n, ..)| *n == c.name)
+}
+
+/// The `/name` before the cursor, at the start of a word.
+struct Token {
+    /// The column of the `/` in the line of the cursor.
+    at: usize,
+    name: String,
+    /// The `/` is the first char of the input: the commands of zendo work there.
+    start: bool,
+}
 
 /// The commands of zendo first, then the ones of the agent; a command of zendo wins over a command
 /// of the agent with the same name (CLAUDE-28, ADR 0027).
@@ -39,22 +59,26 @@ impl Composer {
         self.slash.commands = with_own(commands);
     }
 
-    /// The name after `/` when the cursor is in the first word of the input and it starts with `/`.
-    fn slash_token(&self) -> Option<String> {
+    /// The word before the cursor when it starts with `/`: at the start of the input, or after a
+    /// space (CLAUDE-28).
+    fn slash_token(&self) -> Option<Token> {
         let e = &self.input;
-        let before: String = e.lines.first()?.chars().take(e.col).collect();
-        let name = before.strip_prefix('/')?;
-        (e.row == 0 && !name.contains(char::is_whitespace)).then(|| name.to_string())
+        let before: Vec<char> = e.lines.get(e.row)?.chars().take(e.col).collect();
+        let at = before.iter().rposition(|c| c.is_whitespace()).map_or(0, |i| i + 1);
+        let name: String = before.get(at + 1..)?.iter().collect();
+        let start = e.row == 0 && before[..at].iter().all(|c| c.is_whitespace());
+        (before.get(at) == Some(&'/')).then_some(Token { at, name, start })
     }
 
     /// After a key in the chat input: open, update or close the suggestions.
     pub(in crate::core::chat_input) fn update_slash(&mut self) {
         let token = self.slash_token().filter(|_| !self.slash.commands.is_empty());
-        let Some(q) = token else {
+        let Some(t) = token else {
             self.slash.open = false;
             return;
         };
-        let hits = matches(&self.slash.commands, &q);
+        let here: Vec<Command> = self.slash.commands.iter().filter(|c| t.start || !is_own(c)).cloned().collect();
+        let hits = matches(&here, &t.name);
         if !self.slash.open || hits != self.slash.hits {
             self.slash.sel = 0;
         }
@@ -68,7 +92,7 @@ impl Composer {
     pub(in crate::core::chat_input) fn key_slash(&mut self, k: &KeyEvent, act: Option<crate::keys::ChatAct>, take: bool) -> bool {
         use crate::keys::ChatAct;
         let n = self.slash.hits.len();
-        let exact = self.slash_token().is_some_and(|q| self.slash.hits.iter().any(|c| c.name == q));
+        let exact = self.slash_token().is_some_and(|t| self.slash.hits.iter().any(|c| c.name == t.name));
         match act {
             _ if k.code == KeyCode::Esc => self.slash.open = false,
             Some(ChatAct::Down) if n > 0 => self.slash.sel = (self.slash.sel + 1).min(n - 1),
@@ -80,14 +104,14 @@ impl Composer {
         true
     }
 
-    /// Put the selected command in place of the first word, and a space after it.
+    /// Put the selected command in place of the word of the `/`, and a space after it.
     fn take_slash(&mut self) {
-        let Some(c) = self.slash.hits.get(self.slash.sel).cloned() else { return };
-        let line = &mut self.input.lines[0];
-        let rest: String = line.chars().skip_while(|ch| !ch.is_whitespace()).collect();
-        let rest = rest.trim_start();
-        *line = format!("/{} {rest}", c.name);
-        self.input.col = c.name.chars().count() + 2;
+        let (Some(c), Some(t)) = (self.slash.hits.get(self.slash.sel).cloned(), self.slash_token()) else { return };
+        let line = &mut self.input.lines[self.input.row];
+        let head: String = line.chars().take(t.at).collect();
+        let rest: String = line.chars().skip(t.at).skip_while(|ch| !ch.is_whitespace()).collect();
+        *line = format!("{head}/{} {}", c.name, rest.trim_start());
+        self.input.col = t.at + c.name.chars().count() + 2;
         self.input.dirty = true;
         self.slash.open = false;
     }

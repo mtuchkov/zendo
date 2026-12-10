@@ -81,6 +81,38 @@ fn slash_suggests_the_commands_and_tab_takes_one() {
     assert!(!c.slash().open && !slash_key(&mut c, KeyCode::Char('x')));
 }
 
+// CLAUDE-28 (issue #103): after a space in the input, `/` suggests the commands of the agent, not
+// the ones of zendo, and `tab` puts the command in place of the word, where it is.
+#[test]
+fn slash_after_a_space_suggests_the_commands_of_the_agent() {
+    let mut c = Composer::default();
+    let cmd = |name: &str| Command { name: name.into(), description: String::new(), hint: None };
+    c.set_commands(vec![cmd("review"), cmd("sidekick")]);
+    c.input_mut().type_str("look at it\nthen /si");
+    c.update_slash();
+    assert!(c.slash().open, "`/` after a space on any line");
+    let names: Vec<&str> = c.slash().hits.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, vec!["sidekick"], "no command of zendo after the start");
+    assert!(slash_key(&mut c, KeyCode::Tab));
+    assert_eq!(c.input().text(), "look at it\nthen /sidekick ");
+    assert!(!c.slash().open);
+    c.input_mut().type_str("a/re");
+    c.update_slash();
+    assert!(!c.slash().open, "`/` inside a word is no command");
+}
+
+// CLAUDE-28 (issue #103): at the start of the input, `tab` keeps the text after the cursor.
+#[test]
+fn slash_at_the_start_keeps_the_text_after_it() {
+    let mut c = Composer::default();
+    c.input_mut().type_str("/si the risks");
+    (0..10).for_each(|_| c.input_mut().left());
+    c.update_slash();
+    assert_eq!(c.slash().hits.first().map(|c| c.name.as_str()), Some("side"));
+    assert!(slash_key(&mut c, KeyCode::Tab));
+    assert_eq!(c.input().text(), "/side the risks");
+}
+
 // ADR 0008: `@` and a part of a name suggest files; enter takes one and removes `@word`.
 #[test]
 fn at_suggests_files_and_enter_takes_one() {
