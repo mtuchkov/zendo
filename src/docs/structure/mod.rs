@@ -8,6 +8,11 @@ use std::path::Path;
 
 pub const FILE: &str = "project-structure.toml";
 
+/// The warning of a structure file that does not parse, with its fix (FAIL-4, FAIL-6).
+pub fn does_not_parse() -> String {
+    format!("{FILE} does not parse · zendo doctor --fix")
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Structure {
     #[serde(default)]

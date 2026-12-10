@@ -31,11 +31,19 @@ pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
 fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let (badge, color, keys) = bar_keys(app, fr, t);
     let mut spans = vec![Span::raw("  "), Span::styled(format!(" {badge} "), Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
-    let message = app.status.flash().as_ref().map(|(m, _)| m.clone());
+    // A message, else the warning of a failure that holds: it stays while its cause holds, in the
+    // color of a warning; an error that turned a feature off shows in red (FAIL-4, PROFILE-19).
+    let message = app.status.flash().as_ref().map(|(m, _)| m.clone()).or_else(|| crate::core::app::info::warning(app));
+    let style = Style::new().fg(match message.as_deref().map(|m| crate::core::app::info::said(app, m)) {
+        Some(crate::core::app::info::Said::Error) => t.del,
+        Some(crate::core::app::info::Said::Warning) => t.danger,
+        _ => t.dim,
+    });
+    let quiet = message.is_none();
     // The name of a document that loads for a while shimmers, before a message or a failure
     // (DOC-13, ZENDO-2).
     let loading = loading(app, fr.now());
-    let after = message.clone().or_else(|| crate::core::app::info::agent_late(app).then(|| status_right(app, fr, claude(app))));
+    let after = message.clone();
     let right = match &loading {
         Some((name, _)) => after.as_ref().map_or_else(|| name.clone(), |m| format!("{name} · {m}")),
         None => message.unwrap_or_else(|| status_right(app, fr, claude(app))),
@@ -64,14 +72,11 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let mut pad = (area.width as usize).saturating_sub(used + right.width() + 2);
     // A tip after the hints, when no message shows and it has room: it gives way first (TIPS-6).
     let tip = app.tips.status();
-    if app.status.flash().is_none() && pad >= tip.width() + 3 {
+    if quiet && pad >= tip.width() + 3 {
         spans.push(Span::styled(tip, Style::new().fg(t.dim).add_modifier(Modifier::ITALIC)));
         pad -= tip.width();
     }
     spans.push(Span::raw(" ".repeat(pad)));
-    // An error that turned a feature off shows in red (PROFILE-19).
-    let red = app.status.flash().as_ref().is_some_and(|(m, _)| app.red.contains(m));
-    let style = Style::new().fg(if red { t.del } else { t.dim });
     match loading {
         Some((name, long)) => {
             spans.extend(shimmer(&name, long, t));
@@ -201,7 +206,6 @@ fn mouse_selection(t: &Theme) -> (&'static str, Color, Hints) {
     ("MOUSE SELECTION", t.acc2, v.iter().map(|(k, v)| (k.to_string(), v.to_string(), Vec::new())).collect())
 }
 
-/// The right side: a flash, the sync, the agent, or the words of the note.
 /// The right side without a message: the sync, the agent, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     let pass = fr.pass;

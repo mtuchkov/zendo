@@ -522,7 +522,7 @@ async fn the_question_shows_every_lost_change() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// WRITE-34, WRITE-7, WRITE-18 (S74-20, S74-6): a quit while a text of zendo is in no file (it
+// WRITE-34, WRITE-7, WRITE-18, FAIL-4 (S74-20, S74-6): a quit while a text of zendo is in no file (it
 // waits for the choice of a version) keeps zendo open once and names the file and the question;
 // the second quit leaves. A conflict whose text of zendo is all in `name~~` does not stop the
 // quit.
@@ -537,6 +537,29 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     assert!(!a.quit, "zendo stays open");
     let said = flash(&a);
     assert!(said.contains("2026-11-20-a.md") && said.contains("waits for the choice of a version") && said.contains("quit again"), "{said}");
+    a.quit();
+    assert!(a.quit, "the second quit leaves");
+    let _ = std::fs::remove_dir_all(&root);
+
+    // FAIL-4: the warning stays after the time of a message, in the color of a warning, while the
+    // text waits for the choice; the second quit still leaves.
+    let root = repo("conflict-quit-warning", &[(A, "# A\n\nfirst\n")]);
+    let mut a = writes_first_line(&root);
+    std::fs::write(backup(&root.join(A)), "# A older\n\nfirst\n").unwrap();
+    outside_changes_first_line(&mut a, &root);
+    key(&mut a, KeyCode::Esc);
+    a.quit();
+    let said = flash(&a);
+    let mut at = zendo::runtime::clock::now();
+    at.instant += std::time::Duration::from_secs(60);
+    a.send_at(zendo::core::app::Msg::Tick, at);
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(220, 40)).unwrap();
+    term.draw(|f| a.draw_at(f, at)).unwrap();
+    let buf = term.backend().buffer().clone();
+    let bar = (0..buf.area.width).map(|x| buf[(x, 39)].symbol().to_string()).collect::<String>();
+    let start = bar.find("2026-11-20-a.md").map(|i| bar[..i].chars().count() as u16);
+    assert!(bar.contains(&said), "a minute after the quit, the warning stays: {bar}");
+    assert_eq!(start.map(|x| buf[(x, 39)].fg), Some(zendo::core::app::info::theme(&a).danger), "the color of a warning");
     a.quit();
     assert!(a.quit, "the second quit leaves");
     let _ = std::fs::remove_dir_all(&root);

@@ -139,11 +139,18 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
             return true;
         }
         send(app, cmds, Step::Warn);
-        crate::core::app::info::flash(app, format!("{}: the edits are in no file: {why}; quit again to leave without them", shown_name(app)));
+        crate::core::app::info::flash(app, warning(app).unwrap_or_else(|| format!("{}: the edits are in no file: {why}", shown_name(app))));
         return false;
     }
     send(app, cmds, Step::Save);
     true
+}
+
+/// The warning of the edits in no file that kept the quit once: it stays while they are in no
+/// file (WRITE-34, FAIL-4).
+pub(crate) fn warning(app: &App) -> Option<String> {
+    let warned = app.docs.large().writing().is_some_and(|writing| writing.warned());
+    in_no_file(app).filter(|_| warned).map(|why| format!("{}: the edits are in no file: {why}; quit again to leave without them", shown_name(app)))
 }
 
 /// Why the edits of the large document of the note pane are in no file, when they are (WRITE-34).
