@@ -5,6 +5,8 @@ name: Investigate
 # for a Feature it suggests the behavior and the requirements in a comment. It never merges: the
 # owner approves the requirements and merges. It acts with the token of the owner
 # (ZENDO_AUTOMATION_PAT), so that the checks of the pull request run and the author is the owner.
+# After a failure the issue keeps the label "queued" and gets "investigation failed": the queue skips
+# it until the owner removes that label.
 
 on:
   issues:
@@ -112,6 +114,6 @@ jobs:
     - name: Swap the label
       if: success()
       run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label investigated
-    - name: Take the label back after a failure, so that a person can add it again
+    - name: Keep the issue in the queue and mark the failure
       if: failure() || cancelled()
-      run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate
+      run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label queued --add-label "investigation failed"
