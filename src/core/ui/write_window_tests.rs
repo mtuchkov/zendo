@@ -150,12 +150,14 @@ fn check((before, lines, at, scroll, height, width, head, word_limit, limit): Ca
     for (k, row) in w.line_rows.iter().enumerate().filter(|(_, row)| (lo..end).contains(*row)) {
         prop_assert_eq!(*row, moved(all.line_rows[w.line0 + k]), "the row of the line {}", w.line0 + k);
     }
-    let spans = spans_of(&lines[w.line0..w.line0 + n], &w, title, cursor, width);
+    let spans = spans_of(&lines[w.line0..w.line0 + n], &w, title, at, (scroll, height), width);
     let all_spans: Vec<RowSpan> = all.spans.iter().map(|s| RowSpan { row: moved(s.row), ..s.clone() }).collect();
     // The spans of the lines of the window on its current rows; the title is in the head, and the
     // whole puts a title below the rows of the window into the row before it.
     let titled: Vec<usize> = all_spans.iter().filter(|s| title.is_some_and(|i| s.end.0 == i || s.chars.iter().any(|c| c.0.0 == i))).map(|s| s.row).collect();
-    let shown = |s: &&RowSpan| (lo..end).contains(&s.row) && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0 && !titled.contains(&s.row);
+    // The rows that have a span: the screen with a screen above and below it (BUDGET-1).
+    let near = scroll.saturating_sub(height)..scroll + 2 * height;
+    let shown = |s: &&RowSpan| (lo..end).contains(&s.row) && near.contains(&s.row) && s.chars.first().map_or(s.end, |c| c.0).0 >= w.line0 && !titled.contains(&s.row);
     prop_assert_eq!(spans.iter().filter(shown).collect::<Vec<_>>(), all_spans.iter().filter(shown).collect::<Vec<_>>(), "the spans of the current rows");
     prop_assert_eq!(cursor_of(&spans, at), cursor_of(&all_spans, at), "the row and the column of the cursor");
     prop_assert_eq!(w.words, all.words, "the words of the whole");
@@ -224,7 +226,7 @@ proptest! {
         let starts: Vec<(usize, (usize, usize), usize)> = all.starts.iter().enumerate().filter_map(|(k, s)| s.map(|s| (head + k, s, 0))).collect();
         let spans = write_rows::spans(&lines, 0, &starts, &all.rows.iter().map(|r| head + r).collect::<Vec<_>>());
         let n = w.line_rows.len();
-        let near = spans_of(&lines[w.line0..w.line0 + n], &w, None, row, width);
+        let near = spans_of(&lines[w.line0..w.line0 + n], &w, None, at, (scroll, height), width);
         prop_assert_eq!(cursor_of(&near, at), cursor_of(&spans, at), "the row and the column of the cursor");
     }
 }

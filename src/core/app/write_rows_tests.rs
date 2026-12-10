@@ -35,3 +35,19 @@ fn the_spans_of_a_long_line_take_linear_time() {
     assert_eq!(spans.len(), 2_500);
     assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
 }
+
+// BUDGET-1, NOTE-32 (#87): the spans of some of the rows are the spans that all the rows have for
+// them, also for a row that holds the end of one source line and the start of the next, and for
+// the rows of the middle of a long line.
+#[test]
+fn the_spans_of_kept_rows_are_their_spans_of_all_rows() {
+    let src = lines(&format!("aaa bbb\nccc **ddd**\neee\n\n#tag\n{}", "word ".repeat(400)));
+    let mut starts = vec![(0, (0, 0), 0), (1, (1, 4), 0), (2, (3, 0), 0)];
+    starts.extend((0..25).map(|k| (3 + k, (5, k * 80), 0)));
+    let rows = [0, 0, 0, 2, 3, 3];
+    let all = spans(&src, 0, &starts, &rows);
+    for keep in [vec![0], vec![1], vec![2], vec![0, 2], vec![1, 12, 13, 14], vec![20, 27], (0..starts.len()).collect()] {
+        let kept = spans_at(&src, 0, (&starts, &rows), &keep);
+        assert_eq!(kept, keep.iter().map(|&k| all[k].clone()).collect::<Vec<_>>(), "the rows {keep:?}");
+    }
+}
