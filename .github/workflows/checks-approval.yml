@@ -37,13 +37,15 @@ jobs:
       SHA: ${{ github.event.pull_request.head.sha }}
     steps:
     - name: Approve the waiting runs
+      id: approve
       run: |
         head=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)
         if [ "$head" != "$SHA" ]; then
           gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label approved
           gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "The branch moved after the label \`approved\` ($SHA, now $head): nothing was approved. Add the label again to approve the new head."
-          echo "::error::the head moved from $SHA to $head"
-          exit 1
+          echo "::warning::the head moved from $SHA to $head"
+          echo "stale=true" >> "$GITHUB_OUTPUT"
+          exit 0
         fi
         gh label create "fixing checks" -R "$GITHUB_REPOSITORY" --color 1D76DB \
           --description "An automatic fix of the checks runs on this pull request" 2>/dev/null || true
@@ -59,17 +61,22 @@ jobs:
           fi
         done
     - uses: actions/checkout@v4
+      if: steps.approve.outputs.stale != 'true'
       with:
         fetch-depth: 0
         token: ${{ secrets.ZENDO_AUTOMATION_PAT }}
     - name: Install cargo-nextest
+      if: steps.approve.outputs.stale != 'true'
       uses: taiki-e/install-action@v2
       with:
         tool: nextest
     - uses: actions/setup-node@v4
+      if: steps.approve.outputs.stale != 'true'
     - name: Install the Claude Code CLI
+      if: steps.approve.outputs.stale != 'true'
       run: npm install -g @anthropic-ai/claude-code
     - name: Wait for the checks of the pull request and fix them
+      if: steps.approve.outputs.stale != 'true'
       id: checks
       env:
         CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -87,9 +94,14 @@ jobs:
       if: always()
       env:
         OUTCOME: ${{ steps.checks.outcome }}
+        STALE: ${{ steps.approve.outputs.stale }}
         AWAITING: ${{ steps.checks.outputs.awaiting }}
         RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
+        if [ "$STALE" = true ]; then
+          echo "the head of #$PR moved after the approval: it still awaits an approval"
+          exit 0
+        fi
         gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label "fixing checks"
         if [ "$OUTCOME" = success ] && [ "$AWAITING" = true ]; then
           state="awaiting approval"
