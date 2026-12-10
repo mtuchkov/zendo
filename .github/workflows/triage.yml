@@ -2,6 +2,9 @@ name: Triage
 
 # Sets the type and the priority of a new issue, with a model of the GitHub Copilot subscription.
 # It writes no text: the label "triage: auto" tells that a person has not checked the choice yet.
+# An issue of the owner then gets the label "investigate", with the token of the owner, so that the
+# investigation starts (an event of the token of the workflow would start no workflow). An issue of
+# anyone else waits for the owner to add the label.
 
 on:
   issues:
@@ -67,3 +70,8 @@ jobs:
         gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$N" -f type="$type" --silent || echo "could not set the type $type"
         gh issue edit "$N" -R "$GITHUB_REPOSITORY" --add-label "priority: $prio" --add-label "triage: auto"
         echo "type $type, priority $prio"
+    - name: Start the investigation of an issue of the owner
+      if: ${{ !cancelled() && github.event.issue.author_association == 'OWNER' }}
+      env:
+        GH_TOKEN: ${{ secrets.ZENDO_AUTOMATION_PAT }}
+      run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --add-label investigate
