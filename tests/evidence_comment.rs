@@ -89,15 +89,17 @@ fn the_evidence_comments_hold_at_most_four_pictures() {
 
 #[test]
 fn a_scenario_gets_one_comment_before_and_after() {
-    // EVID-21: the pictures of one scenario come in one comment, the picture before first; a
-    // picture after with no picture before comes alone.
+    // EVID-21: the pictures of one scenario with the same extension come in one comment, the
+    // picture before first; a picture with no pair comes alone, and each picture comes once.
     let dir = zendo::test_folder::temp("evidence-pairs");
     let bin = new_gh(&dir);
-    let folder = pictures(&dir, &["menu-after.png", "menu-before.png", "new tab-after.gif"]);
+    let names = ["menu-after.gif", "menu-after.png", "menu-before.png", "new tab-after.gif", "tab-before.gif"];
+    let folder = pictures(&dir, &names);
     ok(&run(&dir, &bin, &folder, "issue", "7"));
     let calls = calls(&dir);
     let comments: Vec<Vec<String>> = calls.iter().map(|c| attached(c)).collect();
-    assert_eq!(comments, [vec!["menu-before.png", "menu-after.png"], vec!["new tab-after.gif"]], "{calls:?}");
+    let expected = [vec!["menu-after.gif"], vec!["menu-before.png", "menu-after.png"], vec!["new tab-after.gif"], vec!["tab-before.gif"]];
+    assert_eq!(comments, expected, "{calls:?}");
 }
 
 #[test]
@@ -134,7 +136,7 @@ fn the_fix_asks_for_pictures_before_and_after() {
     let workflow = std::fs::read_to_string(WORKFLOW).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
     for text in [
         "before you change any code",
-        "`<scenario>-before` and `<scenario>-after`",
+        "names the first picture `<scenario>-before` and the next `<scenario>-after`",
         "describe the change of the screen in words",
         "ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence",
         "GH_REPO: ${{ github.repository }}",

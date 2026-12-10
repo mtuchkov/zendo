@@ -4,8 +4,8 @@ revision: "1"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "visual-evidence.md"
-level: "what one picture of the test renderer holds: the cells, the font, the marks, the limits"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review."
+level: "what one picture of the test renderer holds: the cells, the font, the marks, the limits, the names; and how the pictures go into comments"
+note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review. EVID-21 and EVID-22 come from a code review of 2026-12-10."
 ---
 
 # Visual evidence: the pictures
@@ -33,8 +33,9 @@ margin lets a rectangle around an area at the edge of the frame fit in the pictu
 | EVID-13 | Event      | When a test saves a series of frames, the test renderer shall write one GIF of the width of EVID-12, of at most 2 MB, 15 s and 10 frames per second, and shall add each frame that is equal to the frame before it to the time of that frame. | User, 2026-12-10 |
 | EVID-14 | Event      | When the test renderer makes a GIF, the test renderer shall take its palette from the colors of the frames, with the colors of the theme and the red of the rectangle first. | User, 2026-12-10 |
 | EVID-15 | Unwanted   | If a frame is larger than 200 × 60 cells, or a picture is over its limit, then the test renderer shall fail the test and shall write no file. | Design |
-| EVID-21 | Ubiquitous | The comment shall show the picture `<scenario>-before` of a scenario first and its picture `<scenario>-after` next to it, in one comment. | User, 2026-12-10 |
 | EVID-17 | Ubiquitous | The test renderer shall add a margin of at least one cell around the frame, so that the rectangle of an area at the edge of the frame fits in the picture. | User, 2026-12-10 |
+| EVID-21 | Ubiquitous | The workflow and the agent shall attach the pictures `<scenario>-before` and `<scenario>-after` of one scenario and one file type to one comment, the picture before first. | User, 2026-12-10 |
+| EVID-22 | Event      | When a test saves a picture of a scenario, the test renderer shall name it `<scenario>-before` while the folder holds no picture of that scenario, and `<scenario>-after` in all other cases. | Design |
 
 ### Tests
 
@@ -59,9 +60,16 @@ margin lets a rectangle around an area at the edge of the frame fit in the pictu
 
 **`a_scenario_gets_one_comment_before_and_after`** (unit test; verifies EVID-21)
 
-- Given the pictures `menu-after`, `menu-before` and `new tab-after`.
+- Given the pictures `menu-before.png`, `menu-after.png`, `menu-after.gif` and `tab-before.gif`.
 - When `.githooks/evidence-comment.sh` runs.
-- Then one comment holds `menu-before` and then `menu-after`, and one holds `new tab-after`.
+- Then one comment holds `menu-before.png` and then `menu-after.png`, and each other picture comes
+  alone.
+
+**`the_second_run_saves_the_picture_after`** (unit test; verifies EVID-22)
+
+- Given an empty folder of the evidence.
+- When a test saves the picture of the scenario `menu` two times.
+- Then the folder holds `menu-before.png` and `menu-after.png`.
 
 **`the_margin_holds_a_rectangle_at_the_edge`** (unit test; verifies EVID-17)
 

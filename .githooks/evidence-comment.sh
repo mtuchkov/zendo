@@ -5,8 +5,9 @@
 #   .githooks/evidence-comment.sh <folder> issue <number>
 #   .githooks/evidence-comment.sh <folder> pr <number or branch>
 #
-# <scenario>-before.png and <scenario>-after.png (or .gif) of one scenario go into one comment,
-# the picture before first. Each other picture goes into comments of at most 4 pictures.
+# <scenario>-before.png and <scenario>-after.png of one scenario go into one comment, the picture
+# before first; so do the two .gif pictures. A picture before or after with no pair comes alone.
+# Each other picture goes into comments of at most 4 pictures.
 # No folder or no picture: no comment. gh 2.99.0 or newer (`--attach`) is necessary; gh takes the
 # repository from the clone or from GH_REPO. Never waits for input.
 
@@ -18,14 +19,6 @@ die() { printf 'evidence-comment: %s\n' "$*" >&2; exit 1; }
 dir=$1 kind=$2 target=$3
 case $kind in issue | pr) ;; *) die "the kind is issue or pr, not '$kind'" ;; esac
 shift 3
-
-# The picture of a scenario at a stage (before or after), or nothing.
-picture() {
-	for ext in png gif; do
-		[ -f "$1-$2.$ext" ] && { printf '%s' "$1-$2.$ext"; return; }
-	done
-	return 0
-}
 
 found=0
 for f in "$dir"/*.png "$dir"/*.gif; do
@@ -44,11 +37,11 @@ for f in "$dir"/*; do
 	[ -f "$f" ] || continue
 	case $f in
 	*-before.png | *-before.gif)
-		after=$(picture "${f%-before.*}" after)
-		if [ -n "$after" ]; then post --attach "$f" --attach "$after"; else post --attach "$f"; fi
+		after="${f%-before.*}-after.${f##*.}"
+		if [ -f "$after" ]; then post --attach "$f" --attach "$after"; else post --attach "$f"; fi
 		;;
 	*-after.png | *-after.gif)
-		[ -n "$(picture "${f%-after.*}" before)" ] || post --attach "$f"
+		[ -f "${f%-after.*}-before.${f##*.}" ] || post --attach "$f"
 		;;
 	*.png | *.gif)
 		set -- "$@" --attach "$f"

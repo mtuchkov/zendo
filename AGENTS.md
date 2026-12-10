@@ -225,13 +225,16 @@ Rules:
 - WHEN a change alters what the screen of zendo shows, the agent shall save pictures of the screen
   before the change (on `main`) and after it, with the test renderer of
   [Visual evidence](docs/zendo/visual-evidence.md): a PNG for one state, a GIF for the steps of a
-  scenario. The agent shall run the test of the scenario on `main` before it changes any code, and
-  shall name the pictures `<scenario>-before` and `<scenario>-after`.
+  scenario. The agent shall run the test of the scenario once on `main` before it changes any code
+  outside the test, and once after the change: the renderer names the first picture
+  `<scenario>-before` and the next `<scenario>-after`.
 - The test that saves a picture shall name the area that shows the change, so that a red rectangle
   with a margin marks it and the change stays visible.
 - The agent shall attach the pictures to a comment of the pull request with
   `.githooks/evidence-comment.sh <folder> pr <number>`: the two pictures of a scenario in one
-  comment, at most 4 in one comment. It needs `gh` 2.99.0 or newer. No branch and no file of the repository holds the pictures.
+  comment, at most 4 in one comment. It needs `gh` 2.99.0 or newer. In the investigation, the step
+  after the fix attaches them, and the agent does not. No branch and no file of the repository
+  holds the pictures.
 - The pictures shall come only from test data, never from the files of the user.
 - IF the change shows nothing on the screen, THEN this rule does not apply.
 - The [milestone Visual evidence](docs/milestones/visual-evidence.md) states what applies until
