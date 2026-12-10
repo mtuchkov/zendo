@@ -12,6 +12,7 @@ mod transcript;
 pub mod output;
 pub mod keys;
 pub mod mouse;
+mod plain;
 mod pty;
 mod pty_io;
 mod screen;
@@ -167,9 +168,15 @@ impl Sessions {
     /// Input for session `n`: keys, paste. `enter` in a shell starts a command (TERM-27).
     pub fn write(&self, n: usize, bytes: &[u8]) {
         if let Some(c) = self.cli(n) {
-            if !agent(n) && bytes.contains(&b'\r') {
-                let line = c.with_screen(|s| s.contents_between(s.cursor_position().0, 0, s.cursor_position().0, s.size().1.get()));
-                c.with_recorder(|r| r.enter(&line));
+            if !agent(n) {
+                let (left, line) = c.with_screen(|s| {
+                    let (row, col) = s.cursor_position();
+                    (s.contents_between(row, 0, row, col), s.contents_between(row, 0, row, s.size().1.get()))
+                });
+                c.with_recorder(|r| r.key(&left));
+                if bytes.contains(&b'\r') {
+                    c.with_recorder(|r| r.enter(&line));
+                }
             }
             c.write(bytes);
         }

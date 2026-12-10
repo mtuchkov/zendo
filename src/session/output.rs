@@ -1,6 +1,7 @@
 //! The result of the last command of a terminal (docs/zendo/terminal/terminal-output.md): the OSC 133 marks
 //! of the shell, and the time from `enter` to a free quiet terminal, which ends a command also when
 //! the marks of the shell are not complete.
+pub use super::plain::plain;
 use std::time::{Duration, Instant};
 
 /// The lines of the output that a result keeps, from the end (TERM-32).
@@ -45,6 +46,9 @@ pub struct Recorder {
     out: Vec<u8>,
     /// The start of a mark that the next bytes complete.
     carry: Vec<u8>,
+    /// The prompt of the shell: the cursor line left of the cursor at the first key after the
+    /// last command (TERM-33).
+    prompt: Option<String>,
     /// The command line at the last `enter`, and its time.
     entered: Option<(String, std::time::Instant)>,
     /// The moment that the terminal became free while a command waits (TERM-27).
@@ -77,16 +81,27 @@ impl Recorder {
         self.carry = rest[rest.len() - keep..].to_vec();
     }
 
+    /// The user pressed a key in the shell; `left` is the cursor line left of the cursor. The first
+    /// key after the last command tells the prompt; a key while a command runs goes to its program.
+    pub fn key(&mut self, left: &str) {
+        if !self.waits() && self.prompt.is_none() {
+            self.prompt = Some(left.trim_end().to_string());
+        }
+    }
+
     /// The user pressed `enter` in the shell; `line` is the command line on the screen, with the
-    /// prompt. Without marks, the command starts here (TERM-27); with marks, the command is the
-    /// text after the B mark.
+    /// prompt, which goes (TERM-33). Without marks, the command starts here (TERM-27); with marks,
+    /// the command is the text after the B mark.
     pub fn enter(&mut self, line: &str) {
+        let prompt = self.prompt.take().unwrap_or_default();
+        let line = line.trim().strip_prefix(prompt.as_str()).unwrap_or(line);
         let typed = plain(&self.command).trim().to_string();
         self.start(line, if self.marks { typed } else { line.trim().to_string() });
     }
 
     /// zendo puts `command` into the shell and presses `enter` (TERM-1).
     pub fn run(&mut self, command: &str) {
+        self.prompt = None;
         self.start(command, command.trim().to_string());
     }
 
@@ -107,7 +122,8 @@ impl Recorder {
         if !self.waits() {
             return;
         }
-        let empty = plain(&self.command).trim().ends_with(['$', '#', '>', '%']);
+        let command = plain(&self.command);
+        let empty = command.trim().is_empty() || command.trim().ends_with(['$', '#', '>', '%']);
         if empty && plain(&self.out).lines().count() <= 2 {
             (self.phase, self.out) = (Phase::Idle, Vec::new());
             return;
@@ -237,54 +253,6 @@ fn terminator(body: &[u8]) -> Option<(usize, usize)> {
 /// The length of the end of `bytes` that can be the start of a mark.
 fn partial_mark(bytes: &[u8]) -> usize {
     (1..MARK.len()).rev().find(|n| bytes.len() >= *n && bytes.ends_with(&MARK[..*n])).unwrap_or(0)
-}
-
-/// The text of terminal bytes without ANSI codes: `\r` starts the line again, backspace deletes
-/// (TERM-33).
-pub fn plain(bytes: &[u8]) -> String {
-    let text = String::from_utf8_lossy(bytes);
-    let mut lines = vec![String::new()];
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        let line = lines.last_mut().expect("a line");
-        match c {
-            '\x1b' => skip_escape(&mut chars),
-            '\n' => lines.push(String::new()),
-            '\r' if chars.peek() == Some(&'\n') => {}
-            '\r' => line.clear(),
-            '\x08' => {
-                line.pop();
-            }
-            '\t' => line.push(c),
-            c if c.is_control() => {}
-            c => line.push(c),
-        }
-    }
-    lines.join("\n")
-}
-
-/// Skip the rest of an escape sequence: CSI, OSC and the other ones.
-fn skip_escape(chars: &mut std::iter::Peekable<std::str::Chars>) {
-    match chars.next() {
-        Some('[') => {
-            for c in chars.by_ref() {
-                if ('\x40'..='\x7e').contains(&c) {
-                    break;
-                }
-            }
-        }
-        Some(']' | 'P' | '_' | '^') => {
-            while let Some(c) = chars.next() {
-                if c == '\x07' || (c == '\x1b' && chars.next_if_eq(&'\\').is_some()) {
-                    break;
-                }
-            }
-        }
-        Some('(' | ')' | '*' | '+') => {
-            chars.next();
-        }
-        _ => {}
-    }
 }
 
 #[cfg(test)]
