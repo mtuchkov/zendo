@@ -2726,3 +2726,11 @@ One line for each finished task of `plan.md`. Branch `tea-architecture`, from `m
 - 12-09 15:39 user: approved DOC-35 (open note past the budget: plain rows); A8R-5: the user will test the whole branch by hand
 - 12-09 15:45 b482cbdf (0.144.8 A6W-121 plain rows + DOC-35; 3264) -> critic r118; main working tree synced for the commit's files
 - 12-09 15:53 critic r118 (b482cbdf): A6W-91/121 accepted (fixed); A6W-220 medium (test misses write mode) -> impl-r28; 221 low deferred
+- 12-09 16:07 96cf8d7a (0.144.9 A6W-220 test; 3264) -> critic r119
+- 12-09 16:08 critic r119: A6W-220 accepted (fixed); a6b-windows report completed. All review reports of the branch completed. Left: the user's manual test, then delete the hand-off before the merge
+- 12-09 16:24 af6d9e91 (0.144.10 install-dev.sh, run-dev.sh, tests/dev_scripts.rs, at the user's request; 3267) -> critic r120
+- 12-09 16:27 critic r120 (af6d9e91): medium: upgrade from zendo-dev overwrites ~/.cargo/bin/zendo -> user approved CMD-29 (no upgrade in a dev build started by run-dev.sh) -> impl-r41 (+ low: test env_remove); low: --mock needs zendo-mock-agent next to zendo-dev (deferred)
+- 12-09 16:52 3a40e5a9 (0.144.11 CMD-29; 3271) -> critic r121
+- 12-09 17:06 critic r121 (3a40e5a9): CMD-29 accepted as written; medium: zendo-dev started directly (on PATH) has no mark -> user approved new CMD-29 text: 'Where zendo is a development build made by install-dev.sh, the system shall not upgrade, and zendo upgrade and the upgrade button shall say to run install-dev.sh.' compile-time mark -> impl-r41 (resumed)
+- 12-09 17:25 a15ff54a (0.144.12 CMD-29 compile-time mark; 3271) -> critic r122
+- 12-09 17:28 critic r122 (a15ff54a): CMD-29 accepted (a marked build refuses, a later plain build is not marked); low: main.rs dev_build() hand-off untested (deferred). Left: the user's manual test, then delete the hand-off before the merge

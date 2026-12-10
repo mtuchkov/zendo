@@ -14,6 +14,37 @@ answering (plan W4).
 
 Read this file first. Then read the plan, [tea-architecture-plan.md](tea-architecture-plan.md).
 
+## 0. The next session: acceptance testing (2026-12-09)
+
+The work of the branch is done and checked; the next session guides the user through the manual
+acceptance test. Read, in this order:
+
+1. [tea-architecture/acceptance-plan.md](tea-architecture/acceptance-plan.md): the steps, and how
+   to guide the user (one step at a time, expected result, requirement).
+2. [tea-architecture/acceptance-findings.md](tea-architecture/acceptance-findings.md): the findings
+   so far (AT-1 is open). Record each new difference there; fix nothing until the user says so.
+3. The section "Hand-off to the user, 2026-12-09" of the plan: what is done, what is deferred
+   (stages 3b, 4 and 6 of A6b; the low findings marked "deferred" in the review copies
+   `tea-architecture/review-*.md`; MRG-20), and the user's decisions.
+
+State: HEAD a15ff54a, version 0.144.12; `main` (4127f02c) is merged; clippy, 3271 tests and the
+doc tests pass. The working tree of the main checkout equals HEAD; the old working tree is saved in
+`/tmp/s0-main-wt-backup-1109.patch`. The user builds with `./install-dev.sh` and runs
+`./run-dev.sh` (`zendo-dev`, CMD-29: it never upgrades).
+
+Watch:
+
+- Work in the main checkout, on this branch; never `git stash`, `restore`, `reset` or
+  `checkout --` in it; never `pkill -f`.
+- When the user asks for a fix: a failing test first, then the code; one full check
+  (`cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`), one
+  critic with a new context; fix only medium and high findings of the critic (the user's rule of
+  2026-12-09); bump the version in `Cargo.toml` and `Cargo.lock` for each commit.
+- A new requirement needs the user's approval of its text and ID.
+- Merging into `main` needs the user. The last commit before it deletes this file, the plan and
+  the folder `tea-architecture/` (`tests/handoffs.rs`).
+- Answer the user in Russian; files, code and commits in English; no AI attribution.
+
 ## 1. The task
 
 The user wants the whole TUI of zendo to keep the rules of `docs/zendo/internals` (ADR 0028,
