@@ -20,8 +20,8 @@ git ignores, so the pictures go only into the comments of the pull request and o
 committed test of the change stays text based: it gives raw input to the view and compares the
 lines of the frame (User, 2026-12-10). The agent runs the evidence test by its name once on `main`
 and once on the change; the first picture of a scenario is the picture before, the next is the
-picture after. Then the agent writes the file empty, because other checks read each file of
-`tests/`.
+picture after, so the second run comes after the last change of the code. The checks that read
+the files of `tests/` skip the evidence test.
 
 ## Detailed requirements
 
@@ -54,7 +54,7 @@ picture after. Then the agent writes the file empty, because other checks read e
 
 - Given the repository.
 - When the test asks git about `tests/evidence_scratch.rs`.
-- Then git ignores it, and git holds each other test.
+- Then git ignores it, and git does not ignore `tests/evidence_comment.rs`.
 
 **`no_committed_test_writes_evidence`** (source check; verifies EVID-23)
 

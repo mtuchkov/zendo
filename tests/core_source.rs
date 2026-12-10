@@ -43,6 +43,11 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     files(dir, false, out);
 }
 
+/// A file of `tests` that git holds: the evidence test of a change is not one (EVID-23).
+fn committed_test(path: &Path) -> bool {
+    !path.ends_with("evidence_scratch.rs")
+}
+
 /// The Rust files of `dir`; the unit tests too when `tests` says so.
 fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap().flatten() {
@@ -232,12 +237,20 @@ fn the_model_holds_no_command() {
 }
 
 #[test]
+fn the_check_of_the_writes_skips_the_evidence_scratch() {
+    // EVID-23: the evidence test of a change is not in git, so no check of the tests reads it.
+    assert!(committed_test(Path::new("tests/board.rs")));
+    assert!(!committed_test(Path::new("tests/evidence_scratch.rs")));
+}
+
+#[test]
 fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
     // MODEL-3: a test changes the model through messages and the steps of the driver; `arrange`
     // writes the world of a test that no message makes yet, one write a call, and a step writes
     // nothing itself. The calls are found in the syntax tree, in any form (B4D-2, B4D-11).
     let mut files = Vec::new();
     sources(Path::new("tests"), &mut files);
+    files.retain(|path| committed_test(path));
     files.sort();
     let writes: Vec<(String, writes::Writes)> = files.iter().map(|path| (path.display().to_string(), writes::of(&std::fs::read_to_string(path).unwrap()))).collect();
     let blocks: Vec<String> = writes.iter().flat_map(|(path, w)| w.bad.iter().map(move |bad| format!("{path}: {bad}"))).collect();
