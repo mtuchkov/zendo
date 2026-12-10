@@ -51,6 +51,8 @@ impl Trust {
 #[derive(Clone, Copy)]
 pub struct Owner<'a> {
     pub config: &'a Path,
+    /// The folder of the lock files of the writes (WRITE-17): `atomic::user_locks` in the program.
+    pub locks: &'a Path,
     pub home: Option<&'a Path>,
     pub user: Option<&'a str>,
 }
@@ -102,8 +104,8 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     let refused = match terminal {
         _ if missing.is_empty() => None,
         Some(t) => settle(who, &missing, t, cmd.saves).map(|()| None)?,
-        None if cmd.checks => Some(how_to_trust(&missing)),
-        None => return Err(how_to_trust(&missing)),
+        None if cmd.checks => Some(held_first(&who, how_to_trust(&missing))),
+        None => return Err(held_first(&who, how_to_trust(&missing))),
     };
     // The settings of the run: the profile file over the config (PROFILE-11, PROFILE-12).
     let run = super::layers::load(who.config, profile.as_deref());
@@ -162,13 +164,18 @@ fn found(cfg: &UserConfig, folder: &Path, home: &Path, user: Option<&str>) -> Op
 /// save (CMD-14), and not for the home folder or a folder above it, which hold the other folders
 /// of the user (TRUST-5); then the answer counts for this run (TRUST-8).
 fn settle(who: Owner, missing: &[PathBuf], t: Terminal, saves: bool) -> Result<(), String> {
+    // A config that a second zendo holds: its trust records are not known, so it is named first (A3R-32).
+    if let Some(line) = super::settings_read::tell_held(who.locks, who.config) {
+        let _ = writeln!(t.out, "zendo: {line}");
+    }
     if !ask(missing, t.input, t.out) {
         return Err(format!("{}, so zendo did not start", not_trusted(missing)));
     }
     let (wide, kept): (Vec<PathBuf>, Vec<PathBuf>) = missing.iter().cloned().partition(|f| who.home.is_some_and(|home| home.starts_with(f)));
     let saved = match who.user.filter(|u| !u.is_empty()) {
         _ if !saves => Err("zendo doctor writes no file".to_string()),
-        Some(user) => super::trust_save::save(who.config, &kept, user),
+        // No wait for the lock of a config that a second zendo holds (A3R-32).
+        Some(user) => super::refuse_unread(who.locks, who.config).and_then(|()| super::trust_save::save(who.locks, who.config, &kept, user)),
         None => Err("zendo does not know the user (USER or HOME is not set)".to_string()),
     };
     let said = saved.err().map(|e| format!("{e}: the answer counts for this run only"));
@@ -212,6 +219,15 @@ fn ask(folders: &[PathBuf], input: &mut dyn BufRead, out: &mut dyn Write) -> boo
     let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
     let mut answer = String::new();
     input.read_line(&mut answer).is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
+}
+
+/// `text` after the line of the config that a second zendo holds, when this run read no whole text
+/// of it: the config may trust the folder (A3R-42).
+fn held_first(who: &Owner, text: String) -> String {
+    match super::settings_read::held_line(who.locks, who.config) {
+        Some(line) => format!("{line}\n{text}"),
+        None => text,
+    }
 }
 
 /// What zendo says where it cannot ask: the folder, and the two ways to trust it (TRUST-6).

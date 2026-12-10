@@ -38,17 +38,18 @@ pub fn build_dir() -> PathBuf {
 /// The JSON config of before 0.11.1 becomes `~/.zendo/config.toml`. Returns the move, if it
 /// happened.
 pub fn old_config_to_toml() -> Option<(PathBuf, PathBuf)> {
-    json_config_to_toml(&legacy_config_dir(), &config_path())
+    json_config_to_toml(&crate::atomic::user_locks(), &legacy_config_dir(), &config_path())
 }
 
-/// `old_config_to_toml` for the old config folder `legacy` and the config file `config`.
-pub(super) fn json_config_to_toml(legacy: &Path, config: &Path) -> Option<(PathBuf, PathBuf)> {
+/// `old_config_to_toml` for the old config folder `legacy` and the config file `config`, with the
+/// lock files of the writes in `locks`.
+pub(super) fn json_config_to_toml(locks: &Path, legacy: &Path, config: &Path) -> Option<(PathBuf, PathBuf)> {
     let json = legacy.join("config.json");
     if !json.is_file() || config.exists() {
         return None;
     }
     let cfg: UserConfig = serde_json::from_str(&std::fs::read_to_string(&json).ok()?).ok()?;
-    cfg.save_to(config).ok()?;
+    cfg.save_to(locks, config).ok()?;
     let _ = std::fs::remove_file(&json);
     let _ = std::fs::remove_dir(legacy);
     Some((json, config.to_path_buf()))

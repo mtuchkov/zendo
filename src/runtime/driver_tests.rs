@@ -1,0 +1,37 @@
+//! The start of the driver of the tests.
+use super::Driver;
+
+// WRITE-17, A3R-82: the driver of the tests reads the config and the keymap file at its start under
+// the folder of the locks of its context, in the folder of the test. While a second zendo holds a
+// file there halfway through a write, the start sees that it holds it: the keymap names the write,
+// and the start names the held config; it reads no half of a text.
+#[test]
+fn the_start_of_the_driver_reads_under_the_locks_of_its_context() {
+    let root = crate::test_folder::temp("zendo-driver-locks");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let (config_file, keymap) = (root.join("zendo-config.toml"), root.join("keys.toml"));
+    let named = format!("keymap = {:?}\n", keymap.display().to_string());
+    std::fs::write(&config_file, &named).unwrap();
+    std::fs::write(&keymap, "[read]\nask = [\"alt-x\"]\n").unwrap();
+    let config = || crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: config_file.clone(), programs: Default::default() };
+    let locks = super::Context::new(root.clone()).locks;
+    // A second zendo holds `file` halfway through a write while a driver starts.
+    let held_while_start = |file: &std::path::Path, partial: &str| {
+        let held = crate::atomic::lock(&locks, file).unwrap();
+        let whole = std::fs::read(file).unwrap();
+        std::fs::write(crate::atomic::backup_for(file), &whole).unwrap();
+        std::fs::write(file, partial).unwrap();
+        let problems = Driver::new(config()).unwrap().key_help.problems().to_vec();
+        std::fs::write(file, &whole).unwrap();
+        std::fs::remove_file(crate::atomic::backup_for(file)).unwrap();
+        drop(held);
+        problems
+    };
+    let problems = held_while_start(&keymap, "[read]\nas");
+    assert!(problems.iter().any(|p| p.contains("a second zendo writes it now")), "the keymap is held: {problems:?}");
+    let _ = held_while_start(&config_file, "keym");
+    let path = config_file.display().to_string();
+    assert!(crate::setup::config::held_notices().iter().any(|n| n.contains(&path)), "the config is held");
+    let _ = std::fs::remove_dir_all(&root);
+}

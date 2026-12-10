@@ -8,7 +8,8 @@ use ratatui::buffer::Buffer;
 use ratatui::style::Color;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::{Duration, SystemTime};
-use zendo::app::{App, Focus, Mode};
+use zendo::core::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 
 const STRUCTURE: &str = "[project]\nname = \"x\"\n[[entry]]\npath = \"docs/design\"\nmain = true\n";
@@ -45,7 +46,7 @@ fn rows(b: &Buffer) -> Vec<String> {
 /// The letters of the strip, top to bottom, with their places.
 fn strip(a: &mut App) -> Vec<(char, u16, u16)> {
     let b = screen(a);
-    let tree = a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).expect("the tree pane");
+    let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).expect("the tree pane");
     (tree.y..tree.bottom()).filter_map(|y| b[(tree.x, y)].symbol().chars().next().filter(|c| "SDTW∆N".contains(*c)).map(|c| (c, tree.x, y))).collect()
 }
 
@@ -66,7 +67,7 @@ async fn the_views_stand_in_a_strip() {
     assert_eq!(b[(x + 1, y)].symbol(), " ", "an empty column after the letters");
     let (_, x, y) = s[2];
     click(&mut a, x, y);
-    assert_eq!(a.files.tree().view, View::Text);
+    assert_eq!(a.docs.files().tree().view, View::Text);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -76,7 +77,7 @@ async fn the_active_letter_has_the_accent_color() {
     let (root, mut a) = tree_app("tree-strip-color");
     let s = strip(&mut a);
     let b = screen(&mut a);
-    let t = *a.theme();
+    let t = *zendo::core::app::info::theme(&a);
     let at = |c: char| s.iter().find(|(l, _, _)| *l == c).map(|(_, x, y)| &b[(*x, *y)]).unwrap();
     assert_eq!(at('S').bg, t.acc, "the active view: structure");
     assert_eq!((at('D').fg, at('T').fg, at('N').fg), (t.acc2, t.acc2, t.acc2));
@@ -90,7 +91,7 @@ async fn the_worktree_letters_need_a_worktree() {
     let mut a = app(&root);
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     assert_eq!(strip(&mut a).iter().map(|(c, _, _)| *c).collect::<String>(), "DTW∆N", "session 0");
-    a.state.session = 1;
+    a.switch_session(1);
     a.scan_tree();
     assert_eq!(strip(&mut a).iter().map(|(c, _, _)| *c).collect::<String>(), "DTN", "session 1 without .worktrees/1");
     let _ = std::fs::remove_dir_all(&root);
@@ -103,13 +104,13 @@ async fn a_click_on_a_letter_keeps_the_view() {
     let (root, mut a) = tree_app("tree-strip-keep");
     let (_, x, y) = strip(&mut a)[1];
     click(&mut a, x, y);
-    assert_eq!(a.files.tree().view, View::Docs);
+    assert_eq!(a.docs.files().tree().view, View::Docs);
     a.scan_tree();
-    a.apply_tree_view();
-    assert_eq!(a.files.tree().view, View::Docs, "the view stays while zendo runs");
+    a.step(zendo::core::app::tree::apply_tree_view);
+    assert_eq!(a.docs.files().tree().view, View::Docs, "the view stays while zendo runs");
     let mut b = app(&root);
     b.toggle_tree();
-    assert_eq!(b.files.tree().view, View::Structure, "a new start");
+    assert_eq!(b.docs.files().tree().view, View::Structure, "a new start");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -118,19 +119,44 @@ async fn a_click_on_a_letter_keeps_the_view() {
 #[tokio::test]
 async fn v_shows_the_hint_for_2_5_seconds() {
     let (root, mut a) = tree_app("tree-hint");
-    let width = |a: &App| a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| r.width).unwrap();
+    let width = |a: &App| a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| r.width).unwrap();
     screen(&mut a);
     let before = width(&a);
     key(&mut a, KeyCode::Char('v'));
     let shown = rows(&screen(&mut a)).join("\n");
     assert!(shown.contains("S structure") && shown.contains("N notes"), "{shown}");
     assert_eq!(width(&a), before, "the tree keeps its width");
-    let r = a.frame.view_buttons().iter().find(|(_, v)| *v == View::Text).map(|(r, _)| *r).unwrap();
+    let r = a.screen().view_buttons().iter().find(|(_, v)| *v == View::Text).map(|(r, _)| *r).unwrap();
     click(&mut a, r.x + 3, r.y);
-    assert_eq!(a.files.tree().view, View::Text, "a click on a name");
+    assert_eq!(a.docs.files().tree().view, View::Text, "a click on a name");
     assert!(rows(&screen(&mut a)).join("\n").contains("S structure"), "a click does not close the hint");
     std::thread::sleep(Duration::from_millis(2600));
     assert!(!rows(&screen(&mut a)).join("\n").contains("S structure"), "the hint closes after 2.5 s");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-74, VIEW-9: the program draws only at `next_wake` or after `frame_wait`. While the hint
+// of `v` shows and nothing else moves, the model names the end of the hint as its next wake, so
+// that the hint goes after 2.5 s also when no other message comes.
+#[tokio::test]
+async fn the_end_of_the_view_hint_is_a_wake() {
+    use zendo::core::app::Msg;
+    use zendo::runtime::clock;
+    let (root, mut a) = tree_app("tree-hint-wake");
+    screen(&mut a);
+    let pressed = clock::now();
+    a.send_at(Msg::Key(ratatui::crossterm::event::KeyEvent::from(KeyCode::Char('v'))), pressed);
+    let mut rest = pressed;
+    rest.instant += Duration::from_millis(300);
+    a.send_at(Msg::Tick, rest);
+    assert!(a.docs.files().view_hint(rest.instant), "the hint shows 300 ms after `v`");
+    let end = pressed.instant + Duration::from_millis(2500);
+    let wake = zendo::core::app::wake::next_wake(&a);
+    assert!(wake.is_some_and(|at| at >= end && at <= end + Duration::from_millis(50)), "the next wake is the end of the hint: {:?}", wake.map(|at| at.saturating_duration_since(rest.instant)));
+    let mut after = pressed;
+    after.instant = wake.unwrap();
+    a.send_at(Msg::Tick, after);
+    assert!(!a.docs.files().view_hint(after.instant) && zendo::core::app::wake::next_wake(&a).is_none_or(|at| at > after.instant), "no wake of the hint is left");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -146,17 +172,17 @@ async fn the_head_names_the_view() {
 #[tokio::test]
 async fn the_notes_view_lists_the_notes_by_age() {
     let (root, mut a) = tree_app("tree-notes");
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!((a.files.tree().view, a.focus, a.mode), (View::Notes, Focus::Tree, Mode::Read));
+    assert_eq!((a.docs.files().tree().view, a.focus, a.docs.writer().mode()), (View::Notes, Focus::Tree, Mode::Read));
     let b = screen(&mut a);
-    let tree = a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
+    let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
     let text: String = (tree.y..tree.bottom()).map(|y| (tree.x..tree.right()).map(|x| b[(x, y)].symbol().to_string()).collect::<String>() + "\n").collect();
     let (today, older) = (text.find("TODAY").expect("Today"), text.find("OLDER").expect("Older"));
     let (t, o) = (text.find("Today note").unwrap(), text.find("Old note").unwrap());
     assert!(today < t && t < older && older < o, "{text}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.files.current().cloned(), Some(root.join("docs/notes/2026-11-18-today.md")));
+    assert_eq!(a.docs.files().current().cloned(), Some(root.join("docs/notes/2026-11-18-today.md")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -167,7 +193,7 @@ async fn o_opens_the_notes_view() {
     let mut a = app(&root);
     assert!(!a.state.tree);
     key(&mut a, KeyCode::Char('o'));
-    assert!(a.state.tree && a.files.tree().view == View::Notes && a.focus == Focus::Tree);
+    assert!(a.state.tree && a.docs.files().tree().view == View::Notes && a.focus == Focus::Tree);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -177,17 +203,17 @@ async fn the_notes_view_has_no_fold_buttons() {
     let (root, mut a) = tree_app("tree-notes-fold");
     key(&mut a, KeyCode::Char('o'));
     screen(&mut a);
-    assert!(a.frame.tree_fold().is_empty());
+    assert!(a.screen().tree_fold().is_empty());
     key(&mut a, KeyCode::Char('*'));
     key(&mut a, KeyCode::Char('n'));
-    assert!(a.writer.float().is_some(), "n writes a new note");
+    assert!(a.docs.writer().float().is_some(), "n writes a new note");
     let _ = std::fs::remove_dir_all(&root);
 }
 
 /// The chars on the screen inside a pane, row by row.
 fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
     let b = screen(a);
-    let r = a.frame.pane_rects().iter().find(|(f, _)| *f == pane).map(|(_, r)| *r).expect("the pane");
+    let r = a.screen().pane_rects().iter().find(|(f, _)| *f == pane).map(|(_, r)| *r).expect("the pane");
     (r.y..r.bottom()).map(|y| (r.x..r.right()).map(|x| b[(x, y)].symbol().to_string()).collect()).collect()
 }
 
@@ -197,7 +223,7 @@ fn pane_text(a: &mut App, pane: Focus) -> Vec<String> {
 async fn the_tree_draws_only_chars_of_every_font() {
     let (root, mut a) = tree_app("tree-glyphs");
     a.open_file(root.join("docs/design/a.md"));
-    a.files.reveal_current();
+    a.tree(zendo::core::app::TreeMsg::RevealCurrent);
     for keys in ["", "v"] {
         for c in keys.chars() {
             key(&mut a, KeyCode::Char(c));
@@ -229,7 +255,7 @@ async fn a_low_tree_keeps_every_letter() {
     let mut term = Terminal::new(TestBackend::new(100, 13)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
     let b = term.backend().buffer().clone();
-    let tree = a.frame.pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
+    let tree = a.screen().pane_rects().iter().find(|(f, _)| *f == Focus::Tree).map(|(_, r)| *r).unwrap();
     let letters: String = (tree.y..tree.bottom()).filter_map(|y| b[(tree.x, y)].symbol().chars().next().filter(|c| "SDTW∆N".contains(*c))).collect();
     assert_eq!(letters, "SDTW∆N");
     let _ = std::fs::remove_dir_all(&root);
@@ -242,8 +268,8 @@ async fn the_hint_dims_the_tree() {
     let (root, mut a) = tree_app("tree-hint-dim");
     key(&mut a, KeyCode::Char('v'));
     let b = screen(&mut a);
-    let t = *a.theme();
-    let names = a.frame.view_buttons().to_vec();
+    let t = *zendo::core::app::info::theme(&a);
+    let names = a.screen().view_buttons().to_vec();
     let right = names.iter().map(|(r, _)| r.right()).max().unwrap() + 1;
     let bottom = names.iter().map(|(r, _)| r.bottom()).max().unwrap();
     let x0 = names[0].0.x;
@@ -260,5 +286,19 @@ async fn the_hint_dims_the_tree() {
             assert!(c.symbol() == " " || c.symbol() == "─" || near(c.fg), "the tree shows at 20% at {x},{y}: {:?} {:?}", c.symbol(), c.fg);
         }
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-73: the view that the user picks is the view that the state keeps, also on disk.
+#[tokio::test]
+async fn a_picked_view_is_kept_in_the_state() {
+    let (root, mut a) = tree_app("tree-view-kept");
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Notes));
+    assert_eq!(a.state.tree_view, View::Notes.name());
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Docs));
+    assert_eq!(a.state.tree_view, View::Docs.name());
+    a.settle();
+    let saved = std::fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
+    assert!(saved.contains(&format!("\"{}\"", View::Docs.name())), "the state file keeps the view: {saved}");
     let _ = std::fs::remove_dir_all(&root);
 }

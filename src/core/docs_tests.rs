@@ -1,0 +1,291 @@
+//! The docs group without the root (COMP-4, COMP-7).
+use super::*;
+use crate::core::app::{Cmd, Effect, FilesMsg};
+use crate::docs::notes::Note;
+use std::path::{Path, PathBuf};
+
+fn note(path: &str, body: &str) -> Note {
+    Note::of(Path::new(path), body.to_string(), chrono::Local::now())
+}
+
+/// The ticket of the load that the library asked for.
+fn load(d: &mut Docs) -> crate::core::app::Ticket {
+    let outs = d.update(Msg::Files(FilesMsg::Reload));
+    outs.into_iter().find_map(|o| if let Out::Cmd(Cmd::LoadNotes { ticket, .. }) = o { Some(ticket) } else { None }).expect("a load")
+}
+
+// COMP-7, TICKET-1: the group tells the library which documents wait for a write, so a
+// load keeps the text of the model for them; an older load changes nothing.
+#[test]
+fn a_load_keeps_the_text_that_waits_for_its_write() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let first = load(&mut d);
+    let out = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![note("/r/docs/notes/a.md", "mine")], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert!(matches!(&out[..], [Out::Files(Effect::Loaded)]));
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine".into(), known: None });
+    let second = load(&mut d);
+    let old = d.update(Msg::Files(FilesMsg::Loaded { ticket: first, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert!(old.is_empty(), "an older load");
+    d.update(Msg::Files(FilesMsg::Loaded { ticket: second, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.files.notes()[0].body(), "mine", "the write of the model waits");
+}
+
+// COMP-7, FILES-13: a file that moved takes its writes that wait with it.
+#[test]
+fn a_moved_file_takes_its_waiting_writes() {
+    let mut d = Docs::default();
+    let (old, new) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
+    d.update(Msg::Write { path: old.clone(), body: "mine".into(), at: chrono::Local::now(), new: false });
+    d.update(Msg::Moved { old: old.clone(), new: new.clone(), follow: Follow::Now });
+    assert!(d.writes.waits(&new) && !d.writes.waits(&old));
+}
+
+// COMP-7, UNDO-13, WRITE-12: a change outside while a write waits merges, and the editor that
+// writes the document takes the merged text.
+#[test]
+fn a_change_outside_reaches_the_editor() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
+    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
+    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
+    assert!(matches!(&out[..], [Out::Write { .. }]), "{out:?}");
+    assert!(d.writer.editor().text().contains("theirs"), "{}", d.writer.editor().text());
+}
+
+// COMP-5: the date of today reaches the library, for the notes of today.
+#[test]
+fn the_date_of_today_reaches_the_library() {
+    let mut d = Docs::default();
+    let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
+    d.update(Msg::Files(FilesMsg::Today(day)));
+    assert_eq!(d.files.today(), day);
+}
+
+// WRITE-13, WRITE-2 (S71-8, S71-13): the base of a write is the text of the file with its new
+// lines at the end; the next write is built on the one that waits, and says so.
+#[test]
+fn a_write_holds_the_whole_text_of_its_file() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "a\n\n")], gone: vec![], waiting: vec![], busy: vec![] }));
+    let first = d.update(Msg::Write { path: path.clone(), body: "a b\n".into(), at: chrono::Local::now(), new: false });
+    assert!(matches!(&first[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "a\n\n"), "{first:?}");
+    let second = d.update(Msg::Write { path: path.clone(), body: "a b c\n".into(), at: chrono::Local::now(), new: false });
+    assert!(matches!(&second[..], [Out::Write { base: Some(base), queued: true, .. }] if base == "a b\n"), "{second:?}");
+}
+
+// WRITE-2, WRITE-10 (S71-13, S71-22, c10): the merge of a change from outside is built on the
+// file from outside, not on the write that waits: its write says so, also while a write waits.
+#[test]
+fn the_merge_of_a_change_from_outside_keeps_its_base() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
+    crate::core::editor::update(&mut d.writer, crate::core::editor::Msg::Mode(crate::core::app::Mode::Write));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }));
+    d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), at: chrono::Local::now(), new: false });
+    let waits = d.update(Msg::Write { path: path.clone(), body: "one\nmine two\n".into(), at: chrono::Local::now(), new: false });
+    assert!(matches!(&waits[..], [Out::Write { queued: true, .. }]), "{waits:?}");
+    let out = d.update(Msg::Outside { path: path.clone(), disk: "theirs\n\none\n".into(), at: chrono::Local::now() });
+    assert!(matches!(&out[..], [Out::Write { base: Some(base), queued: false, .. }] if base == "theirs\n\none\n"), "{out:?}");
+}
+
+// WRITE-24 (S73-6, S73-11 L12): a load that meets an own write that waits gives no busy read: the
+// end of that write, when its backup goes, is no change of the notes.
+#[test]
+fn an_own_write_is_no_busy_read() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let at = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(10));
+    let changed = |d: &mut Docs, backups: &[&PathBuf]| {
+        let seen = crate::docs::disk::Seen { notes: (1, at), backups: backups.iter().map(|p| ((*p).clone(), Default::default())).collect(), ..Default::default() };
+        let outs = d.update(Msg::Files(FilesMsg::Seen { seen: Box::new(seen), session: 0 }));
+        outs.iter().any(|o| matches!(o, Out::Files(Effect::Seen(c)) if c.notes))
+    };
+    assert!(!changed(&mut d, &[]), "the first look");
+    d.update(Msg::Write { path: path.clone(), body: "mine".into(), at: chrono::Local::now(), new: false });
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "disk")], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert!(!changed(&mut d, &[&path]), "the own write runs");
+    assert!(!changed(&mut d, &[]), "its backup went: no change");
+}
+
+// WRITE-31 (S75-12, X17): the loads of the writes of a path go when no write of the path waits
+// any more: after the last write ends, and after a failure.
+#[test]
+fn the_loads_of_the_writes_go_with_the_writes() {
+    let mut d = Docs::default();
+    let (a, b) = (PathBuf::from("/r/docs/notes/a.md"), PathBuf::from("/r/docs/notes/b.md"));
+    let _ = load(&mut d);
+    for text in ["one\n", "two\n"] {
+        d.update(Msg::Write { path: a.clone(), body: text.into(), at: chrono::Local::now(), new: false });
+    }
+    d.update(Msg::Write { path: b.clone(), body: "b\n".into(), at: chrono::Local::now(), new: false });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: "one\n".into() }));
+    assert!(!d.load_before.is_empty(), "a write of a.md still waits");
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a, disk: "two\n".into() }));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(b.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: b, done: 1 }));
+    assert!(d.load_before.is_empty());
+}
+
+// WRITE-7 (S76-22): only a load that names the file of a failed write as gone finds it gone: a
+// busy or unreadable file is there.
+#[test]
+fn a_busy_file_of_a_failed_write_is_not_gone() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![path.clone()] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false], "S76-22: a file that the load could not read is there");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "a file that the load names as gone is gone");
+}
+
+// WRITE-7 (S76-22): a new note whose first write failed never had a file: a load that does not list
+// it finds nothing deleted.
+#[test]
+fn a_new_note_of_a_failed_write_is_not_gone() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/fresh.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "# Fresh\n".into(), known: None });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path, done: 1 }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
+}
+
+/// The writes that the outs ask the runtime for.
+fn writes_in(outs: &[Out]) -> usize {
+    outs.iter().filter(|out| matches!(out, Out::Write { .. })).count()
+}
+
+// WRITE-2, WRITE-7 (S76-25): each write that the docs group asks for is a request that the writes
+// count, at each place that starts one: a save, a merge of a change from outside, the text of a
+// choice and the write of a backup that went with no choice.
+#[test]
+fn each_write_that_starts_is_counted() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let mut asked = 0;
+    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a\nb\nc\n".into(), at: chrono::Local::now(), new: false }));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: path.clone(), disk: "a\nb\nc\n".into() }));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    asked += writes_in(&d.update(Msg::Write { path: path.clone(), body: "a mine\nb\nc\n".into(), at: chrono::Local::now(), new: false }));
+    asked += writes_in(&d.update(Msg::Outside { path: path.clone(), disk: "a\nb\nc theirs\n".into(), at: chrono::Local::now() }));
+    assert_eq!(asked, 3, "a save, a save, and the merge");
+    assert_eq!(d.writes.sent_of(&path), 3, "each write is counted once");
+}
+
+// WRITE-2 (S76-25): the docs group builds each write for the runtime in one place, which counts it:
+// no other code of the core builds one.
+#[test]
+fn each_write_is_built_in_one_place() {
+    let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
+    let files = ["docs.rs", "docs/backups.rs", "docs/loads.rs"];
+    let built: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Out::Write {").count())).collect();
+    assert_eq!(built, [("docs.rs", 0), ("docs/backups.rs", 0), ("docs/loads.rs", 1)]);
+    // S76-22: each load too, so that each looks at the files of failed writes.
+    let loads: Vec<(&str, usize)> = files.iter().map(|file| (*file, std::fs::read_to_string(core.join(file)).unwrap().matches("Cmd::LoadNotes {").count())).collect();
+    assert_eq!(loads, [("docs.rs", 0), ("docs/backups.rs", 0), ("docs/loads.rs", 1)]);
+}
+
+// WRITE-7 (S76-22): a load looks whether the files of failed writes are there, so that its answer
+// can name them as gone.
+#[test]
+fn a_load_looks_at_the_files_of_failed_writes() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 0 }));
+    let outs = d.update(Msg::Files(FilesMsg::Reload));
+    let extra = outs.into_iter().find_map(|o| if let Out::Cmd(Cmd::LoadNotes { extra, .. }) = o { Some(extra) } else { None }).expect("a load");
+    assert_eq!(extra, [path]);
+}
+
+// WRITE-7, FAIL-6 (S76-28): a load that could not look at the file of a failed write neither
+// sets nor clears its mark: a file that a load found gone stays gone until a load finds it.
+#[test]
+fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/other/c.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    let gone = |d: &Docs| d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>();
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    assert_eq!(gone(&d), [true]);
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(gone(&d), [true], "a load that could not look keeps the mark");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![path.clone()] }));
+    assert_eq!(gone(&d), [false], "a file that another zendo writes is there");
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/other/c.md", "theirs\n")], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(gone(&d), [false], "a load that found the file clears it");
+}
+
+// WRITE-31 (S75-14): while writes of a path overlap, each written text ends the writes asked before
+// it: 500 saves of a path keep only the writes from the last written text on.
+#[test]
+fn a_written_text_ends_the_writes_asked_before_it() {
+    let mut d = Docs::default();
+    let a = PathBuf::from("/r/docs/notes/a.md");
+    let _ = load(&mut d);
+    let text = |n: usize| format!("save {n}\n");
+    for n in 0..500 {
+        d.update(Msg::Write { path: a.clone(), body: text(n).into(), at: chrono::Local::now(), new: false });
+    }
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Written { path: a.clone(), disk: text(498).into() }));
+    assert_eq!(d.load_before.len(&a), 2, "the written text and the one after it stay");
+}
+
+// WRITE-7, TICKET-1 (S76-17, B4A-5): only the newest load marks the file of a failed write: an
+// older load that found the file changes no mark, and a newer one that could not look at it keeps
+// the mark that it had.
+#[test]
+fn only_the_newest_load_marks_the_file_of_a_failed_write() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    d.writes.update(crate::core::app::WritesMsg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Failed(path.clone())));
+    d.update(Msg::Writes(crate::core::app::WritesMsg::Ended { path: path.clone(), done: 1 }));
+    let ticket = load(&mut d);
+    d.update(Msg::Files(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "the file is gone");
+    let (older, newer) = (load(&mut d), load(&mut d));
+    d.update(Msg::Files(FilesMsg::Loaded { ticket: older, notes: vec![note("/r/docs/notes/a.md", "disk\n")], gone: vec![], waiting: vec![], busy: vec![] }));
+    d.update(Msg::Files(FilesMsg::Loaded { ticket: newer, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }));
+    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "the mark of the newest load stays");
+}
+
+// TICKET-6 (B4A-2): a load that replaces one that waits gives the cancel of the older one.
+#[test]
+fn a_new_load_cancels_the_load_that_waits() {
+    let mut d = Docs::default();
+    let first = load(&mut d);
+    let outs = d.update(Msg::Files(FilesMsg::Reload));
+    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cmd(Cmd::Cancel(crate::core::app::Task::Notes, t)) = o { Some(*t) } else { None }).collect();
+    assert_eq!(cancelled, [first], "{outs:?}");
+    assert!(outs.iter().any(|o| matches!(o, Out::Cmd(Cmd::LoadNotes { .. }))), "the new load goes");
+}

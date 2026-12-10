@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.143.2"
+version = "0.144.15"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -15,7 +15,9 @@ globset = "0.4.21"
 grep-regex = "0.1.14"
 grep-searcher = "0.1.17"
 ignore = "0.4.34"
-ratatui = "0.30.2"
+# `unstable-backend-writer`: the test of the terminal of the writer of the frames reads the writer of
+# its backend (S81-35).
+ratatui = { version = "0.30.2", features = ["unstable-backend-writer"] }
 regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -25,9 +27,11 @@ tokio = { version = "1.54.1", features = ["full"] }
 toml = "1.2.1"
 toml_edit = "0.25.19"
 unicode-width = "0.2.3"
+# The clusters that the screen draws in one place, as ratatui draws them (W2R-12).
+unicode-segmentation = "1.13.3"
 portable-pty = "0.9.0"
 # The signals and the process groups of the background processes (ADR 0016).
-rustix = { version = "1.1.6", features = ["process"] }
+rustix = { version = "1.1.6", features = ["process", "fs", "termios", "event"] }
 vt100 = "0.18.1"
 base64 = "0.23.1"
 flate2 = "1.1"
@@ -51,3 +55,9 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 [lints.clippy]
 too_many_lines = "deny"
 cognitive_complexity = "deny"
+
+# No debug information in the dev and test builds: a full check writes 7 GB in place of 30 to
+# 40 GB, and the link of the test programs does not stall on a nearly full disk. For the line
+# numbers of one failed test, build it again with CARGO_PROFILE_DEV_DEBUG=1 (AGENTS.md, "Tests").
+[profile.dev]
+debug = 0

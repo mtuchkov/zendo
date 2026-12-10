@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "model.md"
 next: "layout-and-mouse.md"
 level: "the view as a function of the model: read only, the whole frame, the cache of expensive results, animation"
-note: "Draft from the chapter The view of the zendo book, the target architecture (User, 2026-11-20). VIEW-12 comes from a defect of the tea demo, where a tile showed the border of the tile under it (User, 2026-11-21). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter The view of the zendo book, the target architecture (User, 2026-11-20). VIEW-12 comes from a defect of the tea demo, where a tile showed the border of the tile under it (User, 2026-11-21)."
 ---
 
 # The view
@@ -59,26 +60,26 @@ changes it.
 
 ### Acceptance tests
 
-**`the_view_does_not_change_the_model`** (unit test, not written yet; verifies VIEW-1)
+**`the_view_does_not_change_the_model`** (unit test; verifies VIEW-1)
 
 - Given a model with a document that is longer than the screen, and a copy of the model.
 - When the view draws the model two times.
 - Then the model is equal to the copy.
 
-**`the_same_model_gives_the_same_screen`** (unit test, not written yet; verifies VIEW-2, VIEW-3)
+**`the_same_model_gives_the_same_screen`** (unit test; verifies VIEW-2, VIEW-3)
 
 - Given a model, a cache and a time, and two test backends; one of them shows a different screen.
 - When the view draws the model on both.
 - Then the lines of the two screens are equal.
 
-**`the_view_calls_no_renderer`** (unit test, not written yet; verifies VIEW-4)
+**`the_view_calls_no_renderer`** (unit test; verifies VIEW-4)
 
 - Given a model with a large markdown file whose render is not in the cache, and a renderer that
   counts its calls.
 - When the view draws the model.
 - Then the frame shows the old result or the plain text, and the renderer has no call.
 
-**`an_animation_changes_only_the_style`** (unit test, not written yet; verifies VIEW-5)
+**`an_animation_changes_only_the_style`** (unit test; verifies VIEW-5)
 
 - Given a model with a button that started to blink at T0.
 - When the view draws at T0, at T0 + 100 ms and at T0 + 500 ms.
@@ -89,7 +90,7 @@ changes it.
 
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
-| VIEW-6 | Ubiquitous | The cache shall keep each result under the hash of its input. | User, 2026-11-20 |
+| VIEW-6 | Ubiquitous | The cache shall keep each result under a key that changes with each change of its input: the hash of the input, or a number that the model raises with each change of the input. | User, 2026-11-20; User, 2026-12-03 |
 | VIEW-7 | State | While the cache has no result for the current input, the view shall show the old result or a placeholder. | User, 2026-11-20 |
 | VIEW-8 | Ubiquitous | The model shall keep only the start time of an animation, and the view shall calculate the phase from `now`. | User, 2026-11-20 |
 | VIEW-9 | Ubiquitous | The view shall tell the runtime the time of the next frame that it needs, and shall ask for no frame while nothing moves. | User, 2026-11-20 |

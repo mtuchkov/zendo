@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "layout-and-mouse.md"
 next: "active-panel-and-overlays.md"
 level: "the division of the model into components, their isolation, and the messages between them through the parent"
-note: "Draft from the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Components of the zendo book, the target architecture (User, 2026-11-20). COMP-9 and COMP-10 come from the decision of the user of 2026-11-21 on the nesting of the components of the tea demo."
 ---
 
 # Components
@@ -59,20 +60,20 @@ to take related children off a parent with too many (User, 2026-11-21).
 
 ### Acceptance tests
 
-**`a_component_runs_alone`** (unit test, not written yet; verifies COMP-1, COMP-4)
+**`a_component_runs_alone`** (unit test; verifies COMP-1, COMP-4)
 
 - Given the model of the file tree with two files, and no other part of the application.
 - When the test gives the tree the messages of the delete of one file and of its confirmation.
-- Then the `update` of the tree returns the delete command, and its model shows that the delete
-  runs.
+- Then the `update` of the tree returns the delete command, the question closes, and the file
+  stays in the tree until the runtime confirms that it does not exist (User, 2026-12-01).
 
-**`a_component_names_no_neighbor`** (unit test, not written yet; verifies COMP-2)
+**`a_component_names_no_neighbor`** (unit test, `tests/core_source.rs`; verifies COMP-2)
 
 - Given the source code of the core.
 - When the test looks in the files of each component for a type of a sibling component.
 - Then it finds none.
 
-**`the_parent_routes_an_out_message`** (unit test, not written yet; verifies COMP-3)
+**`the_parent_routes_an_out_message`** (unit test; verifies COMP-3)
 
 - Given a model with the file `notes/a.md` in the tree and a chat thread of that file.
 - When the message that the file is deleted comes to the tree.

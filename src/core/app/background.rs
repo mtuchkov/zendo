@@ -1,0 +1,89 @@
+//! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md,
+//! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
+use super::*;
+use crate::core::background::{Msg as BgMsg, Out as BgOut};
+pub use crate::core::background::{Background, Bg, ran};
+use crate::procs::{self, Proc};
+
+/// A process that starts this soon after a step belongs to that step.
+const SLACK: Duration = Duration::from_secs(2);
+
+/// After the start of the last command step, the scans go on this long: a command shows in the
+/// background only after its step, and the step of a Claude Code session can come when it ended
+/// (BG-1, ADR 0023).
+const SCAN_AFTER: Duration = Duration::from_secs(10);
+
+/// True while zendo shall read its process tree: a command step of `threads` runs or started less
+/// than `SCAN_AFTER` ago, or the background line is not `empty` (ADR 0023).
+fn scan_wanted<'a>(threads: impl IntoIterator<Item = &'a Thread>, empty: bool, now: Instant) -> bool {
+    let recent = |t: &Thread| exec_step(t, now, false).is_some_and(|s| now.saturating_duration_since(s) < SCAN_AFTER);
+    !empty || threads.into_iter().any(|t| exec_step(t, now, true).is_some() || recent(t))
+}
+
+
+/// The start of the newest step of `t` that runs commands and started before `at` (with slack);
+/// `running` keeps only the steps that have not ended.
+fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
+    t.items.command_before(at + SLACK, running)
+}
+
+/// The runtime scans the process tree once a second, only while a command can have gone to
+/// the background (ADR 0023): the subscription exists then, with the groups of the list.
+pub(crate) fn background_sub(app: &App) -> Option<Sub> {
+    let wanted = scan_wanted(app.agent.threads().values(), app.bg.list().is_empty(), app.now.instant);
+    wanted.then(|| Sub::Procs(app.bg.list().iter().map(|b| b.pgid).collect()))
+}
+
+/// A scan of the process tree came: `me` is the process of zendo, `exist` are the groups of
+/// the list that are still there. The parent finds the thread of each new group; a command
+/// that a step runs now is not in the background yet.
+pub(crate) fn on_procs(app: &mut App, cmds: &mut Commands, me: u32, procs: &[Proc], exist: &[u32]) {
+    let terminals: Vec<u32> = (SESSIONS..SESSIONS + crate::session::TERMINALS).filter_map(|n| app.agent.cli().pid(n)).collect();
+    let now = app.now.instant;
+    let mut found = Vec::new();
+    for g in procs::groups(procs, me, &terminals) {
+        let started = now.checked_sub(Duration::from_secs(g.secs)).unwrap_or(now);
+        let key = owner(app, g.under, started);
+        if app.agent.threads().get(&key).and_then(|t| exec_step(t, started, true)).is_none() {
+            found.push(Bg { pgid: g.pgid, label: g.label, started, key, stopping: None });
+        }
+    }
+    background_msg(app, cmds, BgMsg::Scanned { found, procs: procs.to_vec(), exist: exist.to_vec(), at: now });
+}
+
+/// A message of the background processes. True when the quit may go on, or a key answered
+/// the question of the quit (BG-4).
+pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> bool {
+    let mut goes = false;
+    for out in app.bg.update(msg) {
+        match out {
+            // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
+            BgOut::Signal { pgid, force, label } => cmds.push(Cmd::StopGroup { pgid, force, label }),
+            BgOut::Info { key, text } => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Transcript(crate::core::transcript::Msg::Item { key, item: Item::Info(text), now: app.now.instant })),
+            BgOut::Flash(text) => crate::core::app::info::flash(app, text),
+            BgOut::MayQuit(may) => {
+                app.quit &= may;
+                goes = may;
+            }
+            BgOut::Quit => (app.quit, goes) = (true, true),
+        }
+    }
+    goes
+}
+
+/// The thread of a process: the Claude Code session that it runs under, or the agent session
+/// whose last command step started before it.
+fn owner(app: &App, under: u32, started: Instant) -> String {
+    if let Some(n) = (0..SESSIONS).find(|n| app.agent.cli().pid(*n) == Some(under)) {
+        return session_key(n);
+    }
+    (0..SESSIONS)
+        .map(session_key)
+        .filter_map(|k| app.agent.threads().get(&k).and_then(|t| exec_step(t, started, false)).map(|s| (k, s)))
+        .max_by_key(|(_, s)| *s)
+        .map_or_else(|| crate::core::app::side_info::thread_key(app), |(k, _)| k)
+}
+
+#[cfg(test)]
+#[path = "background_app_tests.rs"]
+mod tests;

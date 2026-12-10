@@ -7,9 +7,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::App;
+use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
-use zendo::responsiveness::Responsiveness;
 use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
@@ -17,15 +16,14 @@ const NOTE: &str = "docs/notes/2026-11-19-a.md";
 /// An app of `root` that records into the data folder `data`.
 fn timing(root: &Path, data: &Path) -> App {
     let _ = std::fs::remove_dir_all(data);
-    let mut a = app(root);
-    a.keys = zendo::keys::Keymap::defaults();
-    (a.telemetry, a.responsiveness) = (Telemetry::start(data, std::process::id()), Responsiveness::on());
+    let mut a = measured_app(root);
+    a.set_telemetry(Telemetry::start(data, std::process::id()));
     a
 }
 
 /// The waits of the events of `name` of `pane`, in milliseconds; `None` for an event without a time.
 fn waits(a: &App, pane: Pane, name: &str) -> Vec<Option<u128>> {
-    a.telemetry.waiting().iter().filter(|e| e.pane == pane && e.action == name).map(|e| e.wait.map(|w| w.as_millis())).collect()
+    a.telemetry().waiting().iter().filter(|e| e.pane == pane && e.action == name).map(|e| e.wait.map(|w| w.as_millis())).collect()
 }
 
 /// The key `alt-c` read at `t`, and the draw of its screen 10 ms later.
@@ -41,10 +39,10 @@ fn alt_in_10_ms(a: &mut App, c: char, t: Instant) {
 #[tokio::test]
 async fn every_action_gets_a_time() {
     let root = repo("responsiveness-time", &[(NOTE, "# A\n\nBefore the table there is text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-responsiveness-data-time-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-time-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
-    let t0 = Instant::now();
+    let t0 = ahead(&a);
     alt_in_10_ms(&mut a, 'a', t0);
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 30);
@@ -58,45 +56,48 @@ async fn every_action_gets_a_time() {
 }
 
 // RESP-1: an action that starts a turn of the agent waits for the end of the turn: its time spans
-// the wait for the answer, not only the first screen.
+// the wait for the answer, not only the first screen. The action is the send of a question; the
+// events of the mock agent reach the app only when the test gives them.
 #[tokio::test]
 async fn an_action_waits_for_the_work_that_it_started() {
     let root = repo("responsiveness-wait", &[(NOTE, "# A\n\nSome text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-responsiveness-data-wait-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-wait-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
+    a.open_panel();
+    a.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut a, "a slow question");
     draw(&mut a, 140, 30);
-    let t0 = Instant::now();
+    let t0 = ahead(&a);
     a.drawn_at(t0);
     a.input_at(t0);
-    a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
+    key(&mut a, KeyCode::Enter);
     // The action started a turn: the thread of the chat answers.
-    let key = a.key();
-    let t = a.thread(&key);
-    (t.busy, t.turn) = (Some(t0), Some(1));
+    let key = zendo::core::app::info::key(&a);
+    assert!(a.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()), "the turn runs");
     draw(&mut a, 140, 30);
     a.drawn_at(t0 + Duration::from_millis(10));
-    assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the screen shows the turn, the answer is not there");
+    assert!(waits(&a, Pane::Chat, "send").is_empty(), "the screen shows the turn, the answer is not there");
     // The note moves while the agent answers: the thread moves to the new key, the answer is the same.
-    let key = format!("{key}-moved");
-    a.threads.rename(&a.key(), key.clone());
+    let moved = format!("{key}-moved");
+    a.transcript(zendo::core::transcript::Msg::Rename { old: key, new: moved.clone() });
     a.drawn_at(t0 + Duration::from_millis(20));
-    assert!(waits(&a, Pane::Global, "toggle_tree").is_empty(), "the move does not end the wait");
-    a.thread(&key).busy = None;
+    assert!(waits(&a, Pane::Chat, "send").is_empty(), "the move does not end the wait");
+    let end = zendo::agent::Event::TurnEnd { key: moved, stop: "end_turn".into() };
+    a.send_at(zendo::core::app::Msg::Agent(end), zendo::runtime::clock::at(t0 + Duration::from_millis(1400)));
     a.drawn_at(t0 + Duration::from_millis(1500));
-    assert_eq!(waits(&a, Pane::Global, "toggle_tree"), [Some(1500)], "the time after the answer");
+    assert_eq!(waits(&a, Pane::Chat, "send"), [Some(1500)], "the time after the answer");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&data);
 }
 
 /// The files of `src`, outside the module of the measurements, that use it, with their reason.
-const HOOKS: [(&str, &str); 7] = [
+const HOOKS: [(&str, &str); 6] = [
     ("src/lib.rs", "declares the module"),
-    ("src/main.rs", "turns the measurements and the log on at the start"),
-    ("src/app/mod.rs", "the field of the app"),
-    ("src/app/count.rs", "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background"),
-    ("src/app/files.rs", "the tick that writes the log"),
+    ("src/core/app/mod.rs", "the field of the app"),
+    ("src/core/app/new.rs", "the start makes the field, with the measurements on where the machine of the start says so"),
+    ("src/core/app/count.rs", "the one place where the actions of the keymap are counted and timed, with the input, the draw and the work in the background"),
+    ("src/runtime/driver.rs", "the driver of the tests: the read of an input event, as the terminal loop marks it"),
     ("src/telemetry/mod.rs", "deletes the old folder `responsiveness/` of the data folder (TELEM-14)"),
-    ("src/tui/mod.rs", "the terminal loop: the read of each input event and the end of each draw"),
 ];
 
 /// The words that use the measurements: the module, and the marks of the input and of the draw.
@@ -129,11 +130,12 @@ fn actions_hold_no_measurement_code() {
         })
         .collect();
     let other: Vec<&String> = users.iter().filter(|f| !HOOKS.iter().any(|(h, _)| h == f)).collect();
-    assert!(other.is_empty(), "these files measure time outside the one place (RESP-2); measure in App::did:\n{other:#?}");
-    let count = std::fs::read_to_string(root.join("src/app/count.rs")).unwrap();
-    assert_eq!(count.matches("self.responsiveness.ran(").count(), 1, "one call, in the hook that every action passes");
-    let tui = std::fs::read_to_string(root.join("src/tui/mod.rs")).unwrap();
-    assert_eq!((tui.matches(".input_at(").count(), tui.matches(".drawn_at(").count()), (1, 1), "the loop marks each input and each draw once");
+    assert!(other.is_empty(), "these files measure time outside the one place (RESP-2); measure in `count::did`:\n{other:#?}");
+    let count = std::fs::read_to_string(root.join("src/core/app/count.rs")).unwrap();
+    assert_eq!(count.matches(".responsiveness.ran(").count(), 1, "one call, in the hook that every action passes");
+    // The loop tells the end of a draw in one place: `Writes::drawn` of its frame (VIEW-10).
+    let (step, tui) = (std::fs::read_to_string(root.join("src/core/app/step.rs")).unwrap(), std::fs::read_to_string(root.join("src/runtime/terminal_frame.rs")).unwrap());
+    assert_eq!((step.matches("count::input_read(app)").count(), tui.matches("Msg::Drawn").count()), (1, 1), "the step of the core marks each input once, and the loop each draw once");
 }
 
 // RESP-1: the time starts when the input thread reads the event, not when the loop takes it from
@@ -141,14 +143,14 @@ fn actions_hold_no_measurement_code() {
 #[tokio::test]
 async fn the_time_starts_at_the_read_of_the_event() {
     let root = repo("responsiveness-read", &[(NOTE, "# A\n\nSome text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-responsiveness-data-read-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-responsiveness-data-read-{}", zendo::runtime::test_folder::tag())));
     let mut a = timing(&root, &data);
     draw(&mut a, 140, 30);
-    let read = Instant::now();
+    let read = ahead(&a);
     a.drawn_at(read);
     // The loop takes the key 400 ms after the input thread read it.
     let key = ratatui::crossterm::event::Event::Key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
-    zendo::tui::on_input(&mut a, zendo::tui::Input { event: key, read });
+    a.input(key, read);
     draw(&mut a, 140, 30);
     a.drawn_at(read + Duration::from_millis(410));
     assert_eq!(waits(&a, Pane::Global, "toggle_tree"), [Some(410)], "410 ms from the read");

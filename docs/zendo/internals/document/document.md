@@ -1,5 +1,6 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "../internals.md"
@@ -7,8 +8,9 @@ prev: "../file-writes/file-writes.md"
 children:
   - "document-edits.md"
   - "annotations.md"
+  - "large-documents.md"
 level: "the layers of a document and the part that owns each layer: the text and the geometry in the model, the decoration in the cache of the view"
-note: "Draft from the chapter The document of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter The document of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # The document
@@ -17,7 +19,8 @@ Sources: the chapter
 [The document: text, geometry and decoration](../../../book/15-document.md) of the zendo book.
 
 Parent: [Internals of the TUI](../internals.md). Children:
-[Open, edit and parse](document-edits.md) and [Annotations](annotations.md). What the user sees of
+[Open, edit and parse](document-edits.md), [Annotations](annotations.md) and
+[Large documents](large-documents.md). What the user sees of
 a document is in [Notes](../../notes.md), [Write mode](../../write.md) and
 [Code files](../../files/files-code.md).
 
@@ -67,26 +70,26 @@ does not wrap: one line of the text is one row on the screen.
 
 ### Acceptance tests
 
-**`an_edit_changes_the_text_and_its_version`** (unit test, not written yet; verifies DOC-1)
+**`an_edit_changes_the_text_and_its_version`** (unit test, `src/core/editor_tests.rs`; verifies DOC-1)
 
 - Given a model with a note in write mode.
 - When the message of a typed symbol comes, and then the view draws two times.
 - Then the text has the symbol and a new version after the message, and the draws change neither.
 
-**`update_moves_the_cursor_by_screen_rows`** (unit test, not written yet; verifies DOC-2)
+**`update_moves_the_cursor_by_screen_rows`** (`tests/layout.rs`; verifies DOC-2)
 
 - Given a model with a paragraph that wraps to three rows, the cursor on its first row, an empty
   cache, and no frame drawn.
 - When the message of the key `j` comes.
 - Then the cursor is on the second row of the same paragraph.
 
-**`the_highlight_moves_nothing`** (unit test, not written yet; verifies DOC-3)
+**`the_highlight_moves_nothing`** (unit test; verifies DOC-3)
 
 - Given a model with a note that has a code block, and no decoration in the cache.
 - When the view draws, the decoration comes, and the view draws again.
 - Then the symbols, the cursor and the hit map of the two frames are equal, and only styles differ.
 
-**`the_cursor_stays_on_its_symbol_after_a_resize`** (unit test, not written yet; verifies DOC-4)
+**`the_cursor_stays_on_its_symbol_after_a_resize`** (`tests/document_text.rs`; verifies DOC-4)
 
 - Given a model with the cursor on a symbol in the third row of a wrapped paragraph.
 - When the message of a narrower screen comes.

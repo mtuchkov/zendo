@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "commands.md"
 next: "view.md"
 level: "the model as the one place of the state: what it holds, who changes it, and its shape"
-note: "Draft from the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter The model (Model) of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented."
 ---
 
 # The model
@@ -57,20 +58,20 @@ The model is large, so it is a tree of parts: see [Components](components.md).
 
 ### Acceptance tests
 
-**`a_copy_of_the_model_gives_the_same_screen`** (unit test, not written yet; verifies MODEL-1)
+**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/view.rs`; verifies MODEL-1)
 
 - Given the model at the end of a scenario with an open document, a selection and a chat.
 - When the test copies the model and draws the copy with the same cache and the same time.
 - Then the screen of the copy is equal to the screen of the scenario.
 
-**`the_model_holds_no_handle`** (unit test, not written yet; verifies MODEL-2)
+**`the_model_holds_no_handle`** (unit test; verifies MODEL-2)
 
 - Given the source code of the core.
 - When the test looks in the types of the model for a channel, a handle of a task, a thread or a
   process, and a file.
 - Then it finds none.
 
-**`only_update_changes_the_model`** (unit test, not written yet; verifies MODEL-3)
+**`only_update_changes_the_model`** (unit test, `tests/core_update.rs`, a ratchet until the end of the move; verifies MODEL-3)
 
 - Given the source code of the core.
 - When the test looks for the functions that get the model for a change.
@@ -84,3 +85,4 @@ The model is large, so it is a tree of parts: see [Components](components.md).
 | MODEL-4 | Ubiquitous | `update` shall change the model in place and shall not build a new model for each message. | User, 2026-11-20 |
 | MODEL-5 | Ubiquitous | For a thing of the runtime or of a service, the model shall keep only what is known about it, such as "connected", "busy", or the number of the search that runs. | User, 2026-11-20 |
 | MODEL-6 | Ubiquitous | The types of the model shall not be able to hold a state that cannot exist: data that exists only in one mode shall be inside the variant of that mode. | User, 2026-11-20 |
+| MODEL-7 | Ubiquitous | The model of a thread shall hold the wrapped rows of each item and the ranges of their kinds at the width of the chat pane, and the view shall draw the rows of its window from them and shall change none. | User, 2026-12-03 |

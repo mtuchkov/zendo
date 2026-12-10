@@ -1,6 +1,7 @@
 ---
 status: "draft"
 date: "2026-11-17"
+note: "ADR 0028 changes the mechanism: the thread of git and its poll become a command and a subscription of the runtime (ASYNC-3, SUB-2). The decisions for the user stay: git does not stall the UI."
 sources:
   - "Issue #5: the UI freezes on a switch of the agent session, and `claude` processes pile up."
   - "The user, 2026-11-17: move the git of the tree off the UI thread, show a git error, and capture the decisions as an ADR, not as new requirement identifiers."

@@ -1,0 +1,214 @@
+//! A large document whose text stays on disk (A6b draft, the read off the loop): the owners of the
+//! windows of the documents (`text::windows`), one for each document, in a registry that routes
+//! the answers of the runtime to them (`registry`). An owner asks the runtime for one streaming
+//! scan of the file, then for the reads of the head and the tail, of the place round the view, and
+//! of the place ahead of it; each read is a command with a ticket, off the loop (`owner`), and its
+//! answer goes into the windows (`answer`).
+//!
+//! The scan gives the stamp of the file (size, times, device and inode) and a sum of the bytes of
+//! each block of the index; each read names the stamp and the sums of its blocks, and a read of a
+//! file that is not the file of the scan answers `Failure::Changed` (A6W-2, A6W-22). The owner
+//! then scans again. A file that only grew is news, not a change (A6W-31): a read of it answers
+//! its text with `grown`, a scan that saw it grow answers what it read with `more`, and the next
+//! scan extends the index once the blocks of the windows, of the read that saw the last change, of
+//! a spot that goes round the file, the last whole block and the last part still have their sums:
+//! the windows stay (A6W-20, A6W-30, A6W-40, A6W-41). A file that changes at each scan is told as a
+//! failure after `RETRIES` changes in a row, and is scanned again only when the watch tells that
+//! it changed (`touched`); a touch while a scan runs waits for it (A6W-43). A late read never pushes the window of the view out of the
+//! ring (A6W-3, A6W-21). The text of a read is copied into the ring on the loop: the ring is one
+//! buffer of the model, which a thread of the runtime cannot write (MODEL-2).
+use std::borrow::Cow;
+use std::ops::Range;
+use std::path::PathBuf;
+use std::time::SystemTime;
+
+use crate::core::app::Task;
+use crate::core::shared::Ticket;
+use crate::text::windows::{Kind, LineIndex, Read};
+
+mod answer;
+mod draft;
+mod editing;
+mod owner;
+mod place;
+mod registry;
+mod view;
+mod write;
+
+pub use draft::{Base, Draft, Saved, Sized, Waiting, Written};
+pub use editing::{CONFLICT, Edit};
+pub use owner::Large;
+pub use write::{Op, Writing};
+pub use registry::{LargeDocs, LargeEvent, Step};
+pub use view::{Move, View};
+
+impl super::Docs {
+    /// The large documents, and the read view of the one that the note pane shows (A6b draft).
+    pub fn large(&self) -> &LargeDocs {
+        &self.large
+    }
+
+    /// The read view of the large document that the note pane shows, while it is the current
+    /// document.
+    pub fn large_view(&self) -> Option<&View> {
+        self.large.shown().filter(|view| self.files.current().map(std::path::PathBuf::as_path) == Some(view.path()))
+    }
+}
+
+/// The changes of the file in a row, with no good read of the part whose read saw the last change
+/// between them, after which the owner stops and tells `CHANGING` (A6W-20, A6W-40).
+pub const RETRIES: u32 = 3;
+
+/// The failure of a file that changes while zendo reads it.
+pub const CHANGING: &str = "the file changes while zendo reads it";
+
+/// The request of a document whose task a cancel names: the scan, the read of a window kind, or
+/// the read ahead of the view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Part {
+    Index,
+    Head,
+    Tail,
+    Place,
+    Ahead,
+    /// The save of the edits (DOC-31).
+    Save,
+}
+
+impl From<Kind> for Part {
+    fn from(kind: Kind) -> Self {
+        match kind {
+            Kind::Head => Part::Head,
+            Kind::Tail => Part::Tail,
+            Kind::Place => Part::Place,
+        }
+    }
+}
+
+/// The file as a scan saw it (A6W-2, A6W-22): its bytes, the time of its last change, the time of
+/// the last change of its inode (which `touch -r` and `cp -p` do not set back), with nanoseconds,
+/// and its device and inode, which a file put in its place by a rename changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stamp {
+    pub len: u64,
+    pub modified: Option<SystemTime>,
+    pub changed: Option<(i64, i64)>,
+    pub file: Option<(u64, u64)>,
+}
+
+/// A scan of the file: its line index, the sum of the bytes of each block of the index (the last
+/// block as far as the file goes), and its stamp.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scan {
+    pub index: LineIndex,
+    pub sums: Vec<u64>,
+    pub stamp: Stamp,
+}
+
+/// What a read checks: the stamp of the scan, and the sums of the blocks of the read from the
+/// block `first`, each of `block` bytes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Check {
+    pub stamp: Stamp,
+    pub block: u64,
+    pub first: u64,
+    pub sums: Vec<u64>,
+}
+
+/// Why a scan or a read gave no text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// The file is not the file of the scan: another stamp, other bytes, a short read, or no file.
+    Changed,
+    /// The read asked for bytes past the end of the file of the scan, or for too many: a defect
+    /// of the plan, not a change (A6W-23).
+    Past { end: u64, len: u64 },
+    /// The file does not read, with the words of the error.
+    Failed(String),
+}
+
+impl Failure {
+    /// The words for the view.
+    pub fn words(&self) -> String {
+        match self {
+            Failure::Changed => CHANGING.into(),
+            Failure::Past { end, len } => format!("a read to byte {end} is past the end of the file, {len} bytes"),
+            Failure::Failed(words) => words.clone(),
+        }
+    }
+}
+
+/// What the owner of a large document asks the runtime: it answers with a `LargeMsg`.
+#[derive(Clone, Debug)]
+pub enum LargeCmd {
+    /// Scan the file `path` once, as a stream, for its line index, its sums and its stamp; a file
+    /// that only grew since the scan `known` is read from its old end, once the bytes `held` (of the
+    /// windows, of the read that saw the last change, and of the spot) have their sums (A6W-20,
+    /// A6W-30, A6W-40, A6W-41).
+    Index { doc: u64, ticket: Ticket, path: PathBuf, known: Option<Box<Scan>>, held: Vec<Range<u64>> },
+    /// Read the bytes of `read` of the file `path`, and only them, for `part`, if the file is
+    /// still the file that `check` names.
+    Read { doc: u64, part: Part, ticket: Ticket, path: PathBuf, read: Read, check: Box<Check> },
+    /// Save the edits of `draft` over the file `path` if it still has the bytes of the base of the
+    /// draft (DOC-31, A6W-102). It goes in order with the writes of the documents (WRITE-1).
+    Save { doc: u64, ticket: Ticket, path: PathBuf, draft: Box<Draft> },
+}
+
+/// The answer of a `LargeCmd`, with its document and ticket.
+#[derive(Debug)]
+pub enum LargeMsg {
+    /// `grown`: the scan extended the index of its `known` scan; `more`: the file grew while the
+    /// scan read it, and the scan holds the bytes up to the length at its start (A6W-31).
+    Indexed { doc: u64, ticket: Ticket, answer: Result<Box<Scan>, Failure>, grown: bool, more: bool },
+    /// `grown`: the file grew since the scan; the text of the read is right all the same.
+    Read { doc: u64, part: Part, ticket: Ticket, read: Read, answer: Result<Vec<u8>, Failure>, grown: bool },
+    /// What the save of `path` did, or the words of its failure.
+    Saved { doc: u64, ticket: Ticket, path: PathBuf, answer: Result<Saved, String> },
+}
+
+impl LargeCmd {
+    /// The task of the command, which a cancel names: the document, the part and the ticket.
+    pub fn task(&self) -> (Task, Ticket) {
+        match self {
+            LargeCmd::Index { doc, ticket, .. } => (Task::Large(*doc, Part::Index), *ticket),
+            LargeCmd::Read { doc, part, ticket, .. } => (Task::Large(*doc, *part), *ticket),
+            LargeCmd::Save { doc, ticket, .. } => (Task::Large(*doc, Part::Save), *ticket),
+        }
+    }
+
+    /// The answer of the command when it did not run to its end, with the words `error`.
+    pub fn failed(self, error: String) -> LargeMsg {
+        match self {
+            LargeCmd::Index { doc, ticket, .. } => LargeMsg::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
+            LargeCmd::Read { doc, part, ticket, read, .. } => LargeMsg::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
+            LargeCmd::Save { doc, ticket, path, .. } => LargeMsg::Saved { doc, ticket, path, answer: Err(error) },
+        }
+    }
+}
+
+impl LargeMsg {
+    /// The document that the answer is for.
+    pub fn doc(&self) -> u64 {
+        match self {
+            LargeMsg::Indexed { doc, .. } | LargeMsg::Read { doc, .. } | LargeMsg::Saved { doc, .. } => *doc,
+        }
+    }
+}
+
+/// A line of the view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Row<'a> {
+    /// The whole line, without its terminator.
+    Text(Cow<'a, str>),
+    /// The start of a line that is longer than its window.
+    Cut(Cow<'a, str>),
+    /// No window holds the line yet: its read waits or is still to ask.
+    Loading,
+    /// No window holds the line, and the last scan or read failed: `Large::failed` tells why
+    /// (A6W-24).
+    Failed,
+}
+
+#[cfg(test)]
+#[path = "large_tests.rs"]
+mod tests;

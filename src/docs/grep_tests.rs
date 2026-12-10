@@ -3,7 +3,7 @@ use std::time::Duration;
 
 /// A folder of its own for each test, with the given files.
 fn dir(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-grep-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-grep-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     for (p, text) in files {
         let p = d.join(p);
@@ -93,7 +93,7 @@ fn a_stopped_search_gives_nothing() {
 #[test]
 fn the_worker_answers_the_last_query_only() {
     let root = dir("worker", &[("docs/a.md", "# A\n\nalpha\n"), ("docs/b.md", "# B\n\nbeta\n")]);
-    let w = Worker::start(Default::default());
+    let w = Worker::start(Default::default(), walk);
     w.walk(vec![root.clone()]);
     w.search(1, Ask::Text { query: "alpha".into(), regex: false });
     w.search(2, Ask::Text { query: "beta".into(), regex: false });
@@ -108,5 +108,17 @@ fn the_worker_answers_the_last_query_only() {
     assert!(got.iter().any(|o| matches!(o, Out::Files(f) if f.len() == 2)), "the list of files");
     let hits: Vec<_> = got.iter().filter_map(|o| if let Out::Hits { seq, hits } = o { Some((*seq, hits.len())) } else { None }).collect();
     assert_eq!(hits, vec![(2, 1)], "only the last query");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-24, FIND-37: find walks no backup `name~~` of zendo, so its text gives no hit; the `name~`
+// of another editor is a file of the user.
+#[test]
+fn find_shows_no_backup_of_zendo() {
+    let root = dir("backups", &[("docs/a.md", "# A\n\nzebra\n"), ("docs/a.md~~", "# A\n\nzebra\n"), ("docs/b.md~", "# B\n")]);
+    let walked: Vec<String> = walk(std::slice::from_ref(&root)).iter().map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect();
+    assert_eq!(walked, ["docs/a.md", "docs/b.md~"]);
+    let hits = run(&root, &Ask::Text { query: "zebra".into(), regex: false });
+    assert_eq!(paths(&hits, &root), ["docs/a.md"]);
     let _ = std::fs::remove_dir_all(&root);
 }

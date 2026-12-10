@@ -65,21 +65,21 @@ fn the_media_type_comes_from_the_extension() {
     assert_eq!(media_type(std::path::Path::new("a")), "image/png");
 }
 
-// FLOAT-19, FLOAT-23: the asker knows the questions without an answer, so a closed float does not
-// ask again while its question runs.
+// NAMES-21: a question to a `claude` that is not there gives its error, not a panic.
 #[test]
-fn the_asker_keeps_the_open_questions_until_their_answers() {
-    let mut asker = Asker::default();
+fn a_question_without_the_cli_gives_an_error() {
     let api = Api { path: "/no/such/claude".into(), model: "m".into(), effort: None, env: Default::default() };
-    let q = Question::Image("/tmp/a.png".into());
-    asker.ask(&api, q.clone(), "name it".into(), None);
-    assert_eq!(asker.open(), std::slice::from_ref(&q));
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let mut got = Vec::new();
-    while got.is_empty() && std::time::Instant::now() < end {
-        got = asker.answers();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+    assert!(ask(&api, &Question::Keys(1), "name it", None).is_err());
+}
+
+// WRITE-20 (A7R-7): the question about lost changes has a system prompt of its own that asks for a
+// short explanation; the other questions keep the one that asks for a few words.
+#[test]
+fn the_explanation_of_lost_changes_has_its_own_system_prompt() {
+    let lost = Question::Lost(1).system();
+    assert!(lost.contains("explain") && !lost.contains("few words"), "{lost}");
+    let title = Question::Title { opened: chrono::Local::now(), old: None };
+    for other in [Question::Keys(1), Question::Image("a.png".into()), Question::Name { n: 0, id: "s".into() }, title] {
+        assert!(other.system().contains("few words"), "{other:?}");
     }
-    assert!(matches!(&got[..], [(a, Err(_))] if *a == q), "{got:?}");
-    assert!(asker.open().is_empty());
 }

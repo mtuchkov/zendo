@@ -1,0 +1,122 @@
+//! The chip window as a component (COMP-1, COMP-4; CLAUDE-48 to CLAUDE-56, CLAUDE-63 to
+//! CLAUDE-65): what a chip of the chat input or of a message brings, after a double-click, and the
+//! choice of the open document above the input. Its model is the composer of a session; the
+//! parent gives the session, the document and the time, and opens the file of a chip with the
+//! runtime (COMP-7).
+use crate::agent::Attachment;
+use super::composer::chip_view::{ChipView, context_lines};
+use super::composer::chips;
+use super::Composer;
+use crate::core::shared::{CHAT_MARK, Ticket};
+use crate::docs::disk::Opened;
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// A message of the chip window.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// A click on a chip of the input; the second one of a double-click opens it.
+    ClickChip { label: String, at: Instant },
+    /// A click on a chip of a message; the second one of a double-click opens it (CLAUDE-63).
+    ClickMessage { content: String, at: Instant },
+    /// The file of a chip gave its text, opened in the program of the system, or did neither
+    /// (CLAUDE-49, CLAUDE-52, CLAUDE-53).
+    Opened { ticket: Ticket, label: String, opened: Opened },
+    /// Show a text that is no chip, such as the output of a step whose line is past the end of
+    /// its file, in the window with the style of text from the chat (INTER-15).
+    Show { label: String, lines: Vec<String> },
+    /// Move the scroll of the window, in rows of `width` cells (CLAUDE-50).
+    Scroll { by: super::composer::chip_view::ChipMove, width: usize },
+    /// `esc` closes the window (CLAUDE-51).
+    Close,
+    /// A click on the line of the open document `id` with the stamp of its text (CLAUDE-55).
+    ToggleDoc { id: String, stamp: u64 },
+    /// Another document or another text selects the open document again (CLAUDE-56).
+    SyncDoc { id: String, stamp: u64 },
+}
+
+/// What the chip window tells its parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// The runtime opens the file of a chip; the answer comes with the ticket.
+    Fetch { ticket: Ticket, label: String, path: PathBuf, image: bool },
+    /// A line for the status bar.
+    Flash(String),
+    /// The open of a file with this ticket is old: a new one replaced it, or the window closed
+    /// (TICKET-6, TICKET-7).
+    Cancel(Ticket),
+}
+
+/// The update of the window of a chip.
+pub fn update(composer: &mut Composer, msg: Msg) -> Vec<Out> {
+    composer.window(msg)
+}
+
+impl Composer {
+    fn window(&mut self, msg: Msg) -> Vec<Out> {
+        match msg {
+            Msg::ClickChip { label, at } if self.double_click(&label, at) => {
+                let Some(chip) = self.chips().iter().find(|c| c.label == label).cloned() else { return Vec::new() };
+                let name = label.trim_matches([chips::OPEN, chips::CLOSE]).to_string();
+                return self.open_source(name, chip.attach, chip.context);
+            }
+            Msg::ClickMessage { content, at } if self.double_click(&content, at) => return self.open_message_chip(&content),
+            Msg::ClickChip { .. } | Msg::ClickMessage { .. } => {}
+            Msg::Opened { ticket, label, opened } if self.view_opened(ticket) => {
+                let view = |lines, style| Some(ChipView::new(label.clone(), lines, style));
+                match opened {
+                    Opened::Text(text) => self.view = view(text.lines().map(|l| (l.to_string(), false)).collect(), usize::from(label.starts_with(CHAT_MARK))),
+                    Opened::Outside => return vec![Out::Flash(format!("{label} opens in the program of the system"))],
+                    Opened::Failed(text) => self.view = view(vec![(text, false)], 2),
+                }
+            }
+            Msg::Opened { .. } => {}
+            Msg::Show { label, lines } => {
+                // An open of a chip file that is still on its way does not replace this text.
+                let (_, replaced) = self.open_view();
+                self.view = Some(ChipView::new(label, lines.into_iter().map(|l| (l, false)).collect(), 1));
+                return replaced.map(Out::Cancel).into_iter().collect();
+            }
+            Msg::Scroll { by, width } => self.scroll_view(by, width),
+            Msg::Close => return self.close_view().map(Out::Cancel).into_iter().collect(),
+            Msg::ToggleDoc { id, stamp } => self.toggle_doc(&id, stamp),
+            Msg::SyncDoc { id, stamp } => self.sync_doc(&id, stamp),
+        }
+        Vec::new()
+    }
+
+    /// What a chip of a message brings, from the text in its marks: `@` and a file, or its text;
+    /// a chip with only a label says that zendo does not know (CLAUDE-65).
+    fn open_message_chip(&mut self, content: &str) -> Vec<Out> {
+        let name = chips::label_of(content);
+        if chips::unknown(content) {
+            let lines = vec![("zendo does not know what this chip brought".to_string(), true)];
+            self.view = Some(ChipView::new(name, lines, 0));
+            return Vec::new();
+        }
+        let body = chips::body_of(content);
+        match chips::unescape(body).strip_prefix('@').filter(|p| !p.contains('\n')) {
+            Some(p) => self.open_source(name, Some(Attachment::of(PathBuf::from(p))), None),
+            None => self.open_source(name, None, Some(body.to_string())),
+        }
+    }
+
+    /// The window of a chip with its text; the runtime opens its file, and the window or the
+    /// program of the system shows it with the answer. The text shows without its escapes
+    /// (CLAUDE-61).
+    fn open_source(&mut self, name: String, attach: Option<Attachment>, context: Option<String>) -> Vec<Out> {
+        if let Some(a) = attach {
+            let image = matches!(a, Attachment::Image(_));
+            let (ticket, replaced) = self.open_view();
+            return replaced.map(Out::Cancel).into_iter().chain([Out::Fetch { ticket, label: name, path: a.path().to_path_buf(), image }]).collect();
+        }
+        let style = usize::from(name.starts_with(CHAT_MARK));
+        let lines = context.map(|ctx| context_lines(&chips::unescape(&ctx))).unwrap_or_default();
+        self.view = Some(ChipView::new(name, lines, style));
+        Vec::new()
+    }
+}
+
+#[cfg(test)]
+#[path = "window_tests.rs"]
+mod tests;

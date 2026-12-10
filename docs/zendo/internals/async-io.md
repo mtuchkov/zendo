@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "subscriptions.md"
 next: "tickets-and-cancellations.md"
 level: "the UI loop that never waits, the executor of commands, blocking calls, and heavy calculations as commands"
-note: "Draft from the chapter Async IO of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Async IO of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-08 the user asked for its acceptance tests; with them in the code, the status is implemented."
 ---
 
 # Async IO
@@ -65,26 +66,26 @@ the result comes, the view shows the old result from the cache or a placeholder
 
 ### Acceptance tests
 
-**`a_key_is_handled_while_a_command_runs`** (scenario test with fake services, not written yet; verifies ASYNC-1)
+**`a_key_is_handled_while_a_command_runs`** (scenario test with fake services, `src/runtime/terminal_scenario_tests.rs`; verifies ASYNC-1)
 
 - Given the runtime with a fake disk that holds the answer of a delete.
 - When the user confirms the delete of a file, and then moves the cursor of the tree two times.
 - Then the screen shows the cursor on its new row while the delete still runs.
 
-**`a_burst_of_messages_gives_one_frame`** (scenario test with fake services, not written yet; verifies ASYNC-2)
+**`a_burst_of_messages_gives_one_frame`** (scenario test with fake services, `src/runtime/terminal_scenario_tests.rs`; verifies ASYNC-2)
 
 - Given the runtime with a fake agent and a fake terminal that counts the frames.
 - When the agent sends 50 parts of text before the loop takes the next message.
 - Then `update` gets 50 messages, and the loop draws one frame with all the text.
 
-**`a_blocking_call_does_not_hold_the_executor`** (scenario test with fake services, not written yet; verifies ASYNC-3)
+**`a_blocking_call_does_not_hold_the_executor`** (scenario test with fake services, `src/runtime/executor_tests.rs`; verifies ASYNC-3)
 
 - Given the executor with one thread of the asynchronous runtime, and a fake disk whose read blocks
   its thread until the test lets it go.
 - When a command of that read runs, and then a command to the fake agent.
 - Then the answer of the agent comes to the core while the read still blocks.
 
-**`a_heavy_calculation_is_a_command`** (unit test, not written yet; verifies ASYNC-4)
+**`a_heavy_calculation_is_a_command`** (unit test; verifies ASYNC-4)
 
 - Given a model that opens a large file whose highlight is not in the cache.
 - When the message with the text of the file comes.

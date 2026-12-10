@@ -1,7 +1,7 @@
 use super::*;
 
 fn repo(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-tree-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     for f in [
         "README.md",
@@ -196,7 +196,7 @@ fn an_entry_with_more_paths_shows_its_files_as_one_flat_list() {
 
 /// A notes folder outside the repository, as in a notes repo, with one note.
 fn notes_folder(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-tree-notes-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-notes-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("2026-11-13-idea.md"), "# Idea\n").unwrap();
@@ -272,33 +272,38 @@ fn a_worktree_path_names_its_worktree() {
     assert_eq!(worktree::split(".worktrees/12"), None);
 }
 
-// FILES-79, ADR 0009: the text view walks the files on a thread: a scan returns at once, and
-// `poll` takes the files when the walk ends.
+// FILES-79, ADR 0009, TICKET-1: the text view asks for a walk and does not wait for it; the tree
+// takes the files when the answer comes, and only for the view that still shows.
 #[test]
 fn the_text_view_walks_off_the_ui_thread() {
-    let root = std::env::temp_dir().join(format!("zendo-tree-text-walk-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-text-walk-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("src/a.rs"), "fn a() {}\n").unwrap();
     std::fs::write(root.join("b.bin"), [0u8, 1, 2]).unwrap();
     let mut t = Tree { view: View::Text, ..Default::default() };
-    t.scan(&root);
-    assert!(t.walking(), "the walk runs on its thread");
+    let scan = t.scan(&root).expect("a scan to do");
+    assert!(t.walking(), "the walk runs away from the tree");
     assert!(t.files.is_empty(), "the scan does not wait for the walk");
-    let end = Instant::now() + Duration::from_secs(10);
-    while !t.poll() {
-        assert!(Instant::now() < end, "timeout");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    assert_eq!(t.scan(&root), None, "the same scan runs already");
+    assert!(t.scanned(perform(scan.clone()), Instant::now()));
     assert_eq!(t.files, vec![PathBuf::from("src/a.rs")], "text files only");
-    assert!(!t.walking());
+    assert!(!t.walking() && !t.stale());
+    // The view changed while a walk ran: its answer is for a scan that the tree waits for no more.
+    t.scanned = None;
+    let old = t.scan(&root).expect("a scan to do");
+    t.view = View::Docs;
+    let docs = t.scan(&root).expect("the scan of the new view");
+    assert!(!t.scanned(perform(old), Instant::now()), "an old answer is discarded");
+    assert!(t.scanned(perform(docs), Instant::now()));
+    assert!(t.files.is_empty(), "the docs view has no markdown file here");
     let _ = std::fs::remove_dir_all(&root);
 }
 
 // SESSIONS-23: agent session 0 has no worktree; agent session 1 has `.worktrees/1`.
 #[test]
 fn session_0_has_no_worktree() {
-    let root = std::env::temp_dir().join(format!("zendo-tree-session-1-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-session-1-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     crate::repo::tests::make_repo(&root);
     for (n, git_dir) in [(1, "../../.git"), (2, "../../.git"), (3, "nowhere")] {
@@ -309,5 +314,89 @@ fn session_0_has_no_worktree() {
     assert_eq!(worktree::of(&root, 0), None, "session 0: the main checkout");
     assert_eq!(worktree::of(&root, 1), Some(PathBuf::from(".worktrees/1")));
     assert_eq!(worktree::of(&root, 2), Some(PathBuf::from(".worktrees/2")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-87: a file that zendo moved twice pairs its first and its last place; a move back to the
+// first place is no move (the review of W1, W1-2).
+#[test]
+fn the_moves_of_zendo_follow_a_file() {
+    let mut t = Tree::default();
+    let p = |s: &str| PathBuf::from(s);
+    t.moved_here(p("b.md"), p("c.md"));
+    t.moved_here(p("c.md"), p("d.md"));
+    assert_eq!(t.own_moves(), [(p("b.md"), p("d.md"))]);
+    t.moved_here(p("d.md"), p("b.md"));
+    assert!(t.own_moves().is_empty(), "back at its first place");
+}
+
+// FILES-87: a move of zendo goes from the state when git no longer lists its places; not on an error
+// of git, not in the view of the main checkout for a worktree, and not on the first answer after the
+// move (the review of W1, W1-10).
+#[test]
+fn a_move_of_zendo_goes_only_when_git_no_longer_lists_it() {
+    let p = |s: &str| PathBuf::from(s);
+    let (wt, mv) = (p(".worktrees/1"), (p(".worktrees/1/b.md"), p(".worktrees/1/c.md")));
+    let mut t = Tree::default();
+    t.moved_here(mv.0.clone(), mv.1.clone());
+    t.take_changes(wt.clone(), Ok(Vec::new()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "a scan that started before the move");
+    t.take_changes(wt.clone(), Err("git failed".into()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "an error of git");
+    t.take_changes(p(""), Ok(Vec::new()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "the main checkout does not list the worktrees");
+    t.take_changes(wt.clone(), Ok(Vec::new()));
+    assert!(t.own_moves().is_empty(), "git lists neither place");
+    // The answers for worktree 1 leave the moves of the main checkout and of worktree 2.
+    let (main, other) = ((p("docs/a.md"), p("docs/b.md")), (p(".worktrees/2/x.md"), p(".worktrees/2/y.md")));
+    t.set_own_moves(vec![main.clone(), other.clone(), mv]);
+    t.take_changes(wt.clone(), Ok(Vec::new()));
+    t.take_changes(wt, Ok(Vec::new()));
+    assert_eq!(t.own_moves(), [main, other], "the moves of other folders stay");
+}
+
+// FILES-87: a move stays fresh until an answer for its own folder: an answer for the main checkout
+// or for another worktree does not count (the review of W1, W1-10).
+#[test]
+fn a_move_stays_fresh_until_an_answer_for_its_folder() {
+    let p = |s: &str| PathBuf::from(s);
+    let (wt, mv) = (p(".worktrees/1"), (p(".worktrees/1/b.md"), p(".worktrees/1/c.md")));
+    let mut t = Tree::default();
+    t.moved_here(mv.0.clone(), mv.1.clone());
+    t.take_changes(p(""), Ok(Vec::new()));
+    t.take_changes(p(".worktrees/2"), Ok(Vec::new()));
+    t.take_changes(wt.clone(), Ok(Vec::new()));
+    assert_eq!(t.own_moves(), std::slice::from_ref(&mv), "the first answer for its folder keeps it");
+    t.take_changes(wt, Ok(Vec::new()));
+    assert!(t.own_moves().is_empty(), "the next one does not");
+}
+
+// WRITE-24: no view of the tree lists a backup `name~~` of zendo: not in the repository, not in a
+// worktree, not in the notes folder; the `name~` of another editor is a file of the user, and the
+// text view lists it.
+#[test]
+fn the_tree_shows_no_backup_of_zendo() {
+    let root = repo("backups");
+    for f in ["docs/notes/a.md~~", "svc/orders/src/main.rs~~", ".worktrees/1/docs/w.md", ".worktrees/1/docs/w.md~~"] {
+        std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
+        std::fs::write(root.join(f), "# x\n").unwrap();
+    }
+    std::fs::write(root.join("docs/notes/a.md~"), "# emacs\n").unwrap();
+    let wt = Some(PathBuf::from(".worktrees/1"));
+    let wants = [
+        Want::Under { under: root.clone(), text: true },
+        Want::Under { under: root.join("docs"), text: false },
+        Want::Text { worktree: None },
+        Want::Text { worktree: wt.clone() },
+        Want::Worktree { worktree: wt },
+    ];
+    for want in wants {
+        let found = perform(Scan { root: root.clone(), want: want.clone(), notes: Some(root.join("docs/notes")), named: Vec::new() });
+        let all: Vec<String> = found.files.iter().chain(&found.notes_files).map(|p| p.display().to_string()).collect();
+        assert!(!all.iter().any(|f| f.ends_with("~~")), "{want:?}: {all:?}");
+        assert!(!all.is_empty(), "{want:?} lists files");
+    }
+    let text = perform(Scan { root: root.clone(), want: Want::Text { worktree: None }, notes: None, named: Vec::new() });
+    assert!(text.files.contains(&PathBuf::from("docs/notes/a.md~")), "{:?}", text.files);
     let _ = std::fs::remove_dir_all(&root);
 }

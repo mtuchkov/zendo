@@ -11,6 +11,8 @@ fn git(dir: &str, args: &[&str]) -> Option<String> {
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    // install-dev.sh marks its build (CMD-29); a later build without the mark is built again.
+    println!("cargo:rerun-if-env-changed=ZENDO_DEV_BUILD");
     let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let Some(commit) = git(&dir, &["rev-parse", "HEAD"]) else { return };
     // Untracked files do not count: cargo's own checkout has an untracked `.cargo-ok`.

@@ -1,7 +1,7 @@
 //! The ids of zendo sessions: `0` to `4` for the agent sessions, and `<parent>-<n>` for the forks of
 //! one (FORK-1). The board and its journal keep an id as a number: a fork `p-n` is
 //! `(p + 1) * FORKS + n`, so that the journal keeps its form and old entries stay valid.
-use crate::app::SESSIONS;
+use crate::core::app::SESSIONS;
 
 /// The room for the numbers of the forks of one parent.
 pub const FORKS: usize = 100;

@@ -9,7 +9,7 @@ fn env_off(keys: &[&str]) -> config::AgentEnv {
 /// The paths of a doctor run with `env`, whose agents are off for `agents_off`.
 fn paths(env: config::AgentEnv, agents_off: Option<String>) -> Paths {
     let p = std::path::PathBuf::from("/r");
-    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml") }
+    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml"), locks: p.join("locks") }
 }
 
 /// The decision about the agents for `env`, with `answer` typed in a terminal, or no terminal.
@@ -74,7 +74,7 @@ fn a_broken_profile_dirs_stops_the_agents_without_a_profile() {
 // once, with the file and the line; a strict setting is named only as off.
 #[test]
 fn doctor_names_the_problems_of_the_profile_file() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-problems-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     std::fs::write(dir.join("config.toml"), "").unwrap();

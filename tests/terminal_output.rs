@@ -6,7 +6,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, Item, session_key};
+use zendo::core::app::{Focus, Item, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::shell;
 
 /// An app with `program` for the terminals, a home directory with `bashrc`, and the chat open.
@@ -15,9 +16,8 @@ fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
     let home = root.join(".home");
     std::fs::create_dir_all(&home).unwrap();
     std::fs::write(home.join(".bashrc"), bashrc).unwrap();
-    let mut a = app(&root);
-    a.cli.shell = Some(program.into());
-    a.cli.home = Some(home);
+    let programs = zendo::core::app::Programs { shell: Some(program.into()), home: Some(home), ..Default::default() };
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs, ..common::config(&root) }).unwrap();
     a.open_panel();
     (root, a)
 }
@@ -30,7 +30,7 @@ fn alt(a: &mut App, c: char) {
 fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(secs);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", (5..10).map(|n| a.cli.text(n)).collect::<Vec<_>>().join("\n----\n"));
+        assert!(Instant::now() < end, "timeout:\n{}", (5..10).map(|n| a.terminal_text(n)).collect::<Vec<_>>().join("\n----\n"));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -38,23 +38,23 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
 
 /// Run `command` in terminal `i` when its prompt is ready, and wait for its result.
 fn run(a: &mut App, i: usize, command: &str) {
-    a.cli.put(i, command, true);
-    wait(a, 10, |a| a.cli.result(shell(i)).is_some_and(|o| o.done && o.command.contains(command)));
+    a.term_put(i, command, true);
+    wait(a, 10, |a| a.agent.cli().result(shell(i)).is_some_and(|o| o.done && o.command.contains(command)));
 }
 
 /// Back in the input of the chat of agent session 1.
 fn to_input(a: &mut App) {
     alt(a, 'q');
-    a.focus = Focus::Claude;
-    a.threads.transcript_mut().focus(false);
+    a.focus_on(Focus::Claude);
+    a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(false)));
 }
 
 fn input(a: &App) -> String {
-    a.composer().input().lines.join("\n")
+    zendo::core::app::info::composer(a).input().lines.join("\n")
 }
 
 fn done(root: &Path, a: &mut App) {
-    a.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -78,7 +78,7 @@ async fn alt_o_puts_the_result_into_the_input_and_does_not_send_it() {
     let text = input(&a);
     assert!(text.contains("echo zendo-out; false") && text.contains("exit 1") && text.contains("zendo-out"), "{text}");
     assert!(!text.contains("PROMPT>"), "no prompt: {text}");
-    let sent = a.threads.get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(_))));
+    let sent = a.agent.threads().get(&session_key(0)).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(_))));
     assert!(!sent, "the agent got no message");
     done(&root, &mut a);
 }
@@ -101,15 +101,15 @@ async fn a_shell_without_marks_gives_the_output_and_no_exit_code() {
 fn two_results(name: &str) -> (PathBuf, App) {
     let (root, mut a) = app_with(name, "/bin/sh", "");
     key(&mut a, KeyCode::F(5));
-    a.cli.put(0, "sleep 1; echo first", true);
-    wait(&mut a, 10, |a| a.cli.busy(0));
-    a.put_into_terminal("echo second", true);
-    assert_eq!(a.cli.pane, Some(shell(1)), "the [>] terminal");
-    wait(&mut a, 10, |a| a.cli.result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
-    a.focus = Focus::Note;
+    a.term_put(0, "sleep 1; echo first", true);
+    wait(&mut a, 10, |a| a.agent.cli().busy(0));
+    a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "echo second".into(), run: true }));
+    assert_eq!(a.agent.cli().pane(), Some(shell(1)), "the [>] terminal");
+    wait(&mut a, 10, |a| a.agent.cli().result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
-    assert_eq!(a.cli.pane, Some(shell(0)), "the F5 terminal");
-    wait(&mut a, 10, |a| a.cli.result(shell(0)).is_some_and(|o| o.done && o.text.contains("first")));
+    assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal");
+    wait(&mut a, 10, |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.done && o.text.contains("first")));
     to_input(&mut a);
     (root, a)
 }
@@ -129,7 +129,7 @@ async fn alt_o_takes_the_terminal_viewed_last() {
 #[tokio::test(flavor = "multi_thread")]
 async fn alt_o_again_goes_through_the_terminals() {
     let (root, mut a) = two_results("out-again");
-    a.cli.open_shell(2, &root).unwrap();
+    a.open_shell(2, &root);
     for want in ["first", "second", "first"] {
         alt(&mut a, 'o');
         let text = input(&a);
@@ -143,8 +143,8 @@ async fn alt_o_again_goes_through_the_terminals() {
 async fn a_command_that_runs_gives_output_that_is_not_complete() {
     let (root, mut a) = app_with("out-runs", "/bin/sh", "");
     key(&mut a, KeyCode::F(5));
-    a.cli.put(0, "echo part; sleep 30", true);
-    wait(&mut a, 10, |a| a.cli.result(shell(0)).is_some_and(|o| o.text.contains("part")));
+    a.term_put(0, "echo part; sleep 30", true);
+    wait(&mut a, 10, |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.text.contains("part")));
     to_input(&mut a);
     alt(&mut a, 'o');
     let text = input(&a);
@@ -156,10 +156,10 @@ async fn a_command_that_runs_gives_output_that_is_not_complete() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_result_puts_nothing() {
     let (root, mut a) = app_with("out-none", "/bin/sh", "");
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     alt(&mut a, 'o');
     assert_eq!(input(&a), "");
-    assert!(a.flash.as_ref().is_some_and(|(s, _)| s.contains("no terminal")), "{:?}", a.flash);
+    assert!(a.status.flash().as_ref().is_some_and(|(s, _)| s.contains("no terminal")), "{:?}", a.status.flash());
     done(&root, &mut a);
 }
 
@@ -191,9 +191,9 @@ fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
     std::fs::write(&path, rc).unwrap();
     key(&mut a, KeyCode::F(5));
     run(&mut a, 0, "echo \"rc=$ZENDO_RC z=$ZDOTDIR e=$ENV\"");
-    let o = a.cli.result(shell(0)).unwrap();
+    let o = a.agent.cli().result(shell(0)).unwrap();
     assert_eq!(o.text.as_str(), "rc=from-rc z= e=", "{program}: only the files of the user");
-    let screen = a.cli.text(shell(0));
+    let screen = a.terminal_text(shell(0));
     assert!(screen.contains("PROMPT>"), "{program}: the prompt of the user:\n{screen}");
     assert!(!root.join(".zendo/shell").exists(), "{program}: zendo wrote no file of a shell");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), rc);

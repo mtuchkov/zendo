@@ -1,0 +1,158 @@
+//! The file tree: views, the structure, opening files, the name filter.
+use super::*;
+use crate::keys::TreeAct as TreeKey;
+
+pub fn toggle_tree(app: &mut App, cmds: &mut Commands) {
+    app.state.tree = !app.state.tree;
+    crate::core::app::cmd::save_state(app, cmds);
+    if app.state.tree {
+        apply_tree_view(app, cmds);
+        crate::core::app::info::scan_tree(app, cmds);
+        crate::core::work::mark_tree(app, cmds);
+        follow_open_file(app, cmds);
+        app.focus = Focus::Tree;
+    } else if app.focus == Focus::Tree {
+        app.focus = Focus::Note;
+    }
+}
+
+/// While the tree shows, it shows the open document now, also when it did not change: the
+/// pane opens, the session changes, a file opens (FILES-58). Each draw follows other changes.
+pub fn follow_open_file(app: &mut App, cmds: &mut Commands) {
+    tree(app, cmds, TreeMsg::FollowAgain);
+    if app.state.tree {
+        tree(app, cmds, TreeMsg::FollowCurrent);
+    }
+}
+
+/// The saved tree view, else the structure when the repo has one, else docs.
+pub fn apply_tree_view(app: &mut App, cmds: &mut Commands) {
+    let (saved, all) = (app.state.tree_view.clone(), app.state.tree_all);
+    tree(app, cmds, TreeMsg::ApplyView { saved, all });
+}
+
+/// The time of the next scan of the open tree.
+pub(crate) fn tree_stale_at(app: &App) -> Option<Instant> {
+    app.docs.files().tree_stale_at(app.now.instant).filter(|_| app.state.tree)
+}
+
+/// Ask for `project-structure.toml` again.
+pub fn load_structure(app: &mut App, cmds: &mut Commands) {
+    cmds.push(Cmd::LoadStructure { root: app.cfg.root.clone() });
+}
+
+fn toggle_tree_filter(app: &mut App, cmds: &mut Commands) {
+    tree(app, cmds, TreeMsg::NextView(app.now.instant));
+    crate::core::app::info::scan_tree(app, cmds);
+    tree(app, cmds, TreeMsg::RevealCurrent);
+}
+
+/// A click on a letter of the view strip or a name of its hint; `o` (FILES-73, FILES-76).
+pub fn show_tree_view(app: &mut App, cmds: &mut Commands, view: crate::docs::tree::View) {
+    tree(app, cmds, TreeMsg::PickView(view));
+    crate::core::app::info::scan_tree(app, cmds);
+    tree(app, cmds, TreeMsg::RevealCurrent);
+    tree(app, cmds, TreeMsg::FirstViewRow);
+}
+
+/// Enter on a tree row: open the file, or open / close the folder.
+pub fn tree_activate(app: &mut App, cmds: &mut Commands, focus_note: bool) {
+    let picked = tree(app, cmds, TreeMsg::Activate).into_iter().find_map(|o| if let TreeOut::Picked(p) = o { Some(p) } else { None });
+    match picked.unwrap_or(Picked::Nothing) {
+        Picked::Nothing => {}
+        Picked::Deleted => crate::core::app::info::flash(app, "deleted in the worktree: it does not open"),
+        Picked::File(rel) => {
+            crate::core::app::files::open_file(app, cmds, app.cfg.root.join(rel));
+            if focus_note {
+                app.focus = Focus::Note;
+            }
+        }
+    }
+}
+
+pub(crate) fn key_tree(app: &mut App, cmds: &mut Commands, act: Option<TreeKey>) {
+    let Some(act) = act.filter(|a| tree(app, cmds, TreeMsg::Key(*a)).iter().any(|o| matches!(o, TreeOut::Unused))) else { return };
+    let file = |a: &App, what| TreeAct::File(a.docs.files().tree_file(), what);
+    match act {
+        TreeKey::Close => toggle_tree(app, cmds),
+        TreeKey::Open => tree_activate(app, cmds, true),
+        TreeKey::Preview => tree_activate(app, cmds, false),
+        TreeKey::View => toggle_tree_filter(app, cmds),
+        TreeKey::Notes => crate::core::app::modes::open_notes(app, cmds),
+        TreeKey::Delete => crate::core::app::worktree::tree_act(app, cmds, file(app, 'd')),
+        TreeKey::Rename => crate::core::app::worktree::tree_act(app, cmds, file(app, 'r')),
+        TreeKey::Move => crate::core::app::worktree::tree_act(app, cmds, file(app, 'm')),
+        TreeKey::NewFile => crate::core::app::worktree::tree_act(app, cmds, TreeAct::New { folder: false }),
+        TreeKey::NewFolder => crate::core::app::worktree::tree_act(app, cmds, TreeAct::New { folder: true }),
+        TreeKey::AddToChat => attach_tree_file(app, cmds),
+        // FILES-69: `n` writes a new note in the Notes view.
+        TreeKey::NewNote if app.docs.files().tree().view == crate::docs::tree::View::Notes => crate::core::app::float::open_float(app, cmds),
+        TreeKey::Delta => crate::core::work::toggle_delta(app, cmds),
+        TreeKey::Chat => crate::core::app::chat::toggle_chat(app, cmds),
+        _ => {}
+    }
+}
+
+/// Typing in the file name filter of the tree.
+pub(crate) fn key_tree_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+    // The filter takes the keys of `[textbox]`; the files do the typing (TEXT-1).
+    if let Some(changed) = crate::core::app::field_keys::field_action(app, cmds, &k, crate::core::docs::FieldAt::Filter) {
+        if changed {
+            tree(app, cmds, TreeMsg::FilterChanged);
+        }
+        return;
+    }
+    let act = app.keys.get::<crate::keys::ListAct>(&k);
+    let done = tree(app, cmds, TreeMsg::Filter { key: k, act }).into_iter().find_map(|o| if let TreeOut::Filter(f) = o { Some(f) } else { None });
+    match done.unwrap_or(FilterKey::Done) {
+        FilterKey::Done => {}
+        FilterKey::Act(act) => crate::core::app::worktree::tree_act(app, cmds, act),
+        FilterKey::Open(rel) => {
+            crate::core::app::files::open_file(app, cmds, app.cfg.root.join(&rel));
+            tree(app, cmds, TreeMsg::Reveal(rel));
+            app.focus = Focus::Note;
+        }
+    }
+}
+
+/// `[+]` or `[-]` in the head of the tree: open or close every folder (FILES-57).
+pub fn fold_all(app: &mut App, cmds: &mut Commands, open: bool) {
+    app.focus = Focus::Tree;
+    crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Tree, if open { "expand_all" } else { "collapse_all" });
+    tree(app, cmds, if open { TreeMsg::ExpandAll } else { TreeMsg::CollapseAll });
+}
+
+/// A message of the file tree; the outs for the caller come back, and the root keeps the view and
+/// draws a changed tree.
+pub(crate) fn tree(app: &mut App, cmds: &mut Commands, msg: TreeMsg) -> Vec<TreeOut> {
+    let outs = crate::core::app::docs_calls::docs_update(app, cmds, crate::core::docs::Msg::Tree(msg));
+    let tree: Vec<TreeOut> = outs.into_iter().filter_map(|o| if let crate::core::docs::Out::Tree(t) = o { Some(t) } else { None }).collect();
+    tree.iter().for_each(|o| tree_said(app, cmds, o));
+    tree
+}
+
+/// What the tree tells the root: the state keeps its view; a changed tree is drawn again.
+pub(crate) fn tree_said(app: &mut App, cmds: &mut Commands, out: &TreeOut) {
+    match out {
+        TreeOut::View(name) => {
+            app.state.tree_view = (*name).to_string();
+            crate::core::app::cmd::save_state(app, cmds);
+        }
+        TreeOut::Changed => crate::core::work::mark_tree(app, cmds),
+        // The caller reads them (`tree`).
+        TreeOut::Picked(_) | TreeOut::Unused | TreeOut::Filter(_) => {}
+        // The docs group gives a scan as a command (`Out::Cmd`).
+        TreeOut::Ask(_) => {}
+    }
+}
+
+/// `a` in the tree: the file goes to the chat as an attachment; the focus stays in the tree.
+fn attach_tree_file(app: &mut App, cmds: &mut Commands) {
+    let Some(rel) = app.docs.files().tree_file() else { return crate::core::app::info::flash(app, "select a file first") };
+    crate::core::app::chat::attach(app, cmds, Attachment::of(app.cfg.root.join(rel)));
+    let back = app.focus;
+    crate::core::app::chat::open_panel(app, cmds);
+    if app.agent.view().shown() {
+        app.focus = back;
+    }
+}

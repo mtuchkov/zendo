@@ -21,6 +21,17 @@ pub struct SyncLock {
     _file: Option<File>,
 }
 
+/// A program that a thread of this process starts holds a copy of each open file of the process
+/// from its fork to its exec, and `flock` lets go only when the last copy closes: the lock is let
+/// go by name, for every copy, when it drops (B4B-161).
+impl Drop for SyncLock {
+    fn drop(&mut self) {
+        if let Some(file) = &self._file {
+            let _ = file.unlock();
+        }
+    }
+}
+
 impl SyncLock {
     /// The lock, or None when another process holds it. `who` goes into the file after the pid.
     pub fn try_take(path: &Path, who: &str) -> Option<Self> {
@@ -67,7 +78,9 @@ pub fn holder(path: &Path) -> Option<String> {
             let text = std::fs::read_to_string(path).unwrap_or_default().trim().to_string();
             Some(if text.is_empty() { "pid unknown".into() } else { text })
         }
-        _ => None,
+        // The test took the lock: it goes by name, also for a copy that a start of a program holds.
+        Ok(()) => file.unlock().ok().and(None),
+        Err(TryLockError::Error(_)) => None,
     }
 }
 

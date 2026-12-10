@@ -3,8 +3,8 @@
 
 mod common;
 use common::*;
-use std::time::Instant;
-use zendo::app::{App, Focus, session_key};
+use zendo::core::app::Focus;
+use zendo::runtime::Driver as App;
 use zendo::docs::tree::View;
 use zendo::keys::{KeyConfig, Keymap, Pane};
 
@@ -27,29 +27,27 @@ view = ["V"]
 new_note = ["N"]
 "#;
 
-fn remapped(a: &mut App) {
-    let cfg: KeyConfig = toml::from_str(KEYS).unwrap();
-    let (keys, problems) = Keymap::new(None, &cfg);
-    assert!(problems.is_empty(), "{problems:?}");
-    a.keys = keys;
+/// The app of `root` with the keys of `KEYS`, as a start reads them.
+fn remapped(root: &std::path::Path) -> App {
+    let a = common::app_with_keys(root, KEYS);
+    assert!(a.key_help.problems().is_empty(), "{:?}", a.key_help.problems());
+    a
 }
 
 fn with_notes(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-13-a.md", "# A\n\nText.\n")]);
-    let mut a = app(&root);
-    remapped(&mut a);
+    let a = remapped(&root);
     (root, a)
 }
 
 fn without_notes(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    remapped(&mut a);
+    let a = remapped(&root);
     (root, a)
 }
 
 fn flash(a: &App) -> String {
-    a.flash.as_ref().map(|(s, _)| s.clone()).unwrap_or_default()
+    a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default()
 }
 
 fn screen(a: &mut App) -> String {
@@ -60,7 +58,7 @@ fn screen(a: &mut App) -> String {
 #[test]
 fn the_review_names_its_key() {
     let (root, mut a) = with_notes("hints-review");
-    a.review_key();
+    a.step(zendo::core::work::review::review_key);
     let f = flash(&a);
     assert!(f.starts_with("^y again"), "{f}");
     let _ = std::fs::remove_dir_all(&root);
@@ -71,8 +69,8 @@ fn the_review_names_its_key() {
 async fn the_busy_chat_names_its_keys() {
     let (root, mut a) = with_notes("hints-busy");
     a.open_panel();
-    a.focus = Focus::Claude;
-    a.thread(&session_key(0)).busy = Some(Instant::now());
+    a.focus_on(Focus::Claude);
+    ask_slow(&mut a);
     let s = draw(&mut a, 400, 30).join("\n");
     assert!(s.contains("^s queues the next question · ^g stops"), "{s}");
     assert!(!s.contains("enter queues") && !s.contains("esc stops"), "{s}");
@@ -84,8 +82,8 @@ async fn the_busy_chat_names_its_keys() {
 async fn the_question_about_a_selection_names_the_send_key() {
     let (root, mut a) = with_notes("hints-ask");
     a.open_panel();
-    a.focus = Focus::Claude;
-    a.composer_mut().set_context("Text.".into());
+    a.focus_on(Focus::Claude);
+    a.composer(zendo::core::app::ComposerMsg::Context("Text.".into()));
     let s = screen(&mut a);
     assert!(s.contains("or press ^s"), "{s}");
     assert!(!s.contains("press enter"), "{s}");
@@ -95,14 +93,14 @@ async fn the_question_about_a_selection_names_the_send_key() {
 // PANES-28: the screen without notes names the keys of the keymap.
 #[test]
 fn the_screen_without_notes_names_its_keys() {
-    let (root, mut a) = without_notes("hints-empty");
-    // CODEXCLI-4: the texts name Claude Code when Claude is the agent; the mock agent is another one.
-    a.cfg.agent = "claude".into();
+    // CODEXCLI-4: the texts name Claude when Claude is the agent; the mock agent is another one.
+    let root = repo("hints-empty", &[("README.txt", "no notes\n")]);
+    let mut a = common::app_with_keys_of(zendo::core::app::Config { agent: "claude".into(), ..common::config(&root) }, KEYS);
     let s = screen(&mut a);
     assert!(s.contains("Press N to write the first one"), "{s}");
     assert!(s.contains("Press C to talk to Claude, f12 for keys."), "{s}");
     assert!(!s.contains("alt-?"), "{s}");
-    a.open_notes();
+    a.step(zendo::core::app::modes::open_notes);
     let s = screen(&mut a);
     assert!(s.contains("No notes yet. Press N."), "the Notes view of the tree: {s}");
     let _ = std::fs::remove_dir_all(&root);
@@ -112,9 +110,11 @@ fn the_screen_without_notes_names_its_keys() {
 #[test]
 fn the_empty_docs_view_names_the_view_key() {
     let (root, mut a) = without_notes("hints-tree");
-    a.state.tree = true;
-    a.files.set_view(View::Docs);
-    a.focus = Focus::Tree;
+    if !a.state.tree {
+        a.toggle_tree();
+    }
+    a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Docs));
+    a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");
     let _ = std::fs::remove_dir_all(&root);
@@ -123,14 +123,21 @@ fn the_empty_docs_view_names_the_view_key() {
 // PANES-29: without keys, no hint and no message names a key.
 #[test]
 fn an_action_without_a_key_has_no_hint() {
-    let (root, mut a) = without_notes("hints-none");
-    a.keys = Keymap::default();
+    // A keymap file that takes every key away: each action of each pane has none.
+    let root = repo("hints-none", &[("README.txt", "no notes\n")]);
+    let panes: std::collections::BTreeMap<&str, Vec<&str>> = zendo::keys::ACTIONS.iter().fold(Default::default(), |mut panes, act| {
+        panes.entry(act.pane.name()).or_default().push(act.name);
+        panes
+    });
+    let keymap: String = panes.iter().map(|(pane, names)| format!("[{pane}]\n{}", names.iter().map(|name| format!("{name} = []\n")).collect::<String>())).collect();
+    let mut a = common::app_with_keys(&root, &keymap);
+    assert!(a.keys.keys_of(zendo::keys::Pane::Global, "quit").is_empty(), "no key: {:?}", a.key_help.problems());
     let s = screen(&mut a);
     assert!(!s.contains("Press  ") && !s.contains("Press C"), "{s}");
     assert!(!s.contains(" for keys"), "no help hint without a help key:\n{s}");
     let status = draw(&mut a, 160, 30).into_iter().nth(28).unwrap_or_default();
     assert!(!status.contains(" keys "), "the status bar shows no hint without a key: {status}");
-    a.review_key();
+    a.step(zendo::core::work::review::review_key);
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -139,11 +146,11 @@ fn an_action_without_a_key_has_no_hint() {
 // hand-off key of the keymap.
 #[test]
 fn the_handoff_hints_name_its_key() {
-    let (root, mut a) = with_notes("hints-handoff");
-    let cfg: KeyConfig = toml::from_str("[chat]\nhandoff = [\"ctrl-k\"]\n").unwrap();
-    a.keys = Keymap::new(None, &cfg).0;
-    a.hold_cli(0);
-    assert!(a.hold_line().contains("^k again"), "{}", a.hold_line());
+    let (root, a) = with_notes("hints-handoff");
+    drop(a);
+    let mut a = common::app_with_keys(&root, "[chat]\nhandoff = [\"ctrl-k\"]\n");
+    a.agent_msg(zendo::core::agent::Msg::Hold(zendo::core::hold::Msg::Start { n: 0, at: std::time::Instant::now() }));
+    assert!(zendo::core::app::hold::hold_line(&a).contains("^k again"), "{}", zendo::core::app::hold::hold_line(&a));
     assert_eq!(a.keys.first(Pane::Chat, "handoff"), "^k");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -152,9 +159,9 @@ fn the_handoff_hints_name_its_key() {
 // first terminal shows [>].
 #[tokio::test]
 async fn other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark() {
-    let (root, mut a) = with_notes("session-names");
-    let cfg: KeyConfig = toml::from_str("[global]\nsession_0 = \"alt-1\"\nsession_1 = \"alt-2\"\nsession_2 = \"alt-3\"\nsession_3 = \"alt-4\"\nsession_4 = \"alt-5\"\nterminal = \"alt-0\"\n").unwrap();
-    a.keys = Keymap::new(None, &cfg).0;
+    let (root, a) = with_notes("session-names");
+    drop(a);
+    let mut a = common::app_with_keys(&root, "[global]\nsession_0 = \"alt-1\"\nsession_1 = \"alt-2\"\nsession_2 = \"alt-3\"\nsession_3 = \"alt-4\"\nsession_4 = \"alt-5\"\nterminal = \"alt-0\"\n");
     a.open_panel();
     let screen = draw(&mut a, 160, 30).join("\n");
     for s in [" 0 ", " 2 ", " 4 ", "[>]"] {
@@ -215,4 +222,49 @@ fn keymap_of(text: &str) -> Keymap {
 fn alt(c: char) -> ratatui::crossterm::event::KeyEvent {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT)
+}
+
+/// Other keys than the defaults for the actions that the questions and the lists name.
+const SCREEN_KEYS: &str = r#"
+[global]
+music = ["f7"]
+[question]
+yes = ["Y"]
+no = ["N"]
+ok = ["f9"]
+[list]
+open = ["f8"]
+"#;
+
+// KEYMAP-11: each name of a key on the screen comes from the keymap. With other keys for the
+// music, the answers of a question and the open of a list, no question, answer or hint names a
+// default key.
+#[tokio::test]
+async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let root = repo("hints-screen-keys", &[("docs/notes/2026-11-13-a.md", "# A\n\nText.\n")]);
+    let mut a = common::app_with_keys(&root, SCREEN_KEYS);
+    assert!(a.key_help.problems().is_empty(), "{:?}", a.key_help.problems());
+    // The question of the first start of the music, its two answers, and what its answer says.
+    a.music_msg(zendo::core::music::Msg::Start(zendo::music::Output::Test));
+    assert!(a.music.asking, "the question of the music is open");
+    let asks = screen(&mut a);
+    assert!(asks.contains("[ keep on · Y ]") && asks.contains("[ turn off · N ]"), "the answers name their keys:\n{asks}");
+    assert!(asks.contains("f7") && !asks.contains("alt-m"), "the question names the key of the music:\n{asks}");
+    a.music_msg(zendo::core::music::Msg::Answer(false));
+    assert!(flash(&a).contains("music off; f7 or [music] plays it"), "{}", flash(&a));
+    // The question before the undo of a change from outside.
+    let external = zendo::core::app::external_question(&a);
+    assert!(external.contains("N keeps it") && !external.contains(" n keeps it"), "{external}");
+    // The find panel in Notes mode: the key that asks the agent.
+    a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
+    for _ in 0..4 {
+        if a.docs.files().find().mode() != zendo::core::app::FindMode::Notes {
+            key(&mut a, KeyCode::Tab);
+        }
+    }
+    typ(&mut a, "?");
+    let find = screen(&mut a);
+    assert!(find.contains("f8 asks") && !find.contains("enter asks"), "the find panel names the key of `open`:\n{find}");
+    let _ = std::fs::remove_dir_all(&root);
 }

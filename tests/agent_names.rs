@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 /// The folders and files whose texts the user sees.
-const UI: [&str; 4] = ["src/ui", "src/app", "src/agent/work", "src/keys/actions.rs"];
+const UI: [&str; 2] = ["src/core", "src/keys/actions.rs"];
 
 /// The `.rs` files under `p`, without the unit tests.
 fn sources(p: &Path) -> Vec<PathBuf> {

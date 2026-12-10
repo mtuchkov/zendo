@@ -1,0 +1,96 @@
+//! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
+//! gives another stay in the group.
+use super::*;
+use crate::agent::Attachment;
+use crate::core::{hold, images, transcript};
+use std::time::Instant;
+
+// COMP-7, CLAUDE-37, CLAUDE-38: the name of a pasted image goes from the link to the chip of the
+// chat input, with no message to the root.
+#[test]
+fn the_name_of_an_image_reaches_its_chip_in_the_group() {
+    let (mut g, path) = (Agent::default(), std::path::PathBuf::from("/tmp/a.png"));
+    g.chat.update(crate::core::app::ChatMsg::Input { session: 0, msg: crate::core::app::ComposerMsg::AddChip { base: "Image #1".into(), context: None, attach: Some(Attachment::Image(path.clone())), at_end: false } });
+    let out = g.update(Msg::Link(crate::core::app::LinkMsg::Images(images::Msg::Answer { path, answer: "red car".into() })), Instant::now());
+    assert!(out.is_empty(), "{out:?}");
+    assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
+}
+
+// COMP-7, COMP-8, HANDOFF-3, HANDOFF-6, HANDOFF-11: a held turn that ends ends the hold; a stopped
+// turn that does not end in time stops the thread, puts the queue back and starts Claude Code,
+// then says so.
+#[test]
+fn the_waiting_view_and_the_transcript_talk_in_the_group() {
+    let (mut g, t0) = (Agent::default(), Instant::now());
+    let key = crate::core::app::session_key(0);
+    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
+    let out = g.update(Msg::Transcript(transcript::Msg::TurnEnd { key: key.clone(), stop: "end_turn".into(), held: true, now: crate::core::app::At { instant: t0, local: chrono::Local::now() } }), t0);
+    assert!(matches!(&out[..], [Out::Reload, Out::StartCli { n: 0, stopped: false }]), "{out:?}");
+    assert!(g.hold.is_none());
+    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
+    hold::update(&mut g.hold, hold::Msg::Again(t0));
+    crate::core::transcript::update(&mut g.threads, crate::core::transcript::Msg::Send { key: key.clone(), out: crate::core::app::Outgoing { question: "q".into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false }, known: None, now: t0 });
+    let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + std::time::Duration::from_secs(6))), t0);
+    assert!(matches!(&out[..], [Out::StartCli { n: 0, stopped: true }, Out::Flash(_)]), "{out:?}");
+    assert!(g.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.dropped));
+}
+
+/// A group whose agent runs.
+fn running() -> Agent {
+    let mut g = Agent::default();
+    let start = crate::core::app::LinkMsg::Start { command: "agent".into(), env: Default::default(), root: "/r".into(), log: "/r/log".into(), now: Instant::now() };
+    g.update(Msg::Link(start), Instant::now());
+    g
+}
+
+/// The commands for the agent among the outs of the group.
+fn agent_commands(outs: Vec<Out>) -> Vec<crate::agent::Cmd> {
+    outs.into_iter().filter_map(|o| if let Out::LinkAsk(crate::core::app::Cmd::Agent(c)) = o { Some(c) } else { None }).collect()
+}
+
+/// A question of the agent, or of the board, with `request`, in the thread of session 0.
+fn asked(g: &mut Agent, request: u64) {
+    let q = crate::agent::Question { field: "f".into(), text: "which".into(), choices: vec![("1".into(), "one".into())], many: false, other: None };
+    let item = crate::core::app::Item::Question(Box::new(crate::core::app::Ask::new(request, vec![q])));
+    g.update(Msg::Transcript(transcript::Msg::Item { key: crate::core::app::session_key(0), item, now: Instant::now() }), Instant::now());
+}
+
+// COMP-7, ACT-4, BOARD-10: the answer to a question of the board goes to the board alone; the
+// answer to a question of the agent goes to the agent.
+#[test]
+fn an_answer_goes_to_the_board_or_to_the_agent() {
+    let mut g = running();
+    let answer = |g: &mut Agent| g.update(Msg::Transcript(transcript::Msg::Choose { key: crate::core::app::session_key(0), choice: transcript::Choice::Answer(String::new()) }), Instant::now());
+    asked(&mut g, crate::core::board_link::BOARD_REQUEST + 1);
+    assert!(agent_commands(answer(&mut g)).is_empty(), "the board took it");
+    asked(&mut g, 7);
+    assert!(matches!(&agent_commands(answer(&mut g))[..], [crate::agent::Cmd::Reply { request: 7, picks: Some(_) }]));
+}
+
+// COMP-7, HANDOFF-4, NAMES-12, CLAUDE-37: the hold stops the turn through the link; the name model
+// is set before the prompt that names an image.
+#[test]
+fn the_group_asks_the_agent_in_order() {
+    let (mut g, t0) = (running(), Instant::now());
+    hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
+    let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
+    assert!(matches!(&sent[..], [crate::agent::Cmd::Cancel { key }] if *key == crate::core::app::session_key(0)));
+    let images = crate::core::app::LinkMsg::Ready { name: "claude".into(), images: true, fork: true };
+    let mut sent = agent_commands(g.update(Msg::Link(images), t0));
+    sent.extend(agent_commands(g.update(Msg::Link(crate::core::app::LinkMsg::NameModel(Some("light".into()))), t0)));
+    sent.extend(agent_commands(g.update(Msg::Link(crate::core::app::LinkMsg::Images(images::Msg::Pasted { path: "/tmp/a.png".into(), api: false, sessions: true })), t0)));
+    assert!(matches!(&sent[..], [crate::agent::Cmd::Model { model, .. }, crate::agent::Cmd::Prompt { .. }] if model == "light"));
+}
+
+// COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root
+// gets the job.
+#[test]
+fn a_job_that_ended_forgets_its_session() {
+    let mut g = running();
+    let job = crate::core::app::RecapJob { rel: "a.md".into(), ..Default::default() };
+    g.update(Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(job))), Instant::now());
+    let out = g.update(Msg::Jobs(crate::core::jobs::Msg::Ended("(recap) a.md".into())), Instant::now());
+    let ended = |o: &Out| matches!(o, Out::Jobs(crate::core::jobs::Out::Ended { .. }));
+    assert!(matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)), "{out:?}");
+    assert!(matches!(&agent_commands(out)[..], [crate::agent::Cmd::Forget { key }] if key == "(recap) a.md"));
+}

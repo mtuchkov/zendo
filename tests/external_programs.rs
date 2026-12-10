@@ -9,21 +9,18 @@ use std::path::{Path, PathBuf};
 /// The files of `src` that start a program: the programs that the file names as a text, and what
 /// zendo needs them for. A program without a name in the file, as the command of the agent, is in
 /// the reason only.
-const KNOWN: [(&str, &[&str], &str); 24] = [
+const KNOWN: [(&str, &[&str], &str); 21] = [
     ("src/main.rs", &[], "zendo itself: the new version after an upgrade"),
     ("src/agent/acp.rs", &[], "the agent of the chat: the command of `--agent-cmd`"),
     ("src/agent/api/cli.rs", &[], "claude, by its path: the name model and its login check"),
-    ("src/agent/work/mod.rs", &["git"], "the changes of a session"),
-    ("src/agent/work/recap.rs", &["git"], "the changes for a recap"),
-    ("src/app/version.rs", &["git"], "a document as it is on main"),
-    ("src/app/dirty.rs", &["git"], "changes that are not committed, before a fork closes or a new thread starts"),
+    ("src/docs/disk.rs", &["git"], "a document as it is on main or in the last commit, and the last commit of a file for a recap"),
+    ("src/runtime/perform_forks.rs", &["git"], "changes that are not committed, before a fork closes or a new thread starts"),
     ("src/board/mod.rs", &["git"], "the main checkout of a worktree, for the board"),
     ("src/board/tools_posts.rs", &["git"], "the branch of a session"),
     ("src/music/output.rs", &["paplay", "aplay", "pw-cat"], "the sound of the music on Linux"),
     ("src/session/pty.rs", &[], "Claude Code, Codex and the shell of the user in a terminal of zendo"),
     ("src/setup/doctor/mod.rs", &[], "the helper `run` of the checks; its callers name the programs"),
     ("src/setup/doctor/agent_checks.rs", &["node", "npm", "claude"], "the checks of the agent"),
-    ("src/setup/doctor/preflight.rs", &["claude"], "the login check before the first message"),
     ("src/setup/doctor/setup.rs", &["node", "npm"], "the install of the adapter of the agent"),
     ("src/setup/doctor/upgrade.rs", &["git", "cargo"], "`zendo upgrade`, and zendo itself after it"),
     ("src/setup/doctor/fonts.rs", &["fc-cache"], "the font cache, and Claude Code or Codex for a font recipe"),
@@ -32,7 +29,7 @@ const KNOWN: [(&str, &[&str], &str); 24] = [
     ("src/setup/sync/git.rs", &["git"], "the sync of the notes repository"),
     ("src/setup/sync/mod.rs", &["git", "scutil", "hostname"], "the origin of a repository, and the name of the machine"),
     ("src/text/clipboard.rs", &["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], "the clipboard; `open` and `xdg-open`, by a variable, for a link"),
-    ("src/tui/sound.rs", &[], "afplay, by a variable: the sound of a notice on macOS"),
+    ("src/runtime/terminal_sound.rs", &[], "afplay, by a variable: the sound of a notice on macOS"),
     ("src/bin/", &[], "the mock programs of the tests"),
 ];
 

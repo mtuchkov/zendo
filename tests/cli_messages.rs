@@ -6,7 +6,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, Item, session_key};
+use zendo::core::app::{Focus, Item, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
 fn mock() -> Command {
@@ -16,16 +17,21 @@ fn mock() -> Command {
 /// The chat on agent session 1, with its Claude Code session running and on the full screen.
 fn running(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    a.cli.command = Some(mock());
-    a.thread(&session_key(0)).session = Some("s1".into());
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(mock()), ..Default::default() }, ..common::config(&root) }).unwrap();
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    wait(&mut a, 10, |a| a.cli.text(0).contains("tick 1"));
-    // The mock writes the input of the "session start" hook before `tick 1`: one more tick reads it
-    // now. Read later, with the first turn, it would open the transcript after the steps of the turn.
-    a.tick();
+    wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
+    // The mock writes the input of the "session start" hook before `tick 1`: the thread of the
+    // terminal reads it at its next look, within 100 ms of the output, and the ticks of one second
+    // take it now (ASYNC-1). Read later, with the first turn, it would open the transcript after
+    // the steps of the turn.
+    let end = Instant::now() + Duration::from_secs(1);
+    while Instant::now() < end {
+        a.tick();
+        std::thread::sleep(Duration::from_millis(20));
+    }
     (root, a)
 }
 
@@ -33,7 +39,7 @@ fn running(name: &str) -> (std::path::PathBuf, App) {
 fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(secs);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout: {:?}", a.threads.get(&session_key(0)).map(|t| &t.items));
+        assert!(Instant::now() < end, "timeout: {:?}", a.agent.threads().get(&session_key(0)).map(|t| &t.items));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -44,7 +50,7 @@ fn leave(a: &mut App) {
 }
 
 fn items(a: &App) -> Vec<Item> {
-    a.threads.get(&session_key(0)).map(|t| t.items.clone()).unwrap_or_default()
+    a.agent.threads().get(&session_key(0)).map(|t| t.items.to_vec()).unwrap_or_default()
 }
 
 fn users(a: &App, text: &str) -> usize {
@@ -56,7 +62,7 @@ fn answered(a: &App, text: &str) -> bool {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -80,7 +86,7 @@ async fn claude_code_messages_show_in_the_chat() {
 async fn a_question_from_the_chat_shows_once() {
     let (root, mut a) = running("climsg-once");
     leave(&mut a);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "abc");
     key(&mut a, KeyCode::Enter);
     wait(&mut a, 5, |a| answered(a, "answer: abc"));
@@ -97,8 +103,8 @@ async fn the_end_of_the_session_replaces_the_messages() {
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
     wait(&mut a, 5, |a| answered(a, "answer: hello"));
-    a.cli.write(0, b"q");
-    wait(&mut a, 5, |a| !a.cli.running(0));
+    a.term_write(0, b"q");
+    wait(&mut a, 5, |a| !a.agent.cli().running(0));
     assert!(!answered(&a, "answer: hello"), "the messages go: {:?}", items(&a));
     done(&root, &mut a);
 }
@@ -129,7 +135,7 @@ async fn the_steps_of_a_turn_show_in_the_chat() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_steps_show_after_a_clear() {
     let (root, mut a) = running("climsg-clear");
-    a.cli.write(0, &[0x0c]);
+    a.term_write(0, &[0x0c]);
     typ(&mut a, "next");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);

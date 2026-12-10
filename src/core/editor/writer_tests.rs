@@ -1,0 +1,93 @@
+//! The writer without an app (ADR 0008).
+use super::*;
+
+// ADR 0008, FLOAT-17: a new note starts with an empty title line, the cursor on the first line of
+// the body, and has no file; the save gives it one.
+#[test]
+fn a_new_note_has_no_file_until_the_save() {
+    let mut w = Writer::default();
+    assert!(w.editor().is_empty() && w.path().is_none());
+    w.start_new();
+    assert_eq!((w.editor().text().as_str(), w.editor().row, w.editor().col), ("# \n\n", 2, 0));
+    w.editor_mut().type_str("Plan");
+    assert!(w.editor().dirty && w.saved_at().is_none());
+    w.saved("/r/docs/plan.md".into(), chrono::Local::now());
+    assert!(!w.editor().dirty && w.saved_at().is_some());
+    assert_eq!(w.file(), Some(Path::new("/r/docs/plan.md")));
+    w.not_saved();
+    assert!(w.saved_at().is_none() && w.path().is_some());
+}
+
+// ADR 0008: write mode on a file takes its text and its path.
+#[test]
+fn write_mode_on_a_file_takes_its_text() {
+    let mut w = Writer::default();
+    w.start_on("# A\n\ntext", "/r/a.md".into());
+    assert_eq!(w.editor().lines.len(), 3);
+    assert_eq!(w.path(), Some(&PathBuf::from("/r/a.md")));
+    w.start_new();
+    assert!(w.path().is_none(), "a new note leaves the file");
+}
+
+// ADR 0008: the pause after the last edit is the time for the save.
+#[test]
+fn the_time_since_the_last_edit_counts_from_the_touch() {
+    let mut w = Writer::default();
+    let now = Instant::now();
+    w.touch(now - Duration::from_secs(5));
+    assert!(w.idle(now) >= Duration::from_secs(5));
+    w.touch(now);
+    assert!(w.idle(now) < Duration::from_secs(1));
+}
+
+// ADR 0008, FLOAT-1, FLOAT-17: the float is a second editor: while it is open, the writer edits
+// its new note; when it closes, the draft of the note pane is as it was.
+#[test]
+fn the_float_is_the_active_editor_while_it_is_open() {
+    let mut w = Writer::default();
+    w.start_on("behind", "/r/a.md".into());
+    w.view_mut().place(0, 3);
+    w.open_float(Float::new(chrono::Local::now(), None));
+    assert_eq!((w.editor().text().as_str(), w.path(), w.view().cursor()), (NEW_NOTE, None, (0, 0)));
+    w.editor_mut().type_str("New");
+    assert!(w.take_float().is_some_and(|float| float.draft.editor.text().contains("New")));
+    assert_eq!((w.editor().text().as_str(), w.file(), w.view().cursor()), ("behind", Some(Path::new("/r/a.md")), (0, 3)));
+    assert!(w.float().is_none() && w.take_float().is_none());
+}
+
+// ADR 0008, NOTE-25: the mark of "say it here" stays until its end.
+#[test]
+fn the_mark_stays_until_its_end() {
+    let mut w = Writer::default();
+    w.start_say(Say { path: "/r/a.md".into(), line: 3, col: 1, key: "(chat)".into(), rewrite: false });
+    assert_eq!(w.say().map(|s| (s.line, s.col)), Some((3, 1)));
+    w.end_say();
+    assert!(w.say().is_none());
+}
+
+/// The change of the document of the read view to the file `path` with the lines `lines`.
+fn document_msg(path: &str, lines: &[&str]) -> crate::core::editor::Msg {
+    let src = lines.iter().map(|l| (l.to_string(), crate::text::markdown::Mark::None)).collect();
+    let change = crate::core::editor::DocumentChange { key: 1, path: path.into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    crate::core::editor::Msg::Document(Box::new(change))
+}
+
+// DOC-24, TICKET-7 (D28-9, D28-13): a change of the document of the read view to another file ends
+// the ask of the first one: its late answer does not apply when the first file comes back with
+// the version of the ask.
+#[test]
+fn a_change_to_another_file_ends_the_ask() {
+    use crate::core::editor::{Annotated, Annotation, Msg, update};
+    let mut w = Writer::default();
+    let lines = ["fn one() {}", "fn two() {}"];
+    update(&mut w, document_msg("/r/a.rs", &lines));
+    update(&mut w, Msg::AskAnnotations(Vec::new()));
+    let (ticket, version) = w.annotations_asked().expect("the ask of a.rs");
+    update(&mut w, document_msg("/r/b.rs", &["fn other() {}"]));
+    update(&mut w, document_msg("/r/a.rs", &lines));
+    assert_eq!(w.document().map(|d| d.kept().edits()), Some(version), "a.rs again, with the version of the ask");
+    let row = vec![crate::text::ink::Row::whole("Ann", crate::text::ink::Ink::default())];
+    let late = Annotated { path: "/r/a.rs".into(), ticket, version, annotations: vec![Annotation::new(1, row, 1)] };
+    update(&mut w, Msg::Annotated(Box::new(late)));
+    assert_eq!(w.document().map(|d| d.kept().annotations().len()), Some(0), "the late answer is dropped");
+}

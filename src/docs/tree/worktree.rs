@@ -56,26 +56,91 @@ fn base(wt: &Path) -> Result<String, String> {
     }
 }
 
-/// The files that git does not track and does not ignore, from the worktree.
+/// The files that git does not track and does not ignore, from the worktree, without the backups
+/// `name~~` of zendo (WRITE-24).
 fn untracked(wt: &Path) -> Result<Vec<String>, String> {
-    let out = git(wt, &[PLAIN[0], PLAIN[1], "ls-files", "--others", "--exclude-standard"], LIMIT)?;
-    Ok(out.lines().filter(|l| !l.is_empty()).map(str::to_string).collect())
+    // `-z`: each path as it is, also with a tab, a quote or a new line in it.
+    let out = git(wt, &[PLAIN[0], PLAIN[1], "ls-files", "-z", "--others", "--exclude-standard"], LIMIT)?;
+    Ok(out.split('\0').filter(|l| !l.is_empty() && !crate::atomic::is_backup(Path::new(l))).map(str::to_string).collect())
+}
+
+/// The kind of the change of a file (FILES-83). A moved or renamed file has two places: the old
+/// one names the new one, and the new one the old one (FILES-84, FILES-85).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeKind {
+    Added,
+    Modified,
+    Deleted,
+    /// The old place of a move, with its new place.
+    MovedTo(PathBuf),
+    /// The new place of a move, with its old place.
+    MovedFrom(PathBuf),
+}
+
+impl ChangeKind {
+    /// The letter of `git status` (FILES-83).
+    pub fn letter(&self) -> char {
+        match self {
+            ChangeKind::Added => 'A',
+            ChangeKind::Modified => 'M',
+            ChangeKind::Deleted => 'D',
+            ChangeKind::MovedTo(_) | ChangeKind::MovedFrom(_) => 'R',
+        }
+    }
 }
 
 /// A file that differs from the base, from the worktree.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
     pub rel: PathBuf,
-    pub deleted: bool,
+    pub kind: ChangeKind,
 }
 
-/// The files that differ from the base: changed, new (also not tracked) and deleted, in path order;
-/// or the error of git.
+/// The changes of `git diff --name-status -z`: a status, then one path, or two for a move; a move
+/// gives its two places (FILES-87).
+fn parse(out: &str) -> Vec<Change> {
+    let mut parts = out.split('\0').filter(|p| !p.is_empty());
+    let change = |rel: &str, kind| Change { rel: rel.into(), kind };
+    let mut found = Vec::new();
+    while let (Some(status), Some(path)) = (parts.next(), parts.next()) {
+        found.extend(match status.chars().next() {
+            Some('R') => parts.next().map_or_else(Vec::new, |to| vec![change(path, ChangeKind::MovedTo(to.into())), change(to, ChangeKind::MovedFrom(path.into()))]),
+            // A copy has two paths too: the copy is a new file, its source stays.
+            Some('C') => parts.next().map_or_else(Vec::new, |to| vec![change(to, ChangeKind::Added)]),
+            Some('D') => vec![change(path, ChangeKind::Deleted)],
+            Some('A') => vec![change(path, ChangeKind::Added)],
+            _ => vec![change(path, ChangeKind::Modified)],
+        });
+    }
+    found
+}
+
+/// A new file at the old place of a move is a new file: the move is a deleted and a new file then.
+fn with_new(mut out: Vec<Change>, new: Vec<String>) -> Vec<Change> {
+    for rel in new.into_iter().map(PathBuf::from) {
+        match out.iter().position(|c| c.rel == rel) {
+            Some(i) => {
+                if let ChangeKind::MovedTo(to) = std::mem::replace(&mut out[i].kind, ChangeKind::Added) {
+                    out.iter_mut().filter(|c| c.rel == to).for_each(|c| c.kind = ChangeKind::Added);
+                }
+            }
+            None => out.push(Change { rel, kind: ChangeKind::Added }),
+        }
+    }
+    out
+}
+
+/// The pathspec of git that leaves out the backups `name~~` of zendo, also committed ones, so that
+/// git pairs none in a rename and shows no hunk of one (WRITE-24, S73-2).
+const NO_BACKUPS: &str = ":(exclude,glob)**/*~~";
+
+/// The files that differ from the base: changed, new (also not tracked), deleted and moved, in path
+/// order, without the backups `name~~` of zendo (WRITE-24); or the error of git.
 pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
     let base = base(wt)?;
-    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "--no-renames", &base], LIMIT)?;
-    let parse = |l: &str| l.split_once('\t').map(|(st, p)| Change { rel: p.into(), deleted: st.starts_with('D') });
-    let new = untracked(wt)?.into_iter().map(|p| Change { rel: p.into(), deleted: false });
-    let mut out: Vec<Change> = tracked.lines().filter_map(parse).chain(new).collect();
+    let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-z", "-M", &base, "--", ".", NO_BACKUPS], LIMIT)?;
+    let mut out = with_new(parse(&tracked), untracked(wt)?);
+    out.retain(|c| !crate::atomic::is_backup(&c.rel));
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     out.dedup_by(|a, b| a.rel == b.rel);
     Ok(out)
@@ -84,7 +149,7 @@ pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
 /// The diff of the worktree against the base, with the text of each new file, up to `max` chars.
 pub fn diff(wt: &Path, max: usize) -> String {
     let Ok(base) = base(wt) else { return String::new() };
-    let mut out = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--no-renames", &base], LIMIT).unwrap_or_default();
+    let mut out = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--no-renames", &base, "--", ".", NO_BACKUPS], LIMIT).unwrap_or_default();
     for f in untracked(wt).unwrap_or_default() {
         let text = std::fs::read_to_string(wt.join(&f)).unwrap_or_default();
         out.push_str(&format!("\n--- new file {f}\n{text}"));
@@ -102,23 +167,6 @@ impl Tree {
         self.worktree.clone().or_else(|| self.main_checkout.then(PathBuf::new))
     }
 
-    /// Fill a worktree view: every text file of the worktree, or the files that differ from the base.
-    /// Git reads the changes on a thread, and `poll` takes them (ADR 0009). The paths stay relative
-    /// to `root`, so a row opens the file of the worktree.
-    pub(super) fn scan_worktree(&mut self, root: &Path) {
-        self.dirs.clear();
-        match self.changes_dir() {
-            Some(wt) if self.view == View::WorktreeChanged => self.scan_changes(root, wt),
-            wt => {
-                self.drop_changes();
-                self.deleted.clear();
-                self.files = wt.map(|wt| text_files(&root.join(&wt)).into_iter().map(|p| wt.join(p)).collect()).unwrap_or_default();
-            }
-        }
-        self.root = root.to_path_buf();
-        self.scanned = Some(Instant::now());
-    }
-
     /// The rows of a worktree view: the folders and files in the worktree, without the folder of the
     /// worktree itself.
     pub(super) fn worktree_rows(&self) -> Vec<Row> {
@@ -130,13 +178,17 @@ impl Tree {
 }
 
 /// The text files of a worktree, from it, in path order; its own `.gitignore` holds.
-fn text_files(dir: &Path) -> Vec<PathBuf> {
+pub(super) fn text_files(dir: &Path) -> Vec<PathBuf> {
     let walk = ignore::WalkBuilder::new(dir).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(false).build();
     let mut out: Vec<PathBuf> = walk
         .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && is_text(e.path()))
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && is_text(e.path()) && !crate::atomic::is_backup(e.path()))
         .filter_map(|e| e.path().strip_prefix(dir).ok().map(Path::to_path_buf))
         .collect();
     out.sort();
     out
 }
+
+#[cfg(test)]
+#[path = "worktree_tests.rs"]
+mod tests;

@@ -122,7 +122,7 @@ fn session_0_works_in_the_main_checkout() {
 // journal.
 #[test]
 fn the_board_tools_are_listed_and_called() {
-    let dir = std::env::temp_dir().join(format!("zendo-mcp-board-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-mcp-board-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     let ctx = Ctx { journal: crate::board::Journal::at(&dir), repo: "/r".into(), session: 3, exe: "zendo".into(), choose_for: std::time::Duration::ZERO };
     let lines = [

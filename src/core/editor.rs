@@ -1,0 +1,298 @@
+//! The editor of the note pane and of the float as a component (COMP-1, COMP-4; docs/zendo/write.md,
+//! TEXT-1 to TEXT-6, TEXT-15): the keys that type, break lines, delete and move in the line, and
+//! the shared rich edits. The model is the writer; the active editor takes the edit (ACTIVE-2).
+//! The parent maps the keys, moves by the rows of the view, pastes, undoes with the history of
+//! the document, and copies to the clipboard (COMP-7).
+mod float;
+mod geometry;
+pub use geometry::{Annotated, Body as DocumentBody, Change as DocumentChange, Column, Document, Flags, Geometry, LineRows, Moved, Texts};
+pub use crate::text::markdown::Annotation;
+mod kinds;
+pub mod read;
+mod reader;
+mod reader_place;
+mod writer;
+pub use float::Float;
+pub use kinds::{Mode, Say};
+pub use reader::{JUMP_LEAD, Pos, Reader, TextPlace};
+pub use writer::{Draft, Pass, Seen, Writer};
+use crate::text::editor::{DateFormat, Editor};
+
+/// A message of the editor.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date and a
+    /// line longer than `width` breaks at a word; code only wraps (TEXT-15).
+    Type { c: char, prose: bool, width: usize, today: chrono::NaiveDate, dates: DateFormat },
+    /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
+    Newline { prose: bool },
+    Backspace,
+    Delete,
+    /// The cursor one char left or right; the selection goes.
+    Left,
+    Right,
+    Indent,
+    /// The selection goes, before a move by the rows of the view.
+    Unselect,
+    /// The cursor `delta` lines up or down in a text `width` chars wide, where the view has no
+    /// rows for it.
+    Vertical { delta: isize, width: usize },
+    /// The cursor goes to a char of a row of the view; `want_x` is the column it keeps.
+    Place { row: usize, col: usize, want_x: usize },
+    /// The selection starts at `at` (a selection by rows).
+    Anchor((usize, usize)),
+    /// A shared action of the rich editors: copy, cut, bold, italic, underline, delete a word, a
+    /// move in the line (TEXT-4, TEXT-5, TEXT-6).
+    Rich(&'static str),
+    /// Text that goes in at the cursor: a paste, an output, a field.
+    TypeStr(String),
+    /// The mode of the active editor (ACTIVE-2).
+    Mode(Mode),
+    /// The text changed at this time: the autosave waits for a pause.
+    Touch(std::time::Instant),
+    /// The text, the head or the width of the read view changed: the blocks that changed render
+    /// again (DOC-2, DOC-7).
+    Document(Box<geometry::Change>),
+    /// Write mode: the document of the read view takes the lines of the editor, with the key, the
+    /// width and the limit of the change; its `src` is empty (DOC-7).
+    Written(Box<geometry::Change>),
+    /// Write mode: the live block follows the cursor line, which shows as source or not (DOC-7).
+    Live((usize, bool)),
+    /// The core asks a source for the annotations of the document of the note pane, with the
+    /// places of the structure, a source line and its rows, reserved at once (DOC-20).
+    AskAnnotations(Vec<(usize, usize)>),
+    /// The answer of a source of annotations (DOC-19, DOC-24).
+    Annotated(Box<Annotated>),
+    /// No document shows: the model keeps no rows (DOC-2).
+    NoDocument,
+    /// The blocks of the document `path` that its open made (DOC-9): the rows of the model take
+    /// them as they are.
+    Blocks { path: std::path::PathBuf, kept: Box<crate::text::markdown::Kept> },
+    /// Read mode: the note pane holds the open document `path` with `text` (DOC-1).
+    Hold { path: std::path::PathBuf, text: String },
+    /// Read mode: zendo wrote `text` to `path`; the note pane that holds it takes it.
+    Rebase { path: std::path::PathBuf, text: crate::text::shared::Shared },
+    /// A new note, or the document `path` with `text`, in the editor of the note pane.
+    StartNew,
+    StartOn { text: String, path: std::path::PathBuf },
+    /// Write mode on the text that the note pane holds, in its editor (DOC-1, BUDGET-1).
+    StartHeld,
+    /// The text is on disk in `path` since `at`.
+    Saved { path: std::path::PathBuf, at: chrono::DateTime<chrono::Local> },
+    /// The text as it goes to disk: the history keeps it as saved, and shares it; `whole`: the text
+    /// is the text of the editor (BUDGET-1).
+    Flush { text: crate::text::shared::Shared, whole: bool },
+    /// The file `old` is `new` now.
+    Moved { old: std::path::PathBuf, new: std::path::PathBuf },
+    /// The document `path` changed outside: the editor that writes it takes the change.
+    External { path: std::path::PathBuf, text: String },
+    /// The user chose the version `text` of the document `path` over the text of zendo (WRITE-29).
+    Take { path: std::path::PathBuf, text: String },
+    /// The question before the undo of an external change opens or closes (UNDO-12).
+    AsksExternal(bool),
+    /// The external change stays (UNDO-12).
+    KeepExternal,
+    /// The float opens at `at`, or closes (FLOAT-1, FLOAT-3).
+    OpenFloat { at: chrono::DateTime<chrono::Local>, error: Option<String> },
+    CloseFloat,
+    /// The float stands over this area of the screen (FLOAT-8).
+    FloatRect(ratatui::layout::Rect),
+    /// A message for the editor of the screen, the note pane, also while a float is open: the
+    /// fit of the screen behind the float sends it (FLOAT-8).
+    Screen(Box<Msg>),
+    /// The arrow of "say it here" starts, or ends.
+    StartSay(Say),
+    EndSay,
+    /// The cursor to line `row`, char `col`, kept in the text (the read cursor goes over).
+    Cursor { row: usize, col: usize },
+    /// Line `row` is `text` now (a task box that toggles).
+    Line { row: usize, text: String },
+    /// The text with a new title line: the cursor and the selection stay on their chars
+    /// (FLOAT-18, FLOAT-20); the history stays, the next save takes it (UNDO-16).
+    Retitle(String),
+    /// The stored history of the document goes on (UNDO-4, UNDO-6, UNDO-15).
+    Resume { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
+    /// The history goes to the store: the editor gives it (UNDO-4).
+    History,
+    /// A save: the editor makes the text that goes to disk, and gives it (BUDGET-1).
+    SaveText,
+    /// Room for the text of the next save, which the runtime made (BUDGET-1).
+    Spare(String),
+    /// The write of `path` failed: the text stays, marked as not saved (WRITE-3).
+    NotWritten(std::path::PathBuf),
+    /// Write mode starts on a document: no save yet in this run of the editor.
+    NotSaved,
+    /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
+    Selected { cut: bool },
+    /// A key while the date selector is on (TEXT-16, TEXT-17).
+    Date(crate::text::editor::DateKey),
+}
+
+/// What the editor tells its parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// The text changed.
+    Edited,
+    /// Copy the text to the clipboard (TEXT-4).
+    Copy(String),
+    /// The action is no shared edit: the parent may do it.
+    Unused,
+    /// The history of the document and the text that it ends with.
+    History { log: crate::text::loglet::Loglet, text: crate::text::shared::Shared },
+    /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
+    SaveText((crate::text::shared::Shared, bool)),
+}
+
+/// The active editor of the writer after the message.
+pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+    let msg = match msg {
+        Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg)),
+        msg => msg,
+    };
+    let msg = match shared(writer.editor_mut(), msg) {
+        Ok(out) => return out,
+        Err(msg) => msg,
+    };
+    let e = writer.editor_mut();
+    let edited = match msg {
+        Msg::Type { c, prose, width, today, dates } => {
+            e.type_over(c);
+            if prose && c == '/' {
+                e.slashes_to_date(today, dates);
+            }
+            if prose {
+                e.hard_wrap(width);
+            }
+            true
+        }
+        Msg::Newline { prose } => {
+            e.enter(prose);
+            true
+        }
+        Msg::Backspace => {
+            e.delete_selection_or(Editor::backspace);
+            true
+        }
+        Msg::Delete => {
+            e.delete_selection_or(Editor::delete);
+            true
+        }
+        Msg::Left | Msg::Right => {
+            e.clear_selection();
+            if matches!(msg, Msg::Left) { e.left() } else { e.right() }
+            false
+        }
+        Msg::Indent => {
+            e.type_str("  ");
+            true
+        }
+        Msg::Unselect => {
+            e.clear_selection();
+            false
+        }
+        Msg::Vertical { delta, width } => {
+            e.vertical(delta, width);
+            false
+        }
+        Msg::Place { row, col, want_x } => {
+            (e.row, e.col, e.want_x) = (row, col, Some(want_x));
+            false
+        }
+        Msg::Anchor(at) => {
+            e.anchor = Some(at);
+            false
+        }
+        Msg::TypeStr(text) => {
+            e.type_str(&text);
+            true
+        }
+        other => {
+            life(writer, other);
+            false
+        }
+    };
+    edited.then_some(Out::Edited).into_iter().collect()
+}
+
+/// The shared edits of the rich editors, the selection, the date selector and the history: their
+/// outs; another message comes back.
+fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
+    Ok(match msg {
+        Msg::Rich(act) => rich(e, act),
+        Msg::Selected { cut } => match crate::text::edit::selected(e, cut) {
+            Some(text) => std::iter::once(Out::Copy(text)).chain(cut.then_some(Out::Edited)).collect(),
+            None => vec![Out::Unused],
+        },
+        Msg::Date(key) => vec![if crate::text::edit::date(e, key) { Out::Edited } else { Out::Unused }],
+        Msg::History => {
+            let (log, text) = e.history();
+            vec![Out::History { log, text }]
+        }
+        Msg::SaveText => vec![Out::SaveText(e.saved_text())],
+        other => return Err(other),
+    })
+}
+
+/// The life of the editors of the writer: the mode, the document, the float, the saves.
+fn life(writer: &mut Writer, msg: Msg) {
+    match msg {
+        Msg::Mode(mode) => writer.set_mode(mode),
+        Msg::Touch(now) => writer.touch(now),
+        Msg::Document(change) => writer.change_document(*change),
+        Msg::Written(change) => writer.write_document(*change),
+        Msg::Live(at) => writer.live_document(at),
+        Msg::NoDocument => writer.drop_document(),
+        Msg::AskAnnotations(reserve) => writer.ask_annotations(&reserve),
+        Msg::Annotated(answer) => writer.annotated(*answer),
+        Msg::Blocks { path, kept } => writer.take_blocks(path, *kept),
+        Msg::Hold { path, text } => writer.hold(&text, path),
+        Msg::Rebase { path, text } => writer.rebase(&text, &path),
+        Msg::StartNew => writer.start_new(),
+        Msg::StartOn { text, path } => writer.start_on(&text, path),
+        Msg::StartHeld => writer.start_held(),
+        Msg::Saved { path, at } => writer.saved(path, at),
+        Msg::Flush { text, whole } => writer.editor_mut().flush(text, whole),
+        Msg::Moved { old, new } => writer.moved(&old, &new),
+        Msg::External { path, text } => writer.external(&path, &text),
+        Msg::Take { path, text } => writer.take(&path, &text),
+        Msg::AsksExternal(on) => writer.set_asks_external(on),
+        Msg::KeepExternal => writer.editor_mut().keep_external(),
+        Msg::OpenFloat { at, error } => writer.open_float(Float::new(at, error)),
+        Msg::CloseFloat => drop(writer.take_float()),
+        Msg::FloatRect(rect) => writer.place_float(rect),
+        Msg::StartSay(say) => writer.start_say(say),
+        Msg::EndSay => writer.end_say(),
+        Msg::Cursor { row, col } => {
+            let e = writer.editor_mut();
+            e.row = row.min(e.lines.len().saturating_sub(1));
+            e.col = col.min(e.lines[e.row].chars().count());
+        }
+        Msg::Line { row, text } => drop(writer.editor_mut().set_line(row, text)),
+        Msg::Spare(room) => writer.editor_mut().take_spare(room),
+        Msg::Retitle(new) => retitle(writer.editor_mut(), &new),
+        Msg::Resume { log, text } => writer.editor_mut().resume(log, text),
+        Msg::NotWritten(path) => writer.not_written(&path),
+        Msg::NotSaved => writer.not_saved(),
+        _ => {}
+    }
+}
+
+/// The text `new`, with the lines that came at the top before the cursor.
+fn retitle(e: &mut Editor, new: &str) {
+    let shift = new.split('\n').count().saturating_sub(e.text().split('\n').count());
+    let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
+    e.set_text(new);
+    e.row = row.min(e.lines.len() - 1);
+    e.col = col.min(e.lines[e.row].chars().count());
+    e.anchor = anchor;
+    e.dirty = true;
+}
+
+fn rich(e: &mut Editor, act: &str) -> Vec<Out> {
+    let Some((changed, copied)) = crate::text::edit::rich_edit(e, act) else { return vec![Out::Unused] };
+    copied.map(Out::Copy).into_iter().chain(changed.then_some(Out::Edited)).collect()
+}
+
+#[cfg(test)]
+#[path = "editor_tests.rs"]
+mod tests;

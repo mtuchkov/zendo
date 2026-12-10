@@ -6,7 +6,7 @@ parent: "cli.md"
 prev: "keymap-wizard.md"
 next: "config-errors.md"
 level: "what zendo upgrade builds and repairs, the version, and the update suggestion"
-note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The user approved CMD-29 on 2026-12-09. On 2026-12-09 the user changed CMD-29: the mark is made when install-dev.sh builds."
 ---
 
 # Upgrade
@@ -40,12 +40,16 @@ upgrades zendo and starts it again. The message names no commit and no key.
 | CMD-10 | Event    | When the user runs `zendo --version`, the system shall show the version and the commit of the build.                                     | User, 2026-11-11                   |
 | CMD-11 | Event    | When a newer version exists, the system shall show a message and an upgrade button in the top bar. When the user clicks the button, the system shall upgrade zendo and start it again. | User, 2026-11-11; User, 2026-11-17 |
 | CMD-22 | Ubiquitous | The system shall start git and cargo of `zendo upgrade` in the data folder of zendo, not in the folder where the user runs the upgrade. | TRUST-1 |
+| CMD-29 | Optional | Where zendo is a development build made by install-dev.sh, the system shall not upgrade, and `zendo upgrade` and the upgrade button shall say to run install-dev.sh. | User, 2026-12-09 |
 
 Tests that verify detailed requirements: `an_upgrade_ends_with_doctor_fix` (CMD-8),
 `this_checkout_is_the_zendo_repo` (CMD-9),
 `short_and_long_commits_match` (CMD-10),
 `a_newer_version_shows_a_message_and_a_button` and `the_upgrade_button_upgrades` (CMD-11),
-`the_upgrade_starts_its_programs_outside_the_folder_of_the_user` (CMD-22).
+`the_upgrade_starts_its_programs_outside_the_folder_of_the_user` (CMD-22),
+`a_dev_build_does_not_upgrade`, `the_upgrade_button_of_a_dev_build_says_to_run_install_dev`,
+`the_upgrade_of_a_dev_build_says_to_run_install_dev` and
+`install_dev_marks_the_build_as_a_dev_build` (CMD-29).
 
 Revision 1 changed CMD-8: before, the upgrade ran `zendo setup` with the new program. Revision 2
 changed CMD-11: before, the hint named the commit and the key `U`; now the top bar has a button.

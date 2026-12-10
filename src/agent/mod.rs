@@ -12,7 +12,6 @@ mod settings;
 mod questions;
 mod tool_events;
 pub use questions::{Pick, Question};
-pub mod work;
 
 use acp::*;
 use sessions::*;
@@ -88,8 +87,9 @@ fn blocks(text: String, attach: &[Attachment], can_image: bool) -> Vec<ContentBl
 pub enum Cmd {
     /// Send a prompt in the thread of `key` (a note path).
     /// `known` is a session id saved from an earlier run.
-    /// `attach`: files and images that go with the prompt.
-    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment> },
+    /// `attach`: files and images that go with the prompt. `reads`: the notes that the question
+    /// reads, attached or named in its text: it goes when their writes end (COMMAND-7, S72-9).
+    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment>, reads: Vec<std::path::PathBuf> },
     /// Open the session of `key` before the first prompt: an earlier session replays its
     /// messages, and the agent sends its commands.
     Open { key: String, known: Option<String> },
@@ -209,6 +209,13 @@ pub struct AgentHandle {
 impl AgentHandle {
     pub fn send(&self, cmd: Cmd) {
         let _ = self.tx.send(cmd);
+    }
+
+    /// A handle whose commands go to the test that holds the receiver.
+    #[cfg(test)]
+    pub(crate) fn fake() -> (Self, tokio::sync::mpsc::UnboundedReceiver<Cmd>) {
+        let (tx, rx) = unbounded_channel();
+        (AgentHandle { tx }, rx)
     }
 }
 

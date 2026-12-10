@@ -1,45 +1,58 @@
 //! Code blocks and front matter: their highlighted pieces.
 use super::*;
+use crate::text::highlight::Rows;
+use super::split::Parse;
+use std::sync::Arc;
 
 /// The second word of the fence of a whole file: `` ```rs file ``.
 pub const FILE_FENCE: &str = "file";
 
-/// The highlighted pieces of each line of code: the fenced blocks, and the front matter as YAML.
-pub(super) fn code_pieces(logicals: &[Logical]) -> HashMap<usize, Vec<(Kind, String)>> {
-    let mut out = HashMap::new();
-    let mut put = |lang: &str, idx: &[usize], file: bool| {
-        let lines: Vec<String> = idx.iter().map(|i| logicals[*i].text.clone()).collect();
-        let pieces = if file { crate::text::highlight::file_pieces(lang, &lines) } else { crate::text::highlight::pieces(lang, &lines) };
-        if let Some(p) = pieces {
-            for (i, row) in idx.iter().zip(p) {
-                out.insert(*i, row);
-            }
+/// The highlighted pieces of each logical line.
+pub(super) type Pieces = HashMap<usize, Vec<(Kind, String)>>;
+
+/// The highlighted pieces of each line of code: the fenced blocks, and the front matter as YAML;
+/// with the fence `open` at the start of the lines, and the fence that is open at their end.
+pub(super) fn code_pieces(logicals: &[Logical], open: Option<&Fence>) -> (Pieces, Option<Arc<Fence>>) {
+    let mut out = front_pieces(logicals);
+    let mut put = |idx: &mut dyn Iterator<Item = usize>, rows: Option<Rows>| out.extend(idx.zip(rows.into_iter().flatten()));
+    let n = logicals.len();
+    let is_fence = |k: &usize| !logicals[*k].verbatim && logicals[*k].text.trim_start().starts_with("```");
+    let mut first = open.cloned();
+    let mut at = 0;
+    loop {
+        // The fence and the first line of its body: open at the start, or opened by a line.
+        let (f, body) = match first.take() {
+            Some(f) => (f, at),
+            None => match (at..n).find(is_fence) {
+                Some(k) => (Fence::opened(&logicals[k].text), k + 1),
+                None => return (out, None),
+            },
+        };
+        let end = (body..n).find(is_fence).unwrap_or(n);
+        let lines: Vec<String> = logicals[body..end].iter().map(|l| l.text.clone()).collect();
+        let (rows, next) = f.go_on(&lines);
+        put(&mut (body..end), rows);
+        if end == n {
+            return (out, Some(Arc::new(next)));
         }
-    };
+        at = end + 1;
+    }
+}
+
+/// The highlighted pieces of the lines of the front matter, as YAML, for a whole render: the render
+/// puts their kinds on the chars of the rows, which wrap by words with no pieces (DOC-3).
+pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
     let front: Vec<usize> = logicals.iter().enumerate().filter(|(_, l)| l.verbatim && l.text.trim() != "---").map(|(i, _)| i).collect();
-    if !front.is_empty() {
-        put("yaml", &front, false);
+    if front.is_empty() {
+        return HashMap::new();
     }
-    let mut i = 0;
-    while i < logicals.len() {
-        let t = logicals[i].text.trim_start();
-        if !logicals[i].verbatim && t.starts_with("```") {
-            let mut info = t.trim_start_matches('`').split_whitespace();
-            let lang = info.next().unwrap_or("").to_string();
-            // `file`: the fence of a whole file in the note pane.
-            let file = info.next() == Some(FILE_FENCE);
-            let start = i + 1;
-            let mut end = start;
-            while end < logicals.len() && !logicals[end].text.trim_start().starts_with("```") {
-                end += 1;
-            }
-            if !lang.is_empty() {
-                put(&lang, &(start..end).collect::<Vec<_>>(), file);
-            }
-            i = end + 1;
-        } else {
-            i += 1;
-        }
-    }
-    out
+    let lines: Vec<String> = front.iter().map(|i| logicals[*i].text.clone()).collect();
+    front.into_iter().zip(crate::text::highlight::pieces("yaml", &lines).into_iter().flatten()).collect()
+}
+
+/// The lines `src` of a code file: their rows as in the render of the whole file, with no
+/// highlight, which the view takes from its cache (DOC-3, DOC-8, DOC-16).
+pub(super) fn code_lines(src: &[(String, Mark)], width: usize, at: Parse) -> (Inked, Parse) {
+    let lines: Vec<String> = src.iter().map(|(l, _)| l.clone()).collect();
+    (crate::text::code::rows(&lines, None, width), at)
 }

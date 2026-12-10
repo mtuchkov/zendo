@@ -194,12 +194,17 @@ fn a_long_setting_after_a_typo_is_read() {
 #[test]
 fn many_open_lists_with_quotes_read_and_write_fast() {
     let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops = [\"x\",\n".repeat(5000));
-    let start = std::time::Instant::now();
+    let steps = || super::super::sizes::STEPS_TAKEN.get();
+    let before = steps();
     let (cfg, _) = read_text(&text);
     let mut new = cfg.copy();
     new.sound = Some(true);
     let _ = super::super::write::edit_bytes(text.as_bytes(), &cfg, &new);
-    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    // The work in place of the time, which a loaded machine makes longer: each open list is sized
+    // to the next header, 12.5 million steps for all of them with no limit; the limit of the steps
+    // of one file holds for the read and for each read of the write.
+    let taken = steps() - before;
+    assert!(taken <= 8_000_000, "{taken} steps");
     assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
 }
 

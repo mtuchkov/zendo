@@ -11,7 +11,7 @@ use Pane::*;
 /// Every action, by pane and group, in the order of the help and of the keymap file (PANES-30).
 pub const ACTIONS: &[Action] = &[
     // global
-    a(Global, Navigation, "next_pane", "next pane"),
+    a(Global, Navigation, "next_pane", "next pane; in the suggestions of `/` and `@`, take one"),
     a(Global, Navigation, "find", "find: notes, docs and code; `/` where no text is typed"),
     a(Global, Editing, "new_note", "a new note in a float"),
     a(Global, Sessions, "session_0", "agent session 0, in the main checkout"),
@@ -71,7 +71,6 @@ pub const ACTIONS: &[Action] = &[
     a(Read, View, "delta", "delta"),
     a(Read, View, "tree", "file tree"),
     a(Read, View, "notes", "notes"),
-    a(Read, View, "layout", "standard / wide screen"),
     a(Read, View, "theme", "theme"),
     a(Read, View, "back", "clear the selection, close a pane"),
     a(Read, App, "help", "all keys"),
@@ -79,6 +78,12 @@ pub const ACTIONS: &[Action] = &[
     a(Read, App, "quit", "quit"),
     // write
     a(Write, Navigation, "open_link", "open the link under the cursor"),
+    a(Write, Navigation, "left", "cursor left"),
+    a(Write, Navigation, "right", "cursor right"),
+    a(Write, Navigation, "up", "cursor up"),
+    a(Write, Navigation, "down", "cursor down"),
+    a(Write, Navigation, "page_up", "page up"),
+    a(Write, Navigation, "page_down", "page down"),
     a(Write, Navigation, "word_left", "word left"),
     a(Write, Navigation, "word_right", "word right"),
     a(Write, Navigation, "home", "line start"),
@@ -93,6 +98,9 @@ pub const ACTIONS: &[Action] = &[
     a(Write, Selection, "select_end", "select to the line end"),
     a(Write, Selection, "copy", "copy"),
     a(Write, Editing, "done", "save and read"),
+    a(Write, Editing, "newline", "new line; in a list the next item"),
+    a(Write, Editing, "backspace", "delete the char before"),
+    a(Write, Editing, "delete", "delete the char after"),
     a(Write, Editing, "cut", "cut"),
     a(Write, Editing, "paste", "paste"),
     a(Write, Editing, "undo", "undo the last change"),
@@ -109,6 +117,10 @@ pub const ACTIONS: &[Action] = &[
     a(Write, View, "delta", "delta"),
     a(Write, View, "toggle_tree", "file tree"),
     // chat
+    a(Chat, Navigation, "left", "cursor left"),
+    a(Chat, Navigation, "right", "cursor right"),
+    a(Chat, Navigation, "up", "line up; in the first line the message before"),
+    a(Chat, Navigation, "down", "line down; in the last line the next message"),
     a(Chat, Navigation, "scroll_up", "scroll up"),
     a(Chat, Navigation, "scroll_down", "scroll down"),
     a(Chat, Navigation, "word_left", "word left"),
@@ -127,6 +139,8 @@ pub const ACTIONS: &[Action] = &[
     a(Chat, Editing, "send", "send; in a code block a new line"),
     a(Chat, Editing, "send_now", "send, also from a code block"),
     a(Chat, Editing, "newline", "new line"),
+    a(Chat, Editing, "backspace", "delete the char before"),
+    a(Chat, Editing, "delete", "delete the char after"),
     a(Chat, Editing, "delete_word", "delete the word before"),
     a(Chat, Editing, "clear", "clear the input"),
     a(Chat, Editing, "paste", "paste"),
@@ -210,7 +224,6 @@ pub const ACTIONS: &[Action] = &[
     a(Tree, View, "preview", "open, stay in the tree"),
     a(Tree, View, "view", "structure, docs, text files, worktree, worktree Δ, notes"),
     a(Tree, View, "notes", "the notes view"),
-    a(Tree, View, "layout", "standard / wide screen"),
     a(Tree, View, "delta", "delta"),
     a(Tree, View, "chat", "chat"),
     a(Tree, View, "close", "close the tree"),
@@ -224,7 +237,6 @@ pub const ACTIONS: &[Action] = &[
     a(Delta, Features, "base", "since the last visit / vs git HEAD"),
     a(Delta, Features, "ask", "ask {agent} about the changes"),
     a(Delta, Features, "recap", "recap now"),
-    a(Delta, View, "layout", "standard / wide screen"),
     a(Delta, View, "write", "write"),
     a(Delta, View, "close", "close the delta"),
     // session
@@ -236,6 +248,7 @@ pub const ACTIONS: &[Action] = &[
     a(List, Navigation, "prev_mode", "the find panel: the mode before"),
     a(List, Editing, "rename", "the file name filter: rename the file"),
     a(List, Editing, "delete", "the file name filter: delete the file"),
+    a(List, Editing, "close_filter", "the file name filter: close it when it is empty"),
     a(List, View, "open", "open the item"),
     a(List, View, "regex", "the find panel and the file name filter: a regular expression"),
     // the theme list
@@ -247,5 +260,23 @@ pub const ACTIONS: &[Action] = &[
     // the question of a file
     a(Question, Editing, "complete", "complete the folder"),
     a(Question, App, "ok", "do it"),
-    a(Question, App, "yes", "yes: delete the file"),
+    a(Question, App, "yes", "yes: delete the file, keep the music, undo the change from outside, keep name~~"),
+    a(Question, App, "no", "no: turn the music off, keep the change from outside, keep the file"),
+    a(Question, App, "toggle", "a choice of a question of the agent with many answers"),
+    // date
+    a(Date, Navigation, "prev_part", "the part before; on the first part, the end"),
+    a(Date, Navigation, "next_part", "the part after; on the last part, the end"),
+    a(Date, Editing, "greater", "the selected part greater"),
+    a(Date, Editing, "smaller", "the selected part smaller"),
+    a(Date, App, "done", "take the date"),
+    // chip
+    a(Chip, Navigation, "up", "scroll up"),
+    a(Chip, Navigation, "down", "scroll down"),
+    a(Chip, Navigation, "page_up", "page up"),
+    a(Chip, Navigation, "page_down", "page down"),
+    a(Chip, Navigation, "top", "top"),
+    a(Chip, Navigation, "bottom", "bottom"),
+    // tip
+    a(Tip, App, "ok", "close the tip menu"),
+    a(Tip, App, "toggle", "the option: do not show tips at start"),
 ];

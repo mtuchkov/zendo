@@ -1,0 +1,844 @@
+//! The messages of the core (docs/zendo/internals/messages.md).
+mod common;
+
+use common::*;
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::time::Duration;
+use zendo::core::app::Msg;
+use zendo::runtime::Driver as App;
+use zendo::runtime::clock;
+
+fn screen(app: &mut App, at: zendo::core::app::At) -> Buffer {
+    let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
+    term.draw(|f| app.draw_at(f, at)).unwrap();
+    term.backend().buffer().clone()
+}
+
+/// The keys of a short visit: move in the note, and start a selection.
+fn keys() -> Vec<KeyEvent> {
+    "jjkvj".chars().map(|c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)).collect()
+}
+
+// MSG-3, MSG-4: the same first state and the same messages with the same times give the same
+// screen; the core takes the time only from its messages.
+#[test]
+fn the_same_messages_give_the_same_screen() {
+    let files = [("docs/notes/2026-11-18-a.md", "# A\n\nfirst line\n\nsecond line\n\nthird line\n")];
+    let start = clock::now();
+    let run = |name: &str, keys: Vec<KeyEvent>| {
+        let root = repo(name, &files);
+        let mut app = app(&root);
+        let mut at = start;
+        for key in keys {
+            at.instant += Duration::from_millis(40);
+            app.send_at(Msg::Key(key), at);
+        }
+        at.instant += Duration::from_secs(1);
+        app.send_at(Msg::Tick, at);
+        let frame = screen(&mut app, at);
+        let _ = std::fs::remove_dir_all(root);
+        frame
+    };
+    let (first, second) = (run("messages-one", keys()), run("messages-two", keys()));
+    assert_eq!(first, second);
+    assert_ne!(first, run("messages-none", Vec::new()), "the keys changed nothing, so the test shows nothing");
+}
+
+// MSG-3, VIEW-11: time is data of the messages. A message of the status bar shows for four
+// seconds of message time, with times that are ten days away from the clock of the machine: a
+// core that read a clock would keep it, or drop it at once.
+#[test]
+fn the_time_of_the_core_is_the_time_of_its_messages() {
+    // With a structure file, the status bar has room for the message.
+    let root = repo("messages-time", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n"), ("project-structure.toml", "")]);
+    let mut app = app(&root);
+    let mut at = clock::now();
+    at.instant += Duration::from_secs(10 * 24 * 3600);
+    at.local += chrono::Duration::days(10);
+    app.send_at(Msg::Tick, at);
+    app.step(|app, _| zendo::core::app::info::flash(app, "the time is data"));
+    let shows = |app: &mut App, at| screen(app, at).content().iter().map(|cell| cell.symbol()).collect::<String>().contains("the time is data");
+    at.instant += Duration::from_secs(3);
+    app.send_at(Msg::Tick, at);
+    assert!(shows(&mut app, at), "three seconds of message time: the message still shows");
+    at.instant += Duration::from_secs(2);
+    app.send_at(Msg::Tick, at);
+    assert!(!shows(&mut app, at), "five seconds of message time: the message is gone");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// COMMAND-1, TEXT-2, TEXT-3: the paste key asks for the clipboard with a command, and the text
+// comes as a message: into the editor, into the field that has the keys, into the chat input.
+// The test gives the clipboard itself: no clipboard of the system is read.
+#[tokio::test]
+async fn the_clipboard_comes_as_a_message() {
+    use zendo::core::app::{Cmd, PasteInto};
+    let root = repo("messages-clipboard", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let mut app = app(&root);
+    let at = clock::now();
+    let pasted = |into, text: &str| Msg::Clipboard { into, image: None, text: Some(text.to_string()), files: None };
+    app.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
+    let commands = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Editor })), "{commands:?}");
+    app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
+    assert!(app.docs.writer().editor().text().contains("from the clipboard"));
+    app.open_find();
+    app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
+    assert_eq!(app.docs.files().find().query().text(), "two lines", "each new line is a space in a field");
+    app.send_at(Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)), at);
+    app.open_panel();
+    app.send_at(pasted(PasteInto::Chat, "a question"), at);
+    assert!(zendo::core::app::info::composer(&app).input().text().contains("a question"));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// TEXT-18, TEXT-2: the answer of the clipboard takes time, and the user goes on. The keys that
+// come after the paste key act after the paste, as they were typed.
+#[tokio::test]
+async fn the_keys_after_the_paste_key_come_after_the_paste() {
+    use zendo::core::app::{Cmd, Focus, PasteInto};
+    let root = repo("messages-paste-order", &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
+    let mut app = app(&root);
+    let paste_key = || Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL));
+    let pasted = |into| Msg::Clipboard { into, image: None, text: Some("PASTED".to_string()), files: None };
+    app.open_panel();
+    app.focus_on(Focus::Claude);
+    typ(&mut app, "look at ");
+    let commands = app.commands_of(paste_key(), app.now());
+    assert!(commands.iter().any(|c| matches!(c, Cmd::ReadClipboard { into: PasteInto::Chat })), "{commands:?}");
+    typ(&mut app, "x");
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "look at ", "the key waits for the paste");
+    app.send_at(pasted(PasteInto::Chat), app.now());
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "look at PASTEDx");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// TEXT-18: the paste key in write mode, then `esc`, then the clipboard comes: the text
+// is in the document and in its file, not in an editor that no file has.
+#[tokio::test]
+async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
+    use zendo::core::app::{Focus, Mode, PasteInto};
+    const A: &str = "docs/notes/2026-11-18-a.md";
+    let root = repo("messages-paste-esc", &[(A, "# A\n\nfirst\n")]);
+    let mut app = app(&root);
+    app.focus_on(Focus::Note);
+    app.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, false));
+    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), app.now());
+    key(&mut app, KeyCode::Esc);
+    assert_eq!(app.docs.writer().mode(), Mode::Write, "esc waits for the paste");
+    app.send_at(Msg::Clipboard { into: PasteInto::Editor, image: None, text: Some("PASTED".into()), files: None }, app.now());
+    assert_eq!(app.docs.writer().mode(), Mode::Read);
+    app.tick();
+    assert!(std::fs::read_to_string(root.join(A)).unwrap().contains("PASTED"), "the pasted text is in the file");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// TEXT-18: the clipboard gives no answer: after two seconds the keys go on without it.
+#[tokio::test]
+async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
+    use zendo::core::app::Focus;
+    let root = repo("messages-paste-late", &[("docs/notes/2026-11-18-a.md", "# A\n\nfirst\n")]);
+    let mut app = app(&root);
+    let at = clock::now();
+    app.open_panel();
+    app.focus_on(Focus::Claude);
+    let _ = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)), at);
+    app.send_at(Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, 10));
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "");
+    assert!(zendo::core::app::wake::next_wake(&app).is_some_and(|wake| wake <= later(at, 2000).instant), "the core asks for a wake at the limit");
+    app.send_at(Msg::Tick, later(at, 2100));
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "x");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// CORE-6, CORE-7, ZENDO-2, NOTE-36: `init` gives the first model and the first commands with no IO: the
+// first frame draws while no command is done, here for a repository that is not on the disk.
+// The commands bring the saved state, the documents and the agent; when the agent has not
+// answered after its time limit, the status bar says so.
+#[test]
+fn the_first_frame_does_not_wait() {
+    use zendo::core::app::{App as Core, Cmd, Config};
+    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-no-such-repository-{}", zendo::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
+    let at = clock::now();
+    let (mut core, first) = zendo::core::app::new::init(config, &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), at, zendo::runtime::app_identity(), true);
+    let asks = |want: fn(&Cmd) -> bool| first.iter().any(want);
+    assert!(asks(|c| matches!(c, Cmd::LoadState { .. })), "the saved state: {first:?}");
+    assert!(asks(|c| matches!(c, Cmd::LoadNotes { .. })), "the documents: {first:?}");
+    assert!(asks(|c| matches!(c, Cmd::StartAgent { .. })), "the agent: {first:?}");
+    let frame = |core: &mut Core, at| {
+        let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
+        zendo::core::app::step::update(core, Msg::Resize { width: 140, height: 30 }, at);
+        term.draw(|f| drop(zendo::core::app::fit::draw(core, f, at, zendo::text::decor::Decor::none()))).unwrap();
+        term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect::<String>()
+    };
+    let first_frame = frame(&mut core, at);
+    assert!(!first_frame.contains("does not answer"), "the first frame, with no answer of a command");
+    // The documents have not come: the frame says that zendo reads them, not that there is none,
+    // in the note pane and in the notes view of the tree.
+    assert!(first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"), "{first_frame}");
+    zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree);
+    zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, zendo::docs::tree::View::Notes));
+    let with_tree = frame(&mut core, at);
+    assert_eq!(with_tree.matches("Reading the notes").count(), 2, "the note pane and the tree: {with_tree}");
+    let ticket = first.iter().find_map(|c| match c {
+        Cmd::LoadNotes { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: ticket.expect("a load of the documents"), notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }, at);
+    assert!(frame(&mut core, at).contains("No notes yet"), "the documents came, and there is none");
+    assert!(!root.exists(), "no step of the core made a file");
+    let mut late = at;
+    late.instant += Duration::from_secs(61);
+    late.local += chrono::Duration::seconds(61);
+    zendo::core::app::step::update(&mut core, Msg::Tick, late);
+    assert!(frame(&mut core, late).contains("does not answer"), "after the time limit, the status bar says that the agent does not answer");
+}
+
+/// A core that no runtime serves, for a repository that is not on the disk, and its first time.
+fn bare(name: &str) -> (zendo::core::app::App, zendo::core::app::At, std::path::PathBuf) {
+    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-bare-{name}-{}", zendo::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    let config = zendo::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Default::default() };
+    let at = clock::now();
+    let (core, _) = zendo::core::app::new::init(config, &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), at, zendo::runtime::app_identity(), false);
+    (core, at, root)
+}
+
+fn note(root: &std::path::Path, name: &str, body: &str, at: zendo::core::app::At) -> zendo::docs::notes::Note {
+    zendo::docs::notes::Note::of(&root.join("docs/notes").join(name), body.to_string(), at.local)
+}
+
+// TICKET-1, TICKET-5: the core applies the result of a command only if the model still waits
+// for it: the answer of an older load of the documents does not show after a newer load.
+#[test]
+fn a_late_answer_of_an_old_request_does_not_show() {
+    use zendo::core::app::Cmd;
+    let (mut core, at, root) = bare("late");
+    let ticket = |commands: Vec<Cmd>| commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None });
+    let old = ticket(zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1).expect("the first load");
+    let new = ticket(zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1).expect("the second load");
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: new, notes: vec![note(&root, "2026-11-20-new.md", "# New\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket: old, notes: vec![note(&root, "2026-11-19-old.md", "# Old\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    let titles: Vec<&str> = core.docs.files().notes().iter().map(|n| n.title.as_str()).collect();
+    assert_eq!(titles, ["New"], "the answer of the older load is dropped");
+}
+
+/// The messages of a short scenario, made new for each play: the documents come, the user
+/// writes into a note and leaves write mode, the agent tells its name and says something, and
+/// ticks pass. Each message has its time.
+fn scenario(root: &std::path::Path, start: zendo::core::app::At, notes: zendo::core::app::Ticket) -> Vec<(Msg, zendo::core::app::At)> {
+    use zendo::agent::Event;
+    let after = |ms: u64| {
+        let mut at = start;
+        at.instant += Duration::from_millis(ms);
+        at.local += chrono::Duration::milliseconds(ms as i64);
+        at
+    };
+    let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    let mut log = vec![(Msg::NotesLoaded { ticket: notes, notes: vec![note(root, "2026-11-20-a.md", "# A\n\nfirst line\n", start)], gone: Vec::new(), busy: Vec::new() }, after(1))];
+    log.push((key(KeyCode::Char('i')), after(100)));
+    log.extend("more".chars().enumerate().map(|(i, c)| (key(KeyCode::Char(c)), after(200 + 50 * i as u64))));
+    log.push((Msg::Tick, after(2500)));
+    log.push((key(KeyCode::Esc), after(2600)));
+    log.push((Msg::Agent(Event::Ready { agent: "mock".into(), can_load: false, can_image: false, can_fork: false }), after(2700)));
+    log.push((Msg::Agent(Event::Text { key: zendo::core::app::session_key(0), text: "an answer".into() }), after(2800)));
+    log.push((Msg::Tick, after(9000)));
+    log
+}
+
+// MSG-4: the same first model and the same sequence of messages give the same model and the
+// same commands: a record of keys, answers of the agent and timers, played two times.
+#[test]
+fn a_replayed_log_gives_the_same_state() {
+    use zendo::core::app::Cmd;
+    let play = || {
+        let (mut core, at, root) = bare("replay");
+        let ticket = zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
+        (core, at, root, ticket)
+    };
+    let (mut one, at, root, ticket) = play();
+    let (mut two, _, _, same) = play();
+    assert_eq!(ticket, same, "the same first model gives the same ticket");
+    let run = |core: &mut zendo::core::app::App| {
+        let commands: Vec<String> = scenario(&root, at, ticket).into_iter().map(|(msg, at)| format!("{:?}", zendo::core::app::step::update(core, msg, at))).collect();
+        let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
+        let end = scenario(&root, at, ticket).last().map(|(_, at)| *at).unwrap();
+        zendo::core::app::step::update(core, Msg::Resize { width: 140, height: 40 }, end);
+        term.draw(|f| drop(zendo::core::app::fit::draw(core, f, end, zendo::text::decor::Decor::none()))).unwrap();
+        (commands, term.backend().buffer().clone())
+    };
+    // The second core starts at the time of the first one: `init` took the time of its own start.
+    zendo::core::app::step::update(&mut two, Msg::Tick, at);
+    zendo::core::app::step::update(&mut one, Msg::Tick, at);
+    let (first, second) = (run(&mut one), run(&mut two));
+    assert_eq!(first.0, second.0, "the two lists of commands are equal");
+    assert!(first.0.iter().any(|c| c.contains("WriteNote")), "the scenario writes a document: {:#?}", first.0);
+    assert_eq!(first.1, second.1, "the two models give the same screen");
+}
+
+/// The time `ms` after `at`.
+fn later(at: zendo::core::app::At, ms: u64) -> zendo::core::app::At {
+    zendo::core::app::At { instant: at.instant + Duration::from_millis(ms), local: at.local + chrono::Duration::milliseconds(ms as i64) }
+}
+
+// SUB-3, VIEW-11, KEYMAP-9, SUB-9: a model at rest waits for no time, asks for no frame, and
+// listens only to the disk: no message comes while nothing changes. A timed change names its
+// time, the timer message at that time does it, and then the model is at rest again.
+#[test]
+fn nothing_runs_while_nothing_changes() {
+    use zendo::core::app::{Cmd, Sub};
+    let (mut core, at, root) = bare("rest");
+    let ticket = zendo::core::app::step::run(&mut core, zendo::core::app::files::reload).1.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load");
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n\nfirst line\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    let rest = later(at, 1000);
+    zendo::core::app::step::update(&mut core, Msg::Tick, rest);
+    assert_eq!((zendo::core::app::wake::next_wake(&core), zendo::core::app::wake::frame_wait(&core)), (None, None), "at rest: no timer and no frame");
+    assert!(matches!(&zendo::core::app::sub::subscriptions(&core)[..], [Sub::Disk(_)]), "the disk is the only source");
+    // A message of the status bar goes after its time.
+    zendo::core::app::info::flash(&mut core, "a message");
+    let end = zendo::core::app::wake::next_wake(&core).expect("the message has an end");
+    let shows = end.duration_since(rest.instant);
+    assert!(shows > Duration::from_secs(3) && shows < Duration::from_secs(5), "{shows:?}");
+    zendo::core::app::step::update(&mut core, Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
+    assert!(core.status.flash().is_none() && zendo::core::app::wake::next_wake(&core).is_none(), "the timer message ended it");
+    // A change of the text in write mode is saved after a pause, with no key.
+    let typed = later(rest, 10_000);
+    zendo::core::app::step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('i'), KeyModifiers::NONE)), typed);
+    zendo::core::app::step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), typed);
+    zendo::core::app::step::update(&mut core, Msg::Tick, later(typed, 300));
+    let save = zendo::core::app::wake::next_wake(&core).expect("the pause before the save has an end").duration_since(typed.instant);
+    assert!(save > Duration::from_millis(1400) && save < Duration::from_millis(1700), "{save:?}");
+    let commands = zendo::core::app::step::update(&mut core, Msg::Tick, later(typed, save.as_millis() as u64 + 1));
+    assert!(commands.iter().any(|c| matches!(c, Cmd::WriteNote { .. })), "the timer message saves: {commands:?}");
+}
+
+// SUB-1, SUB-3: the open tree is a subscription: the core asks for one scan when the tree opens,
+// and for no timed scan after it. A change of the files comes from the source, as a message.
+#[test]
+fn the_open_tree_is_a_source_and_not_a_timer() {
+    use zendo::core::app::{Cmd, Sub};
+    use zendo::docs::tree::Scanned;
+    let (mut core, at, _root) = bare("tree-source");
+    let scans = |commands: &[Cmd]| commands.iter().filter_map(|c| if let Cmd::ScanTree(scan) = c { Some(scan.clone()) } else { None }).collect::<Vec<_>>();
+    let closed = zendo::core::app::sub::subscriptions(&core);
+    assert!(!closed.iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree is closed: no source");
+    let mut asked = scans(&zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree).1);
+    asked.extend(scans(&zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 10))));
+    let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
+    let found = |files: &[&str]| Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None };
+    zendo::core::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md"]))), later(at, 20));
+    assert!(zendo::core::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)), "the source scans what the tree shows");
+    // A minute with no event: no timer of the tree, and no scan.
+    let rest = later(at, 1000);
+    let commands = zendo::core::app::step::update(&mut core, Msg::Tick, rest);
+    assert!(scans(&commands).is_empty() && zendo::core::app::wake::next_wake(&core).is_none(), "{commands:?} {:?}", zendo::core::app::wake::next_wake(&core));
+    let commands = zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 60_000));
+    assert!(scans(&commands).is_empty() && zendo::core::app::wake::next_wake(&core).is_none(), "no timed scan: {commands:?}");
+    // The source found one more file.
+    zendo::core::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
+    assert_eq!(core.docs.files().tree().files.len(), 2, "the answer of the source shows");
+    zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree);
+    assert!(!zendo::core::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
+}
+
+// LAYOUT-4: the size of the terminal comes into the model in a message.
+#[test]
+fn the_size_of_the_terminal_comes_as_a_message() {
+    let (mut core, at, _root) = bare("resize");
+    zendo::core::app::step::update(&mut core, Msg::Resize { width: 132, height: 43 }, at);
+    assert_eq!((core.screen.width, core.screen.height), (132, 43));
+    zendo::core::app::step::update(&mut core, Msg::Resize { width: 80, height: 24 }, later(at, 10));
+    assert_eq!((core.screen.width, core.screen.height), (80, 24));
+}
+
+/// A fake service of the screens: it records each start and each stop of a source.
+#[derive(Default)]
+struct Screens(Vec<String>);
+
+impl zendo::runtime::sources::Ptys for Screens {
+    fn start(&mut self, n: usize) {
+        self.0.push(format!("start {n}"));
+    }
+
+    fn stop(&mut self, n: usize) {
+        self.0.push(format!("stop {n}"));
+    }
+}
+
+fn claude() -> zendo::session::Command {
+    zendo::session::Command { program: "claude".into(), args: Vec::new(), claude: true }
+}
+
+// SUB-1, SUB-2: the model alone decides which sources run. The user opens the session of
+// agent session 1 on the full screen and a terminal in the chat pane, closes the first and then
+// the second: each screen has its source while it shows, and the source of the terminal is not
+// started again when the session closes.
+#[test]
+fn the_model_decides_which_sources_run() {
+    use zendo::runtime::sources::PtySubs;
+    let (mut core, at, root) = bare("sources");
+    let (mut subs, mut service) = (PtySubs::default(), Screens::default());
+    let terminal = zendo::session::shell(0);
+    let mut step = |core: &mut zendo::core::app::App, service: &mut Screens| {
+        zendo::core::app::step::update(core, Msg::Tick, at);
+        subs.sync(&zendo::core::app::sub::subscriptions(core), service);
+    };
+    step(&mut core, &mut service);
+    agent(&mut core, zendo::core::agent::Msg::TermIo(zendo::core::terms_io::Msg::Open { n: 1, command: claude(), id: "id-1".into(), prompt: None, root: root.clone() }));
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(Some(1))));
+    step(&mut core, &mut service);
+    agent(&mut core, zendo::core::agent::Msg::TermIo(zendo::core::terms_io::Msg::OpenShell { i: 0, root: root.clone() }));
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Pane(Some(terminal))));
+    step(&mut core, &mut service);
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
+    step(&mut core, &mut service);
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Pane(None)));
+    step(&mut core, &mut service);
+    assert_eq!(service.0, ["start 1".to_string(), format!("start {terminal}"), "stop 1".to_string(), format!("stop {terminal}")]);
+}
+
+// SUB-3: the core does not poll a source. While the source of an open session is quiet, timers
+// and keys give it no call and the core gets no message of the session; when the source sends
+// one output, one message comes, and the model has the screen.
+#[test]
+fn a_source_pushes_its_events() {
+    use zendo::runtime::sources::PtySubs;
+    let (mut core, at, root) = bare("push");
+    let (mut subs, mut service) = (PtySubs::default(), Screens::default());
+    agent(&mut core, zendo::core::agent::Msg::TermIo(zendo::core::terms_io::Msg::Open { n: 1, command: claude(), id: "id-1".into(), prompt: None, root: root.clone() }));
+    agent(&mut core, zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(Some(1))));
+    subs.sync(&zendo::core::app::sub::subscriptions(&core), &mut service);
+    for ms in [300, 600, 900] {
+        zendo::core::app::step::update(&mut core, Msg::Tick, later(at, ms));
+        zendo::core::app::step::update(&mut core, Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), later(at, ms + 10));
+        subs.sync(&zendo::core::app::sub::subscriptions(&core), &mut service);
+    }
+    assert_eq!(service.0, ["start 1"], "the quiet source got no call after its start");
+    assert_eq!(core.agent.cli().text(1), "", "the core got no message of the session");
+    let mut printed = vt100::Parser::new(5.try_into().unwrap(), 40.try_into().unwrap(), 0);
+    printed.process(b"one output");
+    zendo::core::app::step::update(&mut core, Msg::Screens(vec![(1, zendo::session::Snap::of(printed.screen()))]), later(at, 1000));
+    assert_eq!(core.agent.cli().text(1), "one output");
+}
+
+/// A fake service of the screens: the test has no terminal.
+struct NoScreens;
+
+impl zendo::runtime::sources::Ptys for NoScreens {
+    fn start(&mut self, _: usize) {}
+    fn stop(&mut self, _: usize) {}
+}
+
+/// The next message of `inbox` within `wait`.
+fn next_in(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -> Option<Msg> {
+    let end = std::time::Instant::now() + wait;
+    loop {
+        if let Ok(msg) = inbox.try_recv() {
+            return Some(msg);
+        }
+        if std::time::Instant::now() > end {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+// SUB-3, TICKET-1: the core asks for a look of its own when a new path comes on the screen, and
+// its answer tells the core of a note. The note goes before the next look of the disk source:
+// the source tells it, so that the core does not keep a note that is gone.
+#[test]
+fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
+    use zendo::core::app::{Cmd, Config};
+    let root = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-core-look-{}", zendo::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join("docs/notes/2026-11-20-a.md"), "# A\n").unwrap();
+    let config = Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "no-such-agent".into(), user_config: root.join("config.toml"), ..Config::default() };
+    let (mut core, _) = zendo::core::app::new::init(config, &zendo::setup::config::UserConfig::default(), zendo::core::app::Machine::default(), clock::now(), zendo::runtime::app_identity(), false);
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut sources = zendo::runtime::sources::Sources::new(sink);
+    sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
+    let first = next_in(&mut inbox, Duration::from_secs(5)).expect("the first look of the source");
+    zendo::core::app::step::update(&mut core, first, clock::now());
+    sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
+    // A note comes, and a path that no look has told about comes on the screen.
+    std::fs::write(root.join("docs/notes/2026-11-20-b.md"), "# B\n").unwrap();
+    let watched = |core: &zendo::core::app::App| zendo::core::app::sub::subscriptions(core).into_iter().find_map(|s| if let zendo::core::app::Sub::Disk(look) = s { Some(look.number) } else { None });
+    let before = watched(&core).expect("the disk is a subscription");
+    core.state.recent.push(zendo::setup::state::Opened { path: "docs/other.md".into(), at: chrono::Local::now() });
+    let commands = zendo::core::app::step::update(&mut core, Msg::Tick, clock::now());
+    let look = commands.iter().find_map(|c| if let Cmd::LookAtDisk(look) = c { Some(look.clone()) } else { None }).expect("a look of the core");
+    // Each look of the core has a number of its own, and the source looks with it from now on:
+    // the next look of the source is new to it, whatever the source told before.
+    assert!(look.number > before && watched(&core) == Some(look.number), "the look of the core {}, the source {before} and then {:?}", look.number, watched(&core));
+    sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
+    let seen = zendo::docs::disk::look(&look);
+    assert_eq!(seen.notes.0, 2);
+    let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(Box::new(seen)), clock::now());
+    let commands = loads_after(&mut core, commands);
+    assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core saw the new note: {commands:?}");
+    // The note goes before the next look of the source.
+    std::fs::remove_file(root.join("docs/notes/2026-11-20-b.md")).unwrap();
+    let told = std::iter::from_fn(|| next_in(&mut inbox, Duration::from_millis(2500))).find_map(|msg| match msg {
+        Msg::DiskSeen(seen) if seen.notes.0 == 1 => Some(seen),
+        _ => None,
+    });
+    let _ = std::fs::remove_dir_all(&root);
+    let told = told.expect("the source tells the disk with one note");
+    let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(told), clock::now());
+    let commands = loads_after(&mut core, commands);
+    assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core loads the notes again: {commands:?}");
+}
+
+/// The commands of a step that saw a change of the notes: while a load waits, the change asks for
+/// the next load at the answer of that load (S75-1), which the test gives.
+fn loads_after(core: &mut zendo::core::app::App, commands: Vec<zendo::core::app::Cmd>) -> Vec<zendo::core::app::Cmd> {
+    let asked = commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. }));
+    match core.docs.files().waiting_load().filter(|_| !asked) {
+        Some(ticket) => zendo::core::app::step::update(core, Msg::NotesLoaded { ticket, notes: Vec::new(), gone: Vec::new(), busy: Vec::new() }, clock::now()),
+        None => commands,
+    }
+}
+
+/// A message of the agent group to a bare core, as its parent sends one; the commands that it asks
+/// for are not done.
+fn agent(core: &mut zendo::core::app::App, msg: zendo::core::agent::Msg) {
+    zendo::core::app::step::run(core, |app, cmds| zendo::core::app::events::agent_msg(app, cmds, msg));
+}
+
+/// The message of the status bar, or no text.
+fn flash(core: &zendo::core::app::App) -> String {
+    core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+}
+
+// FAIL-1, FAIL-4: a notes folder that the runtime cannot read keeps the documents of the model;
+// the failure shows once, until a load passes.
+#[test]
+fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
+    use zendo::core::app::Cmd;
+    let (mut core, at, root) = bare("notes-failed");
+    let reload = |core: &mut zendo::core::app::App| {
+        let commands = zendo::core::app::step::run(core, zendo::core::app::files::reload).1;
+        commands.into_iter().find_map(|c| if let Cmd::LoadNotes { ticket, .. } = c { Some(ticket) } else { None }).expect("a load")
+    };
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
+    assert_eq!(core.docs.files().notes().len(), 1, "the note stays");
+    assert_eq!(flash(&core), "the notes stay as they were: cannot read docs/notes: Permission denied");
+    let at = later(at, 10_000);
+    zendo::core::app::step::update(&mut core, Msg::Tick, at);
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "cannot read docs/notes: Permission denied".into() }, at);
+    assert_eq!((core.docs.files().notes().len(), flash(&core)), (1, String::new()), "the same failure shows once");
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesLoaded { ticket, notes: vec![note(&root, "2026-11-20-a.md", "# A\n", at)], gone: Vec::new(), busy: Vec::new() }, at);
+    let ticket = reload(&mut core);
+    zendo::core::app::step::update(&mut core, Msg::NotesFailed { ticket, error: "gone".into() }, at);
+    assert_eq!(flash(&core), "the notes stay as they were: gone", "a load passed: the next failure shows");
+}
+
+// FAIL-1, FAIL-4: a write of a file of zendo that fails shows once, until a write passes.
+#[test]
+fn a_failed_write_of_a_file_of_zendo_shows_once() {
+    use zendo::core::app::Own;
+    let (mut core, at, _) = bare("write-failed");
+    let wrote = |core: &mut zendo::core::app::App, failure: Option<&str>, at| {
+        zendo::core::app::step::update(core, Msg::Wrote { file: Own::State, failure: failure.map(str::to_string) }, at);
+    };
+    wrote(&mut core, Some("disk full"), at);
+    assert_eq!(flash(&core), "the state of zendo is not saved: disk full");
+    let at = later(at, 10_000);
+    zendo::core::app::step::update(&mut core, Msg::Tick, at);
+    assert_eq!(flash(&core), "", "the message is gone after its time");
+    wrote(&mut core, Some("disk full"), at);
+    assert_eq!(flash(&core), "", "the second failure in a row does not show again");
+    wrote(&mut core, None, at);
+    wrote(&mut core, Some("disk full"), at);
+    assert_eq!(flash(&core), "the state of zendo is not saved: disk full", "a write passed: the next failure shows");
+    zendo::core::app::step::update(&mut core, Msg::Wrote { file: Own::Logs, failure: Some("no space".into()) }, at);
+    assert_eq!(flash(&core), "the undo history is not saved: no space", "each file has its own failure");
+}
+
+// COMMAND-2, FAIL-1: the program of a terminal did not start: the model has no terminal in its
+// slot, and the status bar says why.
+#[test]
+fn a_program_that_did_not_start_leaves_no_terminal() {
+    use zendo::core::terms_io::Msg as Io;
+    let (mut core, at, root) = bare("term-failed");
+    let slot = zendo::session::shell(0);
+    zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::events::agent_msg(app, cmds, zendo::core::agent::Msg::TermIo(Io::OpenShell { i: 0, root: root.clone() })));
+    assert!(core.agent.cli().running(slot), "the model waits for the shell");
+    zendo::core::app::step::update(&mut core, Msg::TermFailed { n: slot, error: "No such file or directory".into() }, at);
+    assert!(!core.agent.cli().running(slot), "no terminal in the slot");
+    assert_eq!(flash(&core), "could not start the shell: No such file or directory");
+}
+
+// BG-3: the runtime did not signal a group that is not a background process: the status bar
+// says so.
+#[test]
+fn a_refused_stop_shows_in_the_status_bar() {
+    let (mut core, at, _) = bare("stop-refused");
+    zendo::core::app::step::update(&mut core, Msg::StopRefused { pgid: 1, label: "npm run dev".into() }, at);
+    assert_eq!(flash(&core), "zendo did not stop npm run dev: its group 1 is not a background process");
+}
+
+// FAIL-1, COMMAND-2, COMMAND-5: a command that ended by a defect of zendo shows its failure
+// once, and the model goes on with the next message: the failure is a message, and `update`
+// alone decides what the user sees of it.
+#[test]
+fn a_command_that_failed_shows_its_failure() {
+    let (mut core, at, _root) = bare("command-failed");
+    zendo::core::app::step::update(&mut core, Msg::CommandFailed { command: "LoadTips".into(), error: "a defect in zendo: no file".into() }, at);
+    let shown = core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(shown.contains("LoadTips") && shown.contains("a defect in zendo: no file"), "the status bar: {shown:?}");
+    zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 100));
+    assert!(core.status.flash().is_some(), "the model goes on");
+}
+
+// MSG-1: each event of the terminal becomes a message, a value that says what occurred.
+#[test]
+fn each_event_of_the_terminal_becomes_a_message() {
+    use ratatui::crossterm::event::{Event, MouseButton, MouseEvent, MouseEventKind};
+    let mut mouse = zendo::runtime::pointer::Mouse::default();
+    let mut message = |event| zendo::runtime::terminal::message(event, &mut mouse);
+    let key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+    assert!(matches!(message(Event::Key(key)), Msg::Key(k) if k == key));
+    assert!(matches!(message(Event::Paste("text".into())), Msg::Paste(text) if text == "text"));
+    assert!(matches!(message(Event::FocusGained), Msg::Focus(true)));
+    assert!(matches!(message(Event::FocusLost), Msg::Focus(false)));
+    assert!(matches!(message(Event::Resize(120, 40)), Msg::Resize { width: 120, height: 40 }));
+    let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 3, row: 4, modifiers: KeyModifiers::NONE };
+    assert!(matches!(message(Event::Mouse(click)), Msg::Pointer(p) if p.kind == click.kind));
+}
+
+// COMMAND-7 (C7-1, S72-6): a question whose note was not written did not go to the agent: its
+// thread says so with the failure and the step for the user, ends its turn, and the question goes
+// back into the input.
+#[tokio::test]
+async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
+    let root = repo("messages-not-sent", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let mut app = app(&root);
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut app, "a question");
+    key(&mut app, KeyCode::Enter);
+    let key = zendo::core::app::info::key(&app);
+    assert!(app.agent.threads()[key.as_str()].busy.is_some(), "the question is on its way");
+    app.send(Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() });
+    let thread = &app.agent.threads()[key.as_str()];
+    assert!(thread.busy.is_none(), "the turn ended");
+    let error = thread.items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
+    assert!(error.contains("2026-11-18-a.md: no room") && error.contains("send the question again"), "{error}");
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "a question", "the question is back in the input");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// The notes that the question of the commands `cmds` reads, which the gate waits for.
+fn reads_of(cmds: &[zendo::core::app::Cmd]) -> Vec<std::path::PathBuf> {
+    cmds.iter().find_map(|c| if let zendo::core::app::Cmd::Agent(zendo::agent::Cmd::Prompt { reads, .. }) = c { Some(reads.clone()) } else { None }).expect("a question goes")
+}
+
+// COMMAND-7 (S72-9): a follow-up question about the same note, after an edit, names the note that
+// it reads also when the note does not go with it as an attachment: the gate waits for its write.
+#[tokio::test]
+async fn a_follow_up_question_names_the_note_that_it_reads() {
+    let root = repo("messages-follow-up", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let note = root.join("docs/notes/2026-11-18-a.md");
+    let mut app = app(&root);
+    app.open_file(note.clone());
+    app.tick();
+    app.open_panel();
+    for question in ["first question", "second question"] {
+        app.focus_on(zendo::core::app::Focus::Note);
+        key(&mut app, KeyCode::Char('i'));
+        typ(&mut app, "x");
+        app.focus_on(zendo::core::app::Focus::Claude);
+        typ(&mut app, question);
+        let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), zendo::runtime::clock::now());
+        assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the question saves the note");
+        assert_eq!(reads_of(&cmds), std::slice::from_ref(&note), "{question}");
+        let key = zendo::core::app::info::key(&app);
+        app.on_agent(zendo::agent::Event::TurnEnd { key, stop: "end_turn".into() });
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// COMMAND-7 (C7-1, S72-10): after a question that did not go, the next question of the queue of
+// its thread does not go either: the note is not saved. Both go back into the input, in order,
+// and the thread says so.
+#[tokio::test]
+async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
+    let root = repo("messages-not-sent-queue", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let mut app = app(&root);
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Claude);
+    for question in ["first question", "second question"] {
+        typ(&mut app, question);
+        key(&mut app, KeyCode::Enter);
+    }
+    let key = zendo::core::app::info::key(&app);
+    assert_eq!(app.agent.threads()[key.as_str()].queue.len(), 1, "the second question waits in the queue");
+    let cmds = app.commands_of(Msg::QuestionNotSent { key: key.clone(), why: "2026-11-18-a.md: no room".into() }, clock::now());
+    assert!(!cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::Agent(zendo::agent::Cmd::Prompt { .. }))), "{cmds:?}");
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "first question\nsecond question");
+    let error = app.agent.threads()[key.as_str()].items.iter().map(|i| format!("{i:?}")).rfind(|i| i.contains("Error")).unwrap_or_default();
+    assert!(error.contains("the questions after it"), "{error}");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// COMMAND-7 (C7-1, S72-11, G14): a question of agent session 2 that did not go comes back into the
+// input of session 2.
+#[tokio::test]
+async fn a_question_that_did_not_go_comes_back_into_its_session() {
+    let root = repo("messages-not-sent-session", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let mut app = app(&root);
+    app.switch_session(2);
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut app, "a question");
+    key(&mut app, KeyCode::Enter);
+    let key = zendo::core::app::info::key(&app);
+    assert_eq!(key, zendo::core::app::session_key(2));
+    app.send(Msg::QuestionNotSent { key, why: "2026-11-18-a.md: no room".into() });
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "a question", "the input of session 2");
+    app.switch_session(0);
+    assert_eq!(zendo::core::app::info::composer(&app).input().text(), "", "the input of session 0");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+// COMMAND-7 (S72-12): a slash command saves the note in write mode and names it in the notes that
+// it reads, so that it waits for the write.
+#[tokio::test]
+async fn a_slash_command_names_the_note_that_it_saves() {
+    let root = repo("messages-slash-reads", &[("docs/notes/2026-11-18-a.md", "# A\n\ntext\n")]);
+    let note = root.join("docs/notes/2026-11-18-a.md");
+    let mut app = app(&root);
+    app.open_file(note.clone());
+    app.tick();
+    app.open_panel();
+    app.focus_on(zendo::core::app::Focus::Note);
+    key(&mut app, KeyCode::Char('i'));
+    typ(&mut app, "x");
+    app.focus_on(zendo::core::app::Focus::Claude);
+    typ(&mut app, "/compact");
+    let cmds = app.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::now());
+    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::WriteNote { .. })), "the command saves the note");
+    assert_eq!(reads_of(&cmds), std::slice::from_ref(&note));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// A repository with a note and `docs/locked/b.md`, the file tree open with the keys, and `rel`
+/// selected in it.
+fn tree_on(name: &str, rel: &str) -> (std::path::PathBuf, App) {
+    let root = repo(name, &[("docs/notes/2026-11-20-a.md", "# A\n"), ("docs/locked/b.md", "# B\n")]);
+    let mut a = app(&root);
+    a.send(Msg::Resize { width: 140, height: 30 });
+    a.toggle_tree();
+    a.focus_on(zendo::core::app::Focus::Tree);
+    select(&mut a, rel);
+    (root, a)
+}
+
+fn select(a: &mut App, rel: &str) {
+    a.tree(zendo::core::app::TreeMsg::Reveal(std::path::PathBuf::from(rel)));
+}
+
+/// The notes of the library hold the note `rel`, and the status bar says no delete of it.
+fn has_note(a: &App, root: &std::path::Path, rel: &str) -> bool {
+    let said = a.status.flash().as_ref().is_some_and(|(text, _)| text.contains("deleted"));
+    a.docs.files().notes().iter().any(|note| note.path == root.join(rel)) && !said
+}
+
+/// The tree shows the file `rel`.
+fn shows(a: &App, rel: &str) -> bool {
+    a.docs.files().tree().rows().iter().any(|row| row.rel == std::path::Path::new(rel))
+}
+
+/// The delete key and the question of the delete.
+fn delete_asked(a: &mut App) {
+    a.on_key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
+    assert!(a.docs.files().prompt().is_some(), "the question of the delete");
+}
+
+/// The key that confirms the delete.
+fn yes() -> Msg {
+    Msg::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE))
+}
+
+// COMMAND-1: the delete of a file is a decision of the core: the confirmation gives one command,
+// the delete of `notes/a.md`, and the tree still shows the file until its answer comes.
+#[test]
+fn a_decision_is_a_command() {
+    let (root, mut a) = tree_on("core-decision", "docs/notes/2026-11-20-a.md");
+    delete_asked(&mut a);
+    let commands = a.commands_of(yes(), clock::now());
+    let deletes: Vec<&zendo::core::app::Cmd> = commands.iter().filter(|c| matches!(c, zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { .. }))).collect();
+    assert!(matches!(&deletes[..], [zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path })] if *path == root.join("docs/notes/2026-11-20-a.md")), "{commands:?}");
+    assert!(shows(&a, "docs/notes/2026-11-20-a.md"), "the tree still shows the file");
+    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the model keeps the note until the answer comes");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CORE-2, CORE-4: a key gives a new model and an order: the core returns the delete of
+// `notes/a.md`, its question has its answer, and the test touched no file.
+#[test]
+fn a_key_gives_a_new_model_and_an_order() {
+    let (root, mut a) = tree_on("core-order", "docs/notes/2026-11-20-a.md");
+    delete_asked(&mut a);
+    let commands = a.commands_of(yes(), clock::now());
+    assert!(commands.iter().any(|c| matches!(c, zendo::core::app::Cmd::File(zendo::core::app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
+    assert!(a.docs.files().prompt().is_none(), "the model changed: the question has its answer");
+    assert!(root.join("docs/notes/2026-11-20-a.md").exists(), "the core touched no file");
+    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete is not done before its answer");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The delete that the core asks for at the confirmation of the delete of the selected file.
+fn delete_of_selected(a: &mut App) -> zendo::core::app::FileOp {
+    use zendo::core::app::{Cmd, FileOp};
+    delete_asked(a);
+    a.commands_of(yes(), clock::now()).into_iter().find_map(|c| if let Cmd::File(op @ FileOp::Delete { .. }) = c { Some(op) } else { None }).expect("the delete")
+}
+
+// COMMAND-2: the result of a command comes back as a message. The test is the fake disk: it
+// takes each delete that the core asks for and gives its answer. The first delete is done, and
+// the tree no longer shows the file; the second fails, the tree still shows it, and the screen
+// shows the failure once.
+#[test]
+fn the_result_of_a_command_comes_back_as_a_message() {
+    let (root, mut a) = tree_on("core-result", "docs/notes/2026-11-20-a.md");
+    let first = delete_of_selected(&mut a);
+    assert!(has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the delete waits for its answer");
+    std::fs::remove_file(root.join("docs/notes/2026-11-20-a.md")).unwrap();
+    a.send(Msg::FileDone { op: first, result: Ok(None) });
+    assert!(!shows(&a, "docs/notes/2026-11-20-a.md") && !has_note(&a, &root, "docs/notes/2026-11-20-a.md"), "the answer of the first delete came");
+    select(&mut a, "docs/locked/b.md");
+    let second = delete_of_selected(&mut a);
+    a.send(Msg::FileDone { op: second, result: Err(zendo::core::app::Refusal::Failed("permission denied".into())) });
+    assert!(shows(&a, "docs/locked/b.md"), "the second delete failed");
+    let said = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(said.starts_with("delete failed"), "the failure shows: {said}");
+    let screen = draw(&mut a, 140, 30).join("\n");
+    assert_eq!(screen.matches("delete failed").count(), 1, "the failure shows once: {screen}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// MSG-3 (S81-84): the clock of the tests only moves forward: a message with a time before the last
+// one is a fault of the test, which the driver finds.
+#[test]
+#[should_panic(expected = "goes before the last one")]
+fn a_message_before_the_last_one_is_refused() {
+    let root = repo("messages-backwards", &[("README.txt", "x\n")]);
+    let mut app = app(&root);
+    let now = app.now();
+    app.send_at(Msg::Tick, clock::at(now.instant + Duration::from_secs(10)));
+    let _ = std::fs::remove_dir_all(&root);
+    app.send_at(Msg::Tick, now);
+}

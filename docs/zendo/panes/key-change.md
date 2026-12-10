@@ -1,13 +1,13 @@
 ---
 status: "implemented"
 approved: "2026-11-18"
-revision: "6"
-date: "2026-11-17"
+revision: "7"
+date: "2026-11-30"
 parent: "panes.md"
 prev: "text-input/text-input.md"
 next: "key-hints.md"
 level: "how the user changes one key from a hint or the help, and how a light model suggests free keys"
-note: "Draft from the request of the user on 2026-11-17. Revision 2 takes the answers of the user on 2026-11-17: the API, only a double click, no key path in the help, `esc` is fixed. Revision 3 added the tip menu; revision 4 moves it to ../tips.md; revision 5 lets the float add a key; revision 6 moves the suggestions to key-hints.md, takes the answers of 2026-11-18: two clicks, remove a key, every key but `esc`, `haiku` with low effort, and retires the IDs that had two meanings in the drafts. Approved by the user on 2026-11-18. Implemented in zendo 0.93.0 to 0.95.0; REKEY-32 waits for a way to know that the terminal sends no mouse events. The frequent actions of REKEY-31 are the actions of the hints of the status bar until zendo ships the usage counts from real use (PANES-18)."
+note: "Draft from the request of the user on 2026-11-17. Revision 2 takes the answers of the user on 2026-11-17: the API, only a double click, no key path in the help, `esc` is fixed. Revision 3 added the tip menu; revision 4 moves it to ../tips.md; revision 5 lets the float add a key; revision 6 moves the suggestions to key-hints.md, takes the answers of 2026-11-18: two clicks, remove a key, every key but `esc`, `haiku` with low effort, and retires the IDs that had two meanings in the drafts. Approved by the user on 2026-11-18. Implemented in zendo 0.93.0 to 0.95.0; REKEY-32 waits for a way to know that the terminal sends no mouse events. The frequent actions of REKEY-31 are the actions of the hints of the status bar until zendo ships the usage counts from real use (PANES-18). Revision 7 (User, 2026-11-30): REKEY-2 says that the float takes the next key as its answer and runs no action of that key."
 ---
 
 # Change a key
@@ -37,7 +37,7 @@ The tip menu tells the user about the float: see [Tips](../tips.md).
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | REKEY-1 | Event      | When the user clicks a key in the status bar or in the help, the system shall show the key as a button; when the user clicks the button, the system shall open the key float for that action and that key. | User, 2026-11-18 |
-| REKEY-2 | Event      | When the user presses a free key in the key float, the system shall replace the old key with it, write the change, apply the keymap at once, and say what it changed. | User, 2026-11-17 |
+| REKEY-2 | Event      | When the key float waits for a key, the system shall take the next key as the new key of the action, and shall not run the action that the key has elsewhere; when that key is free, the system shall replace the old key with it, write the change, apply the keymap at once, and say what it changed. | User, 2026-11-17; User, 2026-11-30 |
 | REKEY-3 | Unwanted   | If the pressed key clashes, then the system shall show the clash in the float, keep the old key, and ask the light model for free keys. | User, 2026-11-17 |
 | REKEY-28 | Ubiquitous | The system shall let the user change every key of the keymap except `esc`: it shall open no float for `esc`, and take `esc` as no new key. | User, 2026-11-18 |
 

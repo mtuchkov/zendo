@@ -9,9 +9,11 @@ mod marks;
 mod wrap;
 mod motion;
 mod select;
+mod touched;
 
 pub use date::{DateFormat, DateKey, DatePick};
-pub use history::History;
+pub use history::{History, SPARE_FROM, lines_joined};
+pub use touched::Since;
 use unicode_width::UnicodeWidthChar;
 
 /// A tab shows as this many spaces.
@@ -37,6 +39,10 @@ pub struct Editor {
     pub date: Option<DatePick>,
     /// The loglet of undo and redo (UNDO-2).
     history: History,
+    /// The version of the text: each change of the text makes it greater (DOC-1).
+    version: u64,
+    /// The lines that the changes of the last versions touched (DOC-7).
+    touched: touched::Touched,
 }
 
 /// One visual row: logical line index and its char range.
@@ -53,7 +59,7 @@ impl Editor {
         if lines.is_empty() {
             lines.push(String::new());
         }
-        Self { history: History::of(text), lines, ..Default::default() }
+        Self { history: History::of_editor(text), touched: touched::Touched::new(lines.len()), lines, ..Default::default() }
     }
 
     pub fn text(&self) -> String {
@@ -91,9 +97,61 @@ impl Editor {
         self.lines[row].char_indices().nth(col).map(|(b, _)| b).unwrap_or(self.lines[row].len())
     }
 
-    fn touch(&mut self) {
+    /// A change of the text in the lines `lines` of the new text (DOC-7).
+    fn touch(&mut self, lines: std::ops::Range<usize>) {
         self.dirty = true;
         self.want_x = None;
+        self.touch_lines(lines);
+    }
+
+    /// The version of the text: each change makes it greater (DOC-1). It is the version of a
+    /// document in the editors of documents (the note pane, the float); the chat input does not
+    /// keep it. A cache keyed by it is keyed by the editor too: each float starts its own.
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    /// The editor of a new text that takes the place of one with the version `before`: its
+    /// version goes on from there (DOC-1).
+    pub fn after(mut self, before: u64) -> Self {
+        self.history.renumber(self.version, before + 1);
+        self.version = before + 1;
+        // No change of a version before it is known.
+        self.touched = touched::Touched::new(self.lines.len());
+        self
+    }
+
+    /// A change of the lines `lines` that the editor made with no edit of its own: the text has a
+    /// new version (DOC-1), and the lines before and after them are the ones of before (DOC-7).
+    fn changed(&mut self, lines: std::ops::Range<usize>) {
+        self.dirty = true;
+        self.touch_lines(lines);
+    }
+
+    /// The text with its end trimmed as `str::trim_end` trims it, or with only the empty lines at its
+    /// end taken away when `only_lines`: the lines before stay, with no copy, and the change names
+    /// only the lines at the end (DOC-7, BUDGET-1). True when the text changed.
+    pub fn trim_text_end(&mut self, only_lines: bool) -> bool {
+        let trimmed = |l: &str| if only_lines { l.len() } else { l.trim_end().len() };
+        let keep = self.lines.iter().rposition(|l| trimmed(l) > 0).map_or(1, |i| i + 1);
+        let end = trimmed(&self.lines[keep - 1]);
+        if keep == self.lines.len() && end == self.lines[keep - 1].len() {
+            return false;
+        }
+        self.lines.truncate(keep);
+        self.lines[keep - 1].truncate(end);
+        self.changed(keep - 1..keep);
+        true
+    }
+
+    /// The line `row` set to `text` from outside the editor: the text has a new version (DOC-1),
+    /// and the change names that row, so that no caller names a wrong range (DOC-7, D21-1). False
+    /// when there is no such row.
+    pub fn set_line(&mut self, row: usize, text: String) -> bool {
+        let Some(line) = self.lines.get_mut(row) else { return false };
+        *line = text;
+        self.changed(row..row + 1);
+        true
     }
 
 
@@ -180,3 +238,7 @@ mod date_tests;
 #[cfg(test)]
 #[path = "history_tests.rs"]
 mod history_tests;
+
+#[cfg(test)]
+#[path = "version_tests.rs"]
+mod version_tests;

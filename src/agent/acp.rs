@@ -242,7 +242,7 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
         };
         match cmd {
             Cmd::Prompt { ref key, .. } | Cmd::Open { ref key, .. } | Cmd::Model { ref key, .. } if super::fork::refuses(&shared, &sessions, &cmd) => super::fork::gone(&shared, key),
-            Cmd::Prompt { key, known, text, attach } => {
+            Cmd::Prompt { key, known, text, attach, .. } => {
                 let id = match sessions.get(&key) {
                     Some(id) => id.clone(),
                     None => {

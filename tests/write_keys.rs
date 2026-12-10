@@ -4,7 +4,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::app::{Focus, Mode};
+use zendo::core::app::{Focus, Mode};
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 
@@ -12,7 +12,7 @@ fn files() -> Vec<(&'static str, &'static str)> {
     vec![(NOTE, "# Idea\n\nThe first paragraph of the idea.\n"), ("docs/zendo/zendo.md", "# Zendo\n")]
 }
 
-fn alt(a: &mut zendo::app::App, c: char) {
+fn alt(a: &mut zendo::runtime::Driver, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
 }
 
@@ -22,14 +22,15 @@ async fn writing_saves_after_a_pause() {
     let root = repo("flow-autosave", &files());
     let mut a = app(&root);
     draw(&mut a, 120, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap());
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     typ(&mut a, "New ");
     assert_eq!(a.keys.action(zendo::keys::Pane::Write, &KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)), None, "no save key");
     a.tick();
     assert!(!std::fs::read_to_string(root.join(NOTE)).unwrap().contains("New "), "not while typing");
-    a.writer.edited_at(Instant::now() - Duration::from_secs(2));
+    a.editor(zendo::core::editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
     a.tick();
     assert!(std::fs::read_to_string(root.join(NOTE)).unwrap().contains("New "), "saved after a pause");
     let _ = std::fs::remove_dir_all(&root);
@@ -42,23 +43,22 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
     let root = repo("flow-keep-end", &files());
     let mut a = app(&root);
     // The first look at the disk: the next look sees what changed since.
-    a.files.look_again();
-    a.tick();
+    a.look();
     draw(&mut a, 120, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap());
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    a.writer.editor_mut().move_to_end();
+    a.editor(zendo::core::editor::Msg::Cursor { row: usize::MAX, col: usize::MAX });
     typ(&mut a, " New");
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
-    let before = (a.writer.editor().text(), a.writer.editor().row, a.writer.editor().col);
-    a.writer.edited_at(Instant::now() - Duration::from_secs(2));
+    let before = (a.docs.writer().editor().text(), a.docs.writer().editor().row, a.docs.writer().editor().col);
+    a.editor(zendo::core::editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
     a.tick();
     assert!(std::fs::read_to_string(root.join(NOTE)).unwrap().contains(" New"), "saved");
-    a.files.look_again();
-    a.tick();
-    let after = (a.writer.editor().text(), a.writer.editor().row, a.writer.editor().col);
+    a.look();
+    let after = (a.docs.writer().editor().text(), a.docs.writer().editor().row, a.docs.writer().editor().col);
     assert_eq!(after, before);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -71,26 +71,27 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
     for write in [false, true] {
         let mut a = app(&root);
         draw(&mut a, 120, 30);
-        a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("The first")).unwrap());
+        let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
+        a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
         if write {
             key(&mut a, KeyCode::Char('i'));
             draw(&mut a, 120, 30);
         }
-        let mode = a.mode;
+        let mode = a.docs.writer().mode();
         alt(&mut a, 'a');
-        assert!(a.composer().chips().last().is_some_and(|c| c.label.contains("The first")), "alt-a, write {write}");
-        a.composer_mut().clear_chips();
-        a.composer_mut().input_mut().take();
-        a.focus = Focus::Note;
+        assert!(zendo::core::app::info::composer(&a).chips().last().is_some_and(|c| c.label.contains("The first")), "alt-a, write {write}");
+        a.composer(zendo::core::app::ComposerMsg::ClearChips);
+        a.composer(zendo::core::app::ComposerMsg::TakeText);
+        a.focus_on(Focus::Note);
         alt(&mut a, 's');
-        assert!(a.writer.say().is_some() && a.composer().input().text().starts_with("⟦write here :"), "alt-s, write {write}");
-        a.writer.end_say();
-        a.composer_mut().input_mut().take();
-        a.focus = Focus::Note;
+        assert!(a.docs.writer().say().is_some() && zendo::core::app::info::composer(&a).input().text().starts_with("⟦write here :"), "alt-s, write {write}");
+        a.editor(zendo::core::editor::Msg::EndSay);
+        a.composer(zendo::core::app::ComposerMsg::TakeText);
+        a.focus_on(Focus::Note);
         let tree = a.state.tree;
         alt(&mut a, 'b');
         assert_ne!(a.state.tree, tree, "alt-b, write {write}");
-        assert_eq!(a.mode, if write { Mode::Write } else { mode });
+        assert_eq!(a.docs.writer().mode(), if write { Mode::Write } else { mode });
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -104,7 +105,8 @@ async fn the_cursor_row_keeps_its_words() {
     let root = repo("flow-cursor-row", &[(rel, long)]);
     let mut a = app(&root);
     let read = draw(&mut a, 100, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.contains("architecture")).unwrap());
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.contains("architecture")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let write = draw(&mut a, 100, 30);
     let body = |s: &Vec<String>| s[..s.len() - 2].iter().map(|l| l.trim_end().to_string()).collect::<Vec<_>>();
@@ -114,12 +116,51 @@ async fn the_cursor_row_keeps_its_words() {
     let row = diff[0];
     assert!(write[row].contains("**architecture**"), "{}", write[row]);
     assert_eq!(write[row].replace("**", "").trim(), read[row].trim(), "the same words on the row");
-    let y = a.reader.cursor_y();
+    let y = a.docs.writer().view().cursor_y();
     key(&mut a, KeyCode::Down);
     draw(&mut a, 100, 30);
-    assert_eq!(a.reader.cursor_y(), y + 1, "down goes to the next row of the paragraph");
+    assert_eq!(a.docs.writer().view().cursor_y(), y + 1, "down goes to the next row of the paragraph");
     key(&mut a, KeyCode::Up);
     draw(&mut a, 100, 30);
-    assert_eq!(a.reader.cursor_y(), y);
+    assert_eq!(a.docs.writer().view().cursor_y(), y);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// NOTE-17: in write mode, `select_up` selects from where the cursor was.
+#[tokio::test]
+async fn select_up_starts_where_the_cursor_was() {
+    let root = repo("flow-select-up", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nThe second long line of it.\n")]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The second")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    (0..10).for_each(|_| key(&mut a, KeyCode::Right));
+    let start = (a.docs.writer().editor().row, a.docs.writer().editor().col);
+    draw(&mut a, 120, 30);
+    a.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::SHIFT));
+    assert_eq!(a.docs.writer().editor().anchor, Some(start), "the selection starts where the cursor was");
+    assert_ne!((a.docs.writer().editor().row, a.docs.writer().editor().col), start, "the cursor moved up");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// NOTE-32: in write mode, up and down keep the column of the cursor through a shorter row and back.
+#[tokio::test]
+async fn the_cursor_keeps_its_column_through_a_short_row() {
+    let root = repo("flow-column", &[(NOTE, "# Idea\n\nThe first long line of it.\n\nx\n\nThe third long line of it.\n")]);
+    let mut a = app(&root);
+    draw(&mut a, 120, 30);
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("The first")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
+    key(&mut a, KeyCode::Char('i'));
+    draw(&mut a, 120, 30);
+    (0..10).for_each(|_| key(&mut a, KeyCode::Right));
+    let (row, col) = (a.docs.writer().editor().row, a.docs.writer().editor().col);
+    for _ in 0..4 {
+        draw(&mut a, 120, 30);
+        key(&mut a, KeyCode::Down);
+    }
+    assert_eq!((a.docs.writer().editor().row, a.docs.writer().editor().col), (row + 4, col), "{:?}", a.docs.writer().editor().lines);
     let _ = std::fs::remove_dir_all(&root);
 }

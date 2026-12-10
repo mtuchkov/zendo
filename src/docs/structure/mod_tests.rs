@@ -48,7 +48,7 @@ fn globs_cover_paths_inside() {
 
 #[test]
 fn checks_find_what_zendo_does_not_understand() {
-    let root = std::env::temp_dir().join(format!("zendo-structure-check-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-structure-check-{}", crate::runtime::test_folder::tag())));
     std::fs::create_dir_all(root.join("docs/specs")).unwrap();
     let text = "extra = 1\n[project]\nowner = \"x\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\n[[entry]]\npath = \"./docs\"\ndescription = \"d\"\n[[entry]]\npath = \"docs/specs\"\n[[entry]]\npath = \"nope\"\nmain = true\n[[entry]]\npath = \"out/*\"\nmain = true\n";
     let r = check(text, &root);
@@ -110,7 +110,7 @@ fn a_folder_names_its_template() {
 #[test]
 fn a_label_in_two_entries_is_an_issue() {
     // A folder of its own that does not exist: the check reads no folder that other programs share.
-    let root = std::env::temp_dir().join(format!("zendo-structure-labels-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-structure-labels-{}", crate::runtime::test_folder::tag())));
     let text = "[[entry]]\npath = \"a\"\nlabel = \"Code reviews\"\n[[entry]]\npath = \"b\"\nlabel = \"code reviews\"\n[[entry]]\npath = \"c/*\"\n[[entry]]\npath = \"d/*\"\n";
     let all: Vec<String> = check(text, &root).issues.iter().map(|i| format!("{}: {}", i.at, i.what)).collect();
     assert_eq!(all, vec!["entry 2 (b): the label \"code reviews\" is in another entry".to_string()]);
@@ -119,7 +119,7 @@ fn a_label_in_two_entries_is_an_issue() {
 // STRUCT-13: a template that is not there is a problem that `zendo doctor` shows.
 #[test]
 fn a_missing_template_is_an_issue() {
-    let root = std::env::temp_dir().join(format!("zendo-structure-tmpl-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-structure-tmpl-{}", crate::runtime::test_folder::tag())));
     std::fs::create_dir_all(root.join("docs/specs")).unwrap();
     let r = check("[project]\nname = \"x\"\n[[entry]]\npath = \"docs/specs\"\ntemplate = \"docs/templates/none.md\"\n", &root);
     assert!(r.issues.iter().any(|i| i.what.contains("template")), "{:?}", r.issues.iter().map(|i| &i.what).collect::<Vec<_>>());
@@ -129,7 +129,7 @@ fn a_missing_template_is_an_issue() {
 // STRUCT-15: an entry can have a list of paths; a main list can have `*`; each path is checked.
 #[test]
 fn an_entry_can_have_a_list_of_paths() {
-    let root = std::env::temp_dir().join(format!("zendo-structure-group-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-structure-group-{}", crate::runtime::test_folder::tag())));
     std::fs::create_dir_all(root.join("docs/adr")).unwrap();
     let text = "[[entry]]\npath = [\"docs/adr\", \"svc/*/docs/adr\"]\nlabel = \"Decisions\"\nmain = true\n[[entry]]\npath = [\"docs/none\", \"./x\"]\nmain = true\n";
     let r = check(text, &root);
@@ -146,7 +146,7 @@ fn an_entry_can_have_a_list_of_paths() {
 // issue.
 #[test]
 fn a_bad_tag_pattern_falls_back() {
-    let root = std::env::temp_dir().join(format!("zendo-structure-tags-{}", std::process::id()));
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-structure-tags-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let good = check("[project]\ntag_patterns = [\"REQ_[0-9]+\", \"ADR-[0-9]{4}\"]\n", &root);

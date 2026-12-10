@@ -8,7 +8,6 @@ mod fonts;
 mod notes;
 mod off;
 pub use off::{agents_off, agents_off_here};
-mod preflight;
 mod project;
 mod setup;
 mod upgrade;
@@ -18,7 +17,6 @@ pub use checks::*;
 pub use fix::*;
 pub use fonts::setup_fonts;
 pub use notes::*;
-pub use preflight::*;
 pub use project::*;
 pub use setup::*;
 pub use upgrade::*;
@@ -45,6 +43,9 @@ pub struct Paths {
     /// The file that `zendo setup` and `zendo doctor --fix` write: the profile file with
     /// `--profile`, else the config (PROFILE-17).
     pub settings: PathBuf,
+    /// The folder of the lock files of the writes of user data (WRITE-17): `atomic::user_locks`,
+    /// the folder of the runtime too.
+    pub locks: PathBuf,
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).
@@ -206,8 +207,6 @@ pub const MOVE_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "
 pub const CONSOLIDATE_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/consolidate-notes.md"));
 
 // ----- doctor -----------------------------------------------------------------
-
-// ----- preflight --------------------------------------------------------------
 
 // ----- fix project-structure.toml ---------------------------------------------
 

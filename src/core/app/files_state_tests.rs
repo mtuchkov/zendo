@@ -1,0 +1,690 @@
+//! The files without an app (ADR 0008).
+use super::*;
+use std::time::Instant;
+use crate::docs::disk::{Seen, StructureNow};
+use crate::docs::structure;
+use super::disk::Changed;
+use crate::docs::tree::View;
+use crate::core::app::{FileOp, FilterKey, TreeAct};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+/// The action of a key in `pane` of the default keymap.
+fn action_of<A: crate::keys::PaneAct>(k: KeyEvent) -> Option<A> {
+    crate::keys::Keymap::defaults().get(&k)
+}
+
+/// A repository with two notes in `docs/`; an earlier run of the test leaves nothing.
+fn repo(name: &str) -> (PathBuf, Files) {
+    let root = crate::test_folder::own(std::env::temp_dir().join(format!("zendo-files-{name}-{}", crate::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    crate::repo::tests::make_repo(&root);
+    std::fs::write(root.join("docs/a.md"), "# A\n\nfirst\n").unwrap();
+    std::fs::write(root.join("docs/b.md"), "# B\n\nsecond\n").unwrap();
+    std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
+    // The files as after the start: blank, then the first documents come from the runtime.
+    let mut files = Files::blank(Store::new(root.clone(), root.join("docs")), crate::testing::now());
+    let ask = files.reload();
+    load(&mut files, ask);
+    (root, files)
+}
+
+/// Answers the load `ask` that the files asked for, as the runtime does: the notes of the folder
+/// and the files from outside it that are there.
+fn load(f: &mut Files, ask: Effect) {
+    let Effect::Load { ticket, dir, extra, .. } = ask else { panic!("no load asked") };
+    let mut notes = Store::new(PathBuf::new(), dir.clone()).load_all(&dir.join(".locks")).unwrap();
+    notes.extend(extra.iter().filter_map(|p| crate::docs::notes::load(p).ok()));
+    let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
+    assert!(f.loaded(ticket, notes, &gone, |_| false));
+}
+
+fn key(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::NONE)
+}
+
+fn typ(f: &mut Files, root: &Path, text: &str) -> Option<Effect> {
+    text.chars().for_each(|c| assert_eq!(f.key_prompt(key(KeyCode::Char(c)), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char(c))), root), None));
+    f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), root)
+}
+
+fn select(f: &mut Files, root: &Path, rel: &str) {
+    f.set_view(View::Text);
+    f.scan_wait(root, None, None);
+    f.reveal(Path::new(rel));
+    assert_eq!(f.tree_file().as_deref(), Some(Path::new(rel)), "the row of {rel}");
+}
+
+// ADR 0008: the files start with the notes of the store and an open document; a file outside the
+// notes is read when it opens, and goes when it is gone from the disk.
+#[test]
+fn a_file_outside_the_notes_is_read_when_it_opens() {
+    let (root, mut f) = repo("open");
+    assert_eq!(f.notes().len(), 2);
+    assert!(f.current().is_some() && f.note().is_some());
+    let first = f.current().cloned();
+    let Some(Effect::Open { ticket, path, text }) = f.open(root.join("code.rs"), Instant::now()) else { panic!("an open of the file") };
+    assert_eq!((f.current().cloned(), text), (first, None), "the current document stays until the answer; the library has no text of the file");
+    if let Some(ask) = f.opened(ticket, path, crate::docs::notes::load(&root.join("code.rs")).ok()) {
+        load(&mut f, ask);
+    }
+    assert_eq!(f.current(), Some(&root.join("code.rs")));
+    assert_eq!(f.notes().len(), 3);
+    assert_eq!(f.note().map(|n| n.body()), Some("fn main() {}\n"));
+    std::fs::remove_file(root.join("code.rs")).unwrap();
+    open_now(&mut f, root.join("docs/a.md"));
+    let ask = f.reload();
+    load(&mut f, ask);
+    assert_eq!(f.notes().len(), 2);
+    f.show_note(1);
+    assert_eq!(f.note_index(), Some(1));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TICKET-1, TICKET-5: the answer to an older load does not show; the latest one does.
+#[test]
+fn a_late_answer_of_an_old_request_does_not_show() {
+    let (root, mut f) = repo("late-load");
+    let (old, latest) = (f.reload(), f.reload());
+    let (Effect::Load { ticket: old, .. }, Effect::Load { ticket: latest, .. }) = (old, latest) else { panic!("two loads") };
+    let note = |text: &str| vec![Note::of(&root.join("docs/a.md"), text.to_string(), chrono::Local::now())];
+    assert!(!f.loaded(old, note("old answer"), &[], |_| false), "an old answer is discarded");
+    assert_eq!(f.notes().len(), 2, "the list is as before");
+    assert!(f.loaded(latest, note("latest answer"), &[], |_| false));
+    assert_eq!(f.notes().iter().map(|n| n.body()).collect::<Vec<_>>(), ["latest answer"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-13: a load that comes while a write of a document waits does not put the old file in the
+// place of the text that zendo wrote; a new document that is not on the disk yet stays too.
+#[test]
+fn a_load_keeps_the_text_of_a_write_that_waits() {
+    let (root, mut f) = repo("load-waits");
+    let (a, new) = (root.join("docs/a.md"), root.join("docs/new.md"));
+    f.saved(a.clone(), &"# A\n\nmine\n".into(), chrono::Local::now());
+    f.saved(new.clone(), &"# New\n".into(), chrono::Local::now());
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    let disk = vec![Note::of(&a, "# A\n\nfirst\n".to_string(), chrono::Local::now()), Note::of(&root.join("docs/b.md"), "# B\n".to_string(), chrono::Local::now())];
+    let waits = |p: &Path| p == a || p == new;
+    assert!(f.loaded(ticket, disk, &[], waits));
+    assert_eq!(f.text_of(&a).as_deref(), Some("# A\n\nmine"));
+    assert_eq!((f.notes().len(), f.text_of(&new).as_deref()), (3, Some("# New")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// COMP-3, FILES-13: a rename asks the runtime for the move and changes nothing on disk. When the
+// answer comes, the open document and the lists follow the file, with no read.
+#[test]
+fn a_rename_asks_for_the_move_and_the_lists_follow() {
+    let (root, mut f) = repo("rename");
+    open_now(&mut f, root.join("docs/a.md"));
+    assert_eq!(f.ask_file(None, 'r'), Effect::flash("select a file first"));
+    assert_eq!(f.ask_file(Some("docs/a.md".into()), 'r'), None);
+    assert_eq!(f.prompt(), Some(&FilePrompt::Rename("docs/a.md".into(), "a.md".into())));
+    (0..4).for_each(|_| drop(f.key_prompt(key(KeyCode::Backspace), action_of::<crate::keys::QuestionAct>(key(KeyCode::Backspace)), &root)));
+    let (old, target) = (root.join("docs/a.md"), root.join("docs/c.md"));
+    assert_eq!(typ(&mut f, &root, "c"), Some(Effect::Do(FileOp::Move { old: old.clone(), target: target.clone(), done: Some("renamed") })));
+    assert!(old.exists() && f.prompt().is_none(), "the files change nothing on disk");
+    f.moved(&old, &target);
+    assert_eq!(f.current_path(), Some(target.as_path()));
+    assert!(f.notes().iter().any(|n| n.path == target && n.title == "A") && !f.notes().iter().any(|n| n.path == old));
+    f.ask(FilePrompt::Move("docs/c.md".into(), "../out".into()));
+    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Effect::flash("give a folder inside the repository"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// COMP-3: `y` asks the runtime for the delete; another key drops the question. When the answer
+// comes, the lists have the file no more, and the app gets its key.
+#[test]
+fn a_delete_asks_the_runtime_and_gives_the_key() {
+    let (root, mut f) = repo("delete");
+    let path = root.join("docs/a.md");
+    open_now(&mut f, path.clone());
+    f.ask(FilePrompt::Delete("docs/a.md".into()));
+    assert_eq!(f.key_prompt(key(KeyCode::Char('n')), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char('n'))), &root), None);
+    assert!(f.prompt().is_none());
+    f.ask(FilePrompt::Delete("docs/a.md".into()));
+    assert_eq!(f.key_prompt(key(KeyCode::Char('y')), action_of::<crate::keys::QuestionAct>(key(KeyCode::Char('y'))), &root), Some(Effect::Do(FileOp::Delete { path: path.clone() })));
+    assert!(path.exists(), "the files change nothing on disk");
+    assert_eq!(f.deleted(&path), "docs/a.md");
+    assert_eq!((f.notes().len(), f.current()), (1, None), "no document is open");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// COMP-3: a new file asks for a note with the title of its name; a new folder shows in the
+// folders view when the runtime made it.
+#[test]
+fn a_new_file_and_a_new_folder_ask_the_runtime() {
+    let (root, mut f) = repo("new");
+    select(&mut f, &root, "docs/a.md");
+    f.ask_new(false);
+    assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/".into())), "the folder of the selection");
+    let path = root.join("docs/audit-log.md");
+    assert_eq!(typ(&mut f, &root, "audit-log"), Some(Effect::Do(FileOp::Make { path: path.clone(), title: Some("Audit log".into()), template: None })));
+    f.made(&path, "# Audit log\n\n", chrono::Local::now());
+    assert_eq!((f.notes().len(), f.notes().iter().any(|n| n.path == path && n.title == "Audit log")), (3, true));
+    f.ask(FilePrompt::NewFile("../x".into()));
+    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Effect::flash("give a path inside the repository"));
+    f.ask(FilePrompt::NewFolder("docs/de".into()));
+    assert_eq!(f.key_prompt(key(KeyCode::Enter), action_of::<crate::keys::QuestionAct>(key(KeyCode::Enter)), &root), Some(Effect::Do(FileOp::MakeFolder { path: root.join("docs/de") })));
+    f.folder_made();
+    assert!(f.tree().view == View::Text, "the text view shows a new folder (FILES-17)");
+    // FILES-18: the model asks once for the folders that the typed path can go on with, and
+    // `tab` completes the path from the answer of the runtime.
+    f.ask(FilePrompt::NewFile("docs/d".into()));
+    assert_eq!(f.complete_folder("docs/d"), None, "the folders have not come");
+    assert_eq!((f.folders_wanted().as_deref(), f.folders_wanted()), (Some("docs"), None));
+    f.folders_listed("docs".into(), vec!["de".into(), "notes".into()]);
+    assert_eq!(f.complete_folder("docs/d").as_deref(), Some("docs/de/"));
+    assert_eq!(f.key_prompt(key(KeyCode::Tab), action_of::<crate::keys::QuestionAct>(key(KeyCode::Tab)), &root), None);
+    assert_eq!(f.prompt(), Some(&FilePrompt::NewFile("docs/de/".into())), "tab completes the folder");
+    assert_eq!(f.folders_wanted().as_deref(), Some("docs/de"), "the next part of the path");
+    assert_eq!(f.key_prompt(key(KeyCode::Esc), None, &root), None);
+    assert_eq!(f.folders_wanted(), None);
+    f.ask(FilePrompt::NewFile("docs/d".into()));
+    assert_eq!(f.complete_folder("docs/d"), None, "a new question reads the folders again");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ADR 0008: the keys that only move in the tree are done in the files; the others are not.
+#[test]
+fn the_tree_moves_and_filters_without_the_app() {
+    let (root, mut f) = repo("tree");
+    select(&mut f, &root, "docs/a.md");
+    let at = f.tree().sel;
+    assert!(f.key_tree(crate::keys::TreeAct::of("down").unwrap()) && f.tree().sel == at + 1);
+    assert!(f.key_tree(crate::keys::TreeAct::of("up").unwrap()) && f.key_tree(crate::keys::TreeAct::of("top").unwrap()) && f.tree().sel == 0);
+    assert!(!f.key_tree(crate::keys::TreeAct::of("delete").unwrap()) && !f.key_tree(crate::keys::TreeAct::of("open").unwrap()), "the app does these");
+    assert!(f.key_tree(crate::keys::TreeAct::of("search").unwrap()) && f.tree().find.as_deref() == Some(""));
+    "b.md".chars().for_each(|c| assert!(matches!(f.key_filter(key(KeyCode::Char(c)), action_of::<crate::keys::ListAct>(key(KeyCode::Char(c)))), FilterKey::Done)));
+    assert_eq!(f.tree().find.as_deref(), Some("b.md"));
+    assert!(matches!(f.key_filter(key(KeyCode::Enter), action_of::<crate::keys::ListAct>(key(KeyCode::Enter))), FilterKey::Open(rel) if rel == Path::new("docs/b.md")));
+    assert!(f.tree().find.is_none());
+    select(&mut f, &root, "docs/b.md");
+    assert_eq!(f.activate(), tree_keys::Picked::File("docs/b.md".into()));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ADR 0008, FILES-37: in a worktree view, while the agent works, a popup asks before the action.
+#[test]
+fn a_file_action_waits_for_the_popup_while_the_agent_works() {
+    let (root, mut f) = repo("confirm");
+    let act = || TreeAct::File(Some("docs/a.md".into()), 'd');
+    assert_eq!(f.tree_act(act(), true), None);
+    assert!(f.prompt().is_some() && f.confirm_text(0, "y").is_none(), "not a worktree view: no popup");
+    f.key_prompt(key(KeyCode::Esc), action_of::<crate::keys::QuestionAct>(key(KeyCode::Esc)), &root);
+    f.set_view(View::Worktree);
+    assert_eq!(f.tree_act(act(), true), None);
+    assert!(f.prompt().is_none() && f.confirm_text(1, "y").is_some_and(|t| t.contains("session 2") && t.contains("delete")));
+    assert_eq!(f.key_confirm(false), None);
+    assert!(f.prompt().is_none() && f.confirm_text(1, "y").is_none());
+    f.tree_act(act(), true);
+    f.key_confirm(true);
+    assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// SUB-3, CORE-4: the files tell from the looks of the disk source what changed. The first look
+// only takes the state of the notes folder.
+#[test]
+fn a_change_on_disk_shows_after_the_first_look() {
+    let (root, mut f) = repo("disk");
+    let at = |secs: u64| Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs));
+    let seen = |notes: (usize, Option<std::time::SystemTime>)| Seen { repo: true, notes, ..Seen::default() };
+    assert_eq!(f.seen(seen((2, at(10))), 0), Changed::default(), "the first look");
+    assert_eq!(f.seen(seen((2, at(10))), 0), Changed::default(), "nothing new");
+    assert!(f.seen(seen((3, at(20))), 0).notes, "a new note");
+    assert!(f.in_repo());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-38, FILES-65: the worktrees and the branches are what the last look found; the worktree
+// of the active agent session that comes or goes is a change.
+#[test]
+fn the_checkouts_are_what_the_look_found() {
+    let (root, mut f) = repo("checkouts");
+    let wt = root.join(".worktrees/2");
+    assert_eq!((f.worktree_of(2), f.branch_at(&wt)), (None, None));
+    assert_eq!(f.unknown_branches(vec![root.clone(), wt.clone()]), vec![root.clone(), wt.clone()]);
+    assert!(f.unknown_branches(vec![root.clone(), wt.clone()]).is_empty(), "asked once");
+    let seen = Seen { worktrees: [2].into(), branches: vec![(wt.clone(), Some("feature".into())), (root.clone(), Some("main".into()))], ..Seen::default() };
+    assert!(f.seen(seen.clone(), 2).worktree, "the worktree of the active session came");
+    assert_eq!((f.worktree_of(2), f.worktree_of(1)), (Some(".worktrees/2".into()), None));
+    assert_eq!((f.branch_at(&wt).as_deref(), f.branch_at(&root).as_deref()), (Some("feature"), Some("main")));
+    assert!(!f.seen(seen, 1).worktree, "the worktree of a different session is no change of this one");
+    assert!(f.seen(Seen::default(), 2).worktree, "it went");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CORE-1, CLAUDE-46: whether a path that the screen names is there is a fact of the last look; a
+// path that no look told about counts as there, and a new path asks for a look.
+#[test]
+fn a_named_path_is_there_until_a_look_says_no() {
+    let (root, mut f) = repo("named");
+    let (a, b) = (root.join("a.png"), root.join("b.png"));
+    assert!(f.is_there(&a) && !f.has_structure_file());
+    assert!(f.watch(std::slice::from_ref(&a)), "a new path: a look goes now");
+    assert!(!f.watch(std::slice::from_ref(&a)), "the looks ask about it already");
+    f.seen(Seen { absent: [a.clone()].into(), ..Seen::default() }, 0);
+    assert!(!f.is_there(&a) && f.is_there(&b) && f.absent().contains(&a));
+    assert!(f.watch(&[a.clone(), b.clone()]), "one more path");
+    f.seen(Seen { structure: Some(std::time::SystemTime::UNIX_EPOCH), ..Seen::default() }, 0);
+    assert!(f.is_there(&a) && f.has_structure_file(), "the file is back");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FAIL-1, FAIL-6: a structure that does not parse leaves zendo working and names the fix; its
+// reason stays. A changed structure file shows in the next look.
+#[test]
+fn a_structure_that_does_not_parse_leaves_its_reason() {
+    let (root, mut f) = repo("structure");
+    assert_eq!(f.structure_loaded(StructureNow::default(), "", false), None);
+    assert!(f.structure().is_none() && f.structure_error().is_none());
+    assert!(f.tree().view == View::Docs);
+    let changed = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(5));
+    assert!(f.seen(Seen { structure: changed, ..Seen::default() }, 0).structure, "the file changed");
+    let broken = StructureNow { structure: Some(Err("expected `]]`\nat line 1".into())), issues: 0, seen: changed };
+    assert!(matches!(f.structure_loaded(broken, "", false), Some(Effect::Flash(t)) if t.contains("does not parse")));
+    assert_eq!(f.structure_error(), Some("expected `]]`"));
+    assert!(!f.seen(Seen { structure: changed, ..Seen::default() }, 0).structure, "the same file is no change");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-2: the tree shows the structure view first when the repository has main materials, and
+// the docs view first when it does not; a saved structure view without main materials gives docs.
+#[test]
+fn the_first_view_is_the_structure_when_there_are_main_materials() {
+    let (root, mut f) = repo("first-view");
+    std::fs::write(root.join(structure::FILE), "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\n").unwrap();
+    f.structure_loaded(crate::docs::disk::load_structure(&root), "", false);
+    assert!(f.tree().view == View::Docs, "no main materials: docs first");
+    std::fs::write(root.join(structure::FILE), "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n").unwrap();
+    f.structure_loaded(crate::docs::disk::load_structure(&root), "", false);
+    assert!(f.tree().view == View::Structure, "main materials: the structure first");
+    std::fs::remove_file(root.join(structure::FILE)).unwrap();
+    f.structure_loaded(crate::docs::disk::load_structure(&root), "structure", false);
+    assert!(f.tree().view == View::Docs, "a saved structure view without main materials gives docs");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ADR 0008: the app changes the tree only through the methods of the files.
+#[test]
+fn the_tree_changes_through_the_files() {
+    let (root, mut f) = repo("tree-methods");
+    f.set_view(View::Text);
+    assert!(f.tree_stale(), "a tree that was never filled");
+    f.scan_wait(&root, None, None);
+    assert!(!f.tree_stale() && !f.tree().rows().is_empty());
+    f.scan_again();
+    assert!(f.tree_stale(), "the next tick fills it again");
+
+    f.reveal(Path::new("docs/b.md"));
+    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")));
+    // FILES-89: the wheel scrolls the rows alone; a new selection shows again.
+    f.select_row(0);
+    f.scroll_tree(false, 50);
+    let rows = f.tree().rows().len();
+    f.fit_tree(rows, 3);
+    assert_eq!((f.tree().sel, f.tree().scroll), (0, rows.saturating_sub(3)), "the rows scroll, the selection stays");
+    f.select_row(1);
+    f.fit_tree(rows, 3);
+    assert!(f.tree().sel >= f.tree().scroll && f.tree().sel < f.tree().scroll + 3, "a new selection shows");
+    f.scroll_tree(true, 50);
+    assert_eq!(f.tree().scroll, 0);
+
+    let (ticket, _) = f.mark_ticket();
+    f.mark_changed(ticket, [PathBuf::from("docs/a.md")].into());
+    assert!(f.marked().contains(Path::new("docs/a.md")));
+
+    f.select_row(1);
+    let name = f.next_view(Instant::now());
+    assert_eq!((name, f.tree().sel, f.tree().scroll), (f.tree().view.name(), 0, 0), "the next view starts from its first row");
+    assert!(!f.filtering());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-58: while the tree shows, it opens the folders above the open document and selects it:
+// when the document changes, and when the app asks again (the pane opens, the session changes, a
+// file opens). A document of the worktree shows at its place in the repository.
+#[test]
+fn the_tree_follows_the_open_document() {
+    let (root, mut f) = repo("follow");
+    f.set_view(View::Docs);
+    open_now(&mut f, root.join("docs/b.md"));
+    f.follow_current();
+    assert_eq!(f.tree().rows().len(), 0, "a tree that was never filled does nothing");
+    f.scan_wait(&root, None, None);
+    f.follow_current();
+    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")));
+    f.collapse_all();
+    f.follow_current();
+    assert_eq!(f.tree().rows().len(), 1, "the same document: the tree stays as the user left it");
+    f.follow_again();
+    f.follow_current();
+    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")), "the app asks again");
+    std::fs::create_dir_all(root.join(".worktrees/1/docs")).unwrap();
+    std::fs::write(root.join(".worktrees/1/docs/a.md"), "# A\n").unwrap();
+    open_now(&mut f, root.join(".worktrees/1/docs/a.md"));
+    f.follow_current();
+    assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/a.md")), "the worktree file at its place in the repository");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// COMP-1, COMP-4: the library runs alone: with two files, the messages of the delete of one file
+// and of its confirmation give the delete command, and the model shows the question gone and the
+// file still there until the answer of the runtime.
+#[test]
+fn a_component_runs_alone() {
+    let (root, mut f) = repo("alone");
+    let path = root.join("docs/a.md");
+    let act = crate::core::app::TreeAct::File(Some("docs/a.md".into()), 'd');
+    assert!(f.update(crate::core::app::FilesMsg::Tree { act, works: false }).is_empty(), "the question opens");
+    assert_eq!(f.prompt(), Some(&FilePrompt::Delete("docs/a.md".into())));
+    let yes = key(KeyCode::Char('y'));
+    let out = f.update(crate::core::app::FilesMsg::Prompt { key: yes, act: action_of::<crate::keys::QuestionAct>(yes), root: root.clone() });
+    assert_eq!(out, [Effect::Do(FileOp::Delete { path: path.clone() })]);
+    assert!(f.prompt().is_none() && f.notes().iter().any(|n| n.path == path), "the delete runs: the runtime does it");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The open of `path` with its answer, as the runtime gives it (DOC-9).
+fn open_now(f: &mut Files, path: PathBuf) {
+    if let Some(Effect::Open { ticket, path, text }) = f.open(path, Instant::now()) {
+        let read = text.is_none().then(|| crate::docs::notes::load(&path).ok()).flatten();
+        if let Some(ask) = f.opened(ticket, path.clone(), read) {
+            load(f, ask);
+        }
+        assert_eq!(f.current(), Some(&path), "the answer opens the file");
+    }
+}
+
+/// The answer of the open `ask` with the text of its file on disk.
+fn answer(f: &mut Files, ask: Option<Effect>) -> Option<Effect> {
+    let Some(Effect::Open { ticket, path, text }) = ask else { panic!("an open") };
+    let read = text.is_none().then(|| crate::docs::notes::load(&path).ok()).flatten();
+    f.opened(ticket, path, read)
+}
+
+// DOC-12, TICKET-1: a note that the user steps to while another file opens stays: the late answer
+// of the open does not show.
+#[test]
+fn a_step_to_a_note_drops_the_open_that_waits() {
+    let (root, mut f) = repo("open-step");
+    let ask = f.open(root.join("code.rs"), Instant::now());
+    f.show_note(1);
+    let note = f.current().cloned();
+    let _ = answer(&mut f, ask);
+    assert_eq!((f.current(), f.opening()), (note.as_ref(), None), "the note of the step stays");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12, TICKET-1: a load asked before the answer of an open does not drop the file that opened.
+#[test]
+fn a_load_of_before_the_open_keeps_the_opened_file() {
+    let (root, mut f) = repo("open-load");
+    let Effect::Load { ticket: early, dir, .. } = f.reload() else { panic!("a load") };
+    let ask = f.open(root.join("code.rs"), Instant::now());
+    let late = answer(&mut f, ask);
+    let notes = Store::new(PathBuf::new(), dir.clone()).load_all(&dir.join(".locks")).unwrap();
+    let _ = f.loaded(early, notes, &[], |_| false);
+    if let Some(ask) = late {
+        load(&mut f, ask);
+    }
+    assert_eq!(f.note().map(|n| n.path.clone()), Some(root.join("code.rs")), "the opened file stays in the library");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12, FILES-58: a file in a folder of the notes folder, which the load of the notes does not
+// read, stays the open document after a load.
+#[test]
+fn a_file_in_a_folder_of_the_notes_stays_after_a_load() {
+    let (root, mut f) = repo("open-sub");
+    std::fs::create_dir_all(root.join("docs/sub")).unwrap();
+    std::fs::write(root.join("docs/sub/c.md"), "# C\n\nthird\n").unwrap();
+    open_now(&mut f, root.join("docs/sub/c.md"));
+    let ask = f.reload();
+    load(&mut f, ask);
+    assert_eq!(f.note().map(|n| n.path.clone()), Some(root.join("docs/sub/c.md")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12, INTER-9: the place of an open that another open replaced does not go to the next file.
+#[test]
+fn the_place_of_an_open_does_not_go_to_the_next_open() {
+    let (root, mut f) = repo("open-place");
+    std::fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
+    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
+    let _ = f.open(root.join("other.rs"), Instant::now());
+    assert!(f.place.is_none(), "no place for the new open");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-9, BUDGET-1: a second open of the file that opens asks for no second read.
+#[test]
+fn a_second_open_of_the_file_that_opens_asks_nothing() {
+    let (root, mut f) = repo("open-twice");
+    assert!(f.open(root.join("code.rs"), Instant::now()).is_some());
+    assert!(f.open(root.join("code.rs"), Instant::now()).is_none(), "the open waits for its answer");
+    assert_eq!(f.opening(), Some(&root.join("code.rs")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TICKET-1, DOC-12: the answer of an open that a later open replaced changes nothing, also for
+// the same file; the answer of the open of now opens it.
+#[test]
+fn the_answer_of_a_replaced_open_changes_nothing() {
+    let (root, mut f) = repo("open-stale");
+    std::fs::write(root.join("other.rs"), "fn other() {}\n").unwrap();
+    let first = f.current().cloned();
+    let old = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.open(root.join("other.rs"), Instant::now());
+    let now = f.open(root.join("code.rs"), Instant::now());
+    let _ = answer(&mut f, old);
+    assert_eq!((f.current(), f.opening()), (first.as_ref(), Some(&root.join("code.rs"))), "the old answer is dropped");
+    let _ = answer(&mut f, now);
+    assert_eq!(f.current(), Some(&root.join("code.rs")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12: the open of the document that shows, while another one opens, drops that open.
+#[test]
+fn the_open_of_the_shown_document_drops_the_open_that_waits() {
+    let (root, mut f) = repo("open-shown");
+    let first = f.current().cloned().expect("a note");
+    let ask = f.open(root.join("code.rs"), Instant::now());
+    assert!(f.open(first.clone(), Instant::now()).is_none(), "the shown document asks nothing");
+    let _ = answer(&mut f, ask);
+    assert_eq!((f.current(), f.opening()), (Some(&first), None));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-40, FILES-44: a file that is not there opens as a document with no text, and the loads look
+// at it (the look says that it does not exist).
+#[test]
+fn a_missing_file_opens_with_no_text() {
+    let (root, mut f) = repo("open-missing");
+    let missing = root.join("gone.md");
+    let ask = f.open(missing.clone(), Instant::now());
+    if let Some(load) = answer(&mut f, ask) {
+        assert!(matches!(&load, Effect::Load { extra, .. } if extra.contains(&missing)), "the load looks at it");
+    }
+    assert_eq!((f.current(), f.note().is_none()), (Some(&missing), true), "the open document has no text");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-9: a file that opens keeps the time of its file: the head and the order of the notes have it.
+#[test]
+fn an_opened_file_keeps_the_time_of_its_file() {
+    let (root, mut f) = repo("open-time");
+    let Some(Effect::Open { ticket, path, .. }) = f.open(root.join("code.rs"), Instant::now()) else { panic!("an open") };
+    let then = chrono::Local::now() - chrono::Duration::days(30);
+    let _ = f.opened(ticket, path.clone(), Some(Note::of(&path, "fn main() {}\n".to_string(), then)));
+    assert_eq!(f.note().map(|n| n.modified), Some(then));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12, INTER-9: the place of an open that ends without its answer goes to no document: not to
+// the shown one opened again, and not to a note that the user steps to.
+#[test]
+fn the_place_of_a_dropped_open_goes_nowhere() {
+    let (root, mut f) = repo("open-place-drop");
+    let shown = f.current().cloned().expect("a note");
+    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
+    let _ = f.open(shown, Instant::now());
+    assert!(f.place.is_none(), "the shown document opened again");
+    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(80)));
+    f.show_note(1);
+    assert!(f.place.is_none(), "a step to a note");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-12: the delete or the move of the file that opens drops its open; the first load does not
+// choose a note while an open waits.
+#[test]
+fn a_delete_or_a_move_of_the_file_that_opens_drops_the_open() {
+    let (root, mut f) = repo("open-gone");
+    let _ = f.open(root.join("code.rs"), Instant::now());
+    let _ = f.deleted(&root.join("code.rs"));
+    assert_eq!(f.opening(), None, "deleted");
+    std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
+    let _ = f.open(root.join("code.rs"), Instant::now());
+    f.moved(&root.join("code.rs"), &root.join("moved.rs"));
+    assert_eq!(f.opening(), None, "moved");
+    let mut fresh = Files::blank(Store::new(root.clone(), root.join("docs")), crate::testing::now());
+    let ask = fresh.reload();
+    let _ = fresh.open(root.join("code.rs"), Instant::now());
+    load(&mut fresh, ask);
+    assert_eq!((fresh.current(), fresh.opening()), (None, Some(&root.join("code.rs"))), "the open gives the first document");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-14, BUDGET-1: a new width while a document loads asks for a new wrap once the width stays
+// for a while; a run of widths asks once, and the way back to the asked width asks nothing and
+// takes the answer of that ask. The open keeps its write mode, its place and its start.
+#[test]
+fn a_run_of_widths_while_a_document_loads_asks_once() {
+    use crate::core::app::Wrap;
+    let (root, mut f) = repo("open-rewrap");
+    let t0 = Instant::now();
+    let ms = std::time::Duration::from_millis;
+    let Some(Effect::Open { ticket, .. }) = f.open(root.join("code.rs"), t0) else { panic!("an open") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    f.write_when_open();
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(3)));
+    let asks: Vec<bool> = [70, 60, 50].iter().enumerate().map(|(k, w)| f.wrap_open(Wrap::Prose(*w), t0 + ms(10 * k as u64)).is_some()).collect();
+    assert_eq!(asks, [false, false, false], "no ask while the width changes");
+    assert_eq!(f.wrap_open(Wrap::Prose(80), t0 + ms(40)), None, "back to the asked width");
+    assert_eq!(f.wrap_open(Wrap::Prose(80), t0 + ms(400)), None, "nothing waits");
+    let _ = f.opened(ticket, root.join("code.rs"), None);
+    assert_eq!(f.current(), Some(&root.join("code.rs")), "the answer of the asked width opens it");
+    let Some(Effect::Open { ticket, .. }) = f.open(root.join("other.rs"), t0) else { panic!("an open") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    f.write_when_open();
+    let _ = f.update(crate::core::app::FilesMsg::WhenOpen(crate::core::app::Place::Line(3)));
+    assert_eq!(f.wrap_open(Wrap::Prose(60), t0 + ms(10)), None);
+    assert_eq!(f.rewrap_at(), Some(t0 + ms(160)), "a wake when the width has stayed");
+    let Some(Effect::Open { ticket: again, .. }) = f.wrap_open(Wrap::Prose(60), t0 + ms(160)) else { panic!("one new ask") };
+    assert!(again > ticket);
+    let _ = f.opened(ticket, root.join("other.rs"), None);
+    assert!(f.opening().is_some(), "the answer of the old width is stale");
+    assert_eq!((f.loading().map(|(_, at)| at), f.writes_when_open(), f.place.is_some()), (Some(t0), true, true), "the open keeps its start, write mode and place");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// DOC-14: an answer that is dropped for its wrap is no ask any more: when the width comes back to
+// that wrap, the open asks again and ends.
+#[test]
+fn a_width_that_comes_back_after_a_dropped_answer_asks_again() {
+    use crate::core::app::Wrap;
+    let (root, mut f) = repo("open-rewrap-back");
+    let (t0, ms) = (Instant::now(), std::time::Duration::from_millis);
+    let Some(Effect::Open { ticket, .. }) = f.open(root.join("code.rs"), t0) else { panic!("an open") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    assert_eq!(f.wrap_open(Wrap::Prose(60), t0 + ms(10)), None);
+    let _ = f.opened(ticket, root.join("code.rs"), None);
+    assert!(f.opening().is_some(), "the answer of the old width is dropped");
+    assert_eq!(f.wrap_open(Wrap::Prose(80), t0 + ms(20)), None, "the width comes back");
+    assert!(f.rewrap_at().is_some(), "and waits to ask again");
+    let Some(Effect::Open { ticket, .. }) = f.wrap_open(Wrap::Prose(80), t0 + ms(200)) else { panic!("a new ask") };
+    let _ = f.update(crate::core::app::FilesMsg::Asked { ticket, wrap: Wrap::Prose(80) });
+    let _ = f.opened(ticket, root.join("code.rs"), None);
+    assert_eq!((f.opening(), f.current()), (None, Some(&root.join("code.rs"))), "the open ends");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-24, WRITE-17 (S71-27): a backup `name~~` that comes and goes with a write of zendo is no
+// change of the notes; the backup that goes of a file whose read was busy at the last load ends
+// the write of a second zendo: the notes are read again then.
+#[test]
+fn a_backup_is_no_change_of_the_notes() {
+    let (root, mut f) = repo("backup-seen");
+    let a = root.join("docs/a.md");
+    let at = Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(10));
+    let seen = |backups: &[&PathBuf]| Box::new(Seen { notes: (2, at), backups: backups.iter().map(|p| ((*p).clone(), Default::default())).collect(), ..Seen::default() });
+    let notes_changed = |f: &mut Files, backups: &[&PathBuf]| f.update(crate::core::app::FilesMsg::Seen { seen: seen(backups), session: 0 }).iter().any(|e| matches!(e, Effect::Seen(c) if c.notes));
+    assert!(!notes_changed(&mut f, &[]), "the first look");
+    assert!(!notes_changed(&mut f, &[&a]), "the backup of a write came");
+    assert!(!notes_changed(&mut f, &[]), "and went");
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()], busy: vec![a.clone()] });
+    assert!(!notes_changed(&mut f, &[&a]), "a second zendo writes a");
+    assert!(notes_changed(&mut f, &[]), "its write ended: a is read again");
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: Vec::new(), busy: Vec::new() });
+    assert!(!notes_changed(&mut f, &[&a]), "a write of zendo");
+    assert!(!notes_changed(&mut f, &[]), "a was read: its backup that goes is no change");
+    // S73-6: a load that met an own write of a, which waits: no busy read, and the end of that
+    // write is no change.
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()], busy: Vec::new() });
+    assert!(!notes_changed(&mut f, &[&a]), "the own write of a runs");
+    assert!(!notes_changed(&mut f, &[]), "the own write ended: no change");
+    // S73-7 (m12): an old load sets no busy file.
+    let Effect::Load { ticket: old, .. } = f.reload() else { panic!("a load") };
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: f.notes().to_vec(), gone: Vec::new(), waiting: Vec::new(), busy: Vec::new() });
+    f.update(crate::core::app::FilesMsg::Loaded { ticket: old, notes: f.notes().to_vec(), gone: Vec::new(), waiting: vec![a.clone()], busy: vec![a.clone()] });
+    assert!(!notes_changed(&mut f, &[]), "the old load is not taken: a is no busy file");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// WRITE-16 (S75-1): a look that asks for the notes while a load waits asks for no second load: the
+// load goes once more when the answer comes.
+#[test]
+fn a_load_that_waits_takes_the_next_one() {
+    let (root, mut f) = repo("load-soon");
+    let Effect::Load { ticket, .. } = f.reload() else { panic!("a load") };
+    assert!(f.update(crate::core::app::FilesMsg::ReloadSoon).is_empty(), "no second load while one waits");
+    let effects = f.update(crate::core::app::FilesMsg::Loaded { ticket, notes: Vec::new(), gone: Vec::new(), waiting: Vec::new(), busy: Vec::new() });
+    assert!(matches!(&effects[..], [Effect::Loaded, Effect::Load { .. }]), "{effects:?}");
+    assert!(f.update(crate::core::app::FilesMsg::ReloadSoon).is_empty(), "the load after the answer waits now");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// BUDGET-1 (A6R-42): the library takes the text of a save with no hash of it, and asks the runtime
+// for the hash once; the note of that text takes the answer, and an answer for another text
+// changes nothing. The step hashes no byte of the note.
+#[test]
+fn the_hash_of_a_saved_text_comes_from_the_runtime() {
+    use crate::core::app::FilesMsg;
+    use crate::text::shared::Shared;
+    let (root, mut f) = repo("hash-of-a-save");
+    let path = root.join("docs/a.md");
+    let body = Shared::counted("# A\n\nnew\n".to_string(), 3);
+    let hash = crate::docs::notes::hash_text(&body);
+    let read = crate::docs::notes::bytes_read();
+    f.update(FilesMsg::HasText { path: path.clone(), body: body.clone(), at: chrono::Local::now() });
+    let note = |f: &Files| f.notes().iter().find(|n| n.path == path).map(|n| n.text_hash().map(str::to_string));
+    assert_eq!(note(&f), Some(None), "the library has the text, with no hash");
+    assert_eq!(f.update(FilesMsg::AskHashes), [Effect::HashNotes(vec![body.clone()])]);
+    assert!(f.update(FilesMsg::AskHashes).is_empty(), "the hash is asked for once");
+    assert_eq!(crate::docs::notes::bytes_read() - read, 0, "no byte of the note is read");
+    f.update(FilesMsg::Hashed { body: Shared::from("# A\n\nnew\n"), hash: "another".into() });
+    assert_eq!(note(&f), Some(None), "an answer for an equal text in another place");
+    f.update(FilesMsg::Hashed { body, hash: hash.clone() });
+    assert_eq!(note(&f), Some(Some(hash)));
+    let _ = std::fs::remove_dir_all(&root);
+}

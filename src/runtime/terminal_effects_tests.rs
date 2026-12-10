@@ -1,0 +1,63 @@
+//! The commands of the loop, with a buffer in the place of the terminal.
+use tokio::sync::mpsc::unbounded_channel;
+
+use super::run_to;
+use crate::core::app::{Cmd, Msg, Own};
+use crate::runtime::Executor;
+use crate::runtime::perform::Context;
+
+/// Answers with the command that came to a thread of the executor.
+fn names(command: Cmd, _: &Context) -> Vec<Msg> {
+    vec![Msg::Wrote { file: Own::State, failure: Some(format!("{command:?}")) }]
+}
+
+fn silent() -> bool {
+    false
+}
+
+// ASYNC-2: the loop is the one writer of the terminal. The sequence of a copy, an escape
+// sequence and the bell are written when the loop gives the commands of a step, before its
+// next frame; only the tool of the system for the copy runs on a thread of the executor.
+#[tokio::test]
+async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(names, Context::default(), results);
+    let mut terminal: Vec<u8> = Vec::new();
+    run_to(&executor, vec![Cmd::Escape("\x1b[1m".into()), Cmd::Copy("hello world".into()), Cmd::Ring], &mut terminal, silent);
+    assert_eq!(String::from_utf8_lossy(&terminal), "\x1b[1m\x1b]52;c;aGVsbG8gd29ybGQ=\x07\x07", "written before `run_to` returns");
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(10), answers.recv()).await;
+    assert!(matches!(&answer, Ok(Some(Msg::Wrote { failure: Some(command), .. })) if command == "Copy(\"hello world\")"), "the tool of the system gets the copy: {answer:?}");
+    drop(executor);
+    assert!(answers.try_recv().is_err(), "no other command went to the executor");
+    // Where zendo plays the sound itself, no bell goes to the terminal (ATTN-12).
+    let (results, _answers) = unbounded_channel();
+    let executor = Executor::start_with(names, Context::default(), results);
+    let mut terminal: Vec<u8> = Vec::new();
+    run_to(&executor, vec![Cmd::Ring], &mut terminal, || true);
+    assert!(terminal.is_empty());
+}
+
+// ASYNC-2: no command thread and no helper of the text writes to the terminal: a sequence from
+// another thread lands inside the sequences of a frame that the loop draws.
+#[test]
+fn only_the_loop_writes_to_the_terminal() {
+    fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap().flatten() {
+            let path = entry.path();
+            match path.is_dir() {
+                true => files(&path, out),
+                false => out.push(path),
+            }
+        }
+    }
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut all = Vec::new();
+    ["runtime", "text", "core", "docs", "session", "music"].iter().for_each(|dir| files(&src.join(dir), &mut all));
+    // The loop of the terminal writes to it: its modes before and after the loop, and the writer
+    // of the frames, which takes stdout from the loop (FRAME-1), or a terminal of its own whose
+    // writes the way back stops (FAIL-8).
+    let loop_files = ["runtime/terminal.rs", "runtime/terminal_modes.rs", "runtime/tty.rs"];
+    let away = |path: &&std::path::PathBuf| !loop_files.iter().any(|file| path.ends_with(file)) && !path.to_string_lossy().ends_with("_tests.rs");
+    let writers: Vec<String> = all.iter().filter(away).filter(|path| std::fs::read_to_string(path).is_ok_and(|text| text.contains("stdout()"))).map(|path| path.display().to_string()).collect();
+    assert!(writers.is_empty(), "these files write to the terminal away from the loop: {writers:?}");
+}

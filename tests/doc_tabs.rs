@@ -4,13 +4,13 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use zendo::app::{App, Focus, Mode};
+use zendo::core::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 
-/// A repository of this test in the folder of the tests, without what an earlier run left: `a.md`
+/// A repository of this test in a folder of its own, without what an earlier run left: `a.md`
 /// links to `b.md` and to `outside`, a file out of the repository.
 fn scratch(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("doc-tabs-{name}"));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = zendo::runtime::test_folder::temp(&format!("zendo-doc-tabs-{name}"));
     make_repo(&d.join("repo"));
     std::fs::write(d.join("outside.md"), "# Outside\n").unwrap();
     let a = format!("# A\n\nsee docs/b.md and {}\n", d.join("outside.md").display());
@@ -24,7 +24,7 @@ fn scratch(name: &str) -> PathBuf {
 fn on_a(root: &Path) -> App {
     let mut a = app(root);
     a.open_file(root.join("docs/a.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.tick();
     draw(&mut a, 120, 30);
     a
@@ -41,18 +41,38 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
     a.tick();
 }
 
+/// The key of agent session `n`, `F6` to `F10`, as the user presses it after a pause: the model
+/// settles in the step of the key, before the screen follows the session at the answer of the
+/// look (TABS-3).
+fn session_key(a: &mut App, n: u8) {
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    key(a, KeyCode::F(6 + n));
+}
+
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
     a.tick();
 }
 
 fn tabs(a: &App) -> (Vec<String>, usize) {
-    let t = a.tabs().cloned().unwrap_or_default();
-    (t.docs.iter().map(|d| d.path.clone()).collect(), t.active)
+    let t = zendo::core::app::note_tabs::tabs(a).cloned().unwrap_or_default();
+    (t.docs().iter().map(|d| d.path.clone()).collect(), t.index())
+}
+
+/// The paths of the tabs of agent session 0 that the next start reads, after `a` ends. The driver
+/// of a test writes each save before its step returns, with no timing. The first assertion says
+/// what it sees, the state file without the tabs of the model, apart from a wrong path after the
+/// restart; it names the causes that can give it and asserts none (B4B-290).
+fn saved_tabs(a: App, root: &Path) -> Vec<String> {
+    let paths = |tabs: Option<&zendo::setup::doc_tabs::Tabs>| tabs.map(|t| t.docs.iter().map(|d| d.path.clone()).collect::<Vec<String>>()).unwrap_or_default();
+    let (model, file) = (paths(a.state.session_tabs.get(&0)), paths(zendo::setup::state::State::load(root).session_tabs.get(&0)));
+    assert_eq!(file, model, "the state file lacks the last tabs of the model: the last change asked for no save, or the write of the state failed (FAIL-1); the status bar: {:?}", a.status.flash());
+    drop(a);
+    tabs(&app(root)).0
 }
 
 fn current(a: &App) -> String {
-    a.files.current().map(|p| p.display().to_string()).unwrap_or_default()
+    a.docs.files().current().map(|p| p.display().to_string()).unwrap_or_default()
 }
 
 // TABS-1, TABS-2, TABS-5: a link opens a tab right of the active one; a second open shows it; the
@@ -88,19 +108,19 @@ async fn each_session_has_its_own_tabs() {
     git(&["commit", "-q", "-m", "docs"]);
     git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
     let mut a = on_a(&root);
-    a.switch_session(1);
-    a.settle_tree();
+    session_key(&mut a, 1);
+    a.look();
     a.tick();
     assert!(current(&a).contains(".worktrees/1/docs/a.md"), "{}", current(&a));
     ctrl_click(&mut a, "docs/b.md", 2);
     assert!(current(&a).contains(".worktrees/1/docs/b.md"), "the version of the session: {}", current(&a));
     assert_eq!(tabs(&a).0.len(), 2);
-    a.switch_session(2);
-    a.settle_tree();
+    session_key(&mut a, 2);
+    a.look();
     a.tick();
     assert_eq!(tabs(&a).0, ["docs/b.md"], "session 2 has the open document only");
-    a.switch_session(1);
-    a.settle_tree();
+    session_key(&mut a, 1);
+    a.look();
     a.tick();
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
     assert!(current(&a).contains(".worktrees/1/docs/b.md"), "{}", current(&a));
@@ -142,18 +162,17 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     ctrl_click(&mut a, "outside.md", 2);
     assert!(current(&a).ends_with("outside.md"));
     let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
-    let last = std::mem::take(&mut a.frame);
-    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
-    let buf = t.backend().buffer().clone();
-    let x = (0..120).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
-    assert_eq!(buf[(x, 1)].bg, a.theme().danger, "the active tab outside");
-    // An inactive tab outside: the danger ink on the page, told apart from the active one.
-    alt(&mut a, ',');
-    let last = std::mem::take(&mut a.frame);
-    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
+    t.draw(|f| a.draw(f)).unwrap();
     let buf = t.backend().buffer().clone();
     let x = (0..119).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
-    assert_eq!((buf[(x, 1)].fg, buf[(x, 1)].bg), (a.theme().danger, a.theme().bg), "the inactive tab outside");
+    let theme = *zendo::core::app::info::theme(&a);
+    assert_eq!(buf[(x, 1)].bg, theme.danger, "the active tab outside");
+    // An inactive tab outside: the danger ink on the page, told apart from the active one.
+    alt(&mut a, ',');
+    t.draw(|f| a.draw(f)).unwrap();
+    let buf = t.backend().buffer().clone();
+    let x = (0..119).find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u").expect("the tab");
+    assert_eq!((buf[(x, 1)].fg, buf[(x, 1)].bg), (theme.danger, theme.bg), "the inactive tab outside");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -165,7 +184,7 @@ async fn a_change_of_the_tab_saves_the_document() {
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     typ(&mut a, "zz");
     alt(&mut a, ',');
     assert!(std::fs::read_to_string(root.join("docs/b.md")).unwrap().contains("zz"));
@@ -186,10 +205,11 @@ async fn the_tabs_stay_after_a_restart() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// TABS-15: a tab change that cannot save keeps the tab and the text in write mode.
+// TABS-11, FAIL-1, FAIL-2: a tab change whose save fails: the tab changes at once, the
+// flash line says that the document is not saved, and the file keeps what it had.
 #[cfg(unix)]
 #[tokio::test]
-async fn a_failed_save_keeps_the_tab() {
+async fn a_failed_save_at_a_tab_change_is_said() {
     use std::os::unix::fs::PermissionsExt;
     let d = scratch("save-fails");
     let root = d.join("repo");
@@ -206,10 +226,9 @@ async fn a_failed_save_keeps_the_tab() {
     }
     alt(&mut a, ',');
     std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(a.mode, Mode::Write, "the text stays in write mode");
-    assert!(a.writer.editor().text().contains("zz"));
-    assert_eq!(tabs(&a).1, 1, "the tab stays");
-    assert!(a.flash.as_ref().is_some_and(|f| f.0.contains("not saved")));
+    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("not saved")), "the failure is said");
+    assert_eq!(tabs(&a).1, 0, "the tab changed");
+    assert!(!std::fs::read_to_string(root.join("docs/b.md")).unwrap().contains("zz"), "the file keeps its text");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -224,7 +243,7 @@ async fn a_click_on_the_help_changes_no_tab() {
     let x = rows[1].find(" a.md ").map(|i| rows[1][..i].chars().count() + 2).expect("the tab of a.md");
     a.on_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
     draw(&mut a, 120, 30);
-    assert_eq!(a.mode, Mode::Help);
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Help), "the help is open");
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
         a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
     }
@@ -232,15 +251,14 @@ async fn a_click_on_the_help_changes_no_tab() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// TABS-11, TABS-15: a new note with no text has nothing to save: the tab changes.
+// TABS-11: a new note with no text has nothing to save: the tab changes.
 #[tokio::test]
 async fn an_empty_new_note_does_not_hold_the_tab() {
     let d = scratch("empty-new");
     let root = d.join("repo");
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
-    a.writer.start_new();
-    a.mode = Mode::Write;
+    a.step(|app, cmds| zendo::core::app::files::start_write(app, cmds, true));
     typ(&mut a, "x");
     key(&mut a, KeyCode::Backspace);
     alt(&mut a, ',');
@@ -269,7 +287,8 @@ fn place(a: &mut App, text: &str, at: usize) {
 /// The text of the read cursor row and its char.
 fn at_cursor(a: &mut App) -> (String, usize) {
     draw(a, 120, 30);
-    (a.frame.read_text()[a.reader.row()].trim().to_string(), a.reader.col())
+    let view = a.docs.writer().view();
+    (zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[view.row()].trim().to_string(), view.col())
 }
 
 // TABS-8, TABS-16: each tab keeps its document, its first row on the screen and its cursor, also
@@ -286,7 +305,7 @@ async fn each_tab_keeps_its_place() {
         key(&mut a, KeyCode::Char('j'));
     }
     place(&mut a, "bee line ", 4);
-    let (b_place, b_scroll) = (at_cursor(&mut a), a.reader.scroll());
+    let (b_place, b_scroll) = (at_cursor(&mut a), a.docs.writer().view().scroll());
     alt(&mut a, ',');
     for _ in 0..20 {
         key(&mut a, KeyCode::Char('j'));
@@ -295,13 +314,13 @@ async fn each_tab_keeps_its_place() {
     let a_place = at_cursor(&mut a);
     alt(&mut a, '.');
     assert!(current(&a).ends_with("docs/b.md"));
-    assert_eq!((at_cursor(&mut a), a.reader.scroll()), (b_place.clone(), b_scroll), "b keeps its place");
+    assert_eq!((at_cursor(&mut a), a.docs.writer().view().scroll()), (b_place.clone(), b_scroll), "b keeps its place");
     alt(&mut a, ',');
     assert_eq!(at_cursor(&mut a), a_place, "a keeps its place");
     // Write mode: the cursor of the editor is the place that the tab keeps.
     alt(&mut a, '.');
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Down);
     alt(&mut a, ',');
@@ -321,7 +340,7 @@ async fn a_tab_key_with_one_tab_keeps_write_mode() {
     let mut a = on_a(&root);
     key(&mut a, KeyCode::Char('i'));
     alt(&mut a, '.');
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -341,7 +360,7 @@ async fn the_active_tab_holds_what_the_note_pane_shows() {
     let mut a = on_a(&root);
     assert!(draw(&mut a, 120, 30)[1].contains(" a.md "), "one tab shows");
     ctrl_click(&mut a, "docs/b.md", 2);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     assert!(draw(&mut a, 120, 30)[1].contains(" c.md "), "the name follows at once");
     a.tick();
@@ -359,12 +378,12 @@ async fn a_session_comes_back_to_its_active_tab() {
     let d = scratch("container-session");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
-    a.switch_session(2);
+    session_key(&mut a, 2);
     a.tick();
-    a.switch_session(0);
+    session_key(&mut a, 0);
     a.tick();
     assert!(current(&a).ends_with("docs/c.md"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&d);
@@ -455,17 +474,24 @@ async fn a_tab_of_a_document_missing_in_the_session_stays() {
     git(&["commit", "-q", "-m", "docs"]);
     git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
     let mut a = on_a(&root);
-    a.switch_session(1);
-    a.settle_tree();
+    session_key(&mut a, 1);
+    a.look();
     a.tick();
     a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
     std::fs::remove_file(root.join(".worktrees/1/docs/b.md")).unwrap();
-    a.switch_session(2);
+    session_key(&mut a, 2);
     a.tick();
-    a.switch_session(1);
-    a.settle_tree();
+    session_key(&mut a, 1);
+    a.look();
     a.tick();
     assert!(tabs(&a).0.contains(&"docs/b.md".to_string()), "{:?}", tabs(&a).0);
+    // B4A-3: while the active tab is missing only in the session, another document from the tree
+    // goes into a tab of its own, and the tab of the missing document stays.
+    a.focus_on(Focus::Tree);
+    a.open_file(root.join(".worktrees/1/docs/c.md"));
+    a.tick();
+    let (names, _) = tabs(&a);
+    assert!(names.contains(&"docs/b.md".to_string()) && names.contains(&"docs/c.md".to_string()), "{names:?}");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -477,7 +503,7 @@ async fn the_tab_of_a_deleted_document_takes_the_next_one() {
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
     std::fs::remove_file(root.join("docs/b.md")).unwrap();
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/c.md".into()], 1));
@@ -497,14 +523,14 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
         key(&mut a, KeyCode::Char('j'));
     }
     a.tick();
-    let (row, scroll) = (a.reader.row(), a.reader.scroll());
+    let (row, scroll) = (a.docs.writer().view().row(), a.docs.writer().view().scroll());
     assert!(row > 0);
     alt(&mut a, ',');
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/b.md"));
     a.tick();
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
-    assert_eq!((a.reader.row(), a.reader.scroll()), (row, scroll), "the place of the tab");
+    assert_eq!((a.docs.writer().view().row(), a.docs.writer().view().scroll()), (row, scroll), "the place of the tab");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -525,16 +551,16 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     alt(&mut a, ',');
     // As find opens a result: the file, then the row of its line.
     a.open_file(root.join("docs/b.md"));
-    a.reader.jump(60);
+    a.reader(zendo::core::editor::read::Msg::Jump(60));
     a.tick();
     assert_eq!(tabs(&a).1, 1);
-    assert_eq!(a.reader.row(), 60, "the line of find");
+    assert_eq!(a.docs.writer().view().row(), 60, "the line of find");
     // A result on the first line.
     alt(&mut a, ',');
     a.open_file(root.join("docs/b.md"));
-    a.reader.jump(0);
+    a.reader(zendo::core::editor::read::Msg::Jump(0));
     a.tick();
-    assert_eq!((tabs(&a).1, a.reader.row()), (1, 0), "the first line of find");
+    assert_eq!((tabs(&a).1, a.docs.writer().view().row()), (1, 0), "the first line of find");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -546,13 +572,19 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
     std::fs::write(root.join("docs/b.md"), format!("# B\n\n{}", long("bee"))).unwrap();
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
-    a.state.session_tabs.get_mut(&0).unwrap().active = 9;
+    // The state file of an earlier run, with the index past the end: the next start reads it.
+    drop(a);
+    saved(&root, |state| state.session_tabs.get_mut(&0).unwrap().active = 9);
+    let mut a = app(&root);
+    a.focus_on(Focus::Note);
     a.tick();
+    draw(&mut a, 120, 30);
+    assert!(current(&a).ends_with("docs/b.md"), "{}", current(&a));
     for _ in 0..5 {
         key(&mut a, KeyCode::Char('j'));
         a.tick();
     }
-    assert!(a.reader.row() > 0, "the cursor moved");
+    assert!(a.docs.writer().view().row() > 0, "the cursor moved");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -566,7 +598,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     std::fs::write(root.join("docs/notes/2026-12-02-two.md"), format!("# Two\n\n{}", long("two"))).unwrap();
     let mut a = app(&root);
     a.open_file(root.join("docs/notes/2026-12-02-two.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.tick();
     a.open_in_tab(root.join("docs/notes/2026-12-01-one.md"), None);
     draw(&mut a, 120, 30);
@@ -574,14 +606,14 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
         key(&mut a, KeyCode::Char('j'));
     }
     a.tick();
-    let row = a.reader.row();
+    let row = a.docs.writer().view().row();
     assert!(row > 0, "the cursor moved in one.md");
     alt(&mut a, ',');
     assert!(current(&a).ends_with("two.md"), "{}", current(&a));
     // The notes list loads on a worker, and its order can change while it loads: one of `]` and
     // `[` steps to one.md.
     for _ in 0..200 {
-        if a.files.notes().len() == 2 {
+        if a.docs.files().notes().len() == 2 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
@@ -594,7 +626,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
         }
     }
     assert!(current(&a).ends_with("one.md"), "{}", current(&a));
-    assert_eq!((tabs(&a).1, a.reader.row()), (1, row), "the tab of one.md, at its place");
+    assert_eq!((tabs(&a).1, a.docs.writer().view().row()), (1, row), "the tab of one.md, at its place");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -636,11 +668,10 @@ async fn an_inactive_tab_has_the_color_of_an_inactive_session_button() {
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
     let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
-    let last = std::mem::take(&mut a.frame);
-    t.draw(|f| a.frame = zendo::ui::draw(f, &mut a, last)).unwrap();
+    t.draw(|f| a.draw(f)).unwrap();
     let buf = t.backend().buffer().clone();
     let at = |s: &str| (0..118).find(|&x| (0..s.len()).all(|k| buf[(x + k as u16, 1)].symbol() == &s[k..k + 1])).expect(s);
-    let theme = *a.theme();
+    let theme = *zendo::core::app::info::theme(&a);
     assert_eq!((buf[(at("a.md"), 1)].bg, buf[(at("a.md"), 1)].fg), (theme.acc2, theme.bg), "inactive");
     assert_eq!(buf[(at("b.md"), 1)].bg, theme.acc, "active");
     let _ = std::fs::remove_dir_all(&d);
@@ -657,36 +688,114 @@ async fn a_click_on_the_float_closes_no_tab() {
     let rows = draw(&mut a, 120, 30);
     let at = rows[1].find(" c.md ×").unwrap();
     let x = (rows[1][..at].chars().count() + "c.md".len() + 2) as u16;
-    a.open_float();
+    a.step(zendo::core::app::float::open_float);
     draw(&mut a, 120, 30);
-    let float = a.writer.float().map(|f| f.rect).expect("the float");
+    let float = a.docs.writer().float().map(|f| f.rect).expect("the float");
     assert!(float.x <= x && x < float.right() && float.y <= 1, "the cross is under the float: {x}, {float:?}");
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
         a.on_mouse(MouseEvent { kind, column: x, row: 1, modifiers: KeyModifiers::NONE });
     }
-    assert!(a.writer.float().is_some(), "the float stays");
+    assert!(a.docs.writer().float().is_some(), "the float stays");
     assert_eq!(tabs(&a).0.len(), 3, "no tab closed");
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// TABS-20: the `×` of a second tab of the same document, as an old state file can hold, closes
-// that tab only.
+// TABS-14, FILES-53: a rename in zendo changes the path of the tab that had the file; the tab
+// stays where it was, and the state file keeps the new path.
 #[tokio::test]
-async fn the_cross_of_a_copy_closes_the_copy() {
-    let d = scratch("copy-cross");
+async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
+    let d = scratch("rename");
     let root = d.join("repo");
     let mut a = on_a(&root);
     a.open_in_tab(root.join("docs/b.md"), None);
-    let t = a.state.session_tabs.get_mut(&0).unwrap();
-    t.docs.push(t.docs[1].clone());
-    t.active = 2;
-    let rows = draw(&mut a, 120, 30);
-    let at = rows[1].find(" b.md ×").unwrap();
-    let x = rows[1][..at].chars().count() + "b.md".len() + 2;
-    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
-        a.on_mouse(MouseEvent { kind, column: x as u16, row: 1, modifiers: KeyModifiers::NONE });
+    a.open_in_tab(root.join("docs/c.md"), None);
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into(), "docs/c.md".into()], 2));
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/b.md".into()), 'r'), works: false });
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Backspace);
     }
-    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/b.md"], "the copy closed");
-    assert!(current(&a).ends_with("docs/b.md"));
+    typ(&mut a, "z.md");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(root.join("docs/z.md").is_file(), "the file has its new name");
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/z.md".into(), "docs/c.md".into()], 2));
+    assert_eq!(saved_tabs(a, &root), ["docs/a.md", "docs/z.md", "docs/c.md"], "the state file has the new path");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-14, FILES-53 (B4A-1): a rename in the checkout of one session renames the tabs and the last
+// document of the sessions whose checkout holds the file, not those of a session whose file of the
+// same name did not move.
+#[tokio::test]
+async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
+    let d = scratch("rename-worktree");
+    let root = d.join("repo");
+    let _ = std::fs::remove_dir_all(root.join(".git"));
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(&root).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "docs"]);
+    git(&["worktree", "add", "-q", ".worktrees/1", "-b", "agent1"]);
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    session_key(&mut a, 1);
+    a.look();
+    a.tick();
+    a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
+    a.tick();
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some(".worktrees/1/docs/b.md".into()), 'r'), works: false });
+    for _ in 0..60 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "z.md");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(root.join(".worktrees/1/docs/z.md").exists() && root.join("docs/b.md").exists() && !root.join("docs/z.md").exists(), "the file of session 1 moved");
+    assert!(tabs(&a).0.contains(&"docs/z.md".to_string()), "session 1 follows its file: {:?}", tabs(&a).0);
+    // FILES-53 (B4A-11): the last document of session 0 is the file of the main checkout, which
+    // did not move; that of session 1 follows its file.
+    let last = |a: &App, n: usize| a.state.session_docs.get(&n).map(|d| d.path.clone());
+    assert_eq!((last(&a, 0).as_deref(), last(&a, 1).as_deref()), (Some("docs/b.md"), Some("docs/z.md")));
+    session_key(&mut a, 0);
+    a.look();
+    a.tick();
+    let (names, _) = tabs(&a);
+    assert!(names.contains(&"docs/b.md".to_string()) && !names.contains(&"docs/z.md".to_string()), "the tabs of session 0: {names:?}");
+    assert!(!current(&a).ends_with("docs/z.md"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-14, FIND-8 (B4B-223): a rename of a folder in zendo changes the paths of the tabs and of
+// the recent files under it, as the editor follows its document.
+#[tokio::test]
+async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
+    let d = scratch("rename-folder");
+    let root = d.join("repo");
+    for name in ["docs/f/x.md", "docs/f/y.md"] {
+        std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
+        std::fs::write(root.join(name), "# X\n").unwrap();
+    }
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("docs/f/x.md"), None);
+    a.tick();
+    a.open_in_tab(root.join("docs/f/y.md"), None);
+    a.tick();
+    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/f/x.md", "docs/f/y.md"]);
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/f".into()), 'r'), works: false });
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "g");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(root.join("docs/g/y.md").is_file(), "the folder has its new name");
+    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"]);
+    let recent: Vec<String> = a.state.recent.iter().map(|o| o.path.clone()).collect();
+    assert!(!recent.iter().any(|p| p.starts_with("docs/f/")) && recent.iter().any(|p| p == "docs/g/y.md"), "{recent:?}");
+    assert_eq!(saved_tabs(a, &root), ["docs/a.md", "docs/g/x.md", "docs/g/y.md"], "the state file has the new paths");
     let _ = std::fs::remove_dir_all(&d);
 }

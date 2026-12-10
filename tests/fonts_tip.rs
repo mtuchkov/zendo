@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use zendo::app::{App, CHAT_KEY, Item, Mode};
+use zendo::core::app::{CHAT_KEY, Item, Mode};
+use zendo::runtime::Driver as App;
 
 /// A font folder with the Regular style of the fonts `with`.
 fn fonts(root: &Path, with: &[&str]) -> Vec<PathBuf> {
@@ -22,13 +23,17 @@ const ALL: [&str; 8] = ["JetBrainsMono", "AtkinsonHyperlegibleMono", "IBMPlexMon
 /// The app on a repository with a note, the font folder of the test, and the recipe file of the
 /// test for the terminal `test-term`.
 fn app_with(name: &str, with: &[&str], recipe: Option<&str>) -> (PathBuf, App) {
+    app_of(name, with, recipe, false)
+}
+
+/// The app of `app_with`, offline when `offline`.
+fn app_of(name: &str, with: &[&str], recipe: Option<&str>, offline: bool) -> (PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-18-a.md", "# A\n\n- one\n")]);
-    let mut a = app(&root);
-    a.font_tip.dirs = fonts(&root, with);
-    a.font_tip.recipes = root.join("terminal-fonts.toml");
-    a.font_tip.terminal = "test-term".into();
+    // The machine of the test: its font folders, its recipes and its terminal, as a start finds them.
+    let machine = zendo::core::app::Machine { fonts: (fonts(&root, with), root.join("terminal-fonts.toml"), "test-term".into()), ..zendo::runtime::machine() };
+    let a = App::on_machine(zendo::core::app::Config { offline, ..common::config(&root) }, machine).unwrap();
     if let Some(r) = recipe {
-        std::fs::write(&a.font_tip.recipes, format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
+        std::fs::write(a.font_tip.recipes(), format!("[test-term]\n{}\n", r.replace("$ROOT", &root.display().to_string()))).unwrap();
     }
     (root, a)
 }
@@ -38,12 +43,12 @@ const LINE: &str = "file = \"$ROOT/term.conf\"\nprefix = \"font\"\nline = \"font
 
 fn picker(a: &mut App) -> String {
     key(a, KeyCode::Char('t'));
-    assert_eq!(a.mode, Mode::Theme);
+    assert!(a.picker.open());
     draw(a, 160, 40).join("\n")
 }
 
 fn users(a: &App) -> usize {
-    a.threads.get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())
+    a.agent.threads().get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::User(_))).count())
 }
 
 /// The cell of the text on the screen.
@@ -71,9 +76,9 @@ fn the_font_list_sets_the_font_by_the_recipe() {
     key(&mut a, KeyCode::Char('j'));
     key(&mut a, KeyCode::Enter);
     assert_eq!(std::fs::read_to_string(root.join("term.conf")).unwrap(), "theme = dark\nfont = Iosevka Term\n");
-    assert_eq!(a.mode, Mode::Theme, "the picker stays open");
+    assert!(a.picker.open(), "the picker stays open");
     assert!(draw(&mut a, 160, 40).join("\n").contains("Font  [ Iosevka Term ▾ ]"));
-    assert!(std::fs::read_to_string(&a.font_tip.recipes).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
+    assert!(std::fs::read_to_string(a.font_tip.recipes()).unwrap().contains("font = \"Iosevka Term\""), "the recipe keeps the font");
     assert_eq!(users(&a), 0, "no request to the agent");
     key(&mut a, KeyCode::Esc);
     assert!(picker(&mut a).contains("Font  [ Iosevka Term ▾ ]"), "the font that zendo set last");
@@ -97,8 +102,7 @@ fn a_click_opens_the_font_list_and_sets_a_font() {
 // FONT-2, FONT-37: without a recipe, the picker shows the tip in place of the font list, offline.
 #[test]
 fn the_picker_shows_the_tip_without_a_recipe() {
-    let (root, mut a) = app_with("fonts-tip", &ALL, None);
-    a.cfg.offline = true;
+    let (root, mut a) = app_of("fonts-tip", &ALL, None, true);
     let s = picker(&mut a);
     assert!(s.contains("zendo setup fonts") && !s.contains("Font  ["), "{s}");
     key(&mut a, KeyCode::Char('f'));
@@ -115,7 +119,7 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
     picker(&mut a);
     key(&mut a, KeyCode::Char('f'));
     key(&mut a, KeyCode::Enter);
-    let flash = a.flash.as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    let flash = a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
     assert!(flash.contains("term.conf") && flash.contains("zendo doctor --fix --agent"), "{flash}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -124,13 +128,12 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
 // themes as before.
 #[test]
 fn zendo_works_without_the_fonts() {
-    let (root, mut a) = app_with("fonts-none", &[], None);
-    a.cfg.offline = true;
+    let (root, mut a) = app_of("fonts-none", &[], None, true);
     let note = draw(&mut a, 160, 40).join("\n");
     assert!(note.contains("one"), "{note}");
     let s = picker(&mut a);
     assert!(["Ink", "Daylight", "Moss", "Mono"].iter().all(|t| s.contains(t)) && s.contains("zendo setup fonts"), "{s}");
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.mode, Mode::Read);
+    assert_eq!(a.docs.writer().mode(), Mode::Read);
     let _ = std::fs::remove_dir_all(&root);
 }

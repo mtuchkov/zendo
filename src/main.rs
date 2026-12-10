@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use zendo::app::{App, Config};
+use zendo::core::app::{App, Config};
 use zendo::setup::config::{self, UserConfig};
 use zendo::setup::doctor;
 use std::path::{Path, PathBuf};
@@ -61,6 +61,9 @@ fn parse() -> Result<Run> {
         config::layers::use_profile(p);
     }
     let run = UserConfig::load();
+    // A settings file that a second zendo holds: the run has the text read before, or the defaults;
+    // the trust question named the config already (A3R-23, A3R-32).
+    config::untold_notices().iter().for_each(|n| eprintln!("zendo: {n}"));
     let (notes_cfg, notes_off, notes_dir) = notes_of_run(&run, &env, a.notes_set, &root, &repo_notes);
     if let (Some(e), "notes") = (&notes_off, a.sub) {
         bail!("{e}");
@@ -73,7 +76,7 @@ fn parse() -> Result<Run> {
     }
     let agents_off = matches!(a.sub, "doctor" | "setup" | "notes").then(|| doctor::agents_off_here(&env, a.sub == "doctor")).flatten();
     let settings = config::layers::settings_file(&config::config_path(), a.profile.as_deref());
-    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings };
+    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings, locks: zendo::atomic::user_locks() };
     Ok(match a.sub {
         "setup" if a.fonts => Run::Fonts(env),
         "setup" => Run::Setup(paths, a.agent, a.notes_repo),
@@ -89,7 +92,7 @@ fn parse() -> Result<Run> {
             let (agent, _) = config::resolve_agent(a.agent, &run);
             // PROFILE-14: `env` or `agent` with an error starts no agent: the run is offline.
             let offline = a.offline || env.agents_error().is_some();
-            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, user_config: config::config_path() })
+            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, user_config: config::config_path(), programs: Default::default() })
         }
     })
 }
@@ -117,7 +120,7 @@ fn run_env(user: &UserConfig, dir: &Path, home: Option<&Path>, profile: Option<&
     let terminal = (stdin.is_terminal() && err.is_terminal()).then_some(config::trust::Terminal { input: &mut input, out: &mut err });
     // TRUST-9: the trust belongs to the user of the run.
     let name = ["USER", "LOGNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
-    let who = config::trust::Owner { config: &config::config_path(), home, user: name.as_deref() };
+    let who = config::trust::Owner { config: &config::config_path(), locks: &zendo::atomic::user_locks(), home, user: name.as_deref() };
     config::trust::run_env(user, who, dir, profile, cmd, terminal).map_err(anyhow::Error::msg)
 }
 
@@ -165,35 +168,33 @@ async fn main() -> Result<()> {
         Run::Notes(paths, agent, action) => std::process::exit(if doctor::notes(&paths, agent, &action).await { 0 } else { 1 }),
         Run::Init(paths, agent) => std::process::exit(if doctor::init(&paths, agent) { 0 } else { 1 }),
         Run::Doctor(paths, agent, flags) => std::process::exit(if doctor::doctor(&paths, agent, flags).await { 0 } else { 1 }),
-        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force).await { 0 } else { 1 }),
+        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force, zendo::setup::exe::dev_build()).await { 0 } else { 1 }),
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = zendo::setup::exe::exe();
-    let mut app = open_app(cfg).await?;
-    // The message board between the sessions, in the folder of the user (ADR 0021).
-    if let Some(dir) = zendo::board::default_dir() {
-        app.board = zendo::app::BoardLink::open(dir, &app.cfg.root);
-    }
+    let (mut app, mut start) = open_app(cfg).await?;
 
-    let mut term = ratatui::init();
-    zendo::tui::terminal_on();
+    let term = ratatui::init();
+    // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
+    let restore = zendo::runtime::terminal::Restore::arm();
+    zendo::runtime::terminal::terminal_on();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    zendo::tui::spawn_input(keys_tx.clone());
+    zendo::runtime::terminal::spawn_input(keys_tx.clone());
 
-    let result = zendo::tui::run(&mut term, &mut app, &mut keys, keys_tx).await;
+    let result = zendo::runtime::terminal::run(term, &mut app, &mut keys, &mut start).await;
 
-    if app.mode == zendo::app::Mode::Write {
-        app.save();
-    }
-    app.end_visit();
-    app.board_quit();
-    app.end_telemetry();
-    zendo::tui::terminal_off();
-    ratatui::restore();
-    if let Some(s) = app.files.take_syncer()
+    drop(restore);
+    // A write that the exit gave up may still run: the last sync of the notes waits for the next
+    // start, which reconciles the backup first (WRITE-7, S76-5, S76-7).
+    if let Some(why) = &start.given_up {
+        eprintln!("{}", zendo::runtime::exit::last_words(why, start.syncer.is_some()));
+    } else if let Some(s) = start.syncer.take()
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");
         }
+    if let Some(words) = zendo::core::app::conflict::exit_words(&app) {
+        eprintln!("zendo: {words}");
+    }
     result?;
     if app.update.upgrade_now() {
         upgrade_and_restart(exe).await;
@@ -201,24 +202,19 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-/// The app, after the start check of the agent, with the notes repo and the update check.
-async fn open_app(cfg: Config) -> Result<App> {
-    // Ask GitHub for a newer zendo while the start check runs; the answer arrives in the app.
+/// The first model with the notes repo and the update check, and what the runtime takes over.
+/// The screen opens with no wait for the agent: its start is one of the first commands, and the
+/// status bar shows when it does not answer (ZENDO-2, CORE-6, CORE-7).
+async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)> {
+    // Ask GitHub for a newer zendo; the answer arrives in the app as a message.
     let (update_tx, update_rx) = tokio::sync::oneshot::channel();
     tokio::spawn(async move {
         let _ = update_tx.send(doctor::update_available().await);
     });
-    // Invariant: when zendo is up, Claude works. Check before the screen opens.
-    let live = if cfg.offline {
-        None
-    } else {
-        let log = zendo::setup::state::dir(&cfg.root);
-        let _ = std::fs::create_dir_all(&log);
-        match doctor::preflight(&cfg.agent, &cfg.agent_env.vars, &cfg.root, log.join("agent.log")).await {
-            Some(l) => Some(l),
-            None => std::process::exit(1),
-        }
-    };
+    // The log of the agent starts new with each start of zendo.
+    if !cfg.offline {
+        let _ = std::fs::remove_file(zendo::setup::state::dir(&cfg.root).join("agent.log"));
+    }
     // The notes repo: this folder, its location file, and the sync in the background.
     let syncer = match &cfg.notes_repo {
         Some(n) => match n.prepare(&cfg.root) {
@@ -235,22 +231,24 @@ async fn open_app(cfg: Config) -> Result<App> {
     } else {
         0
     };
-    let mut app = App::new(cfg)?;
-    app.files.set_syncer(syncer);
+    // The config is the one read before the screen (CORE-6): the profile file over the config
+    // (PROFILE-11).
+    let user = zendo::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
+    zendo::text::highlight::init(user.highlight.as_ref());
+    let connect = !cfg.offline;
+    let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
+    // The message board between the sessions, in the folder of the user (ADR 0021).
+    let board = zendo::board::default_dir().map(|dir| (dir, zendo::board::repo_of(&cfg.root)));
     let stats = zendo::setup::config::UserConfig::load().stats();
-    (app.telemetry, app.responsiveness) = (zendo::telemetry::Telemetry::for_process(stats), zendo::responsiveness::Responsiveness::for_process(stats));
-    app.keys.legacy = !zendo::tui::kitty();
+    let machine = machine(fonts, board, stats);
+    let (mut app, first) = zendo::core::app::new::init(cfg, &user, machine, zendo::runtime::clock::now(), zendo::runtime::app_identity(), connect);
+    let telemetry = zendo::telemetry::Telemetry::for_process(stats);
     let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
-    let off: Vec<String> = app.cfg.agent_env.off.values().cloned().collect();
-    app.flash_red(off);
-    app.flash_each(said);
-    app.update.watch(update_rx);
-    if let Some(l) = live {
-        app.link.connect(l.handle, l.events);
-        app.link.set_name(l.name);
-    }
-    Ok(app)
+    let off: Vec<String> = app.cfg.agent_env.off.values().cloned().chain(zendo::setup::config::held_notices()).collect();
+    zendo::core::app::info::flash_red(&mut app, off);
+    zendo::core::app::info::flash_each(&mut app, said);
+    Ok((app, zendo::runtime::terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent
@@ -263,7 +261,7 @@ fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
 
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.
 async fn upgrade_and_restart(exe: Option<PathBuf>) {
-    if !doctor::upgrade(false).await {
+    if !doctor::upgrade(false, zendo::setup::exe::dev_build()).await {
         std::process::exit(1);
     }
     if let Some(exe) = exe {
@@ -276,6 +274,12 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
         }
     }
     println!("Start zendo again to use the new version.");
+}
+
+/// The machine of the program: its fonts, its board, whether it measures, and the folder of the
+/// locks of its writes, where its start reads the keymap (WRITE-17, A3R-92).
+fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> zendo::core::app::Machine {
+    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), ..zendo::runtime::machine() }
 }
 
 #[cfg(test)]

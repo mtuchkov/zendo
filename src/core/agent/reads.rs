@@ -1,0 +1,61 @@
+//! The reads of the agent group: the root, the view and the tests read its children; only a
+//! message changes them (COMP-11).
+use super::Agent;
+use crate::core::app::{AgentLink, BoardLink, ChatPane, ChatView, Hold, Terminals, Threads};
+
+impl Agent {
+    /// The connection to the agent.
+    pub fn link(&self) -> &AgentLink {
+        &self.link
+    }
+
+    /// The chat threads: their items, turns and queues.
+    pub fn threads(&self) -> &Threads {
+        &self.threads
+    }
+
+    /// The view of the chat pane.
+    pub fn view(&self) -> &ChatView {
+        &self.view
+    }
+
+    /// The Claude Code sessions of the agent sessions.
+    pub fn cli(&self) -> &Terminals {
+        &self.cli
+    }
+
+    /// The chat input of each agent session.
+    pub fn chat(&self) -> &ChatPane {
+        &self.chat
+    }
+
+    /// The message board between the sessions.
+    pub fn board(&self) -> &BoardLink {
+        &self.board
+    }
+
+    /// The session view that waits for the end of a turn (HANDOFF-1).
+    pub fn hold(&self) -> Option<&Hold> {
+        self.hold.as_ref()
+    }
+
+    /// The questions for the names of the agent sessions (NAMES-10).
+    pub fn names(&self) -> &crate::core::names::Names {
+        &self.names
+    }
+
+    /// The closed floats and the questions for their titles (FLOAT-19).
+    pub fn titles(&self) -> &crate::core::titles::Titles {
+        &self.titles
+    }
+
+    /// The job of the agent in the background, and what waits for it.
+    pub fn jobs(&self) -> &crate::core::jobs::Jobs {
+        &self.jobs
+    }
+
+    /// The side chats and the forks of the agent sessions (ASIDE, FORK).
+    pub fn sides(&self) -> &crate::core::side_chats::SideChats {
+        &self.sides
+    }
+}

@@ -1,117 +1,32 @@
-//! The keymap: for each pane, the actions and their keys. The default keys are in
-//! resources/keymap-linux.toml or resources/keymap-mac.toml; a keymap file of the user (`keymap = "~/.zendo/keymap.toml"` in the config)
-//! changes them, and `[keys.<pane>]` in `~/.zendo/config.toml` changes single keys after the file:
+//! The keymap: for each pane, the actions (`Act`) and their keys. The default keys are in
+//! resources/keymap-{linux,mac}.toml; a keymap file of the user (`keymap` in the config) changes
+//! them, and `[keys.<pane>]` in `~/.zendo/config.toml` changes single keys after the file:
 //!
 //! ```toml
 //! [keys.read]
 //! add_to_chat = ["+", "m"]
-//! select_down = "J"
 //! ```
 //!
-//! A key is a name with modifiers: `j`, `J`, `+`, `ctrl-b`, `alt-i`, `shift-down`, `ctrl-shift-left`,
-//! `enter`, `esc`, `tab`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`,
-//! `pageup`, `pagedown`, `f1`…`f12`. The keys of a pane come first, then the global keys. While
-//! text is selected where the user writes, the keys of `[selection]` come before both.
+//! A key is a name with modifiers (`j`, `J`, `+`, `ctrl-b`, `shift-down`, `enter`, `pageup`, `f1`…)
+//! and `Key::parse` lists them. The keys of a pane come first, then the global keys. While text is
+//! selected where the user writes, the keys of `[selection]` come before both.
 
+mod act;
 mod actions;
 mod free;
 mod legacy;
 mod key;
+mod pane;
 
+pub use act::*;
 pub use actions::*;
 pub use free::*;
 pub use key::*;
+pub use pane::*;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Pane {
-    Global,
-    #[default]
-    Read,
-    Write,
-    Chat,
-    /// Keys while text is selected where the user writes: the note in write mode, the chat input.
-    /// They come before the keys of the pane (PANES-37).
-    Selected,
-    /// Keys of every one-line text field: find, search, the tree filter, a file name (TEXT-11).
-    Field,
-    Transcript,
-    Tree,
-    Delta,
-    /// The session view: a Claude Code session on the whole screen.
-    Session,
-    /// The search box, the find panel and the file name filter of the tree (PANES-48).
-    List,
-    /// The theme list (PANES-48).
-    Theme,
-    /// The question of a file: a name, a folder, or yes for a delete (PANES-48).
-    Question,
-}
-
-impl Pane {
-    pub const ALL: [Pane; 13] = [Pane::Global, Pane::Read, Pane::Write, Pane::Chat, Pane::Selected, Pane::Field, Pane::Transcript, Pane::Tree, Pane::Delta, Pane::Session, Pane::List, Pane::Theme, Pane::Question];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Pane::Global => "global",
-            Pane::Read => "read",
-            Pane::Write => "write",
-            Pane::Chat => "chat",
-            Pane::Selected => "selection",
-            Pane::Field => "textbox",
-            Pane::Transcript => "transcript",
-            Pane::Tree => "tree",
-            Pane::Delta => "delta",
-            Pane::Session => "session",
-            Pane::List => "list",
-            Pane::Theme => "theme",
-            Pane::Question => "question",
-        }
-    }
-
-    pub fn from_name(s: &str) -> Option<Pane> {
-        Pane::ALL.into_iter().find(|p| p.name() == s)
-    }
-}
-
-/// A group of actions in the help and in the keymap file (PANES-30).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Group {
-    Navigation,
-    Selection,
-    Editing,
-    Features,
-    Sessions,
-    View,
-    App,
-}
-
-impl Group {
-    pub const ALL: [Group; 7] = [Group::Navigation, Group::Selection, Group::Editing, Group::Features, Group::Sessions, Group::View, Group::App];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Group::Navigation => "navigation",
-            Group::Selection => "text selection",
-            Group::Editing => "editing",
-            Group::Features => "features",
-            Group::Sessions => "sessions and terminals",
-            Group::View => "panes and view",
-            Group::App => "zendo",
-        }
-    }
-}
-
-/// An action of a pane, its group, and its help, with the agent names as marks (CODEXCLI-4).
-pub struct Action {
-    pub pane: Pane,
-    pub group: Group,
-    pub name: &'static str,
-    pub help: &'static str,
-}
 
 /// The default keys on Linux.
 pub const LINUX_KEYMAP: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/keymap-linux.toml"));

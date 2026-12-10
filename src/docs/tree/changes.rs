@@ -1,91 +1,141 @@
-//! The worktree changed view reads git on a thread of its own: a switch of the agent session and the
-//! scan every few seconds do not wait for git (ADR 0009). An error of git shows in the view.
-use super::worktree::{Change, changes};
+//! The worktree changed view shows what git tells: the files that differ from the base, or the
+//! error of git (ADR 0009). The scan itself runs away from the UI loop (see `scan.rs`).
+use super::worktree::{Change, ChangeKind};
 use super::*;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::collections::BTreeMap;
 
-type Answer = Result<Vec<Change>, String>;
+/// The moves that zendo keeps, the last ones: enough for the moves of a session.
+const OWN_MOVES: usize = 200;
 
 /// The state of git for the worktree changed view.
 #[derive(Default)]
 pub(super) struct Changes {
-    /// The worktree that git reads now, and the answer to come.
-    pending: Option<(PathBuf, Receiver<Answer>)>,
     /// The worktree whose changes or error the view shows.
-    shown: Option<PathBuf>,
+    pub(super) shown: Option<PathBuf>,
     /// The error of git for that worktree.
     error: Option<String>,
-    /// The file to select when the answer comes: a reveal while git reads.
-    reveal: Option<PathBuf>,
+    /// The kind of the change of each file of the view, from the repo root (FILES-83).
+    kinds: BTreeMap<PathBuf, ChangeKind>,
+    /// The moves that zendo made, from the repo root: they pair a deleted and a new file that git
+    /// does not pair (FILES-87).
+    own: Vec<(PathBuf, PathBuf)>,
+    /// The new places of the moves of zendo since the last answer of git: a scan that started
+    /// before a move does not list it yet.
+    fresh: Vec<PathBuf>,
 }
 
 impl Tree {
-    /// Start git on a thread for the changes of the worktree `wt`, from the repo root. The view keeps
-    /// the rows of the same worktree until the answer comes.
-    pub(super) fn scan_changes(&mut self, root: &Path, wt: PathBuf) {
-        if self.git.shown.as_ref() != Some(&wt) {
-            self.files.clear();
-            self.deleted.clear();
-            self.git = Changes::default();
-        }
-        let (tx, rx) = std::sync::mpsc::channel();
-        let dir = root.join(&wt);
-        std::thread::spawn(move || tx.send(changes(&dir)));
-        self.git.pending = Some((wt, rx));
-    }
-
     /// Forget git: the view is another one now, or the session has no worktree.
     pub(super) fn drop_changes(&mut self) {
-        self.git = Changes::default();
+        self.git = Changes { own: std::mem::take(&mut self.git.own), ..Changes::default() };
     }
 
-    /// Take the answer of git, when it came. True when the rows changed.
-    pub fn poll(&mut self) -> bool {
-        if self.poll_text() {
-            return true;
-        }
-        let Some((wt, rx)) = &self.git.pending else { return false };
-        let answer = match rx.try_recv() {
-            Ok(a) => a,
-            Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => Err("git stopped without an answer".into()),
+    /// zendo moved `old` to `new`, both from the repo root (FILES-87).
+    /// A move of a file that zendo moved before goes on from its first place; a move back to that
+    /// place is no move.
+    pub fn moved_here(&mut self, old: PathBuf, new: PathBuf) {
+        let first = match self.git.own.iter().position(|(_, to)| *to == old) {
+            Some(i) => self.git.own.remove(i).0,
+            None => old,
         };
-        let wt = wt.clone();
-        self.git.pending = None;
-        if self.view != View::WorktreeChanged || self.changes_dir().as_ref() != Some(&wt) {
-            return false;
+        if first != new {
+            self.git.fresh.push(new.clone());
+            self.git.own.push((first, new));
         }
+        let extra = self.git.own.len().saturating_sub(OWN_MOVES);
+        self.git.own.drain(..extra);
+    }
+
+    /// The moves that zendo made, from the repo root, for the state (FILES-87).
+    pub fn own_moves(&self) -> &[(PathBuf, PathBuf)] {
+        &self.git.own
+    }
+
+    /// The moves that zendo made before, from the state.
+    pub fn set_own_moves(&mut self, moves: Vec<(PathBuf, PathBuf)>) {
+        self.git.own = moves;
+    }
+
+    /// The kind of the change of the file `rel` in the worktree changed view (FILES-83).
+    pub fn change(&self, rel: &Path) -> Option<&ChangeKind> {
+        self.git.kinds.get(rel)
+    }
+
+    /// The answer of git for the worktree `wt`: its changed and deleted files, or its error.
+    pub(super) fn take_changes(&mut self, wt: PathBuf, answer: Result<Vec<Change>, String>) {
         self.files.clear();
         self.deleted.clear();
         self.git.error = answer.as_ref().err().cloned();
-        for c in answer.unwrap_or_default() {
-            let rel = wt.join(&c.rel);
-            if c.deleted {
+        let answered = answer.is_ok();
+        let at = |p: &Path| wt.join(p);
+        let kinds: BTreeMap<PathBuf, ChangeKind> = answer
+            .unwrap_or_default()
+            .into_iter()
+            .map(|Change { rel, kind }| {
+                let kind = match kind {
+                    ChangeKind::MovedTo(p) => ChangeKind::MovedTo(at(&p)),
+                    ChangeKind::MovedFrom(p) => ChangeKind::MovedFrom(at(&p)),
+                    kind => kind,
+                };
+                (at(&rel), kind)
+            })
+            .collect();
+        if answered {
+            // The moves since the last answer for this folder are fresh no more; the others stay.
+            let (seen, other): (Vec<PathBuf>, Vec<PathBuf>) = std::mem::take(&mut self.git.fresh).into_iter().partition(|p| within(p, &wt));
+            self.git.fresh = other;
+            prune(&mut self.git.own, &seen, &wt, &kinds);
+        }
+        self.git.kinds = pair_own(kinds, &self.git.own);
+        for (rel, kind) in &self.git.kinds {
+            if matches!(kind, ChangeKind::Deleted | ChangeKind::MovedTo(_)) {
                 self.deleted.insert(rel.clone());
             }
-            self.files.push(rel);
+            self.files.push(rel.clone());
         }
         self.git.shown = Some(wt);
-        if let Some(rel) = self.git.reveal.take() {
-            self.reveal(&rel);
-        }
-        true
     }
 
-    /// While git reads, the answer selects `rel` too: the rows of now may not hold it yet.
+    /// While a scan runs, its answer selects `rel` too: the rows of now may not hold it yet.
     pub(super) fn reveal_later(&mut self, rel: &Path) {
-        if self.scanning() {
-            self.git.reveal = Some(rel.to_path_buf());
+        if self.pending.is_some() {
+            self.reveal = Some(rel.to_path_buf());
         }
     }
 
     /// Git reads the changes of the worktree now.
     pub fn scanning(&self) -> bool {
-        self.git.pending.is_some()
+        matches!(&self.pending, Some(Scan { want: Want::Changes { .. }, .. }))
     }
 
     /// The error of git in the worktree changed view.
     pub fn error(&self) -> Option<&str> {
         self.git.error.as_deref()
     }
+}
+
+/// The path `p` is in the folder `wt` of an answer of git: the main checkout (`wt` empty) does not
+/// hold the worktrees, which its git does not list.
+fn within(p: &Path, wt: &Path) -> bool {
+    p.starts_with(wt) && !(wt.as_os_str().is_empty() && p.starts_with(".worktrees"))
+}
+
+/// A move of zendo in the worktree `wt` whose places git no longer lists is over (FILES-87). A move
+/// since the last answer stays for one more, and the main checkout (`wt` empty) leaves the moves of
+/// the worktrees, which its git does not list.
+fn prune(own: &mut Vec<(PathBuf, PathBuf)>, fresh: &[PathBuf], wt: &Path, kinds: &BTreeMap<PathBuf, ChangeKind>) {
+    let elsewhere = |p: &PathBuf| !within(p, wt);
+    let listed = |old: &PathBuf, new: &PathBuf| kinds.contains_key(old) || kinds.contains_key(new);
+    own.retain(|(old, new)| elsewhere(old) || elsewhere(new) || fresh.contains(new) || listed(old, new));
+}
+
+/// A deleted file and a new file that zendo moved one into the other are a move (FILES-87).
+fn pair_own(mut kinds: BTreeMap<PathBuf, ChangeKind>, own: &[(PathBuf, PathBuf)]) -> BTreeMap<PathBuf, ChangeKind> {
+    for (old, new) in own {
+        if kinds.get(old) == Some(&ChangeKind::Deleted) && kinds.get(new) == Some(&ChangeKind::Added) {
+            kinds.insert(old.clone(), ChangeKind::MovedTo(new.clone()));
+            kinds.insert(new.clone(), ChangeKind::MovedFrom(old.clone()));
+        }
+    }
+    kinds
 }

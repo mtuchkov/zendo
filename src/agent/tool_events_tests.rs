@@ -70,3 +70,52 @@ fn only_a_failed_call_has_an_error() {
     let u = ToolCallUpdate::new("r1", ToolCallUpdateFields::new().status(ToolCallStatus::Completed).content(vec![text("file text")]));
     assert_eq!(info(update("k".into(), u)).1.error, None);
 }
+
+/// The output of a completed call with the text `body`, and of a command whose terminal gave it.
+fn outputs(body: &str) -> [Vec<String>; 2] {
+    let u = ToolCallUpdate::new("r1", ToolCallUpdateFields::new().status(ToolCallStatus::Completed).content(vec![text(body)]));
+    let mut meta = serde_json::Map::new();
+    meta.insert("terminal_output".into(), serde_json::json!({"terminal_id": "b1", "data": body}));
+    let b = ToolCallUpdate::new("b1", ToolCallUpdateFields::new().status(ToolCallStatus::Completed)).meta(meta);
+    [info(update("k".into(), u)).1.output, info(update("k".into(), b)).1.output]
+}
+
+// ACT-16: an output of 500 lines is kept whole, from its first line on.
+#[test]
+fn an_output_of_500_lines_is_kept_whole() {
+    let lines: Vec<String> = (1..=500).map(|n| format!("line {n}")).collect();
+    for out in outputs(&lines.join("\n")) {
+        assert_eq!(out, lines);
+    }
+}
+
+// ACT-16 (W2R-5): of an output whose last whole lines fill 1 MB exactly, those lines are kept, and
+// no empty end of the line before them.
+#[test]
+fn whole_lines_of_exactly_1_mb_keep_no_part_of_the_line_before() {
+    const MB: usize = 1 << 20;
+    // A first kept line of 1,024 bytes and 1,023 lines of 1,023 bytes: 1 MB with the line breaks.
+    let whole: Vec<String> = std::iter::once("b".repeat(1024)).chain((0..1023).map(|n| format!("{:03}{}", n % 1000, "c".repeat(1020)))).collect();
+    assert_eq!(whole.join("\n").len(), MB);
+    let body = format!("a line before them\n{}", whole.join("\n"));
+    for out in outputs(&body) {
+        assert_eq!(out, whole, "the whole lines, and nothing of the line before");
+    }
+}
+
+// ACT-16: of an output over 1 MB, the last 1 MB is kept: the first kept line starts in the middle
+// of its line, at a char boundary.
+#[test]
+fn an_output_over_1_mb_keeps_its_last_1_mb() {
+    const MB: usize = 1 << 20;
+    // Lines of 2,002 bytes with chars of 2 bytes: the last 1 MB starts in the second byte of a
+    // char, so the kept text starts one byte later.
+    let body: String = (0..600).map(|n| format!("{:02}{}", n % 100, "ж".repeat(1000))).collect::<Vec<_>>().join("\n");
+    assert!(body.len() > MB);
+    for out in outputs(&body) {
+        let kept = out.join("\n");
+        assert_eq!(kept.len(), MB - 1);
+        assert!(body.ends_with(&kept), "the end of the output");
+        assert!(out.len() > 500, "{} lines", out.len());
+    }
+}

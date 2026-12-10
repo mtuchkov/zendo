@@ -1,13 +1,13 @@
 ---
 status: "implemented"
 approved: "2026-11-19"
-revision: "1"
-date: "2026-11-19"
+revision: "2"
+date: "2026-12-09"
 parent: "panes.md"
 prev: "selection.md"
 next: "keymap.md"
 level: "the selection and the cursor in the chat transcript: what they hold, and what new output does to them"
-note: "Draft from the design of the user in the chat on 2026-11-19, after a panic: the cursor of the transcript pointed past its rows. The user approved PANES-50 to PANES-58 on 2026-11-19. The decision is in ADR 0026. Implemented in zendo 0.126.0. On 2026-12-01 the text of PANES-54 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft from the design of the user in the chat on 2026-11-19, after a panic: the cursor of the transcript pointed past its rows. The user approved PANES-50 to PANES-58 on 2026-11-19. The decision is in ADR 0026. Implemented in zendo 0.126.0. On 2026-12-01 the text of PANES-54 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. The user approved PANES-59, the wheel while the transcript has the keys, on 2026-12-09."
 ---
 
 # Selection in the transcript
@@ -84,9 +84,12 @@ PANES-52)
 | PANES-56 | Event    | When the width of the chat pane changes, or the user opens or closes a step, the system shall freeze the new rows and drop the selection; the cursor shall go to the last row with text after a new width, and stay on the step after `o`. | User, 2026-11-19 (width); Design (step) |
 | PANES-58 | State    | While the view of the transcript is not at its end, the system shall keep the same rows in view when rows come or go below them. | User, 2026-11-19 |
 | PANES-57 | Unwanted | If the agent writes into the message that was the last one when the rows froze, then the system shall keep its frozen rows as they were and show the rest of the message as new rows. | Design |
+| PANES-59 | State    | While the transcript has the keys, when the user turns the mouse wheel over the chat pane, the system shall move the view and the cursor of the transcript together, as in read mode, and a selection made with the keys shall grow with the cursor. | User, 2026-12-09; PANES-14 |
 
 Tests that verify detailed requirements: `bottom_takes_the_new_rows_and_keeps_the_selection`
 (PANES-54), `the_cursor_stays_in_the_rows_when_they_get_fewer` (PANES-55),
 `a_new_width_or_a_step_freezes_the_new_rows` (PANES-56),
 `a_message_that_grows_keeps_its_frozen_rows` (PANES-57),
-`a_scrolled_view_keeps_its_rows_when_rows_come_below` (PANES-58).
+`a_scrolled_view_keeps_its_rows_when_rows_come_below` (PANES-58),
+`the_wheel_moves_the_view_and_the_cursor_of_the_transcript`,
+`a_selection_made_with_the_keys_grows_with_the_wheel` (PANES-59).

@@ -101,8 +101,10 @@ pub struct Tree {
     pub sel: usize,
     pub scroll: usize,
     pub scanned: Option<Instant>,
-    /// Files changed since your last visit that counted (Δ).
-    pub changed: BTreeSet<PathBuf>,
+    /// The paths that the project structure names and that are files, as the last scan found.
+    pub named_files: BTreeSet<PathBuf>,
+    /// The last scan that the tree asked for.
+    watched: Option<Scan>,
     /// The folders of the repository, in the text view.
     pub dirs: Vec<PathBuf>,
     /// The rows of the Notes view: the heads and the notes by age (FILES-69).
@@ -121,12 +123,16 @@ pub struct Tree {
     pub worktree: Option<PathBuf>,
     /// The deleted files in the worktree changed view (FILES-35).
     pub deleted: BTreeSet<PathBuf>,
-    /// Git for the worktree changed view (ADR 0009).
+    /// What git told for the worktree changed view (ADR 0009).
     git: changes::Changes,
+    /// The scan that runs now: the tree takes only its answer.
+    pending: Option<Scan>,
+    /// The text view whose files the tree shows.
+    shown_text: Option<Want>,
+    /// The file to select when the answer of the scan comes: a reveal while it runs.
+    reveal: Option<PathBuf>,
     /// The active agent session works in the main checkout (SESSIONS-23): the changed view shows it.
     pub main_checkout: bool,
-    /// The walk of the text files on its thread (FILES-79).
-    walk: text_walk::TextWalk,
     docs: GlobMatcher,
 }
 
@@ -141,7 +147,8 @@ impl Default for Tree {
             sel: 0,
             scroll: 0,
             scanned: None,
-            changed: BTreeSet::new(),
+            named_files: BTreeSet::new(),
+            watched: None,
             dirs: Vec::new(),
             find: None,
             find_regex: false,
@@ -152,7 +159,9 @@ impl Default for Tree {
             worktree: None,
             deleted: BTreeSet::new(),
             git: changes::Changes::default(),
-            walk: text_walk::TextWalk::default(),
+            pending: None,
+            shown_text: None,
+            reveal: None,
             main_checkout: false,
             docs: Glob::new(DOCS_GLOB).expect("valid glob").compile_matcher(),
         }
@@ -166,13 +175,13 @@ struct Node {
 }
 
 mod changes;
-mod text_walk;
 mod fold;
 mod notes;
 mod scan;
 mod sections;
 pub mod worktree;
-pub use scan::is_text;
+pub use worktree::ChangeKind;
+pub use scan::{Scan, Scanned, Want, is_text, perform};
 pub use sections::section_id;
 
 impl Tree {

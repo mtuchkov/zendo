@@ -1,0 +1,405 @@
+//! The move to the core and the runtime (ADR 0028, docs/milestones/tea-architecture.md). The
+//! checks of the stages that are done are strict: the core does no IO, reads no clock, holds no
+//! handle and does not name the runtime. For the stages to come, the number of each old pattern
+//! that is still in the code of the TUI is equal to its baseline in `tests/core-baseline.toml`:
+//! a new use of an old pattern fails, and a stage that removes uses lowers the number.
+
+use std::path::{Path, PathBuf};
+
+use syn::visit::Visit;
+
+#[path = "core_source/paths.rs"]
+mod paths;
+#[path = "core_source/renderers.rs"]
+mod renderers;
+#[path = "core_source/runtime_paths.rs"]
+mod runtime_paths;
+#[path = "core_source/writes.rs"]
+mod writes;
+
+/// The code that becomes the core.
+const CORE: [&str; 1] = ["src/core"];
+
+/// The models outside the core that the core is to use: data and pure functions, as the core.
+const MODELS: [&str; 1] = ["src/text/windows"];
+
+/// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
+/// the environment, the clipboard, and the functions of the services that read or write.
+const IO: [&str; 46] = [
+    "std::fs", "fs::", "File::", "read_to_string", "std::process", "Command::new", "std::thread", "thread::spawn", "tokio::", "std::env",
+    "env::var", "crate::atomic", "notes::load", "load_all", "UserConfig::load", "load_from(", ".exists()", ".is_file()", ".is_dir()", "metadata(",
+    "read_dir", "git_branch", "select::copy", "select::paste", "paste_image(", "procs::list", "procs::stop", "group_exists", "Journal", "now_ms",
+    "proc_alive", "repo_of(", "State::load", "Logs::load", "Structure::load", "worktree::of(", "worktree::diff", "agent::spawn", "disk::look(", "disk::read(",
+    "search_dirs", "current_terminal", "::on_path", "stdout()", "println!", "try_recv",
+];
+
+/// Reads of a clock (CORE-1, MSG-3).
+const CLOCK: [&str; 7] = ["Instant::now", "Local::now", "SystemTime::now", "Utc::now", ".elapsed()", "::elapsed(", "At::default()"];
+
+/// Types that hold a channel, a thread, a process or shared memory of another thread (MODEL-2).
+const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex", "RwLock", "AtomicBool", "AtomicU", "Notify", "mpsc", "oneshot", "Child"];
+
+fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    files(dir, false, out);
+}
+
+/// The Rust files of `dir`; the unit tests too when `tests` says so.
+fn files(dir: &Path, tests: bool, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            files(&path, tests, out);
+        } else if path.extension().is_some_and(|x| x == "rs") && (tests || !path.to_string_lossy().ends_with("_tests.rs")) {
+            out.push(path);
+        }
+    }
+}
+
+/// The files of `folders` with their code lines: no comment line counts.
+fn code(folders: &[&str]) -> Vec<(PathBuf, String)> {
+    code_of(folders, false)
+}
+
+/// The files of `folders`, the unit tests too when `tests` says so, with their code lines.
+fn code_of(folders: &[&str], tests: bool) -> Vec<(PathBuf, String)> {
+    let mut paths = Vec::new();
+    folders.iter().for_each(|folder| files(Path::new(folder), tests, &mut paths));
+    paths.sort();
+    let lines = |text: String| text.lines().filter(|line| !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+    paths.into_iter().map(|path| (path.clone(), lines(std::fs::read_to_string(path).unwrap()))).collect()
+}
+
+/// The lines that hold one of `marks`, for each file that has one.
+fn lines_with(files: &[(PathBuf, String)], marks: &[&str]) -> Vec<(String, usize)> {
+    let count = |text: &String| text.lines().filter(|line| marks.iter().any(|mark| line.contains(mark))).count();
+    files.iter().map(|(path, text)| (path.display().to_string(), count(text))).filter(|(_, n)| *n > 0).collect()
+}
+
+/// The methods of `impl App` blocks of one file.
+#[derive(Default)]
+struct AppMethods(usize);
+
+impl<'ast> Visit<'ast> for AppMethods {
+    fn visit_item_impl(&mut self, block: &'ast syn::ItemImpl) {
+        let of_app = matches!(&*block.self_ty, syn::Type::Path(path) if path.path.is_ident("App"));
+        if of_app && block.trait_.is_none() {
+            self.0 += block.items.iter().filter(|item| matches!(item, syn::ImplItem::Fn(_))).count();
+        }
+    }
+}
+
+fn app_methods(files: &[(PathBuf, String)]) -> Vec<(String, usize)> {
+    let count = |text: &String| {
+        let mut methods = AppMethods::default();
+        methods.visit_file(&syn::parse_file(text).expect("a source file of the core parses"));
+        methods.0
+    };
+    files.iter().map(|(path, text)| (path.display().to_string(), count(text))).filter(|(_, n)| *n > 0).collect()
+}
+
+fn check(key: &str, found: &[(String, usize)]) {
+    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    let baseline = usize::try_from(table[key].as_integer().unwrap()).unwrap();
+    let total: usize = found.iter().map(|(_, n)| n).sum();
+    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
+    assert_eq!(total, baseline, "`{key}` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
+}
+
+/// No line of the core has one of `marks`.
+fn none(what: &str, marks: &[&str]) {
+    let found = lines_with(&code(&CORE), marks);
+    let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
+    assert!(found.is_empty(), "the code of the core {what}:\n{}", list.join("\n"));
+}
+
+// CORE-1: the core does no IO: it uses no file system, no network, no process and no thread.
+#[test]
+fn the_core_uses_no_io() {
+    none("does IO", &IO);
+}
+
+// CORE-1, MSG-3, CORE-6: the core reads no clock: the time comes with each message, and `init`
+// gets the time of the start.
+#[test]
+fn the_core_reads_no_clock() {
+    none("reads a clock", &CLOCK);
+}
+
+// MODEL-2: the model is data only: it holds no channel, no handle of a task, a thread or a
+// process, and no memory that another thread writes.
+#[test]
+fn the_model_holds_no_handle() {
+    none("holds a handle", &HANDLES);
+}
+
+// A6b draft (windows), A6W-8: the model of the windows of a large document does no IO, reads no
+// clock and holds no handle: it says which bytes to read, and the runtime reads them.
+#[test]
+fn the_models_outside_the_core_are_pure() {
+    let found = lines_with(&code(&MODELS), &[&IO[..], &CLOCK, &HANDLES].concat());
+    assert!(!code(&MODELS).is_empty() && found.is_empty(), "a model outside the core does IO, reads a clock or holds a handle: {found:?}");
+}
+
+/// The fields that hold commands and the functions that take them out, in one file: a command
+/// that waits in the model for the end of the step.
+struct Waiting {
+    path: PathBuf,
+    found: Vec<String>,
+}
+
+/// The queues of the model that wait longer than a step, by design: the file, the field or
+/// function, and why.
+const QUEUES: [(&str, &str, &str); 2] = [
+    ("src/core/board_link.rs", "asks", "the asks wait while a command of the board runs: the journal takes one at a time"),
+    ("src/core/board_link.rs", "take_command", "the next command of the board takes the asks that waited"),
+];
+
+impl Waiting {
+    fn found(&mut self, kind: &str, name: String) {
+        if !QUEUES.iter().any(|(file, item, _)| self.path.ends_with(file) && name == *item) {
+            self.found.push(format!("{kind} {name}"));
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for Waiting {
+    // `Commands` of `commands.rs` is the context of one step, which `update` makes and returns,
+    // and a command of a component (`Cmd`) carries what it asks: not the model.
+    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+        let step = item.ident == "Commands" && self.path.ends_with("src/core/app/commands.rs");
+        if !step && item.ident != "Cmd" {
+            syn::visit::visit_item_struct(self, item);
+        }
+    }
+
+    // A message, an out or a command carries commands by design: it keeps none. Any other enum
+    // is a part of the model.
+    fn visit_item_enum(&mut self, item: &'ast syn::ItemEnum) {
+        let name = item.ident.to_string();
+        if !["Msg", "Out", "Cmd"].iter().any(|end| name.ends_with(end)) {
+            syn::visit::visit_item_enum(self, item);
+        }
+    }
+
+    fn visit_field(&mut self, field: &'ast syn::Field) {
+        // A command in any type of the field: a list, a queue, an option, a tuple.
+        let mut names = CommandTypes { in_music: self.path.starts_with("src/music"), found: false };
+        names.visit_type(&field.ty);
+        if names.found {
+            self.found("field", field.ident.as_ref().map_or("_".into(), ToString::to_string));
+        }
+        syn::visit::visit_field(self, field);
+    }
+
+    fn visit_signature(&mut self, sig: &'ast syn::Signature) {
+        if ["take_out", "take_asks", "take_clip", "take_command"].contains(&sig.ident.to_string().as_str()) {
+            self.found("fn", sig.ident.to_string());
+        }
+    }
+}
+
+/// A type that names a command of the runtime, or an ask of the board or the music (`Ask` alone
+/// in `src/music`, else `music::Ask`; the `Ask` of the agent is a question, no command).
+struct CommandTypes {
+    in_music: bool,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for CommandTypes {
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+        let last = names.last().map_or("", String::as_str);
+        let music = self.in_music || names.iter().any(|n| n == "music");
+        self.found |= ["Cmd", "TermCmd", "FindCmd", "BoardAsk"].contains(&last) || (last == "Ask" && music);
+        syn::visit::visit_path(self, path);
+    }
+}
+
+// MODEL-2, COMMAND-6: the commands of a step live in the context of `update`, not in the model:
+// no field holds a list of commands, and no function takes them out of the model.
+#[test]
+fn the_model_holds_no_command() {
+    let found: Vec<String> = code(&["src/core", "src/music"])
+        .iter()
+        .flat_map(|(path, text)| {
+            let mut waiting = Waiting { path: path.clone(), found: vec![] };
+            waiting.visit_file(&syn::parse_file(text).expect("a source file of the core parses"));
+            waiting.found.into_iter().map(move |what| format!("{}: {what}", path.display()))
+        })
+        .collect();
+    assert!(found.is_empty(), "the model keeps commands:\n{}", found.join("\n"));
+}
+
+#[test]
+fn the_writes_of_the_tests_into_the_model_are_the_baseline() {
+    // MODEL-3: a test changes the model through messages and the steps of the driver; `arrange`
+    // writes the world of a test that no message makes yet, one write a call, and a step writes
+    // nothing itself. The calls are found in the syntax tree, in any form (B4D-2, B4D-11).
+    let mut files = Vec::new();
+    sources(Path::new("tests"), &mut files);
+    files.sort();
+    let writes: Vec<(String, writes::Writes)> = files.iter().map(|path| (path.display().to_string(), writes::of(&std::fs::read_to_string(path).unwrap()))).collect();
+    let blocks: Vec<String> = writes.iter().flat_map(|(path, w)| w.bad.iter().map(move |bad| format!("{path}: {bad}"))).collect();
+    assert!(blocks.is_empty(), "a step that is no call of zendo, or an `arrange` that is no write of one path: {blocks:#?}");
+    let arranges: Vec<(String, usize)> = writes.iter().filter(|(_, w)| w.arranges > 0).map(|(path, w)| (path.clone(), w.arranges)).collect();
+    check("test_arrange", &arranges);
+}
+
+#[test]
+fn the_core_does_not_name_the_runtime() {
+    // CORE-8, MSG-3: the clock of the runtime is one way back to a read of the time. The unit
+    // tests of the core count too: they take their time and their folders from `crate::testing`
+    // and `crate::test_folder`, and a test of the seam with the runtime lives in the runtime.
+    let mut paths = Vec::new();
+    CORE.iter().for_each(|folder| files(Path::new(folder), true, &mut paths));
+    let found: Vec<String> = paths.iter().flat_map(|path| runtime_paths::of(&std::fs::read_to_string(path).unwrap()).into_iter().map(move |reach| format!("{}: {reach}", path.display()))).collect();
+    assert!(found.is_empty(), "the core or its tests name the runtime:\n{found:#?}");
+}
+
+#[test]
+fn the_draw_functions_that_change_state_are_the_baseline() {
+    // VIEW-1: a function of the view takes the app only to read it. The wrapper of the view in
+    // `src/core/app` is a draw function too: a draw function of the core, in any of its folders,
+    // that takes `&mut App` counts.
+    let draws = regex::Regex::new(r"fn draw(_\w+)?\(.*&mut App").unwrap();
+    let mut found = lines_with(&code(&["src/core/ui"]), &["&mut App"]);
+    let outside: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| !path.starts_with("src/core/ui")).collect();
+    found.extend(outside.iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| draws.is_match(line)).count())).filter(|(_, n)| *n > 0));
+    check("view_takes_mut_app", &found);
+}
+
+#[test]
+fn the_reads_of_the_last_frame_are_the_baseline() {
+    // MOUSE-2, LAYOUT-2: the code of the state takes no geometry from the last draw. The model
+    // has no field `frame` any more; what a draw leaves is the frame of the view (`ui::Frame`)
+    // and its places (`hits`), which only the wrapper of the draw names: it gives them to the
+    // runtime. A line of the state that names the frame, its places or the cache of a draw counts.
+    let marks = ["self.frame.", ".frame.", "ui::Frame", "ratatui::Frame", ".hits()", "ui::Cache", "&mut Cache", "&Cache"];
+    check("frame_reads", &lines_with(&code(&["src/core/app", "src/core/work"]), &marks));
+}
+
+#[test]
+fn the_keys_in_the_code_are_the_baseline() {
+    // KEYMAP-5: the single key that the core may name is `esc`.
+    // The whole core: the components are files and folders of `src/core` since stage 5.
+    let files = code(&CORE);
+    let keys: Vec<(PathBuf, String)> = files.into_iter().map(|(path, text)| (path, text.replace("KeyCode::Esc", ""))).collect();
+    check("key_literals", &lines_with(&keys, &["KeyCode::"]));
+}
+
+#[test]
+fn a_message_and_a_command_hold_data_only() {
+    // MSG-6, COMMAND-4: a message and a command hold data only: their enums name no function,
+    // no handle and no channel, and each is a value that goes to another thread and prints.
+    // COMMAND-3: the commands are one enum, the one that `update` returns.
+    let files: Vec<(PathBuf, String)> = code(&["src/core/app"]).into_iter().filter(|(path, _)| path.ends_with("msg.rs") || path.ends_with("cmd.rs")).collect();
+    assert_eq!(files.len(), 2, "the message and the command of the core");
+    let marks = ["fn(", "Fn(", "FnOnce(", "FnMut(", "dyn ", "Sender", "Receiver", "JoinHandle", "Arc<", "Rc<", "Mutex", "RefCell", "Notify", "Child", "File>"];
+    let found = lines_with(&files, &marks);
+    assert!(found.is_empty(), "a message or a command holds more than data: {found:?}");
+    fn data<T: Send + std::fmt::Debug + 'static>() {}
+    data::<zendo::core::app::Msg>();
+    data::<zendo::core::app::Cmd>();
+    let _: fn(&mut zendo::core::app::App, zendo::core::app::Msg, zendo::core::app::At) -> Vec<zendo::core::app::Cmd> = zendo::core::app::step::update;
+}
+
+#[test]
+fn the_methods_of_the_one_large_state_are_the_baseline() {
+    // COMP-1: each component has its own `update`; the state has no method that reaches each part.
+    check("app_methods", &app_methods(&code(&CORE)));
+}
+
+#[test]
+fn each_event_goes_through_update() {
+    // MSG-2: the loop gives each event to `update` as a message, and calls no handler itself.
+    // A call of a handler, with a path or imported by `use`: the name at a word boundary.
+    let handlers = ["on_key", "on_paste", "on_mouse", "on_focus", "on_agent", "edge_scroll"];
+    let calls = |line: &str| handlers.iter().any(|name| line.match_indices(&format!("{name}(")).any(|(at, _)| !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')));
+    let direct: Vec<(String, usize)> = code(&["src/runtime"]).into_iter().filter(|(path, _)| path.to_string_lossy().contains("src/runtime/terminal")).collect::<Vec<_>>().iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| calls(line)).count())).filter(|(_, n)| *n > 0).collect();
+    assert!(direct.is_empty(), "the loop calls a handler of the state directly: {direct:?}");
+}
+
+/// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
+/// parents (`agent`, `docs`, `jobs`) and the modules of the root (`app`, `ui`, `work`) are not components.
+fn neighbors() -> Vec<(String, usize)> {
+    let core = Path::new("src/core");
+    let top: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| path.parent() == Some(core)).collect();
+    let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
+    let parents = ["mod", "agent", "docs", "jobs", "shared"];
+    let components: Vec<String> = top.iter().map(|(path, _)| stem(path)).filter(|s| !parents.contains(&s.as_str())).collect();
+    // A file in the folder of a component (`src/core/terms_io/terminals.rs`) is a part of it.
+    let inner: Vec<(PathBuf, String)> = components.iter().flat_map(|c| if core.join(c).is_dir() { code(&[&format!("src/core/{c}")]) } else { Vec::new() }).collect();
+    let owner = |path: &Path| path.strip_prefix(core).ok().and_then(|rest| rest.iter().next()).map(|first| Path::new(first).file_stem().unwrap().to_string_lossy().into_owned()).unwrap_or_default();
+    let files: Vec<PathBuf> = top.into_iter().chain(inner).map(|(path, _)| path).filter(|path| components.contains(&owner(path))).collect();
+    // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
+    let aliases = aliases();
+    let part = |name: &str| aliases.iter().find(|(alias, _)| alias == name).map_or(name.to_string(), |(_, of)| of.clone());
+    let named = |me: &str, path: &[String]| {
+        let (root, first) = (path.get(1).map(String::as_str), path.get(2).map(|name| part(name)));
+        match (root, first.as_deref()) {
+            (Some("app"), _) => true,
+            (Some("core"), Some(name)) => ["app", "agent", "docs", "jobs"].contains(&name) || (components.iter().any(|c| c == name) && name != me && !name.starts_with(&format!("{me}_"))),
+            _ => false,
+        }
+    };
+    files
+        .iter()
+        .map(|path| {
+            let text = std::fs::read_to_string(path).unwrap();
+            // The component of a file is the one of its module: a file that a component includes
+            // with `#[path]` is a part of it.
+            let me = paths::module_of(path).get(2).cloned().unwrap_or_default();
+            (path.display().to_string(), paths::named(&text, &paths::module_of(path)).iter().filter(|p| named(&me, p)).count())
+        })
+        .filter(|(_, n)| *n > 0)
+        .collect()
+}
+
+/// The aliases of `src/core/mod.rs`: the alias, and the component that it names.
+fn aliases() -> Vec<(String, String)> {
+    let text = std::fs::read_to_string("src/core/mod.rs").unwrap();
+    let alias = |line: &str| {
+        let rest = line.trim().strip_prefix("pub use ")?.strip_suffix(';')?;
+        let (path, name) = rest.split_once(" as ")?;
+        Some((name.to_string(), path.split("::").next()?.to_string()))
+    };
+    text.lines().filter_map(alias).collect()
+}
+
+// COMP-2, the acceptance test of components.md: a component names no type of its parent or of a
+// sibling. The lines that still do are the baseline (S12 of the plan).
+#[test]
+fn the_shared_types_name_no_component() {
+    // COMP-2: what every component uses knows none of them, and nothing of the root: the files
+    // of `src/core/shared.rs` and of its folder, with their `super` paths.
+    let mut files = vec![PathBuf::from("src/core/shared.rs")];
+    sources(Path::new("src/core/shared"), &mut files);
+    let named: Vec<String> = files
+        .iter()
+        .flat_map(|path| {
+            let text = std::fs::read_to_string(path).unwrap();
+            let found = paths::named(&text, &paths::module_of(path)).into_iter().filter(|p| p.get(1).is_some_and(|r| r == "app") || (p.get(1).is_some_and(|r| r == "core") && p.get(2).is_some_and(|c| c != "shared")));
+            found.map(|p| format!("{}: {}", path.display(), p.join("::"))).collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(named.is_empty(), "a shared type of the core names a part of the core: {named:#?}");
+}
+
+#[test]
+fn a_component_names_no_neighbor() {
+    check("component_neighbors", &neighbors());
+}
+
+// VIEW-4 (S81-83, S81-121, B4D-12): the view calls no renderer: it takes the rows of markdown, of
+// code and of a diff from the model or the cache of the view. The renderers are found in the
+// syntax tree: a `use` with braces, a rename or a glob, and a module alias, name them too.
+#[test]
+fn the_view_names_no_renderer() {
+    let mut files = Vec::new();
+    sources(Path::new("src/core/ui"), &mut files);
+    files.sort();
+    let module = renderers::Uses::of(&std::fs::read_to_string("src/core/ui/mod.rs").unwrap());
+    let found: Vec<String> = files.iter().flat_map(|path| renderers::named(&std::fs::read_to_string(path).unwrap(), &module).into_iter().map(move |what| format!("{}: {what}", path.display()))).collect();
+    assert!(found.is_empty(), "a file of the view names a renderer: {found:#?}");
+}

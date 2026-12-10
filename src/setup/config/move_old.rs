@@ -2,6 +2,7 @@
 //! files (docs/zendo/profile-files.md, PROFILE-18): each line moves as it is, and every other line
 //! of the config stays.
 
+use super::cut::{Line, cut};
 use super::layers::profile_file;
 use super::read::{blocks_of, header_path, headers, line_key, line_keys};
 use std::path::Path;
@@ -115,14 +116,10 @@ fn file_alike(config: &Path, name: &str) -> bool {
     dir.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).filter(|f| f.to_lowercase().ends_with(".toml")).any(|f| alike(&f, &own))
 }
 
-/// The text of the profile file `file`: empty when it is not there; an error when it is not UTF-8,
-/// whose bytes a write would change.
-fn file_text(file: &Path) -> Result<String, String> {
-    match std::fs::read(file) {
-        Ok(bytes) => String::from_utf8(bytes).map_err(|_| "its profile file is not UTF-8".to_string()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(e) => Err(format!("cannot read {}: {e}", file.display())),
-    }
+/// The text of a profile file of `bytes`: empty when it is not there; an error when it is not
+/// UTF-8, whose bytes a write would change.
+fn file_text(bytes: Option<&[u8]>) -> Result<String, String> {
+    String::from_utf8(bytes.unwrap_or_default().to_vec()).map_err(|_| "its profile file is not UTF-8".to_string())
 }
 
 /// A name of a profile that is a plain name of a file in the folder of the profiles.
@@ -164,10 +161,53 @@ fn with_env(text: &str, vars: &toml_edit::Table) -> Result<String, String> {
 
 /// Move the tables `[profiles.<name>]` of the config file `config` into `[env]` of their profile
 /// files, and remove their lines from the config (PROFILE-18). A table stays when zendo cannot
-/// write its profile file, or cannot move each of its lines as it is.
-pub fn move_profiles(config: &Path) -> Moved {
-    let Ok(bytes) = std::fs::read(config) else { return Moved::default() };
-    let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
+/// write its profile file, or cannot move each of its lines as it is, or cannot write the config;
+/// its reason says why (FAIL-6). The config is read and written under its lock in `locks`, and
+/// each profile file under its own (ADR 0029, WRITE-17).
+pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
+    // No config, or no table: no lock to take, and no wait at the start (A3R-20). A config that a
+    // second zendo holds stays as it is in this run.
+    match super::read_settings(locks, config) {
+        Ok(bytes) if no_tables(&bytes) => return Moved::default(),
+        Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::WouldBlock) => return Moved::default(),
+        _ => {}
+    }
+    let mut m = None;
+    let written = super::change_file(locks, config, |bytes| {
+        let Some(bytes) = bytes else { return Ok(None) };
+        let (moved, gone) = move_tables(locks, config, bytes);
+        let text = (!moved.moved.is_empty()).then(|| cut(bytes, &gone));
+        m = Some(moved);
+        Ok(text)
+    });
+    match (written, m) {
+        (Ok(()), m) => m.unwrap_or_default(),
+        // The config did not change: each table that moved stays there too, with the reason.
+        (Err(why), Some(mut m)) => {
+            let names = std::mem::take(&mut m.moved);
+            m.kept.extend(names.into_iter().map(|n| (n, why.clone())));
+            m
+        }
+        // zendo could not read the config under its lock: no table moved.
+        (Err(why), None) => {
+            let text = std::fs::read(config).map(|b| String::from_utf8_lossy(&b).replace("\r\n", "\n")).unwrap_or_default();
+            let (old, kept) = old_tables(&text.split('\n').collect::<Vec<_>>());
+            Moved { moved: Vec::new(), kept: old.into_iter().map(|o| (o.name, why.clone())).chain(kept).collect() }
+        }
+    }
+}
+
+/// The config text `bytes` has no table `[profiles.<name>]`, also none that stays.
+fn no_tables(bytes: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
+    let (old, kept) = old_tables(&text.split('\n').collect::<Vec<_>>());
+    old.is_empty() && kept.is_empty()
+}
+
+/// Write each table `[profiles.<name>]` of the config text `bytes` into its profile file: what
+/// moved and what stays, and the lines that go from the config.
+fn move_tables(locks: &Path, config: &Path, bytes: &[u8]) -> (Moved, Vec<Line>) {
+    let text = String::from_utf8_lossy(bytes).replace("\r\n", "\n");
     let lines: Vec<&str> = text.split('\n').collect();
     let (old, mut kept) = old_tables(&lines);
     let mut gone = vec![Line::Keep; lines.len()];
@@ -184,8 +224,9 @@ pub fn move_profiles(config: &Path) -> Moved {
             continue;
         }
         let file = profile_file(config, &o.name);
-        let write = file_text(&file).and_then(|t| with_env(&t, &o.vars)).and_then(|t| {
-            std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))).and_then(|_| crate::atomic::write(&file, t)).map_err(|e| format!("cannot write {}: {e}", file.display()))
+        let write = super::change_in_folder(locks, &file, |was| {
+            let t = file_text(was)?;
+            with_env(&t, &o.vars).map(|t| Some(t.into_bytes()))
         });
         match write {
             Ok(()) => {
@@ -196,59 +237,7 @@ pub fn move_profiles(config: &Path) -> Moved {
             Err(e) => kept.push((o.name, e)),
         }
     }
-    if !moved.is_empty() && remove_lines(config, &bytes, &gone).is_err() {
-        kept.extend(moved.drain(..).map(|n| (n, format!("cannot write {}", config.display()))));
-    }
-    Moved { moved, kept }
-}
-
-/// The comment after the header `line`, as `# my work account` of `[profiles.work] # my work account`.
-fn header_comment(line: &[u8]) -> Option<&[u8]> {
-    let mut quote = None;
-    let close = line.iter().position(|&c| {
-        match (quote, c) {
-            (None, b'"' | b'\'') => quote = Some(c),
-            (Some(q), _) if c == q => quote = None,
-            _ => {}
-        }
-        quote.is_none() && c == b']'
-    })?;
-    let rest = line[close + 1..].trim_ascii_start();
-    rest.starts_with(b"#").then_some(rest)
-}
-
-/// What a cut does with a line.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Line {
-    Keep,
-    Gone,
-    /// The header of a table that goes: only its comment stays.
-    Header,
-}
-
-/// `bytes` without the lines that `gone` marks, but the comment of a header; each other byte stays,
-/// also a byte order mark and a line end `\r\n`.
-fn cut(bytes: &[u8], gone: &[Line]) -> Vec<u8> {
-    const BOM: &[u8] = "\u{feff}".as_bytes();
-    if let Some(rest) = bytes.strip_prefix(BOM) {
-        return [BOM, &cut(rest, gone)].concat();
-    }
-    let line = |i: usize| gone.get(i).copied().unwrap_or(Line::Keep);
-    let keep: Vec<&[u8]> = bytes
-        .split(|&b| b == b'\n')
-        .enumerate()
-        .filter_map(|(i, l)| match line(i) {
-            Line::Keep => Some(l),
-            Line::Gone => None,
-            Line::Header => header_comment(l),
-        })
-        .collect();
-    keep.join(&b'\n')
-}
-
-/// Write `bytes` without the lines that `gone` marks.
-fn remove_lines(config: &Path, bytes: &[u8], gone: &[Line]) -> std::io::Result<()> {
-    crate::atomic::write(config, cut(bytes, gone))
+    (Moved { moved, kept }, gone)
 }
 
 /// `bytes` without the lines of the settings `keys`, but their comments: a table from its header to
@@ -280,13 +269,15 @@ pub fn move_old_settings() {
         eprintln!("zendo: moved {} to {}", old.display(), new.display());
     }
     let config = super::config_path();
-    let m = move_profiles(&config);
+    let m = move_profiles(&crate::atomic::user_locks(), &config);
     if !m.moved.is_empty() {
         eprintln!("zendo: moved the profile(s) {} into {}", m.moved.join(", "), super::config_dir().join("profiles").display());
     }
     for (name, why) in m.kept {
         eprintln!("zendo: [profiles.{name}] stays in {}: {why}", config.display());
     }
+    // A write of the settings that did not end (WRITE-23, FAIL-7).
+    super::left_backups(&crate::atomic::user_locks(), &config).iter().for_each(|left| eprintln!("zendo: {left}"));
 }
 
 #[cfg(test)]

@@ -7,9 +7,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use zendo::app::App;
+use zendo::runtime::Driver as App;
 use zendo::keys::Pane;
-use zendo::responsiveness::Responsiveness;
 use zendo::telemetry::{Telemetry, Trigger};
 
 const NOTE: &str = "docs/notes/2026-11-14-a.md";
@@ -17,17 +16,18 @@ const NOTE: &str = "docs/notes/2026-11-14-a.md";
 /// An app that records into a data folder of this test; what an earlier run left there is removed.
 fn counting(name: &str) -> (PathBuf, PathBuf, App) {
     let root = repo(name, &[(NOTE, "# A\n\nBefore the table there is text.\n\nMore text here.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-usage-data-{name}-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-usage-data-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
-    let mut a = app(&root);
-    a.keys = zendo::keys::Keymap::defaults();
-    (a.telemetry, a.responsiveness) = (Telemetry::start(&data, std::process::id()), Responsiveness::on());
+    let mut a = measured_app(&root);
+    a.set_telemetry(Telemetry::start(&data, std::process::id()));
     (root, data, a)
 }
 
-/// The events of `pane` and `action` with `trigger` that wait in memory.
-fn count(a: &App, pane: Pane, action: &str, trigger: Trigger) -> usize {
-    a.telemetry.waiting().iter().filter(|e| e.pane == pane && e.action == action && e.trigger == trigger).count()
+/// The events of `pane` and `action` with `trigger` that wait in memory, after the draw of the
+/// screen: an action gets its event when its screen is drawn (RESP-1).
+fn count(a: &mut App, pane: Pane, action: &str, trigger: Trigger) -> usize {
+    a.drawn_at(a.now().instant);
+    a.telemetry().waiting().iter().filter(|e| e.pane == pane && e.action == action && e.trigger == trigger).count()
 }
 
 fn alt(a: &mut App, c: char) {
@@ -54,21 +54,21 @@ async fn an_action_counts_under_its_pane_name_and_trigger() {
     draw(&mut a, 140, 30);
     alt(&mut a, 'a');
     key(&mut a, KeyCode::Esc);
-    let screen = if a.key_pane() == Pane::Read { draw(&mut a, 140, 30) } else { screen };
-    assert_eq!(count(&a, Pane::Read, "add_to_chat", Trigger::Key), 2, "pane {:?}", a.key_pane());
+    let screen = if zendo::core::app::input::key_pane(&a) == Pane::Read { draw(&mut a, 140, 30) } else { screen };
+    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "pane {:?}", zendo::core::app::input::key_pane(&a));
     // The mouse: alt and a drag put the selection into the chat (PANES-44).
     let y = screen.iter().position(|r| r.contains("Before the table")).expect("the text");
     let x = screen[y].chars().take_while(|c| *c != 'B').count();
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 9, y, KeyModifiers::NONE);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 9, y, KeyModifiers::ALT);
-    assert_eq!(count(&a, Pane::Read, "add_to_chat", Trigger::Mouse), 1);
-    assert_eq!(count(&a, Pane::Read, "add_to_chat", Trigger::Key), 2, "the mouse is another trigger");
+    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Mouse), 1);
+    assert_eq!(count(&mut a, Pane::Read, "add_to_chat", Trigger::Key), 2, "the mouse is another trigger");
     // A global key in a pane counts under `global`.
     let before = a.state.tree;
     alt(&mut a, 'b');
     assert_ne!(a.state.tree, before, "the file tree opens or closes");
-    assert_eq!(count(&a, Pane::Global, "toggle_tree", Trigger::Key), 1);
+    assert_eq!(count(&mut a, Pane::Global, "toggle_tree", Trigger::Key), 1);
     clean(&[&root, &data]);
 }
 
@@ -78,7 +78,7 @@ async fn typed_text_is_not_counted() {
     let (root, data, mut a) = counting("text");
     draw(&mut a, 140, 30);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.mode, zendo::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
     let events = zendo::telemetry::read(&data);
@@ -100,11 +100,11 @@ async fn a_mouse_selection_counts_as_a_copy() {
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 9, y, KeyModifiers::NONE);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 9, y, KeyModifiers::NONE);
-    assert_eq!(count(&a, Pane::Read, "copy", Trigger::Mouse), 1);
+    assert_eq!(count(&mut a, Pane::Read, "copy", Trigger::Mouse), 1);
     // A click with no drag selects nothing and copies nothing.
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y, KeyModifiers::NONE);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x, y, KeyModifiers::NONE);
-    assert_eq!(count(&a, Pane::Read, "copy", Trigger::Mouse), 1);
+    assert_eq!(count(&mut a, Pane::Read, "copy", Trigger::Mouse), 1);
     clean(&[&root, &data]);
 }
 
@@ -117,13 +117,15 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
     let before = draw(&mut a, 120, 40);
     alt(&mut a, 'b');
     alt(&mut a, 'b');
-    a.telemetry.tick(Instant::now() + Duration::from_secs(16));
-    assert_eq!(a.flash.as_ref().map(|f| f.0.clone()), None, "no message");
+    // The screen of the two actions is drawn: their events are there for the write.
+    a.drawn_at(a.now().instant);
+    a.telemetry_mut().tick(Instant::now() + Duration::from_secs(16));
+    assert_eq!(a.status.flash().as_ref().map(|f| f.0.clone()), None, "no message");
     assert_eq!(draw(&mut a, 120, 40), before, "the screen is as before");
     alt(&mut a, 'b');
-    assert_eq!(count(&a, Pane::Global, "toggle_tree", Trigger::Key), 1, "the next action works and counts");
+    assert_eq!(count(&mut a, Pane::Global, "toggle_tree", Trigger::Key), 1, "the next action works and counts");
     a.end_telemetry();
-    assert_eq!(a.flash.as_ref().map(|f| f.0.clone()), None, "no message at the exit");
+    assert_eq!(a.status.flash().as_ref().map(|f| f.0.clone()), None, "no message at the exit");
     let _ = std::fs::remove_file(&data);
     clean(&[&root]);
 }

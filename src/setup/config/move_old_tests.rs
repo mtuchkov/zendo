@@ -4,7 +4,7 @@ use crate::setup::config::layers::load;
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
 fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
     // A folder of the project, not of the system (the test writes no file outside the project).
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     std::fs::write(dir.join("config.toml"), config).unwrap();
@@ -12,6 +12,11 @@ fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::Path
         std::fs::write(dir.join(format!("profiles/{p}.toml")), text).unwrap();
     }
     dir.join("config.toml")
+}
+
+/// The folder of the lock files of the writes of the test, beside its config (WRITE-17).
+fn locks(config: &Path) -> std::path::PathBuf {
+    config.with_file_name("locks")
 }
 
 fn read(path: &Path) -> String {
@@ -24,7 +29,7 @@ fn read(path: &Path) -> String {
 #[test]
 fn an_older_profile_moves_into_its_file() {
     let config = files("move", "# mine\nsound = false\n\n# the work account\n[profiles.work]\n# the folder\nA = \"1\"\nB = 2\n\n# home next\n[profiles.home]\nC = \"3\"\n", &[("home", "width = 90\n[env]\nC = \"mine\"\n")]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved, m.kept), (vec!["work".to_string(), "home".into()], vec![]));
     assert_eq!(read(&config), "# mine\nsound = false\n\n# the work account\n\n# home next\n");
     assert_eq!(read(&profile_file(&config, "work")), "[env]\n# the folder\nA = \"1\"\nB = 2\n");
@@ -32,7 +37,7 @@ fn an_older_profile_moves_into_its_file() {
     assert_eq!(l.env.map(|e| e.into_iter().collect::<Vec<_>>()), Some(vec![("A".into(), "1".into()), ("B".into(), "2".into())]));
     let l = load(&config, Some("home"));
     assert_eq!((l.cfg.width, l.env.map(|e| e["C"].clone())), (Some(90), Some("mine".into())));
-    assert_eq!(move_profiles(&config), Moved::default(), "nothing more to move");
+    assert_eq!(move_profiles(&locks(&config), &config), Moved::default(), "nothing more to move");
 }
 
 // PROFILE-18: a table with a variable that is no text, number, `true` or `false`, or with a table
@@ -41,7 +46,7 @@ fn an_older_profile_moves_into_its_file() {
 fn a_table_that_cannot_move_as_it_is_stays() {
     let text = "# mine\n[profiles.work]\nA = \"1\"\nT = { x = 1 } # my table\n[profiles.home]\nB = \"2\"\n[profiles.home.deep]\nC = \"3\"\n";
     let config = files("stay", text, &[]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!(m.moved, Vec::<String>::new());
     assert_eq!(m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["work", "home"]);
     assert!(m.kept[0].1.contains('T'), "{:?}", m.kept);
@@ -55,7 +60,7 @@ fn a_table_stays_when_its_file_cannot_be_written() {
     let config = files("nomove", "[profiles.work]\r\nA = \"1\"\r\n", &[]);
     std::fs::remove_dir_all(config.with_file_name("profiles")).unwrap();
     std::fs::write(config.with_file_name("profiles"), "").unwrap();
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1));
     assert_eq!(read(&config), "[profiles.work]\r\nA = \"1\"\r\n");
     assert_eq!(load(&config, Some("work")).env.map(|e| e["A"].clone()), Some("1".into()));
@@ -65,7 +70,7 @@ fn a_table_stays_when_its_file_cannot_be_written() {
 #[test]
 fn a_broken_profile_file_keeps_the_table() {
     let config = files("broken", "[profiles.work]\nA = \"1\"\n", &[("work", "[env]\nB = \"2\n")]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
     assert_eq!(read(&profile_file(&config, "work")), "[env]\nB = \"2\n");
 }
@@ -75,13 +80,13 @@ fn a_broken_profile_file_keeps_the_table() {
 #[test]
 fn a_comment_of_the_header_stays_and_a_table_written_twice_stays() {
     let config = files("header", "# mine\n[profiles.work] # my work account\nA = \"1\" # see [x] # y\n", &[]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!(m.moved, ["work"]);
     assert_eq!(read(&config), "# mine\n# my work account\n");
     assert!(read(&profile_file(&config, "work")).contains("A = \"1\" # see [x] # y"));
     let text = "[profiles.work]\nA = \"1\"\n[profiles.work]\nA = \"2\"\n";
     let config = files("twice", text, &[]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>()), (0, vec!["work"]));
     assert!(m.kept[0].1.contains("more than one place"), "{:?}", m.kept);
     assert_eq!(read(&config), text);
@@ -104,7 +109,7 @@ fn a_profile_written_in_two_places_stays() {
         "profiles = { work = { B = \"2\" }\n[profiles.work]\nA = \"1\"\n",
     ] {
         let config = files("places", text, &[]);
-        let m = move_profiles(&config);
+        let m = move_profiles(&locks(&config), &config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
         assert_eq!(read(&config), text);
     }
@@ -115,7 +120,7 @@ fn a_profile_written_in_two_places_stays() {
 #[test]
 fn a_quoted_name_with_a_dot_is_another_profile() {
     let config = files("dotted", "[profiles.a]\nA = \"1\"\n[profiles.\"a.b\"]\nB = \"2\"\n", &[]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved, m.kept), (vec!["a".to_string(), "a.b".into()], vec![]));
 }
 
@@ -130,7 +135,7 @@ fn a_profile_with_other_values_elsewhere_stays() {
     ] {
         let config = files("values", text, &[]);
         let before = load(&config, Some("work")).env;
-        let m = move_profiles(&config);
+        let m = move_profiles(&locks(&config), &config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
         assert_eq!((read(&config), load(&config, Some("work")).env), (text.to_string(), before));
     }
@@ -142,7 +147,7 @@ fn a_profile_with_other_values_elsewhere_stays() {
 fn a_profile_with_a_path_for_a_name_stays() {
     let text = "sound = false\n[profiles.\"../config\"]\nA = \"1\"\n";
     let config = files("path-name", text, &[]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
     assert_eq!(read(&config), text);
 }
@@ -151,7 +156,7 @@ fn a_profile_with_a_path_for_a_name_stays() {
 #[test]
 fn a_profile_with_a_table_under_it_says_so() {
     let config = files("deeper", "[profiles.a]\nA = \"1\"\n[profiles.a.deep]\nB = \"2\"\n", &[]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!(m.kept, [("a".to_string(), "it has a table under it".to_string())]);
 }
 
@@ -162,17 +167,17 @@ fn a_profile_with_a_table_under_it_says_so() {
 fn a_table_that_cannot_move_as_it_is_on_every_system_stays() {
     let text = "[profiles.Work]\nA = \"1\"\n[profiles.work]\nA = \"2\"\n";
     let config = files("case", text, &[]);
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 2), "{m:?}");
     assert_eq!(read(&config), text);
     let config = files("bytes", "", &[]);
     let bytes = b"[profiles.work]\nA = \"caf\xe9\"\n".to_vec();
     std::fs::write(&config, &bytes).unwrap();
-    let m = move_profiles(&config);
+    let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
     assert_eq!(std::fs::read(&config).unwrap(), bytes);
     let config = files("nan", "[profiles.work]\nA = nan\n", &[]);
-    assert_eq!(move_profiles(&config).moved, ["work"]);
+    assert_eq!(move_profiles(&locks(&config), &config).moved, ["work"]);
 }
 
 // PROFILE-18: names that a file system of macOS may take for one name stay: two names that are not
@@ -186,7 +191,7 @@ fn names_that_may_be_one_file_stay() {
         "[profiles.s]\nA = \"1\"\n[profiles.\"ſ\"]\nA = \"2\"\n",
     ] {
         let config = files("unicode", text, &[]);
-        let m = move_profiles(&config);
+        let m = move_profiles(&locks(&config), &config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 2), "{text}: {m:?}");
     }
     // A name alike to a profile of an inline table or a dotted key: the table stays too.
@@ -198,17 +203,49 @@ fn names_that_may_be_one_file_stay() {
         "[profiles]\nWork.A = \n[profiles.work]\nA = \"1\"\n",
     ] {
         let config = files("alike-inline", text, &[]);
-        let m = move_profiles(&config);
+        let m = move_profiles(&locks(&config), &config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
         assert_eq!(read(&config), text);
     }
     let config = files("stem", "[profiles.work]\nA = \"1\"\n", &[("Work", "width = 90\n")]);
-    assert_eq!(move_profiles(&config).kept.len(), 1);
+    assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
     let config = files("suffix", "[profiles.work]\nA = \"1\"\n", &[]);
     std::fs::write(config.with_file_name("profiles").join("Work.TOML"), "width = 90\n").unwrap();
-    assert_eq!(move_profiles(&config).kept.len(), 1);
+    assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
     let config = files("target-bytes", "[profiles.work]\nA = \"1\"\n", &[]);
     std::fs::write(profile_file(&config, "work"), b"# caf\xe9\nwidth = 90\n").unwrap();
-    assert_eq!(move_profiles(&config).kept.len(), 1);
+    assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
     assert_eq!(std::fs::read(profile_file(&config, "work")).unwrap(), b"# caf\xe9\nwidth = 90\n");
+}
+
+// ADR 0029, WRITE-5, WRITE-17, PROFILE-18, FAIL-6: the config without the moved table is written
+// in place, so a second hard link sees it; while a second zendo holds the lock of the config, the
+// table stays in the config, with the reason and its step, and neither file changes.
+#[cfg(unix)]
+#[test]
+fn the_config_of_a_move_is_written_in_place_under_the_lock() {
+    let config = files("in-place", "sound = true\n[profiles.work]\nA = \"1\"\n", &[]);
+    let link = config.with_file_name("second.toml");
+    std::fs::hard_link(&config, &link).unwrap();
+    let held = crate::atomic::lock(&locks(&config), &config).unwrap();
+    let m = move_profiles(&locks(&config), &config);
+    assert!(m.moved.is_empty() && m.kept.len() == 1 && m.kept[0].1.contains("config.toml"), "{m:?}");
+    assert!(m.kept[0].1.contains("a second zendo holds its lock") && m.kept[0].1.contains("then try again"), "the reason and the step: {m:?}");
+    assert_eq!(read(&config), "sound = true\n[profiles.work]\nA = \"1\"\n", "the config stays");
+    assert!(!profile_file(&config, "work").exists(), "no profile file while the config waits");
+    drop(held);
+    assert_eq!(move_profiles(&locks(&config), &config).moved, ["work"]);
+    assert_eq!(read(&link), "sound = true\n", "the second link sees the config without the table");
+}
+
+// PROFILE-18, WRITE-17, A3R-1: a move while a second zendo writes the config halfway: the move
+// reads the whole text under the lock, and the setting of the second zendo stays.
+#[test]
+fn a_move_keeps_a_change_of_a_config_written_halfway() {
+    let config = files("halfway", "width = 80\n[profiles.work]\nA = \"1\"\n", &[]);
+    let theirs = b"width = 80\nsound = false\n[profiles.work]\nA = \"1\"\n";
+    let m = crate::atomic::meet_halfway(&locks(&config), &config, Some(b"width = 80\n"), theirs, || move_profiles(&locks(&config), &config));
+    assert_eq!(m.moved, ["work"], "{m:?}");
+    assert_eq!(read(&config), "width = 80\nsound = false\n");
+    assert!(read(&profile_file(&config, "work")).contains("A = \"1\""));
 }

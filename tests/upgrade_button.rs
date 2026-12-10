@@ -4,15 +4,12 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use zendo::app::App;
+use zendo::runtime::Driver as App;
 
 fn with_newer(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
     let mut a = app(&root);
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    tx.send(Some("abc1234".to_string())).unwrap();
-    a.update.watch(rx);
-    a.tick();
+    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
     (root, a)
 }
 
@@ -30,7 +27,7 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
 #[tokio::test]
 async fn a_newer_version_shows_a_message_and_a_button() {
     let (root, mut a) = with_newer("upgrade-button-shows");
-    let flash = a.flash.as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
+    let flash = a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
     assert_eq!(flash, "a new version of zendo is available");
     let rows = draw(&mut a, 160, 30);
     let top = &rows[0];
@@ -48,5 +45,22 @@ async fn the_upgrade_button_upgrades() {
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
     assert!(a.update.upgrade_now() && a.quit);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CMD-29: in a development build that install-dev.sh made, the upgrade button says to run
+// install-dev.sh, and zendo neither quits nor upgrades.
+#[tokio::test]
+async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
+    let root = repo("upgrade-button-dev", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
+    let machine = zendo::core::app::Machine { dev: true, ..zendo::runtime::machine() };
+    let mut a = App::on_machine(config(&root), machine).unwrap();
+    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
+    let rows = draw(&mut a, 160, 30);
+    let at = find(&rows, "[upgrade]").expect("the upgrade button");
+    click(&mut a, at);
+    let flash = a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
+    assert!(flash.contains("install-dev.sh"), "{flash}");
+    assert!(!a.update.upgrade_now() && !a.quit);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -6,7 +6,8 @@ use common::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use zendo::app::{App, Focus};
+use zendo::core::app::Focus;
+use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
 const B: &str = "docs/notes/b.md";
@@ -31,20 +32,20 @@ async fn each_session_keeps_its_own_chat_input() {
     let root = repo("input-sessions", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "one ");
     a.on_paste("line a\nline b\n".into());
-    assert_eq!(a.composer().chips().len(), 1);
+    assert_eq!(zendo::core::app::info::composer(&a).chips().len(), 1);
     a.switch_session(1);
-    a.focus = Focus::Claude;
-    assert_eq!(a.composer().input().text(), "", "session 1 starts empty");
-    assert!(a.composer().chips().is_empty());
+    a.focus_on(Focus::Claude);
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "", "session 1 starts empty");
+    assert!(zendo::core::app::info::composer(&a).chips().is_empty());
     typ(&mut a, "two");
     a.switch_session(0);
-    assert_eq!(a.composer().input().text(), "one ⟦line a line b · 2 lines⟧ ");
-    assert_eq!(a.composer().chips().len(), 1, "the chip and its text stay with session 0");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "one ⟦line a line b · 2 lines⟧ ");
+    assert_eq!(zendo::core::app::info::composer(&a).chips().len(), 1, "the chip and its text stay with session 0");
     a.switch_session(1);
-    assert_eq!(a.composer().input().text(), "two");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "two");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -56,28 +57,28 @@ async fn the_input_of_a_session_comes_back_after_a_restart() {
     {
         let mut a = app(&root);
         a.open_panel();
-        a.focus = Focus::Claude;
+        a.focus_on(Focus::Claude);
         typ(&mut a, "why ");
         a.on_paste(root.join(B).display().to_string());
         a.on_paste("x\ny\n".into());
         a.switch_session(1);
-        a.focus = Focus::Claude;
+        a.focus_on(Focus::Claude);
         typ(&mut a, "later");
-        a.quit = true;
+        a.quit();
         assert!(a.settle_quit());
     }
     std::fs::remove_file(root.join(B)).unwrap();
     let mut a = app(&root);
-    assert_eq!(a.composer().input().text(), "later", "the active session comes back with its input");
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "later", "the active session comes back with its input");
     a.switch_session(0);
-    let text = a.composer().input().text();
+    let text = zendo::core::app::info::composer(&a).input().text();
     assert!(text.starts_with("why ⟦otes/b.md⟧ ⟦x y · 2 lines⟧"), "{text}");
-    assert!(a.composer().chips()[1].context.as_deref().is_some_and(|c| c.contains("> y")), "the chip keeps its text");
-    a.focus = Focus::Claude;
+    assert!(zendo::core::app::info::composer(&a).chips()[1].context.as_deref().is_some_and(|c| c.contains("> y")), "the chip keeps its text");
+    a.focus_on(Focus::Claude);
     let (rows, buf) = draw_buf(&mut a, 160, 30);
     let y = rows.iter().position(|r| r.contains(" otes/b.md ")).expect("the chip of the gone file");
     let col = rows[y][..rows[y].find(" otes/b.md ").unwrap()].chars().count() + 1;
-    let t = *a.theme();
+    let t = *zendo::core::app::info::theme(&a);
     assert_eq!(buf[(col as u16, y as u16)].bg, t.del, "the chip of a gone file is red");
     let _ = std::fs::remove_dir_all(&root);
 }

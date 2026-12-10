@@ -59,6 +59,33 @@ fn code_on_lines_puts_fences_around_them() {
     assert_eq!(e.text(), "a\nb\nc");
 }
 
+// TEXT-6 (A6R-13): the code key on two fences with no line between them takes them away: the
+// cursor goes to the end of the line before them, or to the start of the text, and a text of only
+// the two fences becomes one empty line.
+#[test]
+fn code_on_two_fences_with_nothing_between_takes_them_away() {
+    for (text, anchor, after, cursor) in [
+        ("```\n```\n\n\n", (1, 2), "\n\n", (0, 0)),
+        ("```\n```", (1, 3), "", (0, 0)),
+        ("```\n```\nafter", (1, 3), "after", (0, 0)),
+        ("one\n```\n```\ntwo", (2, 3), "one\ntwo", (0, 3)),
+    ] {
+        let mut e = Editor::new(text);
+        let r1 = text.split('\n').position(|l| l == "```").expect("a fence");
+        e.anchor = Some(anchor);
+        (e.row, e.col) = (r1, 0);
+        let (old, v) = (e.lines.clone(), e.version());
+        e.wrap_code();
+        assert_eq!(e.text(), after, "{text:?}");
+        assert_eq!(e.lines.len(), after.split('\n').count(), "{text:?}: a line for each line of the text");
+        // DOC-7: the lines that the change names as the same are the same.
+        let Since { same, after } = e.touched_since(v).expect("the change is known");
+        assert!(old[..same] == e.lines[..same] && old[old.len() - after..] == e.lines[e.lines.len() - after..], "{text:?}: {same} {after}");
+        assert_eq!((e.row, e.col), cursor, "{text:?}");
+        assert!(e.anchor.is_none(), "{text:?}: no selection");
+    }
+}
+
 // TEXT-5: the code key in one line marks the selection or the word with backticks.
 #[test]
 fn code_in_a_line_marks_backticks() {
@@ -69,4 +96,36 @@ fn code_in_a_line_marks_backticks() {
     e.col = 7;
     e.wrap_code();
     assert_eq!(e.text(), "call run now");
+}
+
+// FILES-23 (C32, S81-52): Enter at the start of an indented line of code, or inside its indent,
+// moves the line down with its indent as it is: the new line gets only the indent before the
+// cursor. The same holds in a code block of prose, whose rule has no ID yet.
+#[test]
+fn enter_in_the_indent_of_code_keeps_the_indent_once() {
+    for (prose, text, row) in [(false, "fn one() {}\n    fn two() {", 1), (true, "```\n    fn two() {\n```", 1)] {
+        for col in [0, 2, 4] {
+            let mut e = Editor::new(text);
+            (e.row, e.col) = (row, col);
+            e.enter(prose);
+            let lines: Vec<String> = e.text().lines().map(str::to_string).collect();
+            assert_eq!((lines[row].as_str(), lines[row + 1].as_str()), (&"    "[..col], "    fn two() {"), "Enter at column {col}, prose {prose}");
+            assert_eq!((e.row, e.col), (row + 1, col), "the cursor before the text of the line");
+        }
+    }
+}
+
+// FILES-23 (S81-51): a new line in code gets the indent of the line before it as it is: a tab stays
+// a tab, as a recipe of a Makefile needs.
+#[test]
+fn enter_keeps_a_tab_indent() {
+    let mut e = Editor::new("all:\n\techo hi");
+    (e.row, e.col) = (1, "\techo hi".chars().count());
+    e.enter(false);
+    e.insert('x');
+    assert_eq!(e.text(), "all:\n\techo hi\n\tx");
+    let mut inside = Editor::new("\t\tfn two() {");
+    (inside.row, inside.col) = (0, 1);
+    inside.enter(false);
+    assert_eq!(inside.text(), "\t\n\t\tfn two() {", "Enter inside a tab indent");
 }

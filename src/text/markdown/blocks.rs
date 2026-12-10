@@ -12,8 +12,14 @@ pub(super) struct Logical {
 }
 
 pub(super) fn is_rule(t: &str) -> bool {
-    let c: String = t.chars().filter(|c| !c.is_whitespace()).collect();
-    c.len() >= 3 && (c.chars().all(|x| x == '-') || c.chars().all(|x| x == '*') || c.chars().all(|x| x == '_'))
+    // It stops at the first char that is no rule: a joined paragraph is long (BUDGET-1).
+    let mut chars = t.chars().filter(|c| !c.is_whitespace());
+    let Some(first) = chars.next().filter(|c| matches!(c, '-' | '*' | '_')) else { return false };
+    let mut n = 1;
+    chars.all(|c| {
+        n += 1;
+        c == first
+    }) && n >= 3
 }
 
 /// A line that starts a block of its own and never continues the line before it.
@@ -23,10 +29,12 @@ pub(super) fn starts_block(t: &str) -> bool {
 
 /// Join hard-wrapped lines: markdown reads them as one paragraph, so the reader rewraps them
 /// to the width of the pane. Code, tables, headings, front matter and hard breaks stay.
-pub(super) fn join(src: &[(String, Mark)]) -> Vec<Logical> {
+/// `at_start`: the lines are the start of the document, where `---` opens the front matter; in a
+/// block further down it is a rule. `in_fence`: the lines start in a code fence.
+pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Vec<Logical> {
     let mut out: Vec<Logical> = Vec::new();
-    let mut fence = false;
-    let mut front = src.first().is_some_and(|l| l.0.trim() == "---");
+    let mut fence = in_fence;
+    let mut front = at_start && src.first().is_some_and(|l| l.0.trim() == "---");
     for (i, (raw, mark)) in src.iter().enumerate() {
         let t = raw.trim_start();
         let new = |verbatim| Logical { text: raw.clone(), mark: *mark, n: 1, verbatim };
@@ -57,7 +65,10 @@ pub(super) fn join(src: &[(String, Mark)]) -> Vec<Logical> {
         if joins {
             let l = out.last_mut().expect("checked");
             let more = if quote_more { t.trim_start_matches('>').trim() } else { t.trim() };
-            l.text = format!("{} {more}", l.text.trim_end());
+            // The line goes onto the end of the paragraph in place: no copy of the paragraph.
+            l.text.truncate(l.text.trim_end().len());
+            l.text.push(' ');
+            l.text.push_str(more);
             l.n += 1;
         } else {
             out.push(new(false));

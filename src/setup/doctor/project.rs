@@ -52,17 +52,24 @@ pub fn with_section(text: &str, body: &str, (open, close): (&str, &str)) -> Stri
     }
 }
 
-/// One file that zendo keeps up to date: its label in the report, its new text, and what the text is.
+/// One file that zendo keeps up to date: its label in the report, the text that zendo read there
+/// (none: no file, or no text), its new text, and what the text is.
 pub struct Change {
     pub label: &'static str,
     pub path: PathBuf,
+    pub old: Option<String>,
     pub text: String,
     pub what: String,
 }
 
-/// The change of `path` to `text`, when the file does not hold it yet.
-fn change(label: &'static str, path: PathBuf, text: String, what: String) -> Option<Change> {
-    (std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str())).then_some(Change { label, path, text, what })
+/// The text of the file `path`; none when it is not there or is no text.
+fn text_of(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+/// The change of `path` from `old` to `text`, when the file does not hold it yet.
+fn change(label: &'static str, path: PathBuf, old: Option<String>, text: String, what: String) -> Option<Change> {
+    (old.as_deref() != Some(text.as_str())).then_some(Change { label, path, old, text, what })
 }
 
 /// What the repository needs to be up to date (STRUCT-16 to STRUCT-18): the structure file, the
@@ -72,7 +79,7 @@ pub fn project_changes(root: &Path, agent: &str) -> Vec<Change> {
         return Vec::new();
     }
     let made = !root.join(FILE).exists() && !root.join("project-structure.md").exists();
-    let structure = made.then(|| change("structure", root.join(FILE), structure_from_template(root), format!("{FILE}, from the zendo template"))).flatten();
+    let structure = made.then(|| change("structure", root.join(FILE), text_of(&root.join(FILE)), structure_from_template(root), format!("{FILE}, from the zendo template"))).flatten();
     let agents = if made || root.join(FILE).exists() { agents_changes(root, agent) } else { Vec::new() };
     structure.into_iter().chain(agents).chain(gitignore_change(root)).collect()
 }
@@ -84,8 +91,9 @@ fn agents_changes(root: &Path, agent: &str) -> Vec<Change> {
         files.push(if config::kind_of(agent) == config::Kind::Codex { "AGENTS.md" } else { "CLAUDE.md" });
     }
     let section = |f: &str| {
-        let old = std::fs::read_to_string(root.join(f)).unwrap_or_default();
-        change("agents", root.join(f), with_section(&old, AGENTS_SECTION, SECTION_MARKS), format!("{f}: the zendo section tells agents to follow {FILE}"))
+        let old = text_of(&root.join(f));
+        let text = with_section(old.as_deref().unwrap_or_default(), AGENTS_SECTION, SECTION_MARKS);
+        change("agents", root.join(f), old, text, format!("{f}: the zendo section tells agents to follow {FILE}"))
     };
     files.into_iter().filter_map(section).collect()
 }
@@ -93,13 +101,14 @@ fn agents_changes(root: &Path, agent: &str) -> Vec<Change> {
 /// `.zendo/` in `.gitignore`, unless a line of the user ignores it already.
 fn gitignore_change(root: &Path) -> Option<Change> {
     let path = root.join(".gitignore");
-    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let read = text_of(&path);
+    let old = read.clone().unwrap_or_default();
     let outside = with_section(&old, "", IGNORE_MARKS).replace(&format!("{}\n\n{}", IGNORE_MARKS.0, IGNORE_MARKS.1), "");
     if outside.lines().any(|l| matches!(l.trim(), ".zendo" | ".zendo/" | "/.zendo" | "/.zendo/")) {
         return None;
     }
     let text = with_section(&old, &format!("# The local state of zendo.\n{IGNORED}"), IGNORE_MARKS);
-    change("gitignore", path, text, format!(".gitignore: git ignores {IGNORED}, the local state of zendo"))
+    change("gitignore", path, read, text, format!(".gitignore: git ignores {IGNORED}, the local state of zendo"))
 }
 
 /// The files of instructions of the user: `CLAUDE.md` of Claude Code and `AGENTS.md` of Codex, in
@@ -115,19 +124,24 @@ pub(super) fn user_files(env: &BTreeMap<String, String>) -> [PathBuf; 2] {
 /// folder is not there stays away: the user does not have that agent.
 pub fn user_changes(files: &[PathBuf]) -> Vec<Change> {
     let section = |f: &PathBuf| {
-        let old = std::fs::read_to_string(f).unwrap_or_default();
+        let old = text_of(f);
         let what = format!("{}: the zendo section tells a session that zendo runs to follow the MCP server `zendo`", f.display());
-        change("agents", f.clone(), with_section(&old, USER_SECTION, SECTION_MARKS), what)
+        let text = with_section(old.as_deref().unwrap_or_default(), USER_SECTION, SECTION_MARKS);
+        change("agents", f.clone(), old, text, what)
     };
     files.iter().filter(|f| f.parent().is_some_and(Path::is_dir)).filter_map(section).collect()
 }
 
-/// Write each change and report it (CMD-15, CMD-16).
-pub(super) fn apply(changes: Vec<Change>, o: &mut Out) {
+/// Write each change and report it (CMD-15, CMD-16): in place, with a backup, under the lock of
+/// the file in `locks` (ADR 0029, WRITE-17). A file whose text is not the text that the change
+/// was made from any more does not change: a second writer changed it in the meantime.
+pub(super) fn apply(locks: &Path, changes: Vec<Change>, o: &mut Out) {
     for c in changes {
-        match crate::atomic::write(&c.path, &c.text) {
-            Ok(()) => o.ok(c.label, format!("wrote {}", c.what)),
-            Err(e) => o.fail(c.label, format!("cannot write {}: {e}", c.path.display())),
+        let read = c.old.as_deref().map(str::as_bytes);
+        match crate::atomic::update(locks, &c.path, |now| if now == read { Ok(Some(c.text.as_bytes().to_vec())) } else { Err(()) }) {
+            Ok(Ok(())) => o.ok(c.label, format!("wrote {}", c.what)),
+            Ok(Err(())) => o.fail(c.label, format!("cannot write {}: it changed while zendo read it, or it is no text: run the command again", c.path.display())),
+            Err(e) => o.fail(c.label, config::failure(locks, &c.path, &e)),
         }
     }
 }
@@ -146,7 +160,7 @@ pub fn init(paths: &Paths, agent_flag: Option<String>) -> bool {
     if changes.is_empty() {
         o.ok("repo", "the repository is up to date");
     }
-    apply(changes, &mut o);
+    apply(&paths.locks, changes, &mut o);
     println!();
     !o.failed
 }

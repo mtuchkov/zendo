@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug)]
 pub struct Tail {
     path: PathBuf,
+    stamp: super::messages::Stamp,
     read: u64,
 }
 
@@ -18,15 +19,19 @@ impl Tail {
     /// the history of a resumed session does not show again.
     pub fn new(path: PathBuf, from_start: bool) -> Self {
         let read = if from_start { 0 } else { std::fs::metadata(&path).map_or(0, |m| m.len()) };
-        Tail { path, read }
+        Tail { path, stamp: Default::default(), read }
     }
 
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// The steps in the whole lines that came since the last call.
+    /// The steps in the whole lines that came since the last call; a file whose size and time
+    /// stayed is not read.
     pub fn take(&mut self) -> Vec<Message> {
+        if !self.stamp.changed(&self.path) {
+            return Vec::new();
+        }
         new_lines(&self.path, &mut self.read).lines().flat_map(steps).collect()
     }
 }

@@ -1,0 +1,136 @@
+//! The shared types of the core: what each component may name. They name no component and
+//! nothing of the root (COMP-2).
+use crate::agent::{Attachment, Pick, Question};
+use chrono::Local;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// The agent sessions of the chat: F6 to F10.
+pub const SESSIONS: usize = 5;
+
+/// The mark at the start of the label of a chip from the transcript.
+pub const CHAT_MARK: char = '↩';
+
+/// The question about the changes of the work, when the user asks none.
+pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
+
+pub mod chip_text;
+pub mod items;
+pub use items::Items;
+pub mod latest;
+pub use latest::{Latest, Ticket};
+
+/// The time of a message, as the runtime read it: on the clock that only goes forward, and on the
+/// calendar of the user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct At {
+    pub instant: Instant,
+    pub local: chrono::DateTime<Local>,
+}
+
+impl At {
+    /// The time from `earlier` to this time; zero if `earlier` is later.
+    pub fn since(&self, earlier: Instant) -> Duration {
+        self.instant.saturating_duration_since(earlier)
+    }
+
+    pub fn today(&self) -> chrono::NaiveDate {
+        self.local.date_naive()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ToolUse {
+    pub id: String,
+    pub title: String,
+    pub kind: String,
+    /// Where the call is in its life (ACT-1, ACT-8).
+    pub state: crate::agent::ToolState,
+    /// Its file, error, input, output and exit code; the file from the root of the repository
+    /// when it is inside it (ACT-6, ACT-8, INTER-2).
+    pub info: crate::agent::ToolInfo,
+    /// The user opened the step: its input and output show under its line (INTER-2).
+    pub open: bool,
+    /// When zendo got the call: a command that starts after it belongs to it (BG-1).
+    pub started: Option<Instant>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Item {
+    User(String),
+    Agent(String),
+    Tools { uses: Vec<ToolUse>, started: Instant, took: Option<Duration> },
+    Blocked(String),
+    Info(String),
+    Error(String),
+    /// A question of the agent with choices (ACT-4).
+    Question(Box<Ask>),
+}
+
+/// A question as it goes to the agent: the text with its context, and the files.
+#[derive(Clone, Debug)]
+pub struct Outgoing {
+    /// What the user asked, as the thread shows it.
+    pub question: String,
+    pub text: String,
+    pub attach: Vec<Attachment>,
+    /// The notes that the question reads, attached or named in its text (COMMAND-7, S72-9).
+    pub reads: Vec<std::path::PathBuf>,
+    /// The file that went with it, for CLAUDE-26.
+    pub sent: Option<String>,
+    /// A slash command: no context.
+    pub command: bool,
+    /// The number of the question among the questions of this zendo process (`Threads::number`):
+    /// what the user waits for, until its answer ends (RESP-1). 0: the transcript gives it one.
+    pub n: usize,
+    /// `/new`: a new thread first; an empty `text` sends nothing (HISTORY-8, HISTORY-9). `question`
+    /// keeps `/new`, for the queue and for the way back into the chat input (CLAUDE-34).
+    pub fresh: bool,
+}
+
+/// A chip in the chat input: a selection that goes as context, or a file or an image that goes
+/// with the prompt.
+#[derive(Clone, Debug)]
+pub struct Chip {
+    pub label: String,
+    pub context: Option<String>,
+    pub attach: Option<Attachment>,
+}
+
+/// A question of the agent in a thread, and what the user picked so far.
+#[derive(Clone, Debug, Default)]
+pub struct Ask {
+    pub request: u64,
+    pub questions: Vec<Question>,
+    pub picks: Vec<Pick>,
+    /// The question that the user answers now.
+    pub at: usize,
+    /// The choice under the cursor.
+    pub cursor: usize,
+    /// The answer went to the agent, or the user cancelled the question.
+    pub done: bool,
+}
+
+impl Ask {
+    pub fn new(request: u64, questions: Vec<Question>) -> Self {
+        let picks = vec![Pick::default(); questions.len()];
+        Ask { request, questions, picks, ..Default::default() }
+    }
+
+    /// The question that waits for the user.
+    pub fn current(&self) -> Option<&Question> {
+        self.questions.get(self.at).filter(|_| !self.done)
+    }
+}
+
+/// The programs of the terminals of a run, when they are not the ones of the system: a test gives
+/// its own.
+#[derive(Clone, Debug, Default)]
+pub struct Programs {
+    /// The program of the Claude Code sessions; none: the one of the agent profile.
+    pub handoff: Option<crate::session::Command>,
+    /// The shell of the terminals; none: `$SHELL`.
+    pub shell: Option<String>,
+    /// The home folder of the shells; none: the one of the user.
+    pub home: Option<PathBuf>,
+}

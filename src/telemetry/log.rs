@@ -127,6 +127,8 @@ pub(super) struct Writer {
     open: usize,
     /// The last answered write kept lines.
     kept: bool,
+    /// The thread of the writer is gone: no write comes to the disk any more.
+    gone: bool,
 }
 
 impl Writer {
@@ -139,7 +141,7 @@ impl Writer {
                 let _ = done_tx.send(roll.write(batch));
             }
         });
-        Writer { lines, done, open: 0, kept: false }
+        Writer { lines, done, open: 0, kept: false, gone: false }
     }
 
     pub(super) fn send(&mut self, lines: Vec<String>) {
@@ -151,9 +153,23 @@ impl Writer {
     /// Take the answers of the open writes, waiting for them at most until `until`.
     pub(super) fn settle(&mut self, until: Instant) {
         while self.open > 0 {
-            let Ok(ok) = self.done.recv_timeout(until.saturating_duration_since(Instant::now())) else { break };
-            (self.open, self.kept) = (self.open - 1, !ok);
+            match self.done.recv_timeout(until.saturating_duration_since(Instant::now())) {
+                Ok(ok) => (self.open, self.kept) = (self.open - 1, !ok),
+                Err(mpsc::RecvTimeoutError::Timeout) => break,
+                Err(mpsc::RecvTimeoutError::Disconnected) => (self.open, self.gone) = (0, true),
+            }
         }
+    }
+
+    /// The thread of the writer is gone (S81-55).
+    pub(super) fn gone(&self) -> bool {
+        self.gone
+    }
+
+    /// A write is open, or the last one failed: the log is not settled, and its kept lines may
+    /// have to go again (S81-50).
+    pub(super) fn unsettled(&self) -> bool {
+        self.open > 0 || self.kept
     }
 
     /// The last write failed and no other write is open: the kept lines must go again.

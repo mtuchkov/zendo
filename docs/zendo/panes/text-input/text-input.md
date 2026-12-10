@@ -54,6 +54,7 @@ are in [Formatting](text-formatting.md); `//` and the date selector are in
 | ------- | ---------- | ----------- | ------ |
 | TEXT-3  | Event      | When the user pastes into a one-line text field, the system shall put the text in at the cursor and make each new line a space. | Design |
 | TEXT-4  | Event      | When the user runs the action `chat.cut` with a selection in the chat input, the system shall cut the selection to the clipboard. | User, 2026-11-17 |
+| TEXT-18 | State      | While the system waits for the clipboard after the paste key, the system shall keep the input that comes and apply it after the pasted text; after 2 seconds with no answer, the system shall apply the input without the paste. | Design |
 | TEXT-11 | Ubiquitous | The system shall take the keys of the text fields from `[textbox]` of the keymap, and show them in the help of the global keys and of the tree. | Design |
 
 Tests that verify detailed requirements: the tests of `src/text/field_tests.rs` (TEXT-1, TEXT-2,

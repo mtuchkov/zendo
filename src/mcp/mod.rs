@@ -4,7 +4,7 @@
 //! one message on each line of stdin and stdout, and has one tool, `session`, that returns the id
 //! of the zendo session. Its instructions name the id and the rules of the worktree of the session.
 
-use crate::app::{SESSIONS, session_key};
+use crate::core::app::{SESSIONS, session_key};
 use crate::board::tools::Ctx;
 use agent_client_protocol::v1::schema::{McpServer, McpServerStdio};
 use serde_json::{Value, json};
@@ -56,7 +56,7 @@ pub fn config_json(exe: &Path, session: usize) -> String {
 /// The MCP servers of the chat thread `key`: the server of its zendo session, or none for a thread
 /// that is not an agent session.
 pub fn acp_servers(key: &str) -> Vec<McpServer> {
-    let session = (0..SESSIONS).find(|n| session_key(*n) == key).or_else(|| crate::app::sides::fork_id(key));
+    let session = (0..SESSIONS).find(|n| session_key(*n) == key).or_else(|| crate::core::side_chats::fork_id(key));
     let (Some(n), Some(exe)) = (session, crate::setup::exe::exe()) else { return Vec::new() };
     vec![McpServer::Stdio(McpServerStdio::new("zendo", exe).args(args(n)))]
 }

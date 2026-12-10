@@ -1,0 +1,299 @@
+//! The docs group, the parent of the components of the documents (COMP-1, COMP-8, COMP-10): the
+//! library of the documents with the file tree and the find panel, the editors of the note pane and
+//! the float, the writes that wait for the runtime, the undo history of the documents, and the
+//! delta with the visit that counts. They send each other out-messages, so they have one parent
+//! below the root.
+use crate::core::app::{Files, Work, Writer};
+
+/// The models of the docs group.
+#[derive(Default)]
+pub struct Docs {
+    /// The documents and the open one, the file tree, the find panel, the questions about a file.
+    files: Files,
+    /// The note pane and the float: the draft in the editor and its view (the read cursor, the
+    /// selection, the scroll), the float, the mark of "say it here".
+    writer: Writer,
+    /// The writes of documents that the runtime has not confirmed (WRITE-13).
+    writes: crate::core::app::Writes,
+    /// The loglets of the documents, in `.zendo/db.log.json` (UNDO-4).
+    logs: crate::setup::logs::Logs,
+    /// The backups `name~~` that wait for the choice of the user (WRITE-23).
+    conflicts: crate::core::app::conflicts::Conflicts,
+    /// The delta and the visit that counts.
+    work: Work,
+    /// For each write that the runtime has not answered, the load that waited when the model
+    /// asked for it (WRITE-31, S75-4, S75-9).
+    load_before: loads::Loads,
+    /// The tabs of the note pane of each agent session (TABS-3).
+    tabs: std::collections::BTreeMap<usize, crate::core::tabs::Tabs>,
+    /// The moves that the core asked for and the runtime has not answered: the library has the
+    /// text under the new name, the editors and the writes under the old one (S76-26, S76-27).
+    moving: moves::Moves,
+    /// The large documents whose text stays on disk (A6b draft).
+    large: large::LargeDocs,
+}
+
+/// A message of the docs group: the message of one child (COMP-5).
+#[derive(Debug)]
+pub enum Msg {
+    Files(crate::core::app::FilesMsg),
+    Editor(crate::core::editor::Msg),
+    Reader(crate::core::editor::read::Msg),
+    Find(crate::core::app::FindMsg),
+    Tree(crate::core::app::TreeMsg),
+    Work(crate::core::app::WorkMsg),
+    Writes(crate::core::app::WritesMsg),
+    Logs(crate::core::app::LogsMsg),
+    /// A message of the tabs of agent session `session`.
+    Tabs { session: usize, msg: crate::core::tabs::Msg },
+    /// The tabs of the saved state came, at the start (TABS-13).
+    TabsLoaded(std::collections::BTreeMap<usize, crate::setup::doc_tabs::Tabs>),
+    /// The disk refused a move during a quit, with these words: the words after the exit name it
+    /// (FAIL-6, B4B-90).
+    MoveRefused(String),
+    /// An answer or an ask for the large documents (A6b draft).
+    Large(large::LargeEvent),
+    /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
+    /// (B4B-221, B4B-222).
+    TreeMove { old: std::path::PathBuf, target: std::path::PathBuf, asked: bool },
+    /// A rename or a move in zendo: the tabs of the sessions `sessions`, whose checkout holds
+    /// the file, follow it (TABS-14).
+    TabsRenamed { old: String, new: String, sessions: Vec<usize> },
+    /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
+    Field { at: FieldAt, msg: FieldMsg },
+    /// Write `body` to the document `path` at `at`: the library has the text at once, and the
+    /// write holds what the file had before (WRITE-13); `new` for the first save of a new note.
+    Write { path: std::path::PathBuf, body: crate::text::shared::Shared, at: chrono::DateTime<chrono::Local>, new: bool },
+    /// The file `path` changed outside to `disk` while a write waits: the change merges into the
+    /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
+    Outside { path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local> },
+    /// A message of the backups that wait, at `at` (WRITE-23).
+    Conflicts(crate::core::app::conflicts::Msg, chrono::DateTime<chrono::Local>),
+    /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
+    KeepLog { rel: String, at: chrono::DateTime<chrono::Local> },
+    /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
+    /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).
+    Moved { old: std::path::PathBuf, new: std::path::PathBuf, follow: Follow },
+}
+
+pub use crate::core::app::files_field::{FieldAt, FieldMsg};
+
+/// What the docs group tells the root.
+#[derive(Debug)]
+pub enum Out {
+    /// What the library asks the root for: a flash, a file op, a file that went or moved.
+    Files(crate::core::app::Effect),
+    Editor(crate::core::editor::Out),
+    Reader(crate::core::editor::read::Out),
+    Find(crate::core::app::FindOut),
+    Tree(crate::core::app::TreeOut),
+    Work(crate::core::app::WorkOut),
+    Writes(crate::core::app::WritesOut),
+    Tabs(crate::core::tabs::Out),
+    /// The undo history changed: the history file is written again.
+    Logs,
+    /// What a key did in a field.
+    Typed(crate::text::field::Typed),
+    /// Ask the runtime to write `body` to `path`; `base`: what the file has before; `queued`: the
+    /// base is the body of the write before it, which waits (WRITE-2); `new`: a new note, which a
+    /// file that is there does not take (NOTE-35).
+    Write { path: std::path::PathBuf, body: crate::text::shared::Shared, base: Option<crate::text::shared::Shared>, queued: bool, new: bool },
+    /// A command that the library asks for: a load of the documents, a scan of the tree. It goes
+    /// to the runtime after the commands of the root.
+    Cmd(crate::core::app::Cmd),
+}
+
+/// What the tree tells: a scan goes on as a command.
+fn tree_said(out: crate::core::app::TreeOut) -> Out {
+    match out {
+        crate::core::app::TreeOut::Ask(cmd) => Out::Cmd(cmd),
+        out => Out::Tree(out),
+    }
+}
+
+impl Docs {
+    /// The docs group of a run, with the library of its documents.
+    pub fn of(files: Files) -> Docs {
+        Docs { files, ..Docs::default() }
+    }
+
+    /// The documents and the open one, the file tree, the find panel, the questions about a file.
+    pub fn files(&self) -> &Files {
+        &self.files
+    }
+
+    /// The note pane and the float.
+    pub fn writer(&self) -> &Writer {
+        &self.writer
+    }
+
+    /// The writes of documents that the runtime has not confirmed (WRITE-13).
+    pub(crate) fn writes(&self) -> &crate::core::app::Writes {
+        &self.writes
+    }
+
+    /// The backups that wait for the choice of the user (WRITE-23).
+    pub fn conflicts(&self) -> &crate::core::app::conflicts::Conflicts {
+        &self.conflicts
+    }
+
+    /// The load that waited when the model asked for the write of `text` to `path` still waits:
+    /// it may have read the file before the write ended (WRITE-31, S75-4, S75-9).
+    pub fn load_from_before(&self, path: &std::path::Path, text: &crate::text::shared::Shared) -> bool {
+        self.load_before.before(path, text, self.files.waiting_load())
+    }
+
+    /// The writes that wait for the answer of a move, each with the move, as its old and new names:
+    /// the exit names them when it gives them up (B4B-91).
+    pub fn writes_held_by_moves(&self) -> Vec<(std::path::PathBuf, (std::path::PathBuf, std::path::PathBuf))> {
+        self.moving.held_writes().map(|(path, after)| (path.clone(), after.clone())).collect()
+    }
+
+    /// The moves that the disk refused during a quit, with their words (B4B-90).
+    pub fn moves_refused(&self) -> &[String] {
+        &self.moving.2
+    }
+
+    /// A text of zendo that waits for the choice of a version and that no file holds: its path
+    /// (S74-20); the first of `texts_in_no_file`.
+    pub fn text_in_no_file(&self) -> Option<std::path::PathBuf> {
+        self.texts_in_no_file().into_iter().next()
+    }
+
+    /// Each document whose write waits for the choice of a version and whose text no file holds
+    /// (B4B-81).
+    pub fn texts_in_no_file(&self) -> Vec<std::path::PathBuf> {
+        let lost = |path: &&std::path::PathBuf| self.writes.text_of(path).is_some_and(|(_, latest)| self.conflicts.text_of_zendo(path) != Some(latest));
+        self.writes.held_paths().filter(lost).cloned().collect()
+    }
+
+    /// The loglets of the documents (UNDO-4).
+    pub fn logs(&self) -> &crate::setup::logs::Logs {
+        &self.logs
+    }
+
+    /// The delta and the visit that counts.
+    pub fn work(&self) -> &Work {
+        &self.work
+    }
+
+    /// The tabs of the note pane of agent session `session`, when it has some.
+    pub fn tabs(&self, session: usize) -> Option<&crate::core::tabs::Tabs> {
+        self.tabs.get(&session)
+    }
+
+    /// The tabs of each agent session.
+    pub fn all_tabs(&self) -> impl Iterator<Item = (usize, &crate::core::tabs::Tabs)> {
+        self.tabs.iter().map(|(session, tabs)| (*session, tabs))
+    }
+
+    /// A message of the writes: the writes of a path of which no write runs any more have their
+    /// loads no more (WRITE-31, S75-12).
+    fn writes_update(&mut self, msg: crate::core::app::WritesMsg) -> Vec<crate::core::app::WritesOut> {
+        let path = self.load_before.answered(&msg).cloned();
+        let outs = self.writes.update(msg);
+        path.filter(|path| !self.writes.runs(path)).into_iter().for_each(|path| self.load_before.forget(&path));
+        outs
+    }
+
+    fn outside(&mut self, path: std::path::PathBuf, disk: String, at: chrono::DateTime<chrono::Local>) -> Option<Vec<Out>> {
+        use crate::core::app::{WritesMsg, WritesOut};
+        let outs = self.writes_update(WritesMsg::Outside { path: path.clone(), disk: disk.clone() });
+        if let Some(WritesOut::Meets(own)) = outs.first() {
+            return Some(backups::keep_both(self, path, own.clone()));
+        }
+        let merged = crate::text::shared::Shared::from(outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?);
+        let text = merged.trim_end_matches('\n').to_string();
+        crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::External { path: path.clone(), text });
+        self.files.update(crate::core::app::FilesMsg::HasText { path: path.clone(), body: merged.clone(), at });
+        self.load_before.asked(&path, &merged, self.files.waiting_load());
+        Some(vec![loads::write(self, path, merged, (Some(disk.into()), false, false))])
+    }
+
+    /// The history of the editor goes to the store of the histories.
+    fn keep_log(&mut self, rel: String, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
+        let outs = crate::core::editor::update(&mut self.writer, crate::core::editor::Msg::History);
+        let Some((log, text)) = outs.into_iter().find_map(|o| if let crate::core::editor::Out::History { log, text } = o { Some((log, text)) } else { None }) else {
+            return vec![];
+        };
+        crate::core::app::logs_update(&mut self.logs, crate::core::app::LogsMsg::Put { rel, log, text, at });
+        vec![Out::Logs]
+    }
+
+
+    /// The message goes to its child; what the child tells goes to the root.
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        match msg {
+            // A document whose write waits has no news in a load: the writes tell the library.
+            Msg::Files(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, busy, .. }) => {
+                loads::seen_failed(self, ticket, (&notes, &gone, &busy));
+                let mut waiting = self.writes.waiting_paths();
+                waiting.extend(busy.iter().cloned());
+                let effects = self.files.update(crate::core::app::FilesMsg::Loaded { ticket, notes, gone, waiting, busy });
+                let loaded = |docs: &mut Self, e: &crate::core::app::Effect| if matches!(e, crate::core::app::Effect::Loaded) { backups::loaded_into_editors(docs) } else { Vec::new() };
+                effects.into_iter().flat_map(|e| loaded(self, &e).into_iter().chain(loads::said(self, e)).collect::<Vec<_>>()).collect()
+            }
+            Msg::Write { path, body, at, new } => loads::save(self, (path, body, new), at),
+            Msg::Outside { path, disk, at } => self.outside(path, disk, at).unwrap_or_default(),
+            Msg::Conflicts(msg, at) => backups::conflicts_msg(self, msg, at),
+            Msg::Moved { old, new, follow } => {
+                // A move that the core asks for waits for its answer; the undo of its refusal
+                // ends it (S76-27, S76-33).
+                match follow {
+                    Follow::Asked => self.moving.asked(&old, &new),
+                    Follow::Back => self.moving.answered(&new, &old),
+                    Follow::Now => {}
+                }
+                // The writes that waited for a move that went back go where the file is (B4B-90).
+                let back = if follow == Follow::Back { self.moving.writes_back(&new, &old) } else { Vec::new() };
+                self.files.update(crate::core::app::FilesMsg::Moved { old: old.clone(), new: new.clone() });
+                moves::follow(self, old, new, follow == Follow::Now);
+                back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
+            }
+            Msg::Large(event) => self.large.event(event),
+            Msg::MoveRefused(words) => {
+                self.moving.2.push(words);
+                vec![]
+            }
+            Msg::TreeMove { old, target, asked } => {
+                self.moving.tree_move(old, target, asked);
+                vec![]
+            }
+            Msg::KeepLog { rel, at } => self.keep_log(rel, at),
+            Msg::Files(msg) => {
+                let effects = self.files.update(msg);
+                effects.into_iter().flat_map(|e| moves::files_said(self, e)).collect()
+            }
+            Msg::Tabs { session, msg } => vec![Out::Tabs(self.tabs.entry(session).or_default().update(msg))],
+            Msg::TabsLoaded(saved) => {
+                self.tabs = saved.iter().map(|(session, tabs)| (*session, tabs.into())).collect();
+                vec![]
+            }
+            Msg::TabsRenamed { old, new, sessions } => {
+                let rename = |tabs: &mut crate::core::tabs::Tabs| drop(tabs.update(crate::core::tabs::Msg::Rename { old: old.clone(), new: new.clone() }));
+                self.tabs.iter_mut().filter(|(session, _)| sessions.contains(session)).for_each(|(_, tabs)| rename(tabs));
+                vec![]
+            }
+            Msg::Writes(crate::core::app::WritesMsg::Ended { path, done }) => loads::ended(self, path, done),
+            Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
+            Msg::Logs(msg) => crate::core::app::logs_update(&mut self.logs, msg).then_some(Out::Logs).into_iter().collect(),
+            Msg::Field { at, msg } => crate::core::app::files_field::update(&mut self.files, crate::core::app::files_field::Msg { at, what: msg }).map(Out::Typed).into_iter().collect(),
+            Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
+            Msg::Tree(msg) => crate::core::app::files_tree::update(&mut self.files, msg).into_iter().map(tree_said).collect(),
+            Msg::Find(msg) => crate::core::app::files_find::update(&mut self.files, msg).into_iter().map(Out::Find).collect(),
+            Msg::Reader(msg) => crate::core::editor::read::update(&mut self.writer, msg).into_iter().map(Out::Reader).collect(),
+            Msg::Editor(msg) => crate::core::editor::update(&mut self.writer, msg).into_iter().map(Out::Editor).collect(),
+        }
+    }
+}
+
+mod backups;
+pub mod large;
+mod loads;
+mod move_names;
+mod moves;
+pub use moves::Follow;
+
+#[cfg(test)]
+#[path = "docs_tests.rs"]
+mod tests;

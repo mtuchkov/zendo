@@ -1,7 +1,7 @@
 use super::*;
 
 fn folder(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-fonts-mod-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-fonts-mod-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

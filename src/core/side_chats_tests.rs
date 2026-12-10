@@ -1,0 +1,148 @@
+use super::*;
+
+/// Open a side chat of session `s`: its key.
+fn open(sides: &mut SideChats, s: usize) -> Option<String> {
+    match sides.update(Msg::Open { session: s }).pop() {
+        Some(Out::Opened { key, .. }) => Some(key),
+        _ => None,
+    }
+}
+
+fn open_fork(sides: &mut SideChats, s: usize, n: usize, show: bool) -> Option<String> {
+    match sides.update(Msg::OpenFork { session: s, id: crate::board::ids::fork(s, n), show }).pop() {
+        Some(Out::Opened { key, .. }) => Some(key),
+        _ => None,
+    }
+}
+
+fn question(text: &str) -> Box<Outgoing> {
+    Box::new(Outgoing { question: text.into(), text: text.into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 0, fresh: false })
+}
+
+// ASIDE-7: `/side` and `/btw` are commands of zendo with an optional question.
+#[test]
+fn side_and_btw_are_commands_of_zendo() {
+    assert_eq!(strip_side("/side what does it do?"), Some("what does it do?"));
+    assert_eq!(strip_side("/btw why"), Some("why"));
+    assert_eq!(strip_side("/side"), Some(""));
+    assert_eq!(strip_side("/sidebar"), None);
+    assert_eq!(strip_side("a /side b"), None);
+}
+
+// ASIDE-8, ASIDE-22: an agent session has at most 5 side chats; a new one shows.
+#[test]
+fn a_session_has_at_most_five_side_chats() {
+    let mut s = SideChats::default();
+    let keys: Vec<String> = (0..MOST).map(|_| open(&mut s, 2).unwrap()).collect();
+    assert_eq!(s.shown(2), keys.last().map(String::as_str));
+    assert!(matches!(s.update(Msg::Open { session: 2 }).pop(), Some(Out::Full)));
+    assert!(s.of(1).is_empty(), "the side chats belong to their session");
+    assert!(keys.iter().all(|k| is_side(k)) && !is_side("(chat 2)"));
+    assert_eq!(s.session_of(&keys[0]), Some(2));
+}
+
+// ASIDE-9: a side chat is named by its number, then by the first words of its first question.
+#[test]
+fn a_side_chat_is_named_by_its_first_question() {
+    let mut s = SideChats::default();
+    let key = open(&mut s, 0).unwrap();
+    assert_eq!(s.get(&key).unwrap().label(), "side 1");
+    s.update(Msg::Forking { key: key.clone(), out: question("what does the parser do with tabs"), waits: false });
+    s.update(Msg::Forking { key: key.clone(), out: question("another question"), waits: false });
+    assert_eq!(s.get(&key).unwrap().label(), "side 1 what does the parser");
+}
+
+// ASIDE-11, ASIDE-19: the tabs go round with the thread first; a closed side chat shows the thread.
+#[test]
+fn the_tabs_go_round_and_a_close_shows_the_thread() {
+    let mut s = SideChats::default();
+    let (a, b) = (open(&mut s, 1).unwrap(), open(&mut s, 1).unwrap());
+    s.update(Msg::Step { session: 1, back: false });
+    assert_eq!(s.shown(1), None, "after the last tab comes the thread");
+    s.update(Msg::Step { session: 1, back: false });
+    assert_eq!(s.shown(1), Some(a.as_str()));
+    s.update(Msg::Step { session: 1, back: true });
+    s.update(Msg::Step { session: 1, back: true });
+    assert_eq!(s.shown(1), Some(b.as_str()));
+    assert!(matches!(s.update(Msg::Close(b.clone())).pop(), Some(Out::Closed { .. })));
+    assert_eq!(s.shown(1), None);
+    assert_eq!(s.of(1).len(), 1);
+    let c = open(&mut s, 1).unwrap();
+    assert_ne!(c, b, "a key is not used twice");
+}
+
+// ASIDE-9, ASIDE-12: the number of a side chat is not used twice in its session, and each tab has
+// a chat input of its own, which goes with it.
+#[test]
+fn a_number_and_an_input_are_not_used_twice() {
+    let mut s = SideChats::default();
+    let (a, _) = (open(&mut s, 0).unwrap(), open(&mut s, 0).unwrap());
+    let Some(Out::Closed { input, .. }) = s.update(Msg::Close(a)).pop() else { panic!("closed") };
+    let c = open(&mut s, 0).unwrap();
+    let labels: Vec<String> = s.of(0).iter().map(Side::label).collect();
+    assert_eq!(labels, ["side 2", "side 3"], "{c}");
+    assert!(s.of(0).iter().all(|x| x.input() >= SESSIONS && x.input() != input));
+}
+
+// FORK-1, ASIDE-9, ASIDE-22: a fork is a tab by its id; a session has at most 5 forks beside its
+// side chats.
+#[test]
+fn forks_are_tabs_by_their_ids() {
+    let mut s = SideChats::default();
+    let side = open(&mut s, 0).unwrap();
+    let keys: Vec<String> = (0..MOST).map(|n| open_fork(&mut s, 0, n, n == 0).unwrap()).collect();
+    assert_eq!(keys[0], "(fork 0-0)");
+    assert_eq!(fork_id(&keys[1]), Some(crate::board::ids::fork(0, 1)));
+    assert_eq!(open_fork(&mut s, 0, 9, false), None);
+    assert!(open(&mut s, 0).is_some(), "side chats count apart");
+    s.update(Msg::Forking { key: keys[0].clone(), out: question("try the other parser"), waits: true });
+    assert_eq!(s.get(&keys[0]).unwrap().label(), "0-0 try the other parser");
+    assert!(s.get(&keys[0]).unwrap().waits());
+    assert_eq!(s.forks().count(), MOST);
+    assert!(is_tab(&keys[0]) && is_tab(&side) && !is_tab("(chat)"));
+}
+
+// FORK-6: `/fork` is a command of zendo with an optional question.
+#[test]
+fn fork_is_a_command_of_zendo() {
+    assert_eq!(strip_fork("/fork try it"), Some("try it"));
+    assert_eq!(strip_fork("/fork"), Some(""));
+    assert_eq!(strip_fork("/forked"), None);
+}
+
+// ASIDE-3, FORK-11: only the first question of a tab takes its boundary.
+#[test]
+fn the_boundary_goes_once() {
+    let mut s = SideChats::default();
+    let side = open(&mut s, 0).unwrap();
+    let fork = open_fork(&mut s, 0, 0, false).unwrap();
+    assert!(matches!(s.update(Msg::Bound(side.clone())).pop(), Some(Out::Boundary(b)) if b == BOUNDARY));
+    assert!(s.update(Msg::Bound(side)).is_empty());
+    assert!(matches!(s.update(Msg::Bound(fork)).pop(), Some(Out::Boundary(b)) if b.contains("zendo session 0-0") && b.contains(".worktrees/0-0")));
+}
+
+// FORK-19, HISTORY-12: a second press of the same action within a few seconds confirms it, once.
+#[test]
+fn a_second_press_confirms_once() {
+    let mut s = SideChats::default();
+    let at = Instant::now();
+    let press = |s: &mut SideChats, what: &str, at| s.update(Msg::Press { what: what.into(), at }).pop();
+    assert!(press(&mut s, "new thread", at).is_none());
+    s.update(Msg::Pressed { what: "new thread".into(), at });
+    assert!(press(&mut s, "close (fork 0-0)", at).is_none(), "another action does not confirm");
+    s.update(Msg::Pressed { what: "new thread".into(), at });
+    assert!(matches!(press(&mut s, "new thread", at + Duration::from_secs(2)), Some(Out::Again)));
+    assert!(press(&mut s, "new thread", at + Duration::from_secs(3)).is_none(), "once");
+    s.update(Msg::Pressed { what: "new thread".into(), at });
+    assert!(press(&mut s, "new thread", at + CONFIRM).is_none(), "too late");
+}
+
+// FORK-2, FORK-16: the notices of the forks wait for the thread of their parent, and go once.
+#[test]
+fn the_notices_wait_for_their_thread() {
+    let mut s = SideChats::default();
+    s.update(Msg::Tell { session: 1, text: "from zendo · fork 1-0".into() });
+    assert!(matches!(s.update(Msg::TakeTells(0)).pop(), Some(Out::Tells(t)) if t.is_empty()));
+    assert!(matches!(s.update(Msg::TakeTells(1)).pop(), Some(Out::Tells(t)) if t.len() == 1));
+    assert!(matches!(s.update(Msg::TakeTells(1)).pop(), Some(Out::Tells(t)) if t.is_empty()));
+}

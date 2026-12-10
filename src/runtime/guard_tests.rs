@@ -1,0 +1,162 @@
+//! The failure of a command that panics, for each kind of answer.
+use super::*;
+
+fn panics(_: Cmd, _: &Context) -> Vec<Msg> {
+    panic!("a defect in a command");
+}
+
+fn failed(command: Cmd) -> Vec<Msg> {
+    guarded(panics, command, &Context::default())
+}
+
+// COMMAND-2, FAIL-1, FAIL-2: a write that panics answers as a write that failed: the core shows
+// the failure and keeps the text as not saved.
+#[test]
+fn a_write_that_panics_answers_with_its_failure() {
+    let note = failed(Cmd::WriteNote { path: "/r/a.md".into(), body: "text".into(), base: None, queued: false, new: false });
+    assert!(matches!(&note[..], [Msg::NoteWritten { path, result: Err(error) }] if path.ends_with("a.md") && error.contains("a defect in a command")), "{note:?}");
+    let state = failed(Cmd::Write { file: Own::State, text: "{}".into() });
+    assert!(matches!(&state[..], [Msg::Wrote { file: Own::State, failure: Some(error) }] if error.contains("a defect in zendo")), "{state:?}");
+    let file = failed(Cmd::File(FileOp::Delete { path: "/r/a.md".into() }));
+    assert!(matches!(&file[..], [Msg::FileDone { op: FileOp::Delete { .. }, result: Err(Refusal::Failed(_)) }]), "{file:?}");
+}
+
+// COMMAND-2, FAIL-1: an answer that holds no failure ends the wait of the core, and the failure
+// comes beside it; a command with no answer tells its failure alone. The name is the kind of the
+// command, with none of its data.
+#[test]
+fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
+    let wrap = crate::core::app::Wrap::Prose(80);
+    let open = failed(Cmd::OpenDocument { ticket: 7, path: "/r/a.md".into(), text: Some("a secret text".into()), wrap, visible: crate::core::app::Visible { line: 0, lead: 0, height: 10 } });
+    assert!(matches!(&open[..], [Msg::DocumentOpened { ticket: 7, kept: None, read: None, .. }, Msg::CommandFailed { command, error }] if command == "OpenDocument" && error.contains("a defect in a command")), "{open:?}");
+    let tips = failed(Cmd::LoadTips { config: Default::default(), profile: None });
+    assert!(matches!(&tips[..], [Msg::CommandFailed { command, .. }] if command == "LoadTips"), "{tips:?}");
+    assert_eq!(name_of(&Cmd::Ring), "Ring");
+}
+
+// A6b draft (read off the loop), FAIL-1: a scan or a read of a large document that panics answers
+// with its ticket and the failure, so that the document does not wait for it.
+#[test]
+fn a_read_of_a_large_document_that_panics_answers_its_ticket() {
+    use crate::core::docs::large::{Failure, LargeCmd, LargeMsg};
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let read = crate::text::windows::Read { kind: crate::text::windows::Kind::Place, bytes: 0..64 };
+    let part = crate::core::docs::large::Part::Place;
+    let answer = failed(Cmd::Large(LargeCmd::Read { doc: 2, part, ticket, path: "/r/big.md".into(), read, check: Box::default() }));
+    assert!(matches!(&answer[..], [Msg::Large(LargeMsg::Read { doc: 2, ticket: t, answer: Err(Failure::Failed(error)), .. })] if *t == ticket && error.contains("a defect")), "{answer:?}");
+    let scan = failed(Cmd::Large(LargeCmd::Index { doc: 2, ticket, path: "/r/big.md".into(), known: None, held: Vec::new() }));
+    assert!(matches!(&scan[..], [Msg::Large(LargeMsg::Indexed { doc: 2, answer: Err(Failure::Failed(_)), .. })]), "{scan:?}");
+}
+
+// A command that does not panic gives its messages as they are.
+#[test]
+fn a_command_that_ends_gives_its_messages() {
+    fn tells(_: Cmd, _: &Context) -> Vec<Msg> {
+        vec![Msg::Tick]
+    }
+    assert!(matches!(&guarded(tells, Cmd::Ring, &Context::default())[..], [Msg::Tick]));
+}
+
+// COMMAND-2, FAIL-1 (R2C-20): each command whose answer the core waits for gives that answer
+// when it panics, so the wait of the core ends: the answer of "nothing found" with the failure
+// beside it, or the answer that holds the failure.
+#[test]
+fn each_command_with_an_answer_gives_it_when_it_panics() {
+    let told = |messages: &[Msg]| matches!(messages.last(), Some(Msg::CommandFailed { error, .. }) if error.contains("a defect in a command"));
+    let state = failed(Cmd::LoadState { root: "/r".into() });
+    assert!(matches!(&state[..], [Msg::StateLoaded(saved), _] if saved.state.show_recap) && told(&state), "the state of a first start: {state:?}");
+    let files = failed(Cmd::ListFiles { root: "/r".into(), session: 2 });
+    assert!(matches!(&files[..], [Msg::FilesListed { session: 2, files }, _] if files.is_empty()) && told(&files), "{files:?}");
+    let folders = failed(Cmd::ListFolders { root: "/r".into(), parent: "docs".into() });
+    assert!(matches!(&folders[..], [Msg::FoldersListed { parent, .. }, _] if parent == "docs") && told(&folders), "{folders:?}");
+    let recap = failed(Cmd::RecapInput { root: "/r".into(), candidates: Vec::new(), auto: true });
+    assert!(matches!(&recap[..], [Msg::RecapInput { auto: true, input: None }, _]) && told(&recap), "{recap:?}");
+    let dropped = failed(Cmd::DroppedFiles { text: "a.md".into() });
+    assert!(matches!(&dropped[..], [Msg::Dropped { text, files: None }, _] if text == "a.md") && told(&dropped), "{dropped:?}");
+    let more = [failed(Cmd::HashFiles { ticket: crate::core::app::Latest::<()>::default().start().0, root: "/r".into(), known: Vec::new() }), failed(Cmd::FindMeta { paths: Vec::new() })];
+    assert!(matches!(&more[0][..], [Msg::FilesMarked { .. }, _]) && matches!(&more[1][..], [Msg::FindMeta(_), _]), "{more:?}");
+    let structure = failed(Cmd::LoadStructure { root: "/r".into() });
+    assert!(matches!(&structure[..], [Msg::StructureLoaded(now)] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))), "{structure:?}");
+}
+
+// COMMAND-2, FAIL-1, SUB-3 (R2C-20): a look and a scan that the core asked for run on threads of
+// the sources: a panic there sends the failure too, and the scan its answer, which the tree
+// waits for.
+#[test]
+fn a_look_and_a_scan_that_panic_send_their_failure() {
+    use crate::docs::tree::{Scan, Want};
+    let (sink, mut answers) = tokio::sync::mpsc::unbounded_channel();
+    caught(&sink, &Cmd::LookAtDisk(Default::default()), || panic!("a defect in a look"));
+    let look = answers.try_recv();
+    assert!(matches!(&look, Ok(Msg::CommandFailed { command, error }) if command == "LookAtDisk" && error.contains("a defect in a look")), "{look:?}");
+    let scan = Scan { root: "/r".into(), want: Want::Under { under: "docs".into(), text: false }, notes: None, named: Vec::new() };
+    caught(&sink, &Cmd::ScanTree(scan.clone()), || panic!("a defect in a scan"));
+    let (answer, failure) = (answers.try_recv(), answers.try_recv());
+    assert!(matches!(&answer, Ok(Msg::TreeScanned(found)) if found.scan == scan && matches!(&found.changes, Some(Err(error)) if error.contains("a defect in a scan"))), "{answer:?}");
+    assert!(matches!(failure, Ok(Msg::CommandFailed { .. })));
+    caught(&sink, &Cmd::Ring, || {});
+    assert!(answers.try_recv().is_err(), "a work that ends sends nothing");
+}
+
+// COMMAND-2, FAIL-1 (R2C-21): a command of the board that panics gives the link its answer, no
+// news at the place where the link reads: the link is free again and sends its next command.
+#[test]
+fn the_board_asks_again_after_a_command_that_panics() {
+    use crate::core::board_link::{BoardLink, Msg as Link, Out};
+    let mut b = BoardLink::open("/board", "r".into());
+    let asks = |b: &mut BoardLink| {
+        b.update(Link::Stirred(Vec::new()));
+        b.update(Link::Tick { sessions: Vec::new(), offline: false });
+        b.update(Link::Send).into_iter().find_map(|out| if let Out::Command(command) = out { Some(command) } else { None })
+    };
+    let first = asks(&mut b).expect("the first command of the board");
+    assert!(asks(&mut b).is_none(), "one command of the board at a time");
+    let at = first.at;
+    let answers = failed(Cmd::Board(first));
+    let answers: [Msg; 2] = answers.try_into().expect("the answer of the board and the failure");
+    let [Msg::Board(news), Msg::CommandFailed { command, .. }] = answers else { panic!("not the answer of the board") };
+    assert_eq!((command.as_str(), news.offset, news.file, news.reset, news.lines.len()), ("Board", at.0, at.1, false, 0));
+    b.update(Link::News(*news));
+    assert!(asks(&mut b).is_some(), "after the answer of the command that failed the board sends its next command");
+}
+
+// COMMAND-2, FAIL-1 (R2C-22): a command of the board that panics loses no decision of the user.
+// The choice of the user for a task, and the landing of a message, go again with the next
+// command of the link, one time; a post, the end of a thread and a claim do not go twice.
+#[test]
+fn the_choice_of_the_user_goes_again_after_a_board_command_that_panics() {
+    use crate::board::Event;
+    use crate::core::app::BoardAsk;
+    use crate::core::board_link::{BoardLink, Cmd as BoardCmd, Msg as Link, Out};
+    let choice = Event::Choice { msg: "m1".into(), to: Some(2) };
+    let asks = vec![
+        BoardAsk::Poll,
+        BoardAsk::Append(vec![choice.clone(), Event::ThreadEnd { repo: "r".into(), session: 1 }]),
+        BoardAsk::Claim(vec![(0, vec!["m2".into()])]),
+        BoardAsk::Land { session: 0, ids: vec!["m3".into()] },
+    ];
+    let news = |command: BoardCmd| match failed(Cmd::Board(command)).into_iter().next() {
+        Some(Msg::Board(news)) => *news,
+        other => panic!("not the answer of the board: {other:?}"),
+    };
+    let mut b = BoardLink::open("/board", "r".into());
+    let sent = |b: &mut BoardLink| b.update(Link::Send).into_iter().find_map(|out| if let Out::Command(command) = out { Some(command) } else { None });
+    b.update(Link::News(news(BoardCmd { dir: "/board".into(), repo: "r".into(), at: (0, 0), asks })));
+    let next = sent(&mut b).expect("the next command of the board");
+    assert!(matches!(&next.asks[..], [BoardAsk::Append(events), BoardAsk::Land { session: 0, ids }] if events[..] == [choice.clone()] && ids[..] == ["m3".to_string()]), "the choice and the landing go again, and nothing else: {:?}", next.asks);
+    // The same asks fail again: they went again one time, and the link is free.
+    b.update(Link::News(news(next)));
+    assert!(sent(&mut b).is_none(), "the asks of a command that failed two times do not go a third time");
+    b.update(Link::Stirred(Vec::new()));
+    b.update(Link::Tick { sessions: Vec::new(), offline: false });
+    assert!(sent(&mut b).is_some_and(|command| matches!(&command.asks[..], [BoardAsk::Poll])), "the link asks on");
+}
+
+// COMMAND-2, FAIL-1, VIEW-7 (D26-1): a diff of the delta pane that panics answers that it failed,
+// with the key of its input: the model can ask again and keeps the diff it shows.
+#[test]
+fn a_diff_that_panics_answers_that_it_failed() {
+    let ask = crate::text::decor::DiffAsk { key: 7, path: "/r/a.md".into(), label: String::new(), old: String::new(), new: String::new(), width: 40 };
+    let answers = failed(Cmd::Diff(Box::new(ask)));
+    assert!(matches!(&answers[..], [Msg::DiffFailed(7), Msg::CommandFailed { .. }]), "{answers:?}");
+}

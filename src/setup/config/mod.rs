@@ -1,6 +1,8 @@
 //! User config in `~/.zendo/config.toml`, written by `zendo setup`; the user can edit it.
 
 mod agent_env;
+mod change;
+mod cut;
 mod envrc;
 mod keys_write;
 pub mod layers;
@@ -12,11 +14,14 @@ mod paths;
 mod profile;
 mod read;
 mod scan;
+mod settings_read;
 mod sizes;
 pub mod trust;
 mod trust_save;
 mod write;
 
+pub use change::{failure, left_backup, left_backups};
+pub(crate) use change::{change_file, change_in_folder};
 pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, main_checkout, select_profile};
 pub use envrc::read_envrc;
 pub use keys_write::write_keys;
@@ -24,6 +29,8 @@ pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
 pub use read::Problem;
+pub(crate) use settings_read::{chosen, read_settings, refuse_blind, refuse_unread};
+pub use settings_read::{held_notices, untold_notices};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -103,8 +110,14 @@ const CONFIG_HEAD: &str = "# zendo config. `zendo setup` writes it, and you can 
 impl UserConfig {
     /// The keymap file of the user, when the config names one; `~/` is the home folder.
     pub fn keymap_file(&self) -> Result<Option<crate::keys::KeyConfig>, String> {
+        self.keymap_file_in(&crate::atomic::user_locks())
+    }
+
+    /// As `keymap_file`, read under the shared lock of zendo in `locks` (WRITE-17, A3R-21).
+    pub fn keymap_file_in(&self, locks: &Path) -> Result<Option<crate::keys::KeyConfig>, String> {
         let Some(path) = self.keymap_path() else { return Ok(None) };
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
+        let bytes = read_settings(locks, &path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
+        let text = String::from_utf8(bytes).map_err(|e| format!("keymap {}: {e}", path.display()))?;
         toml::from_str(&text).map(Some).map_err(|e| format!("keymap {}: {}", path.display(), e.to_string().lines().next().unwrap_or("")))
     }
 
@@ -116,13 +129,7 @@ impl UserConfig {
 
     /// The keymap of the user: the keymap file, then `[keys]`. Also what is wrong in them.
     pub fn keymap(&self) -> (crate::keys::Keymap, Vec<String>) {
-        let (file, read_problem) = match self.keymap_file() {
-            Ok(f) => (f, None),
-            Err(e) => (None, Some(e)),
-        };
-        let (map, mut problems) = crate::keys::Keymap::new(file.as_ref(), &self.keys);
-        problems.extend(read_problem);
-        (map, problems)
+        self.keymap_in(&crate::atomic::user_locks())
     }
     /// The model that names the agent sessions of an agent of `kind`: the one of `[name_models]`,
     /// else `haiku` for Claude and `luna` for Codex (NAMES-12, NAMES-13).
@@ -158,7 +165,13 @@ impl UserConfig {
     /// The config in `path`, and the lines with an error (CMD-17, CMD-18). A file that zendo cannot
     /// read is one problem without a line.
     pub fn read_from(path: &Path) -> (Self, Vec<Problem>) {
-        match std::fs::read(path) {
+        Self::read_in(&crate::atomic::user_locks(), path)
+    }
+
+    /// As `read_from`, read under the shared lock of zendo in `locks`: a write of a second zendo
+    /// that is halfway ends first, with a brief wait (WRITE-17, A3R-10, A3R-20).
+    pub fn read_in(locks: &Path, path: &Path) -> (Self, Vec<Problem>) {
+        match read_settings(locks, path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Self::default(), Vec::new()),
             Err(e) => (Self::default(), vec![Problem { line: None, error: e.to_string() }]),
             Ok(bytes) => read::read_text(&String::from_utf8_lossy(&bytes)),
@@ -171,46 +184,48 @@ impl UserConfig {
     }
 
     /// Change settings in `path` with `change` and save them: only their lines change (CMD-19).
-    pub fn update(path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
-        let mut cfg = Self::load_from(path);
-        let before = cfg.copy();
-        change(&mut cfg);
-        cfg.save_changes(path, &before)
+    /// The read, the change and the write are under the lock of the file in `locks` (WRITE-17),
+    /// `atomic::user_locks` in the program, so that no change of a second zendo is lost.
+    pub fn update(locks: &Path, path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
+        no_file(path).and_then(|()| refuse_blind(locks, path))?;
+        change::change_in_folder(locks, path, |bytes| {
+            let mut cfg = Self::of_bytes(bytes);
+            let before = cfg.copy();
+            change(&mut cfg);
+            Ok(Some(cfg.edited(bytes, &before)))
+        })
     }
 
     /// Save in `path` the settings that differ from `before`: only their lines change, every other
-    /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first.
-    pub fn save_changes(&self, path: &Path, before: &Self) -> Result<(), String> {
-        self.save_over(path, read_file(path)?, before)
+    /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first. The
+    /// text is read and written under the lock of the file in `locks` (WRITE-17, ADR 0029).
+    pub fn save_changes(&self, locks: &Path, path: &Path, before: &Self) -> Result<(), String> {
+        no_file(path)?;
+        change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before))))
     }
 
-    /// Save in `path`, whose text is `bytes` (None: no file), the settings that differ from
-    /// `before`.
-    pub(super) fn save_over(&self, path: &Path, bytes: Option<Vec<u8>>, before: &Self) -> Result<(), String> {
-        if path.as_os_str().is_empty() {
-            return Err("no config file".into());
+    /// The settings of the file text `bytes`; the defaults for no file.
+    pub(super) fn of_bytes(bytes: Option<&[u8]>) -> Self {
+        bytes.map(|b| read::read_text(&String::from_utf8_lossy(b)).0).unwrap_or_default()
+    }
+
+    /// The file text `bytes` (none: no file) with the settings that differ from `before`: only
+    /// their lines change (CMD-19); a new file gets its head comment first.
+    pub(super) fn edited(&self, bytes: Option<&[u8]>, before: &Self) -> Vec<u8> {
+        match bytes {
+            Some(bytes) => write::edit_bytes(bytes, before, self),
+            None => [CONFIG_HEAD.as_bytes(), &write::edit_bytes(&[], before, self)].concat(),
         }
-        let (head, bytes) = match bytes {
-            Some(bytes) => (&[][..], bytes),
-            None => (CONFIG_HEAD.as_bytes(), Vec::new()),
-        };
-        let write = || -> std::io::Result<()> {
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            crate::atomic::write(path, [head, &write::edit_bytes(&bytes, before, self)].concat())
-        };
-        write().map_err(|e| format!("cannot write {}: {e}", path.display()))
     }
 
-    /// Write the whole file: only for a new file. To change a file of the user, use `update` or
-    /// `save_changes` (CMD-19).
-    pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
+    /// Write the whole file, in place under its lock in `locks` (ADR 0029): only for a new file. To
+    /// change a file of the user, use `update` or `save_changes` (CMD-19).
+    pub fn save_to(&self, locks: &Path, path: &Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
-        crate::atomic::write(path, format!("{CONFIG_HEAD}{text}"))
+        crate::atomic::in_place(locks, path, format!("{CONFIG_HEAD}{text}"))
     }
 }
 
@@ -268,13 +283,9 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
 #[cfg(test)]
 #[path = "properties_tests.rs"]
 mod properties;
-/// The bytes of the file `path`; None when it is not there.
-pub(super) fn read_file(path: &Path) -> Result<Option<Vec<u8>>, String> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
-    }
+/// A save needs a config file: an empty path is none.
+fn no_file(path: &Path) -> Result<(), String> {
+    if path.as_os_str().is_empty() { Err("no config file".into()) } else { Ok(()) }
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ children:
   - "files-actions.md"
   - "files-code.md"
   - "files-worktree.md"
+  - "files-worktree-changes.md"
   - "files-worktree-recap.md"
   - "files-worktree-note.md"
   - "files-session-doc.md"
@@ -40,6 +41,7 @@ The children of this document hold the details:
 | [Actions](files-actions.md)           | The filter, rename, move, delete, new file and folder, add to the chat   |
 | [Code files](files-code.md)           | How a file that is not markdown shows in the note pane                   |
 | [Worktree views](files-worktree.md)   | The worktree of the agent session and its changed files                  |
+| [Kinds of change](files-worktree-changes.md) | New, changed, deleted and moved files in the worktree changed view, and the way between the places of a move |
 | [Worktree recap](files-worktree-recap.md) | The recap of the changes of the worktree, and when it refreshes |
 | [Document of the session](files-worktree-note.md) | The version of the open document that the note pane shows and the agent gets |
 | [Last document of a session](files-session-doc.md) | The document that a session opens again when the user goes back to it |

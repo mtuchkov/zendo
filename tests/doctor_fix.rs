@@ -14,7 +14,7 @@ fn make_repo(dir: &Path) {
 }
 
 fn repo(name: &str) -> (PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("zendo-fix-{name}-{}", std::process::id()));
+    let base = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-fix-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&base);
     let root = base.join("repo");
     std::fs::create_dir_all(root.join("docs")).unwrap();
@@ -186,4 +186,51 @@ fn init_outside_a_repository_fails() {
     assert!(out.contains("not a git repository"), "{out}");
     let written: Vec<PathBuf> = zendo_files(&root, &home).into_iter().filter(|f| f.exists()).collect();
     assert!(written.is_empty(), "init writes no file: {written:?}\n{out}");
+}
+
+// WRITE-17, ADR 0029, CMD-16: the command line takes the locks of the files of the user in the
+// folder of the runtime, `~/.zendo/locks`: while a zendo holds the lock of `CLAUDE.md`, `zendo
+// init` does not write it, and says so.
+#[test]
+fn init_waits_for_the_lock_of_the_runtime() {
+    let (root, home) = repo("init-lock");
+    let held = zendo::atomic::lock(&home.join(".zendo/locks"), &root.join("CLAUDE.md")).unwrap();
+    let (ok, out) = zendo(&root, &home, &["init"]);
+    drop(held);
+    assert!(!ok && out.contains("cannot write") && out.contains("CLAUDE.md"), "{out}");
+    assert!(!root.join("CLAUDE.md").exists(), "{out}");
+    assert!(root.join("project-structure.toml").exists(), "the other files are written: {out}");
+}
+
+// WRITE-5, ADR 0029, STRUCT-2: the fix of zendo goes in place into the structure file, so a second
+// hard link sees it.
+#[cfg(unix)]
+#[test]
+fn the_fix_of_zendo_keeps_the_identity_of_the_file() {
+    let (root, home) = repo("quick-in-place");
+    let (file, link) = (root.join("project-structure.toml"), root.parent().unwrap().join("second.toml"));
+    std::fs::write(&file, "# mine\n[[entry]]\npath = \"./docs\"\ndescription = \"Docs.\"\n").unwrap();
+    std::fs::hard_link(&file, &link).unwrap();
+    let (ok, out) = doctor(&root, &home, &["--fix"]);
+    assert!(ok && out.contains("zendo fixed"), "{out}");
+    assert!(std::fs::read_to_string(&link).unwrap().contains("about = \"Docs.\""), "the second link sees the fix: {out}");
+}
+
+// WRITE-23, WRITE-26, FAIL-6, FAIL-7, A3R-2: a write of the config stopped halfway and left the
+// backup `config.toml~~`: the start and `zendo doctor` name the two files and the step, doctor
+// fails its line `config`, and neither file changes.
+#[test]
+fn doctor_names_a_left_backup_of_the_config() {
+    let (root, home) = repo("left-backup");
+    let config = home.join(".zendo/config.toml");
+    let whole = std::fs::read_to_string(&config).unwrap();
+    let backup = home.join(".zendo/config.toml~~");
+    std::fs::write(&config, "# mine\nwid").unwrap();
+    std::fs::write(&backup, &whole).unwrap();
+    let (ok, out) = doctor(&root, &home, &[]);
+    assert!(!ok, "doctor fails: {out}");
+    let named = format!("{} holds the text of {}", backup.display(), config.display());
+    assert!(out.contains(&format!("zendo: {named}")), "the start names it: {out}");
+    assert!(out.lines().any(|l| l.contains("config") && l.contains(&named) && l.contains("then delete")), "the line config names it: {out}");
+    assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(&backup).unwrap()), ("# mine\nwid".to_string(), whole));
 }

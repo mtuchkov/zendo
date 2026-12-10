@@ -1,0 +1,137 @@
+//! "Here is what I want to say": `ctrl-shift-s` marks a place in the note with an arrow, and the chat asks
+//! the agent to turn the idea of the user into text that connects with the paragraphs around it.
+//! With a selection, the agent writes the selection again.
+use super::*;
+
+/// The question when the user sends the chip of say here alone.
+pub const SAY_HERE: &str = "Write here what fits between the paragraph above and the paragraph below.";
+pub const SAY_DIFFERENTLY: &str = "Write the selected text again, clearer and shorter.";
+
+/// The chip of say here: what the agent does, and the line of the mark, as `write here :386`.
+fn say_label(rewrite: bool, line: usize) -> String {
+    format!("{} :{}", if rewrite { "rewrite this" } else { "write here" }, line + 1)
+}
+
+fn blank(lines: &[&str], i: usize) -> bool {
+    lines.get(i).is_none_or(|l| l.trim().is_empty())
+}
+
+/// The paragraph at line `i`: its first and last line. `None` on a blank line.
+pub fn paragraph(lines: &[&str], i: usize) -> Option<(usize, usize)> {
+    if blank(lines, i) {
+        return None;
+    }
+    let start = (0..=i).rev().take_while(|k| !blank(lines, *k)).last()?;
+    let end = (i..lines.len()).take_while(|k| !blank(lines, *k)).last()?;
+    Some((start, end))
+}
+
+/// The paragraph that ends before line `i`.
+fn paragraph_before(lines: &[&str], i: usize) -> Option<(usize, usize)> {
+    (0..i).rev().find(|k| !blank(lines, *k)).and_then(|k| paragraph(lines, k))
+}
+
+/// The paragraph that starts after line `i`.
+fn paragraph_after(lines: &[&str], i: usize) -> Option<(usize, usize)> {
+    (i + 1..lines.len()).find(|k| !blank(lines, *k)).and_then(|k| paragraph(lines, k))
+}
+
+fn quote(lines: &[&str], p: Option<(usize, usize)>) -> String {
+    match p {
+        Some((a, b)) => lines[a..=b].iter().map(|l| format!("> {l}\n")).collect(),
+        None => "(none)\n".to_string(),
+    }
+}
+
+/// Where the cursor is, for the agent: the line and the column, from 1.
+fn cursor_place(rel: &str, (line, col): (usize, usize)) -> String {
+    format!("The cursor is at line {}, column {} of {rel}.", line + 1, col + 1)
+}
+
+/// What the agent gets with the idea: the place, the paragraphs around it, and the task.
+fn say_context(rel: &str, lines: &[&str], (lo, hi): (usize, usize), selection: Option<&str>) -> String {
+    match selection {
+        None => {
+            let here = paragraph(lines, lo);
+            let end = here.map_or(lo, |(_, e)| e);
+            let above = here.or_else(|| paragraph_before(lines, lo));
+            format!(
+                "The user marks a place in {rel}, after line {}.\nThe paragraph above the mark:\n{}The paragraph below the mark:\n{}\
+                 Turn the idea of the user into text for this place. Connect it with the paragraph above and the paragraph below, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that inserts the text at the mark. Change nothing else.",
+                end + 1,
+                quote(lines, above),
+                quote(lines, paragraph_after(lines, end)),
+            )
+        }
+        Some(sel) => {
+            let start = paragraph(lines, lo).map_or(lo, |(s, _)| s);
+            let end = paragraph(lines, hi).map_or(hi, |(_, e)| e);
+            let selected: String = sel.lines().map(|l| format!("> {l}\n")).collect();
+            format!(
+                "The user selected this text in {rel}, about lines {}–{}:\n{selected}The paragraphs around it:\n{}The paragraph before them:\n{}The paragraph after them:\n{}\
+                 Write the selected text again so that it says what the user wants. Connect it with the text around it, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that replaces the selected text. Change nothing else.",
+                lo + 1,
+                hi + 1,
+                quote(lines, Some((start, end))),
+                quote(lines, paragraph_before(lines, start)),
+                quote(lines, paragraph_after(lines, end)),
+            )
+        }
+    }
+}
+
+/// The mark (line, char), the first and last selected line, the selected text, and the source lines.
+type Place = ((usize, usize), (usize, usize), Option<String>, Vec<String>);
+
+/// `ctrl-shift-s` in read mode or write mode: the arrow, the context, and the chat with the
+/// start of the sentence.
+pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
+    let Some(path) = super::info::active_doc(app, Pass::Front).cloned() else { return crate::core::app::info::flash(app, "open a note first") };
+    let (mark, range, picked, lines) = if app.docs.writer().mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let rel = crate::core::app::info::rel(app, &path);
+    let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
+    let rewrite = picked.is_some();
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
+    crate::core::app::chat::open_panel(app, cmds);
+    let key = crate::core::app::info::key(app);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Clear });
+    // The chip brings the place and the task; the user writes the idea after it.
+    super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
+    // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
+    if app.docs.writer().float().is_none() {
+        app.focus = Focus::Claude;
+    }
+}
+
+/// The mark, the source lines around it, the selected text, and the source: from the read cursor.
+fn say_in_read(app: &App) -> Place {
+    let lines = crate::core::app::info::note(app).map(|note| crate::core::ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let to_src = |p| cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &refs, p);
+    let (start, end) = match crate::core::app::selection::read_selection(app) {
+        Some((a, b)) => (to_src(a), to_src(b)),
+        None => {
+            let p = to_src(app.docs.writer().view().cursor());
+            (p, p)
+        }
+    };
+    let picked = crate::core::app::selection::read_selection(app).map(|_| crate::core::app::selection::selection_text(app));
+    (start, (start.0, end.0), picked, lines)
+}
+
+/// The same from the editor in write mode.
+fn say_in_editor(app: &App) -> Place {
+    let e = app.docs.writer().editor();
+    match e.selection() {
+        Some((a, b)) => (a, (a.0, b.0), e.selected_text(), e.lines.clone()),
+        None => ((e.row, e.col), (e.row, e.row), None, e.lines.clone()),
+    }
+}
+
+#[cfg(test)]
+#[path = "say_tests.rs"]
+mod tests;

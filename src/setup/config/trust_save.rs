@@ -2,7 +2,7 @@
 //! of the config file, in the form that the list `trusted_dirs` has, and changes no other char
 //! of the file (TRUST-5).
 
-use super::{CONFIG_HEAD, UserConfig};
+use super::CONFIG_HEAD;
 use super::trust::Trust;
 use super::write::{same, same_list, same_table};
 use std::path::{Path, PathBuf};
@@ -31,25 +31,31 @@ impl Record<'_> {
 }
 
 /// Add a record of `user` for each of `folders` to `trusted_dirs` in the config file `path`, with
-/// the time of now; all other content stays (TRUST-5, TRUST-9).
-pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
-    let before = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
-    };
-    let unread = || format!("zendo cannot add a record to {} with no other change in what it reads there (the file has an error, or a form that zendo reads in another way), so zendo does not change it", path.display());
+/// the time of now; all other content stays (TRUST-5, TRUST-9). The write is in place, with a
+/// backup, under the lock of the file in `locks` (ADR 0029).
+pub(super) fn save(locks: &Path, path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
     // A record names its folder as a text.
     if let Some(odd) = folders.iter().find(|f| f.to_str().is_none()) {
         return Err(format!("the path of {} is no text, so zendo cannot write a record for it", odd.display()));
     }
-    let mut text = before.clone();
-    let list = UserConfig::load_from(path).trusted_dirs;
+    // The records go into the text that is there under the lock (WRITE-17).
+    super::change_in_folder(locks, path, |bytes| {
+        let before = std::str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        with_records(path, before, folders, user).map(|text| text.map(String::into_bytes))
+    })
+}
+
+/// The config text `before` of the file `path` with a record of `user` for each of `folders` that
+/// has none; none when each has one.
+fn with_records(path: &Path, before: &str, folders: &[PathBuf], user: &str) -> Result<Option<String>, String> {
+    let unread = || format!("zendo cannot add a record to {} with no other change in what it reads there (the file has an error, or a form that zendo reads in another way), so zendo does not change it", path.display());
+    let mut text = before.to_string();
+    let list = super::read::read_text(before).0.trusted_dirs;
     let has = |dir: &String| list.iter().any(|r| r.dir() == dir && r.user() == user);
     let new: Vec<String> = folders.iter().map(|f| f.display().to_string()).filter(|d| !has(d)).collect();
     let since = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     if new.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     // zendo and a TOML reader read the same list, else a record of the file would not count.
     let mut written = written(&text).filter(|w| values(&list).is_some_and(|read| same_list(&read, w))).ok_or_else(unread)?;
@@ -59,14 +65,10 @@ pub(super) fn save(path: &Path, folders: &[PathBuf], user: &str) -> Result<(), S
     }
     // zendo reads the new text as the old one with the new records at the end of the list: else
     // it would ask and add a record at every start, or a text of the file would become settings.
-    if !same_reading(&before, &text, &new, user) {
+    if !same_reading(before, &text, &new, user) {
         return Err(unread());
     }
-    let write = || {
-        path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
-        crate::atomic::write(path, text)
-    };
-    write().map_err(|e| format!("cannot write {}: {e}", path.display()))
+    Ok(Some(text))
 }
 
 /// zendo reads `after` as `before`, with a record of `user` for each folder of `new` at the end of

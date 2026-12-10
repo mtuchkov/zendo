@@ -1,7 +1,8 @@
 ---
-status: "approved"
+status: "superseded"
 approved: "2026-11-16"
 date: "2026-11-15"
+note: "Superseded by ADR 0028 on 2026-11-29, when the user approved that record."
 sources:
   - "The note of the user `docs/notes/2026-11-15-note.md`: Splitting the App struct into sub-states."
   - "../../../AGENTS.md (Code: the limits of a source file and of a function)"

@@ -1,0 +1,156 @@
+//! What a draw leaves behind for the mouse: the panes, the buttons, and the texts that it drew,
+//! with their places. `ui` builds a new frame in each draw and names its elements (`hits`); the
+//! runtime keeps them, and the model holds no place of a frame (MOUSE-2).
+use crate::core::app::Focus;
+use crate::text::select::Region;
+use ratatui::layout::Rect;
+
+/// The places of one draw, and the cache of the view that it reads (VIEW-4). Only `ui` writes and
+/// reads the fields.
+#[derive(Default)]
+pub struct Frame<'d> {
+    /// The highlight of code that the runtime made (DOC-3): none in a draw of `update`.
+    pub(super) decor: Option<&'d crate::text::decor::Decor>,
+    /// The time of the frame: the view takes it as a parameter, and the model keeps the time of
+    /// its last message (VIEW-1, VIEW-8). None in a frame that no draw made.
+    now: Option<crate::core::app::At>,
+    /// The pass that draws into the frame: the screen, with the note pane as its editor, then
+    /// what is in front, the float (FLOAT-8). The view reads the editor of its pass.
+    pub(super) pass: crate::core::editor::Pass,
+    pub(super) visible: Vec<Focus>,
+    pub(super) pane_rects: Vec<(Focus, Rect)>,
+    pub(super) regions: Vec<(Region, Rect)>,
+    pub(super) tree_rows: Vec<(Rect, usize)>,
+    /// `[+]` and `[-]` in the head of the tree: true opens every folder (FILES-57).
+    pub(super) tree_fold: Vec<(Rect, bool)>,
+    /// `[→]` and `[←]` of the moved files, with the place each one leads to (FILES-84, FILES-85).
+    pub(super) tree_moves: Vec<(Rect, std::path::PathBuf)>,
+    /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
+    pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
+    pub(super) session_buttons: Vec<(Rect, usize)>,
+    /// The tabs of the second row: the key of the tab (none: the thread), and true for `×` (ASIDE-11).
+    pub(super) side_tabs: Vec<(Rect, Option<String>, bool)>,
+    /// The tabs of the note pane and the marks of the ends of their row, by the index of the tab,
+    /// and whether the place is the `×` of the tab (TABS-8, TABS-18, TABS-20).
+    pub(super) tab_buttons: Vec<(Rect, usize, bool)>,
+    /// The back button of a jump inside a document (JUMP-1).
+    pub(super) back_button: Option<Rect>,
+    pub(super) play_buttons: Vec<(Rect, String)>,
+    /// The names and the `×` of the background line, and their process groups (BG-3, BG-8).
+    pub(super) bg_buttons: Vec<(Rect, u32, bool)>,
+    /// `⏵ 2 running` of the background line: it opens and closes the list (BG-11).
+    pub(super) bg_toggle: Option<Rect>,
+    /// `[+]` under the terminal buttons: a new `[>]` terminal (TERM-53).
+    pub(super) new_terminal_button: Option<Rect>,
+    pub(super) view_height: usize,
+    pub(super) text_width: usize,
+    pub(super) word_limit: usize,
+    pub(super) word_count: usize,
+    pub(super) over_limit: Option<usize>,
+    pub(super) input_width: usize,
+    /// The chat input, its chips, the line of the open document, and the chip window.
+    pub(super) input_rect: Option<Rect>,
+    pub(super) chip_rects: Vec<(Rect, String)>,
+    pub(super) doc_line: Option<Rect>,
+    pub(super) chip_view_rect: Option<Rect>,
+    pub(super) transcript_chips: Vec<(Rect, String)>,
+    pub(super) sound_button: Option<Rect>,
+    pub(super) music_button: Option<Rect>,
+    pub(super) spec_button: Option<Rect>,
+    pub(super) upgrade_button: Option<Rect>,
+    /// `[.*]` of the find panel or of the filter of the tree (FIND-44, FILES-67).
+    pub(super) find_regex: Option<Rect>,
+    pub(super) music_answers: Option<(Rect, Rect)>,
+    pub(super) conflict_answers: Option<(Rect, Rect)>,
+    /// The button of the question of a backup that asks Claude to explain the lost changes
+    /// (WRITE-20).
+    pub(super) conflict_explain: Option<Rect>,
+    /// The font list of the theme picker, and the fonts of the open list (FONT-36).
+    pub(super) font_button: Option<Rect>,
+    pub(super) font_items: Vec<Rect>,
+    /// The two answers of the question before the undo of an external change (UNDO-12).
+    pub(super) external_answers: Option<(Rect, Rect)>,
+    /// The whole screen: the background of a modal layer (MOUSE-5).
+    pub(super) screen: Rect,
+    /// The layers that the view drew, from the bottom up, with their areas (LAYOUT-5); a click
+    /// off the top one is a click off its overlay (PANES-47).
+    pub(super) layers: Vec<(crate::core::app::overlays::Overlay, Rect)>,
+    /// The float with a new note.
+    pub(super) float: Option<Rect>,
+    /// The option and `[OK]` of the tip menu (TIPS-3, TIPS-5).
+    pub(super) tip_buttons: Option<(Rect, Rect)>,
+    /// The keys of the status bar and of the help, for a click that changes one (REKEY-1).
+    pub(super) key_targets: Vec<(Rect, crate::core::app::rekey::KeyTarget)>,
+    /// The choices, `[remove]` and the suggested keys of the key float (REKEY-12, REKEY-25).
+    pub(super) float_buttons: Vec<(Rect, crate::core::app::rekey::FloatButton)>,
+}
+
+impl<'d> Frame<'d> {
+    /// The cache of the view that the draw reads (DOC-3).
+    pub(super) fn decor(&self) -> &'d crate::text::decor::Decor {
+        self.decor.unwrap_or(crate::text::decor::Decor::none())
+    }
+
+    /// The frame before the first draw: the height of the view and the width of the text.
+    pub(crate) fn sized(view_height: usize, text_width: usize, word_limit: usize, now: crate::core::app::At) -> Self {
+        Self { now: Some(now), view_height, text_width, word_limit, input_width: 40, ..Self::default() }
+    }
+
+    /// The time of the draw that made the frame.
+    pub(crate) fn now(&self) -> crate::core::app::At {
+        self.now.expect("a draw makes the frame with its time")
+    }
+
+    /// Forget the buttons of the panes of the last draw: the sessions, the new terminal, the play
+    /// buttons, the background line, and the fold of the tree.
+    fn clear_pane_buttons(&mut self) {
+        self.session_buttons.clear();
+        self.side_tabs.clear();
+        self.play_buttons.clear();
+        self.bg_buttons.clear();
+        self.bg_toggle = None;
+        self.new_terminal_button = None;
+        self.tree_fold.clear();
+    }
+
+    /// The places for the mouse that each draw of the panes sets again.
+    pub(super) fn clear_places(&mut self) {
+        self.regions.clear();
+        self.clear_pane_buttons();
+        (self.input_rect, self.doc_line, self.chip_view_rect) = (None, None, None);
+        self.chip_rects.clear();
+        self.transcript_chips.clear();
+        self.tab_buttons.clear();
+        self.back_button = None;
+    }
+
+    /// A modal layer covers the screen: no element drawn so far gets the mouse. Each cell names
+    /// the element that is drawn last into it, and what the layer draws comes after this
+    /// (MOUSE-4, MOUSE-5).
+    pub(super) fn cover(&mut self) {
+        self.clear_places();
+        self.clear_buttons();
+        self.pane_rects.clear();
+        self.tree_rows.clear();
+        self.tree_moves.clear();
+        self.view_buttons.clear();
+        (self.font_button, self.external_answers, self.music_answers, self.conflict_answers, self.conflict_explain, self.float) = (None, None, None, None, None, None);
+        self.font_items.clear();
+        self.layers.clear();
+    }
+
+    /// Before a draw: no button is on the screen yet.
+    pub(super) fn clear_buttons(&mut self) {
+        (self.sound_button, self.music_button, self.spec_button, self.upgrade_button) = (None, None, None, None);
+        self.layers.clear();
+        self.key_targets.clear();
+        self.float_buttons.clear();
+        self.tip_buttons = None;
+        self.find_regex = None;
+    }
+
+}
+
+#[cfg(test)]
+#[path = "frame_tests.rs"]
+mod tests;

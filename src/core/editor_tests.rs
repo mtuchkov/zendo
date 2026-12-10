@@ -1,0 +1,187 @@
+//! The editor of the note pane and the float without an app (COMP-4).
+use super::*;
+
+fn writer(text: &str) -> Writer {
+    let mut w = Writer::default();
+    w.editor_mut().set_text(text);
+    w
+}
+
+// COMP-4, NOTE-29, TEXT-15: a key types its char; in prose `//` becomes the date and a long line
+// breaks at a word; a move does not change the text.
+#[test]
+fn the_editor_types_and_moves() {
+    let mut w = writer("");
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).expect("a date");
+    let ty = |c| Msg::Type { c, prose: true, width: 80, today, dates: DateFormat::default() };
+    let narrow = Msg::Type { c: 'x', prose: true, width: 4, today, dates: DateFormat::default() };
+    assert_eq!(update(&mut w, ty('a')), [Out::Edited]);
+    update(&mut w, ty(' '));
+    update(&mut w, ty('/'));
+    update(&mut w, ty('/'));
+    assert!(w.editor().text().starts_with("a 2026"), "{}", w.editor().text());
+    assert_eq!(update(&mut w, Msg::Left), []);
+    assert_eq!(update(&mut w, Msg::Newline { prose: true }), [Out::Edited]);
+    assert_eq!(update(&mut w, Msg::Backspace), [Out::Edited], "a delete is an edit");
+    update(&mut w, Msg::Newline { prose: true });
+    for c in "one two".chars() {
+        update(&mut w, Msg::Type { c, prose: true, width: 80, today, dates: DateFormat::default() });
+    }
+    update(&mut w, narrow);
+    assert!(w.editor().row >= 2, "a long line of prose breaks at a word (NOTE-29): {:?}", w.editor().lines);
+    w.editor_mut().anchor = Some((0, 0));
+    update(&mut w, Msg::Left);
+    assert_eq!(w.editor().anchor, None, "a move in the line drops the selection");
+    assert_eq!(update(&mut w, Msg::Place { row: 0, col: 1, want_x: 1 }), []);
+    assert_eq!((w.editor().row, w.editor().col, w.editor().want_x), (0, 1, Some(1)));
+}
+
+// COMP-4, NOTE-19: a copy gives the selected text to the parent; an action that is no shared edit
+// goes back.
+#[test]
+fn the_editor_copies_and_gives_back_other_actions() {
+    let mut w = writer("one two");
+    w.editor_mut().anchor = Some((0, 0));
+    w.editor_mut().col = 3;
+    assert_eq!(update(&mut w, Msg::Rich("copy")), [Out::Copy("one".into())]);
+    assert_eq!(update(&mut w, Msg::Rich("no_such_action")), [Out::Unused]);
+    assert_eq!(update(&mut w, Msg::Rich("cut")), [Out::Copy("one".into()), Out::Edited]);
+    assert_eq!(w.editor().text(), " two");
+}
+
+// COMP-4, ACTIVE-2, FLOAT-1, FLOAT-3: the mode and the float change by messages; while the float
+// is open, the edits go to its editor, and the note pane behind it keeps its text.
+#[test]
+fn the_float_takes_the_edits_while_it_is_open() {
+    let mut w = writer("behind");
+    update(&mut w, Msg::OpenFloat { at: chrono::Local::now(), error: None });
+    update(&mut w, Msg::Mode(crate::core::app::Mode::Write));
+    assert!(w.float().is_some() && w.mode() == crate::core::app::Mode::Write);
+    update(&mut w, Msg::TypeStr("new".into()));
+    assert!(w.editor().text().contains("new"));
+    update(&mut w, Msg::CloseFloat);
+    assert_eq!(w.editor().text(), "behind", "the note pane kept its text");
+}
+
+// COMP-4, FLOAT-18, TEXT-14: a title line that comes at the top keeps the cursor on its
+// char; a line that changes marks the text as changed; the cursor stays in the text.
+#[test]
+fn a_new_title_keeps_the_cursor_on_its_char() {
+    let mut w = writer("one\ntwo");
+    update(&mut w, Msg::Cursor { row: 9, col: 9 });
+    assert_eq!((w.editor().row, w.editor().col), (1, 3), "kept in the text");
+    update(&mut w, Msg::Retitle("# Title\n\none\ntwo".into()));
+    assert_eq!((w.editor().row, w.editor().col), (3, 3));
+    w.editor_mut().dirty = false;
+    update(&mut w, Msg::Line { row: 2, text: "ONE".into() });
+    assert!(w.editor().dirty && w.editor().lines[2] == "ONE");
+}
+
+// COMP-4: write mode on a document starts with no save of this run.
+#[test]
+fn write_mode_starts_with_no_save() {
+    let mut w = writer("text");
+    update(&mut w, Msg::Saved { path: "/r/a.md".into(), at: chrono::Local::now() });
+    assert!(w.saved_at().is_some());
+    update(&mut w, Msg::NotSaved);
+    assert!(w.saved_at().is_none());
+}
+
+// DOC-1: `an_edit_changes_the_text_and_its_version`: a typed char changes the text and gives it a
+// new version; the draws change neither.
+#[test]
+fn an_edit_changes_the_text_and_its_version() {
+    use crate::core::app::Mode;
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let mut app = crate::core::app::new::tests::app();
+    let at = crate::testing::now();
+    let mut cmds = crate::core::app::Commands::default();
+    let note = crate::core::docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, note);
+    crate::core::app::files_apply::docs_msg(&mut app, &mut cmds, crate::core::docs::Msg::Editor(Msg::Mode(Mode::Write)));
+    let before = app.docs.writer().editor().version();
+    crate::core::app::step::update(&mut app, crate::core::app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
+    let (text, version) = (app.docs.writer().editor().text(), app.docs.writer().editor().version());
+    assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+    for _ in 0..2 {
+        term.draw(|f| drop(crate::core::ui::draw(f, &app, at, crate::core::editor::Pass::Screen, crate::text::decor::Decor::none()))).unwrap();
+    }
+    assert_eq!((app.docs.writer().editor().text(), app.docs.writer().editor().version()), (text, version), "the draws change nothing");
+}
+
+// DOC-1: a new text in the note pane goes on from the version of the one before, so a version names
+// one text of the pane (the review of 6.1, D1-4).
+#[test]
+fn a_new_text_goes_on_from_the_version_before() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() });
+    update(&mut w, Msg::TypeStr("x".into()));
+    let before = w.editor().version();
+    update(&mut w, Msg::StartOn { text: "# B".into(), path: "/r/b.md".into() });
+    assert!(w.editor().version() > before, "{} after {before}", w.editor().version());
+    let before = w.editor().version();
+    update(&mut w, Msg::StartNew);
+    assert!(w.editor().version() > before);
+}
+
+// DOC-1, UNDO-6, BUDGET-1 (A6R-11): however write mode ends, the note pane holds its text as a save
+// leaves it, with the end trimmed and the cursor in it. No line is hashed for the key of read mode:
+// a text that write mode did not change keeps the hash of before, and an edited text is keyed by
+// its version.
+#[test]
+fn the_end_of_write_mode_holds_the_saved_text() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntext".into() });
+    let held = w.held_hash().expect("the hash of the held text");
+    update(&mut w, Msg::StartHeld);
+    update(&mut w, Msg::Mode(Mode::Write));
+    update(&mut w, Msg::Mode(Mode::Read));
+    assert_eq!(w.held_hash(), Some(held), "the same text keeps its hash");
+    update(&mut w, Msg::StartHeld);
+    update(&mut w, Msg::Mode(Mode::Write));
+    update(&mut w, Msg::Cursor { row: 2, col: 4 });
+    update(&mut w, Msg::TypeStr("x \n\n".into()));
+    let hashed = crate::core::ui::lines_hashed();
+    update(&mut w, Msg::Mode(Mode::Read));
+    assert_eq!(w.editor().text(), "# A\n\ntextx", "the end is trimmed");
+    assert!(w.editor().row < w.editor().lines.len(), "the cursor is in the text");
+    assert_eq!(crate::core::ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(w.held_hash(), None, "the edited text is keyed by its version");
+}
+
+// DOC-2, BUDGET-1 (D27-4): a start on a text other than the held one, as after a change outside
+// that read mode has not held yet, takes no hash of the held text: the key of read mode is not the
+// key of the text of before, so the read view shows the rows of the new lines; the same text keeps
+// its hash.
+#[test]
+fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\none".into() });
+    let held = w.held_hash().expect("the key of the held text");
+    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() });
+    assert_eq!(w.held_hash(), Some(held), "the same text keeps its hash");
+    update(&mut w, Msg::StartOn { text: "# A\n\ntwo".into(), path: "/r/a.md".into() });
+    let now = w.held_hash();
+    assert!(now.is_none_or(|h| h == crate::core::ui::stamp_lines(&w.editor().lines)), "no hash, or the hash of the new lines");
+    assert_ne!(now, Some(held), "not the hash of the text of before");
+}
+
+// BUDGET-1, DOC-1 (A6R-20): a hold of the text that the note pane holds already, as the load of a
+// save brings it after write mode, hashes no line and keeps the version: the key of read mode stays
+// the key of that version.
+#[test]
+fn a_hold_of_the_same_text_hashes_nothing() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntext".into() });
+    update(&mut w, Msg::StartHeld);
+    update(&mut w, Msg::Mode(Mode::Write));
+    update(&mut w, Msg::Cursor { row: 2, col: 4 });
+    update(&mut w, Msg::TypeStr("x".into()));
+    update(&mut w, Msg::Mode(Mode::Read));
+    let (version, hashed) = (w.editor().version(), crate::core::ui::lines_hashed());
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntextx".into() });
+    assert_eq!(crate::core::ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(w.editor().version(), version, "the version stays");
+    assert_eq!(w.held_hash(), None, "the text is keyed by its version");
+}

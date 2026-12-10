@@ -19,8 +19,9 @@ pub struct State {
     pub focus_dim: bool,
     #[serde(default = "yes")]
     pub show_recap: bool,
-    /// Layout preset: "standard" or "wide". Empty means wide, the default.
-    #[serde(default)]
+    /// The layout preset of earlier versions ("standard" or "wide"): kept for the file, not used;
+    /// the side panels follow the width of the window (SIDE-5).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub layout: String,
     /// Pane widths in columns, set by dragging: "tree", "chat", "delta".
     #[serde(default)]
@@ -55,6 +56,10 @@ pub struct State {
     /// (FILES-50, FILES-52, FILES-54).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub session_docs: BTreeMap<usize, LastDoc>,
+    /// The moves that zendo made, from the repo root: they pair the two places of a move in the
+    /// worktree changed view, also after a restart (FILES-87).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moves: Vec<(String, String)>,
     /// The tabs of the note pane of each agent session; the active tab is its last document
     /// (TABS-3, TABS-13).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -105,7 +110,7 @@ pub struct Opened {
 }
 
 /// The last document of an agent session: its path without the worktree, and where the user left
-/// it in read mode, in rendered rows.
+/// it in read mode: the rendered rows, and the place of the cursor in the text (DOC-4).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LastDoc {
     pub path: String,
@@ -115,6 +120,10 @@ pub struct LastDoc {
     pub row: usize,
     #[serde(default)]
     pub col: usize,
+    /// The place of the read cursor in the text: a source line and a char (DOC-4). A state
+    /// without it gives the rows above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<(usize, usize)>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -186,10 +195,6 @@ pub(crate) fn ignore(d: &Path) {
 }
 
 impl State {
-    pub fn wide(&self) -> bool {
-        self.layout != "standard"
-    }
-
     pub fn session(&self, agent: &str, note: &str) -> Option<String> {
         self.threads.get(agent).and_then(|m| m.get(note)).cloned()
     }
@@ -222,21 +227,17 @@ impl State {
             .or_else(|_| fs::read_to_string(d.join("state.json")))
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or(State { focus_dim: true, show_recap: true, ..Default::default() })
+            .unwrap_or_else(State::unread)
     }
 
-    pub fn save(&self, root: &Path) {
-        let d = dir(root);
-        if fs::create_dir_all(&d).is_err() {
-            return;
-        }
-        ignore(&d);
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let tmp = d.join("db.json.tmp");
-            if fs::write(&tmp, s).is_ok() {
-                let _ = fs::rename(&tmp, d.join("db.json"));
-            }
-        }
+    /// The state when no file of it reads: the one of a first start.
+    pub fn unread() -> Self {
+        State { focus_dim: true, show_recap: true, ..Default::default() }
+    }
+
+    /// The state as the text of its file.
+    pub fn text(&self) -> String {
+        serde_json::to_string_pretty(self).unwrap_or_default()
     }
 }
 
@@ -245,8 +246,10 @@ You are helping me think through architecture notes in this repository.
 I am working with the specifications and want a sharp second opinion.
 Keep answers short and concrete. Ask one question when something is unclear.";
 
-pub fn prompt(root: &Path) -> String {
-    fs::read_to_string(dir(root).join("prompt.md")).unwrap_or_else(|_| DEFAULT_PROMPT.to_string())
+/// The prompt file of the repository: the text that starts each new thread, when the user wrote
+/// one.
+pub fn prompt_file(root: &Path) -> PathBuf {
+    dir(root).join("prompt.md")
 }
 
 #[cfg(test)]

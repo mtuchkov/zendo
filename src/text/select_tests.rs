@@ -5,7 +5,7 @@ use ratatui::widgets::{Paragraph, Widget};
 
 #[test]
 fn dropped_files_are_paths_and_nothing_else() {
-    let dir = std::env::temp_dir().join(format!("zendo-drop-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-drop-{}", crate::runtime::test_folder::tag())));
     std::fs::create_dir_all(&dir).unwrap();
     let (a, b) = (dir.join("shot 1.png"), dir.join("notes.md"));
     std::fs::write(&a, b"png").unwrap();
@@ -25,7 +25,7 @@ fn dropped_files_are_paths_and_nothing_else() {
 // the spaces of a dropped path but not the narrow no-break space, so it is part of the name.
 #[test]
 fn a_dropped_macos_screenshot_is_one_file() {
-    let dir = std::env::temp_dir().join(format!("zendo-drop-nbsp-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-drop-nbsp-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let shot = dir.join("Screenshot 2026-11-14 at 9.12.18\u{202f}PM.png");

@@ -4,7 +4,8 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::app::{App, Focus, Mode};
+use zendo::core::app::{Focus, Mode};
+use zendo::runtime::Driver as App;
 use zendo::keys::{Keymap, Pane};
 
 const NOTE: &str = "docs/notes/2026-11-17-text.md";
@@ -28,8 +29,8 @@ fn writing(name: &str) -> (std::path::PathBuf, App) {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(a.mode, Mode::Write);
-    a.writer.editor_mut().move_to_end();
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    a.editor(zendo::core::editor::Msg::Cursor { row: usize::MAX, col: usize::MAX });
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Enter);
     (root, a)
@@ -40,12 +41,12 @@ fn chatting(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     (root, a)
 }
 
 fn input(a: &App) -> String {
-    a.composer().input().text()
+    zendo::core::app::info::composer(a).input().text()
 }
 
 // TEXT-4: ctrl-x cuts the selection in the chat input.
@@ -55,7 +56,7 @@ async fn ctrl_x_cuts_in_the_chat_input() {
     typ(&mut a, "hello world");
     press(&mut a, KeyCode::Home, KeyModifiers::SHIFT);
     ctrl(&mut a, 'x');
-    assert_eq!((input(&a).as_str(), a.pointer.clip()), ("", Some("hello world")));
+    assert_eq!((input(&a).as_str(), a.clip()), ("", Some("hello world")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -102,7 +103,7 @@ async fn the_chat_goes_on_with_lists() {
 async fn the_chat_closes_a_fence_and_enter_stays_in_the_block() {
     let (root, mut a) = chatting("text-chat-fence");
     typ(&mut a, "see ```rust");
-    assert!(!a.composer().in_code(), "a fence is at the start of a line");
+    assert!(!zendo::core::app::info::composer(&a).in_code(), "a fence is at the start of a line");
     ctrl(&mut a, 'u');
     typ(&mut a, "```rust");
     key(&mut a, KeyCode::Enter);
@@ -130,7 +131,7 @@ fn write_mode_closes_fences_and_counts_on() {
     typ(&mut a, "```sh");
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "ls");
-    let e = a.writer.editor();
+    let e = a.docs.writer().editor();
     let tail: Vec<&str> = e.lines.iter().rev().take(5).rev().map(String::as_str).collect();
     assert_eq!(tail, ["7. seven", "8. eight", "```sh", "ls", "```"]);
     let _ = std::fs::remove_dir_all(&root);
@@ -146,7 +147,7 @@ fn a_backtick_on_lines_makes_a_code_block() {
     // Write mode joins the lines of a paragraph: shift and left select back to the first line.
     (0..11).for_each(|_| press(&mut a, KeyCode::Left, KeyModifiers::SHIFT));
     typ(&mut a, "`");
-    let e = a.writer.editor();
+    let e = a.docs.writer().editor();
     let tail: Vec<&str> = e.lines.iter().rev().take(4).rev().map(String::as_str).collect();
     assert_eq!(tail, ["```", "a = 1", "b = 2", "```"]);
     let _ = std::fs::remove_dir_all(&root);
@@ -159,16 +160,16 @@ async fn the_find_field_is_a_text_box() {
     let mut a = app(&root);
     draw(&mut a, 120, 30);
     alt(&mut a, '/');
-    assert_eq!(a.mode, Mode::Find);
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
     typ(&mut a, "docs zendo");
     press(&mut a, KeyCode::Left, KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);
     typ(&mut a, "/");
-    assert_eq!(a.files.find().query.text(), "docs/zendo");
+    assert_eq!(a.docs.files().find().query().text(), "docs/zendo");
     press(&mut a, KeyCode::Home, KeyModifiers::NONE);
     press(&mut a, KeyCode::End, KeyModifiers::SHIFT);
     ctrl(&mut a, 'x');
-    assert_eq!((a.files.find().query.text(), a.pointer.clip()), ("", Some("docs/zendo")));
+    assert_eq!((a.docs.files().find().query().text(), a.clip()), ("", Some("docs/zendo")));
     draw(&mut a, 120, 30);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -178,11 +179,12 @@ async fn the_find_field_is_a_text_box() {
 fn a_file_name_takes_a_paste_in_one_line() {
     let root = repo("text-prompt", &files());
     let mut a = app(&root);
-    a.files.ask(zendo::app::FilePrompt::NewFile("docs/".into()));
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::New { folder: false }, works: false });
+    typ(&mut a, "docs/");
     a.on_paste("idea\nnotes".into());
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
     typ(&mut a, "x");
-    assert_eq!(a.files.prompt().and_then(|p| p.field()).map(|f| f.text().to_string()), Some("docs/idea xnotes".into()));
+    assert_eq!(a.docs.files().prompt().and_then(|p| p.field()).map(|f| f.text().to_string()), Some("docs/idea xnotes".into()));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -239,19 +241,26 @@ fn a_click_on_a_task_box_checks_it() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// TEXT-14: in write mode a click on the box changes the task in the text.
+// TEXT-14, DOC-1: in write mode a click on the box changes the task in the text and on the screen.
 #[test]
 fn a_click_on_a_task_box_in_write_mode() {
     let root = repo("text-task-write", &[(TASKS, "# Tasks\n\nintro\n\n- [ ] milk\n"), ("docs/zendo/zendo.md", "# Zendo\n")]);
     let mut a = app(&root);
     a.open_file(root.join(TASKS));
     draw(&mut a, 120, 30);
-    a.reader.to_row(a.frame.read_text().iter().position(|r| r.starts_with("intro")).unwrap());
+    let at = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text.iter().position(|r| r.starts_with("intro")).unwrap();
+    a.reader(zendo::core::editor::read::Msg::Place { row: at, col: 0 });
     key(&mut a, KeyCode::Char('i'));
     let screen = draw(&mut a, 120, 30);
     let (x, y) = find_on(&screen, '☐');
     click(&mut a, x, y);
-    assert!(a.writer.editor().lines.iter().any(|l| l == "- [x] milk"), "{:?}", a.writer.editor().lines);
+    assert!(a.docs.writer().editor().lines.iter().any(|l| l == "- [x] milk"), "{:?}", a.docs.writer().editor().lines);
+    // The drawn row shows the new line too, also with the cursor on another line, whose rows come
+    // from the model (DOC-1, D21-1): the model takes the lines that changed.
+    key(&mut a, KeyCode::Up);
+    key(&mut a, KeyCode::Up);
+    let screen = draw(&mut a, 120, 30);
+    assert!(screen.iter().any(|r| r.contains("☑ milk")) && !screen.iter().any(|r| r.contains('☐')), "{screen:#?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -265,7 +274,7 @@ fn today() -> String {
 fn slashes_open_the_date_selector_in_write_mode() {
     let (root, mut a) = writing("text-date-write");
     typ(&mut a, "due //");
-    let line = |a: &App| a.writer.editor().lines[a.writer.editor().row].clone();
+    let line = |a: &App| a.docs.writer().editor().lines[a.docs.writer().editor().row].clone();
     assert_eq!(line(&a), format!("due {}", today()));
     typ(&mut a, "kj");
     assert_eq!(line(&a), format!("due {}", today()), "up and down: the same date again");
@@ -283,6 +292,6 @@ async fn enter_in_the_chat_date_selector_does_not_send() {
     key(&mut a, KeyCode::Up);
     key(&mut a, KeyCode::Enter);
     assert_ne!(input(&a), "", "not sent");
-    assert!(a.composer().input().date.is_none());
+    assert!(zendo::core::app::info::composer(&a).input().date.is_none());
     let _ = std::fs::remove_dir_all(&root);
 }

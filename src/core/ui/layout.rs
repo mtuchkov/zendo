@@ -1,0 +1,222 @@
+//! The layout: which side panels show, their widths, the top bar.
+use super::*;
+use crate::core::side::Side;
+
+/// The width of a pane: the one you dragged, else a default.
+fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
+    let key = crate::core::app::mouse::pane_key(p).unwrap_or("note");
+    if let Some(w) = app.state.widths.get(key) {
+        return *w;
+    }
+    match p {
+        Focus::Tree => (total / 4).clamp(28, 44),
+        Focus::Claude => (total / 4).clamp(40, 60),
+        Focus::Delta => (total / 3).clamp(56, 100),
+        Focus::Note => NOTE_MIN,
+    }
+}
+
+/// The least width of the note (PANES-11).
+pub const NOTE_MIN: u16 = 50;
+
+/// The least width of a side panel; the limits of the classes of the screen come from them
+/// (SIDE-5).
+fn side_min(side: Side) -> u16 {
+    match side {
+        Side::Tree => 28,
+        Side::Chat | Side::Theme => 40,
+        Side::Delta => 56,
+    }
+}
+
+/// The width that the user gave a side panel, by a drag or by the keys (PANES-12).
+fn user_width(app: &App, side: Side) -> Option<u16> {
+    let key = match side {
+        Side::Tree => "tree",
+        Side::Chat => "chat",
+        Side::Delta => "delta",
+        Side::Theme => return None,
+    };
+    app.state.widths.get(key).copied()
+}
+
+/// The widths of the side panels `sides` in a screen `total` wide: the default ones give way
+/// down to their least widths, so that the note keeps its least width; the ones that the user gave
+/// stay (SIDE-8, SIDE-10).
+pub fn side_widths(app: &App, sides: &[Side], total: u16) -> Vec<u16> {
+    let mut widths: Vec<u16> = sides.iter().map(|side| side_width(app, *side, total)).collect();
+    let mut excess = (widths.iter().sum::<u16>() + NOTE_MIN).saturating_sub(total);
+    for (side, w) in sides.iter().zip(widths.iter_mut()).filter(|(side, _)| user_width(app, **side).is_none()) {
+        let give = excess.min(w.saturating_sub(side_min(*side)));
+        (*w, excess) = (*w - give, excess - give);
+    }
+    // A side panel is never wider than the screen: the note then gives its place.
+    let mut left = total;
+    for w in widths.iter_mut().rev() {
+        *w = (*w).min(left);
+        left -= *w;
+    }
+    widths
+}
+
+/// The width of a side panel in a screen `total` wide.
+fn side_width(app: &App, side: Side, total: u16) -> u16 {
+    match side {
+        Side::Tree => pane_width(app, Focus::Tree, total),
+        Side::Chat => pane_width(app, Focus::Claude, total),
+        Side::Delta => pane_width(app, Focus::Delta, total),
+        Side::Theme => 40.min(total / 2),
+    }
+}
+
+/// The side panels that show, left to right: the class of the screen chooses them by the order
+/// of their opening (SIDE-2 to SIDE-5); with the widths that the user gave them, the panel opened
+/// first hides while the note has less than its least width, so the widths only lower their
+/// number (SIDE-10, SIDE-11). The side panel that opened last always shows: in a window too
+/// narrow for it and the least width of the note, the note has what is left (SIDE-2, SIDE-8).
+/// The file tree and the chat stand next to the note; the delta and the theme picker beyond the
+/// chat, in the order of their opening (SIDE-1, SIDE-4).
+pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
+    let shows = |side: Side| match side {
+        Side::Tree => app.state.tree,
+        Side::Chat => app.agent.view().shown(),
+        Side::Delta => app.docs.work().delta_open() && app.docs.files().current().is_some() && app.agent.view().pinned().is_none(),
+        Side::Theme => app.picker.open(),
+    };
+    // Before the first size of the screen comes, the open side panels are all there.
+    let class = if crate::core::app::info::sized(app) { crate::core::side::class(width) } else { crate::core::side::Class::Ultrawide };
+    let mut shown = crate::core::app::info::side(app).shown(class, shows);
+    let need = |side: &Side| user_width(app, *side).unwrap_or_else(|| side_min(*side));
+    let by_user = |shown: &[Side]| shown.iter().any(|side| user_width(app, *side).is_some());
+    while crate::core::app::info::sized(app) && shown.len() > 1 && by_user(&shown) && shown.iter().map(need).sum::<u16>() + NOTE_MIN > width {
+        shown.remove(0);
+    }
+    shown.sort_by_key(|side| match side {
+        Side::Tree => 0,
+        Side::Chat => 1,
+        Side::Delta | Side::Theme => 2,
+    });
+    shown
+}
+
+/// The panes that show, left to right: the note and the side panels that are panes.
+pub fn panes(app: &App, width: u16) -> Vec<Focus> {
+    let sides = shown_sides(app, width);
+    let pane = |side: &Side| match side {
+        Side::Tree => Some(Focus::Tree),
+        Side::Chat => Some(Focus::Claude),
+        Side::Delta => Some(Focus::Delta),
+        Side::Theme => None,
+    };
+    let left = sides.iter().filter(|side| side.left()).filter_map(pane);
+    let right = sides.iter().filter(|side| !side.left()).filter_map(pane);
+    left.chain([Focus::Note]).chain(right).collect()
+}
+
+pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+    let pass = fr.pass;
+    if app.docs.writer().seen(pass).mode() == Mode::Write {
+        draw_write(f, app, fr, t, area);
+    } else {
+        draw_read(f, app, fr, t, area);
+    }
+}
+
+pub(crate) fn column(area: Rect, width: u16) -> Rect {
+    let w = width.min(area.width.saturating_sub(4)).max(10);
+    Rect { x: area.x + (area.width.saturating_sub(w)) / 2, width: w, ..area }
+}
+
+pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+    let pass = fr.pass;
+    let left = match app.docs.writer().seen(pass).mode() {
+        Mode::Write => match app.docs.writer().seen(pass).path() {
+            Some(p) => crate::core::app::info::rel(app, p),
+            None => {
+                let title = crate::docs::notes::title_of(&app.docs.writer().seen(pass).editor().text()).unwrap_or_default();
+                let p = crate::core::app::version::new_note_path(app, if title.is_empty() { "note" } else { &title });
+                format!("new note → {}", crate::core::app::info::rel(app, &p))
+            }
+        },
+        _ => match app.agent.view().pinned() {
+            Some(ALL_KEY) => format!("{} · all notes", crate::core::app::info::rel(app, &app.cfg.notes_dir)),
+            // FILES-45, FILES-47: a held key names the version that it shows.
+            _ if app.docs.files().peek().on().is_some() => {
+                let doc = app.docs.files().current().and_then(|p| crate::core::app::version::doc_rel(app, p)).unwrap_or_default();
+                format!("{} · {doc}", app.docs.files().peek().on().map_or("", |o| o.name()))
+            }
+            // FILES-34: the path in the worktree; the head of the note names the worktree.
+            _ => crate::core::app::info::note(app).map(|n| crate::docs::tree::worktree::in_worktree(&crate::core::app::info::rel(app, &n.path))).unwrap_or_else(|| crate::core::app::info::rel(app, &app.cfg.notes_dir)),
+        },
+    };
+    // FILES-80: the branch of the context stands first, before the path.
+    let left = match crate::core::app::branch::top_branch(app, pass) {
+        Some(b) => format!("{b} · {left}"),
+        None => left,
+    };
+    // PROFILE-8: the profile of the agents stands first, as the badge of the pane in the status bar.
+    let badge = app.cfg.agent_env.profile.as_ref().map(|p| format!(" {p} "));
+    let lead = badge.as_ref().map_or(0, |b| b.width() + 2);
+    let badge = badge.map(|b| [Span::styled(b, Style::new().bg(t.ext.doc).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")]);
+    let spans = [Span::raw("  ")].into_iter().chain(badge.into_iter().flatten()).chain([Span::raw(left.clone())]);
+    f.render_widget(Paragraph::new(Line::from(spans.collect::<Vec<_>>())).style(Style::new().fg(t.dim)), area);
+    let right = draw_top_right(f, app, fr, t, area);
+
+    // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
+    if app.update.latest().is_some() && !app.picker.open() {
+        let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
+        let x = area.right().saturating_sub(right + 5 + w);
+        if x > area.x + (lead + left.width()) as u16 + 4 {
+            let line = Line::from(vec![Span::styled(format!("{UPGRADE_HINT} "), Style::new().fg(t.acc)), Span::styled(UPGRADE, switch(t, true))]);
+            f.render_widget(Paragraph::new(line), Rect { x, width: w, ..area });
+            let b = UPGRADE.width() as u16;
+            fr.upgrade_button = Some(Rect { x: x + w - b, width: b, ..area });
+        }
+    }
+}
+
+/// The message of a newer zendo in the top line (CMD-11).
+const UPGRADE_HINT: &str = "new version available";
+/// The upgrade button in the top line (CMD-11).
+pub const UPGRADE: &str = "[upgrade]";
+
+/// The sound button in the top line (ATTN-7).
+pub const SOUND: &str = "[sound]";
+/// The music button in the top line (LOFI-10).
+pub const MUSIC: &str = "[music]";
+
+/// A button of the top line: blue while on, gray while off. Not struck through: Apple Terminal does
+/// not show it (ATTN-7, LOFI-10).
+fn switch(t: &Theme, on: bool) -> Style {
+    Style::new().fg(if on { t.ext.doc } else { t.dim })
+}
+
+/// The right of the top line: the sessions that blink while their buttons are not on the screen
+/// (ATTN-10), the music button (LOFI-10), and the sound button (ATTN-7). Returns its width.
+fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) -> u16 {
+    let chips: Vec<usize> = if fr.session_buttons.is_empty() { app.attention.blinks().collect() } else { Vec::new() };
+    let chip = |n: usize| Style::new().fg(t.bg).bg(pulse_bg(app, t, n, if n >= crate::core::app::SESSIONS { t.fg } else { super::cli::agent_bg(t, n) }, fr.now()));
+    let mut pieces: Vec<(String, Style)> = chips.iter().map(|n| (format!(" {} ", titled(app, *n)), chip(*n))).collect();
+    pieces.push((MUSIC.into(), switch(t, app.music.state() == crate::music::State::Plays)));
+    pieces.push((SOUND.into(), switch(t, app.attention.sound())));
+    let width = (pieces.iter().map(|(s, _)| s.width() + 2).sum::<usize>() - 2) as u16;
+    let mut x = area.right().saturating_sub(width + 2);
+    for (i, (text, style)) in pieces.into_iter().enumerate() {
+        let r = Rect { x, width: (text.width() as u16).min(area.right().saturating_sub(x)), ..area };
+        x += r.width + 2;
+        f.render_widget(Paragraph::new(Span::styled(text, style)), r);
+        match chips.get(i) {
+            Some(n) => fr.session_buttons.push((r, *n)),
+            None if i == chips.len() => fr.music_button = Some(r),
+            None if i == chips.len() + 1 => fr.sound_button = Some(r),
+            None => {}
+        }
+    }
+    width
+}
+
+pub(crate) fn date_label(n: &Note) -> String {
+    let d = n.created.unwrap_or_else(|| n.modified.date_naive());
+    let time = if n.created.is_none_or(|c| c == n.modified.date_naive()) { n.modified.format(" · %H:%M").to_string() } else { String::new() };
+    format!("{}{}", d.format("%a %-d %b"), time)
+}

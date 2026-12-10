@@ -4,26 +4,23 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use zendo::app::{App, Focus};
+use zendo::core::agent::Msg as AgentMsg;
+use zendo::core::app::jumps::last_jump;
+use zendo::core::app::{Focus, Mode, ViewMsg};
+use zendo::core::editor::Msg as EditorMsg;
+use zendo::runtime::Driver as App;
 
-/// A repository of this test in the folder of the tests, without what an earlier run left.
+/// A repository of this test in a folder of its own, without what an earlier run left.
 fn scratch(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("jumps-{name}"));
-    let _ = std::fs::remove_dir_all(&d);
-    make_repo(&d);
     let filler: String = (1..=40).map(|i| format!("filler line {i}\n\n")).collect();
     let a = format!("# A\n\n## Intro\n\nsee [the assignment](#assignment) here\n\n{filler}## Assignment\n\nback to [the intro](#intro) now\n\nand [nothing](#nothing)\n");
-    for (p, text) in [("docs/a.md", a.as_str()), ("docs/b.md", "# B\n\nsee [it](a.md#assignment)\n")] {
-        std::fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
-        std::fs::write(d.join(p), text).unwrap();
-    }
-    d
+    repo(&format!("jumps-{name}"), &[("docs/a.md", a.as_str()), ("docs/b.md", "# B\n\nsee [it](a.md#assignment)\n")])
 }
 
 fn on(root: &Path, doc: &str) -> App {
     let mut a = app(root);
     a.open_file(root.join(doc));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.tick();
     draw(&mut a, 120, 30);
     a
@@ -47,7 +44,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    a.frame.read_text()[a.reader.row()].trim().to_string()
+    zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()].trim().to_string()
 }
 
 /// The place of `↩` on the screen and the text of its row.
@@ -78,8 +75,8 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
     let root = scratch("button");
     let mut a = on(&root, "docs/a.md");
     ctrl_click(&mut a, "the assignment", 3);
-    assert!(a.files.current().unwrap().ends_with("docs/a.md"));
-    assert_eq!(a.tabs().map(|t| t.docs.len()), Some(1), "no new tab");
+    assert!(a.docs.files().current().unwrap().ends_with("docs/a.md"));
+    assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
     assert_eq!(cursor_row(&mut a), "Assignment");
     let (at, row) = button(&mut a).expect("the back button");
     assert!(row.contains("Assignment"), "at the line of the jump: {row}");
@@ -113,11 +110,11 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     let root = scratch("other");
     let mut a = on(&root, "docs/b.md");
     ctrl_click(&mut a, "it", 0);
-    assert!(a.files.current().unwrap().ends_with("docs/a.md"));
+    assert!(a.docs.files().current().unwrap().ends_with("docs/a.md"));
     assert_eq!(cursor_row(&mut a), "Assignment");
     assert!(button(&mut a).is_none());
     ctrl_click(&mut a, "nothing", 2);
-    assert!(a.flash.as_ref().is_some_and(|f| f.0.contains("#nothing is not found")));
+    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("#nothing is not found")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -129,7 +126,7 @@ fn button_in(a: &mut App, w: u16) -> Option<(u16, u16)> {
 }
 
 fn note_x(a: &App) -> u16 {
-    a.frame.pane_rects().iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| r.x).unwrap()
+    a.screen().pane_rects().iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| r.x).unwrap()
 }
 
 // JUMP-1: the back button stands in the note pane also beside the chat and the tree, and a click
@@ -139,7 +136,7 @@ async fn the_button_stays_in_the_note_pane() {
     let root = scratch("narrow");
     let mut a = on(&root, "docs/a.md");
     a.open_panel();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     ctrl_click(&mut a, "the assignment", 3);
     let (x, _) = button_in(&mut a, 120).expect("the button beside the chat");
     assert!(x >= note_x(&a), "{x}");
@@ -149,7 +146,7 @@ async fn the_button_stays_in_the_note_pane() {
     assert!(x > note_x(&a), "not over the tree nor on the edge of the pane: {x}, {}", note_x(&a));
     let tree_x = note_x(&a).saturating_sub(3);
     click_at(&mut a, (tree_x, y), KeyModifiers::NONE);
-    assert!(a.last_jump().is_some(), "a click on the tree does not go back");
+    assert!(last_jump(&a).is_some(), "a click on the tree does not go back");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -160,10 +157,10 @@ async fn a_jump_from_write_mode_finds_the_heading_of_the_new_text() {
     let root = scratch("write");
     let mut a = on(&root, "docs/a.md");
     key(&mut a, KeyCode::Char('i'));
-    (a.writer.editor_mut().row, a.writer.editor_mut().col) = (1, 0);
+    a.editor(EditorMsg::Cursor { row: 1, col: 0 });
     write_lines(&mut a, &["new", "", "more", ""]);
     // The link is on line 9 now: `see [the assignment](#assignment) here`.
-    (a.writer.editor_mut().row, a.writer.editor_mut().col) = (8, 8);
+    a.editor(EditorMsg::Cursor { row: 8, col: 8 });
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
     a.tick();
     assert_eq!(cursor_row(&mut a), "Assignment");
@@ -188,14 +185,15 @@ async fn a_jump_past_the_end_has_its_button_at_the_last_line() {
 async fn the_float_has_no_jumps() {
     let root = scratch("float");
     let mut a = on(&root, "docs/a.md");
-    a.open_float();
+    a.step(zendo::core::app::float::open_float);
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
-    a.writer.editor_mut().col = 6;
+    let row = a.docs.writer().editor().row;
+    a.editor(EditorMsg::Cursor { row, col: 6 });
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert!(a.writer.float().is_some(), "the float stays");
-    assert!(a.last_jump().is_none());
-    assert!(a.flash.as_ref().is_some_and(|f| f.0.contains("not from the float")), "LINK-13: it says so");
+    assert!(a.docs.writer().float().is_some(), "the float stays");
+    assert!(last_jump(&a).is_none());
+    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("not from the float")), "LINK-13: it says so");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -206,12 +204,12 @@ async fn the_button_works_beside_the_tree_and_the_chat() {
     let mut a = on(&root, "docs/a.md");
     a.open_panel();
     a.toggle_tree();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     ctrl_click(&mut a, "the assignment", 3);
     let (x, y) = button_in(&mut a, 120).expect("the button");
     assert!(x > note_x(&a), "{x}, {}", note_x(&a));
     click_at(&mut a, (x, y), KeyModifiers::NONE);
-    assert!(a.last_jump().is_none(), "the click went back");
+    assert!(last_jump(&a).is_none(), "the click went back");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -222,9 +220,9 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     std::fs::write(root.join("docs/c.md"), "# C\n\nsee docs/c.md here\n").unwrap();
     let mut a = on(&root, "docs/c.md");
     key(&mut a, KeyCode::Char('i'));
-    (a.writer.editor_mut().row, a.writer.editor_mut().col) = (2, 6);
+    a.editor(EditorMsg::Cursor { row: 2, col: 6 });
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert_eq!(a.mode, zendo::app::Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -234,14 +232,15 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     let root = scratch("self-transcript");
     let mut a = on(&root, "docs/a.md");
     a.open_panel();
-    a.on_agent(zendo::agent::Event::Text { key: zendo::app::session_key(0), text: "see docs/a.md please".into() });
+    a.on_agent(zendo::agent::Event::Text { key: zendo::core::app::session_key(0), text: "see docs/a.md please".into() });
     a.tick();
     draw(&mut a, 120, 30);
-    a.focus = Focus::Claude;
-    let row = a.threads.transcript().rows().iter().position(|r| r.contains("docs/a.md please")).unwrap();
-    let col = a.threads.transcript().rows()[row].find("docs/a.md").unwrap() + 2;
-    a.threads.transcript_mut().focus(true);
-    a.threads.transcript_mut().place(row, col);
+    a.focus_on(Focus::Claude);
+    let rows = a.agent.view().rows(a.agent.threads()).texts();
+    let row = rows.iter().position(|r| r.contains("docs/a.md please")).unwrap();
+    let col = rows[row].find("docs/a.md").unwrap() + 2;
+    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
+    a.agent_msg(AgentMsg::View(ViewMsg::Place { row, col }));
     key(&mut a, KeyCode::Enter);
     assert_eq!(a.focus, Focus::Note);
     let _ = std::fs::remove_dir_all(&root);

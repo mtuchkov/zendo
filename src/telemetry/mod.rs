@@ -13,6 +13,13 @@ use std::time::{Duration, Instant};
 /// The time between two writes of the log (TELEM-8).
 pub const EVERY: Duration = Duration::from_secs(15);
 
+/// The first time `from` plus a whole number of `every` that comes after `now`.
+fn next_after(from: Instant, every: Duration, now: Instant) -> Instant {
+    let every = every.max(Duration::from_millis(1));
+    let past = now.saturating_duration_since(from).as_nanos() / every.as_nanos();
+    from + every * u32::try_from(past + 1).unwrap_or(u32::MAX)
+}
+
 /// How long the exit waits for the last write (TELEM-9).
 const LAST_WRITE: Duration = Duration::from_secs(1);
 
@@ -73,19 +80,28 @@ pub struct Telemetry {
     dir: Option<PathBuf>,
     pid: u32,
     waiting: Vec<Event>,
+    /// The records of the measurements of the runtime that wait, as lines (BUDGET-7, FRAME-8).
+    measured: Vec<String>,
     /// The last time that the events went to the writer.
     sent: Instant,
+    /// The time between two writes: `EVERY`, shorter in a test.
+    every: Duration,
     writer: Option<log::Writer>,
 }
 
 impl Default for Telemetry {
     /// Off: an app records only when its start turns the log on.
     fn default() -> Self {
-        Telemetry { dir: None, pid: 0, waiting: Vec::new(), sent: Instant::now(), writer: None }
+        Telemetry { dir: None, pid: 0, waiting: Vec::new(), measured: Vec::new(), sent: Instant::now(), every: EVERY, writer: None }
     }
 }
 
 impl Telemetry {
+    /// The log with `every` between two writes, in place of `EVERY`: for a test of the loop.
+    pub fn every(self, every: Duration) -> Telemetry {
+        Telemetry { every, ..self }
+    }
+
     /// The log of process `pid` in `telemetry/` of the data folder `data`.
     pub fn start(data: &Path, pid: u32) -> Telemetry {
         Telemetry::writing(data, pid, log::append)
@@ -121,9 +137,43 @@ impl Telemetry {
         }
     }
 
+    /// One record of a measurement of the runtime, with a field `kind` that names it: one event of
+    /// the log, with the fields of each event (BUDGET-7, TELEM-6); nothing when the log is off.
+    pub fn measure(&mut self, record: serde_json::Value) {
+        if self.writer.is_none() {
+            return;
+        }
+        let mut line = serde_json::json!({ "at": Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true), "zendo": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "pid": self.pid });
+        if let (Some(line), serde_json::Value::Object(fields)) = (line.as_object_mut(), record) {
+            line.extend(fields);
+        }
+        self.measured.push(line.to_string());
+    }
+
     /// The events that wait in memory for the next write.
     pub fn waiting(&self) -> &[Event] {
         &self.waiting
+    }
+
+    /// When the events that wait are due to the writer: one interval after the last write; none
+    /// while nothing waits, so that the loop wakes for the log only then (TELEM-8, ASYNC-1). A
+    /// write that failed keeps the log due: the tick writes its lines again (TELEM-11, S81-50). A
+    /// write that stays open keeps it due at the next time of the interval after now, never in
+    /// the past (S81-55); a writer whose thread is gone turns the log off. The writes that ended
+    /// are taken first, with no wait.
+    pub fn due(&mut self) -> Option<Instant> {
+        let now = Instant::now();
+        let w = self.writer.as_mut()?;
+        w.settle(now);
+        if w.gone() {
+            // The log goes off: nothing more waits for a writer that never writes.
+            (self.writer, self.waiting, self.measured) = (None, Vec::new(), Vec::new());
+            return None;
+        }
+        if !self.waiting.is_empty() || !self.measured.is_empty() || w.lost() {
+            return Some(self.sent + self.every);
+        }
+        w.unsettled().then(|| next_after(self.sent, self.every, now))
     }
 
     /// Give the events to the writer when the last write is 15 seconds old, also to write again
@@ -131,17 +181,23 @@ impl Telemetry {
     pub fn tick(&mut self, now: Instant) {
         let Some(w) = &mut self.writer else { return };
         w.settle(Instant::now());
-        if (!self.waiting.is_empty() || w.lost()) && now.saturating_duration_since(self.sent) >= EVERY {
+        if (!self.waiting.is_empty() || !self.measured.is_empty() || w.lost()) && now.saturating_duration_since(self.sent) >= self.every {
             self.send(now);
         }
     }
 
     /// At the exit: give the events to the writer, and wait at most one second (TELEM-9).
     pub fn finish(&mut self) {
-        let until = Instant::now() + LAST_WRITE;
+        self.finish_until(Instant::now() + LAST_WRITE);
+    }
+
+    /// The same, within the limit of the exit too: the wait ends at `end` at the latest (WRITE-7,
+    /// B4B-3).
+    pub fn finish_until(&mut self, end: Instant) {
+        let until = end.min(Instant::now() + LAST_WRITE);
         let Some(w) = &mut self.writer else { return };
         w.settle(until);
-        if !self.waiting.is_empty() || w.lost() {
+        if !self.waiting.is_empty() || !self.measured.is_empty() || w.lost() {
             self.send(Instant::now());
         }
         if let Some(w) = &mut self.writer {
@@ -151,7 +207,8 @@ impl Telemetry {
 
     fn send(&mut self, now: Instant) {
         self.sent = now;
-        let lines = self.waiting.drain(..).map(|e| e.line(self.pid)).collect();
+        let events = self.waiting.drain(..).map(|e| e.line(self.pid));
+        let lines = events.chain(self.measured.drain(..)).collect();
         if let Some(w) = &mut self.writer {
             w.send(lines);
         }

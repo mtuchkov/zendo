@@ -1,0 +1,92 @@
+//! The files of a test, for each test of zendo (AGENTS.md, Tests): a folder of its own that a
+//! later run can find. Its name holds no process id: it holds a number of the checkout, of the
+//! test program and of the test, so a second checkout and a second test have folders of their
+//! own, and the same test finds what its last run left. A lock of the folder, held while the test
+//! runs, makes a second run of the same test, in another process, wait for the first. The locks of
+//! a checkout are files in one folder of their own (`locks`), which a cleanup removes as a whole.
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+/// The paths that the tests of this process took.
+static TAKEN: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+
+/// The paths of the test of this thread, with their locks; the end of the thread, which is the end
+/// of the test, removes them, also after a failure, and then lets the locks go.
+struct Owned(RefCell<Vec<(PathBuf, Option<File>)>>);
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        self.0.borrow().iter().for_each(|(path, _)| remove(path));
+    }
+}
+
+thread_local! {
+    static OWNED: Owned = const { Owned(RefCell::new(Vec::new())) };
+}
+
+fn remove(path: &Path) {
+    if path.is_dir() && !path.is_symlink() {
+        let _ = std::fs::remove_dir_all(path);
+    } else {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// The number of the test of this thread: of the checkout, of the test program without the
+/// hash of its build, and of the name of the thread, which is the name of the test.
+pub fn tag() -> u64 {
+    let program = std::env::current_exe().ok().and_then(|exe| Some(exe.file_stem()?.to_string_lossy().into_owned())).unwrap_or_default();
+    let program = program.rsplit_once('-').map_or(program.as_str(), |(name, _)| name).to_string();
+    let test = std::thread::current().name().unwrap_or_default().to_string();
+    BuildHasherDefault::<DefaultHasher>::default().hash_one((env!("CARGO_MANIFEST_DIR"), program, test))
+}
+
+/// `path` belongs to the test of this thread. At the first call for the path the test waits for a
+/// run of the same test in another process to end, and removes what an interrupted earlier run left
+/// there; the end of the test removes the path.
+pub fn own(path: PathBuf) -> PathBuf {
+    let new = TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_default().insert(path.clone());
+    if new {
+        let lock = lock(&path);
+        remove(&path);
+        // A thread that ends has no list any more: its path stays for the next run to remove.
+        let _ = OWNED.try_with(|owned| owned.0.borrow_mut().push((path.clone(), lock)));
+    }
+    path
+}
+
+/// The folder of the locks of the tests of this checkout, in the temporary folder of the system
+/// (D27-8).
+pub fn locks() -> PathBuf {
+    let checkout = BuildHasherDefault::<DefaultHasher>::default().hash_one(env!("CARGO_MANIFEST_DIR"));
+    std::env::temp_dir().join(format!("zendo-test-locks-{checkout:016x}"))
+}
+
+/// The lock file of `path`, in the folder of the locks.
+fn lock_of(path: &Path) -> PathBuf {
+    locks().join(format!("{:016x}.lock", BuildHasherDefault::<DefaultHasher>::default().hash_one(path)))
+}
+
+/// The lock of `path`, taken when no other run holds it. The file stays: a run that waits for it
+/// holds it open, and a new file would be a second lock.
+fn lock(path: &Path) -> Option<File> {
+    let name = lock_of(path);
+    std::fs::create_dir_all(locks()).ok()?;
+    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(name).ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
+/// The path `name` with the number of the test in the temporary folder of the system, owned by
+/// the test (`own`).
+pub fn temp(name: &str) -> PathBuf {
+    own(std::env::temp_dir().join(format!("{name}-{:016x}", tag())))
+}
+
+#[cfg(test)]
+#[path = "test_folder_tests.rs"]
+mod tests;

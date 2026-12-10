@@ -2,7 +2,7 @@
 //! BOARD-11). Posts are in `state_posts.rs`.
 
 use super::{Event, How, Line, Msg, PostState, inbox, inbox_of, owner_of};
-use crate::app::SESSIONS;
+use crate::core::app::SESSIONS;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 #[derive(Default, Clone, Debug)]

@@ -1,0 +1,51 @@
+//! The layers of the overlays: the area of each open overlay, from the model alone, in the order
+//! of the stack (LAYOUT-5). A layer changes no geometry under it (LAYOUT-6): the panels keep their
+//! areas, and the view draws the layers over them.
+use super::*;
+use crate::core::app::overlays::Overlay;
+
+/// One overlay and its area on the screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layer {
+    pub overlay: Overlay,
+    pub area: Rect,
+}
+
+/// The layers of the open overlays, from the bottom of the stack to the top.
+pub(super) fn layers(app: &App, pass: Pass, screen: Rect, rows: Option<&Rows>) -> Vec<Layer> {
+    app.overlays.bottom_up().map(|overlay| Layer { overlay, area: area_of(app, pass, overlay, screen, rows) }).collect()
+}
+
+fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&Rows>) -> Rect {
+    let t = *crate::core::app::info::theme(app);
+    match overlay {
+        // The find panel stands in the main area, between the top line and the rule.
+        Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),
+        // The float stands over the note pane of the screen behind it (FLOAT-8).
+        Overlay::Float => app.docs.writer().seen(pass).float().map_or(screen, |float| float.rect),
+        // The help over the float takes the screen; the other one leaves the status bar free.
+        Overlay::Help if app.overlays.over(Overlay::Help, Overlay::Float) => super::overlays::help_rect(app, &t, screen),
+        Overlay::Help => super::overlays::help_rect(app, &t, rows.map_or(screen, |rows| Rect { height: rows.rule.y - screen.y, ..screen })),
+        Overlay::Tips => super::tips::tips_rect(app, &t, screen),
+        Overlay::KeyFloat => super::rekey::key_float_rect(app, &t, screen),
+        Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlays::music_question(app)),
+        Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &crate::core::app::external_question(app)),
+        Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
+        Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
+        Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
+        Overlay::ChipView => chat_area(rows).and_then(|chat| super::chip_view::chip_view_rect(app, chat)).unwrap_or_default(),
+    }
+}
+
+/// The area of the chat pane, while it is on the screen.
+fn chat_area(rows: Option<&Rows>) -> Option<Rect> {
+    match &rows?.body {
+        Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| *area),
+    }
+}
+
+/// An area of `width` × `height` at the center of `area`, cut to fit in it.
+pub(super) fn centered(area: Rect, width: u16, height: u16) -> Rect {
+    let (w, h) = (width.min(area.width), height.min(area.height));
+    Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h }
+}

@@ -109,7 +109,7 @@ fn an_upgrade_ends_with_doctor_fix() {
 // run; without the setting, the agent environment as it is.
 #[test]
 fn the_system_ca_of_the_config_counts_in_the_same_run() {
-    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new() };
+    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new(), locks: PathBuf::new() };
     let on = UserConfig { system_ca: Some(true), ..Default::default() };
     assert!(agent_vars(&on, &paths)["NODE_OPTIONS"].contains(SYSTEM_CA));
     assert!(!agent_vars(&UserConfig::default(), &paths).contains_key("NODE_OPTIONS"));
@@ -144,7 +144,7 @@ fn notes_repo_off_in_a_profile_is_false() {
 // save fixed is not named.
 #[test]
 fn setup_checks_the_settings_that_it_saved() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/setup-saved-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/setup-saved-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     let config = dir.join("config.toml");
@@ -152,6 +152,52 @@ fn setup_checks_the_settings_that_it_saved() {
     std::fs::write(dir.join("profiles/work.toml"), "notes = false\n").unwrap();
     let env = config::AgentEnv { profile: Some("work".into()), off: [("notes".to_string(), "notes: broken".to_string())].into(), ..Default::default() };
     let p = std::path::PathBuf::from("/r");
-    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml") };
+    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml"), locks: dir.join("locks") };
     assert!(setup::with_saved(&paths, &config).env.off.is_empty());
+}
+
+/// A program `name` in `dir` that leaves a mark in `marks` and fails: no git or cargo of the
+/// system runs, even when the refusal of a development build is broken.
+fn fake_program(dir: &Path, name: &str, marks: &Path) {
+    let path = dir.join(name);
+    std::fs::write(&path, format!("#!/bin/sh\necho {name} >> {}\nexit 1\n", marks.display())).unwrap();
+    std::process::Command::new("/bin/chmod").arg("755").arg(&path).status().unwrap();
+}
+
+// CMD-29: `zendo upgrade` of a development build says to run install-dev.sh, fails, and starts
+// neither git nor cargo. The upgrade runs in a child process of this test with a PATH of fake
+// programs: the test changes no environment of its own process.
+#[test]
+fn the_upgrade_of_a_dev_build_says_to_run_install_dev() {
+    const CHILD: &str = "ZENDO_TEST_DEV_UPGRADE_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        assert!(!runtime.block_on(upgrade(false, true)));
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("zendo-dev-upgrade-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let marks = dir.join("started");
+    fake_program(&bin, "git", &marks);
+    fake_program(&bin, "cargo", &marks);
+    let name = module_path!().split_once("::").map_or("", |(_, m)| m).to_string() + "::the_upgrade_of_a_dev_build_says_to_run_install_dev";
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([name.as_str(), "--exact", "--nocapture", "--test-threads=1"])
+        .env(CHILD, "1")
+        .env("PATH", &bin)
+        .env("HOME", &dir)
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("XDG_DATA_HOME")
+        .env_remove("CARGO_HOME")
+        .env_remove("CARGO_INSTALL_ROOT")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    assert!(out.status.success() && said.contains("1 passed"), "{said}");
+    assert!(said.contains("install-dev.sh"), "{said}");
+    assert!(!marks.exists(), "started: {}", std::fs::read_to_string(&marks).unwrap_or_default());
+    let _ = std::fs::remove_dir_all(&dir);
 }

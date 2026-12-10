@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "view.md"
 next: "components.md"
 level: "the sizes of the panels without a draw, and the way of a mouse click to a message"
-note: "Draft from the chapter Layout and the mouse of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Layout and the mouse of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # Layout and the mouse
@@ -63,26 +64,26 @@ model has no frame cache. The mouse is one more source of messages.
 
 ### Acceptance tests
 
-**`update_and_view_have_the_same_sizes`** (unit test, not written yet; verifies LAYOUT-1, LAYOUT-2)
+**`update_and_view_have_the_same_sizes`** (unit test; verifies LAYOUT-1, LAYOUT-2)
 
 - Given a model with three open panels and one overlay, at 80 × 24 and at 200 × 50.
 - When the test calls `layout` two times and draws the view.
 - Then the two results are equal, and each panel is drawn in its rectangle of `layout`.
 
-**`the_cursor_is_visible_after_update`** (unit test, not written yet; verifies LAYOUT-3)
+**`the_cursor_is_visible_after_update`** (unit test; verifies LAYOUT-3)
 
 - Given a model with a document that is longer than its panel, and the cursor on the last visible
   row.
 - When the test gives the message that moves the cursor one row down, and draws nothing.
 - Then the scroll in the model shows the row of the cursor inside the height that `layout` gives.
 
-**`a_click_becomes_the_message_of_the_element`** (unit test, not written yet; verifies MOUSE-1)
+**`a_click_becomes_the_message_of_the_element`** (unit test; verifies MOUSE-1)
 
 - Given a frame with the music button, and an overlay that covers a part of the button.
 - When a click comes on a free cell of the button, and then on a covered cell.
 - Then `update` gets the message of the button, and then the message of the overlay.
 
-**`the_core_handles_a_click_without_a_frame`** (unit test, not written yet; verifies MOUSE-2)
+**`the_core_handles_a_click_without_a_frame`** (unit test; verifies MOUSE-2)
 
 - Given a model, and no frame drawn.
 - When the test gives the click message of a row and a column of the reader.

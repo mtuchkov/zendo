@@ -1,0 +1,27 @@
+//! Which commands keep their order among the commands of their kind.
+use super::*;
+
+impl Cmd {
+    /// Whether the order of this command among the commands of its kind counts: two writes of
+    /// one file end in the order in which the core asked for them.
+    pub fn in_order(&self) -> bool {
+        match self {
+            // A read comes after the writes that were asked for before it.
+            // The target of a link is looked for after the write of its document (JUMP-3).
+            Cmd::FindLink { .. } => true,
+            Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
+            // A walk of a large repository or git must not hold a write (ADR 0009).
+            Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::HashNote { .. } | Cmd::Spare { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) => false,
+            Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::ListFolders { .. } | Cmd::Forks(_) => false,
+            Cmd::FindApi { .. } | Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,
+            Cmd::SetFont { .. } | Cmd::Board(_) | Cmd::LoadState { .. } => true,
+            // The last copy is the one that the clipboard keeps.
+            Cmd::Copy(_) => true,
+            // The signals of a quit go out before the program ends.
+            Cmd::StopGroup { .. } | Cmd::Log(_) => true,
+            Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
+            // The text of a paste comes before the keys after it are done with.
+            Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } | Cmd::LoadStructure { .. } => true,
+        }
+    }
+}

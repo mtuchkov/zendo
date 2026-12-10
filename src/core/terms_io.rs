@@ -1,0 +1,137 @@
+//! The terminals and their programs as a component (COMP-1, COMP-4; docs/zendo/sessions.md,
+//! docs/zendo/terminal): open a Claude Code session or a shell, the keys, pastes and wheel turns
+//! that go into them, their sizes, the news of the runtime, and the stop on quit. It works on the
+//! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
+//! for the runtime go to the parent as outs.
+pub mod choice;
+mod terminals;
+pub use terminals::Terminals;
+use crate::session::{Command, Message, News, Snap};
+use std::path::PathBuf;
+use std::time::Instant;
+
+/// What the model asks of the service of the terminals. `n` is a slot: an agent session, or
+/// `shell(i)` for terminal `i`. A size is rows, columns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TermCmd {
+    /// Start the Claude Code session of agent session `n` with the session ID `id` and the
+    /// first prompt `prompt`; `env`: the variables of the agents (ENV-1).
+    /// `zid`: the zendo session of the slot, whose MCP server it gets (SESSIONS-21, FORK-20).
+    Open { n: usize, zid: usize, command: crate::session::Command, env: std::collections::BTreeMap<String, String>, id: String, prompt: Option<String>, root: PathBuf, size: (u16, u16) },
+    /// Start the shell of terminal `i`; `shell`: its program, `env`: the variables of the agents
+    /// for a shell (ENV-5), `home`: its home directory.
+    OpenShell { i: usize, root: PathBuf, shell: Option<String>, env: std::collections::BTreeMap<String, String>, home: Option<PathBuf>, size: (u16, u16) },
+    /// Input for the program of slot `n`.
+    Write { n: usize, bytes: Vec<u8> },
+    /// Paste `text` into the program of slot `n`, bracketed where the program asks for it.
+    /// `soft`: without bracketed paste a new line goes as alt-enter. `submit`: then enter.
+    Paste { n: usize, text: String, soft: bool, submit: bool },
+    /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
+    /// `enter`.
+    Put { i: usize, command: String, run: bool },
+    /// Scroll the screen of slot `n` through the lines that left it.
+    Scroll { n: usize, up: bool },
+    Size { n: usize, size: (u16, u16) },
+    /// Tell the facts of the terminals as they are now: the quit decides with them.
+    Tell,
+    StopAll,
+}
+
+/// A message of the terminals.
+#[derive(Clone, Debug)]
+pub enum Msg {
+    /// Start the Claude Code session of agent session `n` with `command`, resuming `id`; `prompt`:
+    /// its first prompt (HANDOFF-5).
+    Open { n: usize, command: Command, id: String, prompt: Option<String>, root: PathBuf },
+    /// Start the shell of terminal `i`, if it does not run.
+    OpenShell { i: usize, root: PathBuf },
+    /// The program of slot `n` did not start.
+    Failed(usize),
+    /// The slot of the terminal of the fork `zid`: its own, else a free one, never `held` (FORK-20).
+    ForkSlot { zid: usize, held: Option<usize> },
+    /// Slot `n` shows now: it is the one viewed last.
+    Touch(usize),
+    /// Bytes for the program of slot `n`.
+    Write { n: usize, bytes: Vec<u8> },
+    /// A paste into slot `n`; `soft`: bracketed; `submit`: enter after it.
+    Paste { n: usize, text: String, soft: bool, submit: bool },
+    /// A turn of the wheel on slot `n`.
+    Scroll { n: usize, up: bool },
+    /// The size of the full screen, and of the terminal in the chat pane.
+    Resize { rows: u16, cols: u16 },
+    ResizePane { rows: u16, cols: u16 },
+    /// The press of a button in slot `n`, at its place, for a click; none: released.
+    Pressed(Option<(usize, (u16, u16, u16, u16))>),
+    /// The news and the screens that the runtime told.
+    News(Box<News>),
+    Screens(Vec<(usize, Snap)>),
+    /// After the news: the messages of the Claude Code sessions, and the sessions that ended.
+    Tick,
+    /// Each tick: the turns and the commands that ended (ATTN-1).
+    Finished,
+    /// The quit: the runtime told the terminals as they are; the first quit asked at this time;
+    /// stop each session.
+    QuitDecided,
+    QuitAsked(Instant),
+    /// The quit asks whether the terminals are known as they are now: with no session, or once
+    /// the runtime told them; else the runtime is asked to tell them.
+    CheckQuit,
+    StopAll,
+}
+
+/// What the terminals tell their parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// The Claude Code session of agent session `n` ended (SESSIONS-12).
+    Ended(usize),
+    /// The turn or the command of slot `n` ended (ATTN-1).
+    Finished(usize),
+    /// A message of the Claude Code session of agent session `n` (CLIMSG-1).
+    Message(usize, Message),
+    /// A command for the service of the terminals.
+    Cmd(TermCmd),
+    /// The answer to `CheckQuit`: the quit can decide with the terminals as they are.
+    QuitReady(bool),
+    /// The answer to `ForkSlot`; none when all are taken.
+    ForkSlot(Option<usize>),
+}
+
+/// The terminals after the message: what they tell, and the commands for their service.
+pub fn update(t: &mut Terminals, msg: Msg) -> Vec<Out> {
+    let mut asks = Vec::new();
+    let mut out = said(t, msg, &mut asks);
+    out.extend(asks.into_iter().map(Out::Cmd));
+    out
+}
+
+fn said(t: &mut Terminals, msg: Msg, asks: &mut Vec<TermCmd>) -> Vec<Out> {
+    match msg {
+        Msg::Open { n, command, id, prompt, root } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
+        Msg::OpenShell { i, root } => t.open_shell(i, &root, asks),
+        Msg::Failed(n) => t.failed(n),
+        Msg::ForkSlot { zid, held } => return vec![Out::ForkSlot(t.fork_slot(zid, held))],
+        Msg::Touch(n) => t.touch(n),
+        Msg::Write { n, bytes } => t.write(n, &bytes, asks),
+        Msg::Paste { n, text, soft, submit } => t.paste(n, &text, soft, submit, asks),
+        Msg::Scroll { n, up } => t.scroll(n, up, asks),
+        Msg::Resize { rows, cols } => t.resize(rows, cols, asks),
+        Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols, asks),
+        Msg::Pressed(pressed) => t.pressed = pressed,
+        Msg::News(news) => t.news(*news),
+        Msg::Screens(snaps) => t.screens(snaps),
+        Msg::Tick => {
+            let messages = t.messages().into_iter().map(|(n, m)| Out::Message(n, m));
+            return messages.chain(t.tick().into_iter().map(Out::Ended)).collect();
+        }
+        Msg::Finished => return t.finished().into_iter().map(Out::Finished).collect(),
+        Msg::QuitDecided => t.quit_decided(),
+        Msg::QuitAsked(at) => t.quit_asked = Some(at),
+        Msg::CheckQuit => return vec![Out::QuitReady(t.fresh_for_quit(asks))],
+        Msg::StopAll => t.stop_all(asks),
+    }
+    Vec::new()
+}
+
+#[cfg(test)]
+#[path = "terms_io_tests.rs"]
+mod tests;

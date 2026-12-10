@@ -20,7 +20,7 @@ tool results and the work of a subagent do not show.
 **Source.** zendo starts Claude Code with hooks of that run only (SESSIONS-18). The hooks of the
 events "prompt sent", "stop" and "session start" append their input to a file of the session in
 `.zendo/sessions/`. The input of "prompt sent" has the prompt; the input of "stop" has the last
-answer of the turn. zendo reads the new lines on each tick.
+answer of the turn. zendo reads the new lines when the file changes.
 
 **The transcript.** No hook has the text between the tool calls. Each hook input names the
 transcript file of the conversation, and zendo reads the steps from its new lines. The format of

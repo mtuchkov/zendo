@@ -49,7 +49,7 @@ fn by_line(notes: &[Note], needle: &str) -> Vec<Group> {
     for (i, note) in notes.iter().enumerate() {
         let mut count = 0;
         let mut snippets = Vec::new();
-        for (ln, line) in note.body.lines().enumerate() {
+        for (ln, line) in note.body().lines().enumerate() {
             let hits = find_all(line, needle);
             if hits.is_empty() {
                 continue;

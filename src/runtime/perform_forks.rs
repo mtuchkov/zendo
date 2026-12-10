@@ -1,0 +1,61 @@
+//! The questions of the core about the checkouts of the forks, answered from the disk and from git
+//! (FORK-7, FORK-10, FORK-19, HISTORY-12): the runtime looks, the core decides.
+use std::path::{Component, Path, PathBuf};
+
+use crate::board::ids;
+use crate::core::app::Msg;
+use crate::core::app::forks::io::{ForkAsk, Told};
+
+/// The answer to `ask` in the repository `root`.
+pub fn perform(ask: ForkAsk, root: &Path) -> Vec<Msg> {
+    let told = match ask {
+        ForkAsk::Number { parent, start, q, scope } => {
+            let free = |n: &usize| !root.join(".worktrees").join(ids::show(ids::fork(parent, *n))).exists();
+            Told::Number { parent, n: (start..ids::FORKS).find(free), q, scope }
+        }
+        ForkAsk::Dirty { dir, then } => Told::Dirty { dirty: uncommitted(&dir), then },
+        ForkAsk::Edit(edit) => {
+            let outside = edit.blind || resolved(&edit.tree).is_none_or(|tree| edit.paths.iter().any(|p| resolved(p).is_none_or(|p| !p.starts_with(&tree))));
+            Told::Edit { edit, outside }
+        }
+    };
+    vec![Msg::Forks(told)]
+}
+
+/// The checkout at `dir` has changes of its files that are not committed; false when `dir` is no
+/// checkout or git cannot say. A new file that git does not track does not count: a new thread or
+/// the close of a fork leaves it where it is.
+pub fn uncommitted(dir: &Path) -> bool {
+    // A folder that is not a checkout of its own would show the changes of the checkout above it.
+    if !dir.join(".git").exists() {
+        return false;
+    }
+    std::process::Command::new("git")
+        .args(["status", "--porcelain", "--untracked-files=no"])
+        .current_dir(dir)
+        .stderr(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|o| o.status.success() && !o.stdout.is_empty())
+}
+
+/// `path` as the file system resolves it: the deepest part that is there as the file system follows
+/// it, links and `..` in their order, and then `.` and `..` of the rest, which is not there yet, so
+/// that a path cannot leave a worktree through them. None when a link on the way leads nowhere: a
+/// write through it could make a file anywhere (FORK-10).
+pub fn resolved(path: &Path) -> Option<PathBuf> {
+    // A link that leads nowhere is there for `symlink_metadata`, and canonicalize fails on it.
+    let base = path.ancestors().find(|a| a.symlink_metadata().is_ok())?;
+    let rest = path.strip_prefix(base).map(Path::to_path_buf).unwrap_or_default();
+    Some(rest.components().fold(base.canonicalize().ok()?, |mut p, c| {
+        match c {
+            Component::ParentDir => drop(p.pop()),
+            Component::CurDir => {}
+            c => p.push(c),
+        }
+        p
+    }))
+}
+
+#[cfg(test)]
+#[path = "perform_forks_tests.rs"]
+mod tests;

@@ -1,0 +1,22 @@
+//! The two passes of a reader of the writer.
+use super::*;
+use crate::core::editor::{Msg, update};
+
+// FLOAT-8, VIEW-1: with a float open, the screen sees the note pane as its editor, with its
+// mode, its view and its file, and no float; in front, the float is the editor. Reading a pass
+// changes nothing: the writer is borrowed.
+#[test]
+fn the_screen_sees_the_note_pane_and_the_front_sees_the_float() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntext".into() });
+    let both = |w: &Writer| (w.seen(Pass::Screen).path().cloned(), w.seen(Pass::Front).path().cloned());
+    assert_eq!(both(&w), (Some("/r/a.md".into()), Some("/r/a.md".into())), "no float: one editor");
+    update(&mut w, Msg::OpenFloat { at: chrono::Local::now(), error: None });
+    let (screen, front) = (w.seen(Pass::Screen), w.seen(Pass::Front));
+    assert!(screen.float().is_none() && screen.float_number().is_none() && front.float().is_some());
+    assert_eq!((screen.mode(), front.mode()), (Mode::Read, Mode::Write));
+    assert_eq!((screen.path(), front.path()), (Some(&PathBuf::from("/r/a.md")), None));
+    assert_eq!((screen.editor().text().as_str(), front.editor().text().as_str()), ("# A\n\ntext", crate::core::editor::writer::NEW_NOTE));
+    assert!(!std::ptr::eq(screen.view(), front.view()), "each editor has its view");
+    assert_eq!((w.mode(), w.path()), (front.mode(), front.path()), "the writer itself is the front");
+}

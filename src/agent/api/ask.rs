@@ -1,8 +1,8 @@
-//! The questions to the light model, each on a thread of its own: the tick of the app takes the
-//! answers, so the UI never waits for `claude -p` (ADR 0009, ADR 0010).
+//! The questions to the light model. The runtime asks each one away from the UI loop, and the
+//! answer comes as a message, so the UI never waits for `claude -p` (ADR 0009, ADR 0010,
+//! ADR 0028).
 use super::*;
 use chrono::{DateTime, Local};
-use std::sync::mpsc::{Receiver, Sender, channel};
 
 /// What a question asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,53 +16,34 @@ pub enum Question {
     Title { opened: DateTime<Local>, old: Option<String> },
     /// Free keys for the key float, for the question with this number (REKEY-6, REKEY-5).
     Keys(u64),
+    /// The explanation of the changes that a choice of a version loses, for the question of a
+    /// backup with this ticket (WRITE-20).
+    Lost(u64),
+}
+
+/// The system prompt of the questions that want a name or a few words.
+const NAMES: &str = "You name things. Answer with the few words that the user asks for, and nothing else.";
+/// The system prompt of the explanation of lost changes (WRITE-20).
+const EXPLAIN: &str = "You explain the differences between two versions of a note to its author. Answer in at most three short sentences of plain text, and nothing else.";
+
+impl Question {
+    /// The system prompt of the question, in place of the one of Claude Code.
+    pub fn system(&self) -> &'static str {
+        match self {
+            Self::Lost(_) => EXPLAIN,
+            Self::Name { .. } | Self::Image(_) | Self::Title { .. } | Self::Keys(_) => NAMES,
+        }
+    }
 }
 
 /// A question and the text of its answer, or the error.
 pub type Answer = (Question, Result<String, String>);
 
-/// The questions on their threads, and the answers that came.
-pub struct Asker {
-    tx: Sender<Answer>,
-    rx: Receiver<Answer>,
-    /// The questions without an answer yet.
-    open: Vec<Question>,
-}
-
-impl Default for Asker {
-    fn default() -> Self {
-        let (tx, rx) = channel();
-        Self { tx, rx, open: Vec::new() }
-    }
-}
-
-impl Asker {
-    /// Ask `api` with `prompt` and the image at `image`, on a thread.
-    pub fn ask(&mut self, api: &Api, q: Question, prompt: String, image: Option<PathBuf>) {
-        let (api, tx) = (api.clone(), self.tx.clone());
-        self.open.push(q.clone());
-        std::thread::spawn(move || {
-            let _ = tx.send((q, ask(&api, &prompt, image.as_deref())));
-        });
-    }
-
-    /// The answers that came since the last call.
-    pub fn answers(&mut self) -> Vec<Answer> {
-        let answers: Vec<Answer> = self.rx.try_iter().collect();
-        self.open.retain(|q| !answers.iter().any(|(a, _)| a == q));
-        answers
-    }
-
-    /// The questions without an answer yet.
-    pub fn open(&self) -> &[Question] {
-        &self.open
-    }
-}
-
-/// One question to `api` through `claude -p`: the text of the answer, or the error (NAMES-21).
-pub fn ask(api: &Api, prompt: &str, image: Option<&Path>) -> Result<String, String> {
+/// The question `question` to `api` through `claude -p`, with its system prompt: the text of the
+/// answer, or the error (NAMES-21).
+pub fn ask(api: &Api, question: &Question, prompt: &str, image: Option<&Path>) -> Result<String, String> {
     let image = image.map(read_image).transpose()?;
-    cli::ask(api, prompt, image.as_ref())
+    cli::ask(api, question.system(), prompt, image.as_ref())
 }
 
 /// The image at `path` in base64.

@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "keymap.md"
 next: "async-io.md"
 level: "the streams of events: the model tells which sources run, and the runtime starts and stops them"
-note: "Draft from the chapter Subscriptions of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Subscriptions of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # Subscriptions
@@ -58,14 +59,14 @@ frames ([VIEW-9](view.md)).
 
 ### Acceptance tests
 
-**`the_model_decides_which_sources_run`** (scenario test with fake services, not written yet; verifies SUB-1, SUB-2)
+**`the_model_decides_which_sources_run`** (scenario test with fake services; verifies SUB-1, SUB-2)
 
 - Given the runtime with a fake PTY service that records each start and each stop of a source.
 - When the user opens session 1 and session 2, closes session 1, and then closes session 2.
 - Then the record is: start 1, start 2, stop 1, stop 2, and the source of session 2 was not
   started again when session 1 closed.
 
-**`a_source_pushes_its_events`** (scenario test with fake services, not written yet; verifies SUB-3)
+**`a_source_pushes_its_events`** (scenario test with fake services; verifies SUB-3)
 
 - Given an open session whose fake source is quiet and records each call that it gets.
 - When timers and keys of other panels come, and then the source sends one output.

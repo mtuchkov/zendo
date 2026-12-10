@@ -1,0 +1,300 @@
+//! A core with a runtime on the calling thread: a message goes into `update`, and its commands
+//! are done at once, before the call returns. The tests use it: after a key, the state is what
+//! the user would see when each command ended.
+use std::collections::VecDeque;
+use std::ops::Deref;
+use std::path::PathBuf;
+
+use ratatui::crossterm::event::{KeyEvent, MouseEvent};
+
+use super::clock;
+use super::perform::{Context, perform};
+use crate::agent::Event;
+use crate::core::app::{App, At, Cmd, Config, Msg};
+
+pub struct Driver {
+    app: App,
+    pub(super) context: Context,
+    services: super::services::Services,
+    /// The messages of the services and of the commands that take long: the events of the
+    /// agent, the answers of the light model.
+    inbox: tokio::sync::mpsc::UnboundedReceiver<Msg>,
+    sink: tokio::sync::mpsc::UnboundedSender<Msg>,
+    /// When the driver scanned the process tree last, and since when the core wants the scans:
+    /// the driver has no source threads. It scans at a tick, at most once a second and first a
+    /// second after the subscription came, as the source of the program does.
+    scanned: Option<std::time::Instant>,
+    /// The time at which the input thread read the next input event, when a test gives it.
+    read: Option<std::time::Instant>,
+    /// The source of the board, which the driver steps at a tick.
+    board: super::sources::BoardEye,
+    /// The sources of the screens of the terminals that show.
+    ptys: super::sources::PtySubs,
+    /// What the terminal of the test has: its last frame, and its clipboard.
+    pub(super) terminal: steps::Terminal,
+    /// The commands of a step of the core alone, which the executor has not done yet.
+    waiting: Vec<Cmd>,
+    /// Messages came since the last draw: the next draw sends the message of the frame first,
+    /// as the loop does (MSG-8).
+    sent: bool,
+    /// A step of the core alone changed the model with no message: the next draw corrects it.
+    touched: bool,
+    /// The writes of each path that the driver did, as the writer of the program counts them.
+    ended: std::collections::HashMap<PathBuf, u64>,
+    /// The time that a test let pass: the clock of the driver only moves forward (S81-60).
+    pub(super) passed: std::time::Duration,
+    /// The time of the last message: a test sends no message before it (S81-84).
+    pub(super) last: Option<std::time::Instant>,
+}
+
+impl Driver {
+    /// The app of `config`, started as the program starts it: the runtime reads the config file,
+    /// `init` gives the first model, and each first command is done before this returns. No
+    /// agent starts: a test starts it with its first question.
+    pub fn new(config: Config) -> anyhow::Result<Self> {
+        Self::on_machine(config, super::machine())
+    }
+
+    /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
+    /// gets them from the system. The settings are read under the locks of the context (A3R-82).
+    pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
+        let context = Context::new(config.root.clone());
+        let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, config.agent_env.profile.as_deref()).cfg;
+        crate::text::highlight::init(user.highlight.as_ref());
+        let at = clock::now();
+        let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
+        let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
+        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None };
+        driver.perform(first, at);
+        driver.settle();
+        Ok(driver)
+    }
+
+    /// One message with the time of now, and each command that it asks for.
+    pub fn send(&mut self, msg: Msg) {
+        let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_));
+        let read = self.read.take_if(|_| input);
+        let at = read.map_or_else(|| self.now(), clock::at);
+        self.send_at(msg, at);
+    }
+
+    /// One message with a time that the caller gives: a test of what the time changes.
+    pub fn send_at(&mut self, msg: Msg, at: At) {
+        self.went_to(at);
+        self.sent = true;
+        let mut commands = std::mem::take(&mut self.waiting);
+        commands.extend(crate::core::app::step::update(&mut self.app, msg, at));
+        self.perform(commands, at);
+    }
+
+    /// Does the commands that a direct call of a test left in the core, as `send` does for a
+    /// message.
+    pub fn settle(&mut self) {
+        self.settle_at(self.now());
+    }
+
+    fn settle_at(&mut self, at: At) {
+        self.finish_at(crate::core::app::Commands::default(), at);
+    }
+
+    /// Each command at once, and the messages of its result, until none is left. The results
+    /// come at the time `at` of the message that asked for them: the driver takes no time.
+    fn perform(&mut self, commands: Vec<Cmd>, at: At) {
+        let mut waiting: VecDeque<Cmd> = commands.into();
+        while let Some(command) = waiting.pop_front() {
+            // A test rings no bell and does not change the clipboard of the machine: the
+            // terminal of the test takes what goes to the terminal.
+            let command = match self.terminal.take(command) {
+                Err(command) => *command,
+                Ok(answer) => {
+                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| crate::core::app::step::update(&mut self.app, msg, at)).collect();
+                    waiting.extend(commands);
+                    continue;
+                }
+            };
+            // The facts of the terminals for the quit come at once, not through the inbox.
+            if matches!(command, Cmd::Term(crate::core::app::TermCmd::Tell)) {
+                let told = self.services.tell_terms();
+                waiting.extend(crate::core::app::step::update(&mut self.app, told, at));
+                continue;
+            }
+            let Some(command) = self.services.take(command) else { continue };
+            // A question to the light model takes its time: its answer comes later, as in the
+            // program, and the step that asked does not wait (REKEY-4).
+            if matches!(command, Cmd::AskApi { .. } | Cmd::CheckApi(_)) {
+                let (sink, context) = (self.sink.clone(), self.context.clone());
+                std::thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
+                continue;
+            }
+            let ended = self.ended_of(&command);
+            for msg in perform(command, &self.context).into_iter().chain(ended) {
+                waiting.extend(crate::core::app::step::update(&mut self.app, msg, at));
+            }
+        }
+    }
+
+    /// One frame, at the time of now.
+    pub fn draw(&mut self, frame: &mut ratatui::Frame) {
+        self.draw_at(frame, self.now());
+    }
+
+    /// One frame at `at`, as the loop draws it: the size of the terminal of the test, then, after
+    /// messages, `Frame` (MSG-8), then the draw. A step of the core alone that changed the model
+    /// with no message gets the corrections of `update` first.
+    pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
+        if std::mem::take(&mut self.touched) {
+            self.settle_at(at);
+        }
+        // A terminal that printed wakes the loop, and its screen comes before the frame.
+        self.ptys.sync(&crate::core::app::sub::subscriptions(&self.app), &mut self.services);
+        if let Some(msg) = self.services.screens() {
+            self.send_at(msg, at);
+        }
+        let area = frame.area();
+        if self.app.screen != area.as_size() {
+            self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
+        }
+        if std::mem::take(&mut self.sent) {
+            self.send_at(Msg::Frame, at);
+            self.sent = false;
+        }
+        let decor = self.context.decor.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let hits = crate::core::app::fit::draw(&self.app, frame, at, &decor);
+        drop(decor);
+        self.terminal.mouse.show(hits);
+        self.terminal.frame = Some(frame.buffer_mut().clone());
+    }
+
+    pub fn on_key(&mut self, key: KeyEvent) {
+        self.send(Msg::Key(key));
+    }
+
+    pub fn on_paste(&mut self, text: String) {
+        self.send(Msg::Paste(text));
+    }
+
+    pub fn on_mouse(&mut self, event: MouseEvent) {
+        let msg = self.terminal.mouse.message(event);
+        self.send(msg);
+    }
+
+    pub fn on_focus(&mut self, focused: bool) {
+        self.send(Msg::Focus(focused));
+    }
+
+    pub fn on_agent(&mut self, event: Event) {
+        self.send(Msg::Agent(event));
+    }
+
+    /// A tick; what the find service has comes first, as the loop takes it. The events of the
+    /// agent do not come with a tick: a test decides when the core gets them.
+    pub fn tick(&mut self) {
+        self.poll_find();
+        self.poll_terminals();
+        self.scan_if_due();
+        self.look_at_board();
+        self.send(Msg::Tick);
+    }
+
+    /// Scan the process tree now, with the terminals as they are now.
+    pub fn scan_background_now(&mut self) {
+        self.settle();
+        self.poll_terminals();
+        let groups: Vec<u32> = self.app.bg.list().iter().map(|b| b.pgid).collect();
+        self.send(super::sources::scan(&groups));
+    }
+
+    /// The subscription of the process scans, as the source of the program serves it: no scan
+    /// in the first second, then one each second.
+    fn scan_if_due(&mut self) {
+        let groups = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Procs(groups) = sub { Some(groups) } else { None });
+        let (Some(groups), now) = (groups, std::time::Instant::now()) else { return self.scanned = None };
+        let since = *self.scanned.get_or_insert(now);
+        if now.duration_since(since) >= std::time::Duration::from_secs(1) {
+            self.scanned = Some(now);
+            self.send(super::sources::scan(&groups));
+        }
+    }
+
+    /// The source of the board looks now, as its thread does in the program.
+    fn look_at_board(&mut self) {
+        let watch = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Board(watch) = sub { Some(watch) } else { None });
+        if let Some(msg) = watch.and_then(|watch| self.board.look(&watch)) {
+            self.send(msg);
+        }
+    }
+
+    /// The disk source looks now, and the core gets what it sees: a test changed a file, and
+    /// does not wait for the next look of the source.
+    pub fn look(&mut self) {
+        self.settle();
+        let look = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Disk(look) = sub { Some(look) } else { None });
+        if let Some(look) = look {
+            self.send(Msg::DiskSeen(Box::new(crate::docs::disk::look(&look))));
+        }
+    }
+
+    /// Take what is new in the terminals, and the screens that changed, as the loop does.
+    pub fn poll_terminals(&mut self) {
+        // The screens follow the subscriptions of the model, as after each step of the loop.
+        self.ptys.sync(&crate::core::app::sub::subscriptions(&self.app), &mut self.services);
+        let news = [self.services.term_news(), self.services.screens()];
+        news.into_iter().flatten().for_each(|msg| self.send(msg));
+    }
+
+    /// Give the core the messages that came from the agent and the light model, without a wait.
+    pub fn take_messages(&mut self) {
+        while let Ok(msg) = self.inbox.try_recv() {
+            self.send(msg);
+        }
+    }
+
+    /// Wait at most `wait` for the next message of a service, an event of the agent, and give
+    /// it to the core. False when none came.
+    pub async fn next_message(&mut self, wait: std::time::Duration) -> bool {
+        match tokio::time::timeout(wait, self.inbox.recv()).await {
+            Ok(Some(msg)) => {
+                self.send(msg);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Take what the find service has now.
+    pub fn poll_find(&mut self) {
+        self.services.poll().into_iter().for_each(|msg| self.send(msg));
+    }
+
+    /// Wait until the walk and the search of the find panel end, at most ten seconds.
+    pub fn settle_find(&mut self) {
+        self.settle();
+        for _ in 0..200 {
+            if !crate::core::app::find::find_list::finding(&self.app) {
+                break;
+            }
+            if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
+                self.send(msg);
+            }
+        }
+    }
+
+    pub fn edge_scroll(&mut self) {
+        self.send(Msg::Pulse);
+    }
+}
+
+/// A test reads the state as the user sees it, and sets up a state that no key reaches.
+impl Deref for Driver {
+    type Target = App;
+
+    fn deref(&self) -> &App {
+        &self.app
+    }
+}
+
+#[path = "driver_steps.rs"]
+pub(super) mod steps;
+#[cfg(test)]
+#[path = "driver_tests.rs"]
+mod tests;

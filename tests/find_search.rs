@@ -6,14 +6,15 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::Path;
 use std::time::Instant;
-use zendo::app::{App, FindMode};
+use zendo::core::app::FindMode;
+use zendo::runtime::Driver as App;
 
 fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
 }
 
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.files.find().items.iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
+    a.docs.files().find().items().iter().map(|i| i.path.strip_prefix(root).unwrap().display().to_string()).collect()
 }
 
 fn query(a: &mut App, q: &str) {
@@ -22,7 +23,7 @@ fn query(a: &mut App, q: &str) {
 }
 
 fn to_mode(a: &mut App, m: FindMode) {
-    while a.files.find().mode != m {
+    while a.docs.files().find().mode() != m {
         key(a, KeyCode::Tab);
     }
 }
@@ -41,7 +42,7 @@ async fn hash_finds_a_requirement_id_in_code_and_docs() {
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "#FIND-9");
     assert_eq!(listed(&a, &root), vec!["src/find.rs"]);
-    assert!(a.files.find().items[0].snippets[0].text.contains("FIND-9"), "the line with the ID");
+    assert!(a.docs.files().find().items()[0].snippets[0].text.contains("FIND-9"), "the line with the ID");
     clear(&mut a);
     query(&mut a, "#FIND-1");
     assert_eq!(listed(&a, &root), vec!["src/find.rs", "src/other.rs"]);
@@ -83,6 +84,8 @@ async fn the_tag_patterns_are_configurable() {
     assert_eq!(listed(&a, &root), vec!["src/c.rs"]);
     key(&mut a, KeyCode::Esc);
     std::fs::write(root.join("project-structure.toml"), "[project]\ntag_patterns = [\"REQ_[0-9\"]\n").unwrap();
+    // The next look at the disk brings the new structure file; zendo looks once a second.
+    a.look();
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::Code);
     query(&mut a, "#FIND-1");
@@ -104,10 +107,10 @@ async fn typing_does_not_wait_for_the_search() {
         key(&mut a, KeyCode::Char(c));
         assert!(t.elapsed().as_millis() < 50, "the key {c} took {:?}", t.elapsed());
     }
-    assert_eq!(a.files.find().query.text(), "needle");
-    assert!(a.files.find().running && a.files.find().items.is_empty(), "the text results are not there yet");
+    assert_eq!(a.docs.files().find().query().text(), "needle");
+    assert!(a.docs.files().find().running() && a.docs.files().find().items().is_empty(), "the text results are not there yet");
     a.settle_find();
-    assert_eq!(a.files.find().counts[1], 200, "the results came; Docs lists up to 200 by text");
+    assert_eq!(a.docs.files().find().counts()[1], 200, "the results came; Docs lists up to 200 by text");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -118,9 +121,9 @@ async fn one_search_fills_every_mode() {
     let mut a = app(&root);
     alt(&mut a, '/');
     query(&mut a, "find");
-    assert_eq!(a.files.find().counts, [1, 1, 0, 2], "Notes, Docs, Code (no text of code), All");
+    assert_eq!(a.docs.files().find().counts(), [1, 1, 0, 2], "Notes, Docs, Code (no text of code), All");
     to_mode(&mut a, FindMode::All);
-    assert!(!a.files.find().running, "no new search");
+    assert!(!a.docs.files().find().running(), "no new search");
     assert_eq!(listed(&a, &root), vec!["docs/a.md", "docs/notes/2026-11-17-n.md"]);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -182,7 +185,7 @@ async fn a_question_is_not_searched() {
     let mut a = app(&root);
     alt(&mut a, '/');
     typ(&mut a, "?alpha");
-    assert!(!a.files.find().running && a.files.find().items.is_empty());
+    assert!(!a.docs.files().find().running() && a.docs.files().find().items().is_empty());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -215,7 +218,7 @@ async fn the_mode_row_shows_counts_and_running_searches() {
 
 /// A click on `[.*]`.
 fn click_regex(a: &mut App) {
-    let r = a.frame.find_regex().expect("the button");
+    let r = a.screen().find_regex().expect("the button");
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x + 1, row: r.y, modifiers: KeyModifiers::NONE });
 }
 
@@ -234,7 +237,7 @@ async fn the_regex_button_turns_on_and_off() {
     draw(&mut a, 140, 40);
     click_regex(&mut a);
     a.settle_find();
-    assert!(!a.files.find().regex && listed(&a, &root).is_empty(), "a click turns it off");
+    assert!(!a.docs.files().find().regex() && listed(&a, &root).is_empty(), "a click turns it off");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -247,7 +250,7 @@ async fn a_regex_matches_path_and_text() {
     alt(&mut a, 'r');
     query(&mut a, "retry.*[0-9]+ s");
     assert_eq!(listed(&a, &root), vec!["docs/a.md"]);
-    assert_eq!(a.files.find().items[0].snippets[0].hits, vec![(0, 16)], "the match in the line");
+    assert_eq!(a.docs.files().find().items()[0].snippets[0].hits, vec![(0, 16)], "the match in the line");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -260,7 +263,7 @@ async fn a_bad_regex_keeps_the_last_results() {
     alt(&mut a, 'r');
     query(&mut a, "retr");
     typ(&mut a, "(");
-    assert!(a.files.find().bad_regex);
+    assert!(a.docs.files().find().bad_regex());
     assert_eq!(listed(&a, &root), vec!["docs/a.md"]);
     let screen = draw(&mut a, 140, 40);
     assert!(screen.iter().any(|l| l.contains("[.*]")));
@@ -276,7 +279,7 @@ async fn the_regex_state_stays() {
     alt(&mut a, 'r');
     key(&mut a, KeyCode::Esc);
     alt(&mut a, '/');
-    assert!(a.files.find().regex);
+    assert!(a.docs.files().find().regex());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -289,15 +292,15 @@ async fn the_tree_filter_takes_a_regex() {
     alt(&mut a, 'b');
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('`'));
-    assert!(a.files.filtering());
+    assert!(a.docs.files().filtering());
     typ(&mut a, "-[0-9]");
-    assert!(a.files.tree().rows().is_empty(), "words");
+    assert!(a.docs.files().tree().rows().is_empty(), "words");
     alt(&mut a, 'r');
-    let rows: Vec<String> = a.files.tree().rows().iter().map(|r| r.rel.display().to_string()).collect();
+    let rows: Vec<String> = a.docs.files().tree().rows().iter().map(|r| r.rel.display().to_string()).collect();
     assert_eq!(rows, vec!["docs/a-1.md", "docs/b-2.md"]);
     let screen = draw(&mut a, 140, 40);
     assert!(screen.iter().any(|l| l.contains("[.*]")), "the button");
     click_regex(&mut a);
-    assert!(a.files.tree().rows().is_empty(), "a click turns it off");
+    assert!(a.docs.files().tree().rows().is_empty(), "a click turns it off");
     let _ = std::fs::remove_dir_all(&root);
 }

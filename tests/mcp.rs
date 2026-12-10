@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command as Process, Stdio};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, session_key};
+use zendo::core::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
 /// The answers of the server that `program args` starts, to an initialize and a call of `session`.
@@ -46,12 +47,11 @@ fn zendo_mcp_answers_with_its_session() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_claude_code_session_gets_the_server_of_its_session() {
     let root = repo("mcp-cli", &[("docs/notes/2026-11-13-a.md", "# A\n")]);
-    let mut a = app(&root);
-    a.cli.command = Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true });
-    a.thread(&session_key(1)).session = Some("s2".into());
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    a.transcript(zendo::core::transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
     a.open_panel();
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
     let args = wait_args(&mut a, 1);
     let mut after = args.split_whitespace().skip_while(|w| *w != "--mcp-config").skip(1);
@@ -63,7 +63,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
     let server_args: Vec<String> = serde_json::from_value(server["args"].clone()).unwrap();
     assert_eq!(session_id(&ask(env!("CARGO_BIN_EXE_zendo"), &server_args)), 1);
     assert!(std::path::Path::new(server["command"].as_str().unwrap()).is_absolute());
-    a.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -71,7 +71,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
 fn wait_args(a: &mut App, n: usize) -> String {
     let end = Instant::now() + Duration::from_secs(10);
     loop {
-        let text: String = a.cli.text(n).lines().collect();
+        let text: String = a.terminal_text(n).lines().collect();
         if let Some((_, rest)) = text.split_once("mock cli:") {
             return rest.split("tick ").next().unwrap_or(rest).to_string();
         }
@@ -100,10 +100,10 @@ async fn the_chat_opens_its_session_with_the_server() {
     let root = repo("mcp-chat", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     a.switch_session(1);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
     let got: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".zendo/mock-mcp.json")).unwrap()).unwrap();
     assert_eq!(got[0]["name"], "zendo");
     assert_eq!(got[0]["args"], json!(["mcp", "--session", "1"]));

@@ -3,7 +3,7 @@
 use super::*;
 pub use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-pub use zendo::app::App;
+pub use zendo::runtime::Driver as App;
 
 /// An app with its config in the repository, a keymap file with a comment, and the music question
 /// answered.
@@ -13,9 +13,8 @@ pub fn app_with(name: &str) -> (PathBuf, App) {
     std::fs::write(&keymap, "# my keys\n[global]\ntoggle_tree = [\"alt-b\", \"ctrl-shift-b\"]  # file tree\n").unwrap();
     let config = root.join("config.toml");
     std::fs::write(&config, format!("music = false\ntips = false\nkeymap = \"{}\"\n", keymap.display())).unwrap();
-    let mut a = app(&root);
-    a.rekey.config = config;
-    a.music.asked = true;
+    // The start reads the config, as zendo does: the keymap, the music answered, no tips.
+    let a = App::new(zendo::core::app::Config { user_config: config, ..super::config(&root) }).unwrap();
     (root, a)
 }
 
@@ -77,6 +76,8 @@ pub fn tick_until(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) -> bool {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
     while std::time::Instant::now() < end {
         a.tick();
+        // The answer of the light model is a message of the runtime.
+        a.take_messages();
         if done(a) {
             return true;
         }

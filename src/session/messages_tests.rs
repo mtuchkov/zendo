@@ -2,7 +2,7 @@ use super::*;
 use std::io::Write;
 
 fn inbox(name: &str) -> (std::path::PathBuf, Inbox) {
-    let path = std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.messages", std::process::id()));
+    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.messages", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_file(&path);
     (path.clone(), Inbox::new(path))
 }
@@ -60,7 +60,7 @@ fn a_session_start_gives_the_session_id() {
 
 /// A transcript file of Claude Code beside the inbox `name`, with `history` in it.
 fn transcript(name: &str, history: &str) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", std::process::id()));
+    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", crate::runtime::test_folder::tag())));
     std::fs::write(&path, history).unwrap();
     path
 }
@@ -147,4 +147,20 @@ fn an_unknown_transcript_line_gives_nothing() {
     append(&path, &hook("Stop", &t, ",\"last_assistant_message\":\"Done.\""));
     assert_eq!(inbox.take(), vec![Message::Prompt("go".into()), Message::Answer("Done.".into())]);
     let _ = (std::fs::remove_file(&path), std::fs::remove_file(&t));
+}
+
+// ASYNC-1: the thread of a terminal reads a file of the hooks again only when its size or its time
+// changed, or when it came or went.
+#[test]
+fn a_file_that_stayed_is_not_read_again() {
+    let (path, _) = inbox("stamp");
+    let mut stamp = Stamp::default();
+    assert!(!stamp.changed(&path), "no file, as before");
+    append(&path, "one\n");
+    assert!(stamp.changed(&path), "the file came");
+    assert!(!stamp.changed(&path), "the file stayed");
+    append(&path, "two\n");
+    assert!(stamp.changed(&path), "the file grew");
+    std::fs::remove_file(&path).unwrap();
+    assert!(stamp.changed(&path), "the file went");
 }

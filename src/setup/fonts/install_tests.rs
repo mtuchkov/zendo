@@ -20,7 +20,7 @@ fn s(x: String) -> &'static str {
 
 /// A test folder of its own, empty.
 fn folder(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-fonts-{name}-{}", std::process::id()));
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-fonts-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

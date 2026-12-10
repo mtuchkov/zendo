@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-11-19"
 date: "2026-11-19"
-note: "Draft of the mechanism that the open point of docs/zendo/responsiveness.md asked an ADR for, revised after the code review of 2026-11-19 and for the telemetry log. Approved by the user on 2026-11-19."
+note: "Draft of the mechanism that the open point of docs/zendo/responsiveness.md asked an ADR for, revised after the code review of 2026-11-19 and for the telemetry log. Approved by the user on 2026-11-19. ADR 0028 moves the hook into the runtime, which sees each message (BUDGET-2); RESP-1 and RESP-2 do not change."
 sources:
   - "../../zendo/responsiveness.md (RESP-1, RESP-2, RESP-9)"
   - "../../zendo/telemetry.md (TELEM-1, TELEM-5)"

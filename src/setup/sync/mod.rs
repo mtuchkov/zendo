@@ -11,15 +11,25 @@
 //! Each folder has `.zendo-location.toml` with the machine, the path and the git origin of the
 //! repo, so that `zendo notes consolidate` can find the folders of one project.
 
+mod conflict;
 mod git;
+mod killed;
+mod land;
 mod lock;
+mod meet;
+mod mirror;
+mod pull;
+mod stage;
 mod syncer;
 
+use conflict::open_conflict;
 pub use git::*;
 pub use lock::*;
+pub use stage::*;
 pub use syncer::*;
 
 use serde::{Deserialize, Serialize};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};

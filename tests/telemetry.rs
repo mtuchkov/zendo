@@ -5,8 +5,7 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
-use std::time::{Duration, Instant};
-use zendo::responsiveness::Responsiveness;
+use std::time::Duration;
 use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-19-a.md";
@@ -16,13 +15,12 @@ const NOTE: &str = "docs/notes/2026-11-19-a.md";
 #[tokio::test]
 async fn an_action_becomes_one_event() {
     let root = repo("telemetry-event", &[(NOTE, "# A\n\nBefore the table there is text.\n")]);
-    let data = std::env::temp_dir().join(format!("zendo-telemetry-data-event-{}", std::process::id()));
+    let data = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-telemetry-data-event-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
-    let mut a = app(&root);
-    a.keys = zendo::keys::Keymap::defaults();
-    (a.telemetry, a.responsiveness) = (Telemetry::start(&data, std::process::id()), Responsiveness::on());
+    let mut a = measured_app(&root);
+    a.set_telemetry(Telemetry::start(&data, std::process::id()));
     draw(&mut a, 140, 30);
-    let t0 = Instant::now();
+    let t0 = ahead(&a);
     a.drawn_at(t0);
     a.input_at(t0);
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));

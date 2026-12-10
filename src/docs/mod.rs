@@ -1,7 +1,9 @@
 //! The documents of a repository: notes, the file tree, the project structure, the search of the
 //! find panel and the delta.
 pub mod delta;
+pub mod disk;
 pub mod grep;
+pub mod link_find;
 pub mod notes;
 pub mod search;
 mod search_lines;

@@ -7,26 +7,21 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use zendo::agent::Event;
-use zendo::app::{App, Focus, Mode, session_key};
+use zendo::core::agent::Msg as AgentMsg;
+use zendo::core::app::{Focus, Mode, ViewMsg, session_key};
+use zendo::runtime::Driver as App;
 
-/// A repository of this test in the folder of the tests, without what an earlier run left.
+/// A repository of this test in a folder of its own, without what an earlier run left.
 fn scratch(name: &str, note: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("links-{name}"));
-    let _ = std::fs::remove_dir_all(&d);
-    make_repo(&d);
     let code: String = (1..=50).map(|i| format!("fn f{i}() {{}}\n")).collect();
-    for (p, text) in [("src/a.rs", code.as_str()), ("docs/notes/n.md", note), ("docs/notes/2026-12-01-other.md", "# Other\n")] {
-        std::fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
-        std::fs::write(d.join(p), text).unwrap();
-    }
-    d
+    repo(&format!("links-{name}"), &[("src/a.rs", code.as_str()), ("docs/notes/n.md", note), ("docs/notes/2026-12-01-other.md", "# Other\n")])
 }
 
 /// The app on the note `n.md`, in read mode, drawn.
 fn on_note(root: &Path) -> App {
     let mut a = app(root);
     a.open_file(root.join("docs/notes/n.md"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.tick();
     draw(&mut a, 160, 40);
     a
@@ -47,17 +42,17 @@ fn click(a: &mut App, (x, y): (u16, u16), modifiers: KeyModifiers) {
 }
 
 fn current(a: &App) -> String {
-    a.files.current().map(|p| p.display().to_string()).unwrap_or_default()
+    a.docs.files().current().map(|p| p.display().to_string()).unwrap_or_default()
 }
 
 fn flash(a: &App) -> String {
-    a.flash.as_ref().map(|f| f.0.clone()).unwrap_or_default()
+    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
 }
 
 /// The source line of the read cursor, from 1.
 fn line(a: &App) -> usize {
-    let rows = zendo::ui::source_rows(a, a.column_width() as usize);
-    rows.iter().rposition(|r| *r <= a.reader.row()).map_or(0, |l| l + 1)
+    let shown = zendo::core::app::fit::shown(a, zendo::core::editor::Pass::Front);
+    shown.rows.iter().rposition(|r| *r <= a.docs.writer().view().row()).map_or(0, |l| l + 1)
 }
 
 static OPENED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
@@ -88,7 +83,7 @@ async fn a_ctrl_click_opens_the_file_at_its_line() {
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(current(&a).ends_with("src/a.rs"));
     assert_eq!(line(&a), 30, "the transcript link has the line too");
-    let tabs: Vec<String> = a.tabs().unwrap().docs.iter().map(|d| d.path.clone()).collect();
+    let tabs: Vec<String> = zendo::core::app::note_tabs::tabs(&a).unwrap().docs().iter().map(|d| d.path.clone()).collect();
     assert_eq!(tabs, ["docs/notes/n.md", "src/a.rs"], "one tab of the file");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -101,7 +96,7 @@ async fn a_plain_click_places_the_cursor() {
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     assert!(current(&a).ends_with("docs/notes/n.md"));
-    assert_eq!(a.reader.col(), "see src".len());
+    assert_eq!(a.docs.writer().view().col(), "see src".len());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -114,16 +109,16 @@ async fn enter_opens_the_link_under_the_cursor() {
     let at = spot(&mut a, "plain words", 1);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.mode, Mode::Write, "no link: enter writes");
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "no link: enter writes");
     key(&mut a, KeyCode::Esc);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.mode, Mode::Write);
+    assert_eq!(a.docs.writer().mode(), Mode::Write);
     a.on_key(ratatui::crossterm::event::KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    let e = a.writer.editor();
-    assert!(current(&a).ends_with("src/a.rs"), "ctrl-enter in write mode: {} {:?} {:?}", current(&a), (e.row, e.col), a.mode);
-    assert_eq!((a.mode, line(&a)), (Mode::Read, 30));
+    let e = a.docs.writer().editor();
+    assert!(current(&a).ends_with("src/a.rs"), "ctrl-enter in write mode: {} {:?} {:?}", current(&a), (e.row, e.col), a.docs.writer().mode());
+    assert_eq!((a.docs.writer().mode(), line(&a)), (Mode::Read, 30));
     a.open_file(root.join("docs/notes/n.md"));
     draw(&mut a, 160, 40);
     let at = spot(&mut a, "src/a.rs:30", 3);
@@ -133,12 +128,26 @@ async fn enter_opens_the_link_under_the_cursor() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// LINK-8, INTER-9, TICKET-1 (A5R-11): the user clicks the file of a step and, before it is read,
+// opens a link: the link asks last and wins, also when the read of the step file answers first.
+#[tokio::test]
+async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
+    let root = scratch("after-step", "# N\n\nsee src/a.rs:30 now\n");
+    let mut a = on_note(&root);
+    let at = spot(&mut a, "src/a.rs:30", 3);
+    click(&mut a, at, KeyModifiers::NONE);
+    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, "docs/notes/2026-12-01-other.md".into(), Some(1), None));
+    key(&mut a, KeyCode::Enter);
+    assert!(current(&a).ends_with("src/a.rs"), "the link opens, not the step file: {}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // LINK-4: a web address goes to the program of the system.
 #[tokio::test]
 async fn a_web_address_goes_to_the_program_of_the_system() {
     let root = scratch("url", "# N\n\nsee https://example.com/x.\n");
     let mut a = on_note(&root);
-    a.opener = record;
+    a.set_opener(record);
     let at = spot(&mut a, "https://example.com/x", 9);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(OPENED.lock().unwrap().contains(&PathBuf::from("https://example.com/x")));
@@ -151,7 +160,7 @@ async fn a_web_address_goes_to_the_program_of_the_system() {
 async fn a_failed_program_is_said() {
     let root = scratch("url-fail", "# N\n\nsee https://example.com/x.\n");
     let mut a = on_note(&root);
-    a.opener = fail;
+    a.set_opener(fail);
     let at = spot(&mut a, "https://example.com/x", 9);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert!(flash(&a).contains("could not open https://example.com/x"), "{}", flash(&a));
@@ -166,7 +175,7 @@ async fn a_line_past_the_end_opens_at_the_last_line() {
     let at = spot(&mut a, "src/a.rs:99", 3);
     click(&mut a, at, KeyModifiers::CONTROL);
     assert_eq!(line(&a), 50);
-    assert!(flash(&a).contains("no line 99"), "{}", flash(&a));
+    assert!(flash(&a).contains("the file has no line 99: it opens at its last line"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -195,20 +204,21 @@ async fn enter_in_the_transcript_opens_the_link() {
     a.on_agent(Event::Text { key: session_key(0), text: "first words\n\nlook at src/a.rs:30 please".into() });
     a.tick();
     draw(&mut a, 160, 40);
-    a.focus = Focus::Claude;
-    let row = |a: &App, t: &str| a.threads.transcript().rows().iter().position(|r| r.contains(t)).expect("the row");
-    let (plain, link) = (row(&a, "first words"), row(&a, "src/a.rs:30"));
-    let col = a.threads.transcript().rows()[link].find("src/a.rs").unwrap() + 2;
-    a.threads.transcript_mut().focus(true);
-    a.threads.transcript_mut().place(link, col);
+    a.focus_on(Focus::Claude);
+    let rows = a.agent.view().rows(a.agent.threads()).texts();
+    let row = |t: &str| rows.iter().position(|r| r.contains(t)).expect("the row");
+    let (plain, link) = (row("first words"), row("src/a.rs:30"));
+    let col = rows[link].find("src/a.rs").unwrap() + 2;
+    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
+    a.agent_msg(AgentMsg::View(ViewMsg::Place { row: link, col }));
     key(&mut a, KeyCode::Enter);
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     assert_eq!(line(&a), 30);
-    a.focus = Focus::Claude;
-    a.threads.transcript_mut().focus(true);
-    a.threads.transcript_mut().place(plain, 1);
+    a.focus_on(Focus::Claude);
+    a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
+    a.agent_msg(AgentMsg::View(ViewMsg::Place { row: plain, col: 1 }));
     key(&mut a, KeyCode::Enter);
-    assert!(!a.threads.transcript().on(), "back to the input");
+    assert!(!a.agent.view().transcript().on(), "back to the input");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -232,12 +242,12 @@ async fn a_note_link_counts_only_in_markdown() {
     std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"x\"\n\n[[bin]]\nname = \"y\"\n").unwrap();
     let mut a = app(&root);
     a.open_file(root.join("Cargo.toml"));
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     a.tick();
     let at = spot(&mut a, "[[bin]]", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.mode, Mode::Write, "{}", flash(&a));
+    assert_eq!(a.docs.writer().mode(), Mode::Write, "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -295,7 +305,8 @@ async fn a_ctrl_click_on_the_transcript_survives_the_edge_scroll() {
     let root = scratch("edge-scroll", "# N\n");
     let (mut a, (x, y)) = transcript_link(&root);
     a.on_mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
-    assert_eq!(a.edge_drag(), None, "a press is no drag");
+    let edge = zendo::core::app::wake::timers(&a).into_iter().find(|(name, _)| *name == "edge").and_then(|(_, at)| at);
+    assert!(edge.is_none(), "a press is no drag");
     a.edge_scroll();
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x, row: y, modifiers: KeyModifiers::CONTROL });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
@@ -329,5 +340,198 @@ async fn a_ctrl_click_opens_the_link_of_the_press() {
     a.edge_scroll();
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: x + 1, row: y, modifiers: KeyModifiers::CONTROL });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The app with the message `text` of the agent in the transcript of session 0, drawn, and the
+/// web addresses that it gives to the program of the system recorded.
+fn agent_says(root: &Path, text: &str) -> App {
+    let mut a = on_note(root);
+    a.set_opener(record);
+    a.open_panel();
+    a.on_agent(Event::Text { key: session_key(0), text: text.into() });
+    a.on_agent(Event::TurnEnd { key: session_key(0), stop: "end_turn".into() });
+    a.tick();
+    draw(&mut a, 160, 40);
+    a
+}
+
+// LINK-1, LINK-2, LINK-4: the transcript shows a markdown link as its text; a ctrl-click on the
+// text opens the target of the link: a web address in the program of the system, a file in a tab.
+#[tokio::test]
+async fn a_ctrl_click_on_a_markdown_link_in_the_transcript_opens_its_target() {
+    let root = scratch("transcript-markdown", "# N\n");
+    let mut a = agent_says(&root, "see [the docs](https://example.com/docs) and [the code](src/a.rs#L30) now");
+    let at = spot(&mut a, "the docs", 2);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(OPENED.lock().unwrap().contains(&PathBuf::from("https://example.com/docs")), "{:?} {}", OPENED.lock().unwrap(), flash(&a));
+    assert!(current(&a).ends_with("docs/notes/n.md"), "the note stays: {}", current(&a));
+    let at = spot(&mut a, "the code", 5);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("src/a.rs"), "{} {}", current(&a), flash(&a));
+    assert_eq!(line(&a), 30);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-4, LINK-9, PANES-45: a press on a link of the transcript, plain or with ctrl, is a
+// click, not a selection: the status bar shows no mouse selection while the button is down, and
+// the release of the ctrl-press opens the link. A drag with ctrl from the link still selects: the
+// release copies and opens nothing.
+#[tokio::test]
+async fn a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection() {
+    let root = scratch("transcript-ctrl-press", "# N\n");
+    let url = "https://example.com/ctrl-press";
+    let mut a = agent_says(&root, &format!("see [the press]({url}) here\n\nand a second row"));
+    let (x, y) = spot(&mut a, "the press", 2);
+    let at = |kind, row| MouseEvent { kind, column: x, row, modifiers: KeyModifiers::CONTROL };
+    let opened = || OPENED.lock().unwrap().iter().filter(|p| *p == Path::new(url)).count();
+    let plain = |kind| MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE };
+    a.on_mouse(plain(MouseEventKind::Down(MouseButton::Left)));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(!bar.contains("MOUSE SELECTION"), "a plain press that does not move selects nothing: {bar}");
+    a.on_mouse(plain(MouseEventKind::Up(MouseButton::Left)));
+    assert_eq!((opened(), a.clip()), (0, None), "a plain click opens and copies nothing");
+    a.on_mouse(at(MouseEventKind::Down(MouseButton::Left), y));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(!bar.contains("MOUSE SELECTION"), "a ctrl-press on a link selects nothing: {bar}");
+    a.on_mouse(at(MouseEventKind::Up(MouseButton::Left), y));
+    assert_eq!(opened(), 1, "the release opens the link: {}", flash(&a));
+    assert_eq!(a.clip(), None, "a click copies nothing");
+    a.on_mouse(at(MouseEventKind::Down(MouseButton::Left), y));
+    a.on_mouse(at(MouseEventKind::Drag(MouseButton::Left), y + 2));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(bar.contains("MOUSE SELECTION"), "a drag with ctrl selects: {bar}");
+    a.on_mouse(at(MouseEventKind::Up(MouseButton::Left), y + 2));
+    assert!(a.clip().is_some_and(|c| c.contains("press here") && c.contains("and a")), "the release copies: {:?}", a.clip());
+    assert_eq!(opened(), 1, "a drag opens nothing");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// PANES-45, LINK-9: a plain drag of one char is a selection, not a click: the status bar shows the
+// mouse selection while the button is down, and the release copies the char.
+#[tokio::test]
+async fn a_plain_drag_of_one_char_shows_the_mouse_selection() {
+    let root = scratch("transcript-plain-char", "# N\n");
+    let mut a = agent_says(&root, "see [the char](https://example.com/char) here");
+    let (x, y) = spot(&mut a, "the char", 2);
+    let plain = |kind, column| MouseEvent { kind, column, row: y, modifiers: KeyModifiers::NONE };
+    a.on_mouse(plain(MouseEventKind::Down(MouseButton::Left), x));
+    a.on_mouse(plain(MouseEventKind::Drag(MouseButton::Left), x + 1));
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(bar.contains("MOUSE SELECTION"), "a drag of one char selects: {bar}");
+    a.on_mouse(plain(MouseEventKind::Up(MouseButton::Left), x + 1));
+    assert!(a.clip().is_some_and(|c| !c.is_empty()), "the release copies the char: {:?}", a.clip());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-4: a web address that the transcript wraps over three rows opens whole, from a
+// ctrl-click on any of its rows.
+#[tokio::test]
+async fn a_web_address_over_three_rows_of_the_transcript_opens_whole() {
+    let root = scratch("transcript-wrap", "# N\n");
+    let url = "https://example.com/a/very/long/path/that/wraps/over/rows/for/sure.html";
+    let mut a = agent_says(&root, &format!("read {url} end"));
+    let rows = draw(&mut a, 160, 40);
+    let middle = rows.iter().position(|r| r.contains("/path/") || r.contains("g/path")).expect("the middle row of the address");
+    let x = rows[middle].rfind('│').map(|b| rows[middle][..b].chars().count()).unwrap() + 5;
+    click(&mut a, (x as u16, middle as u16), KeyModifiers::CONTROL);
+    assert!(OPENED.lock().unwrap().contains(&PathBuf::from(url)), "{:?} {rows:#?}", OPENED.lock().unwrap());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-2: in the transcript, as in the note, a path in inline code and in a code block
+// is a link; and a ctrl-click opens it also after the wheel scrolled the transcript.
+#[tokio::test]
+async fn a_path_in_code_of_a_scrolled_transcript_opens() {
+    let root = scratch("transcript-code", "# N\n");
+    let filler: String = (1..=60).map(|i| format!("line {i}\n\n")).collect();
+    let mut a = agent_says(&root, &format!("first `src/a.rs:12` here\n\n```\nsrc/a.rs:20\n```\n\n{filler}"));
+    let rows = draw(&mut a, 160, 40);
+    let panel = rows[5].rfind('│').map(|b| rows[5][..b].chars().count()).unwrap() + 3;
+    while !draw(&mut a, 160, 40).iter().any(|r| r.contains("first")) {
+        a.on_mouse(MouseEvent { kind: MouseEventKind::ScrollUp, column: panel as u16, row: 10, modifiers: KeyModifiers::NONE });
+    }
+    let at = spot(&mut a, "first", 0);
+    let at = (at.0 + 7, at.1);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert!(current(&a).ends_with("src/a.rs"), "inline code: {} {}", current(&a), flash(&a));
+    assert_eq!(line(&a), 12);
+    a.focus_on(Focus::Claude);
+    let at = spot(&mut a, "src/a.rs:20", 2);
+    click(&mut a, at, KeyModifiers::CONTROL);
+    assert_eq!(line(&a), 20, "a code block");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The app with 60 rows of links in the transcript, `go link NN now`, and the screen place of the
+/// char `at` of `link 55`.
+fn rows_of_links(name: &str) -> (PathBuf, App, (u16, u16)) {
+    let root = scratch(name, "# N\n");
+    let text: String = (0..60).map(|i| format!("go [link {i}](https://example.com/wheel-{i}) now\n\n")).collect();
+    let mut a = agent_says(&root, &text);
+    let at = spot(&mut a, "link 55", 2);
+    (root, a, at)
+}
+
+fn wheel_opened() -> Vec<PathBuf> {
+    OPENED.lock().unwrap().iter().filter(|p| p.to_string_lossy().contains("example.com/wheel-")).cloned().collect()
+}
+
+fn mouse_at(a: &mut App, kind: MouseEventKind, (x, y): (u16, u16), modifiers: KeyModifiers) {
+    a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers });
+}
+
+// LINK-1, LINK-9, PANES-43, PANES-50: the wheel in a drag moves the text under the pointer: the
+// press is no click any more. Ctrl at the end of the drag selects whole lines, the release copies
+// the selection that shows and opens no link, also not the one that scrolled under the press.
+#[tokio::test]
+async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
+    let (root, mut a, (x, y)) = rows_of_links("transcript-wheel-ctrl");
+    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    let bar = status_bar(&draw(&mut a, 160, 40));
+    assert!(bar.contains("MOUSE SELECTION"), "a drag that the wheel scrolled selects: {bar}");
+    let t = a.agent.view().transcript();
+    let shows = t.text(&a.agent.view().rows(a.agent.threads()));
+    assert!(shows.contains("link 54"), "the rows that the wheel showed are selected: {shows:?}");
+    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    assert_eq!(wheel_opened(), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
+    assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-9, PANES-50: a ctrl drag of one char is a click; a wheel turn ends it: the release opens no
+// link, also not the one that scrolled under the press, and nothing stays selected.
+#[tokio::test]
+async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
+    let (root, mut a, (x, y)) = rows_of_links("transcript-wheel-click");
+    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::CONTROL);
+    draw(&mut a, 160, 40);
+    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    assert_eq!(wheel_opened(), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
+    assert_eq!((a.clip(), a.agent.view().transcript().selection()), (None, None), "nothing is copied or stays selected");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// LINK-1, LINK-9: a wheel turn that scrolls nothing moves no text under the pointer: a drag of one
+// char stays a click, and the release with ctrl opens the link and copies nothing, as without the
+// wheel.
+#[tokio::test]
+async fn a_wheel_turn_that_scrolls_nothing_keeps_the_click() {
+    let root = scratch("transcript-wheel-still", "# N\n");
+    let url = "https://example.com/wheel-still";
+    let mut a = agent_says(&root, &format!("go [link A]({url}) now"));
+    let (x, y) = spot(&mut a, "link A", 2);
+    mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::NONE);
+    mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::NONE);
+    draw(&mut a, 160, 40);
+    mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
+    assert_eq!(OPENED.lock().unwrap().iter().filter(|p| *p == Path::new(url)).count(), 1, "the link opens: {}", flash(&a));
+    assert_eq!(a.clip(), None, "a click copies nothing");
     let _ = std::fs::remove_dir_all(&root);
 }

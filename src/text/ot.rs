@@ -96,17 +96,47 @@ impl Op {
 
     /// The operation that makes `b` from `a`: the chars between the same start and the same end
     /// go, the new chars come in their place.
+    /// A scan of the bytes, back to the start of a char: no char of a large text is copied (C31).
     pub fn diff(a: &str, b: &str) -> Op {
-        let (ac, bc): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-        let pre = ac.iter().zip(&bc).take_while(|(x, y)| x == y).count();
-        let most = ac.len().min(bc.len()) - pre;
-        let suf = ac.iter().rev().zip(bc.iter().rev()).take(most).take_while(|(x, y)| x == y).count();
-        let text = |c: &[char]| c.iter().collect::<String>();
+        Op::diff_known(a, b, (0, 0))
+    }
+
+    /// The operation that makes `b` from `a`, line by line: each run of changed lines is the
+    /// change between its same start and its same end, and the lines between runs are kept, so
+    /// that a place in a kept line maps to itself (UNDO-13, S74-5).
+    pub fn by_lines(a: &str, b: &str) -> Op {
+        let (x, y): (Vec<&str>, Vec<&str>) = (a.split_inclusive('\n').collect(), b.split_inclusive('\n').collect());
         let mut op = Op::default();
-        op.retain(pre);
-        op.insert(&text(&bc[pre..bc.len() - suf]));
-        op.delete(&text(&ac[pre..ac.len() - suf]));
-        op.retain(suf);
+        for d in similar::capture_diff_slices(similar::Algorithm::Myers, &x, &y) {
+            let (old, new) = (x[d.old_range()].concat(), y[d.new_range()].concat());
+            Op::diff(&old, &new).0.iter().for_each(|part| op.push(part));
+        }
+        op
+    }
+
+    /// The operation of the changes `edits` of the lines of `text`, each `(first, end, lines)`: the
+    /// lines `first..end` become `lines`, in their order; a place in a line that no edit changes
+    /// maps to itself, also at the start of a line under new lines (UNDO-13, S74-16, S74-25).
+    pub fn of_line_edits(text: &str, edits: &[(usize, usize, Vec<String>)]) -> Op {
+        let lines: Vec<&str> = text.split('\n').collect();
+        let start = |i: usize| lines[..i].iter().map(|l| l.chars().count() + 1).sum::<usize>();
+        let (mut op, mut at) = (Op::default(), 0);
+        for (first, end, new) in edits {
+            let (from, old, new) = match (*end < lines.len(), new.is_empty()) {
+                // New lines go at the end of the line above them: a place at the start of the
+                // next line stays on that line (S74-25).
+                (true, false) if first == end && *first > 0 => (start(*first) - 1, String::new(), format!("\n{}", new.join("\n"))),
+                (true, _) => (start(*first), lines[*first..*end].iter().map(|l| format!("{l}\n")).collect(), new.iter().map(|l| format!("{l}\n")).collect()),
+                (false, false) if *first < lines.len() => (start(*first), lines[*first..].join("\n"), new.join("\n")),
+                (false, false) => (start(lines.len()) - 1, String::new(), format!("\n{}", new.join("\n"))),
+                (false, true) if *first > 0 => (start(*first) - 1, format!("\n{}", lines[*first..].join("\n")), String::new()),
+                (false, true) => (0, text.to_string(), String::new()),
+            };
+            op.retain(from - at);
+            Op::diff(&old, &new).0.iter().for_each(|part| op.push(part));
+            at = from + old.chars().count();
+        }
+        op.retain(text.chars().count().saturating_sub(at));
         op
     }
 
@@ -250,3 +280,7 @@ impl Parts {
 #[cfg(test)]
 #[path = "ot_tests.rs"]
 mod tests;
+
+#[path = "ot_scan.rs"]
+mod scan;
+pub use scan::bytes_scanned;

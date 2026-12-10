@@ -1,10 +1,26 @@
-//! A write of user data that is complete or does not happen (FAIL-2): the new content goes to a
-//! temporary file beside the file, and a rename puts it in place. A link stays a link, and the file
-//! keeps its permissions.
+//! The writes of user data (FAIL-2). `write` is complete or does not happen: the new content goes
+//! to a temporary file beside the file, and a rename puts it in place; a link stays a link, and
+//! the file keeps its permissions. `lock` and `Locked::write` are the write of the runtime: in
+//! place, with a backup, under a lock (ADR 0029, WRITE-5, WRITE-8, WRITE-17); `read` is the read of
+//! zendo under that lock.
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+mod backup;
+mod in_place;
+mod lock;
+mod update;
+
+pub use in_place::{Locked, in_place, is_backup};
+pub(crate) use in_place::{Step, disk};
+#[cfg(test)]
+pub(crate) use in_place::backup_of;
+pub use lock::{Held, backup_for, backup_waits, hold, lock, read, read_within, try_lock, user_locks};
+pub use update::update;
+#[cfg(test)]
+pub(crate) use update::{meet_halfway, meet_halfway_for};
 
 /// Write `contents` to `path`: the whole content, or nothing.
 pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
@@ -14,9 +30,18 @@ pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
 /// Write to `path` what `fill` writes. When `fill` or a later step fails, `path` keeps the content
 /// that it had, and the temporary file goes.
 pub fn write_with(path: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-    let target = target(path);
-    let tmp = temp_beside(&target);
-    let done = put(&target, &tmp, fill);
+    write_at(&target(path), fill)
+}
+
+/// Write `contents` to `path` as a new file in its place, whole or not at all: a link at `path`
+/// becomes a file; the file that it names does not change.
+pub fn replace(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
+    write_at(path, |f| f.write_all(contents.as_ref()))
+}
+
+fn write_at(target: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    let tmp = temp_beside(target);
+    let done = put(target, &tmp, fill);
     if done.is_err() {
         let _ = fs::remove_file(&tmp);
     }
@@ -36,7 +61,7 @@ fn put(target: &Path, tmp: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>
 
 /// The file that gets the content: for a link, the file that the link names, also when it does not
 /// exist yet; else `path`.
-fn target(path: &Path) -> PathBuf {
+pub(crate) fn target(path: &Path) -> PathBuf {
     let Ok(link) = fs::read_link(path) else { return path.to_path_buf() };
     let named = if link.is_absolute() { link } else { path.parent().unwrap_or(Path::new("")).join(link) };
     fs::canonicalize(&named).unwrap_or(named)
@@ -48,6 +73,20 @@ fn temp_beside(target: &Path) -> PathBuf {
     let name = target.file_name().map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     target.with_file_name(format!(".{name}.zendo-{}-{n}.tmp", std::process::id()))
+}
+
+/// A file that is not there is an answer, not a failure.
+fn found<T>(result: io::Result<T>) -> io::Result<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// The name of a file for a message: the user knows the folder (FAIL-6).
+fn name(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

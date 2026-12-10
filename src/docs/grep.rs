@@ -77,12 +77,13 @@ impl Ask {
     }
 }
 
-/// Every file under the roots that git does not ignore, outside hidden folders, sorted.
+/// Every file under the roots that git does not ignore, outside hidden folders, sorted; no backup
+/// `name~~` of zendo (WRITE-24).
 pub fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = roots
         .iter()
         .flat_map(|r| ignore::WalkBuilder::new(r).hidden(true).git_ignore(true).require_git(false).build().flatten())
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !crate::atomic::is_backup(e.path()))
         .map(ignore::DirEntry::into_path)
         .take(MAX_FILES)
         .collect();
@@ -198,13 +199,14 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// Start the thread; `wake` tells the event loop that results are there.
-    pub fn start(wake: Arc<Notify>) -> Self {
+    /// Start the thread; `wake` tells the event loop that results are there; `walk` lists the
+    /// files of the roots: `grep::walk`, or a slow one of a test.
+    pub fn start(wake: Arc<Notify>, walk: Walk) -> Self {
         let (jobs, rx) = mpsc::channel();
         let (tx, out) = mpsc::channel();
         let seq = Arc::new(AtomicU64::new(0));
         let g = seq.clone();
-        std::thread::spawn(move || run(&rx, &tx, &g, &wake));
+        std::thread::spawn(move || run(&rx, &tx, &g, (&wake, walk)));
         Self { jobs, out, seq }
     }
 
@@ -235,7 +237,10 @@ impl Worker {
     }
 }
 
-fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, wake: &Notify) {
+/// The walk of the files of roots.
+pub type Walk = fn(&[PathBuf]) -> Vec<PathBuf>;
+
+fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, (wake, walk): (&Notify, Walk)) {
     let mut files = Vec::new();
     let mut pending: Option<(u64, Ask)> = None;
     loop {

@@ -1,0 +1,140 @@
+//! The looks at a terminal, on a thread of their own beside the one that reads its output
+//! (ASYNC-1, ASYNC-3, ASYNC-7, S81-56): at most each `LOOK` it reads what changed in the terminal,
+//! the word of a hook, the messages of Claude Code, the group of the program and the result of a
+//! shell, and sends the changes, keyed by the terminal, with a wake of the loop. The loop reads no file and asks no process for a terminal.
+use super::messages::{Inbox, Stamp};
+use super::output::Output;
+use super::screen::Shared;
+use super::watch::{Change, Look, Watch};
+use super::{Message, State};
+use std::os::fd::OwnedFd;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::time::{Duration, Instant};
+
+/// The id of a terminal: a change goes to the terminal of its id, not to a later one in its slot.
+pub type Id = u64;
+
+/// The least time between two looks.
+const LOOK: Duration = Duration::from_millis(100);
+/// The least time between two looks at the result of a shell, which copies its output.
+const RESULT_LOOK: Duration = Duration::from_millis(250);
+/// Each this many looks the file of the state is read, also when its size and its time stayed:
+/// two words of one size can come in one tick of the clock of the file system.
+const READ_ANYWAY: u32 = 10;
+
+/// Where a terminal sends its changes: the queue of the loop, and its wake.
+#[derive(Clone)]
+pub struct Tell {
+    pub id: Id,
+    pub to: Sender<(Id, Change)>,
+    pub wake: Arc<tokio::sync::Notify>,
+}
+
+impl Tell {
+    /// The changes go to the loop, with one wake; none: no wake.
+    pub fn send(&self, changes: Vec<Change>) {
+        if changes.is_empty() {
+            return;
+        }
+        changes.into_iter().for_each(|change| drop(self.to.send((self.id, change))));
+        self.wake.notify_one();
+    }
+
+    /// A terminal of a test whose changes go nowhere.
+    #[cfg(test)]
+    pub fn nowhere() -> Tell {
+        Tell { id: 0, to: std::sync::mpsc::channel().0, wake: Arc::default() }
+    }
+}
+
+/// The files of the hooks of a session: the word of its state, and its messages for Claude Code.
+pub struct Hooks {
+    pub state: PathBuf,
+    pub inbox: Option<Inbox>,
+}
+
+/// The rules of a terminal and what its thread reads for them.
+pub struct Teller {
+    watch: Watch,
+    tell: Tell,
+    shell: bool,
+    hooks: Option<(Stamp, Hooks)>,
+    pid: Option<u32>,
+    /// Text waits for the prompt: the loop sets it.
+    wants: Arc<AtomicBool>,
+    looked: Option<Instant>,
+    looks: u32,
+    /// The time of the last output, or the start.
+    printed: Instant,
+    /// The last look at the result of a shell, and the result.
+    result: (Option<Instant>, Option<Output>),
+}
+
+impl Teller {
+    pub fn new((shell, started): (bool, Instant), tell: Tell, hooks: Option<Hooks>, pid: Option<u32>, wants: Arc<AtomicBool>) -> Teller {
+        let hooks = hooks.map(|hooks| (Stamp::default(), hooks));
+        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None) }
+    }
+
+    /// The program printed at `at`.
+    pub fn printed(&mut self, at: Instant) {
+        self.printed = at;
+        self.watch.printed(at);
+    }
+
+    /// Where the end of the program goes.
+    pub fn ender(&self) -> Tell {
+        self.tell.clone()
+    }
+
+    /// A look at `now`, when `LOOK` passed since the last one: the changes go to the loop.
+    pub fn look(&mut self, file: &OwnedFd, screen: &Shared, now: Instant) {
+        if self.looked.is_some_and(|at| now.saturating_duration_since(at) < LOOK) {
+            return;
+        }
+        self.looked = Some(now);
+        self.looks = self.looks.wrapping_add(1);
+        let (hook, messages) = self.hooks();
+        let busy = self.busy(file);
+        let result = self.result(screen, busy, now);
+        let mut changes = self.watch.look(Look { now, hook, busy, result, wants_ready: self.wants.load(Ordering::SeqCst) });
+        if !messages.is_empty() {
+            changes.push(Change::Messages(messages));
+        }
+        self.tell.send(changes);
+    }
+
+    /// The word of the hook when its file changed, and the new messages.
+    fn hooks(&mut self) -> (Option<State>, Vec<Message>) {
+        let Some((stamp, hooks)) = self.hooks.as_mut() else { return (None, Vec::new()) };
+        let read = stamp.changed(&hooks.state) || self.looks.is_multiple_of(READ_ANYWAY);
+        let messages = hooks.inbox.as_mut().map(Inbox::take).unwrap_or_default();
+        (read.then(|| super::hooks::read(&hooks.state)).flatten(), messages)
+    }
+
+    /// A shell runs a command: the foreground process group of the terminal is not the shell.
+    fn busy(&self, file: &OwnedFd) -> bool {
+        let group = self.shell.then(|| rustix::termios::tcgetpgrp(file).ok()).flatten();
+        group.zip(self.pid).is_some_and(|(group, pid)| i64::from(group.as_raw_nonzero().get()) != i64::from(pid))
+    }
+
+    /// The result of the command of a shell, looked at each `RESULT_LOOK`: a free quiet shell
+    /// ends its command first (TERM-27).
+    fn result(&mut self, screen: &Shared, busy: bool, now: Instant) -> Option<Output> {
+        if !self.shell || self.result.0.is_some_and(|at| now.saturating_duration_since(at) < RESULT_LOOK) {
+            return self.result.1.clone();
+        }
+        let mut parser = screen.lock_for_output();
+        let recorder = &mut parser.callbacks_mut().1;
+        recorder.poll_free(busy, self.printed, now);
+        self.result = (Some(now), recorder.result());
+        self.result.1.clone()
+    }
+}
+
+#[cfg(test)]
+#[path = "teller_tests.rs"]
+mod tests;

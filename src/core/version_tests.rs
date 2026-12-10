@@ -1,0 +1,38 @@
+//! The update check without an app (ADR 0008).
+use super::*;
+
+// ADR 0008: a newer commit that the check found stays for the top line; a check that finds
+// nothing leaves what an earlier one found.
+#[test]
+fn a_newer_commit_stays() {
+    let mut u = Update::default();
+    assert!(!u.found(None) && u.latest().is_none());
+    assert!(u.found(Some("abc1234".to_string())));
+    assert!(!u.found(None));
+    assert_eq!(u.latest().map(String::as_str), Some("abc1234"));
+    assert!(!u.upgrade_now());
+    u.upgrade();
+    assert!(u.upgrade_now());
+}
+
+// COMP-4, CMD-11: the version alone: a newer commit says so once, and the upgrade quits.
+#[test]
+fn the_version_runs_alone() {
+    let mut u = Update::default();
+    assert_eq!(u.update(Msg::Found(None)), []);
+    assert_eq!(u.update(Msg::Found(Some("abc1234".into()))), [Out::Flash("a new version of zendo is available".into())]);
+    assert_eq!(u.update(Msg::Upgrade), [Out::Quit]);
+    assert!(u.upgrade_now());
+}
+
+// CMD-29: a development build does not upgrade: the upgrade says to run install-dev.sh and
+// does not quit, so no upgrade runs at the quit.
+#[test]
+fn a_dev_build_does_not_upgrade() {
+    let mut u = Update::of_dev_build(true);
+    assert_eq!(u.update(Msg::Upgrade), [Out::Flash(DEV_BUILD.into())]);
+    assert!(DEV_BUILD.contains("install-dev.sh"), "{DEV_BUILD}");
+    assert!(!u.upgrade_now());
+    let mut released = Update::of_dev_build(false);
+    assert_eq!(released.update(Msg::Upgrade), [Out::Quit]);
+}

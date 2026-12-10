@@ -9,7 +9,8 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Config};
+use zendo::core::app::Config;
+use zendo::runtime::Driver as App;
 
 /// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
 /// `objects` and `refs` (ZENDO-8).
@@ -21,7 +22,7 @@ pub fn make_repo(dir: &Path) {
 
 /// A repository with the given files.
 pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-ui-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     make_repo(&d);
     for (path, text) in files {
@@ -32,8 +33,9 @@ pub fn repo(name: &str, files: &[(&str, &str)]) -> PathBuf {
     d
 }
 
-pub fn app(root: &Path) -> App {
-    App::new(Config {
+/// The config of a test app in `root`, with the mock agent.
+pub fn config(root: &Path) -> Config {
+    Config {
         root: root.to_path_buf(),
         notes_dir: root.join("docs/notes"),
         agent: env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
@@ -42,11 +44,52 @@ pub fn app(root: &Path) -> App {
         notes_repo: None,
         notes_off: None,
         user_config: root.join("zendo-config.toml"),
-    })
-    .unwrap()
+        programs: Default::default(),
+    }
+}
+
+/// The state that an earlier run of zendo left in `root`, changed by `change`: the next start
+/// reads it.
+pub fn saved(root: &Path, change: impl FnOnce(&mut zendo::setup::state::State)) {
+    let mut state = zendo::setup::state::State::load(root);
+    change(&mut state);
+    let dir = zendo::setup::state::dir(root);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("db.json"), state.text()).unwrap();
+}
+
+/// The app of `root` whose config names the keymap file with `keys`, as a start reads it.
+pub fn app_with_keys(root: &Path, keys: &str) -> App {
+    app_with_keys_of(config(root), keys)
+}
+
+/// The app of `cfg` whose config names the keymap file with `keys`, as a start reads it.
+#[allow(dead_code)]
+pub fn app_with_keys_of(cfg: zendo::core::app::Config, keys: &str) -> App {
+    let (keymap, config_file) = (cfg.root.join("keymap.toml"), cfg.root.join("zendo-config.toml"));
+    std::fs::write(&keymap, keys).unwrap();
+    std::fs::write(&config_file, format!("keymap = \"{}\"\n", keymap.display())).unwrap();
+    App::new(cfg).unwrap()
+}
+
+/// `app` on a machine whose start measures the actions (`stats` of the user, RESP-1).
+pub fn measured_app(root: &Path) -> App {
+    App::on_machine(config(root), zendo::core::app::Machine { measured: true, ..zendo::runtime::machine() }).unwrap()
+}
+
+pub fn app(root: &Path) -> App {
+    App::new(config(root)).unwrap()
 }
 
 /// Draw one frame on a test terminal; the screen as text, one line for each row.
+/// A look at the disk that tells the branch `branch` of the main checkout: the repository of a
+/// test has no branch that git tells.
+pub fn on_branch(app: &mut App, branch: &str) {
+    let look = zendo::core::app::sub::subscriptions(app).into_iter().find_map(|sub| if let zendo::core::app::Sub::Disk(look) = sub { Some(look) } else { None }).expect("the look of the disk");
+    let branches = vec![(app.cfg.root.clone(), Some(branch.to_string()))];
+    app.send(zendo::core::app::Msg::DiskSeen(Box::new(zendo::docs::disk::Seen { branches, ..zendo::docs::disk::look(&look) })));
+}
+
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| app.draw(f)).unwrap();
@@ -75,19 +118,72 @@ pub fn typ(app: &mut App, text: &str) {
     }
 }
 
+/// A question that the mock agent answers slowly goes at `asked` from the chat of the session that
+/// shows, and the focus goes back: its turn runs, since the events of the agent reach the app only
+/// when the test takes them (`until`, `tick`).
+pub fn ask_slow_at(app: &mut App, asked: Instant) {
+    ask_slow_when(app, Some(asked));
+}
+
+/// `ask_slow_at` at the time `asked`; with none, at the time of the clock of the driver when the
+/// question goes (S81-84).
+fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
+    let focus = app.focus;
+    app.focus_on(zendo::core::app::Focus::Claude);
+    typ(app, "a slow question");
+    // The send key of the keymap of the test.
+    let send = app.keys.keys_of(zendo::keys::Pane::Chat, "send").first().copied().expect("a send key");
+    let modifiers = [(send.ctrl, KeyModifiers::CONTROL), (send.alt, KeyModifiers::ALT), (send.shift, KeyModifiers::SHIFT)].into_iter().filter(|(on, _)| *on).fold(KeyModifiers::NONE, |all, (_, m)| all | m);
+    let asked = asked.unwrap_or_else(|| app.now().instant);
+    app.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(send.code, modifiers)), asked);
+    let key = zendo::core::app::session_key(app.state.session);
+    assert!(app.agent.threads().get(&key).is_some_and(|t| t.busy == Some(asked)), "the turn runs");
+    app.focus_on(focus);
+}
+
+/// `ask_slow` from the chat of agent session `n`, and back to the session that showed.
+pub fn ask_slow_in(app: &mut App, n: usize) {
+    let shown = app.state.session;
+    app.switch_session(n);
+    ask_slow(app);
+    app.switch_session(shown);
+}
+
+/// `ask_slow_at` now, when the question goes.
+pub fn ask_slow(app: &mut App) {
+    ask_slow_when(app, None);
+}
+
 /// Feed agent events and ticks until `done` holds.
 pub async fn until(app: &mut App, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(20);
     while !done(app) {
         assert!(Instant::now() < end, "timeout");
         app.tick();
-        match app.link.events_mut() {
-            Some(rx) => {
-                if let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(50), rx.recv()).await {
-                    app.on_agent(e);
-                }
-            }
-            None => tokio::time::sleep(Duration::from_millis(50)).await,
-        }
+        app.next_message(Duration::from_millis(50)).await;
     }
+}
+
+/// The read view of the note pane draws the rows `model` of the whole view: its window, the screen
+/// and a screen above and below it, has the rows of `model` there, and the view has their number.
+pub fn read_view_is(app: &App, model: &[String], when: &str) {
+    let area = zendo::core::ui::layout(app, zendo::core::editor::Pass::Front).note_area().expect("the note pane shows");
+    let shown = zendo::core::ui::read_plan(app, zendo::core::editor::Pass::Front, area).shown.expect("the read view shows the note");
+    assert_eq!(shown.total, model.len(), "{when}: as many rows as the model");
+    assert_eq!(shown.text[..], model[shown.rows()], "{when}: the rows of the window are the rows of the model");
+}
+
+/// A time ahead of the clock of the driver, for a test that marks its own times of the input and
+/// of the draw: the steps between the marks take the time of the last message, so no message of
+/// the test goes before an earlier one, however long the steps take under load (B4D-1).
+pub fn ahead(a: &App) -> Instant {
+    a.now().instant + Duration::from_secs(60)
+}
+
+/// A click on the file `place` of a step, at its `line` (INTER-9): the read of the file and its
+/// answer, with the ticket of the click (S81-74).
+#[allow(dead_code)]
+pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
+    a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), line, None));
+    a.settle();
 }

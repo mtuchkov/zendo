@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "messages.md"
 next: "model.md"
 level: "the command as the one output of the core to the outer world, and the way of its result back into the core"
-note: "Draft from the chapter Commands (Cmd) of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Commands (Cmd) of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # Commands
@@ -54,13 +55,13 @@ order: see [Tickets and cancellations](tickets-and-cancellations.md).
 
 ### Acceptance tests
 
-**`a_decision_is_a_command`** (unit test, not written yet; verifies COMMAND-1)
+**`a_decision_is_a_command`** (unit test; verifies COMMAND-1)
 
 - Given a model with the file tree and the file `notes/a.md` selected, and no folder on the disk.
 - When the test gives the messages of the keys of the delete and of its confirmation.
 - Then `update` returns one command, the delete of `notes/a.md`, and the tree still shows the file.
 
-**`the_result_of_a_command_comes_back_as_a_message`** (scenario test with fake services, not written yet; verifies COMMAND-2)
+**`the_result_of_a_command_comes_back_as_a_message`** (scenario test with fake services, `tests/core_messages.rs`; verifies COMMAND-2)
 
 - Given the runtime with a fake disk that deletes the first file and fails for the second.
 - When the user deletes two files.
@@ -75,3 +76,4 @@ order: see [Tickets and cancellations](tickets-and-cancellations.md).
 | COMMAND-4 | Ubiquitous | A command shall hold data only: it shall describe the action and shall not do it. | User, 2026-11-20 |
 | COMMAND-5 | Unwanted | If a command fails, then only `update` shall decide what the user sees: the code that asked for the command shall have no other path for the error. | User, 2026-11-20 |
 | COMMAND-6 | Ubiquitous | `update` shall return its commands and shall not wait for the result of one. | User, 2026-11-20 |
+| COMMAND-7 | Event | When one action of the user saves a note and sends a question to the agent, the runtime shall send the question only after the write of the note ended. | User, 2026-12-01 |

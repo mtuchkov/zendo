@@ -19,7 +19,7 @@
 
 [global]
 # navigation
-next_pane = ["tab"]  # next pane
+next_pane = ["tab"]  # next pane; in the suggestions of `/` and `@`, take one
 find = ["alt-/", "/"]  # find: notes, docs and code; `/` where no text is typed
 
 # editing
@@ -97,7 +97,6 @@ chat = ["c", "ctrl-shift-c"]  # chat on / off
 delta = ["d"]  # delta
 tree = ["e"]  # file tree
 notes = ["o"]  # notes
-layout = ["w"]  # standard / wide screen
 theme = ["t"]  # theme
 back = ["esc"]  # clear the selection, close a pane
 
@@ -109,6 +108,12 @@ quit = ["q"]  # quit
 [write]
 # navigation
 open_link = ["ctrl-enter"]  # open the link under the cursor
+left = ["left"]  # cursor left
+right = ["right"]  # cursor right
+up = ["up"]  # cursor up
+down = ["down"]  # cursor down
+page_up = ["pageup"]  # page up
+page_down = ["pagedown"]  # page down
 word_left = ["ctrl-left", "alt-left"]  # word left
 word_right = ["ctrl-right", "alt-right"]  # word right
 home = ["home"]  # line start
@@ -127,6 +132,9 @@ copy = ["ctrl-c"]  # copy
 
 # editing
 done = ["esc"]  # save and read; write mode saves by itself after a pause
+newline = ["enter"]  # new line; in a list the next item
+backspace = ["backspace"]  # delete the char before
+delete = ["delete"]  # delete the char after
 cut = ["ctrl-x"]  # cut
 paste = ["ctrl-v"]  # paste
 undo = ["ctrl-z"]  # undo the last change
@@ -149,6 +157,10 @@ toggle_tree = ["alt-b", "ctrl-shift-b", "ctrl-e"]  # file tree
 
 [chat]
 # navigation
+left = ["left"]  # cursor left
+right = ["right"]  # cursor right
+up = ["up"]  # line up; in the first line the message before
+down = ["down"]  # line down; in the last line the next message
 scroll_up = ["pageup"]  # scroll up
 scroll_down = ["pagedown"]  # scroll down
 word_left = ["ctrl-left", "alt-left"]  # word left
@@ -171,6 +183,8 @@ copy = ["ctrl-c"]  # copy
 send = ["enter"]  # send; in a code block a new line
 send_now = ["alt-enter", "ctrl-enter"]  # send, also from a code block
 newline = ["ctrl-j", "shift-enter"]  # new line
+backspace = ["backspace"]  # delete the char before
+delete = ["delete"]  # delete the char after
 delete_word = ["ctrl-w", "alt-backspace", "ctrl-backspace"]  # delete the word before
 clear = ["ctrl-u"]  # clear the input
 paste = ["ctrl-v"]  # paste
@@ -288,7 +302,6 @@ open = ["enter"]  # open in the note
 preview = ["l", "right", "space"]  # open, stay in the tree
 view = ["v"]  # structure, docs, text files, worktree, worktree Δ, notes
 notes = ["o"]  # the notes view
-layout = ["w"]  # standard / wide screen
 delta = ["d"]  # delta
 chat = ["c"]  # chat
 close = ["esc", "e", "q"]  # close the tree
@@ -308,7 +321,6 @@ ask = ["a", "c"]  # ask Claude about the changes
 recap = ["r"]  # recap now
 
 # panes and view
-layout = ["w"]  # standard / wide screen
 write = ["i"]  # write
 close = ["esc", "d", "q"]  # close the delta
 
@@ -333,6 +345,7 @@ prev_mode = ["shift-tab"]  # the find panel: the mode before
 # editing
 rename = ["f2"]  # the file name filter: rename the file
 delete = ["delete"]  # the file name filter: delete the file
+close_filter = ["backspace"]  # the file name filter: close it when it is empty
 
 # panes and view
 open = ["enter"]  # open the item
@@ -359,4 +372,38 @@ complete = ["tab"]  # complete the folder
 
 # zendo
 ok = ["enter"]  # do it
-yes = ["y", "Y"]  # yes: delete the file
+yes = ["y", "Y"]  # yes: delete the file, keep the music, undo the change from outside, keep name~~
+no = ["n", "N"]  # no: turn the music off, keep the change from outside, keep the file
+toggle = ["space"]  # a choice of a question of the agent with many answers
+
+[date]
+# The date selector: `//` at the start of a word gives the date of today; esc ends it too.
+
+# navigation
+prev_part = ["h", "left"]  # the part before; on the first part, the end
+next_part = ["l", "right"]  # the part after; on the last part, the end
+
+# editing
+greater = ["k", "up"]  # the selected part greater
+smaller = ["j", "down"]  # the selected part smaller
+
+# zendo
+done = ["enter"]  # take the date
+
+[chip]
+# The chip window over the chat input; esc closes it.
+
+# navigation
+up = ["up"]  # scroll up
+down = ["down"]  # scroll down
+page_up = ["pageup"]  # page up
+page_down = ["pagedown"]  # page down
+top = ["home"]  # top
+bottom = ["end"]  # bottom
+
+[tip]
+# The tip menu at the start.
+
+# zendo
+ok = ["enter"]  # close the tip menu
+toggle = ["space"]  # the option: do not show tips at start

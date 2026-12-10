@@ -26,7 +26,7 @@ fn the_session_start_hook_reports_and_sets_no_state() {
 // CLIMSG-2, CLIMSG-5: the hook prints nothing, and appends its input as one line.
 #[test]
 fn hooks_print_nothing_and_append_one_line() {
-    let file = std::env::temp_dir().join(format!("zendo-hook-{}.messages", std::process::id()));
+    let file = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-hook-{}.messages", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_file(&file);
     let input = "{\n  \"hook_event_name\": \"UserPromptSubmit\",\n  \"prompt\": \"two\\nlines\"\n}\n";
     for _ in 0..2 {

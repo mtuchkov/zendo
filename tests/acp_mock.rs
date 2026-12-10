@@ -6,7 +6,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 fn tmpdir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("zendo-test-{name}-{}", std::process::id()));
+    let d = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-test-{name}-{}", zendo::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -29,7 +29,7 @@ async fn edit_is_proposed_and_applied_only_after_allow() {
     assert!(matches!(next(&mut rx).await, Event::Ready { can_load: true, .. }));
 
     let text = format!("Note file: {}\nQuestion: what is missing?", note.display());
-    h.send(Cmd::Prompt { key: "x".into(), known: None, text, attach: vec![] });
+    h.send(Cmd::Prompt { key: "x".into(), known: None, text, attach: vec![], reads: vec![] });
 
     let mut streamed = String::new();
     let mut session = None;
@@ -72,7 +72,7 @@ async fn shell_is_blocked_and_resume_replays() {
     let (h, mut rx) = agent::spawn(mock(), Default::default(), dir.clone(), None);
     assert!(matches!(next(&mut rx).await, Event::Ready { .. }));
 
-    h.send(Cmd::Prompt { key: "n".into(), known: Some("mock-old".into()), text: "Question: run a shell command".into(), attach: vec![] });
+    h.send(Cmd::Prompt { key: "n".into(), known: Some("mock-old".into()), text: "Question: run a shell command".into(), attach: vec![], reads: vec![] });
     let mut blocked = false;
     let mut replayed = false;
     loop {
@@ -107,7 +107,7 @@ async fn images_and_files_go_with_the_prompt() {
     assert!(matches!(next(&mut rx).await, Event::Ready { can_image: true, .. }), "the mock agent takes images");
     let attach = vec![agent::Attachment::of(png.clone()), agent::Attachment::of(md.clone())];
     assert!(matches!(attach[0], agent::Attachment::Image(_)) && matches!(attach[1], agent::Attachment::File(_)));
-    h.send(Cmd::Prompt { key: "a".into(), known: None, text: "Question: [image shot.png] [file spec.md] what is this?".into(), attach });
+    h.send(Cmd::Prompt { key: "a".into(), known: None, text: "Question: [image shot.png] [file spec.md] what is this?".into(), attach, reads: vec![] });
     let mut streamed = String::new();
     loop {
         match next(&mut rx).await {

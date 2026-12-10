@@ -1,0 +1,506 @@
+//! The commit of the sync beside the writes of zendo, each test with its notes repo and its lock
+//! files in a folder of its own.
+use super::*;
+use crate::atomic::{Step, disk};
+use std::io::Write;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// A notes repo with a folder `a/~` and the folder of the lock files of the test `name`; an
+/// earlier run of the test leaves nothing. The config of the repo names the author and signs
+/// nothing, whatever the config of the user says.
+fn notes_repo(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let base = crate::runtime::test_folder::temp(&format!("zendo-sync-git-{name}"));
+    let _ = std::fs::remove_dir_all(&base);
+    let (repo, locks) = (base.join("notes"), base.join("locks"));
+    std::fs::create_dir_all(repo.join("a/~")).unwrap();
+    let t = Duration::from_secs(10);
+    git(&repo, &["init", "-q", "-b", "main"], t).unwrap();
+    for (key, value) in [("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")] {
+        git(&repo, &["config", key, value], t).unwrap();
+    }
+    (base, repo, locks)
+}
+
+/// The text of `path` in the last commit.
+fn committed(repo: &Path, path: &str) -> String {
+    let shown = Command::new("git").arg("-C").arg(repo).args(["show", &format!("HEAD:{path}")]).output().unwrap();
+    String::from_utf8_lossy(&shown.stdout).into_owned()
+}
+
+// NOTESREP-2, WRITE-17, FAIL-1 (B4B-1): a write in place has truncated the note and writes its
+// new text when the sync commits. The commit waits for the write and takes the whole new text,
+// never the empty note.
+#[test]
+fn the_sync_commits_no_note_that_a_write_holds_halfway() {
+    let (base, repo, locks) = notes_repo("halfway");
+    let note = repo.join("a/~/idea.md");
+    std::fs::write(&note, "# old\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    let new = "# new\n".repeat(2000);
+    let (truncated, heard) = std::sync::mpsc::channel();
+    let writer = {
+        let (locks, note, new) = (locks.clone(), note.clone(), new.clone());
+        std::thread::spawn(move || {
+            let locked = crate::atomic::lock(&locks, &note).unwrap();
+            let old = locked.read().unwrap();
+            let slow = |step: Step| match step {
+                Step::Put(path, content) => {
+                    let mut file = std::fs::OpenOptions::new().write(true).truncate(true).open(path)?;
+                    truncated.send(()).unwrap();
+                    std::thread::sleep(Duration::from_millis(300));
+                    file.write_all(content).and_then(|()| file.sync_all())
+                }
+                other => disk(other),
+            };
+            locked.write_with(old.as_deref(), new.as_bytes(), &slow)
+        })
+    };
+    heard.recv().unwrap();
+    let made = commit_in(&repo, &repo.join("a"), "notes", &locks);
+    writer.join().unwrap().unwrap();
+    assert_eq!(made, Ok(true));
+    let got = committed(&repo, "a/~/idea.md");
+    assert!(got == new, "the commit has {} bytes of the {} of the new text", got.len(), new.len());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, WRITE-17 (B4B-1): a note whose write holds its lock longer than the sync waits
+// stays out of this commit, and the other notes go; the next interval commits it.
+#[test]
+fn a_note_that_a_long_write_holds_waits_for_the_next_interval() {
+    let (base, repo, locks) = notes_repo("long-write");
+    let (dir, note) = (repo.join("a"), repo.join("a/~/idea.md"));
+    std::fs::write(&note, "# idea\n").unwrap();
+    std::fs::write(repo.join("a/~/other.md"), "# other\n").unwrap();
+    let held = crate::atomic::lock(&locks, &note).unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert_eq!(committed(&repo, "a/~/other.md"), "# other\n");
+    assert_eq!(committed(&repo, "a/~/idea.md"), "", "the held note is not in the commit");
+    drop(held);
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert_eq!(committed(&repo, "a/~/idea.md"), "# idea\n");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2 (B4B-1): the sync commits a note by its name as it is: a name with a space at its
+// start or with the signs of a pattern, a deleted note, and a note in a new folder.
+#[test]
+fn the_sync_takes_each_name_as_it_is() {
+    let (base, repo, locks) = notes_repo("names");
+    let dir = repo.join("a");
+    for name in [" lead.md", "a*b.md", "[x].md", "gone.md"] {
+        std::fs::write(dir.join("~").join(name), name).unwrap();
+    }
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    std::fs::remove_file(dir.join("~/gone.md")).unwrap();
+    std::fs::create_dir_all(dir.join("~/new/deep")).unwrap();
+    std::fs::write(dir.join("~/new/deep/n.md"), "n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let files = git(&repo, &["ls-files"], Duration::from_secs(5)).unwrap();
+    assert_eq!(files.lines().collect::<Vec<_>>(), ["a/~/ lead.md", "a/~/[x].md", "a/~/a*b.md", "a/~/new/deep/n.md"], "{files}");
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(false), "nothing new");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The ids of the commits of `repo`, the newest first.
+fn commits(repo: &Path) -> Vec<String> {
+    git(repo, &["rev-list", "HEAD"], Duration::from_secs(5)).unwrap().lines().map(str::to_string).collect()
+}
+
+/// The bytes of `path` in the commit `id`.
+fn blob(repo: &Path, id: &str, path: &str) -> Vec<u8> {
+    Command::new("git").arg("-C").arg(repo).args(["cat-file", "blob", &format!("{id}:{path}")]).output().unwrap().stdout
+}
+
+// NOTESREP-2, NOTESREP-16, WRITE-17, FAIL-1 (B4B-1): a write in place rewrites a note of 1 MB
+// again and again, 10 ms after the last write, while the sync commits in a loop. No git dies by a signal or meets the write
+// halfway, each commit holds one whole text of the note, and no `.git/index.lock` stays.
+#[test]
+fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
+    let (base, repo, locks) = notes_repo("in-place-loop");
+    let (dir, note) = (repo.join("a"), repo.join("a/~/big.md"));
+    let texts = [b"a".repeat(1 << 20), b"bc\n".repeat(300_000)];
+    std::fs::write(&note, &texts[0]).unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let stop = Arc::new(AtomicBool::new(false));
+    let writer = {
+        let (locks, note, texts, stop) = (locks.clone(), note.clone(), texts.clone(), stop.clone());
+        let write = move |n: usize| {
+            std::thread::sleep(Duration::from_millis(10));
+            crate::atomic::in_place(&locks, &note, &texts[(n + 1) % 2])
+        };
+        std::thread::spawn(move || (0..).take_while(|_| !stop.load(Ordering::Relaxed)).map(write).filter(Result::is_err).count())
+    };
+    let end = Instant::now() + Duration::from_secs(5);
+    let runs: Vec<Result<bool, String>> = std::iter::from_fn(|| (Instant::now() < end).then(|| commit_in(&repo, &dir, "notes", &locks))).collect();
+    stop.store(true, Ordering::Relaxed);
+    assert_eq!(writer.join().unwrap(), 0, "each write works");
+    let failed: Vec<&String> = runs.iter().filter_map(|r| r.as_ref().err()).collect();
+    assert!(failed.is_empty(), "{} of {} runs failed: {failed:?}", failed.len(), runs.len());
+    assert!(!repo.join(".git/index.lock").exists(), "no index.lock stays");
+    let ids = commits(&repo);
+    assert!(ids.len() > 2, "the sync commits beside the writes: {} commits", ids.len());
+    let whole = ids.iter().filter(|id| texts.iter().any(|t| *t == blob(&repo, id, "a/~/big.md"))).count();
+    assert_eq!(whole, ids.len(), "each commit holds a whole text");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// WRITE-17, NOTESREP-2, FAIL-6 (B4B-10): the hook of the commit of the user takes 2 s, and a save
+// of the changed note comes 400 ms into the sync. The save works: the sync holds no lock while
+// git commits.
+#[test]
+fn a_slow_hook_of_the_commit_does_not_stop_a_save() {
+    let (base, repo, locks) = notes_repo("slow-hook");
+    let (dir, note) = (repo.join("a"), repo.join("a/~/idea.md"));
+    std::fs::write(&note, "# old\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 2\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(&note, "# changed\n").unwrap();
+    let sync = {
+        let (repo, dir, locks) = (repo.clone(), dir.clone(), locks.clone());
+        std::thread::spawn(move || commit_in(&repo, &dir, "notes", &locks))
+    };
+    std::thread::sleep(Duration::from_millis(400));
+    let saved = crate::atomic::in_place(&locks, &note, "# saved\n");
+    assert_eq!(sync.join().unwrap(), Ok(true));
+    assert!(saved.is_ok(), "the save works: {saved:?}");
+    assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved\n");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, NOTESREP-8, FAIL-1 (B4B-11): a new note goes away while the sync waits for a note
+// that a write holds. The sync works, and no commit has the note that went away.
+#[test]
+fn a_new_note_that_goes_away_during_the_sync_does_not_fail_it() {
+    let (base, repo, locks) = notes_repo("gone");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/keep.md"), "# keep\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let (new, busy) = (repo.join("a/~/0-new.md"), repo.join("a/~/1-busy.md"));
+    std::fs::write(&new, "# new\n").unwrap();
+    std::fs::write(&busy, "# busy\n").unwrap();
+    let held = crate::atomic::lock(&locks, &busy).unwrap();
+    let remover = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        std::fs::remove_file(new).unwrap();
+    });
+    let made = commit_in(&repo, &dir, "notes", &locks);
+    remover.join().unwrap();
+    drop(held);
+    assert!(made.is_ok(), "{made:?}");
+    let files = git(&repo, &["ls-files"], Duration::from_secs(5)).unwrap();
+    assert!(!files.contains("0-new.md"), "{files}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2 (B4B-12): the changed paths together are longer than the arguments of a program may
+// be (`ARG_MAX`, 2 MB on Linux). The sync commits them all.
+#[test]
+fn many_long_names_do_not_stop_the_sync() {
+    let (base, repo, locks) = notes_repo("long-names");
+    let dir = repo.join("a");
+    let deep: PathBuf = ["d", "e", "f"].iter().map(|c| c.repeat(250)).collect();
+    let folder = repo.join("a/~").join(deep);
+    std::fs::create_dir_all(&folder).unwrap();
+    let names: Vec<String> = (0..2400).map(|n| format!("{n:04}-{}.md", "n".repeat(150))).collect();
+    names.iter().for_each(|name| std::fs::write(folder.join(name), name).unwrap());
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let files = git(&repo, &["ls-files"], Duration::from_secs(10)).unwrap();
+    assert_eq!(files.lines().count(), names.len());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-2, NOTESREP-17: a folder with no note yet, also before the first commit, is nothing to
+// commit, not a failure.
+#[test]
+fn an_empty_folder_is_nothing_to_commit() {
+    let (base, repo, locks) = notes_repo("empty-folder");
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(false));
+    std::fs::write(repo.join("a/~/n.md"), "n").unwrap();
+    std::fs::create_dir_all(repo.join("b")).unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    assert_eq!(commit_in(&repo, &repo.join("b"), "notes", &locks), Ok(false));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-20, NOTESREP-16, NOTESREP-18 (answer of the user of 2026-12-08 on B4B-1): zendo ends its own git at
+// the time limit while a hook runs, and the git leaves `.git/index.lock`. The next interval removes
+// that lock and commits.
+#[test]
+fn the_lock_of_a_git_that_zendo_ends_goes_at_the_next_interval() {
+    let (base, repo, locks) = notes_repo("killed-lock");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
+    // `commit -a` holds the lock of the index while its hook runs.
+    let ended = run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700));
+    assert!(ended.as_ref().is_err_and(|e| e.contains("took more than")), "{ended:?}");
+    assert!(repo.join(".git/index.lock").exists(), "the git that zendo ended left its lock");
+    git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n again\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert!(!repo.join(".git/index.lock").exists());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-21, NOTESREP-16, NOTESREP-18: a lock of the index that zendo did not cause stays, and the commit
+// says why it fails.
+#[test]
+fn a_lock_that_zendo_did_not_make_stays() {
+    let (base, repo, locks) = notes_repo("foreign-lock");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    std::fs::write(repo.join(".git/index.lock"), "").unwrap();
+    let made = commit_in(&repo, &repo.join("a"), "notes", &locks);
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(repo.join(".git/index.lock").exists(), "the lock of another program stays");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-21, NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-201): zendo ends its fetch at the time limit while a git of
+// the user holds the lock of the index (a commit that waits for its editor). The fetch takes no
+// lock of the index, so the lock is not zendo's: it stays, the commit says why, and the commit of
+// the user ends as the user wants.
+#[test]
+fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
+    let (base, repo, locks) = notes_repo("user-lock");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    git(&base, &["init", "-q", "--bare", "remote.git"], Duration::from_secs(5)).unwrap();
+    git(&repo, &["remote", "add", "origin", &base.join("remote.git").to_string_lossy()], Duration::from_secs(5)).unwrap();
+    git(&repo, &["config", "remote.origin.uploadpack", "sleep 4; git-upload-pack"], Duration::from_secs(5)).unwrap();
+    let editor = base.join("editor.sh");
+    std::fs::write(&editor, "#!/bin/sh\nsleep 4\necho by the user > \"$1\"\n").unwrap();
+    std::fs::set_permissions(&editor, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let fetch = {
+        let repo = repo.clone();
+        std::thread::spawn(move || run(&repo, &["fetch", "-q", "origin"], Duration::from_millis(1500)))
+    };
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::write(repo.join("a/~/n.md"), "# n by the user\n").unwrap();
+    let user = Command::new("git").arg("-C").arg(&repo).args(["commit", "-q", "-a"]).env("GIT_EDITOR", &editor).spawn().unwrap();
+    let fetched = fetch.join().unwrap();
+    let made = commit_in(&repo, &dir, "notes", &locks);
+    let stays = repo.join(".git/index.lock").exists();
+    // The git of the user ends before any check, so that a failed check leaves no process.
+    let ended = user.wait_with_output().unwrap().status.success();
+    assert!(fetched.as_ref().is_err_and(|e| e.contains("took more than")), "{fetched:?}");
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(stays, "the lock of the user stays");
+    assert!(ended, "the commit of the user ends");
+    assert_eq!(git(&repo, &["log", "-1", "--format=%s"], Duration::from_secs(5)).unwrap(), "by the user");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-20, NOTESREP-21, NOTESREP-16, FAIL-1 (B4B-201): zendo ended its own commit and recorded its lock, and a live
+// process has the lock open. The lock stays while it does; then the next interval removes it.
+#[test]
+fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
+    let (base, repo, locks) = notes_repo("open-lock");
+    let dir = repo.join("a");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
+    assert!(run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700)).is_err());
+    git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
+    let lock = repo.join(".git/index.lock");
+    let mut holder = Command::new("sh").args(["-c", "exec 3<\"$1\"; sleep 30", "sh"]).arg(&lock).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), lock.exists());
+    // The holder ends before any check, so that a failed check leaves no process.
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(stays, "a process has the lock open");
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert!(!lock.exists());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-21, NOTESREP-16, NOTESREP-18 (B4B-201): only a git of zendo that writes the index, and that starts
+// with no lock of the index, may leave a lock that zendo removes. The command is the first word
+// that is no option and no value of `-c`, as the stage gives it.
+#[test]
+fn only_a_git_that_writes_the_index_may_leave_a_lock() {
+    let (base, repo, _locks) = notes_repo("writers");
+    let stage = ["-c", "core.excludesFile=/dev/null", "--work-tree=/x", "read-tree", "-m", "-u", "a", "b"];
+    assert_eq!(super::command(&stage), "read-tree");
+    let may = |args: &[&str]| super::super::killed::may_leave_lock(&repo, &super::command(args));
+    for writer in [&["add", "-A"][..], &["commit", "-q"], &["merge", "x"], &["update-index", "-q", "--refresh"], &["checkout-index", "-a"], &stage] {
+        assert!(may(writer), "{writer:?}");
+    }
+    for reader in [&["fetch", "-q", "origin"][..], &["push", "origin"], &["status", "--porcelain"], &["-c", "commit", "fetch"]] {
+        assert!(!may(reader), "{reader:?}");
+    }
+    std::fs::write(repo.join(".git/index.lock"), "").unwrap();
+    assert!(!may(&["commit", "-q"]), "a lock that was there before the git is not zendo's");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The notes repo with a note, and `.git/index.lock` that zendo's own commit left when zendo ended
+/// it at the time limit while its hook ran, as recorded in `.git/zendo/killed-lock`.
+fn a_lock_that_zendo_left(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let (base, repo, locks) = notes_repo(name);
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
+    assert!(run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700)).is_err());
+    git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
+    assert!(repo.join(".git/index.lock").exists() && repo.join(".git/zendo/killed-lock").exists());
+    (base, repo, locks)
+}
+
+// NOTESREP-21, NOTESREP-16, NOTESREP-18, FAIL-1, FAIL-6 (B4B-210): where the system shows no processes (no
+// `/proc`, as on macOS), zendo cannot be sure that no git uses the lock that its own git left: the
+// lock stays, and the failure names it with the step to delete it by hand when no git runs.
+#[test]
+fn with_no_processes_to_see_the_lock_stays_and_the_status_names_it() {
+    let (base, repo, _locks) = a_lock_that_zendo_left("no-proc");
+    assert_eq!(super::super::killed::clear_killed_in(&repo, &base.join("no-proc")), Ok(()));
+    assert!(repo.join(".git/index.lock").exists(), "the lock stays");
+    assert!(repo.join(".git/zendo/killed-lock").exists(), "the record stays for the next interval");
+    let failed = run(&repo, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+    let lock = repo.join(".git/index.lock");
+    assert!(failed.contains("index.lock") && failed.contains("when no git runs") && failed.contains(&format!("delete {} by hand", lock.display())), "{failed}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-20, NOTESREP-21, NOTESREP-16, NOTESREP-18, FAIL-1 (B4B-211): zendo recorded a lock as the lock of its own git,
+// and a git of the user runs in the repo with no open file of the lock (as a commit that waits
+// for its editor after its own write of the index). The lock stays while that git runs; then the
+// next interval removes it.
+#[test]
+fn a_lock_stays_while_a_git_of_the_user_runs_in_the_repo() {
+    let (base, repo, locks) = a_lock_that_zendo_left("live-git");
+    let bin = base.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    // A program named `git`, as the system shows its name, that holds no file of the repo open.
+    std::os::unix::fs::symlink("/bin/sh", bin.join("git")).unwrap();
+    // It waits on its input with no child, so that its end ends it whole.
+    let mut user = Command::new(bin.join("git")).args(["-c", "read x"]).current_dir(&repo).stdin(std::process::Stdio::piped()).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let dir = repo.join("a");
+    let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), repo.join(".git/index.lock").exists());
+    // The git of the user ends before any check, so that a failed check leaves no process.
+    user.kill().unwrap();
+    user.wait().unwrap();
+    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(stays, "a git of the user runs in the repo");
+    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
+    assert!(!repo.join(".git/index.lock").exists());
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, FAIL-6 (B4B-230): the step names only the lock of the index of the repo, the lock
+// that the failure names. A failure on the lock of an index of zendo's own in `.git/zendo` gets no
+// step about `.git/index.lock`, and neither does another failure of git while that lock is there.
+#[test]
+fn the_step_is_only_for_the_lock_of_the_index_that_fails() {
+    let (base, repo, locks) = notes_repo("step-of-lock");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    std::fs::create_dir_all(repo.join(".git/zendo")).unwrap();
+    let (index, merge) = (repo.join(".git/index.lock"), repo.join(".git/zendo/merge-index"));
+    std::fs::write(&index, "").unwrap();
+    std::fs::write(merge.with_file_name("merge-index.lock"), "").unwrap();
+    let env = [("GIT_INDEX_FILE", merge.as_os_str())];
+    let own = with_env(&repo, &["read-tree", "HEAD"], None, &env, Duration::from_secs(5)).unwrap_err();
+    assert!(own.contains("merge-index.lock") && !own.contains("by hand"), "{own}");
+    let other = run(&repo, &["rev-parse", "--verify", "-q", "no-such-commit^{commit}"], Duration::from_secs(5)).unwrap_err();
+    assert!(!other.contains("by hand"), "{other}");
+    std::fs::remove_file(merge.with_file_name("merge-index.lock")).unwrap();
+    let failed = run(&repo, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+    assert!(failed.contains("by hand") && failed.contains(&std::fs::canonicalize(&index).unwrap().display().to_string()), "{failed}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, FAIL-6 (B4B-240): git speaks the language of the user. The step for the lock of the
+// index comes in each language: zendo finds the lock by its path, not by the words of git.
+#[test]
+fn the_step_comes_in_each_language_of_git() {
+    let (base, repo, locks) = notes_repo("step-language");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    let lock = repo.join(".git/index.lock");
+    std::fs::write(&lock, "").unwrap();
+    let real = std::fs::canonicalize(&lock).unwrap();
+    let env = [("LC_ALL", OsStr::new("de_AT.UTF-8")), ("LANGUAGE", OsStr::new("de"))];
+    let german = with_env(&repo, &["add", "-A"], None, &env, Duration::from_secs(5)).unwrap_err();
+    let translated = [format!("Schwerwiegend: Konnte '{}' nicht erstellen: Datei existiert.", real.display()), format!("фатальная ошибка: не удалось создать «{}»: Файл существует.", lock.display())];
+    for failed in std::iter::once(german).chain(translated.into_iter().map(|t| super::super::killed::with_step(&repo, t))) {
+        assert!(failed.contains("by hand") && failed.contains(&format!("delete {} by hand", real.display())), "{failed}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, FAIL-6 (B4B-241): git failed on the lock of the index, and the lock went before
+// zendo tells the failure: no step tells the user to delete a file that is not there.
+#[test]
+fn a_lock_that_is_gone_gets_no_step() {
+    let (base, repo, _locks) = notes_repo("step-gone");
+    let lock = repo.join(".git/index.lock");
+    let failed = super::super::killed::with_step(&repo, format!("fatal: Unable to create '{}': File exists.", lock.display()));
+    assert!(!failed.contains("by hand"), "{failed}");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16, FAIL-6 (B4B-250): the notes repo is a linked worktree, or keeps its git folder
+// apart: `.git` is a file that names the git folder, and the lock of the index is there. The step
+// names that lock.
+#[test]
+fn the_step_finds_the_lock_where_the_git_file_points() {
+    let (base, repo, locks) = notes_repo("git-file");
+    std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
+    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
+    let wt = base.join("wt");
+    git(&repo, &["worktree", "add", "-q", "-b", "wt", &wt.to_string_lossy()], Duration::from_secs(10)).unwrap();
+    let sep = base.join("sep");
+    git(&base, &["init", "-q", "--separate-git-dir", &base.join("sep.git").to_string_lossy(), &sep.to_string_lossy()], Duration::from_secs(10)).unwrap();
+    // A `.git` file can name the git folder by a path from its own folder, as a submodule does
+    // (B4B-270).
+    let rel = base.join("rel");
+    std::fs::create_dir_all(&rel).unwrap();
+    std::fs::write(rel.join(".git"), "gitdir: ../sep.git\n").unwrap();
+    for (work, lock) in [(&wt, repo.join(".git/worktrees/wt/index.lock")), (&sep, base.join("sep.git/index.lock")), (&rel, base.join("sep.git/index.lock"))] {
+        std::fs::write(&lock, "").unwrap();
+        let failed = run(work, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+        assert!(failed.contains(&format!("delete {} by hand", std::fs::canonicalize(&lock).unwrap().display())), "{work:?}: {failed}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+// NOTESREP-16 (B4B-251): the notes repo is reached through a link. Git names the lock by its
+// resolved path, and another message can name it by the path as given: each gets the step.
+#[test]
+fn the_step_finds_the_lock_by_each_form_of_its_path() {
+    let (base, repo, _locks) = notes_repo("link-path");
+    let link = base.join("link");
+    std::os::unix::fs::symlink(&repo, &link).unwrap();
+    std::fs::write(repo.join(".git/index.lock"), "").unwrap();
+    let resolved = run(&link, &["add", "-A"], Duration::from_secs(5)).unwrap_err();
+    let given = super::super::killed::with_step(&link, format!("fatal: Unable to create '{}': File exists.", link.join(".git/index.lock").display()));
+    for failed in [resolved, given] {
+        assert!(failed.contains("by hand"), "{failed}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}

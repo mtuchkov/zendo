@@ -5,7 +5,8 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus};
+use zendo::core::app::Focus;
+use zendo::runtime::Driver as App;
 use zendo::session::shell;
 
 const W: u16 = 160;
@@ -18,7 +19,7 @@ fn mouse(a: &mut App, kind: MouseEventKind, column: u16, row: u16) {
 fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
     let end = Instant::now() + Duration::from_secs(10);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", a.cli.text(shell(0)));
+        assert!(Instant::now() < end, "timeout:\n{}", a.terminal_text(shell(0)));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -27,8 +28,7 @@ fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
 /// The F5 terminal, in the chat pane or on the full screen (`full`).
 fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-12-a.md", "# A\n")]);
-    let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
     a.on_key(KeyEvent::new(KeyCode::F(5), KeyModifiers::NONE));
     draw(&mut a, W, H);
@@ -42,8 +42,8 @@ fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
 /// The F5 terminal with 200 numbered lines printed.
 fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let (root, mut a) = open(name, full);
-    a.cli.write(shell(0), b"seq -f 'line-%g' 1 200\r");
-    wait(&mut a, |a| a.cli.text(shell(0)).contains("line-200"));
+    a.term_write(shell(0), b"seq -f 'line-%g' 1 200\r");
+    wait(&mut a, |a| a.terminal_text(shell(0)).contains("line-200"));
     std::thread::sleep(Duration::from_millis(200));
     (root, a)
 }
@@ -53,8 +53,8 @@ fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
 fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u16, u16)) {
     let (root, mut a) = open(name, full);
     let command = format!("printf '{modes}\\033[2J\\033[HMARK'; stty -icanon -echo; cat -v\r");
-    a.cli.write(shell(0), command.as_bytes());
-    wait(&mut a, |a| a.cli.text(shell(0)).starts_with("MARK"));
+    a.term_write(shell(0), command.as_bytes());
+    wait(&mut a, |a| a.terminal_text(shell(0)).starts_with("MARK"));
     std::thread::sleep(Duration::from_millis(400));
     let at = find(&draw(&mut a, W, H), "MARK");
     (root, a, at)
@@ -63,7 +63,11 @@ fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u1
 /// What the program got: the text on its screen after `MARK`, when it has `want` in it.
 fn got(a: &mut App, want: &str) -> String {
     let end = Instant::now() + Duration::from_secs(3);
-    let text = |a: &App| a.cli.text(shell(0)).replace('\n', "");
+    let text = |a: &mut App| {
+        // The screen of the terminal comes to the model as a message of the runtime.
+        a.poll_terminals();
+        a.terminal_text(shell(0)).replace('\n', "")
+    };
     while !text(a).contains(want) && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -71,7 +75,7 @@ fn got(a: &mut App, want: &str) -> String {
 }
 
 fn done(root: std::path::PathBuf, mut a: App) {
-    a.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -106,7 +110,7 @@ fn drag_copies(name: &str, full: bool) {
     assert!(screen.iter().any(|r| r.contains("line-199")), "the terminal stays on the screen");
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 7, y);
     draw(&mut a, W, H);
-    assert_eq!(a.pointer.clip(), Some("line-199"), "the release copies the selection");
+    assert_eq!(a.clip(), Some("line-199"), "the release copies the selection");
     done(root, a);
 }
 
@@ -115,7 +119,7 @@ const REPORTS: &str = "\\033[?1000h\\033[?1002h\\033[?1006h";
 
 fn the_program_gets_the_mouse(name: &str, full: bool) {
     let (root, mut a, (x, y)) = program(name, full, REPORTS);
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
     assert!(full || a.focus == Focus::Claude, "TERM-47: the press gives the keys to the terminal in the chat pane");
     mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x + 2, y + 1);
@@ -125,7 +129,7 @@ fn the_program_gets_the_mouse(name: &str, full: bool) {
     let want = "^[[<0;1;1M^[[<32;3;2M^[[<0;3;2m^[[<64;2;1M^[[<65;2;1M";
     assert!(got(&mut a, want).contains(want), "the program gets the press, the drag, the release and the wheel:\n{}", got(&mut a, want));
     draw(&mut a, W, H);
-    assert!(a.pointer.sel().is_none() && a.pointer.clip().is_none(), "zendo does not select text itself");
+    assert!(a.pointer.sel().is_none() && a.clip().is_none(), "zendo does not select text itself");
     done(root, a);
 }
 

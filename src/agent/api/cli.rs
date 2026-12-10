@@ -6,16 +6,15 @@ use std::io::{Read, Write};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-/// The system prompt of a question in place of the one of Claude Code.
-const SYSTEM: &str = "You name things. Answer with the few words that the user asks for, and nothing else.";
 /// The longest time of one question; the CLI starts first.
 const LIMIT: Duration = Duration::from_secs(60);
 
-/// The arguments of `claude` for one question to `model` with `effort`: the message comes on the
-/// standard input, the answer in JSON lines, and nothing of the settings, hooks, tools or MCP
-/// servers of the user takes part (REKEY-6, NAMES-21).
-pub fn args(model: &str, effort: Option<&str>) -> Vec<String> {
-    let a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model, "--system-prompt", SYSTEM];
+/// The arguments of `claude` for one question to `model` with `effort` and the system prompt
+/// `system` in place of the one of Claude Code: the message comes on the standard input, the
+/// answer in JSON lines, and nothing of the settings, hooks, tools or MCP servers of the user
+/// takes part (REKEY-6, NAMES-21).
+pub fn args(model: &str, effort: Option<&str>, system: &str) -> Vec<String> {
+    let a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", model, "--system-prompt", system];
     let b = ["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"];
     let e = effort.map(|e| ["--effort", e]).into_iter().flatten();
     a.iter().chain(b.iter()).copied().chain(e).map(str::to_string).collect()
@@ -42,11 +41,11 @@ pub fn logged_in(path: &Path, env: &std::collections::BTreeMap<String, String>) 
     out.ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).is_some_and(|v| v["loggedIn"] == true)
 }
 
-/// One question through `claude -p`, in the temp folder, so that no `CLAUDE.md` of a project takes
-/// part.
-pub fn ask(api: &Api, prompt: &str, image: Option<&Image>) -> Result<String, String> {
+/// One question through `claude -p` with the system prompt `system`, in the temp folder, so that
+/// no `CLAUDE.md` of a project takes part.
+pub fn ask(api: &Api, system: &str, prompt: &str, image: Option<&Image>) -> Result<String, String> {
     let blocks = content(prompt, image);
-    let spawn = Command::new(&api.path).envs(&api.env).args(args(&api.model, api.effort.as_deref())).current_dir(std::env::temp_dir()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
+    let spawn = Command::new(&api.path).envs(&api.env).args(args(&api.model, api.effort.as_deref(), system)).current_dir(std::env::temp_dir()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     let mut child = spawn.map_err(|e| format!("claude: {e}"))?;
     let sent = child.stdin.take().map(|mut i| i.write_all(input(&blocks).as_bytes()));
     let mut out = child.stdout.take().ok_or("claude: no output")?;

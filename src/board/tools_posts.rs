@@ -3,7 +3,7 @@
 
 use super::tools::{Ctx, Out, write};
 use super::{Event, Post, PostState, State, new_id, now_ms, proc_start};
-use crate::app::SESSIONS;
+use crate::core::app::SESSIONS;
 use serde_json::{Value, json};
 
 pub(super) fn call(ctx: &Ctx, name: &str, a: &Value) -> Option<Out> {

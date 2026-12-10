@@ -18,12 +18,15 @@ pub fn base64(data: &[u8]) -> String {
     out
 }
 
-/// Copy with OSC 52 (most terminals, also over SSH) and with the system tool if there is one.
-pub fn copy(text: &str) {
+/// The OSC 52 sequence that puts `text` on the clipboard of the terminal (most terminals, also
+/// over SSH). Only the loop writes it to the terminal, between two frames.
+pub fn osc52(text: &str) -> String {
+    format!("\x1b]52;c;{}\x07", base64(text.as_bytes()))
+}
+
+/// Copy with the system tool if there is one. It writes nothing to the terminal.
+pub fn copy_outside(text: &str) {
     use std::io::Write;
-    let mut out = std::io::stdout();
-    let _ = write!(out, "\x1b]52;c;{}\x07", base64(text.as_bytes()));
-    let _ = out.flush();
     let text = text.to_string();
     std::thread::spawn(move || {
         let tools: [(&str, &[&str]); 4] = [

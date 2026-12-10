@@ -1,0 +1,194 @@
+//! A command that panics: its failure comes to the core as a message, as the failure of each
+//! other command does (COMMAND-2, FAIL-1), and the thread that did it goes on: the lane of the
+//! commands in order does the next write.
+use std::any::Any;
+use std::fmt::Write;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
+
+use super::executor::Perform;
+use super::perform::Context;
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
+
+/// `perform` of `command`; a panic in it gives the failure of the command.
+pub(super) fn guarded(perform: Perform, command: Cmd, context: &Context) -> Vec<Msg> {
+    let (name, asked) = (name_of(&command), Asked::of(&command));
+    match catch_unwind(AssertUnwindSafe(|| perform(command, context))) {
+        Ok(messages) => messages,
+        Err(panic) => asked.failed(name, reason(panic.as_ref())),
+    }
+}
+
+/// `work` of the command `command` on a thread of its own, such as a look or a scan of a
+/// source: a panic in it sends the failure of the command to `sink`.
+pub(super) fn caught(sink: &tokio::sync::mpsc::UnboundedSender<Msg>, command: &Cmd, work: impl FnOnce()) {
+    let (name, asked) = (name_of(command), Asked::of(command));
+    if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
+        asked.failed(name, reason(panic.as_ref())).into_iter().for_each(|msg| drop(sink.send(msg)));
+    }
+}
+
+/// What the core waits for after a command, with the part of the command that its answer names.
+enum Asked {
+    Write(Own),
+    Note(PathBuf),
+    /// A command of the backup of the file.
+    Backup(PathBuf),
+    Notes(Ticket),
+    Read(Why),
+    Open(u64, PathBuf),
+    Preview(Ticket),
+    Font(String, String),
+    File(FileOp),
+    Config(Setting),
+    Keys(String),
+    Api(crate::agent::api::Question),
+    Clipboard(PasteInto),
+    Chip(usize, Ticket, String),
+    State,
+    Structure,
+    Hashes(Ticket),
+    Files(usize),
+    Folders(String),
+    Recap(bool),
+    Apis,
+    ApiCheck,
+    Dropped(String),
+    Titles,
+    Scan(crate::docs::tree::Scan),
+    /// The key of the input of a diff of the delta pane.
+    Diff(u64),
+    /// A scan or a read of a large document: its answer holds the failure (A6b draft).
+    Large(crate::core::docs::large::LargeCmd),
+    /// The place in the journal of the board that the command read from.
+    Board((u64, u64), Vec<crate::core::board_link::Again>),
+    /// No answer, an answer that the core does not wait for, or an answer that has no value
+    /// for "it failed": a look at the disk, whose next look comes in a second.
+    Nothing,
+}
+
+impl Asked {
+    fn of(command: &Cmd) -> Self {
+        match command {
+            Cmd::Write { file, .. } => Asked::Write(*file),
+            Cmd::WriteNote { path, .. } => Asked::Note(path.clone()),
+            Cmd::Reconcile(r) => Asked::Backup(r.path().clone()),
+            Cmd::LoadNotes { ticket, .. } => Asked::Notes(*ticket),
+            Cmd::Read { why, .. } => Asked::Read(why.clone()),
+            Cmd::OpenDocument { ticket, path, .. } => Asked::Open(*ticket, path.clone()),
+            Cmd::FindPreview { ticket, .. } => Asked::Preview(*ticket),
+            Cmd::SetFont { family, name, .. } => Asked::Font(family.clone(), name.clone()),
+            Cmd::File(op) => Asked::File(op.clone()),
+            Cmd::SetConfig { setting, .. } => Asked::Config(setting.clone()),
+            Cmd::WriteKeys { word, .. } => Asked::Keys(word.clone()),
+            Cmd::AskApi { question, .. } => Asked::Api(question.clone()),
+            Cmd::ReadClipboard { into } => Asked::Clipboard(*into),
+            Cmd::OpenChip { session, ticket, label, .. } => Asked::Chip(*session, *ticket, label.clone()),
+            Cmd::LoadState { .. } => Asked::State,
+            Cmd::LoadStructure { .. } => Asked::Structure,
+            Cmd::HashFiles { ticket, .. } => Asked::Hashes(*ticket),
+            Cmd::ListFiles { session, .. } => Asked::Files(*session),
+            Cmd::ListFolders { parent, .. } => Asked::Folders(parent.clone()),
+            Cmd::RecapInput { auto, .. } => Asked::Recap(*auto),
+            Cmd::FindApi { .. } => Asked::Apis,
+            Cmd::CheckApi(_) => Asked::ApiCheck,
+            Cmd::DroppedFiles { text } => Asked::Dropped(text.clone()),
+            Cmd::FindMeta { .. } => Asked::Titles,
+            Cmd::ScanTree(scan) => Asked::Scan(scan.clone()),
+            Cmd::Diff(ask) => Asked::Diff(ask.key),
+            Cmd::Large(command) => Asked::Large(command.clone()),
+            Cmd::Board(command) => Asked::Board(command.at, command.asks.iter().filter_map(crate::core::app::BoardAsk::again).collect()),
+            _ => Asked::Nothing,
+        }
+    }
+
+    /// The messages of the command `name` that failed with `error`: its own answer, which ends
+    /// the wait of the core, and for an answer that holds no failure, the failure beside it.
+    fn failed(self, name: String, error: String) -> Vec<Msg> {
+        let told = Msg::CommandFailed { command: name, error: error.clone() };
+        match self.told(error) {
+            (Some(answer), true) => vec![answer],
+            (answer, _) => answer.into_iter().chain([told]).collect(),
+        }
+    }
+
+    /// The answer of the command, and whether it holds the failure `error`: else it is the
+    /// answer of "nothing found", or none.
+    fn told(self, error: String) -> (Option<Msg>, bool) {
+        let answer = match self {
+            Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
+            Asked::Note(path) => Msg::NoteWritten { path, result: Err(error) },
+            Asked::Backup(path) => Msg::Backup { path, found: crate::core::app::conflicts::Found::Failed(error) },
+            Asked::Notes(ticket) => Msg::NotesFailed { ticket, error },
+            Asked::Large(command) => Msg::Large(command.failed(error)),
+            Asked::Font(family, name) => Msg::FontSet { family, name, result: Err(error) },
+            Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
+            Asked::Config(setting) => Msg::ConfigSet { setting, failure: Some(error) },
+            Asked::Keys(word) => Msg::KeysWritten { word, result: Err(error) },
+            Asked::Api(question) => Msg::ApiAnswer { question, result: Err(error) },
+            Asked::Chip(session, ticket, label) => Msg::ChipOpened { session, ticket, label, opened: crate::docs::disk::Opened::Failed(error) },
+            // The structure file with a reason why it does not read (FAIL-1).
+            Asked::Structure => Msg::StructureLoaded(Box::new(crate::docs::disk::StructureNow { structure: Some(Err(error)), ..Default::default() })),
+            other => return (other.empty(error), false),
+        };
+        (Some(answer), true)
+    }
+
+    /// The answer of a command that found nothing, which is what a failed read gives too.
+    fn empty(self, error: String) -> Option<Msg> {
+        use crate::docs::tree::Scanned;
+        Some(match self {
+            Asked::Read(why) => Msg::WasRead { why, text: None },
+            Asked::Open(ticket, path) => Msg::DocumentOpened { ticket, path, read: None, kept: None, refused: None },
+            Asked::Preview(ticket) => Msg::FindPreview { ticket, note: None, kept: None },
+            Asked::Clipboard(into) => Msg::Clipboard { into, image: None, text: None, files: None },
+            // A state that does not read is the state of a first start, as `State::load` gives it.
+            Asked::State => Msg::StateLoaded(crate::core::app::Saved { state: Box::new(crate::setup::state::State::unread()), logs: Box::default() }),
+            Asked::Hashes(ticket) => Msg::FilesMarked { ticket, marks: Default::default() },
+            Asked::Files(session) => Msg::FilesListed { session, files: Vec::new() },
+            Asked::Folders(parent) => Msg::FoldersListed { parent, names: Vec::new() },
+            Asked::Recap(auto) => Msg::RecapInput { auto, input: None },
+            Asked::Apis => Msg::ApiFound { names: None, hints: None },
+            Asked::ApiCheck => Msg::ApiChecked(None),
+            Asked::Dropped(text) => Msg::Dropped { text, files: None },
+            Asked::Titles => Msg::FindMeta(Vec::new()),
+            // The pane keeps the diff that it shows and asks again for the next input.
+            Asked::Diff(key) => Msg::DiffFailed(key),
+            // No news of the journal, at the place where the link is: the link is free for its
+            // next command, and reads the journal again from there. Of what the command asked,
+            // only what the board takes twice goes again, as the choice of the user for a task;
+            // a part of the command can be done, and a post would come twice.
+            Asked::Board((offset, file), again) => Msg::Board(Box::new(crate::core::app::BoardNews { file, offset, again, ..Default::default() })),
+            // The tree waits for the answer of its scan: no rows, and the failure where the
+            // changes of a worktree show theirs.
+            Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)) })),
+            _ => return None,
+        })
+    }
+}
+
+/// The name of the kind of `command`, with none of its data: a command can hold a whole text.
+fn name_of(command: &Cmd) -> String {
+    /// Takes the first word of a text and stops the writer of the rest.
+    struct Word(String);
+    impl Write for Word {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            let word: String = text.chars().take_while(|c| c.is_alphanumeric()).collect();
+            self.0.push_str(&word);
+            if word.len() == text.len() { Ok(()) } else { Err(std::fmt::Error) }
+        }
+    }
+    let mut name = Word(String::new());
+    let _ = write!(name, "{command:?}");
+    name.0
+}
+
+/// What a panic said.
+fn reason(panic: &(dyn Any + Send)) -> String {
+    let said = panic.downcast_ref::<&str>().map(|s| (*s).to_string()).or_else(|| panic.downcast_ref::<String>().cloned());
+    format!("a defect in zendo: {}", said.as_deref().unwrap_or("a panic with no message"))
+}
+
+#[cfg(test)]
+#[path = "guard_tests.rs"]
+mod tests;

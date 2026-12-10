@@ -267,7 +267,7 @@ fn a_table_lies_over_key_by_key() {
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
 fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> std::path::PathBuf {
     // A folder of the project, not of the system (the test writes no file outside the project).
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/layers-{name}-{}", std::process::id()));
+    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/layers-{name}-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
     std::fs::write(dir.join("config.toml"), config).unwrap();
@@ -306,7 +306,7 @@ fn setup_writes_the_settings_into_the_profile_file() {
     let mut cfg = load(&config, Some("work")).cfg;
     let before = cfg.copy();
     cfg.notes = Some(super::super::Notes::Repo(super::super::NotesRepo { path: "/work".into(), machine: "m".into(), sync_seconds: 15 }));
-    save_into(&settings_file(&config, Some("work")), &before, &cfg).unwrap();
+    save_into(&config.with_file_name("locks"), &settings_file(&config, Some("work")), &before, &cfg).unwrap();
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\n[notes]\npath = \"/all\"\nmachine = \"m\"\n", "the config stays");
     let l = load(&config, Some("work"));
     assert_eq!((l.cfg.notes_repo().cloned().map(|n| n.path.display().to_string()), l.env.map(|e| e["A"].clone())), (Some("/work".into()), Some("1".into())));
@@ -322,7 +322,7 @@ fn setup_writes_notes_false_into_a_new_profile_file() {
     let mut cfg = load(&config, Some("work")).cfg;
     let before = cfg.copy();
     cfg.notes = Some(super::super::Notes::Off);
-    save_into(&file, &before, &cfg).unwrap();
+    save_into(&config.with_file_name("locks"), &file, &before, &cfg).unwrap();
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(text.starts_with("# zendo config.") && text.trim_end().ends_with("notes = false"), "{text}");
     assert!(load(&config, Some("work")).cfg.notes_repo().is_none());
@@ -335,11 +335,11 @@ fn setup_writes_notes_false_into_a_new_profile_file() {
 fn a_change_goes_into_the_file_that_sets_it() {
     let config = files("file-for", "sound = true\n", &[("work", "music = false\nsound = 5\n")]);
     let profile = profile_file(&config, "work");
-    assert_eq!(file_for(&config, Some("work"), "music"), profile);
-    assert_eq!(file_for(&config, Some("work"), "sound"), profile);
-    assert_eq!(file_for(&config, Some("work"), "tips"), config);
-    assert_eq!(file_for(&config, Some("home"), "music"), config, "no file of the profile");
-    assert_eq!(file_for(&config, None, "music"), config);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "music"), profile);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "sound"), profile);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "tips"), config);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("home"), "music"), config, "no file of the profile");
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, None, "music"), config);
 }
 
 // PROFILE-17, CMD-27: a setting that changes from a table that does not read, or from a table to a
@@ -358,7 +358,7 @@ fn a_torn_table_changes_as_a_whole() {
         let mut cfg = load(&config, Some("work")).cfg;
         let before = cfg.copy();
         cfg.notes = Some(super::super::Notes::Off);
-        save_into(&file, &before, &cfg).unwrap();
+        save_into(&config.with_file_name("locks"), &file, &before, &cfg).unwrap();
         let after = std::fs::read_to_string(&file).unwrap();
         let (read, problems) = super::super::read::read_text(&after);
         assert!(matches!(read.notes, Some(super::super::Notes::Off)) && problems.is_empty(), "{after}: {problems:?}");
@@ -367,4 +367,106 @@ fn a_torn_table_changes_as_a_whole() {
             assert!(after.contains(comment), "{comment}: {after}");
         }
     }
+}
+
+// PROFILE-17, CMD-19, WRITE-17, A3R-1: `zendo setup` saves while a second zendo writes the config
+// halfway: the save reads the whole text under the lock, and no setting of the file is lost.
+#[test]
+fn a_setup_save_keeps_the_settings_of_a_config_written_halfway() {
+    let config = files("halfway", "# mine\nwidth = 80\nsound = true\n", &[]);
+    let before = load(&config, None).cfg;
+    let mut cfg = before.copy();
+    cfg.music = Some(false);
+    let locks = config.with_file_name("locks");
+    let theirs = b"# mine\nwidth = 80\nsound = false\n";
+    let saved = crate::atomic::meet_halfway(&locks, &config, Some(b"# mine\n"), theirs, || save_into(&locks, &config, &before, &cfg));
+    assert_eq!(saved, Ok(()));
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "# mine\nwidth = 80\nsound = false\nmusic = false\n");
+}
+
+// PROFILE-23, WRITE-17, A3R-31: a second zendo holds the profile file of the run, and this run read
+// no whole text of it. The change does not go to the config from a guess: it goes to the profile
+// file, whose lock then refuses it or lets it read the whole text.
+#[test]
+fn a_change_does_not_choose_the_config_for_a_held_profile_file() {
+    let config = files("file-for-held", "sound = true\n", &[("work", "music = false\n")]);
+    let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
+    let held = crate::atomic::lock(&locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    let file = file_for_in(&locks, &config, Some("work"), "music");
+    drop(held);
+    assert_eq!(file, profile);
+}
+
+// PROFILE-23, WRITE-17, FAIL-1, A3R-40: a second zendo holds the profile file of the run, and this
+// run read no whole text of it. A change of a setting that the profile may not set is refused with
+// the message of the held file; it does not land in the profile when the lock frees. When the
+// profile reads again, the change goes to the config.
+#[test]
+fn a_change_is_refused_while_the_profile_file_is_held_unread() {
+    let config = files("set-held", "sound = true\n", &[("work", "music = false\n")]);
+    let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
+    let held = crate::atomic::lock(&locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    // The second zendo ends its write as soon as the file is chosen: during the update, or before
+    // it; the change is refused either way, with no time in the test (A3R-50, A3R-52).
+    let (chosen, go) = std::sync::mpsc::channel();
+    let refused = std::thread::scope(|s| {
+        let profile = &profile;
+        s.spawn(move || {
+            go.recv().unwrap();
+            std::fs::write(profile, "music = false\n").unwrap();
+            std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
+            drop(held);
+        });
+        let file = file_for_in(&locks, &config, Some("work"), "sound");
+        chosen.send(()).unwrap();
+        UserConfig::update(&locks, &file, |u| u.sound = Some(false))
+    });
+    assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
+    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
+    let file = file_for_in(&locks, &config, Some("work"), "sound");
+    assert_eq!(file, config);
+    assert_eq!(UserConfig::update(&locks, &file, |u| u.sound = Some(false)), Ok(()));
+    assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
+}
+
+// PROFILE-23, WRITE-17, A3R-52: the profile file was chosen while a second zendo held it, with no
+// whole text, and the second zendo frees it before the update. The change is still refused: the
+// choice was made without the text of the profile, and the profile does not get the setting.
+#[test]
+fn a_profile_freed_after_a_blind_choice_does_not_get_the_change() {
+    let config = files("set-blind", "sound = true\n", &[("work", "music = false\n")]);
+    let (profile, locks) = (profile_file(&config, "work"), config.with_file_name("locks"));
+    let held = crate::atomic::lock(&locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    let file = file_for_in(&locks, &config, Some("work"), "sound");
+    std::fs::write(&profile, "music = false\n").unwrap();
+    std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
+    drop(held);
+    let refused = UserConfig::update(&locks, &file, |u| u.sound = Some(false));
+    assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
+    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
+    assert_eq!(file_for_in(&locks, &config, Some("work"), "sound"), config, "the next choice reads the profile");
+}
+
+// WRITE-17, FAIL-1, A3R-51: the config was held and unread at the start, and the second zendo has
+// ended its write since. A change of the config reads it again and works; it is not refused for the
+// rest of the run.
+#[test]
+fn a_config_freed_after_the_start_takes_a_change() {
+    let config = files("set-freed", "sound = true\n", &[]);
+    let locks = config.with_file_name("locks");
+    let held = crate::atomic::lock(&locks, &config).unwrap();
+    std::fs::write(config.with_file_name("config.toml~~"), "sound = true\n").unwrap();
+    std::fs::write(&config, "sou").unwrap();
+    assert_eq!(UserConfig::read_in(&locks, &config).0.sound, None, "unread at the start");
+    std::fs::write(&config, "sound = true\n").unwrap();
+    std::fs::remove_file(config.with_file_name("config.toml~~")).unwrap();
+    drop(held);
+    assert_eq!(UserConfig::update(&locks, &config, |u| u.sound = Some(false)), Ok(()));
+    assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
 }

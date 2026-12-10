@@ -1,12 +1,11 @@
 //! Tables with solid borders that fit the width, the body rows striped.
 use super::*;
-use crate::ui::theme::mix;
 
 /// How far the stripe of a table row goes from the page color to the text color (NOTE-34).
-pub(super) const TABLE_STRIPE: f32 = 0.05;
+pub const TABLE_STRIPE: f32 = 0.05;
 
 pub(super) struct Table {
-    pub(super) lines: Vec<Line<'static>>,
+    pub(super) lines: Vec<Row>,
     /// For each source row of the table (separator included), its first rendered row.
     pub(super) rows: Vec<usize>,
 }
@@ -40,7 +39,7 @@ pub(super) fn cells(t: &str) -> Vec<String> {
 
 /// A markdown table that starts at logical `i`: drawn with solid borders, the cells wrapped to fit
 /// the width. None when it is not a table, or when it does not fit even with narrow columns.
-pub(super) fn table_at(logicals: &[Logical], i: usize, width: usize, t: &Theme, raw: Option<usize>) -> Option<(usize, Table)> {
+pub(super) fn table_at(logicals: &[Logical], i: usize, width: usize, raw: Option<usize>) -> Option<(usize, Table)> {
     let row_ok = |k: usize| logicals.get(k).is_some_and(|l| !l.verbatim && l.text.trim_start().starts_with('|'));
     if !row_ok(i) || !logicals.get(i + 1).is_some_and(|l| is_separator(&l.text)) {
         return None;
@@ -62,18 +61,18 @@ pub(super) fn table_at(logicals: &[Logical], i: usize, width: usize, t: &Theme, 
     if cols == 0 {
         return None;
     }
-    let base = Style::new().fg(t.fg);
-    let head = base.add_modifier(Modifier::BOLD);
-    let spans = |r: usize, c: usize| -> Vec<Span<'static>> {
+    let base = Ink::of(Hue::Fg);
+    let head = base.bold();
+    let spans = |r: usize, c: usize| -> Vec<Piece> {
         let text = body[r].get(c).cloned().unwrap_or_default();
-        inline(&text, if r == 0 { head } else { base }, t)
+        inline(&text, if r == 0 { head } else { base })
     };
-    let natural: Vec<usize> = (0..cols).map(|c| (0..body.len()).map(|r| spans(r, c).iter().map(|s| s.content.width()).sum::<usize>()).max().unwrap_or(0).max(1)).collect();
+    let natural: Vec<usize> = (0..cols).map(|c| (0..body.len()).map(|r| width_of(&spans(r, c))).max().unwrap_or(0).max(1)).collect();
     let w = fit_columns(natural, width)?;
-    let border = Style::new().fg(t.dim);
+    let border = Ink::of(Hue::Dim);
     let rule = |l: &str, m: &str, r: &str| {
         let mid: Vec<String> = w.iter().map(|n| "─".repeat(n + 2)).collect();
-        Line::from(Span::styled(format!("{l}{}{r}", mid.join(m)), border))
+        Row::of(vec![piece(format!("{l}{}{r}", mid.join(m)), border)])
     };
     let mut lines = vec![rule("┌", "┬", "┐")];
     let mut rows = Vec::new();
@@ -82,24 +81,24 @@ pub(super) fn table_at(logicals: &[Logical], i: usize, width: usize, t: &Theme, 
         // In write mode, the row with the cursor shows its source.
         let at = if r == 0 { i } else { i + 1 + r };
         if raw == Some(at) {
-            lines.extend(raw_rows(&logicals[at].text, width, t));
+            lines.extend(raw_inked(&logicals[at].text, width));
         } else {
-            let wrapped: Vec<Vec<Line<'static>>> = (0..cols).map(|c| wrap(spans(r, c), w[c], "", "")).collect();
+            let wrapped: Vec<Vec<Vec<Piece>>> = (0..cols).map(|c| wrap_with(spans(r, c), w[c], "", "")).collect();
             let h = wrapped.iter().map(Vec::len).max().unwrap_or(1).max(1);
             for k in 0..h {
-                let mut out = vec![Span::styled("│", border)];
+                let mut out = vec![piece("│", border)];
                 for c in 0..cols {
-                    let cell = trim_cell(wrapped[c].get(k).map(|l| l.spans.clone()).unwrap_or_default());
+                    let cell = trim_cell(wrapped[c].get(k).cloned().unwrap_or_default());
                     out.extend(align_cell(cell, w[c], align.get(c).copied()));
-                    out.push(Span::styled("│", border));
+                    out.push(piece("│", border));
                 }
-                lines.push(striped(Line::from(out), r, t));
+                lines.push(Row::of(striped(out, r)));
             }
         }
         if r == 0 {
             rows.push(lines.len());
             if raw == Some(i + 1) {
-                lines.extend(raw_rows(&logicals[i + 1].text, width, t));
+                lines.extend(raw_inked(&logicals[i + 1].text, width));
             } else {
                 lines.push(rule("├", "┼", "┤"));
             }
@@ -110,14 +109,12 @@ pub(super) fn table_at(logicals: &[Logical], i: usize, width: usize, t: &Theme, 
 }
 
 /// Source row `r` of a table (0 is the head): the second body row and each other row after it get
-/// the stripe background (NOTE-34). A span with its own background, such as inline code, keeps it.
-fn striped(line: Line<'static>, r: usize, t: &Theme) -> Line<'static> {
-    if r == 0 || r % 2 == 1 {
-        return line;
+/// the stripe background (NOTE-34). A piece with its own background, such as inline code, keeps it.
+fn striped(mut pieces: Vec<Piece>, r: usize) -> Vec<Piece> {
+    if r != 0 && r.is_multiple_of(2) {
+        pieces.iter_mut().filter(|p| p.1.ink.bg == Hue::None).for_each(|p| p.1.ink.bg = Hue::Stripe);
     }
-    let bg = mix(t.bg, t.fg, TABLE_STRIPE);
-    let spans = line.spans.into_iter().map(|s| if s.style.bg.is_some() { s } else { let st = s.style.bg(bg); s.style(st) }).collect::<Vec<_>>();
-    Line::from(spans)
+    pieces
 }
 
 /// Column widths that fit the width: the widest column gives up a char at a time, down to 3.
@@ -139,41 +136,40 @@ fn fit_columns(natural: Vec<usize>, width: usize) -> Option<Vec<usize>> {
 }
 
 /// A wrapped row of a cell without the spaces at its ends: they would make it wider than its column.
-fn trim_cell(mut cell: Vec<Span<'static>>) -> Vec<Span<'static>> {
+fn trim_cell(mut cell: Vec<Piece>) -> Vec<Piece> {
     // A wrapped row can end in a space.
     while let Some(last) = cell.last_mut() {
-        let t = last.content.trim_end().to_string();
+        let t = last.0.trim_end().to_string();
         if t.is_empty() {
             cell.pop();
             continue;
         }
-        last.content = t.into();
+        last.0 = t;
         break;
     }
     // And a wrapped row can start with the pad space of inline code.
     while let Some(first) = cell.first_mut() {
-        let t = first.content.trim_start().to_string();
+        let t = first.0.trim_start().to_string();
         if t.is_empty() {
             cell.remove(0);
             continue;
         }
-        first.content = t.into();
+        first.0 = t;
         break;
     }
     cell
 }
 
 /// The cell padded to its column, aligned left, right or center.
-fn align_cell(cell: Vec<Span<'static>>, width: usize, align: Option<char>) -> Vec<Span<'static>> {
-    let used: usize = cell.iter().map(|s| s.content.width()).sum();
-    let gap = width.saturating_sub(used);
+fn align_cell(cell: Vec<Piece>, width: usize, align: Option<char>) -> Vec<Piece> {
+    let gap = width.saturating_sub(width_of(&cell));
     let (before, after) = match align {
         Some('r') => (gap, 0),
         Some('c') => (gap / 2, gap - gap / 2),
         _ => (0, gap),
     };
-    let mut out = vec![Span::raw(" ".repeat(1 + before))];
+    let mut out = vec![piece(" ".repeat(1 + before), Ink::default())];
     out.extend(cell);
-    out.push(Span::raw(" ".repeat(after + 1)));
+    out.push(piece(" ".repeat(after + 1), Ink::default()));
     out
 }

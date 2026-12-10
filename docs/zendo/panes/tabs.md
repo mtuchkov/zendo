@@ -3,7 +3,7 @@ status: "draft"
 revision: "2"
 date: "2026-12-03"
 parent: "panes.md"
-prev: "key-hints.md"
+prev: "side-panels.md"
 next: "links.md"
 level: "the tabs of the note pane: what a tab holds, when a tab opens and closes, the tabs of each agent session"
 note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2 (request of the user on 2026-12-03): a tab is a container: the active tab holds what the note pane shows, also a preview of the tree, and the tab row shows also one tab (TABS-4, TABS-5); at most 12 tabs (TABS-17); the marks of the tab row are buttons (TABS-18). Revision 2 also: a `×` closes a tab (TABS-20), and the inactive tabs have the color of the inactive buttons of the agent sessions (TABS-5). Revision 2 waits for the review of the user."
@@ -67,12 +67,13 @@ The tests are in `tests/doc_tabs.rs`.
 | TABS-12 | State      | While the tabs do not fit the width of the pane, the system shall show the tabs around the active tab and a mark at each end that has more tabs. | Design |
 | TABS-13 | Ubiquitous | The system shall keep the tabs of each agent session, with their places, in the local state of the repository, so that they stay after zendo quits. | Design; FILES-52 |
 | TABS-14 | Event      | When the user renames or moves a file in zendo, the system shall change the path of each tab that had the file. | Design; FILES-53 |
-| TABS-15 | Unwanted   | If the save of TABS-11 fails, then the system shall keep the active tab and the text in write mode, and say that the document is not saved. | Design; FAIL-2 |
 | TABS-16 | Event      | When the active tab changes, the system shall keep the place of the tab that the user leaves, also the cursor of write mode, and show the new active tab at its own place. | User, 2026-12-03 |
 | TABS-17 | Event      | When a link opens a thirteenth tab in an agent session, the system shall close the tab that was active the longest time ago, other than the active tab. | User, 2026-12-03 |
 | TABS-18 | Event      | When the user clicks the mark `‹` or `›` at an end of the tab row, the system shall make the nearest hidden tab on that side active. | User, 2026-12-03 |
 | TABS-19 | Unwanted   | If the document of the active tab is missing in the checkout of the session and the main checkout has it, then the system shall keep that tab and put the document on the screen into a tab of its own. | Design; FILES-51 |
 | TABS-20 | Event      | When the user clicks the `×` of a tab, the system shall close that tab, unless it is the last tab of the session, and keep the document on the screen when the tab is not active. | User, 2026-12-03 |
 
-Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `src/ui/theme_tests.rs`,
-`src/ui/tab_row_tests.rs` and `src/setup/doc_tabs_tests.rs`; each test names its requirements.
+Retired: TABS-15 (keep the tab when the save fails): a tab change saves in the background (User, 2026-12-03).
+
+Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `tests/tab_waits.rs`, `src/core/ui/theme_tests.rs`,
+`src/core/ui/tab_row_tests.rs` and `src/core/tabs_tests.rs`; each test names its requirements.

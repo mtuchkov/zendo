@@ -1,0 +1,430 @@
+//! The commands on real files, each test in a folder of its own.
+use std::path::PathBuf;
+
+use super::{Context, keys_now, perform};
+use crate::core::app::{Cmd, FileOp, Msg, Refusal};
+
+/// A clean folder for the files of the test `name`, in the folder of the test.
+fn folder(name: &str) -> PathBuf {
+    let top = crate::runtime::test_folder::temp(&format!("zendo-perform-{name}"));
+    let _ = std::fs::remove_dir_all(&top);
+    std::fs::create_dir_all(top.join("files")).unwrap();
+    top.join("files")
+}
+
+/// The context of the commands of a test whose files are in `dir`: its lock files are beside
+/// them, in the folder of the test.
+fn context(dir: &std::path::Path) -> Context {
+    let mut context = Context::new(dir.to_path_buf());
+    context.locks = dir.with_file_name("locks");
+    context
+}
+
+fn one(dir: &std::path::Path, command: Cmd) -> Msg {
+    let mut messages = perform(command, &context(dir));
+    assert_eq!(messages.len(), 1, "one answer for one command (COMMAND-2)");
+    messages.remove(0)
+}
+
+fn done(dir: &std::path::Path, op: FileOp) -> Result<Option<String>, Refusal> {
+    match one(dir, Cmd::File(op)) {
+        Msg::FileDone { result, .. } => result,
+        other => panic!("not the answer of a file operation: {other:?}"),
+    }
+}
+
+#[test]
+fn a_new_note_gets_a_free_name_when_a_file_is_there() {
+    // NOTE-35: a new note does not take a file that is there; the core hears of the file that
+    // the note got, and the commands that wait with the first name go to that file.
+    let dir = folder("write-new");
+    let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
+    let context = context(&dir);
+    let write = |body: &str, base: Option<&str>, new| perform(Cmd::WriteNote { path: asked.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new }, &context);
+    assert!(matches!(&write("mine\n", None, true)[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == asked), "no file is there: the name of the core");
+    std::fs::write(&asked, "theirs\n").unwrap();
+    let answers = write("mine\n", None, true);
+    assert!(matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::NoteWritten { path, result: Ok(_) }] if *a == asked && *at == free && *path == free), "{answers:?}");
+    assert_eq!((std::fs::read_to_string(&asked).unwrap(), std::fs::read_to_string(&free).unwrap()), ("theirs\n".to_string(), "mine\n".to_string()));
+    // A write that waited in the queue with the first name goes to the file of the note.
+    let answers = write("mine two\n", Some("mine\n"), false);
+    assert!(matches!(&answers[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == free), "{answers:?}");
+    assert_eq!(std::fs::read_to_string(&asked).unwrap(), "theirs\n");
+    // The core follows the file: the first name is the file of the other program again.
+    assert!(perform(Cmd::NoteFollowed { asked: asked.clone() }, &context).is_empty());
+    let answers = write("theirs two\n", Some("theirs\n"), false);
+    assert!(matches!(&answers[..], [Msg::NoteWritten { path, result: Ok(_) }] if *path == asked), "{answers:?}");
+    assert_eq!(std::fs::read_to_string(&free).unwrap(), "mine two\n");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_write_over_a_changed_file_does_not_happen() {
+    // WRITE-10, WRITE-13, WRITE-15: the file is written only while it has the hash of the text
+    // that the core knows; else the file keeps the content of the other program, and the
+    // conflict message comes with it.
+    let dir = folder("write-base");
+    let path = dir.join("a.md");
+    let write = |body: &str, base: Option<&str>| one(&dir, Cmd::WriteNote { path: path.clone(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new: false });
+    assert!(matches!(write("one\n", None), Msg::NoteWritten { result: Ok(text), .. } if text == "one\n"), "a new file");
+    assert!(matches!(write("two\n", Some("one\n")), Msg::NoteWritten { result: Ok(text), .. } if text == "two\n"));
+    std::fs::write(&path, "outside\n").unwrap();
+    assert!(matches!(write("three\n", Some("two\n")), Msg::NoteOutside { disk, .. } if disk == "outside\n"));
+    assert!(matches!(write("mine\n", None), Msg::NoteOutside { disk, .. } if disk == "outside\n"), "a file that the core does not know");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "outside\n", "a refused write changes nothing");
+    std::fs::remove_file(&path).unwrap();
+    assert!(matches!(write("back\n", Some("outside")), Msg::NoteWritten { result: Ok(_), .. }), "a file that is gone takes the write");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_write_of_a_document_keeps_the_file() {
+    // FAIL-2, WRITE-3, WRITE-6, WRITE-8: the backup cannot be made in a folder that is read
+    // only. The file keeps its content, no backup stays, and the answer is the failure, with the
+    // name of the file (FAIL-6).
+    use std::os::unix::fs::PermissionsExt;
+    let dir = folder("write-fails");
+    let path = dir.join("a.md");
+    std::fs::write(&path, "one\n").unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let answer = one(&dir, Cmd::WriteNote { path: path.clone(), body: "two\n".into(), base: Some(crate::core::app::BaseHash::of("one\n")), queued: false, new: false });
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(matches!(&answer, Msg::NoteWritten { result: Err(error), .. } if error.starts_with("a.md: ")), "{answer:?}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\n");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no backup stays");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_move_makes_its_folder_and_keeps_a_file_that_is_there() {
+    // FILES-13: the target folder is made; a target that exists is not written over.
+    let dir = folder("move");
+    let (a, b) = (dir.join("a.md"), dir.join("b.md"));
+    std::fs::write(&a, "a").unwrap();
+    std::fs::write(&b, "b").unwrap();
+    assert_eq!(done(&dir, FileOp::Move { old: a.clone(), target: b.clone(), done: Some("renamed") }), Err(Refusal::Exists));
+    assert_eq!(std::fs::read_to_string(&b).unwrap(), "b");
+    let deep = dir.join("new/folder/a.md");
+    assert_eq!(done(&dir, FileOp::Move { old: a.clone(), target: deep.clone(), done: Some("moved") }), Ok(None));
+    assert!(!a.exists() && std::fs::read_to_string(&deep).unwrap() == "a");
+    assert!(matches!(done(&dir, FileOp::Move { old: a, target: dir.join("c.md"), done: None }), Err(Refusal::Failed(_))), "no file to move");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_new_note_gets_its_title_in_the_template() {
+    // FILES-10: the first heading of the template of the folder becomes the title.
+    let dir = folder("make");
+    let template = dir.join("template.md");
+    std::fs::write(&template, "---\nstatus: draft\n---\n# [Title]\n\n## Scope\n").unwrap();
+    let path = dir.join("specs/audit-log.md");
+    let made = done(&dir, FileOp::Make { path: path.clone(), title: Some("Audit log".into()), template: Some(template) });
+    assert_eq!(made.clone().unwrap().as_deref(), Some("---\nstatus: draft\n---\n# Audit log\n\n## Scope\n"));
+    assert_eq!(std::fs::read_to_string(&path).ok(), made.unwrap());
+    assert_eq!(done(&dir, FileOp::Make { path: path.clone(), title: Some("Other".into()), template: None }), Err(Refusal::Exists));
+    assert_eq!(done(&dir, FileOp::Make { path: dir.join("code.rs"), title: None, template: None }), Ok(Some(String::new())), "a file that is not markdown is empty");
+    assert_eq!(done(&dir, FileOp::Make { path: dir.join("plain.md"), title: Some("Plain".into()), template: None }), Ok(Some("# Plain\n\n".into())));
+    assert_eq!(done(&dir, FileOp::MakeFolder { path: dir.join("a/b") }), Ok(None));
+    assert!(dir.join("a/b").is_dir());
+    assert_eq!(done(&dir, FileOp::Delete { path: path.clone() }), Ok(None));
+    assert!(!path.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_notes_folder_that_cannot_be_read_gives_its_reason() {
+    // FAIL-1: a notes folder that cannot be read is a failure with its reason, not an empty
+    // list; a folder that is not there has no notes.
+    let dir = folder("load-notes");
+    let ticket = crate::core::shared::Latest::new(()).start().0;
+    let load = |notes: PathBuf| one(&dir, Cmd::LoadNotes { ticket, dir: notes, extra: Vec::new(), open: None });
+    assert!(matches!(load(dir.join("none")), Msg::NotesLoaded { notes, .. } if notes.is_empty()), "no folder: no notes");
+    std::fs::write(dir.join("a.md"), "# A\n").unwrap();
+    assert!(matches!(load(dir.clone()), Msg::NotesLoaded { notes, .. } if notes.len() == 1));
+    // A file in the place of the folder cannot be read as a folder.
+    let answer = load(dir.join("a.md"));
+    assert!(matches!(&answer, Msg::NotesFailed { error, .. } if error.contains("cannot read") && error.contains("a.md")), "{answer:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_file_that_cannot_be_looked_at_is_not_gone() {
+    // WRITE-7 (S76-22): a load names a file gone only when it is not there; a file in a folder
+    // that the load may not look into can be there, and a file that was deleted is gone.
+    use std::os::unix::fs::PermissionsExt;
+    // A run that stopped with the folder shut leaves it so: open it before the clean folder.
+    let top = crate::runtime::test_folder::temp("zendo-perform-load-gone");
+    let _ = std::fs::set_permissions(top.join("files/shut"), std::fs::Permissions::from_mode(0o755));
+    let dir = folder("load-gone");
+    let (shut, deleted) = (dir.join("shut"), dir.join("deleted.md"));
+    std::fs::create_dir_all(&shut).unwrap();
+    std::fs::write(shut.join("c.md"), "# C\n").unwrap();
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let ticket = crate::core::shared::Latest::new(()).start().0;
+    let answer = one(&dir, Cmd::LoadNotes { ticket, dir: dir.join("notes"), extra: vec![shut.join("c.md"), deleted.clone()], open: None });
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(matches!(&answer, Msg::NotesLoaded { gone, .. } if *gone == [deleted]), "{answer:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_group_that_zendo_may_not_stop_gets_no_signal() {
+    // BG-3: the groups 0 and 1 are never a background process: no signal goes out, the core
+    // hears the refusal, and the log of the agent has it.
+    let dir = folder("stop-refused");
+    let context = Context::new(dir.clone());
+    let answers = perform(Cmd::StopGroup { pgid: 1, force: false, label: "npm run dev".into() }, &context);
+    assert!(matches!(&answers[..], [Msg::StopRefused { pgid: 1, label }] if label == "npm run dev"), "{answers:?}");
+    let log = std::fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
+    assert!(log.contains("refused SIGTERM to the group 1 (npm run dev)"), "{log}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_write_of_the_state_keeps_the_ignore_file_of_its_folder() {
+    // The write of a file of zendo keeps `.zendo/.gitignore`: it names the files of zendo, and
+    // the lines of the user stay.
+    use crate::core::app::Own;
+    let dir = folder("write-ignore");
+    let context = Context::new(dir.clone());
+    let write = || perform(Cmd::Write { file: Own::State, text: "{}".into() }, &context);
+    assert!(matches!(&write()[..], [Msg::Wrote { file: Own::State, failure: None }]));
+    let ignore = dir.join(".zendo/.gitignore");
+    let first = std::fs::read_to_string(&ignore).expect("the write made the ignore file");
+    assert!(first.lines().any(|line| line.contains("db.json")), "the ignore file names the state: {first}");
+    // The file of the user, with a line of its own and without the names of zendo.
+    std::fs::write(&ignore, "mine.txt\n").unwrap();
+    assert!(matches!(&write()[..], [Msg::Wrote { failure: None, .. }]));
+    let second = std::fs::read_to_string(&ignore).unwrap();
+    assert!(second.lines().any(|line| line == "mine.txt") && second.lines().any(|line| line.contains("db.json")), "the line of the user stays, and the state is named again: {second}");
+    assert_eq!(std::fs::read_to_string(dir.join(".zendo/db.json")).unwrap(), "{}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A write of `body` over `path` with the base of the text `base`.
+fn write_over(path: &std::path::Path, body: &str, base: Option<&str>) -> Msg {
+    one(path.parent().unwrap(), Cmd::WriteNote { path: path.to_path_buf(), body: body.into(), base: base.map(crate::core::app::BaseHash::of), queued: false, new: false })
+}
+
+#[test]
+fn file_that_is_not_utf8_is_not_written_over() {
+    // FAIL-5, WRITE-10 (S71-1): a file that is not UTF-8 is never written from a text that
+    // replaced its bytes: neither with no base nor with the base of the lossy text.
+    let dir = folder("not-utf8");
+    let path = dir.join("a.md");
+    std::fs::write(&path, b"caf\xE9 latin1\n").unwrap();
+    let first = write_over(&path, "typed\n", None);
+    assert!(matches!(&first, Msg::NoteWritten { result: Err(error), .. } if error.contains("UTF-8")), "{first:?}");
+    let second = write_over(&path, "caf\u{FFFD} latin1\ntyped\n", Some("caf\u{FFFD} latin1\n"));
+    assert!(matches!(&second, Msg::NoteWritten { result: Err(_), .. }), "{second:?}");
+    assert_eq!(std::fs::read(&path).unwrap(), b"caf\xE9 latin1\n");
+}
+
+#[test]
+fn write_after_a_failed_restore_is_refused() {
+    // WRITE-26, WRITE-23 (S71-2): a half file beside its backup is not a change from outside:
+    // the write waits for any base, and the core gets the two files as the two versions of the
+    // recovery, not the half file as a change.
+    let dir = folder("after-restore");
+    let path = dir.join("a.md");
+    std::fs::write(&path, "one two t").unwrap();
+    std::fs::write(dir.join("a.md~~"), "one two three\n").unwrap();
+    let answer = write_over(&path, "one two three\nmore\n", Some("one two three\n"));
+    assert!(matches!(&answer, Msg::Backup { found: crate::core::app::conflicts::Found::Both(_), .. }), "{answer:?}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "one two t");
+}
+
+#[test]
+fn change_of_the_new_lines_at_the_end_is_a_change() {
+    // WRITE-10, WRITE-13 (S71-8): the base is the hash of the bytes; a file that lost its new
+    // lines at the end is a change from outside.
+    let dir = folder("new-lines");
+    let path = dir.join("a.md");
+    std::fs::write(&path, "a").unwrap();
+    let answer = write_over(&path, "a b\n", Some("a\n\n\n"));
+    assert!(matches!(&answer, Msg::NoteOutside { disk, .. } if disk == "a"), "{answer:?}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "a");
+}
+
+#[test]
+fn file_that_holds_the_body_takes_the_write() {
+    // NOTE-35, WRITE-10: a file that holds the body already is no conflict, whatever the base.
+    let dir = folder("holds-body");
+    let path = dir.join("a.md");
+    std::fs::write(&path, "same\n").unwrap();
+    let answer = write_over(&path, "same\n", Some("other\n"));
+    assert!(matches!(&answer, Msg::NoteWritten { result: Ok(_), .. }), "{answer:?}");
+}
+
+/// The open of the file `path`: the answer of the runtime.
+fn open(dir: &std::path::Path, path: &std::path::Path) -> Msg {
+    let visible = crate::core::app::Visible { line: 0, lead: 0, height: 10 };
+    one(dir, Cmd::OpenDocument { ticket: 1, path: path.to_path_buf(), text: None, wrap: crate::core::app::Wrap::Prose(80), visible })
+}
+
+#[test]
+fn an_open_of_a_file_that_is_not_utf8_gives_its_reason() {
+    // FAIL-6, FAIL-5 (S71-21): the open of a file that is not UTF-8 text says why it shows no
+    // text, with the words of the refused write; a file that is not there is no failure.
+    let dir = folder("open-not-utf8");
+    let path = dir.join("a.md");
+    std::fs::write(&path, b"caf\xE9 latin1\n").unwrap();
+    let answer = open(&dir, &path);
+    assert!(matches!(&answer, Msg::DocumentOpened { read: None, kept: None, refused: Some(why), .. } if why.contains("not UTF-8")), "{answer:?}");
+    let answer = open(&dir, &dir.join("new.md"));
+    assert!(matches!(&answer, Msg::DocumentOpened { refused: None, .. }), "{answer:?}");
+}
+
+#[test]
+fn an_open_waits_for_a_write_of_zendo() {
+    // WRITE-17 (S71-22, c18): the open reads the file under the lock of zendo: it does not take
+    // the file halfway through a write.
+    let dir = folder("open-locked");
+    let path = dir.join("a.md");
+    std::fs::write(&path, "one\n").unwrap();
+    let held = crate::atomic::lock(&dir.with_file_name("locks"), &path).unwrap();
+    std::fs::write(&path, "ha").unwrap();
+    let (d, p) = (dir.clone(), path.clone());
+    let opener = std::thread::spawn(move || open(&d, &p));
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    std::fs::write(&path, "the whole text\n").unwrap();
+    drop(held);
+    let answer = opener.join().unwrap();
+    assert!(matches!(&answer, Msg::DocumentOpened { read: Some(note), .. } if note.body() == "the whole text\n"), "{answer:?}");
+}
+
+#[test]
+fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
+    // NOTE-35, FAIL-5 (S71-22, c8): a new note does not take a file that is not UTF-8: it gets
+    // the next free name, and the bytes of the file stay.
+    let dir = folder("new-over-latin1");
+    let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
+    std::fs::write(&asked, b"caf\xE9\n").unwrap();
+    let answers = perform(Cmd::WriteNote { path: asked.clone(), body: "mine\n".into(), base: None, queued: false, new: true }, &context(&dir));
+    assert!(matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::NoteWritten { path, result: Ok(_) }] if *at == free && *path == free), "{answers:?}");
+    assert_eq!(std::fs::read(&asked).unwrap(), b"caf\xE9\n");
+}
+
+#[test]
+fn a_command_follows_the_moves_that_the_core_has_not_followed() {
+    // FILES-13 (S76-31): two moves of one note before the core follows the first: a command of
+    // the first name goes to the file under its last name; after a move back, to the name.
+    let context = Context::new(PathBuf::from("/r"));
+    let (a, b, c) = (PathBuf::from("/r/a.md"), PathBuf::from("/r/b.md"), PathBuf::from("/r/c.md"));
+    context.placed.lock().unwrap().insert(a.clone(), b.clone());
+    context.placed.lock().unwrap().insert(b.clone(), c.clone());
+    assert_eq!((context.real(a.clone()), context.real(b.clone()), context.real(c.clone())), (c.clone(), c.clone(), c.clone()));
+    context.placed.lock().unwrap().insert(b.clone(), a.clone());
+    assert_eq!(context.real(a.clone()), a, "a move back ends at the name");
+    context.placed.lock().unwrap().insert(a.clone(), b.clone());
+    assert_eq!(context.real(a.clone()), b, "after a, b, a and b again the file is at b");
+}
+
+#[test]
+fn a_move_after_the_move_of_its_folder_goes_inside_the_new_folder() {
+    // FILES-13 (B4B-190): the folder `f` moved to `g`, and the core, which has not followed it yet,
+    // moves `f/a.md` to `f/b.md`: the move goes from `g/a.md` to `g/b.md`, its step is under
+    // `g/a.md`, where the step of the folder leads, and the follow of the core's name ends it.
+    let root = crate::runtime::test_folder::temp("zendo-move-inside-a-moved-folder");
+    let context = Context::new(root.clone());
+    let at = |name: &str| root.join(name);
+    std::fs::create_dir_all(at("g")).unwrap();
+    std::fs::write(at("g/a.md"), "# A\n").unwrap();
+    context.placed.lock().unwrap().insert(at("f"), at("g"));
+    let answers = super::perform(Cmd::File(FileOp::Move { old: at("f/a.md"), target: at("f/b.md"), done: None }), &context);
+    let moved = (at("g/b.md").exists(), at("f").exists());
+    let placed = context.placed.lock().unwrap();
+    let (real, inside, folder) = (placed.real(at("f/a.md")), placed.inside(at("f/b.md")), placed.inside(at("f")));
+    drop(placed);
+    super::perform(Cmd::NoteFollowed { asked: at("f/a.md") }, &context);
+    let after = context.real(at("g/a.md"));
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(matches!(&answers[..], [Msg::FileDone { result: Ok(_), .. }]), "{answers:?}");
+    assert_eq!(moved, (true, false), "the note is g/b.md, and no folder f comes back");
+    assert_eq!((real, inside, folder), (at("g/b.md"), at("g/b.md"), at("f")));
+    assert_eq!(after, at("g/a.md"), "the follow of the core's name ends the step");
+}
+
+#[test]
+fn a_save_of_another_file_does_not_follow_an_older_move() {
+    // FILES-13, WRITE-10 (S76-32): while the move of note.md to title.md waits for the core, the
+    // tree renames c.md to note.md, and c.md is saved, in the order of the lane, on real files:
+    // the save goes to the file of c, now note.md, not on to title.md, which the older move made.
+    let dir = folder("placed-steps");
+    let (note, title, c) = (dir.join("note.md"), dir.join("title.md"), dir.join("c.md"));
+    std::fs::write(&note, "# A\n").unwrap();
+    std::fs::write(&c, "# C\n").unwrap();
+    let context = context(&dir);
+    let moved = |old: &std::path::Path, target: &std::path::Path, done| perform(Cmd::File(FileOp::Move { old: old.to_path_buf(), target: target.to_path_buf(), done }), &context);
+    drop(moved(&note, &title, None));
+    drop(moved(&c, &note, Some("renamed")));
+    let saved = perform(Cmd::WriteNote { path: c.clone(), body: "# C mine\n".into(), base: Some(crate::core::app::BaseHash::of("# C\n")), queued: false, new: false }, &context);
+    assert!(matches!(&saved[..], [Msg::NoteWritten { result: Ok(_), .. }]), "{saved:?}");
+    assert_eq!((std::fs::read_to_string(&note).unwrap(), std::fs::read_to_string(&title).unwrap()), ("# C mine\n".to_string(), "# A\n".to_string()));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+// WRITE-17, ADR 0029: a setting of the config takes the lock of the config in the folder of the
+// locks of the runtime, the folder of the command line too: while a second zendo holds it, the
+// setting fails and the config stays; then it goes in place into the config.
+#[test]
+fn a_setting_takes_the_lock_of_the_runtime() {
+    use crate::core::app::Setting;
+    let dir = folder("set-config");
+    let config = dir.join("config.toml");
+    std::fs::write(&config, "sound = true\n").unwrap();
+    let context = context(&dir);
+    let set = || perform(Cmd::SetConfig { config: config.clone(), profile: None, setting: Setting::Sound(false) }, &context);
+    let held = crate::atomic::lock(&context.locks, &config).unwrap();
+    assert!(matches!(&set()[..], [Msg::ConfigSet { failure: Some(_), .. }]), "a second zendo holds the lock");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = true\n", "the config stays");
+    drop(held);
+    assert!(matches!(&set()[..], [Msg::ConfigSet { failure: None, .. }]));
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = false\n");
+}
+
+// PROFILE-23, WRITE-17, A3R-60: a setting with the profile file of the run chooses its file and
+// changes it under the one folder of the locks of the runtime. While a second zendo holds the
+// profile file, of which the run has no whole text, the setting is refused, and neither file changes.
+#[test]
+fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
+    use crate::core::app::Setting;
+    let dir = folder("set-profile");
+    let config = dir.join("config.toml");
+    let profile = crate::setup::config::layers::profile_file(&config, "work");
+    std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
+    std::fs::write(&config, "sound = true\n").unwrap();
+    std::fs::write(&profile, "music = false\n").unwrap();
+    let context = context(&dir);
+    let held = crate::atomic::lock(&context.locks, &profile).unwrap();
+    std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(&profile, "mus").unwrap();
+    let set = perform(Cmd::SetConfig { config: config.clone(), profile: Some("work".into()), setting: Setting::Sound(false) }, &context);
+    drop(held);
+    assert!(matches!(&set[..], [Msg::ConfigSet { failure: Some(_), .. }]), "the held profile refuses the setting");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = true\n", "the config stays");
+    assert_eq!(std::fs::read_to_string(&profile).unwrap(), "mus", "the profile stays");
+}
+
+// WRITE-17, A3R-72: the reads after a change of the keys, and the read of the tips, take the locks
+// of the runtime: a write of a second zendo that is halfway in that folder ends first, and the
+// reads get the whole text.
+#[test]
+fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
+    let dir = folder("settings-reads");
+    let (config, keymap) = (dir.join("config.toml"), dir.join("keys.toml"));
+    std::fs::write(&config, format!("keymap = {:?}\n", keymap.display().to_string())).unwrap();
+    std::fs::write(&keymap, "[read]\n").unwrap();
+    let context = context(&dir);
+    let pause = std::time::Duration::from_millis(20);
+    let now = crate::atomic::meet_halfway_for(&context.locks, &keymap, (Some(b"[read]\nas"), b"[read]\nask = [\"alt-x\"]\n"), pause, || keys_now(&context.locks, &config, None, keymap.clone()));
+    assert!(now.problems.is_empty(), "the whole keymap: {:?}", now.problems);
+    // The config too: its whole text names the keymap file (A3R-81).
+    let named = format!("keymap = {:?}\n", keymap.display().to_string());
+    let now = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"keym"), named.as_bytes()), pause, || keys_now(&context.locks, &config, None, keymap.clone()));
+    assert_eq!(now.file, Some(keymap.display().to_string()), "the whole config");
+    let theirs = format!("keymap = {:?}\ntips = false\n", keymap.display().to_string());
+    let tips = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"tip"), theirs.as_bytes()), pause, || perform(Cmd::LoadTips { config: config.clone(), profile: None }, &context));
+    assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");
+}

@@ -10,26 +10,27 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Color;
 use std::time::{Duration, Instant};
-use zendo::app::{App, Focus, Item, session_key};
+use zendo::core::app::{Focus, Item, session_key};
+use zendo::runtime::Driver as App;
 use zendo::session::Command;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {
-    if a.state.session != n || !a.threads.shown() {
+    if a.state.session != n || !a.agent.view().shown() {
         a.switch_session(n);
     }
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
     let key = session_key(n);
-    until(a, |a| a.threads.get(&key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(a, |a| a.agent.threads().get(&key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
 }
 
 /// One question in agent session `n`, and the name that comes after its answer.
 async fn named(a: &mut App, n: usize) -> String {
     ask(a, n, "first question").await;
-    until(a, |a| a.session_name(n).is_some()).await;
-    a.session_name(n).unwrap()
+    until(a, |a| zendo::core::work::names::session_name(a, n).is_some()).await;
+    zendo::core::work::names::session_name(a, n).unwrap()
 }
 
 /// The rows of the buttons of the agent sessions on the screen: from the row of `F6` to the header
@@ -43,7 +44,7 @@ fn buttons(a: &mut App, w: u16) -> String {
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
-    a.cli.stop_all();
+    a.stop_all();
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -56,13 +57,13 @@ async fn the_first_agent_message_names_the_session() {
     let root = repo("names-first", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     a.switch_session(0);
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
     typ(&mut a, "a slow question");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.session_name(0).is_some()).await;
-    assert_eq!(a.session_name(0).as_deref(), Some("mock"));
-    let t = &a.threads[&session_key(0)];
+    until(&mut a, |a| zendo::core::work::names::session_name(a, 0).is_some()).await;
+    assert_eq!(zendo::core::work::names::session_name(&a, 0).as_deref(), Some("mock"));
+    let t = &a.agent.threads()[&session_key(0)];
     assert!(t.busy.is_some(), "the turn still runs");
     assert!(t.items.iter().any(|i| matches!(i, Item::Agent(_))), "after the first agent message");
     let screen = draw(&mut a, 220, 30);
@@ -70,7 +71,7 @@ async fn the_first_agent_message_names_the_session() {
     assert!(screen[row].contains("F7") && screen[row].contains("F10"), "one row: {}", screen[row]);
     assert!(screen[row + 1].contains("CLAUDE") || screen[row + 1].contains("AGENT"), "above the header: {screen:#?}");
     assert!(screen.iter().any(|r| r.trim_end().ends_with("F5")), "the F5 button has no name: {screen:#?}");
-    let users: Vec<&Item> = a.threads[&session_key(0)].items.iter().filter(|i| matches!(i, Item::User(_))).collect();
+    let users: Vec<&Item> = a.agent.threads()[&session_key(0)].items.iter().filter(|i| matches!(i, Item::User(_))).collect();
     assert_eq!(users.len(), 1, "the question for the name is not in the thread: {users:?}");
     done(&root, &mut a);
 }
@@ -82,16 +83,16 @@ async fn a_named_session_keeps_its_name() {
     let root = repo("names-keep", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     assert_eq!(named(&mut a, 0).await, "mock");
-    let id = a.threads[&session_key(0)].session.clone().unwrap();
-    let first = a.link.asked(&id).map(|c| c.size);
+    let id = a.agent.threads()[&session_key(0)].session.clone().unwrap();
+    let first = a.agent.names().asked(&id).map(|c| c.size);
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     ask(&mut a, 0, &"a new topic ".repeat(30)).await;
     for _ in 0..25 {
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    assert_eq!(a.link.asked(&id).map(|c| c.size), first, "no more questions for a name");
-    assert_eq!(a.session_name(0).as_deref(), Some("mock"));
+    assert_eq!(a.agent.names().asked(&id).map(|c| c.size), first, "no more questions for a name");
+    assert_eq!(zendo::core::work::names::session_name(&a, 0).as_deref(), Some("mock"));
     assert!(buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
 }
@@ -116,7 +117,7 @@ async fn the_name_stays_after_a_restart() {
     named(&mut a, 0).await;
     drop(a);
     let mut b = app(&root);
-    assert_eq!(b.session_name(0).as_deref(), Some("mock"));
+    assert_eq!(zendo::core::work::names::session_name(&b, 0).as_deref(), Some("mock"));
     b.open_panel();
     assert!(buttons(&mut b, 220).contains("F6 mock"));
     done(&root, &mut b);
@@ -128,9 +129,9 @@ async fn a_new_thread_clears_the_name() {
     let root = repo("names-thread", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     named(&mut a, 0).await;
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'n');
-    assert_eq!(a.session_name(0), None);
+    assert_eq!(zendo::core::work::names::session_name(&a, 0), None);
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
 }
@@ -152,12 +153,11 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
 /// Agent session 1 with a name, and its Claude Code session running on the full screen.
 async fn named_in_claude_code(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(mock_cli()), ..Default::default() }, ..common::config(&root) }).unwrap();
     named(&mut a, 0).await;
-    a.cli.command = Some(mock_cli());
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    wait(&mut a, 10, |a| a.cli.text(0).contains("tick 1"));
+    wait(&mut a, 10, |a| a.terminal_text(0).contains("tick 1"));
     (root, a)
 }
 
@@ -167,7 +167,7 @@ async fn a_new_claude_session_clears_the_name() {
     let (root, mut a) = named_in_claude_code("names-clear").await;
     // ctrl-l: the mock command line reports the start of a session after `/clear`.
     a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
-    wait(&mut a, 1, |a| a.session_name(0).is_none());
+    wait(&mut a, 1, |a| zendo::core::work::names::session_name(a, 0).is_none());
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(!buttons(&mut a, 220).contains("F6 mock"));
     done(&root, &mut a);
@@ -182,7 +182,7 @@ async fn the_bottom_line_shows_the_name() {
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert_eq!(a.session_name(0).as_deref(), Some("mock"));
+    assert_eq!(zendo::core::work::names::session_name(&a, 0).as_deref(), Some("mock"));
     let screen = draw(&mut a, 160, 30);
     assert!(screen[29].contains("F6 mock"), "{}", screen[29]);
     done(&root, &mut a);
@@ -200,21 +200,31 @@ fn on_the_side(screen: &[String]) -> bool {
 #[tokio::test(flavor = "multi_thread")]
 async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
     let root = repo("names-narrow", &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    let agent = a.cfg.agent.clone();
-    for n in 0..5 {
-        let id = format!("id-{n}");
-        a.state.set_session(&agent, &session_key(n), id.clone());
-        a.state.names.insert(id, format!("abcdefghijk{n}"));
-    }
-    a.switch_session(0);
-    a.state.widths.insert("chat".into(), 100);
+    let agent = common::config(&root).agent;
+    common::saved(&root, |s| {
+        for n in 0..5 {
+            s.set_session(&agent, &session_key(n), format!("id-{n}"));
+            s.names.insert(format!("id-{n}"), format!("abcdefghijk{n}"));
+        }
+    });
+    // The width of the chat that the user gave it in an earlier run, as the next start reads it.
+    let with_chat = |width: u16| {
+        common::saved(&root, |s| {
+            s.widths.insert("chat".into(), width);
+        });
+        let mut a = app(&root);
+        a.switch_session(0);
+        a
+    };
+    let mut a = with_chat(100);
     let wide = buttons(&mut a, 220);
     assert!(!wide.contains('\n') && wide.contains("F6 abcdefghijk0") && wide.contains("F10 abcdefghijk4"), "one row: {wide}");
-    a.state.widths.insert("chat".into(), 60);
+    a.stop_all();
+    let mut a = with_chat(60);
     let narrow = buttons(&mut a, 160);
     assert!(narrow.contains("F6 abc") && !narrow.contains("abcdefghijk0") && narrow.contains("F10 abc"), "shorter: {narrow}");
-    a.state.widths.insert("chat".into(), 40);
+    a.stop_all();
+    let mut a = with_chat(40);
     let screen = draw(&mut a, 160, 30);
     assert!(on_the_side(&screen) && !screen.join("\n").contains("F6 abc"), "on the side: {screen:#?}");
     done(&root, &mut a);
@@ -226,12 +236,11 @@ async fn narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     let root = repo("names-terminal", &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
-    a.focus = Focus::Note;
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
-    assert!(a.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli().pane().is_some(), "the terminal is in the chat pane");
     let screen = draw(&mut a, 160, 30);
     assert!(!on_the_side(&screen), "not on the side: {screen:#?}");
     let row = screen.iter().position(|r| r.contains(" F6 ") && r.contains(" F10 "));
@@ -262,22 +271,21 @@ fn button_bg(a: &mut App, key: &str) -> Color {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     let root = repo("names-active-terminal", &[("README.txt", "no notes\n")]);
-    let mut a = app(&root);
-    a.cli.shell = Some("/bin/sh".into());
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { shell: Some("/bin/sh".into()), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.open_panel();
-    a.focus = Focus::Note;
-    let t = *a.theme();
+    a.focus_on(Focus::Note);
+    let t = *zendo::core::app::info::theme(&a);
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
-    assert!(a.cli.pane.is_some(), "the terminal is in the chat pane");
+    assert!(a.agent.cli().pane().is_some(), "the terminal is in the chat pane");
     assert_eq!(button_bg(&mut a, "F5"), t.acc, "the terminal is active");
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 has the third accent");
     for k in ["F7", "F8", "F9", "F10"] {
         assert_eq!(button_bg(&mut a, k), t.acc2, "{k} is not active");
     }
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
-    assert!(a.cli.pane.is_none(), "the terminal left the chat pane");
+    assert!(a.agent.cli().pane().is_none(), "the terminal left the chat pane");
     assert_eq!(button_bg(&mut a, "F6"), t.acc3, "session 0 is active again: still the third accent");
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     done(&root, &mut a);
@@ -289,9 +297,9 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
 async fn a_light_model_names_the_session() {
     let root = repo("names-model", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
-    a.link.set_name_model(Some("light".into()));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::NameModel(Some("light".into()))));
     assert_eq!(named(&mut a, 0).await, "light");
-    a.link.set_name_model(Some("no-such-model".into()));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::NameModel(Some("no-such-model".into()))));
     assert_eq!(named(&mut a, 1).await, "mock");
     done(&root, &mut a);
 }
@@ -305,7 +313,7 @@ async fn claude_p_names_a_claude_session() {
     let root = repo("names-claude-p", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "hooks, layout");
     let mut a = app(&root);
-    a.link.set_api(Some(cli.api("haiku")));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
     assert_eq!(named(&mut a, 0).await, "hooks");
     let asked = cli.asked();
     assert_eq!(asked.len(), 1, "{asked:#?}");
@@ -324,18 +332,18 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     let root = repo("names-image-api", &[("README.txt", "no notes\n")]);
     let cli = mock_claude(&root.join(".claude-mock"), "Login form");
     let mut a = app(&root);
-    a.link.set_api(Some(cli.api("haiku")));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     let png = root.join("paste.png");
     std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-    a.attach_pasted_image(png);
-    until(&mut a, |a| a.composer().input().text().contains("login form")).await;
-    assert_eq!(a.composer().input().text(), "⟦Image: login form⟧ ");
+    a.step(|app, cmds| zendo::core::app::chat::attach_pasted_image(app, cmds, png));
+    until(&mut a, |a| zendo::core::app::info::composer(a).input().text().contains("login form")).await;
+    assert_eq!(zendo::core::app::info::composer(&a).input().text(), "⟦Image: login form⟧ ");
     let asked = cli.asked();
     let source = &asked[0].message["message"]["content"][0]["source"];
     assert_eq!((source["media_type"].as_str(), source["data"].as_str()), (Some("image/png"), Some("iVBORw==")));
-    assert!(a.link.no_image_waits(), "no throwaway session");
+    assert!(a.agent.link().image_names().idle(), "no throwaway session");
     done(&root, &mut a);
 }
 
@@ -347,17 +355,19 @@ async fn an_error_of_the_light_model_shows_once() {
     let root = repo("names-api-error", &[("README.txt", "no notes\n")]);
     let cli = mock_claude_with(&root.join(".claude-mock"), Err("Not logged in"), 0.0);
     let mut a = app(&root);
-    a.link.set_api(Some(cli.api("haiku")));
+    a.agent_msg(zendo::core::agent::Msg::Link(zendo::core::app::LinkMsg::Api(Some(cli.api("haiku")))));
     ask(&mut a, 0, "first question").await;
-    until(&mut a, |a| a.flash.as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
-    assert_eq!(a.session_name(0), None);
-    a.flash = None;
+    until(&mut a, |a| a.status.flash().as_ref().is_some_and(|(f, _)| f.contains("claude: Not logged in"))).await;
+    assert_eq!(zendo::core::work::names::session_name(&a, 0), None);
+    // An hour passes: the message of the status bar is over.
+    a.pass(std::time::Duration::from_secs(3600));
+    assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     until(&mut a, |_| cli.asked().len() >= 2).await;
     for _ in 0..10 {
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    assert!(a.flash.is_none(), "the error shows once: {:?}", a.flash);
+    assert!(a.status.flash().is_none(), "the error shows once: {:?}", a.status.flash());
     done(&root, &mut a);
 }

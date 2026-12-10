@@ -68,7 +68,7 @@ The tests are in `tests/branch.rs`.
 | FILES-62 | Ubiquitous | The system shall show on the top line of the float the branch of the checkout of the open document. | User, 2026-11-17 |
 | FILES-63 | State      | While the user holds the key of the action `read.peek_main`, the system shall show `main` as the branch of the document; while the user holds the key of `read.peek_disk`, the branch of the main checkout. | Design |
 | FILES-64 | Unwanted   | If a worktree view has the focus and the active agent session has no worktree, then the system shall show no branch in the top line. | Design |
-| FILES-65 | Ubiquitous | The system shall read the branch from the files of git at each frame, without a git process. | Design (ADR 0009) |
+| FILES-65 | Ubiquitous | The system shall read the branch from the files of git, without a git process and away from the UI loop, and shall show a change of the branch within one second. | Design (ADR 0009, ADR 0028) |
 | FILES-80 | Ubiquitous | The system shall show the branch at the left end of the top line, after the badge of the profile if there is one (PROFILE-8), before the path of the document, with ` · ` between them; the buttons stay at the right end. | User, 2026-11-18; User, 2026-11-20 |
 
 Tests that verify detailed requirements, in `tests/branch.rs`:

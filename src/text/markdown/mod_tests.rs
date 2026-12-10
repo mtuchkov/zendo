@@ -1,5 +1,7 @@
 use super::*;
-use crate::ui::theme::THEMES;
+use crate::core::ui::theme::THEMES;
+use ratatui::style::Modifier;
+use ratatui::text::Line;
 
 fn text(l: &Line) -> String {
     l.spans.iter().map(|s| s.content.as_ref()).collect()
@@ -27,20 +29,20 @@ fn title_is_skipped_and_code_is_padded() {
 
 #[test]
 fn inline_links_and_code() {
-    let spans = inline("see [[outbox-pattern]] and `order_log` WHEN done", Style::new(), &THEMES[0]);
-    let s: String = spans.iter().map(|s| s.content.as_ref()).collect();
+    let spans = inline("see [[outbox-pattern]] and `order_log` WHEN done", Ink::default());
+    let s: String = spans.iter().map(|s| s.0.as_str()).collect();
     assert_eq!(s, "see outbox-pattern and  order_log  WHEN done");
 }
 
 #[test]
 fn bold_italic_underline_and_tables_render() {
-    let t = crate::ui::theme::THEMES[0];
-    let spans = inline("a *b* _c_ snake_case **d** ***e*** <u>f</u>", Style::new(), &t);
-    let style_of = |w: &str| spans.iter().find(|s| s.content == w).map(|s| s.style.add_modifier).unwrap_or_else(|| panic!("{w}: {spans:?}"));
+    let t = crate::core::ui::theme::THEMES[0];
+    let spans = inline("a *b* _c_ snake_case **d** ***e*** <u>f</u>", Ink::default());
+    let style_of = |w: &str| spans.iter().find(|s| s.0 == w).map(|s| s.1.ink.style(&t).add_modifier).unwrap_or_else(|| panic!("{w}: {spans:?}"));
     assert!(style_of("b").contains(Modifier::ITALIC) && style_of("c").contains(Modifier::ITALIC));
     assert!(style_of("d").contains(Modifier::BOLD) && style_of("e").contains(Modifier::BOLD | Modifier::ITALIC));
     assert!(style_of("f").contains(Modifier::UNDERLINED));
-    assert!(spans.iter().any(|s| s.content.contains("snake_case")), "a _ inside a word stays");
+    assert!(spans.iter().any(|s| s.0.contains("snake_case")), "a _ inside a word stays");
     let r = render(&plain("| a | b |\n|---|--:|\n| one | 2 |\n| two words here | 30 |"), 30, &t, false);
     let text: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
     assert!(text[0].starts_with('┌') && text.last().unwrap().starts_with('└'), "{text:#?}");
@@ -115,7 +117,7 @@ fn table_rows_alternate_backgrounds() {
     let bg = |row: usize| -> Vec<Option<ratatui::style::Color>> {
         r.lines[row].spans.iter().filter(|s| !s.content.is_empty()).map(|s| s.style.bg).collect()
     };
-    let stripe = crate::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE);
+    let stripe = crate::core::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE);
     // Rows: 0 top border, 1 head, 2 rule, 3..=6 body, 7 bottom border.
     for row in [0, 1, 2, 3, 5, 7] {
         assert!(bg(row).iter().all(Option::is_none), "row {row} keeps the page background: {:?}", r.lines[row]);
@@ -135,8 +137,204 @@ fn table_rows_alternate_backgrounds() {
 fn the_cache_tells_apart_themes_with_another_page() {
     let src = plain("| a | b |\n|---|---|\n| one | 1 |\n| two | 2 |");
     let t = THEMES[0];
-    let other = crate::ui::theme::Theme { bg: ratatui::style::Color::Rgb(90, 40, 40), ..t };
-    let stripe = |t: &crate::ui::theme::Theme| render(&src, 30, t, false).lines[4].spans.iter().find_map(|s| s.style.bg);
-    assert_eq!(stripe(&t), Some(crate::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE)));
-    assert_eq!(stripe(&other), Some(crate::ui::theme::mix(other.bg, other.fg, TABLE_STRIPE)), "the stripe of the other page");
+    let other = crate::core::ui::theme::Theme { bg: ratatui::style::Color::Rgb(90, 40, 40), ..t };
+    let stripe = |t: &crate::core::ui::theme::Theme| render(&src, 30, t, false).lines[4].spans.iter().find_map(|s| s.style.bg);
+    assert_eq!(stripe(&t), Some(crate::core::ui::theme::mix(t.bg, t.fg, TABLE_STRIPE)));
+    assert_eq!(stripe(&other), Some(crate::core::ui::theme::mix(other.bg, other.fg, TABLE_STRIPE)), "the stripe of the other page");
+}
+
+// DOC-2, DOC-3, DOC-8: the theme changes the colors, not the rows: the geometry of a document (the
+// text of its rows, the row of each source line, the words of each row) is the same in each theme,
+// for markdown with tabs and a table wider than the column, and for a code file, so the model can
+// keep it, and the view styles it.
+#[test]
+fn each_theme_has_the_rows_of_the_geometry() {
+    let doc = "# Title\n\nA paragraph with **bold**, `code` and a [link](http://x.y) that wraps at the width of the column.\n\n- an item\n  - a sub item\n\n> a quote\n\n```rust\nfn main() {\n\tprintln!(\"x\");\n}\n```\n\ta tab\there\n\n| a | b | a wide column of the table | and one more wide column |\n|---|---|---|---|\n| 1 | 2 | three | four |\n";
+    let code: Vec<String> = ["fn main() {", "\tlet x = \"a long string that wraps at the width of the column\";", "}"].map(String::from).to_vec();
+    let geometry = |r: Rendered| (r.lines.iter().map(text).collect::<Vec<_>>(), r.rows, r.words);
+    let rows = |t: &crate::core::ui::theme::Theme| (geometry(render(&plain(doc), 30, t, true)), geometry(crate::text::code::render(&code, "rs", 30, t)));
+    let first = rows(&THEMES[0]);
+    assert!(first.0.0.iter().any(|row| row.contains("wide")) && first.1.0.len() > code.len(), "the table and the code wrap: {first:#?}");
+    for t in THEMES.iter() {
+        assert_eq!(rows(t), first, "the rows of a theme");
+    }
+}
+
+// BUDGET-1: a paragraph of 4,000 lines with no blank line renders in time: the lines join in
+// linear time (a join copied the whole paragraph for each line).
+#[test]
+fn a_long_paragraph_renders_in_linear_time() {
+    let text: String = (0..4000).map(|n| format!("line {n} of one long paragraph\n")).collect();
+    let started = std::time::Instant::now();
+    let r = render(&plain(&text), 80, &THEMES[0], false);
+    assert!(r.lines.len() > 1000, "the paragraph wraps: {}", r.lines.len());
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+}
+
+// BUDGET-1: a long paragraph with marks on each line renders in time too: a mark looks at the rest
+// of the line with no copy of it, and a closing mark that is not there is looked for once.
+#[test]
+fn a_long_paragraph_with_marks_renders_in_linear_time() {
+    for line in ["`code` and **bold** {n}", "a * b * c {n}", "snake_case a < b {n}", "[x] and [y] {n}"] {
+        let text: String = (0..4000).map(|n| format!("{}\n", line.replace("{n}", &n.to_string()))).collect();
+        let started = std::time::Instant::now();
+        let r = render(&plain(&text), 80, &THEMES[0], false);
+        assert!(r.lines.len() > 400, "{line}: {}", r.lines.len());
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "{line}: {:?}", started.elapsed());
+    }
+    // Brackets on each line, and one `](` at the end with no `)`: a closing mark is looked for
+    // once, found or not.
+    // Each part of the memo: a closing mark that is missing, and one that was found ahead.
+    for end in ["", "[last]("] {
+        let mut text: String = (0..16000).map(|n| format!("[x] and [y] {n}\n")).collect();
+        text.push_str(end);
+        let started = std::time::Instant::now();
+        let _ = render(&plain(&text), 80, &THEMES[0], false);
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "brackets, end {end:?}: {:?}", started.elapsed());
+    }
+}
+
+// BUDGET-1, NOTE-31: a long quote renders with the start of each row in linear time: the bar of
+// each row matches no source char, and the far look for it does not scan the quote each time.
+#[test]
+fn a_long_quote_renders_its_starts_in_linear_time() {
+    let text: String = (0..8000).map(|n| format!("> line {n} of one long quote\n")).collect();
+    let started = std::time::Instant::now();
+    let r = render_live(&plain(&text), 80, &THEMES[0], None);
+    assert_eq!(r.starts.len(), r.lines.len());
+    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
+}
+
+// BUDGET-1, NOTE-31: a word longer than a row (a pasted base64 image) renders with the start of each
+// row in linear time: a row of the word starts in the word, not at its start.
+#[test]
+fn a_long_word_renders_its_starts_in_linear_time() {
+    let text = format!("before {} after\n", "a".repeat(200_000));
+    let started = std::time::Instant::now();
+    let r = render_live(&plain(&text), 80, &THEMES[0], None);
+    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
+    let starts: Vec<usize> = r.starts.iter().flatten().map(|s| s.1).collect();
+    assert!(starts.windows(2).all(|w| w[0] < w[1]), "each row starts after the row before");
+}
+
+// BUDGET-1: a quote line with a pasted image in write mode costs about what read mode costs: the
+// far look scans, and makes no index for a source it reads only a few times.
+#[test]
+fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
+    let image = "QUJD".repeat(75_000);
+    let link = format!("> a quote\n> with [an image](data:image/png;base64,{image}) in it\n> and its end\n");
+    // A word longer than many rows: each row starts with the bar, which the source does not have.
+    let word = format!("> {image}\n");
+    for text in [link, word] {
+        let src = plain(&text);
+        // The time is the point of the test. The shortest of five runs: a loaded machine makes
+        // a run longer, never shorter, and a render that is not linear is long in each run.
+        let time = |live: bool| {
+            let once = || {
+                let started = std::time::Instant::now();
+                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+                started.elapsed()
+            };
+            (0..5).map(|_| once()).min().unwrap_or_default()
+        };
+        let (read, live) = (time(false), time(true));
+        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+    }
+}
+
+// NOTE-31: a row after a link starts at the markup of the link, not in its hidden URL.
+#[test]
+fn a_row_after_a_link_starts_at_its_markup() {
+    let line = "aaaa bbbb cccc dddd eeee ffff, see [zendo](../../zendo/zendo.md).";
+    let r = render_live(&plain(line), 40, &THEMES[0], None);
+    let last = r.starts.iter().flatten().last().copied().expect("rows");
+    assert_eq!(&line[last.1..last.1 + 1], "[", "{:?}", r.starts);
+}
+
+// NOTE-28, NOTE-31: in a quote and in a list item, a link that closes at the end of a source line
+// keeps the map: each later row starts at its own word.
+#[test]
+fn a_link_at_the_end_of_a_quote_line_keeps_the_starts() {
+    let quote = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n";
+    let item = "- See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n  The note in write mode is a file. More words here and there to wrap.\n  As said (TERM-24). The end.\n";
+    for (text, mark) in [(quote, "> "), (item, "  ")] {
+        let r = render_live(&plain(text), 30, &THEMES[0], None);
+        let lines: Vec<&str> = text.lines().collect();
+        for (row, start) in r.lines.iter().zip(&r.starts).skip(1) {
+            let row: String = row.spans.iter().map(|s| s.content.as_ref()).collect();
+            let (line, ch) = start.expect("a start");
+            let word = row.trim_start_matches(['│', '•', ' ']).split(' ').next().unwrap_or_default();
+            // A row that starts with the end of a link starts at its markup: only rows that start
+            // with a word are checked.
+            if !word.starts_with(|c: char| c.is_alphanumeric() || c == '(') {
+                continue;
+            }
+            let source = &lines[line][ch..];
+            assert!(source.trim_start_matches(mark).starts_with(word), "{text:?}: row {row:?} starts at {source:?}");
+        }
+    }
+}
+
+// BUDGET-1: a long quote of prose with links renders its starts in about the time of read mode.
+#[test]
+fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
+    let links: String = (0..2000).map(|n| format!("> line {n} with a [link](a{n}.md)\n> and (TERM-{n}). More words\n")).collect();
+    let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
+    for text in [links, ends] {
+        let src = plain(&text);
+        // The time is the point of the test. The shortest of five runs: a loaded machine makes
+        // a run longer, never shorter, and a render that is not linear is long in each run.
+        let time = |live: bool| {
+            let once = || {
+                let started = std::time::Instant::now();
+                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+                started.elapsed()
+            };
+            (0..5).map(|_| once()).min().unwrap_or_default()
+        };
+        let (read, live) = (time(false), time(true));
+        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+    }
+}
+
+// NOTE-31: in an item, a row that starts after a link at the end of a line starts at its own
+// word: the hang of the row is no text to match.
+#[test]
+fn a_row_after_a_link_in_an_item_starts_at_its_word() {
+    for text in ["- See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n  x\n  *it* see the end of it\n", "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> x\n> *it* see the end of it\n"] {
+        row_after_a_link_starts_at_x(text);
+    }
+}
+
+fn row_after_a_link_starts_at_x(text: &str) {
+    let r = render_live(&plain(text), 31, &THEMES[0], None);
+    let lines: Vec<&str> = text.lines().collect();
+    let rows: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+    let row = rows.iter().position(|row| row.trim_start_matches(['│', ' ']).starts_with("x ")).expect("the row of x");
+    let (line, ch) = r.starts[row].expect("a start");
+    assert_eq!(lines[line].chars().nth(ch), Some('x'), "{:?}", r.starts);
+}
+
+// NOTE-31: the rows of a wrapped code line start at their own chars: the first row has the indent of
+// the panel before its chars, the others none.
+#[test]
+fn the_rows_of_a_code_line_start_at_their_chars() {
+    let text = "```\nabcdefghijklmnopqrstuvwxyz\n```";
+    let r = render_live(&plain(text), 12, &THEMES[0], None);
+    let code: Vec<(usize, usize)> = r.starts.iter().zip(&r.code).filter(|(_, c)| **c).filter_map(|(s, _)| *s).collect();
+    assert_eq!(code, [(1, 0), (1, 10), (1, 22)], "{:?}", r.starts);
+}
+
+// BUDGET-1: a long code block renders its starts in about the time of read mode.
+#[test]
+fn a_long_code_block_renders_its_starts_near_the_read_time() {
+    let text = format!("```\n{}```\n", (0..16000).map(|n| format!("let x{n} = {n};\n")).collect::<String>());
+    let src = plain(&text);
+    let time = |live: bool| {
+        let started = std::time::Instant::now();
+        let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+        started.elapsed()
+    };
+    let (read, live) = (time(false), time(true));
+    assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
 }

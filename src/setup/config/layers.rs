@@ -138,9 +138,16 @@ pub fn profile_file(config: &Path, name: &str) -> PathBuf {
 }
 
 /// The file that a change of the setting `key` in zendo goes to: the profile file of the run when it
-/// sets the setting, else the config (PROFILE-23).
-pub fn file_for(config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
-    profile.map(|n| profile_file(config, n)).filter(|p| read_raw(&text_of(p)).all.contains_key(key)).unwrap_or_else(|| config.to_path_buf())
+/// sets the setting, else the config (PROFILE-23). The files are read under their locks in `locks`,
+/// the folder of the change too (A3R-60). A profile file that a second zendo holds, of which this
+/// run read no whole text, gets the change, which is then refused (A3R-31, A3R-52).
+pub fn file_for_in(locks: &Path, config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
+    let sets = |p: &PathBuf| {
+        let (sets, blind) = (read_raw(&text_in(locks, p)).all.contains_key(key), super::refuse_unread(locks, p).is_err());
+        super::chosen(locks, p, blind);
+        sets || blind
+    };
+    profile.map(|n| profile_file(config, n)).filter(sets).unwrap_or_else(|| config.to_path_buf())
 }
 
 /// The file that `zendo setup` writes: the profile file with `--profile <name>`, else the config
@@ -151,28 +158,34 @@ pub fn settings_file(config: &Path, flag: Option<&str>) -> PathBuf {
 
 /// Save in the file `path` each setting that differs from `before` to `after`, the settings of a
 /// run, as a whole: a profile file reads each of its settings alone, so a table there has all its
-/// keys (PROFILE-17). Every other line of the file stays (CMD-19).
-pub fn save_into(path: &Path, before: &UserConfig, after: &UserConfig) -> Result<(), String> {
+/// keys (PROFILE-17). Every other line of the file stays (CMD-19). The text is read and written
+/// under the lock of the file in `locks` (WRITE-17, ADR 0029).
+pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserConfig) -> Result<(), String> {
+    if path.as_os_str().is_empty() {
+        return Err("no config file".into());
+    }
     let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
     let (old, new) = (table(before), table(after));
     let changed: Vec<String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).cloned().collect();
-    // A setting whose lines do not read, or a table that becomes a value, goes as a whole, but its
-    // comments (CMD-27).
-    let bytes = super::read_file(path)?.map(|b| {
-        let raw = read_raw(&String::from_utf8_lossy(&b));
-        let whole: Vec<String> = changed.iter().filter(|k| raw.torn.contains_key(*k) || (raw.all.get(*k).is_some_and(toml::Value::is_table) && !new.get(*k).is_some_and(toml::Value::is_table))).cloned().collect();
-        if whole.is_empty() { b } else { super::move_old::cut_settings(&b, &whole) }
-    });
-    let own = bytes.as_ref().map(|b| super::read::read_text(&String::from_utf8_lossy(b)).0).unwrap_or_default();
-    let mut mine = table(&own);
-    for k in &changed {
-        match new.get(k) {
-            Some(v) => drop(mine.insert(k.clone(), v.clone())),
-            None => drop(mine.remove(k)),
+    super::change_in_folder(locks, path, |file| {
+        // A setting whose lines do not read, or a table that becomes a value, goes as a whole, but
+        // its comments (CMD-27).
+        let bytes = file.map(|b| {
+            let raw = read_raw(&String::from_utf8_lossy(b));
+            let whole: Vec<String> = changed.iter().filter(|k| raw.torn.contains_key(*k) || (raw.all.get(*k).is_some_and(toml::Value::is_table) && !new.get(*k).is_some_and(toml::Value::is_table))).cloned().collect();
+            if whole.is_empty() { b.to_vec() } else { super::move_old::cut_settings(b, &whole) }
+        });
+        let own = UserConfig::of_bytes(bytes.as_deref());
+        let mut mine = table(&own);
+        for k in &changed {
+            match new.get(k) {
+                Some(v) => drop(mine.insert(k.clone(), v.clone())),
+                None => drop(mine.remove(k)),
+            }
         }
-    }
-    let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
-    mine.save_over(path, bytes, &own)
+        let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
+        Ok(Some(mine.edited(bytes.as_deref(), &own)))
+    })
 }
 
 /// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config
@@ -181,16 +194,23 @@ pub fn profile_is_there(config: &Path, name: &str) -> bool {
     profile_file(config, name).is_file() || load(config, None).cfg.profiles.contains_key(name) || load(config, None).torn_profiles.contains_key(name)
 }
 
-fn text_of(path: &Path) -> String {
-    std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+/// The text of a settings file, read under the shared lock of zendo in `locks`: a write of a
+/// second zendo that is halfway ends first, with a brief wait (WRITE-17, A3R-10, A3R-20).
+fn text_in(locks: &Path, path: &Path) -> String {
+    super::read_settings(locks, path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
 }
 
 /// The settings of a run with the profile `name`, from the config file `config` and the profile
 /// file. A table `[profiles.<name>]` of an older config gives the variables while zendo has not
 /// moved it (PROFILE-18).
 pub fn load(config: &Path, name: Option<&str>) -> Layered {
-    let over = name.map(|n| profile_file(config, n)).filter(|p| p.is_file()).map(|p| text_of(&p));
-    let mut l = layer(&text_of(config), over.as_deref());
+    load_in(&crate::atomic::user_locks(), config, name)
+}
+
+/// As `load`, with the files read under their locks in `locks` (WRITE-17, A3R-21).
+pub fn load_in(locks: &Path, config: &Path, name: Option<&str>) -> Layered {
+    let over = name.map(|n| profile_file(config, n)).filter(|p| p.is_file()).map(|p| text_in(locks, &p));
+    let mut l = layer(&text_in(locks, config), over.as_deref());
     l.profile = name.map(str::to_string);
     if let (None, false, Some(n)) = (&l.env, l.off.contains_key("env"), name) {
         l.env = l.cfg.profiles.get(n).cloned();

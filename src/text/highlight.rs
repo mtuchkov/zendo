@@ -6,7 +6,7 @@
 //! `~/.zendo/syntaxes/` adds a language that is on at once. A whole file in the note pane uses every
 //! language that zendo knows. The colors come from the zendo theme.
 
-use crate::ui::theme::Theme;
+use crate::core::ui::theme::Theme;
 use ratatui::style::{Modifier, Style};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -35,7 +35,10 @@ struct Engine {
 const TOML_SYNTAX: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/toml.sublime-syntax"));
 
 static ENGINE: OnceLock<Engine> = OnceLock::new();
-type Cache = HashMap<(String, u64), Vec<Vec<(Kind, String)>>>;
+type Cache = HashMap<(String, u64), Rows>;
+
+/// The pieces of each line of a code block.
+pub type Rows = Vec<Vec<(Kind, String)>>;
 static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
 
 pub fn plugin_dir() -> PathBuf {
@@ -111,8 +114,9 @@ pub fn problems(cfg: Option<&Config>) -> (Vec<String>, Vec<String>) {
 }
 
 /// The kind of a piece of code; the theme gives it a color.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
+    #[default]
     Plain,
     Comment,
     String,
@@ -163,17 +167,19 @@ fn classify(scope: &str) -> Kind {
 }
 
 /// The lines of a code block, cut into pieces of a kind. None when the language is off or unknown.
-pub fn pieces(lang: &str, lines: &[String]) -> Option<Vec<Vec<(Kind, String)>>> {
+pub fn pieces(lang: &str, lines: &[String]) -> Option<Rows> {
     pieces_in(lang, lines, false)
 }
 
 /// The lines of a whole file in the note pane: every language that zendo knows is on. `lang` is the
 /// extension of the file, or its name when it has none (`Makefile`).
-pub fn file_pieces(lang: &str, lines: &[String]) -> Option<Vec<Vec<(Kind, String)>>> {
+pub fn file_pieces(lang: &str, lines: &[String]) -> Option<Rows> {
     pieces_in(lang, lines, true)
 }
 
-fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Vec<Vec<(Kind, String)>>> {
+fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Rows> {
+    #[cfg(test)]
+    crate::text::markdown::rendered();
     let e = engine();
     let syntax = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name))?;
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -183,12 +189,55 @@ fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Vec<Vec<(Kind,
     if let Some(v) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
         return Some(v);
     }
-    let mut state = ParseState::new(syntax);
-    let mut stack = ScopeStack::new();
-    let mut out = Vec::with_capacity(lines.len());
-    for line in lines {
+    let mut carry = Carry { state: ParseState::new(syntax), stack: ScopeStack::new() };
+    let out = carry.run(lines)?;
+    if let Ok(mut c) = cache.lock() {
+        if c.len() > 200 {
+            c.clear();
+        }
+        c.insert(key, out.clone());
+    }
+    Some(out)
+}
+
+/// The state of the highlight at a line of a code block: where the parse of its language is, and
+/// the scopes. A part of a code block goes on from the state at its first line, and its lines get
+/// the pieces that they get in the whole block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Carry {
+    state: ParseState,
+    stack: ScopeStack,
+}
+
+/// The state at the first line of a code block in `lang`; `every` for a whole file, where every
+/// language is on. None when the language is off or unknown.
+pub fn start(lang: &str, every: bool) -> Option<Carry> {
+    let e = engine();
+    let syntax = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name))?;
+    Some(Carry { state: ParseState::new(syntax), stack: ScopeStack::new() })
+}
+
+impl Carry {
+    /// The lines from this state on, cut into pieces of a kind, and the state after them. None
+    /// when the parse fails.
+    pub fn pieces<S: AsRef<str>>(&self, lines: impl IntoIterator<Item = S>) -> Option<(Rows, Carry)> {
+        let mut next = self.clone();
+        let out = next.run(lines)?;
+        Some((out, next))
+    }
+
+    fn run<S: AsRef<str>>(&mut self, lines: impl IntoIterator<Item = S>) -> Option<Rows> {
+        let set = &engine().set;
+        let line = |line: S| {
+            PARSED.with(|n| n.set(n.get() + 1));
+            self.line(line.as_ref(), set)
+        };
+        lines.into_iter().map(line).collect()
+    }
+
+    fn line(&mut self, line: &str, set: &SyntaxSet) -> Option<Vec<(Kind, String)>> {
         let text = format!("{line}\n");
-        let ops = state.parse_line(&text, &e.set).ok()?;
+        let ops = self.state.parse_line(&text, set).ok()?;
         let mut row: Vec<(Kind, String)> = Vec::new();
         let mut pos = 0;
         let push = |row: &mut Vec<(Kind, String)>, k: Kind, s: &str| {
@@ -203,23 +252,27 @@ fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Vec<Vec<(Kind,
         };
         for (at, op) in ops {
             if at > pos {
-                push(&mut row, kind_of(&stack), &text[pos..at]);
+                push(&mut row, kind_of(&self.stack), &text[pos..at]);
                 pos = at;
             }
-            let _ = stack.apply(&op);
+            let _ = self.stack.apply(&op);
         }
         if pos < text.len() {
-            push(&mut row, kind_of(&stack), &text[pos..]);
+            push(&mut row, kind_of(&self.stack), &text[pos..]);
         }
-        out.push(row);
+        Some(row)
     }
-    if let Ok(mut c) = cache.lock() {
-        if c.len() > 200 {
-            c.clear();
-        }
-        c.insert(key, out.clone());
-    }
-    Some(out)
+}
+
+thread_local! {
+    /// The lines that the highlight parsed on this thread: a test counts the work of a render.
+    static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The lines that the highlight parsed on this thread so far: a test sees that the loop of the UI
+/// parses none (ASYNC-4).
+pub fn parsed() -> usize {
+    PARSED.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

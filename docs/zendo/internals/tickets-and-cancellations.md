@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "internals.md"
 prev: "async-io.md"
 next: "frame-and-budget.md"
 level: "answers that come late or in the wrong order: the ticket for correctness, the cancellation for speed"
-note: "Draft from the chapter Tickets and cancellations of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the chapter Tickets and cancellations of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # Tickets and cancellations
@@ -68,20 +69,20 @@ For a stream, the runtime stops the source when its subscription is gone
 
 ### Acceptance tests
 
-**`a_late_answer_of_an_old_request_does_not_show`** (unit test, not written yet; verifies TICKET-1)
+**`a_late_answer_of_an_old_request_does_not_show`** (unit test; verifies TICKET-1)
 
 - Given the find panel with the query `ab` and its search 1, then the query `abc` and its search 2.
 - When the answer of search 2 comes, and then the answer of search 1.
 - Then the panel shows the results for `abc` after both messages.
 
-**`a_field_takes_only_the_latest_answer`** (unit test, not written yet; verifies TICKET-2)
+**`a_field_takes_only_the_latest_answer`** (unit test; verifies TICKET-2)
 
 - Given a field of the type `Latest` with two requests started, and the source code of the core.
 - When the test resolves the first ticket, and then the second.
 - Then the first value is discarded and the second is written; and each field that the answer of a
   command fills has the type `Latest`.
 
-**`an_answer_after_a_cancellation_is_discarded`** (unit test, not written yet; verifies TICKET-3)
+**`an_answer_after_a_cancellation_is_discarded`** (unit test; verifies TICKET-3)
 
 - Given a field with request 1, and then request 2, which gives the command to cancel request 1.
 - When the answer of request 1 comes all the same.

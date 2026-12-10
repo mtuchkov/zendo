@@ -46,19 +46,24 @@ impl Recipes {
     pub fn get(&self, terminal: &str) -> Option<&Recipe> {
         self.0.get(terminal)
     }
+
+    /// The files that the recipes write, with `~/` as the home folder (A3R-12).
+    pub fn files(&self) -> Vec<PathBuf> {
+        self.0.values().filter_map(|r| r.file.as_deref()).map(expand).collect()
+    }
 }
 
 impl Recipe {
     /// Set the font: the file, the command, the reload; the escape sequence comes back, for the
     /// caller to write to the terminal (FONT-29, FONT-40, FONT-41).
-    pub fn set(&self, family: &str, run: &dyn Run) -> Result<Option<String>, String> {
+    pub fn set(&self, locks: &Path, family: &str, run: &dyn Run) -> Result<Option<String>, String> {
         if !self.has_way() {
             return Err("the recipe has no way to set a font".into());
         }
         let size = if self.texts().any(|t| t.contains("{size}")) { Some(self.current_size(run)?) } else { None };
         let fill = |t: &str| t.replace("{font}", family).replace("{size}", size.as_deref().unwrap_or(""));
         if let (Some(file), Some(line)) = (&self.file, &self.line) {
-            write_line(&expand(file), self.prefix.as_deref(), self.whole, &fill(line))?;
+            write_line(locks, &expand(file), self.prefix.as_deref(), self.whole, &fill(line))?;
         }
         if let Some(cmd) = &self.command {
             run.run(&cmd.iter().map(|a| fill(a)).collect::<Vec<_>>())?;
@@ -109,14 +114,21 @@ fn expand(path: &str) -> PathBuf {
 }
 
 /// Replace the first line that starts with `prefix`, or add the line at the end; with `whole`,
-/// the line is the whole file (FONT-40).
-fn write_line(path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Result<(), String> {
-    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+/// the line is the whole file (FONT-40). The text is read, edited and written in place under the
+/// lock of the file in `locks` (ADR 0029, WRITE-17).
+fn write_line(locks: &Path, path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Result<(), String> {
     if whole {
-        return crate::atomic::write(path, line).map_err(fail);
+        return crate::atomic::in_place(locks, path, line).map_err(|e| crate::setup::config::failure(locks, path, &e));
     }
     let prefix = prefix.ok_or("the recipe has a file without a `prefix`")?;
-    let text = std::fs::read_to_string(path).map_err(fail)?;
+    crate::setup::config::change_file(locks, path, |bytes| {
+        let text = std::str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Some(with_line(text, prefix, line).into_bytes()))
+    })
+}
+
+/// `text` with `line` in place of its first line that starts with `prefix`, or at its end.
+fn with_line(text: &str, prefix: &str, line: &str) -> String {
     let mut done = false;
     let mut out: String = text
         .split_inclusive('\n')
@@ -135,16 +147,20 @@ fn write_line(path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Res
         out.push_str(line);
         out.push('\n');
     }
-    crate::atomic::write(path, out).map_err(fail)
+    out
 }
 
-/// Keep the font that zendo set in the recipe of the terminal; the rest of the file stays.
-pub fn remember(path: &Path, terminal: &str, family: &str) -> Result<(), String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-    let table = doc.get_mut(terminal).and_then(|t| t.as_table_mut()).ok_or_else(|| format!("no recipe for {terminal}"))?;
-    table["font"] = toml_edit::value(family);
-    crate::atomic::write(path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
+/// Keep the font that zendo set in the recipe of the terminal; the rest of the file stays. The
+/// text is read, edited and written in place under the lock of the file in `locks` (ADR 0029,
+/// WRITE-17).
+pub fn remember(locks: &Path, path: &Path, terminal: &str, family: &str) -> Result<(), String> {
+    crate::setup::config::change_file(locks, path, |bytes| {
+        let text = std::str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
+        let table = doc.get_mut(terminal).and_then(|t| t.as_table_mut()).ok_or_else(|| format!("no recipe for {terminal}"))?;
+        table["font"] = toml_edit::value(family);
+        Ok(Some(doc.to_string().into_bytes()))
+    })
 }
 
 /// The variables that terminals set, where `TERM_PROGRAM` is not set (FONT-42).

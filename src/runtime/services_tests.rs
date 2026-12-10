@@ -1,0 +1,76 @@
+//! The services of the runtime, with the real find worker.
+use super::*;
+use crate::docs::grep::{Ask, Out};
+
+// COMMAND-1, FIND-36, FIND-39: a command of the find panel goes to the find service, which
+// answers later with messages; a command of no service comes back for the executor.
+#[test]
+fn a_find_command_goes_to_the_find_service() {
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-services-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs/a.md"), "# A\n\nneedle\n").unwrap();
+    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut services = Services::new(sink);
+    assert!(services.poll().is_empty(), "no service runs yet");
+    let other = Cmd::LoadStructure { root: root.clone() };
+    assert!(matches!(services.take(other), Some(Cmd::LoadStructure { .. })));
+    assert!(services.take(Cmd::Find(FindCmd::Walk(vec![root.clone()]))).is_none());
+    let Some(Msg::Found(Out::Files(files))) = services.wait(Duration::from_secs(10)) else { panic!("the files of the walk") };
+    assert_eq!(files, vec![root.join("docs/a.md")]);
+    let ask = Ask::Text { query: "needle".into(), regex: false };
+    assert!(services.take(Cmd::Find(FindCmd::Search { seq: 1, ask })).is_none());
+    let Some(Msg::Found(Out::Hits { seq: 1, hits })) = services.wait(Duration::from_secs(10)) else { panic!("the matches of the search") };
+    assert_eq!(hits.len(), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn event() -> crate::telemetry::Event {
+    crate::telemetry::Event { at: chrono::Utc::now(), pane: crate::keys::Pane::Global, action: "quit", trigger: crate::telemetry::Trigger::Key, wait: None }
+}
+
+// TELEM-8: an event that the core recorded goes to the log when the tick of the loop comes 15
+// seconds after the last write, and not before.
+#[test]
+fn the_tick_writes_the_recorded_events_at_their_interval() {
+    use crate::telemetry::{EVERY, Telemetry};
+    let data = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-services-telemetry-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&data);
+    let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut services = Services::new(sink);
+    services.telemetry = Telemetry::start(&data, 7);
+    let start = std::time::Instant::now();
+    assert!(services.take(Cmd::Record(event())).is_none(), "the telemetry takes the event");
+    services.tick(start);
+    assert_eq!(services.telemetry.waiting().len(), 1, "the interval is not over");
+    services.tick(start + EVERY + Duration::from_secs(1));
+    assert!(services.telemetry.waiting().is_empty(), "the event went to the writer");
+    // The exit has a limit that covers the last write of the telemetry (WRITE-7, B4B-3).
+    services.finish(std::time::Instant::now() + Duration::from_secs(1));
+    let written = crate::telemetry::read(&data);
+    let _ = std::fs::remove_dir_all(&data);
+    assert_eq!(written.len(), 1, "{written:?}");
+}
+
+// COMMAND-2, FAIL-1: a program of a terminal that does not start gives a message with the slot
+// and the reason.
+#[tokio::test]
+async fn a_program_that_does_not_start_says_so() {
+    let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-services-term-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+    let mut services = Services::new(sink);
+    let open = TermCmd::OpenShell { i: 0, root: root.clone(), shell: Some("/zendo-no-such-shell".into()), env: Default::default(), home: None, size: (24, 80) };
+    assert!(services.take(Cmd::Term(open)).is_none(), "the terminals take the command");
+    let told = inbox.try_recv().ok();
+    // COMMAND-2 (review R2A-10): the program of a Claude Code session that does not start says so
+    // too, with the slot of its agent session.
+    let command = crate::session::Command { program: "/zendo-no-such-claude".into(), args: Vec::new(), claude: false };
+    let open = TermCmd::Open { n: 2, zid: 2, command, env: Default::default(), id: "s".into(), prompt: None, root: root.clone(), size: (24, 80) };
+    assert!(services.take(Cmd::Term(open)).is_none(), "the terminals take the command");
+    let session = inbox.try_recv().ok();
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(matches!(&told, Some(Msg::TermFailed { n, error }) if *n == crate::session::shell(0) && !error.is_empty()), "{told:?}");
+    assert!(matches!(&session, Some(Msg::TermFailed { n: 2, error }) if !error.is_empty()), "{session:?}");
+}

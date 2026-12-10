@@ -1,0 +1,204 @@
+//! One frame of the loop, and the cells and elements of the last frame. The loop fills the frame
+//! in memory, and the writer of the frames puts it on the terminal on a thread of its own
+//! (FRAME-1, FRAME-3).
+use super::modes::cursor_shape;
+use super::send;
+use crate::core::app::{App, Msg, Target};
+use crate::runtime::frames::{Writer, Written};
+use crate::runtime::{Executor, clock};
+use anyhow::Result;
+use ratatui::Terminal;
+use ratatui::backend::{Backend, TestBackend};
+use ratatui::buffer::Buffer;
+use ratatui::layout::{Position, Rect};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
+
+/// Why the loop draws: messages changed the model, or an animation needs one more frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Redraw {
+    Messages,
+    Frame,
+}
+
+/// The frame in memory that the loop fills, the writer of the terminal, and what the writer
+/// reported.
+pub(super) struct Screen {
+    canvas: Terminal<TestBackend>,
+    writer: Writer,
+    /// The frames that the writer wrote (FRAME-6).
+    pub(super) reports: mpsc::UnboundedReceiver<Written>,
+    pub(super) writes: Writes,
+}
+
+impl Screen {
+    /// The screen of `terminal`, whose other bytes go to `out`; the writer holds the terminal as
+    /// `hold` says.
+    pub(super) fn new<B>(terminal: Terminal<B>, out: impl std::io::Write + Send + 'static, hold: crate::runtime::frames::Hold) -> Self
+    where
+        B: Backend + Send + 'static,
+        B::Error: 'static,
+    {
+        let size = terminal.size().unwrap_or_default();
+        let canvas = Terminal::new(TestBackend::new(size.width, size.height)).expect("a terminal in memory");
+        let (wrote, reports) = mpsc::unbounded_channel();
+        let writer = Writer::spawn(terminal, out, (super::Restore::given(), hold), move |frame| {
+            let _ = wrote.send(frame);
+        });
+        Self { canvas, writer, reports, writes: Writes::default() }
+    }
+
+    /// The bytes of the loop for the terminal, between two frames.
+    pub(super) fn bytes(&self) -> crate::runtime::frames::Bytes {
+        self.writer.bytes()
+    }
+
+    /// The program ends: the writer writes the last frame within `wait`, and the loop hears of
+    /// each write before the telemetry ends; a write that still runs then and is slow is a
+    /// record too (FRAME-8), and the digest of the last minute goes out (FRAME-9).
+    pub(super) fn finish(&mut self, app: &mut App, executor: &Executor, wait: Duration) {
+        let running = self.writer.finish_within(wait);
+        while let Ok(frame) = self.reports.try_recv() {
+            written(app, executor, &mut self.writes, frame, chrono::Utc::now());
+        }
+        if let Some((number, took)) = running {
+            slow(executor, &mut self.writes, (number, took), false);
+        }
+    }
+}
+
+/// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
+pub(super) fn draw(screen: &mut Screen, app: &mut App, executor: &Executor, why: Redraw) -> Result<()> {
+    // A writer that is gone shows nothing more: the loop ends, and the terminal goes back. Its
+    // reports end as its thread ends (S81-12).
+    anyhow::ensure!(!screen.writer.gone() && !screen.reports.is_closed(), "the writer of the frames stopped");
+    let (frame, cursor, hits) = frame(&mut screen.canvas, app, executor, why)?;
+    let (number, replaced) = screen.writer.show(frame.clone(), cursor, crate::core::app::count::frames(app));
+    screen.writes.built(number, replaced, (frame, hits));
+    cursor_shape(app, &mut screen.bytes());
+    Ok(())
+}
+
+/// A frame in memory: its cells, its cursor, and its elements for the mouse.
+type Filled = (Buffer, Option<Position>, Vec<(Rect, Target)>);
+
+/// The cells of a frame and its elements for the mouse.
+type Cells = (Buffer, Vec<(Rect, Target)>);
+
+/// The messages before a frame, and the frame.
+fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor, why: Redraw) -> Result<Filled> {
+    // The frame has the size that the model knows: each new size comes as a message (LAYOUT-4).
+    if canvas.backend().buffer().area.as_size() != app.screen {
+        canvas.backend_mut().resize(app.screen.width, app.screen.height);
+    }
+    // After messages, the core lays the rows that the frame shows (MSG-8); a frame of an
+    // animation sends no message (VIEW-10).
+    if why == Redraw::Messages {
+        send(app, executor, Msg::Frame);
+    }
+    let mut hits = Vec::new();
+    let decor = executor.decor().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
+    let started = crate::runtime::budget::start();
+    let frame = canvas.draw(|f| hits = crate::core::app::fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
+    executor.viewed((started, crate::runtime::budget::end()));
+    let backend = canvas.backend();
+    let cursor = backend.cursor_visible().then(|| backend.cursor_position());
+    Ok((frame, cursor, hits))
+}
+
+/// A write of a frame slower than this is a record of its own (FRAME-8).
+const SLOW_WRITE: Duration = Duration::from_millis(100);
+/// At most this many records of slow writes in a second (FRAME-8).
+const SLOW_WRITES_A_SECOND: u32 = 10;
+
+/// The writes of frames that the loop heard of: the records of slow writes in this second, the
+/// last frame after messages that a write showed, and the frames on their way to the terminal.
+#[derive(Default)]
+pub(super) struct Writes {
+    second: Option<Instant>,
+    slow: u32,
+    drawn: u64,
+    on_way: VecDeque<(u64, Cells)>,
+}
+
+impl Writes {
+    /// The loop built frame `number`; it `replaced` the one before it, which the writer never
+    /// writes.
+    pub(super) fn built(&mut self, number: u64, replaced: bool, cells: Cells) {
+        if replaced {
+            self.on_way.pop_back();
+        }
+        self.on_way.push_back((number, cells));
+    }
+
+    /// The writer wrote frame `number`: its cells, and the frames before it that it never wrote
+    /// are gone.
+    fn wrote(&mut self, number: u64) -> Option<Cells> {
+        let older = self.on_way.iter().take_while(|(n, _)| *n <= number).count();
+        self.on_way.drain(..older).find(|(n, _)| *n == number).map(|(_, cells)| cells)
+    }
+
+    /// The message of a write that shows the frame after messages `shows`: the core hears once
+    /// of each newer one (FRAME-7); a frame of an animation shows nothing newer and calls no
+    /// `update` (VIEW-10).
+    pub(super) fn drawn(&mut self, shows: u64) -> Option<Msg> {
+        (shows > self.drawn).then(|| {
+            self.drawn = shows;
+            Msg::Drawn { frame: shows }
+        })
+    }
+}
+
+/// The writer wrote a frame: the mouse and a selection read the frame that the terminal shows
+/// (MOUSE-1, MOUSE-2); the core hears that a result shows (FRAME-7), and a slow write is a record
+/// in the telemetry, apart from the budget (FRAME-5, FRAME-8). The write goes into the digest of the
+/// minute of `utc`, the clock of the loop (FRAME-9, S81-16).
+pub(super) fn written(app: &mut App, executor: &Executor, writes: &mut Writes, written: Written, utc: chrono::DateTime<chrono::Utc>) {
+    if let Some((frame, hits)) = writes.wrote(written.number) {
+        let mut shown = shown();
+        shown.frame = Some(frame);
+        shown.mouse.show(hits);
+    }
+    if let Some(msg) = writes.drawn(written.shows) {
+        send(app, executor, msg);
+    }
+    // Each write is in the digest of its minute; the digest of the minute before goes to the
+    // telemetry (FRAME-5, FRAME-9).
+    executor.wrote(crate::runtime::digest::minute_of(utc), written.took);
+    slow(executor, writes, (written.number, written.took), true);
+}
+
+/// A write of frame `number` that took `took`, `ended` or still running at the exit: a record
+/// when it is slow, at most ten in a second (FRAME-8).
+fn slow(executor: &Executor, writes: &mut Writes, (number, took): (u64, Duration), ended: bool) {
+    if took <= SLOW_WRITE {
+        return;
+    }
+    let now = Instant::now();
+    if writes.second.is_none_or(|second| now.duration_since(second) >= Duration::from_secs(1)) {
+        (writes.second, writes.slow) = (Some(now), 0);
+    }
+    if writes.slow < SLOW_WRITES_A_SECOND {
+        writes.slow += 1;
+        executor.measure(serde_json::json!({ "kind": "slow_frame_write", "frame": number, "micros": u64::try_from(took.as_micros()).unwrap_or(u64::MAX), "ended": ended }));
+    }
+}
+
+/// What the terminal shows: the cells of the last frame, and its elements for the mouse.
+#[derive(Default)]
+pub(super) struct Shown {
+    pub(super) frame: Option<ratatui::buffer::Buffer>,
+    pub(super) mouse: crate::runtime::pointer::Mouse,
+}
+
+/// The last frame that the loop drew.
+pub(super) fn shown() -> std::sync::MutexGuard<'static, Shown> {
+    static SHOWN: std::sync::LazyLock<std::sync::Mutex<Shown>> = std::sync::LazyLock::new(Default::default);
+    SHOWN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+#[cfg(test)]
+#[path = "terminal_frame_tests.rs"]
+mod tests;

@@ -68,14 +68,8 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
 
     // 1. What needs no judgement.
     let mut problem = problem;
-    if let Some((fixed, changed)) = quick {
-        match crate::atomic::write(&target, &fixed) {
-            Ok(()) => {
-                o.ok("zendo fixed", format!("{} thing{}", changed.len(), if changed.len() == 1 { "" } else { "s" }));
-                o.more(changed.join("\n"));
-            }
-            Err(e) => o.fail("zendo fixed", format!("cannot write {}: {e}", target.display())),
-        }
+    if let Some(quick) = quick {
+        write_quick_fix(&paths.locks, &target, before.as_deref(), quick, o);
         match structure_problem(&paths.root) {
             None => return report_fix(paths, before.as_deref(), None, o),
             Some(p) => problem = p,
@@ -111,6 +105,21 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
     report_fix(paths, before.as_deref(), Some(answer.trim()), o)
 }
 
+/// Writes the quick fix `fixed` of the structure file `target` in place under its lock in `locks`
+/// (WRITE-17). The fix is of the text `read` that zendo read: a text that changed in the meantime
+/// stays, and the message gives the step (FAIL-6, A3R-11).
+fn write_quick_fix(locks: &Path, target: &Path, read: Option<&str>, (fixed, changed): (String, Vec<String>), o: &mut Out) {
+    let read = read.map(str::as_bytes);
+    match crate::atomic::update(locks, target, |now| if now == read { Ok(Some(fixed.into_bytes())) } else { Err(()) }) {
+        Ok(Ok(())) => {
+            o.ok("zendo fixed", format!("{} thing{}", changed.len(), if changed.len() == 1 { "" } else { "s" }));
+            o.more(changed.join("\n"));
+        }
+        Ok(Err(())) => o.fail("zendo fixed", format!("cannot write {}: it changed while zendo read it: run the command again", target.display())),
+        Err(e) => o.fail("zendo fixed", config::failure(locks, target, &e)),
+    }
+}
+
 /// Run one prompt with Claude and wait for the answer. Claude may read files. It may edit only the
 /// paths that `allowed` accepts; zendo refuses every other edit and every command.
 pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: &str, prompt: String, allowed: &dyn Fn(&Path) -> bool, (rule, doing): (&str, &str), o: &mut Out) -> Option<String> {
@@ -136,7 +145,7 @@ pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: 
             return None;
         }
     }
-    h.send(Cmd::Prompt { key: key.into(), known: None, text: prompt, attach: vec![] });
+    h.send(Cmd::Prompt { key: key.into(), known: None, text: prompt, attach: vec![], reads: vec![] });
     let mut answer = String::new();
     let mut seen = std::collections::BTreeSet::new();
     let end = Instant::now() + Duration::from_secs(600);
@@ -217,3 +226,7 @@ pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&st
         }
     }
 }
+
+#[cfg(test)]
+#[path = "fix_tests.rs"]
+mod tests;

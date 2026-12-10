@@ -1,0 +1,266 @@
+//! Small getters of the app state.
+use super::*;
+
+/// Fill the file tree. In a repo: the repo. Outside a repo (the home folder): only the notes.
+pub fn scan_tree(app: &mut App, cmds: &mut Commands) {
+    if app.docs.files().in_repo() {
+        // FILES-25: the notes of the notes repo live outside the repository.
+        let notes = repo_notes_outside(app);
+        // FILES-32: the worktree views show the worktree of the active agent session.
+        let worktree = app.docs.files().worktree_of(app.state.session);
+        // SESSIONS-23: agent session 0 works in the main checkout.
+        let (root, main) = (app.cfg.root.clone(), app.state.session == 0);
+        super::tree::tree(app, cmds, crate::core::app::TreeMsg::Scan { root, notes, worktree, main });
+    } else {
+        let (root, under) = (app.cfg.root.clone(), app.cfg.notes_dir.clone());
+        super::tree::tree(app, cmds, crate::core::app::TreeMsg::ScanIn { root, under });
+    }
+}
+
+/// The notes folder in the notes repo, while the notes repo is on and the folder is outside the
+/// repository (FILES-25, FIND-18).
+pub fn repo_notes_outside(app: &App) -> Option<PathBuf> {
+    app.cfg.notes_repo.as_ref().map(|_| app.cfg.notes_dir.clone()).filter(|d| !d.starts_with(&app.cfg.root))
+}
+
+/// The agent profile, when zendo knows the agent.
+pub fn profile(app: &App) -> Option<&'static crate::setup::config::Profile> {
+    crate::setup::config::Profile::by_kind(crate::setup::config::kind_of(&app.cfg.agent))
+}
+
+/// "note" for a file of the notes folder, "document" for any other file.
+pub fn file_word(app: &App) -> &'static str {
+    match app.docs.files().current() {
+        Some(p) if !p.starts_with(&app.docs.files().store().dir) => "document",
+        _ => "note",
+    }
+}
+
+/// The agent as the user knows it: claude or codex; else the name the agent gave.
+pub fn agent_short(app: &App) -> String {
+    match profile(app) {
+        Some(p) => p.name.to_lowercase(),
+        None => app.agent.link().name().unwrap_or_default().to_string(),
+    }
+}
+
+/// The agent process does not answer: zendo asked for it, and it has not told its name
+/// within its time limit. An adapter that `npx` downloads first has more time (ZENDO-2).
+pub fn agent_late(app: &App) -> bool {
+    let limit = Duration::from_secs(if app.cfg.agent.starts_with("npx") { 180 } else { 60 });
+    app.agent.link().late(app.now.instant, limit)
+}
+
+/// The time at which the agent that has not answered counts as late, for the status bar.
+pub(crate) fn agent_late_at(app: &App) -> Option<Instant> {
+    let limit = Duration::from_secs(if app.cfg.agent.starts_with("npx") { 180 } else { 60 });
+    app.agent.link().late_at(limit).filter(|at| *at > app.now.instant)
+}
+
+/// The names of the agent and its command-line tool in the text of the UI, from the config
+/// (CODEXCLI-4). Another agent: the name that it gave, and the program of the hand-off.
+pub fn names(app: &App) -> crate::setup::config::Names {
+    if let Some(p) = profile(app) {
+        return p.names();
+    }
+    let agent = app.agent.link().name().filter(|n| !n.is_empty()).unwrap_or("the agent").to_string();
+    let program = handoff_cli(app).map(|c| c.program);
+    let cli = program.as_deref().and_then(|p| std::path::Path::new(p).file_name()).map_or("the command line".into(), |n| n.to_string_lossy().into_owned());
+    crate::setup::config::Names { agent, cli }
+}
+
+pub fn agent_label(app: &App) -> &'static str {
+    profile(app).map_or("this agent", |p| p.name)
+}
+
+/// The command line for `ctrl-o`, when the agent has one with a resume: the one that the app
+/// sets, else the one of the agent profile.
+pub fn handoff_cli(app: &App) -> Option<crate::session::Command> {
+    app.agent.cli().command().cloned().or_else(|| profile(app)?.handoff_command())
+}
+
+/// A feature that the agent cannot do: its keys stay, and say so.
+pub fn agent_can(app: &App, action: &str) -> bool {
+    action != "handoff" || handoff_cli(app).is_some()
+}
+
+/// The word limit of a file: from project-structure.toml, else 1,000.
+pub fn word_limit_for(app: &App, path: &Path) -> usize {
+    let rel = path.strip_prefix(&app.cfg.root).unwrap_or(path);
+    app.docs.files().structure().and_then(|s| s.words_for(rel)).unwrap_or(DEFAULT_WORDS)
+}
+
+/// `S`: ask Claude to split the open document, and keep the altitude.
+pub fn split_document(app: &mut App, cmds: &mut Commands) {
+    let (words, limit, over) = crate::core::app::fit::words(app);
+    if over.is_none() {
+        flash(app, format!("{words} words: within the limit of {limit}"));
+        return;
+    }
+    let Some(path) = app.docs.files().current().cloned() else { return };
+    let rel = rel(app, &path);
+    let ctx = SPLIT_PROMPT.replace("{{FILE}}", &rel).replace("{{WORDS}}", &words.to_string()).replace("{{LIMIT}}", &limit.to_string());
+    crate::core::app::chat::open_panel(app, cmds);
+    if !app.agent.view().shown() {
+        return;
+    }
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Context(ctx) });
+    let scope = scope(app, Pass::Front);
+    crate::core::app::chat::ask(app, cmds, format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
+}
+
+/// What the notes sync wants the user to know, if anything.
+pub fn sync_label(app: &App) -> Option<String> {
+    app.docs.files().sync_label()
+}
+
+pub fn theme(app: &App) -> &Theme {
+    &THEMES[app.picker.index()]
+}
+
+pub fn note(app: &App) -> Option<&Note> {
+    app.docs.files().note()
+}
+
+pub fn note_index(app: &App) -> Option<usize> {
+    app.docs.files().note_index()
+}
+
+pub fn rel(app: &App, p: &Path) -> String {
+    app.docs.files().rel(p)
+}
+
+/// The chat input that shows: of the tab of a side chat or a fork, else of the active agent
+/// session (ADR 0011, ASIDE-12).
+pub fn composer(app: &App) -> &Composer {
+    app.agent.chat().composer(crate::core::app::side_info::input_slot(app))
+}
+
+/// The thread that the chat shows: the tab of a side chat or a fork, else the thread of the active
+/// agent session, for every file.
+pub fn key(app: &App) -> String {
+    let s = app.state.session.min(SESSIONS - 1);
+    app.agent.sides().shown(s).map_or_else(|| session_key(s), str::to_string)
+}
+
+/// What a question is about: the file on screen, a new note, or all notes. The float is
+/// about its own note.
+pub fn scope(app: &App, pass: Pass) -> String {
+    if let Some(p) = app.agent.view().pinned().filter(|_| app.docs.writer().seen(pass).float().is_none()) {
+        return p.to_string();
+    }
+    if app.docs.writer().seen(pass).mode() == Mode::Write && app.docs.writer().seen(pass).path().is_none() {
+        return NEW_KEY.into();
+    }
+    match active_doc(app, pass) {
+        Some(p) => rel(app, p),
+        None => ALL_KEY.into(),
+    }
+}
+
+pub fn flash(app: &mut App, s: impl Into<String>) {
+    app.status.update(crate::core::status::Msg::Say(s.into(), app.now.instant));
+}
+
+/// The message `s` goes from the status line, if it shows.
+pub(crate) fn unsay(app: &mut App, s: String) {
+    app.status.update(crate::core::status::Msg::Unsay(s, app.now.instant));
+}
+
+/// Why no agent starts in this run: the error of `env`, `agent` or `[profile_dirs]` (PROFILE-14).
+pub(crate) fn agents_off(app: &App) -> Option<String> {
+    app.cfg.agent_env.agents_error().map(|(_, m)| m.clone())
+}
+
+/// Why the chat has no agent: an error of `env` or `agent`, in red (PROFILE-14), else `--offline`.
+pub(crate) fn say_offline(app: &mut App) {
+    match agents_off(app) {
+        Some(why) => flash_red(app, [why]),
+        None => flash(app, format!("offline: start zendo without --offline to use {}", names(app).agent)),
+    }
+}
+
+/// PROFILE-14: without the variables of the profile, no Claude Code session starts; zendo says
+/// why in red.
+pub(crate) fn cli_off(app: &mut App) -> bool {
+    agents_off(app).map(|why| flash_red(app, [why])).is_some()
+}
+
+/// Show `messages` in red, one after another: errors that turned a feature off (PROFILE-19).
+pub fn flash_red(app: &mut App, messages: impl IntoIterator<Item = String>) {
+    let messages: Vec<String> = messages.into_iter().collect();
+    app.red.extend(messages.iter().cloned());
+    flash_each(app, messages);
+}
+
+/// Show `messages` one after another, each for the time of a flash, so that no message hides
+/// another (ENV-7).
+pub fn flash_each(app: &mut App, messages: impl IntoIterator<Item = String>) {
+    app.status.update(crate::core::status::Msg::SayEach(messages.into_iter().collect(), app.now.instant));
+}
+
+/// The width of the text column: the one of this repository, else the one of the config.
+pub fn column_width(app: &App) -> u16 {
+    app.state.column.unwrap_or(app.width_default)
+}
+
+/// The repository has no project structure file, and zendo init can make one.
+pub fn structure_missing(app: &App) -> bool {
+    app.docs.files().structure().is_none() && app.docs.files().structure_error().is_none() && app.docs.files().in_repo() && !app.docs.files().has_structure_file()
+}
+
+/// The width of the code column: the one of this repository, else 120.
+pub fn code_width(app: &App) -> u16 {
+    app.state.code_column.unwrap_or(crate::text::code::CODE_WIDTH)
+}
+
+/// `alt-=` and `alt--`: a wider or a narrower column, kept for the repository: the code column
+/// on a code file, else the text column.
+pub fn change_width(app: &mut App, cmds: &mut Commands, by: i16) {
+    let code = active_doc(app, Pass::Front).is_some_and(|path| crate::text::code::is_code(path));
+    let w = ((if code { code_width(app) } else { column_width(app) }) as i16 + by).clamp(30, 300) as u16;
+    *(if code { &mut app.state.code_column } else { &mut app.state.column }) = Some(w);
+    crate::core::app::cmd::save_state(app, cmds);
+    flash(app, format!("{} width {w}", if code { "code" } else { "text" }));
+}
+
+/// The file of the editor that has the keys: the note of the float while one is open (none before
+/// its first save), else the open document.
+pub(crate) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
+    match app.docs.writer().seen(pass).float() {
+        Some(_) => app.docs.writer().seen(pass).path(),
+        None => app.docs.files().current(),
+    }
+}
+
+/// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
+/// takes them (ACTIVE-2, PANES-15).
+pub(crate) fn reads(app: &App, pass: Pass) -> bool {
+    app.docs.writer().seen(pass).mode() == Mode::Read && !app.picker.open()
+}
+
+
+
+/// The identity of this app among the apps of the process (VIEW-6).
+pub fn identity(app: &App) -> u64 {
+    app.identity
+}
+
+/// A message told the size of the terminal (LAYOUT-4).
+pub fn sized(app: &App) -> bool {
+    app.sized
+}
+
+/// The open side panels (SIDE-6).
+pub fn side(app: &App) -> &crate::core::side::SidePanels {
+    &app.side
+}
+
+/// The start still waits for the first documents.
+pub fn waits_for_notes(app: &App) -> bool {
+    app.start_waits & WAITS_FOR_NOTES != 0
+}
+
+#[cfg(test)]
+#[path = "info_tests.rs"]
+mod tests;

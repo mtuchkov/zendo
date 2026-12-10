@@ -42,9 +42,11 @@ impl Editor {
 
     /// Enter in the text: the selection goes. In prose, a fence closes, a code block keeps the
     /// indent, and a list goes on (TEXT-7, TEXT-8, TEXT-9); in code, the line keeps its indent.
+    /// The new line gets the indent before the cursor: the part of the line after the cursor keeps
+    /// the rest of its own (C32).
     pub fn enter(&mut self, prose: bool) {
         self.delete_selection();
-        let indent: String = self.lines[self.row].chars().take_while(|c| c.is_whitespace()).collect();
+        let indent: String = self.lines[self.row].chars().take(self.col).take_while(|c| c.is_whitespace()).collect();
         if let Some(close) = self.open_fence().filter(|_| prose) {
             let indent: String = close.chars().take_while(|c| *c == ' ').collect();
             self.split_line(false);
@@ -54,9 +56,11 @@ impl Editor {
             self.split_line(true);
         } else {
             self.split_line(false);
-            self.insert_str(&indent);
+            // The indent goes as it is: a tab stays a tab (S81-51).
+            indent.chars().for_each(|c| self.insert(c));
         }
-        self.touch();
+        // The closing fence is the line after the cursor.
+        self.touch(self.row..self.row + 2);
     }
 
     /// The code mark: on a selection of more than one line, fences around its lines, or away when
@@ -68,10 +72,17 @@ impl Editor {
         // A selection that ends at the start of a line does not take that line.
         let r2 = if c2 == 0 { r2 - 1 } else { r2 };
         let fenced = r2 > r1 && fence(&self.lines[r1]).is_some() && fence(&self.lines[r2]).is_some();
+        // A text of only the two fences keeps one empty line.
+        let emptied = fenced && self.lines.len() == 2;
         if fenced {
             self.lines.remove(r2);
             self.lines.remove(r1);
-            (self.row, self.col) = (r2 - 2, self.len(r2 - 2));
+            if emptied {
+                self.lines.push(String::new());
+            }
+            // The cursor at the end of the last line between the fences; with none, at the end of
+            // the line before them, or at the start of the text.
+            (self.row, self.col) = r2.checked_sub(2).map_or((0, 0), |row| (row, self.len(row)));
         } else {
             let indent: String = self.lines[r1].chars().take_while(|c| *c == ' ').collect();
             self.lines.insert(r2 + 1, format!("{indent}```"));
@@ -79,6 +90,7 @@ impl Editor {
             (self.row, self.col) = (r2 + 2, self.len(r2 + 2));
         }
         self.anchor = None;
-        self.touch();
+        // The lines between the fences moved: from the first fence to the last one.
+        self.touch(r1..if fenced { (r2 - 1).max(r1 + usize::from(emptied)) } else { r2 + 3 });
     }
 }

@@ -1,11 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-11-29"
 revision: "1"
 date: "2026-11-21"
 parent: "document.md"
 prev: "document-edits.md"
+next: "large-documents.md"
 level: "data that looks like decoration but changes the geometry: where it lives, and how the text does not jump when it comes"
-note: "Draft from the part Annotations of the chapter The document of the zendo book, the target architecture (User, 2026-11-20). Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the part Annotations of the chapter The document of the zendo book, the target architecture (User, 2026-11-20)."
 ---
 
 # The document: annotations
@@ -25,7 +27,7 @@ width. So an annotation is a part of the geometry, and it is in the model
 - The cursor goes over an annotation, and a click on it gives its own message.
 - An annotation is not text, so the cursor cannot go into it.
 - An annotation comes with a ticket and a version, as the answer of a parse does
-  ([DOC-11](document-edits.md)).
+  ([DOC-24](#detailed-requirements)).
 
 ## The text does not jump
 
@@ -50,7 +52,7 @@ text.
 
 ### Acceptance tests
 
-**`an_annotation_has_rows_in_the_geometry`** (unit test, not written yet; verifies DOC-19)
+**`an_annotation_has_rows_in_the_geometry`** (integration test in `tests/annotations.rs`; verifies DOC-19)
 
 - Given a model with a code file of three methods and the author row of each method.
 - When the key `j` moves the cursor from the last row of a method to the next method, with no frame
@@ -58,14 +60,14 @@ text.
 - Then the cursor is on the first text row of the next method, and `layout` counts the author row
   between them.
 
-**`a_reserved_annotation_moves_nothing`** (unit test, not written yet; verifies DOC-20)
+**`a_reserved_annotation_moves_nothing`** (integration test in `tests/annotations.rs`; verifies DOC-20)
 
 - Given the same model before the answer of git: each author row is there and empty.
 - When the answer with the authors comes.
 - Then each text row, the cursor and the scroll are where they were, and the author rows have
   their text.
 
-**`an_annotation_above_the_screen_moves_nothing`** (unit test, not written yet; verifies DOC-21)
+**`an_annotation_above_the_screen_moves_nothing`** (integration test in `tests/annotations.rs`; verifies DOC-21)
 
 - Given a model with a code file, scrolled so that row 200 of the text is the top visible row, and
   no reserved space.

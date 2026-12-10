@@ -28,7 +28,7 @@ fn a_click_makes_a_button_and_a_second_click_opens_the_float() {
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     let buf = open_float(&mut a);
     let f = a.rekey.float().expect("the float");
-    assert_eq!((f.target.pane, f.target.action, f.target.key), (Pane::Global, "toggle_tree", key("alt-b")));
+    assert_eq!((f.target().pane, f.target().action, f.target().key), (Pane::Global, "toggle_tree", key("alt-b")));
     let s = screen(&buf);
     assert!(s.contains("toggle_tree") && s.contains("ctrl-shift-b") || s.contains("^⇧b"), "{s}");
     // REKEY-26: the float says which key the hints show.
@@ -48,7 +48,7 @@ fn a_free_key_goes_to_the_keymap_file_and_the_hints() {
     assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
     let buf = frame(&mut a);
     assert!(find(&buf, "alt-t", Some(status_row(&buf))).is_some(), "{}", screen(&buf));
-    assert!(a.flash.as_ref().is_some_and(|(m, _)| m.contains("alt-b → alt-t")), "{:?}", a.flash);
+    assert!(a.status.flash().as_ref().is_some_and(|(m, _)| m.contains("alt-b → alt-t")), "{:?}", a.status.flash());
 }
 
 /// REKEY-3, REKEY-11: a key of another action changes nothing; the float says why and suggests
@@ -89,9 +89,9 @@ fn esc_does_not_change() {
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert!(a.rekey.float().is_none());
     assert_eq!(std::fs::read_to_string(root.join("keymap.toml")).unwrap(), before);
-    a.mode = zendo::app::Mode::Theme;
+    a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, zendo::core::picker::Msg::Open));
     frame(&mut a);
-    assert!(a.frame.key_targets().iter().all(|(_, t)| t.key != key("esc")), "no target for esc");
+    assert!(a.screen().key_targets().iter().all(|(_, t)| t.key != key("esc")), "no target for esc");
 }
 
 /// REKEY-25: `[add]` puts the new key first and keeps the others.
@@ -112,7 +112,9 @@ fn remove_takes_the_key_away_but_not_the_last_of_a_frequent_action() {
     let buf = open_float(&mut a);
     click(&mut a, find(&buf, "[remove]", None).expect("[remove]"));
     assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree"), vec![key("ctrl-shift-b")]);
-    a.flash = None;
+    // An hour passes: the message of the status bar is over.
+    a.pass(std::time::Duration::from_secs(3600));
+    assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
     let buf = frame(&mut a);
     let at = find(&buf, "^⇧b", Some(status_row(&buf))).unwrap_or_else(|| panic!("{}", screen(&buf)));
     click(&mut a, at);
@@ -137,5 +139,5 @@ fn a_key_in_the_help_opens_the_float() {
     click(&mut a, at);
     frame(&mut a);
     let f = a.rekey.float().expect("the float");
-    assert_eq!((f.target.pane, f.target.action), (Pane::Global, "toggle_tree"));
+    assert_eq!((f.target().pane, f.target().action), (Pane::Global, "toggle_tree"));
 }

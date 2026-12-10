@@ -3,19 +3,19 @@
 
 mod common;
 use common::*;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::app::{App, Focus, session_key};
+use zendo::core::app::{Focus, session_key};
+use zendo::runtime::Driver as App;
 
+/// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the
+/// app only when the test takes them, so the turn runs on.
 fn busy_chat(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n")]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
-    let now = Instant::now();
-    let t = a.thread(&session_key(0));
-    t.busy = Some(now);
-    t.news = Some(now);
+    a.focus_on(Focus::Claude);
+    ask_slow(&mut a);
     (root, a)
 }
 
@@ -64,15 +64,11 @@ async fn a_step_without_a_file_names_its_title() {
 #[tokio::test]
 async fn a_quiet_turn_shows_the_time_since_the_last_update() {
     let (root, mut a) = busy_chat("act-quiet");
-    let then = Instant::now().checked_sub(Duration::from_secs(61)).unwrap();
-    let t = a.thread(&session_key(0));
-    t.busy = Some(then);
-    t.news = Some(then);
+    // The turn runs, and no news comes: the time of the test passes (S81-60).
+    a.pass(Duration::from_secs(61));
     let s = screen(&mut a);
     assert!(s.contains("thinking · 61 s · no news for 1 min"), "{s}");
-
-    let t = a.thread(&session_key(0));
-    t.news = Some(Instant::now().checked_sub(Duration::from_secs(150)).unwrap());
+    a.pass(Duration::from_secs(89));
     assert!(screen(&mut a).contains("no news for 2 min"));
 
     a.on_agent(Event::Text { key: session_key(0), text: "Still here.".into() });
@@ -101,17 +97,17 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     let root = repo("act-question", &[]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
     let s = screen(&mut a);
     assert!(s.contains("? Shall I go on?") && s.contains("● Yes") && s.contains("○ No"), "{s}");
     assert!(s.contains("waits for your answer"), "{s}");
     key(&mut a, KeyCode::Down);
     assert!(screen(&mut a).contains("● No"));
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
     let s = screen(&mut a);
     assert!(s.contains(r#"You answered: {"question_0":"no"}"#), "{s}");
     assert!(s.contains("→ No") && !s.contains("waits for your answer"), "{s}");
@@ -125,13 +121,13 @@ async fn an_own_answer_goes_to_the_agent() {
     let root = repo("act-own-answer", &[]);
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
     typ(&mut a, "maybe later");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.threads.get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
     assert!(screen(&mut a).contains(r#"{"question_0_custom":"maybe later"}"#));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -140,13 +136,80 @@ async fn an_own_answer_goes_to_the_agent() {
 #[tokio::test]
 async fn a_question_away_rings_and_blinks() {
     let root = repo("act-question-away", &[]);
-    let mut a = app(&root);
-    a.attention.config = root.join("config.toml");
-    a.attention.sound = true;
+    let mut a = App::new(zendo::core::app::Config { user_config: root.join("config.toml"), ..config(&root) }).unwrap();
     a.switch_session(1);
     let q = zendo::agent::Question { field: "question_0".into(), text: "Go on?".into(), choices: vec![("yes".into(), "Yes".into())], ..Default::default() };
     a.on_agent(Event::Question { key: session_key(0), request: 1, questions: vec![q] });
-    assert_eq!(a.attention.bells, 1, "the bell");
-    assert!(a.blink(0).is_some(), "the blink of its button");
+    assert_eq!(a.attention.bells(), 1, "the bell");
+    assert!(zendo::core::app::attention::blink(&a, 0).is_some(), "the blink of its button");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ACT-2, ACT-1 (S81-62): in a narrow chat a long step gives way: the time since the last update
+// shows whole, and the step is cut first.
+#[tokio::test]
+async fn the_time_without_news_shows_whole_beside_a_long_step() {
+    let (root, mut a) = busy_chat("act-narrow");
+    let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
+    a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
+    a.pass(Duration::from_secs(230));
+    let rows = draw(&mut a, 400, 40);
+    let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· 230 s · no news for 3 min"), "{line}");
+    assert!(line.contains("rea") && line.contains('…'), "the step gives way: {line}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ACT-2, ACT-1: in a chat too narrow for the step and the times, the step goes first, and the time
+// since the last update still shows whole: at 160 columns the chat is about 30 columns wide.
+#[tokio::test]
+async fn a_very_narrow_chat_drops_the_step_before_the_time_without_news() {
+    let (root, mut a) = busy_chat("act-very-narrow");
+    a.on_agent(tool("r1", "Read src/parser.rs", "read", ToolState::Running, None, None));
+    a.pass(Duration::from_secs(230));
+    let rows = draw(&mut a, 160, 40);
+    let line = rows.iter().find(|row| row.contains("230 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· no news for 3 min") || line.contains("· quiet 3 min"), "the time since the last update shows whole: {line}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ACT-2 (S81-80): a turn of more than 999 s with no news for 100 min or more still shows the time
+// since the last update whole: the room comes from the numbers that the line shows.
+#[tokio::test]
+async fn a_long_quiet_turn_shows_its_time_whole() {
+    let (root, mut a) = busy_chat("act-long-quiet");
+    let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
+    a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
+    a.pass(Duration::from_secs(6100));
+    let rows = draw(&mut a, 400, 40);
+    let line = rows.iter().find(|row| row.contains("6100 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· 6100 s · no news for 101 min"), "{line}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// ACT-2, VIEW-11 (S81-102): a turn that stays quiet for hours wakes when the room of the digits
+// of its numbers runs out, so the frames with no message after the last wake still show the time
+// since the last update whole, as at 10,161 s.
+#[tokio::test]
+async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
+    let (root, mut a) = busy_chat("act-hours");
+    let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
+    a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
+    let start = a.agent.threads().get(&session_key(0)).and_then(|t| t.busy).expect("the turn runs");
+    a.pass(Duration::from_secs(61));
+    let _ = draw(&mut a, 400, 40);
+    let end = start + Duration::from_secs(10_161);
+    // The loop of the program with no input: a timer message at each wake before the end.
+    for _ in 0..200 {
+        let Some(wake) = zendo::core::app::wake::next_wake(&a).filter(|wake| *wake <= end) else { break };
+        let at = wake.max(a.now.instant);
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at));
+    }
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(400, 40)).unwrap();
+    term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::at(end)))).unwrap();
+    let buf = term.backend().buffer().clone();
+    let rows: Vec<String> = (0..40).map(|y| (0..400).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
+    let line = rows.iter().find(|row| row.contains("10161 s ·")).unwrap_or_else(|| panic!("the status line: {rows:#?}"));
+    assert!(line.contains("· 10161 s · no news for 169 min"), "{line}");
     let _ = std::fs::remove_dir_all(&root);
 }

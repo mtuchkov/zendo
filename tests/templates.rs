@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::KeyCode;
-use zendo::app::Focus;
+use zendo::core::app::Focus;
 
 const STRUCTURE: &str = "[project]\nname = \"t\"\n[[entry]]\npath = \"docs/specs\"\nmain = true\ntemplate = \"docs/templates/spec.md\"\n";
 const TEMPLATE: &str = "---\nstatus: draft\n---\n\n# Title of the specification\n\n## Requirements\n";
@@ -25,10 +25,10 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     let root = repo("tmpl-new", &files());
     let mut a = app(&root);
     a.toggle_tree();
-    a.focus = Focus::Tree;
+    a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    let row = a.files.tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
-    a.files.select_row(row);
+    let row = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
+    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
     key(&mut a, KeyCode::F(3));
     typ(&mut a, "audit-log");
     key(&mut a, KeyCode::Enter);
@@ -44,17 +44,39 @@ async fn ctrl_t_suggests_only_templates() {
     let root = repo("tmpl-pick", &files());
     let mut a = app(&root);
     a.open_panel();
-    a.focus = Focus::Claude;
+    a.focus_on(Focus::Claude);
     ctrl(&mut a, 't');
-    let hits: Vec<String> = a.composer().at().as_ref().expect("the suggestions").hits.iter().map(|p| p.display().to_string()).collect();
+    let hits: Vec<String> = zendo::core::app::info::composer(&a).at().as_ref().expect("the suggestions").hits.iter().map(|p| p.display().to_string()).collect();
     assert_eq!(hits.len(), 2, "{hits:?}");
     assert!(hits.iter().all(|h| h.starts_with("docs/templates/")), "{hits:?}");
     typ(&mut a, "spec");
     key(&mut a, KeyCode::Tab);
-    assert!(a.composer().at().is_none());
-    let chip = a.composer().chips().last().expect("a chip");
+    assert!(zendo::core::app::info::composer(&a).at().is_none());
+    let chip = zendo::core::app::info::composer(&a).chips().last().expect("a chip");
     let ctx = chip.context.as_deref().unwrap_or_default();
     assert!(ctx.contains("docs/templates/spec.md") && ctx.contains("docs/specs"), "{ctx}");
     assert!(chip.attach.is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-19, DOC-12: write mode of a new file of the tree is on the new file, also while another
+// document showed when it opened.
+#[test]
+fn a_new_file_of_the_tree_opens_to_write_itself() {
+    let root = repo("tmpl-write", &files());
+    let mut a = app(&root);
+    a.open_file(root.join("docs/specs/old.md"));
+    a.toggle_tree();
+    a.focus_on(Focus::Tree);
+    draw(&mut a, 120, 30);
+    let row = a.docs.files().tree().rows().iter().position(|r| r.rel.ends_with("docs/specs")).expect("the specs row");
+    a.tree(zendo::core::app::TreeMsg::SelectRow(row));
+    key(&mut a, KeyCode::F(3));
+    typ(&mut a, "audit-log");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    let new = root.join("docs/specs/audit-log.md");
+    assert_eq!((a.docs.writer().mode(), a.docs.writer().path()), (zendo::core::editor::Mode::Write, Some(&new)), "write mode on the new file");
+    assert_eq!(a.docs.files().current(), Some(&new));
     let _ = std::fs::remove_dir_all(&root);
 }

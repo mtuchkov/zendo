@@ -1,0 +1,197 @@
+//! The services of the runtime: workers that live as long as the program, take commands and
+//! send messages when they have something: the find worker (ADR 0017) and the process of the
+//! agent (ADR 0010).
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::sync::Notify;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+
+use crate::agent::{AgentHandle, Event};
+use crate::core::app::{Cmd, FindCmd, Msg, TermCmd};
+use crate::docs::grep::Worker;
+use crate::session::{Resume, Sessions};
+
+pub struct Services {
+    /// Where the messages of the services go: the loop reads the other end.
+    sink: UnboundedSender<Msg>,
+    /// The find worker has messages: the loop wakes and takes them.
+    wake: Arc<Notify>,
+    /// The worker of the find panel, started with its first command, and its walk of the files.
+    finder: Option<Worker>,
+    pub(super) walk: crate::docs::grep::Walk,
+    /// The process of the agent, while one was started.
+    agent: Option<AgentHandle>,
+    /// The Claude Code sessions and the shells in their terminals.
+    terms: Sessions,
+    /// The log of the actions of the user; off until the start of the program turns it on
+    /// (USAGE-1, TELEM-12).
+    pub telemetry: crate::telemetry::Telemetry,
+    /// The player of the lofi music, with its audio thread.
+    player: crate::music::Player,
+}
+
+impl Services {
+    pub fn new(sink: UnboundedSender<Msg>) -> Self {
+        // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
+        let told = sink.clone();
+        let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
+        // The terminals tell their changes with the wake of the services (ASYNC-1).
+        let terms = Sessions::default();
+        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player }
+    }
+
+    /// An agent process that runs: its commands go to it, and its events come as messages.
+    pub fn adopt_agent(&mut self, handle: AgentHandle, mut events: UnboundedReceiver<Event>) {
+        self.agent = Some(handle);
+        let sink = self.sink.clone();
+        tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                if sink.send(Msg::Agent(event)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
+    fn agent(&mut self, command: Cmd) -> Option<Cmd> {
+        match command {
+            Cmd::StartAgent { command, env, root, log } => {
+                // The folder of the log is a folder of zendo itself.
+                let _ = log.parent().map(std::fs::create_dir_all);
+                let (handle, events) = crate::agent::spawn(command, env, root, Some(log));
+                self.adopt_agent(handle, events);
+            }
+            Cmd::Agent(command) => drop(self.agent.as_ref().map(|agent| agent.send(command))),
+            other => return Some(other),
+        }
+        None
+    }
+
+    /// A command for the terminals. A program that does not start says so with a message.
+    fn term(&mut self, command: TermCmd) {
+        let failed = |sink: &UnboundedSender<Msg>, n: usize, error: std::io::Error| drop(sink.send(Msg::TermFailed { n, error: error.to_string() }));
+        match command {
+            TermCmd::Open { n, zid, command, env, id, prompt, root, size } => {
+                let resume = Resume { id: &id, prompt: prompt.as_deref() };
+                if let Err(error) = self.terms.open((n, zid), (&command, &env), resume, &root, size) {
+                    failed(&self.sink, n, error);
+                }
+            }
+            TermCmd::OpenShell { i, root, shell, env, home, size } => {
+                if let Err(error) = self.terms.open_shell(i, &root, (shell, &env), home.as_deref(), size) {
+                    failed(&self.sink, crate::session::shell(i), error);
+                }
+            }
+            TermCmd::Write { n, bytes } => self.terms.write(n, &bytes),
+            TermCmd::Paste { n, text, soft, submit } => self.terms.paste(n, &text, soft, submit),
+            TermCmd::Put { i, command, run } => self.terms.put(i, &command, run),
+            TermCmd::Scroll { n, up } => self.terms.scroll(n, up),
+            TermCmd::Size { n, size } => self.terms.size(n, size),
+            TermCmd::Tell => {
+                let told = self.tell_terms();
+                let _ = self.sink.send(told);
+            }
+            TermCmd::StopAll => self.terms.stop_all(),
+        }
+    }
+
+    /// At the time `now`, when the loop wakes for it (`Executor::due`): the log of the actions
+    /// goes to its writer when it is due (TELEM-8).
+    pub fn tick(&mut self, now: std::time::Instant) {
+        self.telemetry.tick(now);
+    }
+
+    /// At the exit: the programs of the terminals end by `until`, the end of the limit of the
+    /// exit (S81-53), and the log of the actions is written (TELEM-9).
+    pub fn finish(&mut self, until: std::time::Instant) {
+        self.terms.finish(until);
+        self.telemetry.finish_until(until);
+    }
+
+    /// The text on the screen of the terminal in slot `n` as it is now in the service: for a
+    /// test, which asks what the program did, also while its screen does not show.
+    pub fn terminal_text(&self, n: usize) -> String {
+        self.terms.text(n)
+    }
+
+    /// Wakes the loop when a terminal printed: its screen is due.
+    pub fn printed(&self) -> Arc<Notify> {
+        self.terms.notify.clone()
+    }
+
+    /// The screens of the terminals that changed, as a message; none: no screen changed.
+    pub fn screens(&mut self) -> Option<Msg> {
+        Some(self.terms.screens()).filter(|snaps| !snaps.is_empty()).map(Msg::Screens)
+    }
+
+    /// The facts of the terminals as they are now, as a message.
+    pub fn tell_terms(&mut self) -> Msg {
+        Msg::Terms(Box::new(self.terms.tell()))
+    }
+
+    /// What is new in the terminals since the last call, as a message: the terminals tell it with
+    /// the wake of the services, and the driver of the tests asks for it.
+    pub fn term_news(&mut self) -> Option<Msg> {
+        self.terms.news().map(|news| Msg::Terms(Box::new(news)))
+    }
+
+    /// Wakes the loop when a service has messages.
+    pub fn wake(&self) -> Arc<Notify> {
+        self.wake.clone()
+    }
+
+    /// Gives a command to its service; the command back when no service takes it.
+    pub fn take(&mut self, command: Cmd) -> Option<Cmd> {
+        let command = match self.agent(command)? {
+            Cmd::Term(term) => {
+                self.term(term);
+                return None;
+            }
+            Cmd::Record(event) => {
+                self.telemetry.record(event);
+                return None;
+            }
+            Cmd::Music(ask) => {
+                self.player.ask(ask);
+                return None;
+            }
+            other => other,
+        };
+        let Cmd::Find(find) = command else { return Some(command) };
+        let (wake, walk) = (self.wake.clone(), self.walk);
+        let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
+        match find {
+            FindCmd::Walk(roots) => finder.walk(roots),
+            FindCmd::Search { seq, ask } => finder.search(seq, ask),
+            FindCmd::Stop { seq } => finder.stop(seq),
+        }
+        None
+    }
+
+    /// The messages that the services have now, without a wait.
+    pub fn poll(&mut self) -> Vec<Msg> {
+        let found = self.finder.iter().flat_map(Worker::poll).map(Msg::Found);
+        found.chain(self.terms.news().map(|news| Msg::Terms(Box::new(news)))).collect()
+    }
+
+    /// The next message of a service, after a wait of at most `timeout`: for a test.
+    pub fn wait(&mut self, timeout: Duration) -> Option<Msg> {
+        self.finder.as_ref()?.wait(timeout).map(Msg::Found)
+    }
+}
+
+/// The service starts and stops the source of a screen (SUB-2).
+impl super::sources::Ptys for Services {
+    fn start(&mut self, n: usize) {
+        self.terms.watch(n, true);
+    }
+
+    fn stop(&mut self, n: usize) {
+        self.terms.watch(n, false);
+    }
+}
+
+#[cfg(test)]
+#[path = "services_tests.rs"]
+mod tests;

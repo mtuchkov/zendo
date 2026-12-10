@@ -1,0 +1,71 @@
+# The old patterns that tests/core_source.rs still finds in the code of the TUI (src/core: app, ui,
+# work), during the move to the core and the runtime (ADR 0028). Each number is the
+# exact count: a new use fails the check, and a removed use fails it until its number here goes
+# down. Each number was to be 0 at the end of the move; the numbers that are left name their reason
+# and wait for a decision of the user (plan 8.3). The checks of stage 1 and stage 2 (IO, clock,
+# handles) have no number: they are strict in tests/core_source.rs. An item of the unit tests of
+# the crate (`#[cfg(test)]`) is not in the program and does not count.
+
+# Lines of src/core/ui where a function takes `&mut App`, and draw functions of the rest of the
+# core that take it (VIEW-1). Stage 4 made the view take `&App`; the wrapper of the view,
+# `fit::draw`, takes it since the second part of S13b (S13B-6): each reader of the editor gets the
+# pass that it draws (`Pass`), the screen behind a float or what is in front.
+view_takes_mut_app = 0
+
+# Lines of src/core/app and src/core/work that name the frame of the view, its places or the
+# cache of a draw (MOUSE-2). Stage 4 took the frame out of the model; the three that are left are
+# the wrapper of the view, `fit::draw`, which gives the places of the frame to the runtime. Left by
+# design: the core draws the frame and names its places; the runtime only writes it.
+frame_reads = 3
+
+# Lines with a key code other than `esc` (KEYMAP-5). Stage 5.
+key_literals = 0
+
+# Methods of `impl App` (COMP-1). Stage 5.
+app_methods = 0
+
+# Lines of a component of src/core that name its parent, the root or a sibling (COMP-2). Stage 5.
+component_neighbors = 0
+
+# Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
+# message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
+# write goes when a message or the config of the test gives it. Left, each named at its line: the
+# fuse of the board after 10 turns in a row (`tests/board.rs`), and a tree that shows with no rows
+# while its scan runs (`tests/wakes.rs`).
+test_arrange = 2
+
+# Functions with any `pub` that get a `&mut` to the model of a component, other than its
+# `update`, and fields of a model that are not private (MODEL-3). The models of the root
+# (`src/core/app`, `src/core/work`: each type with a function of its own that takes `&mut self`)
+# count too, since S13b (R2B-3); the true number was 196 then. Only the name `update` exempts a
+# function (S13B-2), and the file of a model of the root holds no function that takes `&mut App`
+# (S13B-3, `a_file_of_a_model_of_the_root_holds_no_root_function`). The six functions of `Laid`
+# and `Shown::push_after`, with which the cache of the view built the rows of a thread, went with
+# the layout of the transcript in the model (plan W5.3). The ways of the tests into a turn and a
+# time went with S13a (plan 8.3). Left: `BoardLink.turns`, which the fuse test of the board writes
+# (`test_arrange`).
+model_changers = 1
+
+# The fields of the parents of the core (the root `App`, agent, docs, jobs, the chat pane) that are
+# not private, and their functions that are not private and give a `&mut` or take `&mut self`,
+# other than `update` (S13B-1): ways into a child past its messages (COMP-11). S13b counted `App`
+# too: 47 then. Left: 25 fields of `App`, which the view, the runtime and the tests read (`App` has
+# no method, COMP-1: a private field needs a free function for each reader; a question of the
+# user), and `Agent::board_mut`, with which the fuse test of the board writes its turns.
+parent_doors = 26
+
+# Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
+# `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a
+# `RefCell`, a `OnceCell`, a `Mutex`, a `RwLock`, a `OnceLock`, a `LazyLock` or an atomic: they
+# change through `&self`, where the counters of `&mut` do not see it, also in a draw (MODEL-3,
+# S13B-4), and a lock or an atomic is a handle (MODEL-2). Counted since the second part of S13b;
+# the wider scan (S13C-3) found no lock, no atomic and no cell in a variant: the number stayed.
+# The row cache of the transcript (`Shown.laid`, `HeldRows`, `Part` and the statics of
+# `shown_held.rs`) went with the layout of the transcript in the model (plan W5.3). The geometry
+# of the document, made at its first read (`Document.geometry`, `.base`, `.made`), went with the
+# geometry made by each change of read mode (plan 6.4.5). Left: a counter of a test: the static `WALKED`
+# (`shared/items_index.rs`). No model: `Wanted` (`find_list.rs`), the paths that one build of the
+# find list asks the runtime for. Left by design: neither is a model that `update` changes.
+# Since B4D-4 the fields of the types from outside the core that the model holds count too:
+# `Note.hash` (`src/docs/notes.rs`), a `OnceLock` that a draw filled, is made with the note now.
+model_cells = 2

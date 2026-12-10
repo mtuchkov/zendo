@@ -1,0 +1,554 @@
+//! MODEL-3: only `update` changes the model of a component of the core. A function with any
+//! `pub` that gets or gives a `&mut` to a model of a component, other than its `update` (a method
+//! of the model or a free function of its module with that name), and a field of a model that is
+//! not private, let code outside the component change it. Their number is the
+//! baseline `model_changers` of tests/core-baseline.toml during the move (ADR 0028); it only goes
+//! down.
+
+use std::path::{Path, PathBuf};
+
+use syn::ext::IdentExt;
+use syn::visit::Visit;
+
+#[path = "core_update/cells.rs"]
+mod cells;
+#[path = "core_update/doors.rs"]
+mod doors;
+#[path = "core_update/root.rs"]
+mod root;
+
+/// The models inside the model of a component that count as models of their own, though no
+/// `update` names them: the laid rows of a thread and the limit of their memory (review W52X-8).
+/// `Thread` is not in the list: the view and the tests read its 12 fields that are not private,
+/// and tests call its `push` (13 more changers; plan S13a, step 3).
+const INNER_MODELS: [&str; 2] = ["Laid", "Memory"];
+
+/// The files of the core that are no component: the parents and the shared types.
+const NOT_COMPONENTS: [&str; 5] = ["mod", "agent", "docs", "jobs", "shared"];
+
+fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            sources(&path, out);
+        } else if path.extension().is_some_and(|x| x == "rs") && !path.to_string_lossy().ends_with("_tests.rs") {
+            out.push(path);
+        }
+    }
+}
+
+/// Each component of the core with its files: `src/core/<name>.rs` and the files of its folder.
+fn components() -> Vec<(String, Vec<PathBuf>)> {
+    let core = Path::new("src/core");
+    let mut names: Vec<String> = std::fs::read_dir(core)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|x| x == "rs"))
+        .map(|path| path.file_stem().unwrap().to_string_lossy().into_owned())
+        .filter(|name| !name.ends_with("_tests") && !NOT_COMPONENTS.contains(&name.as_str()))
+        .collect();
+    names.sort();
+    // A file that a component includes with `#[path]` (`transcript_ask.rs` of `transcript`) is a
+    // part of it, not a component of its own.
+    let included = |name: &String| names.iter().any(|other| other != name && std::fs::read_to_string(core.join(format!("{other}.rs"))).unwrap().contains(&format!("#[path = \"{name}.rs\"]")));
+    let parts: Vec<String> = names.iter().filter(|name| included(name)).cloned().collect();
+    names
+        .iter()
+        .filter(|name| !parts.contains(name))
+        .map(|name| {
+            let mut files = vec![core.join(format!("{name}.rs"))];
+            files.extend(parts.iter().filter(|part| std::fs::read_to_string(core.join(format!("{name}.rs"))).unwrap().contains(&format!("#[path = \"{part}.rs\"]"))).map(|part| core.join(format!("{part}.rs"))));
+            if core.join(name).is_dir() {
+                sources(&core.join(name), &mut files);
+            }
+            (name.clone(), files)
+        })
+        .collect()
+}
+
+/// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a
+/// model of the program (MODEL-3, COMP-11; plan 8.3).
+fn of_tests(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|attr| attr.path().is_ident("cfg") && attr.parse_args::<syn::Ident>().is_ok_and(|arg| arg == "test"))
+}
+
+fn parse(file: &Path) -> syn::File {
+    syn::parse_file(&std::fs::read_to_string(file).unwrap()).unwrap()
+}
+
+fn type_name(ty: &syn::Type) -> Option<String> {
+    match ty {
+        syn::Type::Path(named) => named.path.segments.last().map(|segment| segment.ident.unraw().to_string()),
+        _ => None,
+    }
+}
+
+/// The model in a parameter of a free `update`: `Option<Hold>` and `Box<Hold>` hold `Hold`.
+fn model_name(ty: &syn::Type) -> Option<String> {
+    let syn::Type::Path(named) = ty else { return None };
+    let last = named.path.segments.last()?;
+    let inner = match &last.arguments {
+        syn::PathArguments::AngleBracketed(args) if ["Option", "Box"].contains(&last.ident.to_string().as_str()) => args.args.iter().find_map(|a| if let syn::GenericArgument::Type(t) = a { Some(t) } else { None }),
+        _ => None,
+    };
+    inner.map_or_else(|| type_name(ty), model_name)
+}
+
+/// True if a parameter of the function is a message: its type is `Msg` or ends with `Msg`, with
+/// or without a reference.
+fn takes_a_message(signature: &syn::Signature) -> bool {
+    let name = |ty: &syn::Type| match ty {
+        syn::Type::Reference(reference) => type_name(&reference.elem),
+        other => type_name(other),
+    };
+    signature.inputs.iter().any(|input| matches!(input, syn::FnArg::Typed(typed) if name(&typed.ty).is_some_and(|name| name.ends_with("Msg"))))
+}
+
+/// The models of the files: each type that has a method `update`.
+#[derive(Default)]
+struct Models {
+    found: Vec<String>,
+}
+
+impl<'ast> Visit<'ast> for Models {
+    fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
+        let has_update = item.items.iter().any(|inner| matches!(inner, syn::ImplItem::Fn(function) if function.sig.ident == "update"));
+        self.found.extend(type_name(&item.self_ty).filter(|_| item.trait_.is_none() && has_update));
+    }
+
+    // A free `update(model: &mut Model, msg)` names its model in its first parameter.
+    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+        let first = function.sig.inputs.first().filter(|_| function.sig.ident == "update");
+        if let Some(syn::FnArg::Typed(typed)) = first
+            && let syn::Type::Reference(reference) = &*typed.ty
+            && reference.mutability.is_some()
+        {
+            self.found.extend(model_name(&reference.elem));
+        }
+    }
+}
+
+/// True if a type gives a `&mut` to a model, alone or inside a different type: `&mut Board`,
+/// `Option<&mut Board>`, `&mut [Tile]`.
+struct ToAModel<'m> {
+    models: &'m [String],
+    /// `Self` is a model in the `impl` of a model, and can be one in a trait.
+    self_is_a_model: bool,
+    behind_mut: usize,
+    found: bool,
+}
+
+impl<'ast> Visit<'ast> for ToAModel<'_> {
+    fn visit_type_reference(&mut self, reference: &'ast syn::TypeReference) {
+        let mutable = usize::from(reference.mutability.is_some());
+        self.behind_mut += mutable;
+        syn::visit::visit_type_reference(self, reference);
+        self.behind_mut -= mutable;
+    }
+
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        let name = path.segments.last().map(|segment| segment.ident.unraw().to_string()).unwrap_or_default();
+        let is_a_model = self.models.contains(&name) || (name == "Self" && self.self_is_a_model);
+        self.found |= self.behind_mut > 0 && is_a_model;
+        syn::visit::visit_path(self, path);
+    }
+}
+
+/// The functions and the fields of a component that let code outside its file change a model.
+struct Changers<'m> {
+    models: &'m [String],
+    found: Vec<String>,
+    /// A method of a trait can be called where the trait is seen, with no `pub` of its own.
+    in_a_trait: bool,
+    /// In the own `impl` of a model: the place of `update`.
+    in_a_model: bool,
+    /// In any `impl` block.
+    in_an_impl: bool,
+    /// The file is in the folder of its component: its parent module is in the component.
+    in_folder: bool,
+    /// The module of the component: only code under it is inside the component.
+    home: Vec<String>,
+    self_is_a_model: bool,
+}
+
+impl Changers<'_> {
+    fn changes_a_model(&self, signature: &syn::Signature) -> bool {
+        let mut to_a_model = ToAModel { models: self.models, self_is_a_model: self.self_is_a_model, behind_mut: 0, found: false };
+        for input in &signature.inputs {
+            match input {
+                syn::FnArg::Receiver(receiver) => to_a_model.visit_type(&receiver.ty),
+                syn::FnArg::Typed(typed) => to_a_model.visit_type(&typed.ty),
+            }
+        }
+        // A `&mut` to a model that the function gives back opens the model as well.
+        if let syn::ReturnType::Type(_, ty) = &signature.output {
+            to_a_model.visit_type(ty);
+        }
+        to_a_model.found
+    }
+
+    /// The visibility lets code outside the component reach it: any `pub` but `pub(super)` in
+    /// a file of the folder of the component, whose parent module is the component itself.
+    fn outside(&self, visibility: &syn::Visibility) -> bool {
+        match visibility {
+            syn::Visibility::Inherited => false,
+            syn::Visibility::Restricted(r) if self.in_folder && (r.path.is_ident("super") || r.path.is_ident("self")) => false,
+            // `pub(in crate::core::<component>)`: only the component sees it.
+            syn::Visibility::Restricted(r) => {
+                let path: Vec<String> = r.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+                !path.starts_with(&self.home)
+            }
+            _ => true,
+        }
+    }
+
+    fn check(&mut self, visibility: &syn::Visibility, signature: &syn::Signature) {
+        let reachable = self.in_a_trait || self.outside(visibility);
+        // The `update` of a model, as a method or as a free function of its component: the name
+        // is the convention, and a function with any other name counts, whatever it takes. A
+        // free `update` takes the message of the model as well (S13C-6).
+        let is_the_update = signature.ident == "update" && (self.in_a_model || (!self.in_an_impl && takes_a_message(signature)));
+        if reachable && !is_the_update && self.changes_a_model(signature) {
+            self.found.push(format!("fn {}", signature.ident));
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for Changers<'_> {
+    fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
+        let of_a_model = type_name(&item.self_ty).is_some_and(|name| self.models.contains(&name));
+        let outer = (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl);
+        (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl) = (item.trait_.is_some(), item.trait_.is_none() && of_a_model, of_a_model, true);
+        syn::visit::visit_item_impl(self, item);
+        (self.in_a_trait, self.in_a_model, self.self_is_a_model, self.in_an_impl) = outer;
+    }
+
+    fn visit_item_trait(&mut self, item: &'ast syn::ItemTrait) {
+        let outer = (self.in_a_trait, self.self_is_a_model);
+        (self.in_a_trait, self.self_is_a_model) = (true, true);
+        syn::visit::visit_item_trait(self, item);
+        (self.in_a_trait, self.self_is_a_model) = outer;
+    }
+
+    fn visit_impl_item_fn(&mut self, function: &'ast syn::ImplItemFn) {
+        if !of_tests(&function.attrs) {
+            self.check(&function.vis, &function.sig);
+        }
+    }
+
+    fn visit_item_fn(&mut self, function: &'ast syn::ItemFn) {
+        if !of_tests(&function.attrs) {
+            self.check(&function.vis, &function.sig);
+        }
+    }
+
+    fn visit_trait_item_fn(&mut self, function: &'ast syn::TraitItemFn) {
+        self.check(&syn::Visibility::Inherited, &function.sig);
+    }
+
+    fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+        let open: Vec<&syn::Field> = item.fields.iter().filter(|field| self.outside(&field.vis)).collect();
+        if self.models.iter().any(|model| item.ident == model) {
+            self.found.extend(open.iter().map(|_| format!("a field of {} that is not private", item.ident)));
+        }
+    }
+}
+
+/// The functions and the fields in `file` that let code outside its component change a model.
+fn changers_of(file: &Path, models: &[String], home: Vec<String>, in_folder: bool) -> Vec<String> {
+    let mut changers = Changers { models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder, home, self_is_a_model: false };
+    changers.visit_file(&parse(file));
+    changers.found
+}
+
+#[test]
+fn only_update_changes_the_model() {
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    let mut of_the_components: Vec<String> = Vec::new();
+    for (component, files) in components() {
+        let mut models = Models::default();
+        files.iter().for_each(|file| models.visit_file(&parse(file)));
+        let inner = root::changed_in(&files).into_iter().filter(|name| INNER_MODELS.contains(&name.as_str()) && !models.found.contains(name));
+        models.found.extend(inner.collect::<Vec<_>>());
+        let home = vec!["crate".to_string(), "core".to_string(), component.clone()];
+        found.extend(files.iter().map(|file| (file.display().to_string(), changers_of(file, &models.found, home.clone(), file != &Path::new("src/core").join(format!("{component}.rs"))))));
+        of_the_components.extend(models.found);
+    }
+    // The models of the root (`src/core/app`, `src/core/work`) are no components of their own
+    // files: the root functions around them are the code outside.
+    let models: Vec<String> = root::models().into_iter().chain(of_the_components).collect();
+    // A file that a module includes is inside it, and `pub(super)` there stays in the module:
+    // but not when the module holds root functions, which are the code outside (S13B-3).
+    let inside = |files: &[PathBuf]| !files.iter().any(|file| !root::root_functions(&std::fs::read_to_string(file).unwrap()).is_empty());
+    let of_the_root = root::modules().into_iter().flat_map(|(home, files)| {
+        let inside = inside(&files);
+        files.into_iter().enumerate().map(move |(n, file)| (home.clone(), n > 0 && inside, file))
+    });
+    found.extend(of_the_root.map(|(home, in_folder, file)| (file.display().to_string(), changers_of(&file, &models, home, in_folder))));
+    found.retain(|(_, what)| !what.is_empty());
+    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    let baseline = usize::try_from(table["model_changers"].as_integer().unwrap()).unwrap();
+    let total: usize = found.iter().map(|(_, what)| what.len()).sum();
+    let list: Vec<String> = found.iter().map(|(path, what)| format!("{:4} {path}: {}", what.len(), what.join(", "))).collect();
+    assert_eq!(total, baseline, "`model_changers` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
+}
+
+#[test]
+fn the_parents_open_no_door_into_their_children() {
+    // COMP-11: a parent changes a child only with a message to its `update`. The root is a parent
+    // too: a field of `App` that is not private lets the view, the runtime and a test reach a
+    // child. The fields of a parent that are not private, and its functions that are not private
+    // and give a `&mut` or take `&mut self`, other than `update`, are the baseline `parent_doors`
+    // of tests/core-baseline.toml; it only goes down.
+    // Each file of the core is read for each parent: an `impl` of a parent can be in any file of
+    // its module tree (S13C-1).
+    let found: Vec<String> = ["App", "Agent", "Docs", "Jobs", "ChatPane"].into_iter().flat_map(|parent| doors::of_the_files(Path::new("src/core"), parent)).collect();
+    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    let baseline = usize::try_from(table["parent_doors"].as_integer().unwrap()).unwrap();
+    assert_eq!(found.len(), baseline, "`parent_doors` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
+}
+
+#[test]
+fn a_function_of_a_model_with_another_name_than_update_is_a_changer() {
+    // MODEL-3 (S13B-2): a message as the only parameter exempts no function; the name `update`
+    // does, on the model and as a free function of its module.
+    let code = "pub struct Pointer; pub enum Msg {} impl Pointer { pub fn update(&mut self, _m: Msg) {} pub fn m8_sneak(&mut self, _m: Msg) {} pub fn tree_update(&mut self, _m: Msg) {} fn own(&mut self) {} } pub fn update(_p: &mut Pointer, _m: Msg) {}";
+    let models = vec!["Pointer".to_string()];
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    changers.visit_file(&syn::parse_file(code).unwrap());
+    assert_eq!(changers.found, ["fn m8_sneak", "fn tree_update"]);
+}
+
+#[test]
+fn a_function_of_the_unit_tests_is_no_changer_and_no_door() {
+    // MODEL-3, COMP-11 (plan 8.3): a function that exists only in the unit tests of the crate is
+    // no way into a model of the program; the same function in the program is one.
+    let code = "pub struct Pointer; impl Pointer { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
+    let models = vec!["Pointer".to_string()];
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    changers.visit_file(&syn::parse_file(code).unwrap());
+    assert_eq!(changers.found, ["fn sneak"]);
+    let code = "pub struct Agent; impl Agent { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
+    assert_eq!(doors::of(&syn::parse_file(code).unwrap(), "Agent"), ["fn sneak"]);
+}
+
+#[test]
+fn a_free_update_with_no_message_is_a_changer() {
+    // MODEL-3 (S13C-6): the mutation of the review, a second `update` beside `Pointer::update`
+    // that takes the model and no message.
+    let code = "pub struct Pointer; impl Pointer { pub fn update(&mut self, _m: Msg) {} } pub fn update(p: &mut Pointer) {} pub mod tree { pub fn update(p: &mut super::Pointer, m: &TreeMsg) {} }";
+    let models = vec!["Pointer".to_string()];
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    changers.visit_file(&syn::parse_file(code).unwrap());
+    assert_eq!(changers.found, ["fn update"]);
+}
+
+#[test]
+fn the_models_of_the_core_hold_no_cell() {
+    // MODEL-3 (S13B-4): a `Cell` or a `RefCell` in a model changes through `&self`, where no
+    // counter of `&mut` sees it. The ones of the core outside the view are the baseline
+    // `model_cells` of tests/core-baseline.toml; it only goes down.
+    let found = cells::of_the_core();
+    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    let baseline = usize::try_from(table["model_cells"].as_integer().unwrap()).unwrap();
+    assert_eq!(found.len(), baseline, "`model_cells` in tests/core-baseline.toml is {baseline}, the code has {}:\n{}", found.len(), found.join("\n"));
+}
+
+#[test]
+fn a_file_of_a_model_of_the_root_holds_no_root_function() {
+    // MODEL-3, COMP-2 (S13B-3): the private fields of a model are open to the module that
+    // declares it and to the modules under it. A function that takes `&mut App` there can change
+    // the model past its `update`, and no counter sees it: no such function is there.
+    let found = root::beside_a_model();
+    assert!(found.is_empty(), "a root function in the module of a model of the root:\n{}", found.join("\n"));
+}
+
+/// The fields of a struct of the core that keep a `Ticket` outside a `Latest`, as `file: Struct.field`.
+fn tickets_outside_a_latest(file: &Path) -> Vec<String> {
+    struct Fields<'a>(&'a Path, Vec<String>);
+    impl<'ast> Visit<'ast> for Fields<'_> {
+        fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
+            for field in item.fields.iter().filter(|field| item.ident != "Latest" && names_a_ticket(&field.ty)) {
+                let name = field.ident.as_ref().map_or("_".into(), ToString::to_string);
+                self.1.push(format!("{}: {}.{name}", self.0.display(), item.ident));
+            }
+        }
+    }
+    let mut fields = Fields(file, Vec::new());
+    fields.visit_file(&parse(file));
+    fields.1
+}
+
+#[test]
+fn each_answer_of_a_command_goes_into_a_latest() {
+    // TICKET-2 (S81-74): a field that the answer of a command fills is a `Latest`, which takes
+    // only the answer of its latest request. A struct that keeps a `Ticket` outside a `Latest` is
+    // here by name, with its reason; the tree keeps no ticket: its scans are matched by
+    // `pending` and `watched` (TICKET-1).
+    let named = [
+        ("src/core/docs/loads.rs: Loads._", "the load that waited when each write was asked: no answer goes into it, it names the load whose answer a write makes old"),
+        ("src/core/editor/geometry_notes.rs: Annotated.ticket", "an answer of the annotations carries the ticket of its ask; the `Latest` of the writer checks it"),
+        ("src/core/editor/writer_notes.rs: Asks.asked", "the ask that waits beside its `Latest<()>`, with the version of the text it is for"),
+    ];
+    let mut files = Vec::new();
+    sources(Path::new("src/core"), &mut files);
+    files.sort();
+    let found: Vec<String> = files.iter().filter(|file| !file.to_string_lossy().ends_with("_tests.rs")).flat_map(|file| tickets_outside_a_latest(file)).collect();
+    let listed: Vec<String> = named.iter().map(|(field, _)| (*field).to_string()).collect();
+    assert_eq!(found, listed, "a field with a `Ticket` outside a `Latest` needs its reason in this list");
+}
+
+/// The messages that the runtime sends to the core: each `Msg::Name` in each file of
+/// `src/runtime` that is not a test, that names a variant of `Msg` of the core (S81-120). A new
+/// file of the runtime is read by default.
+fn answers_of_the_runtime() -> Vec<String> {
+    let variants: Vec<String> = parse(Path::new("src/core/app/msg.rs")).items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter().map(|v| v.ident.to_string())).collect();
+    let mut files = Vec::new();
+    sources(Path::new("src/runtime"), &mut files);
+    // `FilesMsg::` is no `Msg::`: the char before the name ends a word.
+    let named = |text: &str| -> Vec<String> {
+        text.match_indices("Msg::").filter(|(at, _)| !text[..*at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')).filter_map(|(at, _)| text[at + 5..].split(|c: char| !c.is_ascii_alphanumeric()).next().map(str::to_string)).collect()
+    };
+    let mut names: Vec<String> = files.iter().flat_map(|file| named(&std::fs::read_to_string(file).unwrap())).filter(|name| variants.contains(name)).collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Finds a `Ticket` in a type.
+struct TicketIn(bool);
+
+impl<'ast> Visit<'ast> for TicketIn {
+    fn visit_path_segment(&mut self, segment: &'ast syn::PathSegment) {
+        // A `Latest<…>` holds its own ticket: the type inside it does not count.
+        if segment.ident == "Latest" {
+            return;
+        }
+        self.0 |= segment.ident == "Ticket";
+        syn::visit::visit_path_segment(self, segment);
+    }
+}
+
+/// Whether the type `ty` names a `Ticket` itself, outside a `Latest`.
+fn names_a_ticket(ty: &syn::Type) -> bool {
+    let mut found = TicketIn(false);
+    found.visit_type(ty);
+    found.0
+}
+
+/// The names of the types of the core that the type `ty` names: a name alone, which `msg.rs`
+/// takes from the core, or a path of `crate::core`; `Box<Why>` names `Box` and `Why`, and
+/// `crate::docs::grep::Out` names none.
+fn type_names(ty: &syn::Type) -> Vec<String> {
+    struct Names(Vec<String>);
+    impl<'ast> Visit<'ast> for Names {
+        fn visit_type_path(&mut self, path: &'ast syn::TypePath) {
+            let segments: Vec<String> = path.path.segments.iter().map(|s| s.ident.to_string()).collect();
+            if segments.len() == 1 || segments.starts_with(&["crate".into(), "core".into()]) {
+                self.0.extend(segments.last().cloned());
+            }
+            syn::visit::visit_type_path(self, path);
+        }
+    }
+    let mut names = Names(Vec::new());
+    names.visit_type(ty);
+    names.0
+}
+
+/// The types of the core that hold a `Ticket` in a field: a struct with no parts, an enum with
+/// each of its variants and whether the variant holds one.
+fn types_with_a_ticket() -> std::collections::BTreeMap<String, Vec<(String, bool)>> {
+    let mut files = Vec::new();
+    sources(Path::new("src/core"), &mut files);
+    let holds = |fields: &syn::Fields| fields.iter().any(|f| names_a_ticket(&f.ty));
+    let mut types = std::collections::BTreeMap::new();
+    for item in files.iter().flat_map(|file| parse(file).items) {
+        match item {
+            syn::Item::Struct(s) if holds(&s.fields) => {
+                types.insert(s.ident.to_string(), Vec::new());
+            }
+            syn::Item::Enum(e) if e.variants.iter().any(|v| holds(&v.fields)) => {
+                types.insert(e.ident.to_string(), e.variants.iter().map(|v| (v.ident.to_string(), holds(&v.fields))).collect());
+            }
+            _ => {}
+        }
+    }
+    types
+}
+
+/// The parts of each variant of `Msg` that carry no ticket, by the name of the variant: none for
+/// a variant with a ticket in a field, also inside the type of a field, as `Why::Peek` in
+/// `WasRead`; `Variant(Type::Part)` for each part with no ticket of a field whose enum has other
+/// parts with one; the variant alone for a variant with no ticket (TICKET-1, TICKET-2).
+fn parts_without_a_ticket() -> std::collections::BTreeMap<String, Vec<String>> {
+    let types = types_with_a_ticket();
+    let file = parse(Path::new("src/core/app/msg.rs"));
+    let variants = file.items.iter().filter_map(|item| if let syn::Item::Enum(e) = item { Some(e) } else { None }).filter(|e| e.ident == "Msg").flat_map(|e| e.variants.iter());
+    variants
+        .map(|v| {
+            let name = v.ident.to_string();
+            let direct = v.fields.iter().any(|f| f.ident.as_ref().is_some_and(|i| i == "ticket") || names_a_ticket(&f.ty));
+            let inner: Vec<(&String, &Vec<(String, bool)>)> = v.fields.iter().flat_map(|f| type_names(&f.ty)).filter_map(|t| types.get_key_value(&t)).collect();
+            let parts = match () {
+                () if direct || inner.iter().any(|(_, parts)| parts.is_empty()) => Vec::new(),
+                () if inner.is_empty() => vec![name.clone()],
+                () => inner.iter().flat_map(|(ty, parts)| parts.iter().filter(|(_, holds)| !holds).map(|(part, _)| format!("{name}({ty}::{part})")).collect::<Vec<_>>()).collect(),
+            };
+            (name, parts)
+        })
+        .collect()
+}
+
+#[test]
+fn a_ticket_inside_the_type_of_a_field_counts() {
+    // TICKET-1 (S81-103, S81-74): `WasRead` carries the tickets of peek, of the head of the delta
+    // and of the file of a step in `Why`; the read of a tab carries none. A variant with a field named `ticket` has a ticket.
+    let parts = parts_without_a_ticket();
+    assert_eq!(parts["WasRead"], ["WasRead(Why::Tab)"]);
+    assert!(parts["FindPreview"].is_empty() && parts["FilesMarked"].is_empty(), "{parts:?}");
+    assert_eq!(parts["Tick"], ["Tick"]);
+}
+
+#[test]
+fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
+    // TICKET-1, TICKET-2 (S81-74, S81-103): an answer that a newer request can overtake carries a
+    // ticket, and its field takes only the latest one; each other answer of the runtime, or the
+    // part of it with no ticket, is named here with the reason why no older answer can take the
+    // place of a newer one, or as an exception to TICKET-2 that waits for the user.
+    let event = "the news of a service, not the answer of a request";
+    let change = "the end of a change that the core asked for: each is applied once";
+    let once = "asked once, at the start or by one key: no second request overtakes it";
+    let keyed = "matched by the key that it names: an answer for another key does not fill the field";
+    let ordered = "a whole state that the next one replaces, in the order of the lane";
+    let input = "an input of the terminal or of the loop, not the answer of a request";
+    let named: [(&str, &str); 61] = [
+        ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Board", event),
+        ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
+        ("Clipboard", once), ("CommandFailed", change),
+        ("ConfigSet", change),
+        ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
+        ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
+        ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
+        ("Focus", input), ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once),
+        ("Forks", "the answer of one action of the user about the checkouts of the forks: it carries the action that waits for it, which goes on or stops once"),
+        ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
+        ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("KeysWritten", change), ("MusicOutput", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
+        ("Procs", "the news of the source of the processes: one thread scans after another, and each scan is the whole state"),
+        ("Pulse", input), ("QuestionNotSent", change), ("RecapInput", keyed), ("Resize", input),
+        ("ScreenText", "the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
+        ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
+        ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
+        ("UpdateFound", "asked once, at the start: the check for a newer zendo"),
+        ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
+        ("WatchFailed", "the news of the source of the disk: a watch that does not start is told once"),
+        ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),
+    ];
+    let parts = parts_without_a_ticket();
+    let without: Vec<String> = answers_of_the_runtime().iter().flat_map(|name| parts.get(name).cloned().unwrap_or_else(|| vec![name.clone()])).collect();
+    let listed: Vec<String> = named.iter().map(|(name, _)| (*name).to_string()).collect();
+    assert_eq!(without, listed, "an answer of the runtime with no ticket needs its reason in this list");
+}

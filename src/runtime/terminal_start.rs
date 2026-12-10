@@ -1,0 +1,129 @@
+//! The start of the loop of the terminal: the input thread, what the start of the program hands
+//! over, the executor with its services, the writer of the frames, and the first facts of the
+//! terminal.
+use super::effects::run as executor_run;
+use super::frame::Screen;
+use super::send;
+use crate::core::app::{App, Msg};
+use crate::runtime::Executor;
+use crate::runtime::perform::Context;
+use ratatui::crossterm::event::{self, Event};
+use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
+
+/// An input event and the time when the input thread read it: the time of its actions starts
+/// there, so the wait in the queue is in it (RESP-1).
+pub struct Input {
+    pub event: Event,
+    pub read: Instant,
+}
+
+/// Terminal input runs on its own thread.
+pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
+    std::thread::spawn(move || {
+        loop {
+            match event::poll(Duration::from_millis(100)) {
+                Ok(true) => match event::read() {
+                    Ok(event) => {
+                        if tx.send(Input { event, read: Instant::now() }).is_err() {
+                            return;
+                        }
+                    }
+                    Err(_) => return,
+                },
+                Ok(false) => {}
+                Err(_) => return,
+            }
+        }
+    });
+}
+
+/// What the start of the program hands to the loop.
+#[derive(Default)]
+pub struct Start {
+    /// The first commands of the core, from `app::new::init`.
+    pub first: Vec<crate::core::app::Cmd>,
+    /// The check for a newer zendo runs: its answer comes here.
+    pub update: Option<tokio::sync::oneshot::Receiver<Option<String>>>,
+    /// The log of the actions of the user, when the config has it on (TELEM-12).
+    pub telemetry: Option<crate::telemetry::Telemetry>,
+    /// What the exit gave up, for the terminal after it; the last sync of the notes does not run
+    /// then, so that it commits no file halfway through a write (S76-5, S76-7).
+    pub given_up: Option<String>,
+    /// The sync of the notes repository; it stays here for its last run after the loop.
+    pub syncer: Option<crate::setup::sync::Syncer>,
+}
+
+/// The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11), and the
+/// tip menu starts: their commands go after the first commands of the core.
+pub(super) fn started(app: &mut App) -> Vec<crate::core::app::Cmd> {
+    let ((), commands) = super::stepped(crate::core::app::step::run(app, |app, cmds| {
+        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(crate::music::Output::System));
+        crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
+    }));
+    commands
+}
+
+/// The executor of the program with its services, and what the start hands over to it.
+pub(super) fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    begin_with(app, start, results, services)
+}
+
+/// The executor of the program, with the services on the disk.
+fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    // The lock files of the documents are of the user: two zendo of two folders that write one
+    // file wait for each other (WRITE-17).
+    let mut context = Context::new(app.cfg.root.clone());
+    context.locks = crate::atomic::user_locks();
+    Executor::start(context, results)
+}
+
+/// The executor that `build` makes, and what the start of the program hands over to it: the
+/// first commands of the core start, and the answer of the update check comes as a message. A
+/// test gives its own `build`, with fake services, and runs the rest as the program does.
+pub(super) fn begin_with(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>, build: fn(&App, mpsc::UnboundedSender<Msg>) -> Executor) -> Executor {
+    let executor = build(app, results.clone());
+    if let Some(telemetry) = start.telemetry.take() {
+        executor.set_telemetry(telemetry);
+    }
+    if let Some(update) = start.update.take() {
+        tokio::spawn(async move {
+            if let Ok(found) = update.await {
+                let _ = results.send(Msg::UpdateFound(found));
+            }
+        });
+    }
+    executor_run(&executor, std::mem::take(&mut start.first));
+    executor
+}
+
+/// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
+/// protocol, so that the first fit has that size.
+pub(super) fn told_the_terminal(app: &mut App, executor: &Executor, size: Option<ratatui::layout::Size>) {
+    if let Some(size) = size {
+        send(app, executor, Msg::Resize { width: size.width, height: size.height });
+    }
+    send(app, executor, Msg::Keyboard { legacy: !super::kitty() });
+}
+
+/// The writer of the frames takes over the terminal, and the bytes of the loop go to it; the
+/// frames that it wrote come back through the receiver (FRAME-1, FRAME-6).
+pub(super) fn open_screen<B>((term, out, hold): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static, crate::runtime::frames::Hold)) -> Screen
+where
+    B: ratatui::backend::Backend + Send + 'static,
+    B::Error: 'static,
+{
+    let screen = Screen::new(term, out, hold);
+    super::effects::send_to(screen.bytes());
+    screen
+}
+
+/// What the notes sync wants the user to know comes to the core by itself when it changes
+/// (NOTESREP-17, ASYNC-1).
+pub(super) fn tell_the_sync(start: &Start, results: &mpsc::UnboundedSender<Msg>) {
+    if let Some(syncer) = &start.syncer {
+        let told = results.clone();
+        syncer.tell(Box::new(move |label| drop(told.send(Msg::SyncLabel(label)))));
+    }
+}
+

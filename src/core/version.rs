@@ -1,0 +1,79 @@
+//! A newer zendo as a component (COMP-1, COMP-4): what the check of the start found, and the
+//! upgrade at the quit (ADR 0008, CMD-11). The runtime runs the check; its answer comes as a
+//! message, and the parent saves the text and quits (COMP-3).
+
+#[derive(Default)]
+pub struct Update {
+    /// A newer commit on main (short sha), found on start.
+    latest: Option<String>,
+    /// Quit, upgrade, and start again.
+    now: bool,
+    /// A development build that install-dev.sh made: it does not upgrade (CMD-29).
+    dev: bool,
+}
+
+/// What the upgrade of a development build says (CMD-29).
+pub const DEV_BUILD: &str = "a development build does not upgrade: run install-dev.sh";
+
+/// A message of the version.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Msg {
+    /// The answer of the check: the newer commit that it found, or none.
+    Found(Option<String>),
+    /// `[upgrade]`: quit, upgrade, and start again.
+    Upgrade,
+}
+
+/// What the version tells its parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// A line for the status bar: the message names no commit and no key (CMD-11).
+    Flash(String),
+    /// Save the text and quit, so that the upgrade runs.
+    Quit,
+}
+
+impl Update {
+    /// The version of a development build (`dev`) or of an installed one (CMD-29).
+    pub fn of_dev_build(dev: bool) -> Self {
+        Self { dev, ..Self::default() }
+    }
+
+    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+        match msg {
+            Msg::Found(found) => {
+                let newer = self.found(found);
+                newer.then(|| Out::Flash("a new version of zendo is available".into())).into_iter().collect()
+            }
+            Msg::Upgrade if self.dev => vec![Out::Flash(DEV_BUILD.into())],
+            Msg::Upgrade => {
+                self.upgrade();
+                vec![Out::Quit]
+            }
+        }
+    }
+
+    /// The answer of the check: the newer commit that it found, or none. True when it found one.
+    fn found(&mut self, found: Option<String>) -> bool {
+        let newer = found.is_some();
+        self.latest = found.or(self.latest.take());
+        newer
+    }
+
+    pub fn latest(&self) -> Option<&String> {
+        self.latest.as_ref()
+    }
+
+    /// Upgrade after the quit.
+    fn upgrade(&mut self) {
+        self.now = true;
+    }
+
+    pub fn upgrade_now(&self) -> bool {
+        self.now
+    }
+}
+
+#[cfg(test)]
+#[path = "version_tests.rs"]
+mod tests;

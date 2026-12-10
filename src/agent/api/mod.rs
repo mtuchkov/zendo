@@ -8,7 +8,7 @@
 mod ask;
 mod cli;
 
-pub use ask::{Answer, Asker, Question};
+pub use ask::{Answer, Question, ask};
 
 use crate::setup::config::Kind;
 use serde_json::{Value, json};
