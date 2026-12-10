@@ -41,4 +41,4 @@ The version of zendo is the package version in `Cargo.toml`, in the format `MAJO
   `.githooks/version-bump.sh` passes; else the pull request gets the label `version merge failed`
   and a comment, and the workflow skips it until the owner removes the label. It skips the branch
   `fix/issue-N` while issue N has the label `investigate`: the workflow Investigate waits for the
-  checks of its pull request and fixes them itself, the version included.
+  checks of its pull request and fixes them itself, the version included, until they all pass.

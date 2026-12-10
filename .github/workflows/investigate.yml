@@ -5,10 +5,11 @@ name: Investigate
 # for a Feature it suggests the behavior and the requirements in a comment. It never merges: the
 # owner approves the requirements and merges. After it opens the pull request, it waits for all its
 # checks; while one fails it fixes the cause (and merges `main` with a version above it when the
-# version check fails), pushes and waits again, for at most three rounds. The issue keeps the label
-# "investigate" until then, so the workflow Version merge leaves the branch alone. It acts with the
-# token of the owner
-# (ZENDO_AUTOMATION_PAT), so that the checks of the pull request run and the author is the owner.
+# version check fails), pushes and waits again, until every check passes. It stops early only when a
+# fix makes no commit or no check starts; else the timeout of the job ends it. The issue keeps the
+# label "investigate" until then, so the workflow Version merge leaves the branch alone. It acts with
+# the token of the owner (ZENDO_AUTOMATION_PAT), so that the checks of the pull request run and the
+# author is the owner.
 # After a failure the issue keeps the label "queued" and gets "investigation failed": the queue skips
 # it until the owner removes that label.
 
@@ -24,7 +25,7 @@ jobs:
   investigate:
     if: github.event.label.name == 'investigate'
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 360
     permissions:
       contents: read
       issues: write
@@ -136,7 +137,6 @@ jobs:
       env:
         CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         BRANCH: fix/issue-${{ github.event.issue.number }}
-        ROUNDS: "3"
       run: |
         pr=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --base main --head "$BRANCH" --json number -q '.[0].number // ""')
         if [ -z "$pr" ]; then
@@ -186,11 +186,7 @@ jobs:
             exit 1
           fi
           round=$((round + 1))
-          if [ "$round" -gt "$ROUNDS" ]; then
-            gh pr comment "$pr" -R "$GITHUB_REPOSITORY" --body "The checks still fail after $ROUNDS rounds of automatic fixes: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo "::error::the checks of #$pr still fail after $ROUNDS rounds"
-            exit 1
-          fi
+          echo "round $round: fix the failed checks"
           head=$(git rev-parse HEAD)
           for id in $(gh run list -R "$GITHUB_REPOSITORY" --commit "$head" --status failure --json databaseId -q '.[].databaseId'); do
             { echo; echo "=== run $id"; gh run view "$id" -R "$GITHUB_REPOSITORY" --log-failed | tail -n 300; } >> "$report" || true
@@ -222,4 +218,11 @@ jobs:
       run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label investigated
     - name: Keep the issue in the queue and mark the failure
       if: failure() || cancelled()
-      run: gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label queued --add-label "investigation failed"
+      env:
+        BRANCH: fix/issue-${{ github.event.issue.number }}
+      run: |
+        gh issue edit "$N" -R "$GITHUB_REPOSITORY" --remove-label investigate --add-label queued --add-label "investigation failed"
+        pr=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --head "$BRANCH" --json number -q '.[0].number // ""')
+        if [ -n "$pr" ]; then
+          gh pr comment "$pr" -R "$GITHUB_REPOSITORY" --body "The investigation stopped before every check passed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        fi
