@@ -2,7 +2,7 @@
 status: "draft"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.145.24"
+version: "0.145.25"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
 note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review. Revised on 2026-12-10: snapshots replace the evidence tests."
@@ -40,7 +40,8 @@ The milestone is accepted when these tests pass: `the_evidence_comments_hold_at_
 `a_name_that_ends_a_comment_is_skipped`, `a_mark_matches_its_whole_name`,
 `each_picture_after_goes_into_one_pair`, `a_second_picture_after_of_another_case_comes_alone`,
 `a_folder_of_skipped_names_needs_no_gh`, `an_arrow_in_another_file_is_no_warning`,
-`a_stage_word_in_capitals_pairs_with_its_like`,
+`a_stage_word_in_capitals_pairs_with_its_like`, `a_stage_word_in_title_case_pairs_with_its_like`,
+`pictures_after_alone_come_before_the_others`,
 `a_scenario_gets_one_comment_before_and_after`,
 `no_picture_posts_no_comment`, `an_old_gh_posts_nothing_and_names_the_version` (EVID-5, EVID-21),
 and `the_fix_updates_the_snapshots_it_means_to_change` (EVID-31, and the request for words of

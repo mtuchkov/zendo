@@ -113,7 +113,7 @@ $1
 # extension in the same case; with "any", the same extension in any case.
 after_of() {
 	b=${1%.*}
-	case ${b##*-} in BEFORE) word=AFTER ;; *) word=after ;; esac
+	case ${b##*-} in BEFORE) word=AFTER ;; Before) word=After ;; *) word=after ;; esac
 	exact="$(scenario "$1")-$word.${1##*.}"
 	if usable "$exact" && ! taken "$exact"; then printf '%s' "$exact"; return 0; fi
 	[ "$2" = any ] || return 0
@@ -143,23 +143,23 @@ $after
 	done
 done
 
-# Then each picture after that no pair took, alone, and the other pictures by 4.
+# Then each picture after that no pair took, alone.
+for f in "$dir"/*; do
+	usable "$f" && [ "$(stage "$f")" = after ] || continue
+	taken "$f" || seen "$f" || post --attach "$f"
+done
+
+# Then the other pictures, at most 4 in one comment.
 n=0
 for f in "$dir"/*; do
-	usable "$f" || continue
-	case $(stage "$f") in
-	before) continue ;;
-	after) taken "$f" || seen "$f" || post --attach "$f" ;;
-	none)
-		seen "$f" && continue
-		set -- "$@" --attach "$f"
-		n=$((n + 1))
-		if [ "$n" -eq 4 ]; then
-			post "$@"
-			set --
-			n=0
-		fi
-		;;
-	esac
+	usable "$f" && [ "$(stage "$f")" = none ] || continue
+	seen "$f" && continue
+	set -- "$@" --attach "$f"
+	n=$((n + 1))
+	if [ "$n" -eq 4 ]; then
+		post "$@"
+		set --
+		n=0
+	fi
 done
 [ "$n" -eq 0 ] || post "$@"

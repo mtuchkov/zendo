@@ -92,8 +92,10 @@ picture after joins one pair at most, in the case of its picture before when it 
 
 **`a_mark_matches_its_whole_name`**, **`each_picture_after_goes_into_one_pair`**,
 **`a_second_picture_after_of_another_case_comes_alone`**,
-**`a_folder_of_skipped_names_needs_no_gh`**, **`an_arrow_in_another_file_is_no_warning`** and
-**`a_stage_word_in_capitals_pairs_with_its_like`** (unit tests; verify EVID-5, EVID-21)
+**`a_folder_of_skipped_names_needs_no_gh`**, **`an_arrow_in_another_file_is_no_warning`**,
+**`a_stage_word_in_capitals_pairs_with_its_like`**,
+**`a_stage_word_in_title_case_pairs_with_its_like`** and
+**`pictures_after_alone_come_before_the_others`** (unit tests; verify EVID-5, EVID-21)
 
 - Given `a.png` beside `a.png x.png`, two pictures before for one picture after, pictures in two
   cases, and names with `-->`.

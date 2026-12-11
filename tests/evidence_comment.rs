@@ -323,3 +323,25 @@ fn a_stage_word_in_capitals_pairs_with_its_like() {
     let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
     assert_eq!(comments, [vec!["m-BEFORE.png", "m-AFTER.png"], vec!["m-before.png", "m-after.png"]]);
 }
+
+#[test]
+fn a_stage_word_in_title_case_pairs_with_its_like() {
+    // EVID-21: `m-Before.png` pairs with `m-After.png`; `m-after.png` comes alone.
+    let dir = zendo::test_folder::temp("evidence-title-case");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-Before.png", "m-After.png", "m-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-Before.png", "m-After.png"], vec!["m-after.png"]]);
+}
+
+#[test]
+fn pictures_after_alone_come_before_the_others() {
+    // EVID-21: the comments come in the order that the header of the script states.
+    let dir = zendo::test_folder::temp("evidence-order");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "b.png", "c.png", "d.png", "z-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["z-after.png"], vec!["a.png", "b.png", "c.png", "d.png"]]);
+}
