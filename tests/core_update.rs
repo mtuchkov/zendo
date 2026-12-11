@@ -525,7 +525,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 65] = [
+    let named: [(&str, &str); 68] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Base", keyed), ("Board", event),
         ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once),
@@ -542,7 +542,10 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Procs", "the news of the source of the processes: one thread scans after another, and each scan is the whole state"),
         ("Pulse", input), ("QuestionNotSent", change), ("RecapInput", keyed), ("Resize", input),
         ("ScreenText", "the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
-        ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
+        ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event),
+        ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1)"),
+        ("SyntaxesChanged", "the news of the source of the plugin folder of the syntaxes: the core asks for a load (SYNTAX-5)"),
+        ("SyntaxesLoaded", change), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
         ("TreeWatchFailed", "the news of the source of the tree: a watch that does not start is told once"),
         ("TreeWatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the core asks once (FILES-104)"),

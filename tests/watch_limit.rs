@@ -7,7 +7,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::core::app::Msg;
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
@@ -21,8 +21,9 @@ fn asked(name: &str) -> (PathBuf, App) {
     let programs = zendo::core::app::Programs { shell: Some("/bin/sh".into()), home: Some(home), ..Default::default() };
     let mut a = App::new(zendo::core::app::Config { programs, ..common::config(&root) }).unwrap();
     a.send(Msg::TreeWatchLimit { folders: 10_474, limit: Some(8_192) });
-    // The keys of the first second answer nothing (FILES-105).
-    std::thread::sleep(zendo::core::watch_limit::GRACE + Duration::from_millis(100));
+    // The keys of the first second answer nothing (FILES-105): the second passes on the clock of
+    // the driver.
+    a.pass(zendo::core::watch_limit::GRACE + Duration::from_millis(100));
     (root, a)
 }
 
@@ -33,14 +34,9 @@ fn screen(a: &mut App) -> String {
     (0..buf.area.height).map(|y| (0..buf.area.width).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>() + "\n").collect()
 }
 
-/// Tick until `done` holds, at most `secs` seconds.
-fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(secs);
-    while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", a.terminal_text(shell(0)));
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+/// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the F5 terminal.
+fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    tick_until_told(a, what, done, |a| a.terminal_text(shell(0)));
 }
 
 // FILES-104, FILES-105: the question names the folders, the limit and the new limit, with its three
@@ -64,12 +60,16 @@ async fn permanent_types_the_command_in_f5() {
     a.on_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE));
     assert!(zendo::core::app::watch_limit::limit_question(&a).is_none(), "the question closes");
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal shows");
-    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains("90-zendo-inotify.conf"));
+    wait(&mut a, "the command in the F5 terminal", |a| a.terminal_text(shell(0)).contains("90-zendo-inotify.conf"));
     let text = a.terminal_text(shell(0));
     assert!(text.contains("echo fs.inotify.max_user_watches=32768 | sudo tee /etc/sysctl.d/90-zendo-inotify.conf"), "{text}");
-    std::thread::sleep(Duration::from_millis(300));
-    a.tick();
-    assert!(!a.terminal_text(shell(0)).contains("[sudo]") && !a.agent.cli().busy(0), "typed, not run:\n{}", a.terminal_text(shell(0)));
+    // A mark typed after the command comes on its line only while the command waits there: a
+    // command that ran would have ended the line, or would read the mark as a password unseen.
+    a.term_write(shell(0), b" #typed-after");
+    wait(&mut a, "the mark after the command", |a| a.terminal_text(shell(0)).contains("#typed-after"));
+    let text = a.terminal_text(shell(0));
+    let one_line = text.lines().any(|l| l.contains("90-zendo-inotify.conf #typed-after"));
+    assert!(one_line && !text.contains("[sudo]") && !a.agent.cli().busy(0), "typed, not run:\n{text}");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -84,7 +84,7 @@ async fn a_click_on_until_restart_types_sysctl() {
     for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
         a.on_mouse(MouseEvent { kind, column, row: row as u16, modifiers: KeyModifiers::NONE });
     }
-    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains("sudo sysctl -w fs.inotify.max_user_watches=32768"));
+    wait(&mut a, "sysctl -w in the F5 terminal", |a| a.terminal_text(shell(0)).contains("sudo sysctl -w fs.inotify.max_user_watches=32768"));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -117,8 +117,9 @@ fn a_key_typed_as_the_question_opens_answers_nothing() {
 async fn busy_terminals_show_the_command() {
     let (root, mut a) = asked("watch-limit-busy");
     for i in 0..5 {
-        a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "sleep 30".into(), run: true }));
-        wait(&mut a, 10, |a| a.agent.cli().busy(i));
+        // A command that runs until its input ends: the stop at the end of the test.
+        a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "cat >/dev/null".into(), run: true }));
+        wait(&mut a, "the terminal runs its command", |a| a.agent.cli().busy(i));
     }
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     let flash = a.status.flash().as_ref().map(|(text, _)| text.to_string()).unwrap_or_default();

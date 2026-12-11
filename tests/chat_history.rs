@@ -14,7 +14,7 @@ async fn send(a: &mut App, q: &str) {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, |a| a.agent.threads().values().all(|t| t.busy.is_none())).await;
+    until(a, "the end of each turn", |a| a.agent.threads().values().all(|t| t.busy.is_none())).await;
 }
 
 fn input(a: &App) -> String {
@@ -185,7 +185,7 @@ async fn new_waits_for_the_turn_end() {
     key(&mut a, KeyCode::Enter);
     let kept = a.agent.threads().get(&zendo::core::app::info::key(&a)).is_some_and(|t| t.busy.is_some() && t.queue.len() == 1 && t.items.iter().any(|i| matches!(i, Item::User(q) if q == "first question")));
     assert!(kept, "the turn keeps its thread, and `/new` waits");
-    until(&mut a, |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, "the end of each turn and queue", |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: after the turn"), "{}", last.1);
@@ -216,7 +216,7 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "what next?");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    until(&mut a, "the end of each turn and queue", |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
     let p = prompts(&root);
     let (first, last) = (&p[0], p.last().unwrap());
     assert!(last.1.ends_with("Question: what next?"), "{}", last.1);
@@ -254,7 +254,7 @@ async fn new_does_not_go_to_claude_code() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
     a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");

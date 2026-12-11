@@ -419,7 +419,7 @@ async fn the_name_model_titles_the_note_after_three_lines() {
     alt(&mut a, 'n');
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
-    until(&mut a, |a| a.docs.writer().editor().lines[0].len() > 2).await;
+    until(&mut a, "the title in the first line", |a| a.docs.writer().editor().lines[0].len() > 2).await;
     assert_eq!(a.docs.writer().editor().lines[..2], ["# Mock title of 3 lines".to_string(), String::new()], "the title and an empty line");
     assert_eq!((a.docs.writer().editor().row, a.docs.writer().editor().col), (4, 5), "the cursor on the same char");
     typ(&mut a, " tea.");
@@ -446,16 +446,16 @@ async fn closing_the_float_titles_or_updates_the_note() {
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
     key(&mut a, KeyCode::Esc);
-    until(&mut a, |_| note_with(&root, "mock-title-of-1-lines").is_some()).await;
+    until(&mut a, "the note with the title of 1 line", |_| note_with(&root, "mock-title-of-1-lines").is_some()).await;
     assert!(note_with(&root, "mock-title-of-1-lines").unwrap().starts_with("# Mock title of 1 lines\n\nOnly one line."));
     alt(&mut a, 'n');
     lines(&mut a, &["Cups.", "Pots.", "Leaves."]);
     a.save();
-    until(&mut a, |a| a.docs.writer().editor().lines[0].len() > 2).await;
+    until(&mut a, "the title in the first line", |a| a.docs.writer().editor().lines[0].len() > 2).await;
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "Water.");
     key(&mut a, KeyCode::Esc);
-    until(&mut a, |_| note_with(&root, "mock-title-of-4-lines").is_some()).await;
+    until(&mut a, "the note with the title of 4 lines", |_| note_with(&root, "mock-title-of-4-lines").is_some()).await;
     assert!(note_with(&root, "mock-title-of-4-lines").unwrap().starts_with("# Mock title of 4 lines\n"));
     assert!(note_with(&root, "mine").is_some_and(|t| t.starts_with("# Mine\n")), "the title of the user stays: {:?}", notes(&root));
     a.stop_all();
@@ -494,7 +494,7 @@ async fn the_api_titles_the_note_after_three_lines() {
     alt(&mut a, 'n');
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
-    until(&mut a, |a| a.docs.writer().editor().lines[0].len() > 2).await;
+    until(&mut a, "the title in the first line", |a| a.docs.writer().editor().lines[0].len() > 2).await;
     assert_eq!(a.docs.writer().editor().lines[0], "# Kinds of tea");
     let asked = cli.asked();
     assert_eq!(asked.len(), 1, "{asked:#?}");
@@ -516,7 +516,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     alt(&mut a, 'n');
     typ(&mut a, "Only one line.");
     key(&mut a, KeyCode::Esc);
-    until(&mut a, |_| note_with(&root, "single-sentence").is_some()).await;
+    until(&mut a, "the note with the title of one sentence", |_| note_with(&root, "single-sentence").is_some()).await;
     assert!(note_with(&root, "single-sentence").unwrap().starts_with("# Single sentence\n\nOnly one line."));
     assert_eq!(cli.asked().len(), 1);
     assert!(!a.agent.link().running(), "the agent does not start for a title");
@@ -761,11 +761,11 @@ fn app_with_off(root: &std::path::Path, off: &str) -> App {
     App::new(zendo::core::app::Config { agent_env, offline, ..config(root) }).unwrap()
 }
 
-/// A few ticks of `a`, for a test that waits for nothing to happen.
-async fn idle(a: &mut App) {
+/// A few ticks of `a`, for a test that waits for nothing to happen: the core asks for a title in
+/// a step, so the test counts the steps; the commands of each step are done at once.
+fn idle(a: &mut App) {
     for _ in 0..20 {
         a.tick();
-        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
     }
 }
 
@@ -784,7 +784,9 @@ async fn a_broken_strict_setting_names_no_note() {
         lines(&mut a, &["Green tea.", "Black tea.", "White"]);
         a.save();
         key(&mut a, KeyCode::Esc);
-        idle(&mut a).await;
+        idle(&mut a);
+        // A question would wait for its answer, which the test does not take.
+        assert!(a.agent.link().api_asks().is_empty(), "{off}: no question to the light model");
         assert!(cli.asked().is_empty(), "{off}: {:#?}", cli.asked());
         assert!(!a.agent.link().running(), "{off}: no agent starts for a title");
         assert!(note_with(&root, "leaked").is_none(), "{off}");

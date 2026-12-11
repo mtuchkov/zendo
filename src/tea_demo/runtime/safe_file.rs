@@ -57,7 +57,7 @@ impl SafeFile {
         for _ in 0..LOCK_TRIES {
             match file.try_lock() {
                 Ok(()) => return Ok(file),
-                Err(TryLockError::WouldBlock) => std::thread::sleep(LOCK_PAUSE),
+                Err(TryLockError::WouldBlock) => pause(),
                 Err(TryLockError::Error(error)) => return Err(error),
             }
         }
@@ -244,6 +244,30 @@ fn found<T>(result: io::Result<T>) -> io::Result<Option<T>> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// The pause between two tries of the lock. In a test, the first pause of a thread tells the test
+/// that the thread waits for the lock, and waits until the test lets it go on.
+fn pause() {
+    #[cfg(test)]
+    if let Some((tell, gate)) = FIRST_PAUSE.with(std::cell::RefCell::take) {
+        let _ = tell.send(());
+        let _ = gate.recv();
+    }
+    std::thread::sleep(LOCK_PAUSE);
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What the first pause of this thread tells, and the gate where it waits.
+    static FIRST_PAUSE: std::cell::RefCell<Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The first pause of this thread between two tries of the lock sends to `tell`, then waits
+/// until `gate` gets a message or closes.
+#[cfg(test)]
+fn on_first_pause(tell: std::sync::mpsc::Sender<()>, gate: std::sync::mpsc::Receiver<()>) {
+    FIRST_PAUSE.with(|first| *first.borrow_mut() = Some((tell, gate)));
 }
 
 /// Writes `content` to the disk. `mode` is for a file that the call creates; a file that is

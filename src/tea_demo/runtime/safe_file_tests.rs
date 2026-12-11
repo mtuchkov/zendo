@@ -70,10 +70,16 @@ fn the_write_holds_the_lock() {
     let held = fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("state.toml.lock")).unwrap();
     held.lock().unwrap();
     let path = dir.join("state.toml");
-    let writer = std::thread::spawn(move || SafeFile::new(path).write("one", None).unwrap());
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    assert!(!writer.is_finished());
+    // The write stops at its first pause between two tries of the lock, until the test lets it go.
+    let ((tell, paused), (go, gate)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
+    let writer = std::thread::spawn(move || {
+        super::on_first_pause(tell, gate);
+        SafeFile::new(path).write("one", None).unwrap()
+    });
+    assert_eq!(paused.recv_timeout(super::super::test_folder::WITHIN), Ok(()), "the write did not wait for the lock");
+    assert!(!dir.join("state.toml").exists(), "the write waits");
     drop(held);
+    drop(go);
     assert_eq!(writer.join().unwrap(), Written::Done(hash("one")));
     fs::remove_dir_all(dir).unwrap();
 }

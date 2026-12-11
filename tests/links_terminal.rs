@@ -84,26 +84,19 @@ fn cell(screen: &Mutex<vt100::Parser>, text: &str, at: usize) -> (usize, usize) 
     (rows[y][..rows[y].rfind(text).unwrap()].chars().count() + at + 1, y + 1)
 }
 
-/// The bytes of a click with the left button at `(x, y)` in SGR mouse reports (mode 1006), with
-/// ctrl (`16`) or without: the press, then the release.
-fn click(keys: &mut dyn Write, at: (usize, usize), ctrl: bool) {
-    button(keys, at, ctrl, true);
-    std::thread::sleep(Duration::from_millis(100));
-    button(keys, at, ctrl, false);
-}
-
-/// The bytes of a press (`down`) or a release of the left button at `(x, y)`, with ctrl or
-/// without.
+/// The bytes of a press (`down`) or a release of the left button at `(x, y)` in SGR mouse reports
+/// (mode 1006), with ctrl (`16`) or without.
 fn button(keys: &mut dyn Write, (x, y): (usize, usize), ctrl: bool, down: bool) {
     let (button, end) = (if ctrl { 16 } else { 0 }, if down { 'M' } else { 'm' });
     keys.write_all(format!("\x1b[<{button};{x};{y}{end}").as_bytes()).unwrap();
     keys.flush().unwrap();
 }
 
+/// The bytes of keys. The program takes the keys in their order: a test waits only for what a
+/// key shows.
 fn write(keys: &mut dyn Write, bytes: &[u8]) {
     keys.write_all(bytes).unwrap();
     keys.flush().unwrap();
-    std::thread::sleep(Duration::from_millis(300));
 }
 
 // LINK-1, LINK-2, LINK-4, LINK-9, PANES-45: the transcript shows the markdown links of the agent
@@ -119,8 +112,11 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     until("the note of the start shows", &screen, || shows("first line"));
     // The chat on, the input, a question, and the answer of the mock agent.
     write(&mut keys, b"c");
+    until("the input of the chat has the keys", &screen, || shows("CHAT"));
     write(&mut keys, b"\t");
+    until("the transcript has the keys", &screen, || shows("TRANSCRIPT"));
     write(&mut keys, b"i");
+    until("the input has the keys", &screen, || shows("CHAT") && !shows("TRANSCRIPT"));
     // The open document goes with the question: `down` to the chat tools, `space` selects it, and
     // `k` goes back to the input (TOOLS-4, TOOLS-6, TOOLS-8).
     write(&mut keys, b"\x1b[B");
@@ -145,11 +141,19 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     button(&mut keys, faq, true, true);
     taken("a ctrl-press on a link");
     button(&mut keys, faq, true, false);
-    // The ctrl-click opens another address than the plain click, later: an open of the plain
-    // click is in the log before it.
+    // The ctrl-click opens another address than the plain click, later. The program does not
+    // wait for the program of the system, so an open of the plain click could reach the log after
+    // this check: the check of LINK-9 that holds is the one of the core with an opener of the test,
+    // `tests/links.rs` `a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection`; this one
+    // shows the path through the terminal.
     until("the web address goes to the program of the system", &screen, || opened().contains("https://example.com/faq"));
     assert_eq!(opened(), "https://example.com/faq\n", "only the ctrl-click opens, not the plain click (LINK-9)");
-    click(&mut keys, cell(&screen, "b.rs", 1), true);
+    write(&mut keys, b"i");
+    until("the input has the keys again", &screen, || !shows("TRANSCRIPT"));
+    let file = cell(&screen, "b.rs", 1);
+    button(&mut keys, file, true, true);
+    taken("a ctrl-press on a link to a file");
+    button(&mut keys, file, true, false);
     until("the file opens in a tab at line 40", &screen, || shows("b.rs ×") && shows("40 fn g40() {}"));
     assert_eq!(opened(), "https://example.com/faq\n", "a file opens in a tab, not in the program of the system");
     let _ = child.kill();

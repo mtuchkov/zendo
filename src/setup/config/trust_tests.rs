@@ -635,13 +635,13 @@ fn a_held_config_keeps_the_answer_for_this_run_with_no_wait() {
     std::fs::write(path.with_file_name("config.toml~~"), "sound = false\n").unwrap();
     std::fs::write(&path, "sou").unwrap();
     let _ = UserConfig::read_in(&locks, &path);
-    let start = std::time::Instant::now();
+    let before = crate::atomic::pauses();
     let (yes, said) = run(&path, &main, false, Some("y\n"));
-    let took = start.elapsed();
+    let paused = crate::atomic::pauses() - before;
     drop(held);
     assert!(yes.is_ok_and(|env| env.untrusted.is_none()), "the answer counts for this run");
     assert!(said.contains("a second zendo holds its lock") && said.contains("this run only"), "{said}");
-    assert!(took < std::time::Duration::from_millis(500), "no wait for the lock: {took:?}");
+    assert_eq!(paused, 0, "no wait for the lock: the run paused for another try");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "sou", "the config stays");
 }
 

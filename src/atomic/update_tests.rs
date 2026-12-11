@@ -27,6 +27,18 @@ fn an_update_waits_for_a_write_halfway() {
     assert!(!super::super::backup_of(&path).exists(), "no backup stays");
 }
 
+// WRITE-17, A3R-1: the second zendo lets its lock go when the writer met the lock, not after a
+// time: a reader with two tries of the lock, one pause between them, reads the whole text on any
+// machine, however slow or busy.
+#[test]
+fn the_second_zendo_lets_go_when_the_writer_waits() {
+    let (locks, path) = fresh("lets-go");
+    std::fs::write(&path, "sound = true\n").unwrap();
+    let (read, held) = meet_halfway(&locks, &path, Some(b"sou"), b"sound = false\n", || super::super::read_within(&locks, &path, 2));
+    assert_eq!(read.map_err(|e| e.to_string()), Ok(b"sound = false\n".to_vec()));
+    assert!(!held, "the lock was free at the second try");
+}
+
 // WRITE-17, A3R-1: two changes of one file at one time: both stay.
 #[test]
 fn two_updates_at_one_time_keep_both_changes() {

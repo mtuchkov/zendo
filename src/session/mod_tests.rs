@@ -9,9 +9,27 @@ fn folder(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// True when the terminals woke the loop within `wait`; a wake that came before counts too.
+/// True when the terminals woke the loop within `wait`; a wake that came before counts too. The
+/// wait looks at the wake first, so a wait of zero tells whether a wake waits now.
 async fn woke(notify: &tokio::sync::Notify, wait: Duration) -> bool {
     tokio::time::timeout(wait, notify.notified()).await.is_ok()
+}
+
+/// What the shell prints for `printed(…, word)`: a sum that the shell computes, so that the typed
+/// command does not show it. A shell without line editing, as `dash`, the `/bin/sh` of Ubuntu,
+/// does not echo the text itself: the terminal echoes a text typed before the first prompt above
+/// that prompt, and the output then follows the prompt on its line.
+fn output_of(word: &str) -> String {
+    format!("{word}-42")
+}
+
+/// Runs `echo word-$((6*7))` in the shell of slot `n`, and waits until the output of the command is
+/// on its screen. The output of each command before it went through the thread of the output
+/// first, with its wake, if any.
+fn printed(s: &Sessions, n: usize, word: &str) {
+    s.write(n, format!("echo {word}-$((6*7))\r").as_bytes());
+    let out = output_of(word);
+    crate::testing::waits::wait_until_telling(&format!("the output {out} of the shell"), || s.text(n).contains(&out), || format!("the screen:\n{}", s.text(n)));
 }
 
 // SUB-2, ASYNC-7: the output of a terminal wakes the loop only while the model watches its
@@ -23,20 +41,22 @@ async fn only_a_watched_terminal_wakes_the_loop() {
     let mut s = Sessions::default();
     let n = shell(0);
     s.open_shell(0, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 40)).unwrap();
-    s.write(n, b"echo first\r");
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert!(!woke(&s.notify, Duration::from_millis(200)).await, "a terminal that the model does not watch printed and woke the loop");
+    printed(&s, n, "first");
+    printed(&s, n, "first-done");
+    assert!(!woke(&s.notify, Duration::ZERO).await, "a terminal that the model does not watch printed and woke the loop");
     s.watch(n, true);
-    assert!(woke(&s.notify, Duration::from_millis(200)).await, "a new watch asks for a snapshot");
+    assert!(woke(&s.notify, crate::testing::waits::WITHIN).await, "a new watch asks for a snapshot");
     s.write(n, b"echo second\r");
-    assert!(woke(&s.notify, Duration::from_secs(5)).await, "a watched terminal printed");
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    let _ = woke(&s.notify, Duration::from_millis(10)).await;
+    assert!(woke(&s.notify, crate::testing::waits::WITHIN).await, "a watched terminal printed");
+    printed(&s, n, "second");
     s.watch(n, false);
-    s.write(n, b"echo third\r");
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert!(!woke(&s.notify, Duration::from_millis(200)).await, "the watch ended, and the output woke the loop");
-    assert!(s.text(n).contains("third"), "the screen of the service still follows the output: {}", s.text(n));
+    // The output of the watched command and its wakes are over when a later output is there.
+    printed(&s, n, "between");
+    let _ = woke(&s.notify, Duration::ZERO).await;
+    printed(&s, n, "third");
+    printed(&s, n, "third-done");
+    assert!(!woke(&s.notify, Duration::ZERO).await, "the watch ended, and the output woke the loop");
+    assert!(s.text(n).contains(&output_of("third-done")), "the screen of the service still follows the output: {}", s.text(n));
     s.stop_all();
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -64,9 +84,9 @@ async fn a_shell_tells_its_prompt_and_its_end() {
     let n = shell(1);
     s.open_shell(1, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
     s.put(1, "echo put-$((40+2))", true);
-    assert!(news_until(&mut s, Duration::from_secs(10), |s, _| s.text(n).contains("put-42")).await, "the text went in: {}", s.text(n));
+    assert!(news_until(&mut s, crate::testing::waits::WITHIN, |s, _| s.text(n).contains("put-42")).await, "the text went in: {}", s.text(n));
     s.write(n, b"exit\r");
-    assert!(news_until(&mut s, Duration::from_secs(10), |_, news| news.ended == [n]).await, "the end came");
+    assert!(news_until(&mut s, crate::testing::waits::WITHIN, |_, news| news.ended == [n]).await, "the end came");
     assert!(!s.running(n));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -91,58 +111,73 @@ fn gone(pid: u32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/stat")).map_or(true, |stat| stat.rsplit(')').next().is_some_and(|rest| rest.trim_start().starts_with('Z')))
 }
 
+/// The signals that wait for the process `pid` and that it does not ignore: the bits of `SigPnd`
+/// and `ShdPnd` of its status that are not in `SigIgn`, less the signals whose default is to do
+/// nothing (SIGCHLD, SIGCONT, SIGURG, SIGWINCH). A signal of `kill` or `killpg`, as the end
+/// sends, waits in `ShdPnd` of the process until it ends and is reaped: a signal of `tkill` to
+/// one thread would wait only in `SigPnd` of that thread, and could go unseen here.
+fn pending(pid: u32) -> u64 {
+    const HARMLESS: u64 = 1 << (17 - 1) | 1 << (18 - 1) | 1 << (23 - 1) | 1 << (28 - 1);
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+    let mask = |name: &str| status.lines().find_map(|line| line.strip_prefix(name)).and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok()).unwrap_or(0);
+    (mask("SigPnd:") | mask("ShdPnd:")) & !mask("SigIgn:") & !HARMLESS
+}
+
+/// The process `pid` is gone, or a kill waits for it: a kill that the end sent has landed (see
+/// `pending`).
+fn killed(pid: u32) -> bool {
+    const KILL: u64 = 1 << (9 - 1);
+    gone(pid) || pending(pid) & KILL != 0
+}
+
 /// A terminal whose shell ignores the hang-up and keeps a loop running; its pid.
-async fn stubborn(s: &mut Sessions, dir: &std::path::Path, i: usize) -> u32 {
+fn stubborn(s: &mut Sessions, dir: &std::path::Path, i: usize) -> u32 {
     s.open_shell(i, dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
     s.write(shell(i), b"trap '' HUP; while :; do sleep 0.1; done\r");
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    s.cli(shell(i)).and_then(Cli::pid).expect("a shell")
+    let pid = s.cli(shell(i)).and_then(Cli::pid).expect("a shell");
+    assert!(ignores_the_hang_up(pid), "the shell ignores the hang-up");
+    pid
+}
+
+/// The pid that a program of the test wrote to `file`, when it is there.
+fn pid_in(file: &std::path::Path) -> u32 {
+    crate::testing::waits::wait_until(&format!("the pid in {}", file.display()), || std::fs::read_to_string(file).is_ok_and(|t| !t.trim().is_empty()));
+    std::fs::read_to_string(file).unwrap().trim().parse().unwrap()
 }
 
 // SESSIONS-19, TERM-18 (S81-53): at the end of the exit, a program that ignores the hang-up does
 // not outlive zendo: the end waits for the programs within its limit, and kills the ones left.
-#[tokio::test]
-async fn the_end_stops_a_program_that_ignores_the_hang_up() {
+#[test]
+fn the_end_stops_a_program_that_ignores_the_hang_up() {
     let dir = folder("stubborn");
     let mut s = Sessions::default();
-    let programs = [stubborn(&mut s, &dir, 3).await, stubborn(&mut s, &dir, 4).await];
-    s.finish(std::time::Instant::now() + Duration::from_secs(5));
+    let programs = [stubborn(&mut s, &dir, 3), stubborn(&mut s, &dir, 4)];
+    s.finish(std::time::Instant::now() + crate::testing::waits::WITHIN);
     assert!(programs.into_iter().all(gone), "the programs ended within the limit");
     let mut late = Sessions::default();
-    let killed_late = stubborn(&mut late, &dir, 0).await;
+    let killed_late = stubborn(&mut late, &dir, 0);
+    // As zendo exits now: the end kills the program itself, before the grace of the waiter ends.
     late.finish(std::time::Instant::now());
-    // As zendo exits now: the kill comes before the grace of the waiter (200 ms) ends.
-    let until = std::time::Instant::now() + Duration::from_millis(150);
-    while !gone(killed_late) && std::time::Instant::now() < until {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    assert!(gone(killed_late), "the end of the limit killed the program");
+    assert!(killed(killed_late), "the end of the limit killed the program");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 // SESSIONS-19, TERM-18 (S81-70, S81-71): the end of the limit also kills the command that runs in
 // the foreground of a terminal, in a group of its own, though its shell ended at the hang-up and
 // the command ignores it.
-#[tokio::test]
-async fn the_end_kills_the_foreground_command_of_a_terminal() {
+#[test]
+fn the_end_kills_the_foreground_command_of_a_terminal() {
     let dir = folder("foreground");
     let mut s = Sessions::default();
     let pid_file = dir.join("job.pid");
     s.open_shell(2, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    crate::testing::waits::wait_until("the prompt of the shell", || !s.text(shell(2)).trim().is_empty());
     let job = format!("sh -c 'echo $$ > {}; trap \"\" HUP; while :; do sleep 0.1; done'\r", pid_file.display());
     s.write(shell(2), job.as_bytes());
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    while std::fs::read_to_string(&pid_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    let job: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    let job = pid_in(&pid_file);
+    assert!(ignores_the_hang_up(job), "the command ignores the hang-up");
     s.finish(std::time::Instant::now() + Duration::from_millis(500));
-    let until = std::time::Instant::now() + Duration::from_millis(300);
-    while !gone(job) && std::time::Instant::now() < until {
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    let left = !gone(job);
+    let left = !killed(job);
     if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(job).unwrap_or(0)).filter(|_| left) {
         let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
     }
@@ -163,25 +198,22 @@ fn stranger() -> std::process::Child {
     sleep.spawn().expect("a process of the test")
 }
 
-/// True when the process `pid` ignores the hang-up, within 10 s: the pid file of a `nohup` child
+/// True when the process `pid` ignores the hang-up, within `WITHIN`: the pid file of a `nohup` child
 /// is written at its fork, and `nohup` sets the hang-up aside only later. An end before that kills
 /// the child, so a test waits for it (the bit of SIGHUP in `SigIgn` of its status).
 fn ignores_the_hang_up(pid: u32) -> bool {
-    let ignores = || {
-        let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
-        status.lines().find_map(|line| line.strip_prefix("SigIgn:")).and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok()).is_some_and(|mask| mask & 1 == 1)
-    };
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    while !ignores() && std::time::Instant::now() < until {
+    let until = std::time::Instant::now() + crate::testing::waits::WITHIN;
+    while !crate::testing::waits::ignores_hang_up(pid) && std::time::Instant::now() < until {
         std::thread::sleep(Duration::from_millis(10));
     }
-    ignores()
+    crate::testing::waits::ignores_hang_up(pid)
 }
 
-/// The process `pid` is there and not a zombie, after a moment for a kill to land.
+/// The process `pid` is there, not a zombie, and no signal that would end it waits for it: the
+/// signals of the end are sent before it returns, so one that the end sent shows at once (see
+/// `pending`).
 fn alive(pid: u32) -> bool {
-    std::thread::sleep(Duration::from_millis(150));
-    !gone(pid)
+    !gone(pid) && pending(pid) == 0
 }
 
 // SESSIONS-19 (S81-100): the end does not kill the group of a program that its waiter reaped: an
@@ -207,11 +239,7 @@ fn a_nohup_child_of_the_program_survives_the_end() {
     let script = format!("nohup sleep 1000 >/dev/null 2>&1 & echo $! > {}; exec sleep 1000", pid_file.display());
     let mut s = Sessions::default();
     s.slots[0] = Some(Cli::of_script(&script));
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    while std::fs::read_to_string(&pid_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    let child = pid_in(&pid_file);
     assert!(ignores_the_hang_up(child), "nohup set its child out of the hang-up");
     s.finish(std::time::Instant::now() + Duration::from_secs(2));
     let survived = alive(child);
@@ -231,11 +259,7 @@ fn the_kill_of_a_program_spares_its_nohup_child() {
     let script = format!("trap '' HUP; nohup sleep 1000 >/dev/null 2>&1 & echo $! > {}; exec sleep 1000", pid_file.display());
     let mut s = Sessions::default();
     s.slots[0] = Some(Cli::of_script(&script));
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    while std::fs::read_to_string(&pid_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let child: u32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+    let child = pid_in(&pid_file);
     assert!(ignores_the_hang_up(child), "nohup set its child out of the hang-up");
     s.finish(std::time::Instant::now());
     let survived = alive(child);
@@ -268,10 +292,7 @@ fn a_stop_with_nothing_left_keeps_no_id() {
     let mut s = Sessions::default();
     s.slots[0] = Some(Cli::of_script("exec sleep 1000"));
     s.stop_all();
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    while s.stopped.iter().any(|program| !program.reaped.load(std::sync::atomic::Ordering::SeqCst)) && std::time::Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    crate::testing::waits::wait_until("the waiter reaps the stopped program", || s.stopped.iter().all(|program| program.reaped.load(std::sync::atomic::Ordering::SeqCst)));
     assert_eq!(s.stopped.len(), 1, "the stop waits for the end of the exit");
     s.stop_all();
     assert!(s.stopped.is_empty(), "the program and its group are gone: no id stays");
@@ -293,15 +314,11 @@ fn the_end_kills_no_reaped_pid() {
         sh.pre_exec(|| rustix::process::setsid().map(drop).map_err(std::io::Error::from));
     }
     let mut leader = sh.spawn().expect("a process of the test");
-    let until = std::time::Instant::now() + Duration::from_secs(10);
-    while std::fs::read_to_string(&job_file).map_or(true, |t| t.trim().is_empty()) && std::time::Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let job: i32 = std::fs::read_to_string(&job_file).unwrap().trim().parse().unwrap();
+    let job = i32::try_from(pid_in(&job_file)).unwrap();
     let mut s = Sessions::default();
     s.stopped.push(stops::Stopped { pid: Some(leader.id()), master: None, foreground: Some(job), reaped: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)) });
     s.finish(std::time::Instant::now());
-    let (survived, job_gone) = (alive(leader.id()), gone(u32::try_from(job).unwrap()));
+    let (survived, job_gone) = (alive(leader.id()), killed(u32::try_from(job).unwrap()));
     let _ = leader.kill();
     let _ = leader.wait();
     if let Some(pid) = rustix::process::Pid::from_raw(job) {

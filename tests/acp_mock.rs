@@ -1,5 +1,7 @@
 //! The ACP client against the mock agent: prompt, stream, permission, resume.
 
+mod common;
+
 use zendo::agent::{self, Cmd, Event};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -13,7 +15,7 @@ fn tmpdir(name: &str) -> PathBuf {
 }
 
 async fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-    tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("timeout").expect("closed")
+    tokio::time::timeout(common::WITHIN, rx.recv()).await.expect("not within WITHIN: the next event of the agent").expect("closed")
 }
 
 fn mock() -> String {
@@ -164,8 +166,9 @@ async fn replaced_and_forgotten_sessions_are_closed() {
         }
     }
     h.send(Cmd::Forget { key: "(recap) name 1".into() });
-    let end = std::time::Instant::now() + Duration::from_secs(10);
-    while closed(&log).len() < 2 && std::time::Instant::now() < end {
+    let end = std::time::Instant::now() + common::WITHIN;
+    while closed(&log).len() < 2 {
+        assert!(std::time::Instant::now() < end, "not within {:?}: both sessions closed: {:?}", common::WITHIN, closed(&log));
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert_eq!(closed(&log), ids, "the replaced session, then the forgotten one");

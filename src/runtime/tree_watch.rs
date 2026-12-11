@@ -47,6 +47,8 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sink: Unbounded
     let (mut watching, mut known, mut revs) = (Watching::new(backend), None::<Known>, 0);
     loop {
         let Some(scan) = watched(&wanted).filter(|_| !sink.is_closed()) else { return };
+        #[cfg(test)]
+        round(&scan.root);
         let interval = interval(watching.on(), &scan.want, every);
         let mut now = match known.take() {
             Some(k) if k.scan == scan && !k.due(interval) => k,
@@ -194,6 +196,27 @@ impl Known {
         let named_files = named_of(&self.scan);
         Scanned { scan: self.scan.clone(), files: self.walked.files.clone(), dirs, notes_files: self.notes_files.clone(), named_files, changes: None, made: Default::default(), against: None }
     }
+}
+
+/// The rounds of the sources of the tree so far, by their roots: a test counts the steps of its
+/// source.
+#[cfg(test)]
+static ROUNDS: std::sync::Mutex<Vec<(PathBuf, usize)>> = std::sync::Mutex::new(Vec::new());
+
+/// A source of the tree of `root` begins a round.
+#[cfg(test)]
+fn round(root: &Path) {
+    let mut rounds = ROUNDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    match rounds.iter_mut().find(|(known, _)| known == root) {
+        Some((_, count)) => *count += 1,
+        None => rounds.push((root.to_path_buf(), 1)),
+    }
+}
+
+/// The rounds that the source of the tree of `root` began so far.
+#[cfg(test)]
+pub(crate) fn rounds(root: &Path) -> usize {
+    ROUNDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
 }
 
 #[cfg(test)]

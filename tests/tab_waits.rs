@@ -69,7 +69,7 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
-    std::thread::sleep(Duration::from_millis(300));
+    after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(8));
     a.tick();
     assert_eq!(a.state.session, 2);
@@ -77,7 +77,7 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     a.open_file(root.join("docs/c.md"));
     a.tick();
     assert_eq!(tabs(&a).0, ["docs/c.md"], "session 2 has the document of the tree");
-    std::thread::sleep(Duration::from_millis(300));
+    after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(6));
     a.tick();
     assert_eq!(a.state.session, 0);
@@ -348,8 +348,8 @@ async fn a_tab_of_a_file_that_a_look_found_gone_says_it_is_not_here() {
 async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
     let root = scratch("last-doc");
     let mut a = on_a(&root);
-    std::thread::sleep(Duration::from_millis(300));
-    let at = Instant::now();
+    // The key comes after a pause, on the clock of the driver.
+    let at = a.now().instant + Duration::from_millis(300);
     a.commands_of(Msg::Key(KeyEvent::new(KeyCode::F(8), KeyModifiers::NONE)), clock::at(at));
     a.commands_of(Msg::Tick, clock::at(at + Duration::from_millis(400)));
     assert_eq!(a.state.session, 2);

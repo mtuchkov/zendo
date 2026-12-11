@@ -69,22 +69,28 @@ fn a_yes_that_did_not_persist_leaves_a_mark() {
 }
 
 // CMD-32, CMD-33: two writers of the answers at the same time, as doctor and the app, or a check
-// and a recipe: each change that a writer saved stays. A writer that waited too long for the lock
-// of the other (WRITE-17), as on a busy machine, saved nothing and asks again at the next start
-// (CMD-33); that is the only way a change may fail.
+// and a recipe: each change of each one stays.
 #[test]
 fn two_writers_keep_both_changes() {
     let d = dir("two-writers");
     let path = d.join("answers.json");
     let writer = |name: &'static str| {
         let answers = Answers::at(path.clone(), d.join("locks"));
-        std::thread::spawn(move || (0..20).map(|i| format!("{name}-{i}")).filter(|q| answers.remember(q, "s", false).map_err(|e| assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock, "{e}")).is_ok()).collect::<Vec<_>>())
+        // Under load the other writer can hold the lock past the tries of one change: the change
+        // goes again, so the test counts lost changes, not the time of a lock (AGENTS.md, Tests).
+        let remember = move |i: usize| {
+            crate::testing::waits::wait_until("a change of the answers takes the lock", || match answers.remember(&format!("{name}-{i}"), "s", false) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
+                Err(e) => panic!("{name}-{i}: {e}"),
+            })
+        };
+        std::thread::spawn(move || (0..20).for_each(remember))
     };
     let (a, b) = (writer("a"), writer("b"));
-    let (a, b) = (a.join().unwrap(), b.join().unwrap());
-    assert!(!a.is_empty() && !b.is_empty(), "each writer saved changes: {a:?} {b:?}");
-    let saved: Vec<String> = a.into_iter().chain(b).collect();
+    a.join().unwrap();
+    b.join().unwrap();
     let answers = Answers::at(path.clone(), d.join("locks"));
-    let lost: Vec<&String> = saved.iter().filter(|q| !answers.said_no(q, "s")).collect();
+    let lost: Vec<String> = ["a", "b"].iter().flat_map(|n| (0..20).map(move |i| format!("{n}-{i}"))).filter(|q| !answers.said_no(q, "s")).collect();
     assert!(lost.is_empty(), "lost: {lost:?}");
 }

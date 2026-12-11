@@ -62,6 +62,7 @@ pub struct Sources {
     procs: Option<Watched<Vec<u32>>>,
     board: Option<Watched<BoardWatch>>,
     tree: Option<Watched<Scan>>,
+    syntaxes: Option<Watched<std::path::PathBuf>>,
     told_tree: ToldTree,
     /// The source of the tree walks this often without a watch.
     tree_every: Duration,
@@ -73,7 +74,7 @@ pub struct Sources {
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: disk::look, procs: None, board: None, tree: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY }
+        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: disk::look, procs: None, board: None, tree: None, syntaxes: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY }
     }
 
     /// The look at the disk is `look`: a slow one of a test.
@@ -108,6 +109,8 @@ impl Sources {
         let board = wanted.iter().find_map(|sub| if let Sub::Board(watch) = sub { Some(watch.clone()) } else { None });
         follow(&mut self.procs, groups, &self.sink, watch_procs);
         follow(&mut self.board, board, &self.sink, watch_board);
+        let syntaxes = wanted.iter().find_map(|sub| if let Sub::Syntaxes(dir) = sub { Some(dir.clone()) } else { None });
+        follow(&mut self.syntaxes, syntaxes, &self.sink, super::syntax_watch::watch_syntaxes);
         let tree = wanted.iter().find_map(|sub| if let Sub::Tree(scan) = sub { Some(scan.clone()) } else { None });
         let (told, every, backend) = (Arc::clone(&self.told_tree), self.tree_every, self.tree_backend);
         follow(&mut self.tree, tree, &self.sink, move |scan, sink| super::tree_watch::watch_tree(every, scan, sink, &told, backend));

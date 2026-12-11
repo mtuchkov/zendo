@@ -115,6 +115,12 @@ impl Services {
         self.terms.text(n)
     }
 
+    /// The text that the program of the terminal in slot `n` printed, with the lines that left its
+    /// screen: for a test that waits for a line that the program prints once.
+    pub fn terminal_printed(&self, n: usize) -> String {
+        self.terms.printed(n)
+    }
+
     /// Wakes the loop when a terminal printed: its screen is due.
     pub fn printed(&self) -> Arc<Notify> {
         self.terms.notify.clone()

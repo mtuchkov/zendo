@@ -286,8 +286,9 @@ fn later(at: zendo::core::app::At, ms: u64) -> zendo::core::app::At {
     zendo::core::app::At { instant: at.instant + Duration::from_millis(ms), local: at.local + chrono::Duration::milliseconds(ms as i64) }
 }
 
-// SUB-3, VIEW-11, KEYMAP-9, SUB-9: a model at rest waits for no time, asks for no frame, and
-// listens only to the disk: no message comes while nothing changes. A timed change names its
+// SUB-3, VIEW-11, KEYMAP-9, SUB-9, SYNTAX-5: a model at rest waits for no time, asks for no frame,
+// and listens only to the disk and to the plugin folder of the syntaxes: no message comes while
+// nothing changes. A timed change names its
 // time, the timer message at that time does it, and then the model is at rest again.
 #[test]
 fn nothing_runs_while_nothing_changes() {
@@ -298,7 +299,7 @@ fn nothing_runs_while_nothing_changes() {
     let rest = later(at, 1000);
     zendo::core::app::step::update(&mut core, Msg::Tick, rest);
     assert_eq!((zendo::core::app::wake::next_wake(&core), zendo::core::app::wake::frame_wait(&core)), (None, None), "at rest: no timer and no frame");
-    assert!(matches!(&zendo::core::app::sub::subscriptions(&core)[..], [Sub::Disk(_)]), "the disk is the only source");
+    assert!(matches!(&zendo::core::app::sub::subscriptions(&core)[..], [Sub::Disk(_), Sub::Syntaxes(_)]), "the disk and the syntaxes are the only sources");
     // A message of the status bar goes after its time.
     zendo::core::app::info::flash(&mut core, "a message");
     let end = zendo::core::app::wake::next_wake(&core).expect("the message has an end");
@@ -434,18 +435,9 @@ impl zendo::runtime::sources::Ptys for NoScreens {
     fn stop(&mut self, _: usize) {}
 }
 
-/// The next message of `inbox` within `wait`.
-fn next_in(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -> Option<Msg> {
-    let end = std::time::Instant::now() + wait;
-    loop {
-        if let Ok(msg) = inbox.try_recv() {
-            return Some(msg);
-        }
-        if std::time::Instant::now() > end {
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+/// The next message of `inbox`, at most `WITHIN`; the failure names `what`.
+fn next_in(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, what: &str) -> Msg {
+    wait_for(what, || inbox.try_recv().map_err(|e| e.to_string()))
 }
 
 // SUB-3, TICKET-1: the core asks for a look of its own when a new path comes on the screen, and
@@ -463,7 +455,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
     let mut sources = zendo::runtime::sources::Sources::new(sink);
     sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
-    let first = next_in(&mut inbox, Duration::from_secs(5)).expect("the first look of the source");
+    let first = next_in(&mut inbox, "the first look of the source");
     zendo::core::app::step::update(&mut core, first, clock::now());
     sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
     // A note comes, and a path that no look has told about comes on the screen.
@@ -484,12 +476,11 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core saw the new note: {commands:?}");
     // The note goes before the next look of the source.
     std::fs::remove_file(root.join("docs/notes/2026-11-20-b.md")).unwrap();
-    let told = std::iter::from_fn(|| next_in(&mut inbox, Duration::from_millis(2500))).find_map(|msg| match msg {
-        Msg::DiskSeen(seen) if seen.notes.0 == 1 => Some(seen),
-        _ => None,
+    let told = wait_for("the source tells the disk with one note", || match next_in(&mut inbox, "a look of the source") {
+        Msg::DiskSeen(seen) if seen.notes.0 == 1 => Ok(seen),
+        _ => Err("another message".into()),
     });
     let _ = std::fs::remove_dir_all(&root);
-    let told = told.expect("the source tells the disk with one note");
     let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(told), clock::now());
     let commands = loads_after(&mut core, commands);
     assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core loads the notes again: {commands:?}");

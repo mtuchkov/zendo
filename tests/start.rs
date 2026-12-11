@@ -8,12 +8,19 @@ use common::*;
 const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-19-b.md";
 
+/// The file at `path` changed an hour ago: a note written now is newer, also where the clock of
+/// the file system is coarse.
+fn older(path: &std::path::Path) {
+    let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    std::fs::File::options().append(true).open(path).unwrap().set_modified(hour_ago).unwrap();
+}
+
 // FILES-51, FILES-55: the last document of the session is gone at the start: the newest note
 // shows, not a document without a file.
 #[tokio::test]
 async fn the_start_does_not_open_a_last_document_that_is_gone() {
     let root = repo("start-last-gone", &[(B, "# B\n\nolder\n")]);
-    std::thread::sleep(std::time::Duration::from_millis(20));
+    older(&root.join(B));
     std::fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
     let mut a = app(&root);
     assert_eq!(a.docs.files().current(), Some(&root.join(A)), "the newest note at the first start");
@@ -39,7 +46,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
 async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_gone() {
     let wt_a = format!(".worktrees/1/{A}");
     let root = repo("start-worktree-gone", &[(B, "# B\n\nolder\n"), (".worktrees/1/.git", "gitdir: ../../.git\n"), (&wt_a, "# A\n\nnewest of the worktree\n")]);
-    std::thread::sleep(std::time::Duration::from_millis(20));
+    older(&root.join(B));
     std::fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
     std::fs::create_dir_all(root.join(".zendo")).unwrap();
     std::fs::write(root.join(".zendo/db.json"), format!(r#"{{"session": 1, "session_docs": {{"1": {{"path": "{B}", "scroll": 0, "row": 0, "col": 0}}}}}}"#)).unwrap();

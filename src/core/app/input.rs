@@ -92,7 +92,7 @@ fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     match top {
         Overlay::MusicQuestion => super::music::key_music(app, cmds, &k),
         Overlay::WatchLimit => super::watch_limit::key_watch_limit(app, cmds, &k),
-        Overlay::CodexTrust | Overlay::RecipeQuestion => crate::core::app::cli::codex_keys::key(app, cmds, top, &k),
+        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => crate::core::app::cli::codex_keys::key(app, cmds, top, &k),
         Overlay::Tips => super::tips::key_tips(app, cmds, &k),
         Overlay::KeyFloat => crate::core::app::rekey::key_key_float(app, cmds, k),
         Overlay::ExternalQuestion => crate::core::app::undo::key_external_question(app, cmds, k),

@@ -38,7 +38,7 @@ async fn file_from_the_tree_works_like_a_note() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(&mut a, "the end of the turn with an answer", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let items = &a.agent.threads()[CHAT_KEY].items;
     assert!(items.iter().any(|i| matches!(i, Item::User(q) if q.contains("what is in it"))), "the chat shows the question");
     let answer: String = items.iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect();

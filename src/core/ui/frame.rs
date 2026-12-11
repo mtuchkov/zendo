@@ -70,6 +70,8 @@ pub struct Frame<'d> {
     pub(super) codex_answers: Vec<(Rect, crate::core::codex_trust::Answer)>,
     /// The answers of the popup of the font recipe (CMD-31).
     pub(super) recipe_answers: Option<(Rect, Rect)>,
+    /// The answers of the question about the syntaxes (SYNTAX-2).
+    pub(super) syntax_answers: Option<(Rect, Rect)>,
     pub(super) conflict_answers: Option<(Rect, Rect)>,
     /// The button of the question of a backup that asks Claude to explain the lost changes
     /// (WRITE-20).
@@ -144,7 +146,7 @@ impl<'d> Frame<'d> {
         self.tree_rows.clear();
         self.tree_moves.clear();
         self.view_buttons.clear();
-        (self.font_button, self.external_answers, self.music_answers, self.conflict_answers, self.conflict_explain, self.float, self.recipe_answers) = (None, None, None, None, None, None, None);
+        (self.font_button, self.external_answers, self.music_answers, self.conflict_answers, self.conflict_explain, self.float, self.recipe_answers, self.syntax_answers) = (None, None, None, None, None, None, None, None);
         self.watch_limit_answers = None;
         self.font_items.clear();
         self.codex_answers.clear();

@@ -1,10 +1,25 @@
-//! A folder for the files of one test.
+//! A folder for the files of one test, and the wait of a test for another thread. The demo has
+//! its own: it uses no zendo code (TEA-1).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs::File;
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// The deadline of a wait of a test for another thread: far above its time, also on a loaded
+/// machine.
+pub const WITHIN: Duration = Duration::from_secs(30);
+
+/// Waits until `done` holds, trying again each 10 ms, at most `WITHIN`; the failure names `what`.
+pub fn wait_until(what: &str, done: impl Fn() -> bool) {
+    let end = Instant::now() + WITHIN;
+    while !done() {
+        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
 
 thread_local! {
     /// The locks of the folders of the test of this thread, held until the test ends.

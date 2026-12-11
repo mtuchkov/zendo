@@ -1,6 +1,5 @@
 use super::*;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
 /// A clean folder of the test `name` with a config file `text`, and its lock folder.
 fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {
@@ -11,21 +10,21 @@ fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {
     (dir.join("locks"), dir.join("config.toml"))
 }
 
-/// The pause of a second zendo halfway through a write in place: shorter than the brief wait.
-const HALFWAY: Duration = Duration::from_millis(20);
-
 // WRITE-17, A3R-20: a second zendo holds the lock of the config for long, and the start reads the
 // config many times: only the first read waits, and briefly; the start is not delayed by each.
 #[test]
 fn a_held_lock_delays_the_reads_of_a_file_once_and_briefly() {
     let (locks, path) = config_with("brief", "width = 80\n");
     let held = crate::atomic::lock(&locks, &path).unwrap();
-    let start = Instant::now();
+    let before = crate::atomic::pauses();
     let widths: Vec<Option<u16>> = (0..6).map(|_| super::super::UserConfig::read_in(&locks, &path).0.width).collect();
-    let took = start.elapsed();
+    let paused = crate::atomic::pauses() - before;
     drop(held);
     assert!(widths.iter().all(|w| *w == Some(80)), "a whole file with no backup reads: {widths:?}");
-    assert!(took < Duration::from_millis(900), "six reads took {took:?}");
+    // The pauses of the brief wait of the first read, and none for the next reads: 14 pauses of
+    // 20 ms, well under a second.
+    assert_eq!(paused, BRIEF - 1, "six reads paused {paused} times");
+    assert_eq!(paused, 14, "the brief wait is 15 tries");
 }
 
 // FAIL-1, FAIL-6, A3R-23: a second zendo stopped halfway through a write of the config and keeps
@@ -62,9 +61,9 @@ fn the_layers_wait_for_a_write_halfway() {
     std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
     std::fs::write(&profile, "music = true\n").unwrap();
     let theirs: &[u8] = b"width = 80\nagent = \"codex\"\n";
-    let run = crate::atomic::meet_halfway_for(&locks, &path, (Some(b"# mine\nwid"), theirs), HALFWAY, || super::super::layers::load_in(&locks, &path, Some("work")));
+    let run = crate::atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || super::super::layers::load_in(&locks, &path, Some("work")));
     assert_eq!((run.cfg.width, run.cfg.agent.as_deref(), run.cfg.music), (Some(80), Some("codex"), Some(true)));
-    let run = crate::atomic::meet_halfway_for(&locks, &profile, (Some(b"mus"), b"music = false\n"), HALFWAY, || super::super::layers::load_in(&locks, &path, Some("work")));
+    let run = crate::atomic::meet_halfway(&locks, &profile, Some(b"mus"), b"music = false\n", || super::super::layers::load_in(&locks, &path, Some("work")));
     assert_eq!((run.cfg.width, run.cfg.music), (Some(80), Some(false)));
 }
 
@@ -75,6 +74,6 @@ fn the_keymap_waits_for_a_write_halfway() {
     let keymap = path.with_file_name("keys.toml");
     std::fs::write(&keymap, "").unwrap();
     let cfg = super::super::UserConfig { keymap: Some(keymap.display().to_string()), ..Default::default() };
-    let read = crate::atomic::meet_halfway_for(&locks, &keymap, (Some(b"[read]\nthe"), b"[read]\ntheme = \"T\"\n"), HALFWAY, || cfg.keymap_file_in(&locks));
+    let read = crate::atomic::meet_halfway(&locks, &keymap, Some(b"[read]\nthe"), b"[read]\ntheme = \"T\"\n", || cfg.keymap_file_in(&locks));
     assert!(read.as_ref().is_ok_and(Option::is_some), "the whole keymap reads: {read:?}");
 }
