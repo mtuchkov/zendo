@@ -236,6 +236,10 @@ Rules:
   at the merge base with `main`) and after, at most 20; the agent does not make or post these
   pictures. To attach pictures by hand, the agent uses
   `.githooks/evidence-comment.sh <folder> pr <number>`, which needs `gh` 2.99.0 or newer.
+- The timing values of the screen start from the
+  [timing blueprint](docs/guides/ui-timing-blueprint.md). WHEN the agent sets a practice value that
+  differs from a research value, the agent shall show both as an A/B pair of GIFs in a comment of
+  the draft pull request, so that the user chooses.
 - WHEN a critic reviews a change that changes snapshots, the critic shall check that each changed
   snapshot follows from the change of the code.
 - The snapshots and the pictures shall come only from test data, never from the files of the user.

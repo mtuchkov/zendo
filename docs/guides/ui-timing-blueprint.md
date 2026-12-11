@@ -1,0 +1,69 @@
+---
+status: "draft"
+date: "2026-12-10"
+level: "the timing values of the screen of zendo, with the strength and the source of each"
+note: "Draft on the request of the user on 2026-12-10. Not reviewed by the user. A guide, not a specification: the requirements are in docs/zendo/visual-evidence-perception.md."
+---
+
+# Timing blueprint of the screen
+
+This guide gives the timing values that the design of a panel of zendo starts from. The Design
+sections of the specifications refer to it. The perception tests check the values that come from
+research ([Perception](../zendo/visual-evidence-perception.md), EVID-36 to EVID-41).
+
+Each value has a strength:
+
+- **Research**: an experiment, a model from experiments, or a meta-analysis.
+- **Standard**: a standard that rests on research.
+- **Practice**: a value of design systems and of common terminal programs. A practice value is a
+  default. Where it differs from a research value, the draft pull request shows both as an A/B
+  pair of GIFs, and the user chooses (EVID-42).
+
+## Values
+
+| Moment | Value | Strength | Source |
+| ------ | ----- | -------- | ------ |
+| The screen answers a key or a click | the next frame, at most 100 ms | Research | Miller 1968; Card, Robertson and Mackinlay 1991; [Responsiveness](../zendo/responsiveness.md) |
+| A busy mark shows | when the action takes more than 1 s | Research | Card, Robertson and Mackinlay 1991 |
+| A busy mark, once shown, stays | at least 200 ms | Research | Card, Moran and Newell 1983 |
+| Progress shows as a percent or as steps | when the action takes more than 10 s | Research | Card, Robertson and Mackinlay 1991; Myers 1985 |
+| A short message stays | at least 200 ms and 252 ms for each word | Research | Brysbaert 2019; EVID-38 |
+| An error message stays | until the user acts on it | Practice | Common design systems |
+| Two changes that the user must notice | at least 500 ms apart, or one change | Research | Raymond, Shapiro and Arnell 1992; EVID-41 |
+| An area flashes | at most 3 times in any second | Standard | WCAG 2.2, 2.3.1 and 2.3.2; EVID-37 |
+| Motion that runs beside other content for more than 5 s | a setting stops it | Standard | WCAG 2.2, 2.2.2 |
+| One frame of a spinner | 80 to 120 ms | Practice | Common terminal spinners |
+| The cursor blinks | 530 ms on, 530 ms off | Practice | The default of common terminals |
+| A pulse that draws attention | one period of at least 1 s | Practice | Common design systems |
+| An overlay or a panel moves in | no motion in a terminal; if it moves, 100 to 200 ms, at most 300 ms | Practice | Val Head; Material motion; SAP Fiori |
+
+## Rules of thumb
+
+- Prefer no motion. A terminal draws in cells, and a move of a few cells reads as a jump, not as a
+  motion. A change of color or of weight shows a change of state better.
+- Merge changes. When two states would follow each other within 500 ms, show the end state only.
+- Keep the busy mark quiet. A spinner is one cell or a few cells; it changes its glyph, not the
+  brightness of an area, so it is no flash in the sense of WCAG.
+- Give time to read. A message that leaves by itself stays at least its reading time (EVID-38);
+  a message that needs an answer stays until the answer.
+- Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
+  has a setting that stops it.
+
+## A/B candidates
+
+These practice values differ from a research value. A change that sets one of them shows both
+values as an A/B pair (EVID-42):
+
+| Moment | Research | Practice |
+| ------ | -------- | -------- |
+| A busy mark, once shown, stays | 200 ms, one slow cycle of perception | 500 ms, the minimum time of a loading mark in design systems |
+| A busy mark shows | after 1 s, the limit of the flow of thought | after 300 to 400 ms, so that the user sees that the key had an effect |
+
+## Sources
+
+The research sources are in [Perception](../zendo/visual-evidence-perception.md). In addition:
+
+- Myers, The importance of percent-done progress indicators for computer-human interfaces, CHI 1985.
+- Val Head, [How fast should your UI animations be?](https://valhead.com/?p=2978)
+- SAP, [Fiori design: timing](https://www.sap.com/design-system/fiori-design-web/v1-154/foundations/interaction/timing).
+- Material Design, the guidelines of motion and duration.
