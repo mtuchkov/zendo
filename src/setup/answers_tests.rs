@@ -81,8 +81,9 @@ fn two_writers_keep_both_changes() {
         std::thread::spawn(move || (0..20).map(|i| format!("{name}-{i}")).filter(|q| answers.remember(q, "s", false).map_err(|e| assert_eq!(e.kind(), std::io::ErrorKind::WouldBlock, "{e}")).is_ok()).collect::<Vec<_>>())
     };
     let (a, b) = (writer("a"), writer("b"));
-    let saved: Vec<String> = a.join().unwrap().into_iter().chain(b.join().unwrap()).collect();
-    assert!(!saved.is_empty(), "the writers saved changes");
+    let (a, b) = (a.join().unwrap(), b.join().unwrap());
+    assert!(!a.is_empty() && !b.is_empty(), "each writer saved changes: {a:?} {b:?}");
+    let saved: Vec<String> = a.into_iter().chain(b).collect();
     let answers = Answers::at(path.clone(), d.join("locks"));
     let lost: Vec<&String> = saved.iter().filter(|q| !answers.said_no(q, "s")).collect();
     assert!(lost.is_empty(), "lost: {lost:?}");
