@@ -3573,7 +3573,7 @@ dependencies = [
 
 [[package]]
 name = "zendo"
-version = "0.145.26"
+version = "0.145.27"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
