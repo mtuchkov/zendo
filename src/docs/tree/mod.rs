@@ -9,7 +9,7 @@ use globset::{Glob, GlobMatcher};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub const DOCS_GLOB: &str = "**/docs/**";
 
@@ -179,12 +179,11 @@ pub mod walk;
 mod notes;
 mod scan;
 mod sections;
-mod submodule;
 pub mod worktree;
 pub use worktree::ChangeKind;
 pub use listing::Made;
 use listing::{Listing, Node};
-pub use scan::{Scan, Scanned, Want, answer, answer_walked, is_text, named_of, notes_folders, notes_of, perform};
+pub use scan::{Scan, Scanned, Want, answer_walked, is_text, named_of, notes_folders, notes_of};
 pub use sections::section_id;
 
 impl Tree {

@@ -1,7 +1,7 @@
 //! The submodules of a checkout in its changes and in its diff (FILES-115, FILES-116).
 use super::*;
 use crate::docs::tree::ChangeKind;
-use crate::docs::tree::worktree::{changes, diff};
+use super::super::tree_git::{changes, diff};
 
 fn git(dir: &Path, args: &[&str]) {
     let out = std::process::Command::new("git")

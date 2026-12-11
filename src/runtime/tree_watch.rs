@@ -14,7 +14,8 @@ use super::tree_watcher::Backend;
 use super::tree_watching::{Watching, Woke};
 use crate::core::app::Msg;
 use crate::docs::tree::walk::{Walk, Walked};
-use crate::docs::tree::{Scan, Scanned, Want, answer_walked, named_of, notes_folders, notes_of};
+use super::tree_git::answer_walked;
+use crate::docs::tree::{Scan, Scanned, Want, named_of, notes_folders, notes_of};
 
 /// A full walk comes at least this often while the watch works (FILES-103).
 pub(super) const FULL: Duration = Duration::from_secs(60);

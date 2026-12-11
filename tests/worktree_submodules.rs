@@ -3,8 +3,9 @@
 
 use std::path::{Path, PathBuf};
 use zendo::docs::tree::ChangeKind;
-use zendo::docs::tree::base::{Rev, read_at, read_head};
-use zendo::docs::tree::worktree::changes;
+use zendo::docs::tree::base::Rev;
+use zendo::runtime::tree_git::changes;
+use zendo::runtime::tree_git_read::{read_at, read_head};
 
 /// Run git in `dir`, as a test user; file URLs of submodules are allowed.
 fn git(dir: &Path, args: &[&str]) -> String {

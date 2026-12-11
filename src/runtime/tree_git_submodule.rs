@@ -1,7 +1,8 @@
 //! The files of a submodule in the worktree changed view and in the delta, against the commit of
 //! the submodule that the base records: its gitlink (FILES-111 to FILES-115). Git runs away from
 //! the UI loop: only the scan of the changes and the read of a base call it.
-use super::worktree::{Change, changes_at};
+use super::tree_git::changes_at;
+use crate::docs::tree::worktree::Change;
 use crate::setup::sync::git;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -76,5 +77,5 @@ pub(crate) fn holder(dir: &Path, rel: &str) -> Option<(String, String)> {
 }
 
 #[cfg(test)]
-#[path = "submodule_tests.rs"]
+#[path = "tree_git_submodule_tests.rs"]
 mod tests;

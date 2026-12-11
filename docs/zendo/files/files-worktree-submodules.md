@@ -84,7 +84,7 @@ repository; verifies FILES-112)
 | FILES-115 | Unwanted   | If a submodule is not checked out, the checkout deleted it, or git cannot list its changes, as when its repository does not have the recorded commit, then the system shall list the submodule as one row, as for a file. | User, 2026-12-11 |
 | FILES-116 | Ubiquitous | The system shall send in the diff of the worktree recap the changes of the files that git tracks in each submodule against its recorded commit, and shall not send the text of a file that git does not track in a submodule. | User, 2026-12-11 |
 
-Tests that verify detailed requirements, in `src/docs/tree/submodule_tests.rs`:
+Tests that verify detailed requirements, in `src/runtime/tree_git_submodule_tests.rs`:
 `a_submodule_that_is_not_there_stays_one_row` (FILES-115),
 `the_recap_diff_shows_the_files_of_a_submodule` (FILES-116), and
 `a_submodule_with_no_changed_file_shows_no_row` (FILES-111).

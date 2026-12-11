@@ -1,27 +1,9 @@
 //! The texts of the bases of the delta: at a branch, at the merge base of the worktree, or at git
 //! HEAD, with what the base was or why it was not read (WORK-6, WORK-14 to WORK-17).
-use super::{Found, LIMIT, Rev, asks, check, short};
-use crate::docs::tree::submodule::GITLINK;
+use super::tree_git_base::{LIMIT, asks, check};
+use super::tree_git_submodule::GITLINK;
+use crate::docs::tree::base::{AtBase, BaseSaid, Found, Rev, short};
 use std::path::Path;
-
-/// What the delta learned about its base with a text (WORK-15, WORK-17).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BaseSaid {
-    /// The name of the base, as the user knows it: `main`, `origin/main`, `topic`.
-    pub base: Option<String>,
-    /// Why the base of the worktree is missing: the text is that of git HEAD then (WORK-17).
-    pub missing: Option<String>,
-    /// Why the base was not read: no text is no new file then (WORK-15, WORK-17).
-    pub unread: Option<String>,
-}
-
-/// The text of a file at a base of the delta, and what the base was.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AtBase {
-    /// The text; none when the commit has no such file.
-    pub text: Option<String>,
-    pub said: BaseSaid,
-}
 
 /// The text of the file `rel`, from the root, at `rev` in its checkout (WORK-6, WORK-14).
 pub fn at_base(root: &Path, rel: &str, rev: &Rev) -> AtBase {
@@ -49,8 +31,8 @@ pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
             Found::Missing | Found::Invalid => unread(name, format!("no branch {name}")),
         },
         Rev::MergeBase(to) => {
-            let name = to.clone().unwrap_or_else(|| crate::docs::tree::worktree::default_base(dir).to_string());
-            match crate::docs::tree::worktree::base(dir, Some(&name)) {
+            let name = to.clone().unwrap_or_else(|| super::tree_git::default_base(dir).to_string());
+            match super::tree_git::base(dir, Some(&name)) {
                 Ok(commit) => at(&commit, &name),
                 // WORK-17: git HEAD in place of the base.
                 Err(e) => {
@@ -99,7 +81,7 @@ pub(crate) fn file_at(dir: &Path, commit: &str, rel: &str) -> Result<Option<Stri
 /// As `file_at`, with `env` for git, as its language: for the tests of the language of git. A file
 /// of a submodule is read in the submodule, at the commit that `commit` records for it; a commit
 /// that records no submodule there has no such file (FILES-112, FILES-113).
-pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<String>, String> {
+pub(crate) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<String>, String> {
     if commit.starts_with('-') {
         return Err(format!("{commit} is no commit"));
     }
@@ -108,7 +90,7 @@ pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
     if matches!(rel.rsplit('/').next().unwrap_or_default(), "" | "." | "..") {
         return Ok(None);
     }
-    if let Some((outer, rest)) = crate::docs::tree::submodule::holder(dir, rel) {
+    if let Some((outer, rest)) = super::tree_git_submodule::holder(dir, rel) {
         match entry(dir, commit, &outer, env)? {
             Some(e) if e.mode == GITLINK => return file_in(&dir.join(&outer), &e.id, &rest, env),
             // A folder at the base: its files are in the commit itself.

@@ -1,0 +1,85 @@
+//! Git for the base of the worktree changed view (FILES-91 to FILES-99), away from the UI loop
+//! (CORE-1): the local branches to choose from, whether a name names a commit, and the fetch of a
+//! branch that only `origin` has.
+use crate::docs::tree::base::{Answer, Ask, Found, KINDS, no_branch};
+use crate::setup::sync::git;
+use std::path::Path;
+use std::time::Duration;
+
+/// Git that reads gets this long.
+pub(crate) const LIMIT: Duration = Duration::from_secs(5);
+/// A fetch goes over the network: it gets longer.
+const FETCH: Duration = Duration::from_secs(60);
+
+/// Does an ask: it runs git, so it runs away from the UI loop.
+pub fn perform(ask: Ask) -> Answer {
+    match ask {
+        Ask::Branches { root, dir } => Answer::Branches { list: branches(&root.join(&dir)), dir },
+        Ask::Check { root, dir, name } => Answer::Checked { found: check(&root.join(&dir), &name), dir, name },
+        // The worktrees share the branches of the main checkout; git there takes a relative URL of
+        // `origin` from the folder that it names.
+        Ask::Fetch { root, dir, name } => Answer::Fetched { result: fetch(&root, &name), dir, name },
+    }
+}
+
+/// The local branches of the repository of `dir`, in the order of their names (FILES-91).
+pub fn branches(dir: &Path) -> Result<Vec<String>, String> {
+    let out = git(dir, &["for-each-ref", "--format=%(refname:short)", "refs/heads"], LIMIT)?;
+    Ok(out.lines().filter(|l| !l.is_empty()).map(str::to_string).collect())
+}
+
+/// A valid name of a branch, as git checks the name of a ref, with no expansion such as `@{-1}`:
+/// none that git takes for an option, `HEAD`, or a full commit id (FILES-99).
+/// The error of git when git itself fails (FILES-95).
+fn valid(dir: &Path, name: &str) -> Result<bool, String> {
+    let id = name.len() == 40 && name.chars().all(|c| c.is_ascii_hexdigit());
+    let ruled_out = name.is_empty() || name.starts_with('-') || name == "HEAD" || id;
+    if ruled_out {
+        return Ok(false);
+    }
+    asks(dir, &["check-ref-format", &format!("refs/heads/{name}")])
+}
+
+/// A question to git that it answers with its exit code: yes, no (exit code 1 and no message), or
+/// the error of git when it fails otherwise, as when it is not a repository or takes too long.
+pub(crate) fn asks(dir: &Path, args: &[&str]) -> Result<bool, String> {
+    match git(dir, args, LIMIT) {
+        Ok(_) => Ok(true),
+        Err(e) if e.ends_with("ended with exit status: 1") => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// What `name` names in the repository of `dir`: only a ref counts, no rev expression (FILES-93,
+/// FILES-94, FILES-99).
+pub fn check(dir: &Path, name: &str) -> Found {
+    match valid(dir, name) {
+        Err(e) => return Found::Error(e),
+        Ok(false) => return Found::Invalid,
+        Ok(true) => {}
+    }
+    for kind in KINDS {
+        let full = format!("{kind}{name}");
+        match asks(dir, &["rev-parse", "--verify", "-q", &format!("{full}^{{commit}}")]) {
+            Ok(true) => return Found::Commit(full),
+            Ok(false) => {}
+            Err(e) => return Found::Error(e),
+        }
+    }
+    Found::Missing
+}
+
+/// Fetch the branch `name` of `origin` into the local branch of the same name (FILES-94); the
+/// error of git when it fails (FILES-95). No file of the checkout, no other ref, no tag and no
+/// `FETCH_HEAD` changes (FILES-98).
+pub fn fetch(dir: &Path, name: &str) -> Result<(), String> {
+    if !valid(dir, name)? {
+        return Err(no_branch(name));
+    }
+    let spec = format!("refs/heads/{name}:refs/heads/{name}");
+    git(dir, &["fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=", "origin", &spec], FETCH).map(drop)
+}
+
+#[cfg(test)]
+#[path = "tree_git_base_tests.rs"]
+mod tests;
