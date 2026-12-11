@@ -5,19 +5,17 @@ use crate::text::code_kinds::CodeKinds;
 
 #[path = "grep_file.rs"]
 mod file;
+#[path = "grep_worker.rs"]
+mod worker;
+pub use worker::{Out, Settings, Walk, Worker};
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::{BinaryDetection, SearcherBuilder};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
-use std::time::Duration;
-use tokio::sync::Notify;
+use std::sync::Mutex;
+use std::sync::atomic::Ordering;
 
 /// The form of a requirement ID when `project-structure.toml` sets no tag pattern (FIND-34).
 pub const DEFAULT_ID: &str = "[A-Z][A-Z0-9]*-[0-9]+";
-/// The search starts when the user stops typing for this long.
-const DEBOUNCE: Duration = Duration::from_millis(100);
-
 /// A line with a match.
 #[derive(Clone, Debug)]
 pub struct Snippet {
@@ -77,11 +75,11 @@ impl Ask {
 
     /// Whether the search reads the file `p`: an ID every file, a tag the markdown files only (a
     /// file of code has no tags, FIND-33), the text the markdown and the code files (FIND-49).
-    fn reads(&self, p: &Path, code: &CodeKinds) -> bool {
+    fn reads(&self, p: &Path, text: &TextFiles) -> bool {
         match self {
             Ask::Id { .. } => true,
             Ask::Tag(_) => is_md(p),
-            _ => is_md(p) || code.is_code(p),
+            _ => is_md(p) || text.code.is_code(p) || text.included.contains(p),
         }
     }
 }
@@ -103,12 +101,12 @@ fn is_md(p: &Path) -> bool {
     p.extension().is_some_and(|e| e == "md")
 }
 
-/// The files with a match, in parallel: the markdown files, the code files of `code` (FIND-49), and
+/// The files with a match, in parallel: the markdown files, the files of `text` (FIND-49, FIND-51), and
 /// for an ID every file; None when `stop` says the search is old.
-pub fn search(files: &[PathBuf], ask: &Ask, code: &CodeKinds, stop: &(dyn Fn() -> bool + Sync)) -> Option<Vec<Hit>> {
+pub fn search(files: &[PathBuf], ask: &Ask, text: &TextFiles, stop: &(dyn Fn() -> bool + Sync)) -> Option<Vec<Hit>> {
     let Some(matcher) = prefilter(ask) else { return Some(Vec::new()) };
     let mark = ask.mark();
-    let todo: Vec<&PathBuf> = files.iter().filter(|p| ask.reads(p, code)).collect();
+    let todo: Vec<&PathBuf> = files.iter().filter(|p| ask.reads(p, text)).collect();
     let out = Mutex::new(Vec::new());
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
     // Each thread takes the next file, so that a folder of large files does not load one thread.
@@ -155,109 +153,12 @@ fn prefilter(ask: &Ask) -> Option<RegexMatcher> {
     RegexMatcherBuilder::new().case_insensitive(true).build(&source).ok()
 }
 
-/// What the worker sends.
-#[derive(Debug)]
-pub enum Out {
-    /// The files of the repository, for the search by path while the panel is open (FIND-39).
-    Files(Vec<PathBuf>),
-    /// The matches in the text for the query with this number.
-    Hits { seq: u64, hits: Vec<Hit> },
-}
-
-enum Job {
-    /// The roots to walk, and the folder of the syntax plugins (FIND-57).
-    Walk(Vec<PathBuf>, PathBuf),
-    Search(u64, Ask),
-}
-
-/// The worker thread of the find panel. The UI thread never waits for it.
-pub struct Worker {
-    jobs: mpsc::Sender<Job>,
-    out: mpsc::Receiver<Out>,
-    seq: Arc<AtomicU64>,
-}
-
-impl Worker {
-    /// Start the thread; `wake` tells the event loop that results are there; `walk` lists the
-    /// files of the roots: `grep::walk`, or a slow one of a test.
-    pub fn start(wake: Arc<Notify>, walk: Walk) -> Self {
-        let (jobs, rx) = mpsc::channel();
-        let (tx, out) = mpsc::channel();
-        let seq = Arc::new(AtomicU64::new(0));
-        let g = seq.clone();
-        std::thread::spawn(move || run(&rx, &tx, &g, (&wake, walk)));
-        Self { jobs, out, seq }
-    }
-
-    /// Walk the roots again: the panel opens (FIND-39).
-    pub fn walk(&self, roots: Vec<PathBuf>, plugins: PathBuf) {
-        let _ = self.jobs.send(Job::Walk(roots, plugins));
-    }
-
-    /// Search for the query with the number `seq`; the search of an older number stops (FIND-40).
-    pub fn search(&self, seq: u64, ask: Ask) {
-        self.seq.store(seq, Ordering::SeqCst);
-        let _ = self.jobs.send(Job::Search(seq, ask));
-    }
-
-    /// No search for now: the running one stops.
-    pub fn stop(&self, seq: u64) {
-        self.seq.store(seq, Ordering::SeqCst);
-    }
-
-    /// What the worker sent, without a wait.
-    pub fn poll(&self) -> Vec<Out> {
-        self.out.try_iter().collect()
-    }
-
-    /// Wait for the next answer, for tests and benchmarks.
-    pub fn wait(&self, timeout: Duration) -> Option<Out> {
-        self.out.recv_timeout(timeout).ok()
-    }
-}
-
-/// The walk of the files of roots.
-pub type Walk = fn(&[PathBuf]) -> Vec<PathBuf>;
-
-fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, (wake, walk): (&Notify, Walk)) {
-    let (mut files, mut code) = (Vec::new(), CodeKinds::default());
-    let mut pending: Option<(u64, Ask)> = None;
-    loop {
-        let job = match pending {
-            Some(_) => match jobs.recv_timeout(DEBOUNCE) {
-                Ok(j) => Some(j),
-                Err(mpsc::RecvTimeoutError::Timeout) => None,
-                Err(mpsc::RecvTimeoutError::Disconnected) => return,
-            },
-            None => match jobs.recv() {
-                Ok(j) => Some(j),
-                Err(_) => return,
-            },
-        };
-        let sent = match job {
-            Some(Job::Walk(roots, plugins)) => {
-                files = walk(&roots);
-                // The search by path does not wait for the syntaxes.
-                let sent = out.send(Out::Files(files.clone()));
-                wake.notify_one();
-                code = CodeKinds::load(&plugins);
-                sent
-            }
-            Some(Job::Search(g, ask)) => {
-                pending = Some((g, ask));
-                continue;
-            }
-            None => {
-                let Some((g, ask)) = pending.take() else { continue };
-                let Some(hits) = search(&files, &ask, &code, &|| seq.load(Ordering::SeqCst) != g) else { continue };
-                out.send(Out::Hits { seq: g, hits })
-            }
-        };
-        if sent.is_err() {
-            return;
-        }
-        wake.notify_one();
-    }
+/// The files whose text the search reads besides the markdown files: the code files, and the files
+/// that an include of a mode names (FIND-49, FIND-51).
+#[derive(Clone, Debug, Default)]
+pub struct TextFiles {
+    pub code: CodeKinds,
+    pub included: std::collections::HashSet<PathBuf>,
 }
 
 #[cfg(test)]

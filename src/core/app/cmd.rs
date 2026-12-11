@@ -153,9 +153,11 @@ pub enum Cmd {
 /// What the find panel asks of its service.
 #[derive(Clone, Debug)]
 pub enum FindCmd {
-    /// Walk the files of the roots again, and read the syntaxes of the plugins of the folder
-    /// again: the panel opens (FIND-39, FIND-57).
-    Walk { roots: Vec<PathBuf>, plugins: PathBuf },
+    /// Walk the files of the roots again, and read the syntaxes of the plugins of the folder and
+    /// the rules of `[find]` of the settings of `config` and `profile` again: the panel opens
+    /// (FIND-39, FIND-57).
+    /// `open` numbers the open of the panel, so that the answers of an older walk do not count.
+    Walk { roots: Vec<PathBuf>, plugins: PathBuf, config: PathBuf, profile: Option<String>, open: u64 },
     /// Search for the query with the number `seq`; the search of an older number stops (FIND-40).
     Search { seq: u64, ask: crate::docs::grep::Ask },
     /// No search for now: the running one stops.

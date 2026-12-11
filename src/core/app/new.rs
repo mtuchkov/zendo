@@ -141,6 +141,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     app.music.config.clone_from(&app.cfg.user_config);
     app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
+    crate::core::app::find::start_rules(&mut app, cmds, user);
     crate::core::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
     log_trust(&app, cmds);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });

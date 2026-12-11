@@ -11,8 +11,9 @@ use std::path::PathBuf;
 #[derive(Debug)]
 pub enum Msg {
     /// The panel opens with the query `seed`, the ID forms `patterns`, the folders `roots` to walk,
-    /// and the folder of the syntax plugins `plugins` (FIND-1, FIND-34, FIND-39, FIND-57).
-    Open { seed: String, patterns: Vec<regex::Regex>, roots: Vec<PathBuf>, plugins: PathBuf },
+    /// the folder of the syntax plugins `plugins`, and the config file and the profile of the
+    /// settings (FIND-1, FIND-34, FIND-39, FIND-57).
+    Open { seed: String, patterns: Vec<regex::Regex>, roots: Vec<PathBuf>, plugins: PathBuf, settings: (PathBuf, Option<String>) },
     /// `esc`: the panel closes.
     Close,
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
@@ -26,6 +27,8 @@ pub enum Msg {
     /// The note pane shows `path` now (FIND-6); at the start, the open document counts as seen.
     Seen(PathBuf),
     Started(Option<PathBuf>),
+    /// The rules of `[find]` of the start, until a walk reads them again (FIND-52, FIND-57).
+    Rules(Box<crate::docs::find_rules::FindRules>),
     /// What the worker sent: the files of the walk, or the matches of a query; `open`: the panel
     /// is open (FIND-36).
     Found { out: grep::Out, open: bool },
@@ -68,11 +71,12 @@ pub enum Out {
 impl Find {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Open { seed, patterns, roots, plugins } => {
+            Msg::Open { seed, patterns, roots, plugins, settings: (config, profile) } => {
                 self.query.set(&seed);
                 (self.mode, self.files, self.hits, self.id_patterns) = (FindMode::Docs, None, Vec::new(), patterns);
+                self.opened += 1;
                 self.forget_meta();
-                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, plugins })];
+                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, plugins, config, profile, open: self.opened })];
                 out.extend(self.run());
                 out
             }
@@ -103,19 +107,15 @@ impl Find {
                 vec![Out::Recent(path)]
             }
             Msg::Seen(_) => Vec::new(),
+            Msg::Rules(rules) => {
+                self.rules = *rules;
+                Vec::new()
+            }
             Msg::Started(seen) => {
                 self.seen = seen;
                 Vec::new()
             }
-            Msg::Found { out: grep::Out::Files(files), open: true } => {
-                self.files = Some(files);
-                vec![Out::List]
-            }
-            Msg::Found { out: grep::Out::Hits { seq, hits }, .. } if seq == self.seq => {
-                (self.hits, self.running) = (hits, false);
-                vec![Out::List]
-            }
-            Msg::Found { .. } => Vec::new(),
+            Msg::Found { out, open } => self.found(out, open),
             Msg::Titles { metas, open } => {
                 self.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
                 open.then_some(Out::List).into_iter().collect()
@@ -190,6 +190,19 @@ impl Find {
             None => FindCmd::Stop { seq },
         };
         vec![Out::Cmd(cmd), Out::List]
+    }
+
+    /// What the worker sent: the rules, the files and the kinds of this open of the panel, the hits
+    /// of the last query; the list follows.
+    fn found(&mut self, out: grep::Out, open: bool) -> Vec<Out> {
+        match out {
+            grep::Out::Rules { open: n, rules } if open && n == self.opened => self.rules = *rules,
+            grep::Out::Files { open: n, files } if open && n == self.opened => self.files = Some(files),
+            grep::Out::Code { open: n, code } if open && n == self.opened => self.code = code,
+            grep::Out::Hits { seq, hits } if seq == self.seq => (self.hits, self.running) = (hits, false),
+            _ => return Vec::new(),
+        }
+        vec![Out::List]
     }
 
     /// What the worker looks for: nothing for an empty query and for `?` (FIND-41). A query

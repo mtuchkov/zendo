@@ -470,3 +470,17 @@ fn a_config_freed_after_the_start_takes_a_change() {
     assert_eq!(UserConfig::update(&locks, &config, |u| u.sound = Some(false)), Ok(()));
     assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
 }
+
+// CMD-17, FIND-51: `find` that is not a table costs only itself: the other settings stay, and the
+// error is named; a table with a bad part keeps its good parts, and the bad part is named.
+#[test]
+fn a_bad_find_costs_only_itself() {
+    let l = layer("width = 90\nfind = 5\n", None);
+    assert_eq!((l.cfg.width, l.cfg.find.is_none()), (Some(90), true));
+    assert!(l.problems.iter().any(|(_, p)| p.error.starts_with("find")), "{:?}", l.problems);
+    let l = layer("width = 90\n[find]\nexclude = { glob = [\"a/**\"] }\n[find.code]\ninclude = 3\n", Some("width = 100\n"));
+    assert_eq!(l.cfg.width, Some(100));
+    assert_eq!(l.cfg.find.as_ref().map(|f| f.exclude.glob.clone()), Some(vec!["a/**".to_string()]));
+    assert!(l.problems.iter().any(|(_, p)| p.error.starts_with("find.code.include") && p.line == Some(2)), "{:?}", l.problems);
+}
+

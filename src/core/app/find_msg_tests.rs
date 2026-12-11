@@ -3,7 +3,7 @@ use super::*;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
-    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()], plugins: "/r/syntaxes".into() });
+    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()], plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
     (f, out)
 }
 
@@ -84,14 +84,27 @@ fn a_new_preview_and_the_close_cancel_the_read_that_waits() {
 #[test]
 fn the_find_panel_takes_answers_only_while_open() {
     let (mut f, _) = opened("parser");
-    assert!(f.update(Msg::Found { out: grep::Out::Files(vec!["/r/a.md".into()]), open: false }).is_empty());
+    assert!(f.update(Msg::Found { out: grep::Out::Files { open: 1, files: vec!["/r/a.md".into()] }, open: false }).is_empty());
     assert!(f.walking(true), "the walk of a closed panel does not count");
     assert!(f.update(Msg::Titles { metas: vec![("/r/a.md".into(), "A".into(), true)], open: false }).is_empty());
     let item = FindItem { path: "/r/a.md".into(), title: String::new(), at: None, snippets: vec![] };
     f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item.clone()], wanted: vec!["/r/a.md".into()] });
     f.update(Msg::Close);
     let (mut f2, _) = (f, ());
-    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![], plugins: "/r/syntaxes".into() });
+    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![], plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
     let again = f2.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item], wanted: vec!["/r/a.md".into()] });
     assert!(again.iter().any(|o| matches!(o, Out::Titles(_))), "asked again after the close: {again:?}");
 }
+
+// FIND-39, FIND-57: the answers of the walk of an earlier open of the panel do not count.
+#[test]
+fn an_older_walk_does_not_count() {
+    let (mut f, _) = opened("");
+    f.update(Msg::Close);
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec!["/r".into()], plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    let old = f.update(Msg::Found { out: grep::Out::Files { open: 1, files: vec!["/r/old.md".into()] }, open: true });
+    assert!(old.is_empty() && f.files().is_none(), "the files of the first open");
+    f.update(Msg::Found { out: grep::Out::Files { open: 2, files: vec!["/r/new.md".into()] }, open: true });
+    assert_eq!(f.files(), Some(&[std::path::PathBuf::from("/r/new.md")][..]));
+}
+

@@ -33,7 +33,7 @@ impl Parts {
 /// The settings of zendo itself: they change only its screen, its sounds, its keys and its own
 /// files, so with an error in a profile file they fall back (PROFILE-15). Every other setting is
 /// strict (PROFILE-14).
-pub const OWN: [&str; 9] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage"];
+pub const OWN: [&str; 10] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage", "find"];
 
 /// The strict settings that a profile file can set (PROFILE-14).
 pub const STRICT: [&str; 6] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env"];
@@ -86,6 +86,11 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
                 continue;
             }
             (Origin::Profile, "env") => env(v).map(toml::Value::Table).map_err(|(e, var)| (e, at.get(&format!("env.{var}")).copied())),
+            // A part of `[find]` with an error costs only itself, and zendo names it (CMD-17).
+            (_, "find") if v.is_table() => {
+                problems.extend(crate::docs::find_rules::problems(&v).into_iter().map(&named));
+                Ok(v)
+            }
             _ => check(&k, v).map_err(|e| (e, None)),
         };
         match error {

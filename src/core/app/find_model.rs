@@ -51,6 +51,12 @@ pub struct Find {
     mark: Option<regex::Regex>,
     /// The files of the repository, walked when the panel opened (FIND-39); None until they come.
     files: Option<Vec<PathBuf>>,
+    /// The rules of `[find]`: of the start, then of the walk of the last open (FIND-51 to FIND-57).
+    rules: crate::docs::find_rules::FindRules,
+    /// The number of this open of the panel: the answers of the walk of another open do not count.
+    opened: u64,
+    /// Which files are code, as the walk read the syntaxes (FIND-50).
+    code: crate::text::code_kinds::CodeKinds,
     /// The matches in the text of the query.
     hits: Vec<Hit>,
     /// The number of the query; the worker drops older ones (FIND-40).
@@ -100,6 +106,16 @@ impl Find {
     /// The files of the repository, when the walk told them (FIND-39).
     pub fn files(&self) -> Option<&[PathBuf]> {
         self.files.as_deref()
+    }
+
+    /// Which files are code, as the last walk read the syntaxes.
+    pub fn code(&self) -> &crate::text::code_kinds::CodeKinds {
+        &self.code
+    }
+
+    /// The rules of `[find]`: of the start, then of the walk of the last open.
+    pub fn rules(&self) -> &crate::docs::find_rules::FindRules {
+        &self.rules
     }
 
     /// The files with matches in the text that the search told.

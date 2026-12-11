@@ -68,7 +68,7 @@ impl Executor {
                 send(&out, super::abort::unless_aborted(&lane_aborts, other, |command| does(command)));
             }
         });
-        let services = std::cell::RefCell::new(Services::new(results.clone()));
+        let services = std::cell::RefCell::new(Services::new(results.clone(), context.locks.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
         Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), minutes: Default::default(), finished: false, given_up: false, aborts }
     }

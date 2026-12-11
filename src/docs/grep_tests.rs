@@ -18,7 +18,7 @@ fn paths(hits: &[Hit], root: &Path) -> Vec<String> {
 }
 
 fn run(root: &Path, ask: &Ask) -> Vec<Hit> {
-    let mut hits = search(&walk(&[root.to_path_buf()]), ask, &CodeKinds::default(), &|| false).expect("not stopped");
+    let mut hits = search(&walk(&[root.to_path_buf()]), ask, &TextFiles::default(), &|| false).expect("not stopped");
     hits.sort_by(|a, b| a.path.cmp(&b.path));
     hits
 }
@@ -85,7 +85,7 @@ fn a_tag_is_found_by_its_start() {
 #[test]
 fn a_stopped_search_gives_nothing() {
     let root = dir("stop", &[("docs/a.md", "# A\n\nx\n")]);
-    assert!(search(&walk(std::slice::from_ref(&root)), &Ask::Text { query: "x".into(), regex: false }, &CodeKinds::default(), &|| true).is_none());
+    assert!(search(&walk(std::slice::from_ref(&root)), &Ask::Text { query: "x".into(), regex: false }, &TextFiles::default(), &|| true).is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -94,7 +94,7 @@ fn a_stopped_search_gives_nothing() {
 fn the_worker_answers_the_last_query_only() {
     let root = dir("worker", &[("docs/a.md", "# A\n\nalpha\n"), ("docs/b.md", "# B\n\nbeta\n")]);
     let w = Worker::start(Default::default(), walk);
-    w.walk(vec![root.clone()], root.join("no-plugins"));
+    w.walk((vec![root.clone()], root.join("no-plugins"), 1), None);
     w.search(1, Ask::Text { query: "alpha".into(), regex: false });
     w.search(2, Ask::Text { query: "beta".into(), regex: false });
     let mut got = Vec::new();
@@ -105,7 +105,7 @@ fn the_worker_answers_the_last_query_only() {
             break;
         }
     }
-    assert!(got.iter().any(|o| matches!(o, Out::Files(f) if f.len() == 2)), "the list of files");
+    assert!(got.iter().any(|o| matches!(o, Out::Files { files, .. } if files.len() == 2)), "the list of files");
     let hits: Vec<_> = got.iter().filter_map(|o| if let Out::Hits { seq, hits } = o { Some((*seq, hits.len())) } else { None }).collect();
     assert_eq!(hits, vec![(2, 1)], "only the last query");
     let _ = std::fs::remove_dir_all(&root);
@@ -155,7 +155,7 @@ fn each_ask_reads_its_files() {
     let code = CodeKinds::of(syntaxes.iter().map(|(n, e)| (*n, e.as_slice())));
     let files = walk(std::slice::from_ref(&root));
     let found = |ask: Ask| {
-        let mut hits = search(&files, &ask, &code, &|| false).expect("not stopped");
+        let mut hits = search(&files, &ask, &TextFiles { code: code.clone(), ..Default::default() }, &|| false).expect("not stopped");
         hits.sort_by(|a, b| a.path.cmp(&b.path));
         paths(&hits, &root)
     };
@@ -175,3 +175,13 @@ fn the_first_words_have_no_marks() {
     assert_eq!(first_words("café 2.⏎c").collect::<Vec<_>>(), ["café", "2."]);
     assert!(Ask::Lines("- ⏎foo".into()).mark().is_none(), "no empty mark");
 }
+
+// FIND-56: the walk matches the rules with the path from the root of the repository, and a note of
+// a notes repo outside it as `notes/…`.
+#[test]
+fn the_walk_names_a_note_of_the_notes_repo_as_notes() {
+    let roots = [PathBuf::from("/r/repo"), PathBuf::from("/r/notes")];
+    assert_eq!(worker::shown_of(&roots, Path::new("/r/repo/docs/a.md")), "docs/a.md");
+    assert_eq!(worker::shown_of(&roots, Path::new("/r/notes/x/2026-a.md")), "notes/x/2026-a.md");
+}
+

@@ -1,6 +1,7 @@
 //! The services of the runtime: workers that live as long as the program, take commands and
 //! send messages when they have something: the find worker (ADR 0017) and the process of the
 //! agent (ADR 0010).
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,16 +30,19 @@ pub struct Services {
     pub telemetry: crate::telemetry::Telemetry,
     /// The player of the lofi music, with its audio thread.
     player: crate::music::Player,
+    /// The folder of the locks of the reads of the settings (FIND-57).
+    locks: PathBuf,
 }
 
 impl Services {
-    pub fn new(sink: UnboundedSender<Msg>) -> Self {
+    /// The services of a run whose reads of the settings take the locks of `locks`.
+    pub fn new(sink: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = sink.clone();
         let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
-        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player }
+        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player, locks }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -162,7 +166,7 @@ impl Services {
         let (wake, walk) = (self.wake.clone(), self.walk);
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
-            FindCmd::Walk { roots, plugins } => finder.walk(roots, plugins),
+            FindCmd::Walk { roots, plugins, config, profile, open } => finder.walk((roots, plugins, open), Some(crate::docs::grep::Settings { locks: self.locks.clone(), config, profile })),
             FindCmd::Search { seq, ask } => finder.search(seq, ask),
             FindCmd::Stop { seq } => finder.stop(seq),
         }
