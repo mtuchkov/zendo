@@ -43,6 +43,9 @@ struct State {
     taken: bool,
     /// The thread did each command and ended.
     ended: bool,
+    /// The calls of `close` so far: a test lets a command go once the exit waits for it.
+    #[cfg(test)]
+    closes: usize,
 }
 
 #[derive(Default)]
@@ -111,6 +114,20 @@ impl Lane {
         self.shared.lock().queue.iter().filter_map(|command| if let Cmd::WriteNote { path, .. } = command { Some(path.clone()) } else { None }).collect()
     }
 
+    /// No command waits in the lane, and none runs.
+    #[cfg(test)]
+    pub(super) fn idle(&self) -> bool {
+        let state = self.shared.lock();
+        state.queue.is_empty() && state.running.is_none()
+    }
+
+    /// How often an exit called `close` so far, for a thread of a test.
+    #[cfg(test)]
+    pub(super) fn closes(&self) -> impl Fn() -> usize + Send + 'static {
+        let shared = Arc::clone(&self.shared);
+        move || shared.lock().closes
+    }
+
     /// The thread of the lane is gone, by its end or by a panic of a command.
     fn gone(&self) -> bool {
         self.worker.as_ref().is_none_or(JoinHandle::is_finished)
@@ -125,6 +142,10 @@ impl Lane {
         let (shared, end) = (Arc::clone(&self.shared), Instant::now() + limit);
         let mut state = shared.lock();
         state.closed = true;
+        #[cfg(test)]
+        {
+            state.closes += 1;
+        }
         shared.changed.notify_all();
         while !state.ended && !self.gone() && Instant::now() < end {
             let wait = end.saturating_duration_since(Instant::now()).min(LOOK);

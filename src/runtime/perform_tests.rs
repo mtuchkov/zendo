@@ -286,10 +286,19 @@ fn an_open_waits_for_a_write_of_zendo() {
     let held = crate::atomic::lock(&dir.with_file_name("locks"), &path).unwrap();
     std::fs::write(&path, "ha").unwrap();
     let (d, p) = (dir.clone(), path.clone());
-    let opener = std::thread::spawn(move || open(&d, &p));
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    let ((met, meets), (free, freed)) = (std::sync::mpsc::channel::<()>(), std::sync::mpsc::channel::<()>());
+    let opener = std::thread::spawn(move || {
+        // The open met the lock: the write ends then, not after a time.
+        crate::atomic::on_first_pause(move || {
+            let _ = met.send(());
+            let _ = freed.recv();
+        });
+        open(&d, &p)
+    });
+    let _ = meets.recv();
     std::fs::write(&path, "the whole text\n").unwrap();
     drop(held);
+    drop(free);
     let answer = opener.join().unwrap();
     assert!(matches!(&answer, Msg::DocumentOpened { read: Some(note), .. } if note.body() == "the whole text\n"), "{answer:?}");
 }
@@ -417,15 +426,14 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     std::fs::write(&config, format!("keymap = {:?}\n", keymap.display().to_string())).unwrap();
     std::fs::write(&keymap, "[read]\n").unwrap();
     let context = context(&dir);
-    let pause = std::time::Duration::from_millis(20);
-    let now = crate::atomic::meet_halfway_for(&context.locks, &keymap, (Some(b"[read]\nas"), b"[read]\nask = [\"alt-x\"]\n"), pause, || keys_now(&context.locks, &config, &Default::default(), keymap.clone()));
+    let now = crate::atomic::meet_halfway(&context.locks, &keymap, Some(b"[read]\nas"), b"[read]\nask = [\"alt-x\"]\n", || keys_now(&context.locks, &config, &Default::default(), keymap.clone()));
     assert!(now.problems.is_empty(), "the whole keymap: {:?}", now.problems);
     // The config too: its whole text names the keymap file (A3R-81).
     let named = format!("keymap = {:?}\n", keymap.display().to_string());
-    let now = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"keym"), named.as_bytes()), pause, || keys_now(&context.locks, &config, &Default::default(), keymap.clone()));
+    let now = crate::atomic::meet_halfway(&context.locks, &config, Some(b"keym"), named.as_bytes(), || keys_now(&context.locks, &config, &Default::default(), keymap.clone()));
     assert_eq!(now.file, Some(keymap.display().to_string()), "the whole config");
     let theirs = format!("keymap = {:?}\ntips = false\n", keymap.display().to_string());
-    let tips = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"tip"), theirs.as_bytes()), pause, || perform(Cmd::LoadTips { config: config.clone(), layers: Default::default() }, &context));
+    let tips = crate::atomic::meet_halfway(&context.locks, &config, Some(b"tip"), theirs.as_bytes(), || perform(Cmd::LoadTips { config: config.clone(), layers: Default::default() }, &context));
     assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");
 }
 

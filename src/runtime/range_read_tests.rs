@@ -88,9 +88,13 @@ fn a_rewrite_with_the_same_stamp_answers_changed() {
 fn a_change_with_the_old_time_answers_changed() {
     let path = file_with("zendo-range-read-same-size", "one\ntwo\n");
     let scan = scanned(&path);
-    std::thread::sleep(std::time::Duration::from_millis(20));
-    std::fs::write(&path, "one\ntwo\n").unwrap();
-    std::fs::File::options().write(true).open(&path).unwrap().set_modified(scan.stamp.modified.unwrap()).unwrap();
+    // The write again until the clock of the file system moves the time of the change of the
+    // inode, which no call sets back.
+    crate::testing::waits::wait_until("the time of the change of the inode moves", || {
+        std::fs::write(&path, "one\ntwo\n").unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(scan.stamp.modified.unwrap()).unwrap();
+        stamp(&std::fs::metadata(&path).unwrap()).changed != scan.stamp.changed
+    });
     let check = Check { sums: Vec::new(), ..check_of(&scan, &(0..8)) };
     assert_eq!(read_range(&path, 0..8, &check).err(), Some(Failure::Changed));
 }
@@ -189,10 +193,14 @@ fn a_command_answers_through_the_runtime() {
 
 /// The test of the cancel through the executor saw its stop flag set.
 static SAW_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The read of the test of the cancel through the executor runs.
+static READ_RUNS: crate::testing::waits::Signal = crate::testing::waits::Signal::new();
 
-/// A read that runs until its task is cancelled, or for 5 seconds.
+/// A read that runs until its task is cancelled, or for twice `WITHIN`: it looks at its stop flag
+/// between its steps, as a read of a large document does.
 fn read_until_stopped(_: Cmd, _: &super::super::perform::Context) -> Vec<Msg> {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    READ_RUNS.set();
+    let until = std::time::Instant::now() + crate::testing::waits::WITHIN * 2;
     while !super::super::abort::stopped() && std::time::Instant::now() < until {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
@@ -212,12 +220,14 @@ async fn a_cancel_stops_a_read_that_runs() {
     let command = LargeCmd::Read { doc: 1, part: Part::Place, ticket, path: "/nowhere/big.md".into(), read, check: Box::default() };
     let (task, _) = command.task();
     executor.run(Cmd::Large(command));
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    READ_RUNS.wait("the read runs");
     executor.run(Cmd::Cancel(task, ticket));
-    let answer = tokio::time::timeout(std::time::Duration::from_secs(2), answers.recv()).await;
-    assert!(answer.is_err(), "the answer of a cancelled read is dropped: {answer:?}");
+    // The read ends, and each answer of it is in the results.
+    let mut answered = Vec::new();
+    executor.drain(&mut answers, |msg| answered.push(format!("{msg:?}"))).await;
+    assert!(answered.is_empty(), "the answer of a cancelled read is dropped: {answered:?}");
     assert!(SAW_STOP.load(std::sync::atomic::Ordering::SeqCst), "the read saw its stop");
-    executor.finish(std::time::Duration::from_secs(10));
+    executor.finish(crate::testing::waits::WITHIN);
 }
 
 /// The lines of the file of the A6W-40 tests: 1,300 lines of 1,000 bytes, about 20 blocks.

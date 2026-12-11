@@ -27,9 +27,9 @@ part of zendo.
 | [Find: tags and IDs](find-ids.md)            | `#`: tags and requirement IDs in docs and code                |
 | [Find: background](find-background.md)       | search off the UI thread with the ripgrep crates; All merge   |
 | [Find: regex](find-regex.md)                 | `[.*]` and `alt-r` in the find panel and the tree filter      |
-| [Find: code](find-code.md)                   | the text of code, the rules of `[find]`                       |
+| [Find: code](find-code.md)                   | code text and `[find]` rules                                  |
 | [Find: sort](find-sort.md)                   | rank and dir, `alt-s`                                         |
-| [Find: pages](find-pages.md)                 | the pages of dir                                              |
+| [Find: pages](find-pages.md)                 | pages of dir                                                  |
 | [Notes repo](notes-repo.md)                  | Notes in a private git repo, in sync between machines         |
 | [Length](length.md)                          | The word limit, the red area, the split with Claude            |
 | [File tree](files/files.md)                  | The files of the repository and their views                   |
@@ -41,7 +41,7 @@ part of zendo.
 | [The file of a profile](profile-files.md) | `~/.zendo/profiles/<name>.toml` over the config; strict and other settings |
 | [Errors of the settings of a profile](profile-errors.md) | Which settings fall back on an error, which are strict, the red message and doctor |
 | [Repository settings](repo-config.md)        | `zendo.toml`, overrides                                       |
-| [Repository consent](repo-consent.md)        | the question before a team file counts                        |
+| [Repository consent](repo-consent.md)        | asking before a team file counts                              |
 | [Trusted folders](trust.md)                  | The question before zendo uses a repository, `trusted_dirs`     |
 | [Records of the trust](trust-records.md)     | Whose trust a record is, and what zendo says when it finds one  |
 | [Questions of the agent](questions.md)       | Which tool calls zendo allows, the quick action in the chat, a command in a terminal |
@@ -82,5 +82,8 @@ part of zendo.
 | [Telemetry log](telemetry.md)                | The events of the actions in rolling files in the data folder, for a later analytics service |
 | [Internals of the TUI](internals/internals.md) | The core and the runtime of the TUI: one specification for each chapter of the zendo book |
 | [The tea demo](tea-demo/tea-demo.md)                 | `zendo tea-demo`: the example of the architecture of the book |
-| [Visual evidence](visual-evidence.md) | Pictures of the screen before and after a change, rendered from the frames of tests |
-| [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds: the cells, the font, the red rectangle, the limits |
+| [Visual evidence](visual-evidence.md) | Snapshots of the screen, and pictures of each change |
+| [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds |
+| [Visual evidence: the snapshots](visual-evidence-snapshots.md) | The snapshot files and their comments |
+| [Visual evidence: perception](visual-evidence-perception.md) | The perception tests |
+| [Visual evidence: the guidelines](visual-evidence-guidelines.md) | The research behind the perception tests |

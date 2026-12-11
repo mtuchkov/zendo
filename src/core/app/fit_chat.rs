@@ -21,6 +21,14 @@ fn shows(app: &App, lay: &crate::core::ui::ScreenLayout) -> Option<Shows> {
     matches!(lay.base, crate::core::ui::Base::Hold).then(|| Shows::Tail { width: usize::from(tail.width), height: usize::from(tail.height) })
 }
 
+/// The rows of the transcript in the chat pane, while the pane shows it.
+pub(crate) fn pane_height(app: &App) -> Option<usize> {
+    match shows(app, &crate::core::ui::layout(app, Pass::Front)) {
+        Some(Shows::Pane { height, .. }) => Some(height),
+        _ => None,
+    }
+}
+
 fn transcript(app: &mut App, msg: TranscriptMsg) {
     app.agent.update(crate::core::agent::Msg::Transcript(msg), app.now.instant);
 }
@@ -41,11 +49,13 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &crate::core::ui::ScreenL
             fit_view(app, pass, &key, (width, height), hold);
         }
         Some(Shows::Tail { width, height }) => {
+            view(app, ViewMsg::Away);
             transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
             lay_after(app, pass, Shows::Tail { width, height });
             settle_tail(app, &key, height);
         }
-        None => {}
+        // The rows that come while the pane shows no transcript have no reader (PANES-66).
+        None => view(app, ViewMsg::Away),
     }
 }
 
@@ -82,13 +92,14 @@ fn settle_tail(app: &mut App, key: &str, h: usize) {
 }
 
 /// The items of the window of the thread `key`, `w` wide, in a view of `h` rows, and of a screen
-/// around it are laid, and the sums follow their counts, until no row moves. The view keeps its
-/// state: the next fit corrects it (PANES-58).
-fn settle_window(app: &mut App, key: &str, h: usize) {
-    let after = app.agent.view().after().len();
+/// around it are laid, and the sums follow their counts, until no row moves. The window is the one
+/// that the draw shows, of the same rows (LAYOUT-3). The view keeps its state: the next fit
+/// corrects it (PANES-58, PANES-60).
+fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
     for _ in 0..crate::core::transcript::laid::settles(h) {
         let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
-        let (moves, start) = (laid.moves(), app.agent.view().start(laid.rows() + after, h, false));
+        let view = app.agent.view();
+        let (moves, start) = (laid.moves(), view.start_rows(&view.drawn((key, w), false, app.agent.threads(), app.now).0, h, false));
         transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: crate::core::transcript::laid::around(start, h) });
         if app.agent.threads().get(key).is_none_or(|t| t.laid().moves() == moves) {
             return;
@@ -122,16 +133,17 @@ pub(crate) fn fit_shown(app: &mut App) {
             }
             lay_after(app, Pass::Screen, Shows::Pane { width, height });
             if !hold {
-                settle_window(app, &key, height);
+                settle_window(app, &key, (width, height));
             }
         }
         Some(Shows::Tail { width, height }) => {
+            view(app, ViewMsg::Away);
             if !laid_at(app, &key, width) {
                 transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
             }
             lay_after(app, Pass::Screen, Shows::Tail { width, height });
             settle_tail(app, &key, height);
         }
-        None => {}
+        None => view(app, ViewMsg::Away),
     }
 }

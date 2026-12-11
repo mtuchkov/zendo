@@ -118,6 +118,55 @@ Rules:
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
+## Architecture: the core and the runtime
+
+zendo is built as a core that decides and a runtime that does
+([ADR 0028](docs/architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md),
+[Core and runtime](docs/zendo/internals/core-and-runtime.md)). Each change of code shall keep it.
+
+- The core shall do no IO (CORE-1): no file, process, network, clock, thread, channel or terminal
+  call. An effect is a `Cmd` that the runtime performs; its result comes back as a `Msg`.
+- New code that does IO shall live in `src/runtime`, or in a module that only the runtime calls.
+  It shall not live in a module that holds a model, also where older code does so (`src/docs`).
+- The model shall be data only (MODEL-2), and only `update` shall change it, as the response to a
+  message (MODEL-3). The model shall hold no handle, lock, cell or atomic.
+- A new part with a state shall be a component with its own model, messages, `update` and view
+  (COMP-1). It shall not read or change the model of another component, and shall not name a type
+  of its parent or of a sibling (COMP-2).
+- WHEN an action of a component needs a change in another component, the component shall return
+  an out-message, and the nearest common parent shall decide which messages its children get
+  (COMP-3, COMP-7).
+- The message of a parent shall wrap the message of each child (COMP-5): keys, clicks, pastes and
+  answers reach a component as its own messages, not as calls into its model.
+- The runtime shall give the result of a command as a message of the component that asked, with
+  its ticket or key, and the core shall apply it only while the model still waits for it
+  (COMP-6, TICKET-1).
+- The overlays shall be one stack, with no fixed order of priority (OVERLAY-1, OVERLAY-5). The
+  core shall name no key but `esc`: keys come from the actions of the keymap (KEYMAP-5).
+- A test of a component shall give its model and a message, and check its model, its commands and
+  its out-messages, with no other component (COMP-4).
+- `tests/core_source.rs`, `tests/core_update.rs` and `tests/core-baseline.toml` check a part of
+  these rules. The agent shall not raise a number of the baseline, and shall lower it in the same
+  commit WHEN it removes an old pattern.
+- IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
+  add an exception, a public field or a door into a model.
+
+## Boyscout review
+
+- Before a pull request leaves draft, the agent shall commit `.boyscout/pr-<number>.boyscout`,
+  written with the skill [.skills/zendo-boyscout/SKILL.md](.skills/zendo-boyscout/SKILL.md): the
+  evidence that an architect reviewed the change against the core and the runtime (part I), that a
+  reviewer reviewed it against the discipline of the requirements (part II), and that a critic
+  agreed with each part. The file is the report of this review, in place of a report in "Code
+  reviews".
+- The architect, the reviewer and the critics shall be persons, or agents with a new context, that
+  did not write the change; a critic shall not have written its fixes either.
+- WHEN the pull request changes a Rust file or a file of `docs/` after the reviewed commit, the
+  agent shall run the skill again.
+- The last commit of the skill shall delete each `.boyscout` file that `main` already holds.
+- `.githooks/boyscout.sh` checks it in CI (`.github/workflows/pr-requirements.yml`) for each pull
+  request that is not a draft.
+
 ## Tests
 
 - The agent shall use test-driven development: first a test that fails, then the code that makes
@@ -129,6 +178,19 @@ Rules:
 - Each test shall be able to run in parallel with every other test. A test shall not change state
   that tests share: the environment variables of the process, the current directory, or a path
   that another test uses. A test shall keep its files in a folder of its own.
+- A test shall not depend on time: it shall pass or fail the same way on an idle and on a busy
+  machine.
+  - A test shall not sleep to let another thread or process get somewhere before it acts or
+    asserts. It shall wait for a signal from that point: a channel, a barrier, or a test hook
+    where the other side waits, such as `atomic::on_first_pause`.
+  - A test shall not sleep before it asserts that something did not happen yet. It shall assert
+    the state that holds the thing back, such as a held lock or a thread that waits at a known
+    point, or count the steps.
+  - IF a test polls a condition with a short sleep between tries, THEN its deadline shall be far
+    above the normal time of the condition (30 s, `WITHIN` of `src/testing/waits.rs` and
+    `tests/common/waits.rs`), and its failure shall name what it waited for.
+  - WHERE a test checks a bound on the time of a run, the test shall run the timed work at most
+    three times, one after the other, and shall pass at the first run within the bound.
 - The agent shall verify each change with `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`.
 - The `dev` and `test` builds have no debug information (`[profile.dev]` in `Cargo.toml`): the
   build folder of a full check is 7 GB in place of 30 to 40 GB, and the link of the test programs
@@ -222,27 +284,31 @@ Rules:
 
 ## Visual evidence
 
-- WHEN a change alters what the screen of zendo shows, the agent shall save pictures of the screen
-  before the change (on `main`) and after it, with the test renderer of
-  [Visual evidence](docs/zendo/visual-evidence.md): a PNG for one state, a GIF for the steps of a
-  scenario.
-- The pictures shall come from an evidence test: an ignored test that saves the pictures of one
-  scenario and checks nothing. The agent shall set `ZENDO_EVIDENCE_DIR` to one empty folder
-  outside the working tree, and shall run the evidence test with
-  `cargo test --test <file> -- --ignored --exact <name>` once on `main`, before it changes any
-  code outside the test, and once after the change: the renderer names the first picture
-  `<scenario>-before` and the next `<scenario>-after`.
-- The test that saves a picture shall name the area that shows the change, so that a red rectangle
-  with a margin marks it and the change stays visible.
-- The agent shall attach the pictures to a comment of the pull request with
-  `.githooks/evidence-comment.sh <folder> pr <number>`: the two pictures of a scenario in one
-  comment, at most 4 in one comment. It needs `gh` 2.99.0 or newer. In the investigation, the step
-  after the fix attaches them, and the agent does not. No branch and no file of the repository
-  holds the pictures.
-- The pictures shall come only from test data, never from the files of the user.
-- IF the change shows nothing on the screen, THEN this rule does not apply.
+- Each screen scenario shall have a snapshot in git, `tests/snapshots/<scenario>.frames`: one
+  scenario for each panel and one for each main edge case of a panel. The test of the scenario
+  gives keys and events to the core as messages and compares the frames that the view draws with
+  the snapshot as text
+  ([Visual evidence](docs/zendo/visual-evidence.md)).
+- WHEN a change alters what the screen shows on purpose, the agent shall update the snapshots of
+  that change with `ZENDO_UPDATE_SNAPSHOTS=1` and shall commit them. The agent shall not update a
+  snapshot that the change does not explain: a failing snapshot test then shows a defect.
+- WHEN a change alters what the user perceives over time (an animation, a short state, a blink),
+  the agent shall add a perception test, whose snapshot keeps the time between its frames
+  ([Perception](docs/zendo/visual-evidence-perception.md)).
+- The workflow of the pull request shows each changed snapshot as a picture before (the snapshot
+  at the merge base with `main`) and after, at most 20; the agent does not make or post these
+  pictures. To attach pictures by hand, the agent uses
+  `.githooks/evidence-comment.sh <folder> pr <number>`, which needs `gh` 2.99.0 or newer.
+- The timing values of the screen start from the
+  [timing skill](.skills/ui-timing/SKILL.md). WHEN the agent sets a practice value that
+  differs from a value of research or derived from it, the agent shall show both as an A/B pair of
+  GIFs in a comment of the draft pull request with `.githooks/evidence-comment.sh`, so that the
+  user chooses.
+- WHEN a critic reviews a change that changes snapshots, the critic shall check that each changed
+  snapshot follows from the change of the code.
+- The snapshots and the pictures shall come only from test data, never from the files of the user.
 - The [milestone Visual evidence](docs/milestones/visual-evidence.md) states what applies until
-  the test renderer is in the code.
+  the snapshot tests are in the code.
 
 <!-- zendo -->
 ## Project structure

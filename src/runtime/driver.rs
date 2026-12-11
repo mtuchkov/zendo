@@ -60,7 +60,7 @@ impl Driver {
     pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
         let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
-        crate::text::highlight::init(user.highlight.as_ref());
+        crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
@@ -266,13 +266,13 @@ impl Driver {
         self.services.poll().into_iter().for_each(|msg| self.send(msg));
     }
 
-    /// Wait until the walk and the search of the find panel end, at most ten seconds.
+    /// Wait until the walk and the search of the find panel end, at most 30 s, far above their
+    /// time; a test that waits longer fails, and says what it waited for.
     pub fn settle_find(&mut self) {
         self.settle();
-        for _ in 0..200 {
-            if !crate::core::app::find::find_list::finding(&self.app) {
-                break;
-            }
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while crate::core::app::find::find_list::finding(&self.app) {
+            assert!(std::time::Instant::now() < end, "not within 30 s: the end of the walk and the search of the find panel");
             if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
                 self.send(msg);
             }

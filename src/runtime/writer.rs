@@ -105,6 +105,18 @@ impl Writer {
         }
     }
 
+    /// No write runs or waits.
+    #[cfg(test)]
+    pub(super) fn idle(&self) -> bool {
+        !self.shared.lock().values().any(|q| q.busy)
+    }
+
+    /// The commands that wait in the queue of `path`.
+    #[cfg(test)]
+    pub(super) fn waiting(&self, path: &std::path::Path) -> usize {
+        self.shared.lock().get(path).map_or(0, |q| q.waiting.len())
+    }
+
     /// Waits until no write runs or waits, until `until`; true when none does.
     pub fn settle(&self, until: Option<Instant>) -> bool {
         let mut paths = self.shared.lock();

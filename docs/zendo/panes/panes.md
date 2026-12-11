@@ -7,6 +7,7 @@ next: "../notes.md"
 children:
   - "selection.md"
   - "transcript-selection.md"
+  - "transcript-follow.md"
   - "keymap.md"
   - "text-input/text-input.md"
   - "key-change.md"
@@ -25,7 +26,7 @@ zendo has four panes: the file tree, the note, the chat with Claude and the delt
 main pane. The other panes open and close on the request of the user. Each pane has its own
 document for what it shows: [Notes](../notes.md), [File tree](../files/files.md), [Claude](../claude.md),
 [Work, delta and recaps](../work.md). The topics that hold for all panes are child documents:
-[Text selection](selection.md), [Selection in the transcript](transcript-selection.md), [Keys, hints and help](keymap.md), [Text input](text-input/text-input.md),
+[Text selection](selection.md), [Selection in the transcript](transcript-selection.md), [The transcript follows new output](transcript-follow.md), [Keys, hints and help](keymap.md), [Text input](text-input/text-input.md),
 [Change a key](key-change.md), [Key hints](key-hints.md),
 [Side panels and the width of the screen](side-panels.md), [Tabs of the note pane](tabs.md),
 [Links](links.md) and [Jumps inside a document](jumps.md).
@@ -68,4 +69,4 @@ hiding of panes from the edges); SIDE-1 to SIDE-11 of [Side panels](side-panels.
 (User, 2026-11-30).
 
 The other `PANES` identifiers are in [Text selection](selection.md) (PANES-3, PANES-13, PANES-34 to
-PANES-45), in [Selection in the transcript](transcript-selection.md) (PANES-50 to PANES-58) and in [Keys, hints and help](keymap.md) (PANES-16 to PANES-19, PANES-23 to PANES-33).
+PANES-45), in [Selection in the transcript](transcript-selection.md) (PANES-50 to PANES-59), in [The transcript follows new output](transcript-follow.md) (PANES-60 to PANES-68) and in [Keys, hints and help](keymap.md) (PANES-16 to PANES-19, PANES-23 to PANES-33).

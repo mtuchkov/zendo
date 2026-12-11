@@ -134,10 +134,19 @@ fn an_empty_list_written_twice_is_a_problem() {
 #[test]
 fn a_long_file_with_many_typos_is_read_fast() {
     let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "a = 1\noops = \"\"\"x\nb = 2\n".repeat(50) + &"c = 3\n".repeat(5000));
-    let start = std::time::Instant::now();
-    let (cfg, _) = read_text(&text);
-    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
-    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+    read_fast(&text);
+}
+
+/// The config `text`, whose notes repo is `/n`, reads within 2 s. A bound on the time of a run:
+/// the first of at most three runs within it counts (AGENTS.md, Tests).
+fn read_fast(text: &str) {
+    crate::testing::within_three_runs_now(|| {
+        let start = std::time::Instant::now();
+        let (cfg, _) = read_text(text);
+        let took = start.elapsed();
+        assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+        crate::testing::over("the read", took, std::time::Duration::from_secs(2))
+    });
 }
 
 // CMD-17, CMD-18: a typo that leaves a list, a table in braces or a text open costs only its line:
@@ -166,10 +175,7 @@ fn the_lines_between_two_open_texts_are_read() {
 #[test]
 fn many_open_lists_read_fast() {
     let text = format!("{}[notes]\npath = \"/n\"\nmachine = \"m\"\n", "oops = [\n".repeat(5000));
-    let start = std::time::Instant::now();
-    let (cfg, _) = read_text(&text);
-    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
-    assert_eq!(cfg.notes_repo().cloned().map(|n| n.path.display().to_string()).as_deref(), Some("/n"));
+    read_fast(&text);
 }
 
 // CMD-17: the size of a setting comes from its brackets and strings only: a line in brackets
@@ -212,9 +218,12 @@ fn many_open_lists_with_quotes_read_and_write_fast() {
 #[test]
 fn a_long_line_reads_fast() {
     for text in [format!("x = \"\"\"\n{}\n\"\"\"\n", "A".repeat(30_000)), format!("x = 1 {}\noops\n", " ".repeat(30_000))] {
-        let start = std::time::Instant::now();
-        let _ = read_text(&text);
-        assert!(start.elapsed() < std::time::Duration::from_secs(1), "{:?}", start.elapsed());
+        // A bound on the time of a run: the first of at most three runs within it counts.
+        crate::testing::within_three_runs_now(|| {
+            let start = std::time::Instant::now();
+            let _ = read_text(&text);
+            crate::testing::over("the read of a long line", start.elapsed(), std::time::Duration::from_secs(1))
+        });
     }
 }
 

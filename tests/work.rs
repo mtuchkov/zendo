@@ -1,5 +1,8 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
+mod common;
+
+use common::until;
 use zendo::core::app::{Config, ENGAGED, Mode};
 use zendo::runtime::Driver as App;
 use zendo::docs::delta;
@@ -26,16 +29,6 @@ fn app(root: &std::path::Path) -> App {
         programs: Default::default(),
     })
     .unwrap()
-}
-
-/// Feed agent events and ticks until `done` holds.
-async fn until(app: &mut App, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
-    while !done(app) {
-        assert!(Instant::now() < end, "timeout");
-        app.tick();
-        app.next_message(Duration::from_millis(50)).await;
-    }
 }
 
 const REL: &str = "docs/notes/2026-11-11-log.md";
@@ -88,11 +81,11 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
 
     // On request.
     a.step(zendo::core::work::recap::recap_now);
-    until(&mut a, |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
+    until(&mut a, "the recap of the note", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(!r.auto);
     assert!(r.text.contains("Decides: Event log"), "{}", r.text);
@@ -106,15 +99,15 @@ async fn recaps_on_request_and_when_idle() {
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
-    until(&mut a, |a| a.state.files[REL].recap.as_ref().is_some_and(|r| r.auto)).await;
+    until(&mut a, "the automatic recap", |a| a.state.files[REL].recap.as_ref().is_some_and(|r| r.auto)).await;
     let r = a.state.files[REL].recap.clone().unwrap();
     assert!(r.text.contains("Changes against git HEAD"), "{}", r.text);
 
-    // Nothing changed: no new automatic recap.
+    // Nothing changed: no new automatic recap. A recap starts in the step of a tick, and the
+    // commands of each step are done at once: the test counts the steps.
     let at = r.at;
     for _ in 0..10 {
         a.tick();
-        tokio::time::sleep(Duration::from_millis(30)).await;
     }
     assert!(a.agent.jobs().free());
     assert_eq!(a.state.files[REL].recap.as_ref().unwrap().at, at);
@@ -125,12 +118,12 @@ async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
     a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now()))));
+    // A recap starts in the step of a tick: the test counts the steps.
     for _ in 0..10 {
         a.tick();
-        tokio::time::sleep(Duration::from_millis(30)).await;
     }
     assert!(a.agent.jobs().free());
 }
@@ -143,20 +136,21 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     std::fs::write(root.join("zendo-config.toml"), "music = false\nauto_recap = false\n").unwrap();
     let mut a = app(&root);
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
     a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
     std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
     a.reload();
     a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
-    for _ in 0..40 {
+    // A recap starts in the step of a tick, and the commands of each step are done at once: the
+    // test counts the steps.
+    for _ in 0..10 {
         a.tick();
-        a.next_message(Duration::from_millis(30)).await;
     }
     assert!(a.agent.jobs().free());
     assert!(a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_none(), "no recap while idle");
 
     a.step(zendo::core::work::recap::recap_now);
-    until(&mut a, |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
+    until(&mut a, "the recap on request", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
     assert!(!a.state.files[REL].recap.as_ref().unwrap().auto, "the recap on request");
 }
 
@@ -171,12 +165,12 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.reload();
     a.open_file(root.join(REL));
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);
     assert!(!a.agent.jobs().reviews().waits(REL), "one ctrl-r waits for the second");
     a.on_key(ctrl_r);
-    until(&mut a, |a| a.agent.jobs().reviews().shown().as_ref().is_some()).await;
+    until(&mut a, "the review", |a| a.agent.jobs().reviews().shown().as_ref().is_some()).await;
     let r = a.agent.jobs().reviews().shown().as_ref().cloned().unwrap();
     assert_eq!(r.lines, vec![(3, "\"soon\" says no time.".to_string())]);
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();

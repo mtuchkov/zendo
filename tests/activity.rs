@@ -100,14 +100,14 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, "a question of the agent", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
     let s = screen(&mut a);
     assert!(s.contains("? Shall I go on?") && s.contains("● Yes") && s.contains("○ No"), "{s}");
     assert!(s.contains("waits for your answer"), "{s}");
     key(&mut a, KeyCode::Down);
     assert!(screen(&mut a).contains("● No"));
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, "the end of the turn", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
     let s = screen(&mut a);
     assert!(s.contains(r#"You answered: {"question_0":"no"}"#), "{s}");
     assert!(s.contains("→ No") && !s.contains("waits for your answer"), "{s}");
@@ -124,10 +124,10 @@ async fn an_own_answer_goes_to_the_agent() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
+    until(&mut a, "a question of the agent", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.asking().is_some())).await;
     typ(&mut a, "maybe later");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
+    until(&mut a, "the end of the turn", |a| a.agent.threads().get(&session_key(0)).is_some_and(|t| t.busy.is_none())).await;
     assert!(screen(&mut a).contains(r#"{"question_0_custom":"maybe later"}"#));
     let _ = std::fs::remove_dir_all(&root);
 }

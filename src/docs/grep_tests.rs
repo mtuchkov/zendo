@@ -1,5 +1,4 @@
 use super::*;
-use std::time::Duration;
 
 /// A folder of its own for each test, with the given files.
 fn dir(name: &str, files: &[(&str, &str)]) -> PathBuf {
@@ -98,7 +97,7 @@ fn the_worker_answers_the_last_query_only() {
     w.search(1, Ask::Text { query: "alpha".into(), regex: false }, None);
     w.search(2, Ask::Text { query: "beta".into(), regex: false }, None);
     let mut got = Vec::new();
-    while let Some(out) = w.wait(Duration::from_secs(5)) {
+    while let Some(out) = w.wait(crate::testing::waits::WITHIN) {
         let done = matches!(out, Out::Hits { seq: 2, .. });
         got.push(out);
         if done {
@@ -190,7 +189,7 @@ fn the_walk_names_a_note_of_the_notes_repo_as_notes() {
 fn next_page(w: &Worker, root: &Path) -> (u64, Vec<String>, Vec<String>, bool) {
     let rel = |p: &PathBuf| p.strip_prefix(root).unwrap().display().to_string();
     loop {
-        match w.wait(Duration::from_secs(5)) {
+        match w.wait(crate::testing::waits::WITHIN) {
             Some(Out::Page { seq, paths, hits, end }) => return (seq, paths.iter().map(rel).collect(), hits.iter().map(|h| rel(&h.path)).collect(), end),
             Some(_) => {}
             None => panic!("no page"),
@@ -229,7 +228,7 @@ fn a_page_without_its_search_is_the_end() {
     let w = Worker::start(Default::default(), walk);
     w.walk((vec![root.clone()], Vec::new(), root.join("no-plugins"), 1), None);
     w.search(1, Ask::Text { query: "zebra".into(), regex: false }, None);
-    while !matches!(w.wait(Duration::from_secs(5)).expect("the hits of rank"), Out::Hits { seq: 1, .. }) {}
+    while !matches!(w.wait(crate::testing::waits::WITHIN).expect("the hits of rank"), Out::Hits { seq: 1, .. }) {}
     w.more(1, 1, 2);
     assert_eq!(next_page(&w, &root), (1, vec![], vec![], true), "the end, at once");
     let _ = std::fs::remove_dir_all(&root);

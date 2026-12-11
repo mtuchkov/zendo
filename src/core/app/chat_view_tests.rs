@@ -1,11 +1,12 @@
 //! The view of the chat pane without an app (ADR 0008).
+use super::settle::parent::send;
 use super::*;
 use crate::text::ink::{Ink, Row, piece};
 
 /// The fit of the rows `rows` of a thread with no items, in a view of `h` rows.
 fn fit_rows(t: &mut ChatView, threads: &mut Threads, rows: Vec<String>, h: usize) {
-    t.update(Msg::After { rows: rows.into_iter().map(|r| Row::of(vec![piece(r, Ink::default())])).collect(), names: Vec::new() }, threads);
-    t.update(Msg::Fit { key: "a".into(), width: 80, height: h, hold: false, now: crate::testing::now() }, threads);
+    send(t, Msg::After { rows: rows.into_iter().map(|r| Row::of(vec![piece(r, Ink::default())])).collect(), names: Vec::new() }, threads);
+    send(t, Msg::Fit { key: "a".into(), width: 80, height: h, hold: false, now: crate::testing::now() }, threads);
 }
 
 // ADR 0008: the view shows the end of the thread, scrolls away from it, and stays in the thread.
@@ -19,7 +20,7 @@ fn the_view_scrolls_from_the_end_of_the_thread() {
     assert_eq!(t.fit(100, 20, false), 0, "the start of the thread is the limit");
     t.scroll_by(false, 10);
     assert_eq!(t.fit(100, 20, false), 10);
-    t.update(Msg::ToEnd, &mut th);
+    send(&mut t, Msg::ToEnd, &mut th);
     assert_eq!(t.fit(100, 20, false), 80);
     assert_eq!(t.fit(5, 20, false), 0, "a short thread does not scroll");
 }
@@ -42,14 +43,14 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
     fit_rows(&mut t, &mut th, (0..100).map(|i| format!("row {i}")).collect(), 20);
     t.scroll_by(true, 30);
     assert_eq!(t.fit(100, 20, false), 50);
-    t.update(Msg::Click { y: 3, h: 20, x: 2 }, &mut th);
+    send(&mut t, Msg::Click { y: 3, h: 20, x: 2 }, &mut th);
     assert!(t.transcript().on(), "the transcript has the keys");
     assert_eq!(t.transcript().cursor(), (53, 2));
     assert_eq!(t.fit(100, 20, true), 50, "the view stays");
-    t.update(Msg::Click { y: 19, h: 20, x: 50 }, &mut th);
+    send(&mut t, Msg::Click { y: 19, h: 20, x: 50 }, &mut th);
     assert_eq!(t.transcript().cursor(), (69, 5), "the cursor stays in the row");
     fit_rows(&mut t, &mut th, vec!["one".into(), "two".into()], 20);
-    t.update(Msg::Click { y: 10, h: 20, x: 0 }, &mut th);
+    send(&mut t, Msg::Click { y: 10, h: 20, x: 0 }, &mut th);
     assert_eq!(t.transcript().cursor(), (1, 0), "a click below a short thread goes to its last row");
 }
 
@@ -60,13 +61,13 @@ fn a_click_puts_the_cursor_of_the_transcript_under_the_pointer() {
 fn the_wheel_moves_the_view_and_the_cursor_of_the_transcript() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
     fit_rows(&mut t, &mut th, (0..100).map(|i| format!("row {i}")).collect(), 20);
-    t.update(Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
+    send(&mut t, Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
     assert_eq!((t.transcript().cursor(), t.fit(100, 20, true)), ((99, 2), 80));
-    t.update(Msg::Wheel { up: true, n: 3 }, &mut th);
+    send(&mut t, Msg::Wheel { up: true, n: 3 }, &mut th);
     assert_eq!((t.transcript().cursor(), t.fit(100, 20, true)), ((96, 2), 77), "the cursor keeps its row on the screen");
-    (0..40).for_each(|_| drop(t.update(Msg::Wheel { up: true, n: 3 }, &mut th)));
+    (0..40).for_each(|_| drop(send(&mut t, Msg::Wheel { up: true, n: 3 }, &mut th)));
     assert_eq!((t.transcript().cursor().0, t.fit(100, 20, true)), (0, 0), "the first row of the thread");
-    (0..40).for_each(|_| drop(t.update(Msg::Wheel { up: false, n: 3 }, &mut th)));
+    (0..40).for_each(|_| drop(send(&mut t, Msg::Wheel { up: false, n: 3 }, &mut th)));
     assert_eq!((t.transcript().cursor().0, t.fit(100, 20, true)), (99, 80), "the end of the thread");
 }
 
@@ -76,13 +77,13 @@ fn the_wheel_moves_the_view_and_the_cursor_of_the_transcript() {
 fn a_selection_made_with_the_keys_grows_with_the_wheel() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
     fit_rows(&mut t, &mut th, (0..100).map(|i| format!("row {i}")).collect(), 20);
-    t.update(Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
+    send(&mut t, Msg::Click { y: 19, h: 20, x: 2 }, &mut th);
     let now = std::time::Instant::now();
-    t.update(Msg::Key { act: "select_left", page: 5, now }, &mut th);
+    send(&mut t, Msg::Key { act: "select_left", page: 5, now }, &mut th);
     assert_eq!(t.transcript().selection(), Some(((99, 1), (99, 2))), "the keys start a selection");
-    t.update(Msg::Wheel { up: true, n: 3 }, &mut th);
+    send(&mut t, Msg::Wheel { up: true, n: 3 }, &mut th);
     assert_eq!(t.transcript().selection(), Some(((96, 1), (99, 2))), "the selection grows with the cursor");
-    t.update(Msg::Wheel { up: false, n: 3 }, &mut th);
+    send(&mut t, Msg::Wheel { up: false, n: 3 }, &mut th);
     assert_eq!(t.transcript().selection(), Some(((99, 1), (99, 2))), "and shrinks back with it");
 }
 
@@ -90,14 +91,14 @@ fn a_selection_made_with_the_keys_grows_with_the_wheel() {
 #[test]
 fn a_thread_stays_pinned_until_the_unpin() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    t.update(Msg::Pin("(all notes)".into()), &mut th);
+    send(&mut t, Msg::Pin("(all notes)".into()), &mut th);
     assert_eq!(t.pinned(), Some("(all notes)"));
-    t.update(Msg::Unpin, &mut th);
+    send(&mut t, Msg::Unpin, &mut th);
     assert_eq!(t.pinned(), None);
     assert!(!t.shown());
-    t.update(Msg::Show, &mut th);
+    send(&mut t, Msg::Show, &mut th);
     assert!(t.shown());
-    t.update(Msg::Hide, &mut th);
+    send(&mut t, Msg::Hide, &mut th);
     assert!(!t.shown());
 }
 
@@ -122,15 +123,15 @@ fn a_scrolled_view_keeps_its_rows_when_rows_come_below() {
 fn the_view_changes_by_its_messages() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
     fit_rows(&mut t, &mut th, (0..10).map(|i| format!("row {i}")).collect(), 10);
-    t.update(Msg::Click { y: 2, h: 10, x: 1 }, &mut th);
+    send(&mut t, Msg::Click { y: 2, h: 10, x: 1 }, &mut th);
     assert!(t.transcript().on() && t.transcript().cursor() == (2, 1));
-    t.update(Msg::Drag { y: 4, h: 10, x: 3, free: true }, &mut th);
+    send(&mut t, Msg::Drag { y: 4, h: 10, x: 3, free: true }, &mut th);
     assert_eq!(t.transcript().cursor(), (4, 3), "a free drag goes to the char under the pointer");
-    t.update(Msg::Focus(false), &mut th);
+    send(&mut t, Msg::Focus(false), &mut th);
     assert!(!t.transcript().on());
     let now = std::time::Instant::now();
-    assert_eq!(t.update(Msg::Key { act: "copy", page: 5, now }, &mut th), [Out::Unused]);
-    t.update(Msg::Place { row: 4, col: 0 }, &mut th);
+    assert_eq!(send(&mut t, Msg::Key { act: "copy", page: 5, now }, &mut th), [Out::Unused]);
+    send(&mut t, Msg::Place { row: 4, col: 0 }, &mut th);
     assert_eq!(t.transcript().cursor(), (4, 0));
 }
 
@@ -141,8 +142,8 @@ fn a_free_drag_in_a_table_selects_chars() {
     for free in [false, true] {
         let (mut t, mut th) = (ChatView::default(), Threads::default());
         fit_rows(&mut t, &mut th, ["┌────┬────┐", "│ a  │ b  │", "└────┴────┘"].map(String::from).to_vec(), 3);
-        t.update(Msg::Click { y: 1, h: 3, x: 2 }, &mut th);
-        t.update(Msg::Drag { y: 1, h: 3, x: 7, free }, &mut th);
+        send(&mut t, Msg::Click { y: 1, h: 3, x: 2 }, &mut th);
+        send(&mut t, Msg::Drag { y: 1, h: 3, x: 7, free }, &mut th);
         assert_eq!(t.transcript().table(&t.rows(&th)).is_some(), !free, "free: {free}");
     }
 }
@@ -159,12 +160,12 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
     (0..50).for_each(|i| th.entry_in_test("a").push(crate::core::app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")), now));
     let fit = |t: &mut ChatView, th: &mut Threads, width: usize| {
         update(th, T::Fit { key: "a".into(), width });
-        t.update(Msg::Fit { key: "a".into(), width, height: 10, hold: false, now: crate::testing::now() }, th);
+        send(t, Msg::Fit { key: "a".into(), width, height: 10, hold: false, now: crate::testing::now() }, th);
         t.view_start(t.rows(th).len(), 10)
     };
     let mut t = ChatView::default();
     assert_eq!(fit(&mut t, &mut th, 10), 240);
-    t.update(Msg::Scroll { up: true, n: 30 }, &mut th);
+    send(&mut t, Msg::Scroll { up: true, n: 30 }, &mut th);
     assert_eq!(fit(&mut t, &mut th, 10), 210);
     assert_eq!(fit(&mut t, &mut th, 6), 210, "the same first row of the 450 rows of the other width");
     // At one width, the view follows its first row: here an item that went before the first one.

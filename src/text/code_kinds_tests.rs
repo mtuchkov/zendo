@@ -53,7 +53,7 @@ fn letter_case_does_not_count() {
 // FIND-50: the syntaxes of zendo come with it: Rust and TOML are code, markdown is not.
 #[test]
 fn the_syntaxes_of_zendo_are_known() {
-    let k = CodeKinds::load(&std::env::temp_dir().join(format!("zendo-no-plugins-{}", crate::runtime::test_folder::tag())));
+    let k = CodeKinds::known(&[]);
     assert!(k.is_code(Path::new("src/main.rs")));
     assert!(k.is_code(Path::new("Cargo.toml")));
     assert!(!k.is_code(Path::new("docs/a.md")));

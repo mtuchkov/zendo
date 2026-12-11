@@ -51,7 +51,7 @@ async fn ask(a: &mut App, q: &str) -> String {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(a, "the end of the turn", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
     let items = &a.agent.threads()[CHAT_KEY].items;
     let from = items.iter().rposition(|i| matches!(i, Item::User(_))).unwrap_or(0);
     items.iter_from(from).filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect()
@@ -183,7 +183,7 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
     assert_eq!(input(&a), "two", "the keys type in the input of the other session");
     key(&mut a, KeyCode::Enter);
     let k = zendo::core::app::info::key(&a);
-    until(&mut a, |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(&mut a, "the end of the turn with an answer", |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let answer: String = a.agent.threads()[&k].items.iter().filter_map(|i| if let Item::Agent(s) = i { Some(s.as_str()) } else { None }).collect();
     assert!(answer.contains("No note file"), "the question of the other session goes without the document: {answer}");
     a.switch_session(0);
@@ -218,7 +218,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     typ(&mut a, "c.md");
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/notes/c.md");
-    until(&mut a, |a| a.docs.files().current() == Some(&moved)).await;
+    until(&mut a, "the moved document shows", |a| a.docs.files().current() == Some(&moved)).await;
     a.focus_on(Focus::Claude);
     assert!(tool_line(&mut a).contains("[x] open document"), "the rename keeps the choice");
     let answer = ask(&mut a, "what is it").await;
@@ -242,7 +242,7 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     typ(&mut a, "g");
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/g/x.md");
-    until(&mut a, |a| a.docs.files().current() == Some(&moved)).await;
+    until(&mut a, "the moved document shows", |a| a.docs.files().current() == Some(&moved)).await;
     a.focus_on(Focus::Claude);
     assert!(tool_line(&mut a).contains("[x] open document"), "the folder rename keeps the choice");
     let _ = std::fs::remove_dir_all(&root);

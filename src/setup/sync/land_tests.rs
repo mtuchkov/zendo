@@ -4,7 +4,8 @@ use super::*;
 use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 
-const T: Duration = Duration::from_secs(10);
+/// The limit of a git of a test that ends: far above its time, also on a loaded machine.
+const T: Duration = crate::testing::waits::WITHIN;
 
 /// A bare remote and two clones `a` and `b` with a first commit of `a/~/x.md` and `a/~/gone.md`,
 /// and the folder of the lock files of the test `name`; an earlier run leaves nothing. The config
@@ -435,29 +436,30 @@ fn an_ignore_rule_of_the_user_hides_no_note() {
 }
 
 // NOTESREP-2, NOTESREP-8 (B4B-73, B4B-103): a save of the same size in the same second as the last
-// commit goes into the next commit. A round counts only when both saves and both commits fall in
-// one second; three rounds must count.
+// commit goes into the next commit. The second save gets the time of the first: the same size
+// and the same time. A copy of a note gets a time of its own only while the note is newer than
+// `RECENT`: a round whose commits came later is over that bound, and the next run counts.
 #[test]
 fn a_save_of_the_same_size_in_the_same_second_is_committed() {
     let (base, a, _, locks) = two_clones("same-second");
     let x = a.join("a/~/x.md");
-    let second = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
-    let mut counted = 0;
-    for n in 0..20 {
-        std::thread::sleep(Duration::from_nanos(1_000_000_000 - u64::from(second().subsec_nanos())));
-        let start = second().as_secs();
+    let mut n = 0;
+    crate::testing::within_three_runs_now(|| {
+        n += 1;
         std::fs::write(&x, format!("# first {n:02}\n")).unwrap();
+        let time = std::fs::metadata(&x).unwrap().modified().unwrap();
         assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(true));
         std::fs::write(&x, format!("# again {n:02}\n")).unwrap();
+        std::fs::File::options().write(true).open(&x).unwrap().set_modified(time).unwrap();
         commit_in(&a, &a.join("a"), "notes", &locks).unwrap();
-        let one_second = second().as_secs() == start;
-        assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), format!("# again {n:02}"));
-        counted += usize::from(one_second);
-        if counted == 3 {
-            break;
+        let took = time.elapsed().unwrap_or_default();
+        let got = git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap();
+        if got != format!("# again {n:02}") {
+            crate::testing::over("the commits after the first save", took, super::mirror::RECENT)?;
+            panic!("the save of the same size and time is not in the commit: {got}");
         }
-    }
-    assert_eq!(counted, 3, "three rounds in one second each");
+        Ok(())
+    });
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -804,10 +806,9 @@ fn each_interval_of_a_conflict_tells_it_again() {
     let told = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&told);
     s.tell(Box::new(move |label| heard.lock().unwrap().push(label)));
-    std::thread::sleep(Duration::from_millis(1500));
+    let conflicts = || told.lock().unwrap().iter().filter(|l| l.as_deref().is_some_and(|l| l.contains("conflict"))).count();
+    crate::testing::waits::wait_until("the conflict is told at three intervals", || conflicts() >= 3);
     drop(s.finish());
-    let conflicts = told.lock().unwrap().iter().filter(|l| l.as_deref().is_some_and(|l| l.contains("conflict"))).count();
-    assert!(conflicts >= 3, "the conflict is told at each interval: {:?}", told.lock().unwrap());
     let _ = std::fs::remove_dir_all(&base);
 }
 

@@ -233,7 +233,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)>
     // The config is the one read before the screen (CORE-6): the files of the run over the config
     // (PROFILE-11, REPO-1).
     let user = zendo::setup::config::layers::load_run(&cfg.user_config, &cfg.agent_env.sources()).cfg;
-    zendo::text::highlight::init(user.highlight.as_ref());
+    zendo::runtime::syntax_load::init(user.highlight.as_ref(), &cfg.user_config.with_file_name("syntaxes"));
     let connect = !cfg.offline;
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
     // The message board between the sessions, in the folder of the user (ADR 0021).
@@ -247,7 +247,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)>
     let off: Vec<String> = app.cfg.agent_env.off.values().cloned().chain(zendo::setup::config::held_notices()).collect();
     zendo::core::app::info::flash_red(&mut app, off);
     zendo::core::app::info::flash_each(&mut app, said);
-    Ok((app, zendo::runtime::terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None }))
+    Ok((app, zendo::runtime::terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None, music: zendo::music::Output::System }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent

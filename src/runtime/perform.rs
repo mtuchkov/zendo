@@ -87,8 +87,7 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::ConfigSet { setting, failure }]
         }
         Cmd::WriteKeys { config, layers, target, keys, word } => {
-            let file = layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n));
-            let over = config::layers::keys_override(&context.locks, &config, &layers, (target.pane.name(), target.action));
+            let (over, file) = (config::layers::keys_override(&context.locks, &config, &layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
             let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, &layers, path)));
             vec![Msg::KeysWritten { word, result }]
         }
@@ -121,6 +120,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
+        Cmd::FindUncovered { root, declined } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found(super::uncovered::uncovered(&root, &declined)))],
+        Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),

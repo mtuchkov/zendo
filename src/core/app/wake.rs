@@ -59,6 +59,13 @@ pub(crate) fn after(app: &mut App, cmds: &mut Commands, timer: bool) {
         app.wakes.edged = Some(now);
         crate::core::app::transcript_mouse::edge_scroll(app, cmds);
     }
+    // Only a timer message moves the scroll of the transcript to the end (PANES-65).
+    if timer && follow_at(app).is_some()
+        && let Some(height) = crate::core::app::fit::pane_height(app)
+    {
+        let now = app.now.instant;
+        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(ViewMsg::Follow { height, now }));
+    }
     if !timer && app.wakes.settled.is_some_and(|at| now.saturating_duration_since(at) < SETTLE_EVERY) {
         app.wakes.unsettled = true;
         return;
@@ -84,6 +91,14 @@ fn room_at(app: &App) -> Option<Instant> {
     crate::core::transcript::lay::after::room_ends_at(th, app.now.instant)
 }
 
+/// The time of the next row of the scroll of the chat transcript to the end, while the chat pane
+/// shows it: a pane that does not show gets no fit, and so no timer (PANES-65).
+fn follow_at(app: &App) -> Option<Instant> {
+    let view = app.agent.view();
+    let at = view.follow_at(&view.rows(app.agent.threads()), app.now.instant)?;
+    crate::core::app::fit::pane_height(app).map(|_| at)
+}
+
 /// The time of the next change of the model that no other message brings; none: the model
 /// waits for no time. The runtime sends `Msg::Tick` at that time.
 pub fn next_wake(app: &App) -> Option<Instant> {
@@ -92,7 +107,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 18] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 20] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
@@ -123,7 +138,10 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 18] {
         ("tree hint", hint),
         ("quiet", quiet_at(app)),
         ("status room", room_at(app)),
+        ("follow", follow_at(app)),
         ("saving", w.writing.map(|since| since + SAVING_AFTER).filter(|at| *at > now)),
+        // The question about the syntaxes waits for a pause of the keys (SYNTAX-2).
+        ("syntaxes", crate::core::app::syntax_question::due(app).map(|at| at + MOMENT)),
     ]
 }
 

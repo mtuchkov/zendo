@@ -2,7 +2,6 @@
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::*;
 use crate::keys::Key;
-use crate::setup::config::UserConfig;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
 /// (docs/milestones/tea-architecture.md) adds the commands of one kind of IO.
@@ -85,6 +84,10 @@ pub enum Cmd {
     WorktreeDiff { root: PathBuf, wt: PathBuf, base: Option<String>, name: String },
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
+    /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1).
+    FindUncovered { root: PathBuf, declined: Vec<String> },
+    /// Load the syntaxes again from the plugin folder (SYNTAX-5).
+    LoadSyntaxes { dir: PathBuf },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
     Forks(crate::core::app::forks::io::ForkAsk),
     /// A question about the trust of the hooks of zendo in the Codex config (CODEXCLI-6).
@@ -228,15 +231,6 @@ pub enum Own {
     Logs,
 }
 
-/// One setting of the config that a button of zendo changes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Setting {
-    Sound(bool),
-    /// `word` is what the status bar says about the change.
-    Music { on: bool, word: String },
-    TipsOff,
-}
-
 /// The wrap of a document that opens: the column of prose, or the code pane `columns` wide with
 /// the code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -269,25 +263,6 @@ impl Wrap {
     }
 }
 
-impl Setting {
-    pub fn apply(&self, user: &mut UserConfig) {
-        match self {
-            Setting::Sound(on) => user.sound = Some(*on),
-            Setting::Music { on, .. } => user.music = Some(*on),
-            Setting::TipsOff => user.tips = Some(false),
-        }
-    }
-
-    /// The key of the setting in the config file.
-    pub fn key(&self) -> &'static str {
-        match self {
-            Setting::Sound(_) => "sound",
-            Setting::Music { .. } => "music",
-            Setting::TipsOff => "tips",
-        }
-    }
-}
-
 /// The saved state changed: the runtime writes it.
 pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
     cmds.push(Cmd::Write { file: Own::State, text: app.state.text().into() });
@@ -298,3 +273,7 @@ pub(crate) mod own_text;
 
 #[path = "cmd_order.rs"]
 mod order;
+
+#[path = "cmd_setting.rs"]
+mod setting;
+pub use setting::Setting;

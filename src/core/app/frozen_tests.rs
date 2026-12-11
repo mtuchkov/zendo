@@ -1,4 +1,5 @@
 //! The frozen rows of the transcript (PANES-51, PANES-54 to PANES-57, ADR 0026).
+use super::super::settle::parent::send;
 use crate::core::app::{ChatView, Item, Threads, ViewMsg};
 use crate::core::transcript::{Msg, update};
 use crate::text::ink::{Ink, Row, piece};
@@ -15,20 +16,20 @@ fn numbered(n: usize) -> Vec<String> {
 /// then the rows that a draw shows, as text, and the number of the rows that wait below them.
 fn view(t: &mut ChatView, threads: &mut Threads, (key, width): (&str, usize), hold: bool, after: &[&str]) -> (Vec<String>, usize) {
     let now = crate::testing::now();
-    t.update(ViewMsg::After { rows: lines(after), names: Vec::new() }, threads);
-    t.update(ViewMsg::Fit { key: key.into(), width, height: 100, hold, now }, threads);
+    send(t, ViewMsg::After { rows: lines(after), names: Vec::new() }, threads);
+    send(t, ViewMsg::Fit { key: key.into(), width, height: 100, hold, now }, threads);
     let (rows, new) = t.drawn((key, width), hold, threads, now);
     (rows.texts(), new)
 }
 
 /// The transcript has the keys, with the cursor on its last row.
 fn on(t: &mut ChatView, threads: &mut Threads) {
-    t.update(ViewMsg::Focus(true), threads);
+    send(t, ViewMsg::Focus(true), threads);
 }
 
 fn select(t: &mut ChatView, threads: &mut Threads, (row, col): (usize, usize)) {
-    t.update(ViewMsg::Place { row, col }, threads);
-    t.update(ViewMsg::Key { act: "select", page: 1, now: std::time::Instant::now() }, threads);
+    send(t, ViewMsg::Place { row, col }, threads);
+    send(t, ViewMsg::Key { act: "select", page: 1, now: std::time::Instant::now() }, threads);
 }
 
 fn text(t: &ChatView, threads: &Threads) -> String {
@@ -80,7 +81,7 @@ fn bottom_takes_the_new_rows_and_keeps_the_selection() {
     select(&mut t, &mut th, (1, 0));
     let (shown, new) = view(&mut t, &mut th, ("a", 80), true, &["one", "two", "three", "four", "five", ""]);
     assert_eq!((shown.len(), new), (3, 3));
-    t.update(ViewMsg::Refreeze(super::Refreeze::End), &mut th);
+    send(&mut t, ViewMsg::Refreeze(super::Refreeze::End), &mut th);
     let (shown, new) = view(&mut t, &mut th, ("a", 80), true, &["one", "two", "three", "four", "five", ""]);
     assert_eq!((shown.len(), new), (6, 0), "the new rows are in the transcript");
     assert_eq!(t.transcript().cursor(), (4, 0), "the last row with text");
@@ -96,7 +97,7 @@ fn a_shorter_thread_starts_the_transcript_over() {
     let long = numbered(17);
     view(&mut t, &mut th, ("a", 80), true, &long.iter().map(String::as_str).collect::<Vec<_>>());
     select(&mut t, &mut th, (12, 0));
-    t.update(ViewMsg::Place { row: 16, col: 3 }, &mut th);
+    send(&mut t, ViewMsg::Place { row: 16, col: 3 }, &mut th);
     let (shown, new) = view(&mut t, &mut th, ("b", 80), true, &["one", "two", "three", "", "five", ""]);
     assert_eq!((shown.len(), new), (6, 0), "the rows of the other thread");
     assert_eq!(t.transcript().cursor(), (4, 0), "the last row with text");
@@ -117,7 +118,7 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
     assert_eq!(t.transcript().cursor(), (3, 0));
     assert!(!t.transcript().selecting());
     select(&mut t, &mut th, (1, 1));
-    t.update(ViewMsg::Refreeze(super::Refreeze::Step), &mut th);
+    send(&mut t, ViewMsg::Refreeze(super::Refreeze::Step), &mut th);
     let (shown, _) = view(&mut t, &mut th, ("a", 60), true, &["one", "two", "  step", "thr", "ee", ""]);
     assert_eq!(shown.len(), 6, "the step is open");
     assert_eq!(t.transcript().cursor(), (1, 1), "the cursor stays on the step");

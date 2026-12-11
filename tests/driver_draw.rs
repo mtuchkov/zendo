@@ -245,3 +245,40 @@ fn the_transcript_keys_under_a_stream() {
     s.extend([Do::Act(Pane::Transcript, "select"), Do::Act(Pane::Transcript, "select_up"), Do::Text(STREAM), Do::Act(Pane::Transcript, "top"), Do::Text(STREAM), Do::Frame, Do::Act(Pane::Transcript, "bottom"), Do::Text(STREAM), Do::Act(Pane::Transcript, "input"), Do::Text(STREAM), Do::Tool("t2", Done), Do::TurnEnd, Do::Frame]);
     report(play("driver-draw-keys", 300, &s));
 }
+
+// LAYOUT-3, PANES-60 (review R-1): a stream of one row at a time, with no fit between its events,
+// and bursts of many rows, with the timers of the scroll to the end: the loop shows the same
+// screen as the full fit.
+#[test]
+fn single_rows_and_bursts_under_a_stream() {
+    let mut s = vec![Do::Text("\n\nthe answer starts")];
+    for _ in 0..8 {
+        s.extend([Do::Text("\none more row"), Do::Text("\none more row"), Do::Frame]);
+    }
+    for _ in 0..4 {
+        s.extend([Do::Text(STREAM), Do::Tick, Do::Text("\none more row"), Do::Tick, Do::Frame]);
+    }
+    s.extend([Do::TurnEnd, Do::Tick, Do::Frame]);
+    report(play("driver-draw-single-rows", 60, &s));
+}
+
+/// A text of about 1.5 KB: a burst of them is more than one budget of counts.
+const LONG: &str = "a longer text after the tool, with words that wrap over the rows of the pane again and again, and again and again and again, so that the count of its rows is a guess until a fit counts it. a longer text after the tool, with words that wrap over the rows of the pane again and again, and again and again and again, so that the count of its rows is a guess until a fit counts it. a longer text after the tool, with words that wrap over the rows of the pane again and again, and again and again and again, so that the count of its rows is a guess until a fit counts it. a longer text after the tool, with words that wrap over the rows of the pane again and again, and again and again and again, so that the count of its rows is a guess until a fit counts it. a longer text after the tool, with words that wrap over the rows of the pane again and again, and again and again and again, so that the count of its rows is a guess until a fit counts it.";
+
+// LAYOUT-3, PANES-65 (review M-1): a burst of many items, more than four screens below a view at
+// the end and more than one budget of counts, and the timers of the scroll to the end: the speed
+// is the same in the loop and with the full fit, which counts other items meanwhile.
+#[test]
+fn a_burst_of_items_under_a_stream() {
+    use zendo::agent::ToolState::Done;
+    let mut s = vec![Do::Text("\n\nthe answer starts")];
+    for k in 0..120 {
+        let id: &'static str = Box::leak(format!("burst-{k}").into_boxed_str());
+        s.extend([Do::Tool(id, Done), Do::Text(LONG)]);
+    }
+    for _ in 0..30 {
+        s.extend([Do::Tick, Do::Frame]);
+    }
+    s.extend([Do::TurnEnd, Do::Tick, Do::Frame]);
+    report(play("driver-draw-burst", 60, &s));
+}

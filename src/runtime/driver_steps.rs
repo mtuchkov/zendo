@@ -101,6 +101,13 @@ impl Driver {
         self.services.terminal_text(n)
     }
 
+    /// The text that the program of the terminal in slot `n` printed, with the lines that left its
+    /// screen: a line that the program printed once stays in it while later lines scroll the
+    /// screen, as the ticks of the mock command line do.
+    pub fn terminal_printed(&self, n: usize) -> String {
+        self.services.terminal_printed(n)
+    }
+
     /// The quit, as the loop runs it: with a terminal that runs, the first step asks the
     /// service for the facts of this moment, and the step after their answer decides.
     pub fn settle_quit(&mut self) -> bool {

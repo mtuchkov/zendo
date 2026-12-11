@@ -6,7 +6,6 @@ use common::*;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command as Process, Stdio};
-use std::time::{Duration, Instant};
 use zendo::core::app::{Focus, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::Command;
@@ -67,18 +66,16 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// The arguments that the mock command line of session `n` printed.
+/// The arguments that the mock command line of session `n` printed, at most `WITHIN`.
 fn wait_args(a: &mut App, n: usize) -> String {
-    let end = Instant::now() + Duration::from_secs(10);
-    loop {
-        let text: String = a.terminal_text(n).lines().collect();
-        if let Some((_, rest)) = text.split_once("mock cli:") {
-            return rest.split("tick ").next().unwrap_or(rest).to_string();
-        }
-        assert!(Instant::now() < end, "timeout");
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_for("the arguments of the mock command line", || {
+        let text: String = a.terminal_printed(n).lines().collect();
+        let args = text.split_once("mock cli:").map(|(_, rest)| rest.split("tick ").next().unwrap_or(rest).to_string());
+        args.ok_or_else(|| {
+            a.tick();
+            text
+        })
+    })
 }
 
 // SESSIONS-21: the chat of agent session 2 gets the server of zendo session 2; a thread that is not
@@ -103,7 +100,7 @@ async fn the_chat_opens_its_session_with_the_server() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
+    until(&mut a, "the session of the thread", |a| a.agent.threads().get(&session_key(1)).is_some_and(|t| t.session.is_some())).await;
     let got: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".zendo/mock-mcp.json")).unwrap()).unwrap();
     assert_eq!(got[0]["name"], "zendo");
     assert_eq!(got[0]["args"], json!(["mcp", "--session", "1"]));

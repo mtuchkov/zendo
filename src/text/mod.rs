@@ -10,6 +10,8 @@ pub mod code;
 pub mod code_kinds;
 pub mod decor;
 pub mod highlight;
+pub mod syntax_refs;
+pub mod syntaxes;
 pub mod ink;
 pub mod markdown;
 pub mod align;

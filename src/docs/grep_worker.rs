@@ -152,7 +152,7 @@ impl State {
         // The search by path does not wait for the syntaxes.
         out.send(Out::Files { open, files: self.files.clone() })?;
         wake.notify_one();
-        self.text.code = CodeKinds::load(&plugins);
+        self.text.code = CodeKinds::known(&crate::runtime::syntax_load::load_plugins(&plugins).0);
         out.send(Out::Code { open, code: self.text.code.clone() })
     }
 
