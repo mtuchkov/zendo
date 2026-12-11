@@ -109,7 +109,14 @@ fn walks_apart(name: &str, ops: &[Op]) -> Option<(Op, Walked, Walked)> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
+    // A fixed seed, as the other properties: each run checks the same cases (AGENTS.md, Tests: a
+    // test does not depend on chance). `PROPTEST_SEED` tries others.
+    #![proptest_config(ProptestConfig {
+        cases: 24,
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
 
     // FILES-101, FILES-103: after each change, the walk of the folders that hold the changed paths
     // alone gives what a walk of the whole folder gives: new folders with their files, folders that
@@ -126,6 +133,20 @@ proptest! {
 fn the_case_of_a_rename_onto_an_empty_folder_agrees() {
     let ops = [Op::RemoveDir(1), Op::RenameDir(0, "build".into()), Op::AddDir(0, "build".into()), Op::RenameDir(3, "build".into())];
     assert_eq!(walks_apart("found", &ops), None);
+}
+
+// FILES-101, FILES-103: the cases that the property found before the fix of the rename (#159): a
+// folder that lost its subfolder and gets it again, whose own path is the path of the change, and
+// which a walk of its parent knew and did not walk whole.
+#[test]
+fn the_cases_of_a_folder_that_gets_its_subfolder_again_agree() {
+    let found = [
+        vec![Op::AddDir(4, "c".into()), Op::RemoveDir(2), Op::AddDir(1, "c".into())],
+        vec![Op::RenameDir(5, "a".into()), Op::AddDir(7, "b".into()), Op::RemoveDir(3), Op::AddDir(1, "b".into())],
+    ];
+    for (i, ops) in found.iter().enumerate() {
+        assert_eq!(walks_apart(&format!("again-{i}"), ops), None, "{ops:?}");
+    }
 }
 
 // FILES-1, FILES-17, FILES-26: each view walks its folder with its files: markdown for the docs
