@@ -10,9 +10,9 @@ use std::path::PathBuf;
 /// A message of the find panel.
 #[derive(Debug)]
 pub enum Msg {
-    /// The panel opens with the query `seed`, the ID forms `patterns` and the folders `roots` to
-    /// walk (FIND-1, FIND-34, FIND-39).
-    Open { seed: String, patterns: Vec<regex::Regex>, roots: Vec<PathBuf> },
+    /// The panel opens with the query `seed`, the ID forms `patterns`, the folders `roots` to walk,
+    /// and the folder of the syntax plugins `plugins` (FIND-1, FIND-34, FIND-39, FIND-57).
+    Open { seed: String, patterns: Vec<regex::Regex>, roots: Vec<PathBuf>, plugins: PathBuf },
     /// `esc`: the panel closes.
     Close,
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
@@ -68,11 +68,11 @@ pub enum Out {
 impl Find {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Open { seed, patterns, roots } => {
+            Msg::Open { seed, patterns, roots, plugins } => {
                 self.query.set(&seed);
                 (self.mode, self.files, self.hits, self.id_patterns) = (FindMode::Docs, None, Vec::new(), patterns);
                 self.forget_meta();
-                let mut out = vec![Out::Cmd(FindCmd::Walk(roots))];
+                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, plugins })];
                 out.extend(self.run());
                 out
             }

@@ -18,7 +18,7 @@ fn paths(hits: &[Hit], root: &Path) -> Vec<String> {
 }
 
 fn run(root: &Path, ask: &Ask) -> Vec<Hit> {
-    let mut hits = search(&walk(&[root.to_path_buf()]), ask, &|| false).expect("not stopped");
+    let mut hits = search(&walk(&[root.to_path_buf()]), ask, &CodeKinds::default(), &|| false).expect("not stopped");
     hits.sort_by(|a, b| a.path.cmp(&b.path));
     hits
 }
@@ -85,7 +85,7 @@ fn a_tag_is_found_by_its_start() {
 #[test]
 fn a_stopped_search_gives_nothing() {
     let root = dir("stop", &[("docs/a.md", "# A\n\nx\n")]);
-    assert!(search(&walk(std::slice::from_ref(&root)), &Ask::Text { query: "x".into(), regex: false }, &|| true).is_none());
+    assert!(search(&walk(std::slice::from_ref(&root)), &Ask::Text { query: "x".into(), regex: false }, &CodeKinds::default(), &|| true).is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -94,7 +94,7 @@ fn a_stopped_search_gives_nothing() {
 fn the_worker_answers_the_last_query_only() {
     let root = dir("worker", &[("docs/a.md", "# A\n\nalpha\n"), ("docs/b.md", "# B\n\nbeta\n")]);
     let w = Worker::start(Default::default(), walk);
-    w.walk(vec![root.clone()]);
+    w.walk(vec![root.clone()], root.join("no-plugins"));
     w.search(1, Ask::Text { query: "alpha".into(), regex: false });
     w.search(2, Ask::Text { query: "beta".into(), regex: false });
     let mut got = Vec::new();
@@ -144,4 +144,34 @@ fn the_code_of_the_walk_has_no_limit() {
     let start = src.find("pub fn walk(").expect("the walk");
     let body = &src[start..src[start..].find("\n}\n").map_or(src.len(), |e| start + e)];
     assert!(!body.contains(".take(") && !body.contains("MAX_FILES"), "no limit in the walk:\n{body}");
+}
+
+// FIND-49, FIND-33, FIND-32: the text is searched in the markdown and the code files, a tag in the
+// markdown files only, an ID in every file.
+#[test]
+fn each_ask_reads_its_files() {
+    let root = dir("reads", &[("a.md", "# A\n\nzebra #tag REQ-1\n"), ("b.rs", "// zebra #tag REQ-1\n"), ("c.txt", "zebra #tag REQ-1\n")]);
+    let syntaxes = [("Rust", vec!["rs".to_string()]), ("Plain Text", vec!["txt".to_string()])];
+    let code = CodeKinds::of(syntaxes.iter().map(|(n, e)| (*n, e.as_slice())));
+    let files = walk(std::slice::from_ref(&root));
+    let found = |ask: Ask| {
+        let mut hits = search(&files, &ask, &code, &|| false).expect("not stopped");
+        hits.sort_by(|a, b| a.path.cmp(&b.path));
+        paths(&hits, &root)
+    };
+    assert_eq!(found(Ask::Text { query: "zebra".into(), regex: false }), ["a.md", "b.rs"]);
+    assert_eq!(found(Ask::Tag("tag".into())), ["a.md"]);
+    let patterns = vec![regex::Regex::new("[A-Z][A-Z0-9]*-[0-9]+").unwrap()];
+    assert_eq!(found(Ask::Id { word: "REQ-1".into(), patterns }), ["a.md", "b.rs", "c.txt"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FIND-20: the first line of a query across lines gives its words without the marks of lists and
+// numbered lists, also for words that end with a letter outside ASCII.
+#[test]
+fn the_first_words_have_no_marks() {
+    assert_eq!(first_words("10. привет мир⏎b").collect::<Vec<_>>(), ["привет", "мир"]);
+    assert_eq!(first_words("- 3) a -b *p⏎c").collect::<Vec<_>>(), ["a", "-b", "*p"], "only the marks at the start of the line");
+    assert_eq!(first_words("café 2.⏎c").collect::<Vec<_>>(), ["café", "2."]);
+    assert!(Ask::Lines("- ⏎foo".into()).mark().is_none(), "no empty mark");
 }

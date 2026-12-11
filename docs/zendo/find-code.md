@@ -1,28 +1,27 @@
 ---
 status: "approved"
 approved: "2026-12-11"
-revision: "2"
+revision: "3"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "find-regex.md"
 next: "find-sort.md"
 level: "which files each mode of the find panel shows, the search in the text of code, and the rules of the config"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Replaces FIND-29 of find-modes.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): the settings come from the layers of repo-config.md."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Replaces FIND-29 of find-modes.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): the settings come from the layers of repo-config.md. Revision 3 (2026-12-11, approved by the user on 2026-12-11): FIND-50 counts the near syntaxes of the colors and ignores letter case."
 ---
 
 # Find: code and the rules of the modes
 
-The panel is in [Find](find.md), its modes in [Find: modes](find-modes.md), its order in
-[Find: sort](find-sort.md).
+See [Find](find.md), [Find: modes](find-modes.md) and [Find: sort](find-sort.md).
 
 ## Code files
 
-A markdown file is a file with the extension `md`. A code file is any other file for which zendo
-knows a syntax other than Markdown and Plain Text: one that comes with zendo, or a plugin in
-`~/.zendo/syntaxes/`. A syntax names its extensions, for example `proto` or `pb.txt`. A file
-matches by its whole name (`Makefile`) or by the end of its name after a `.`, and the longest end
-decides: `a.pb.txt` is `pb.txt`, `a.txt` is plain text. Each known syntax counts, also one that
-`[highlight] languages` leaves off.
+A markdown file has the extension `md`. A code file is any other file that zendo colors with a
+syntax other than Markdown and Plain Text, of zendo or a plugin in `~/.zendo/syntaxes/`, also one
+that `[highlight] languages` leaves off. A syntax names its extensions, as `proto` or `pb.txt`. A
+file matches by its whole name (`Makefile`) or by the end of its name after a `.`, the longest end
+first: `a.pb.txt` is `pb.txt`, `a.txt` is plain text. As in the colors, letter case does not count,
+and `ts`, `ini` or `Dockerfile` count by a near syntax.
 
 Code mode shows the code files by path and by text, and the other text files that are not markdown
 by path. Design: an ID (FIND-32) is found in the text of both.
@@ -61,7 +60,7 @@ Docs and in Code. An include of Notes does not make a note: `?`, the
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | FIND-49 | State      | While the panel is in Code mode, the system shall, by default (FIND-55), search the code files by path and by text, the other text files that are not markdown by path and for an ID only, and list the recent ones for an empty query. | User, 2026-12-10; Design |
-| FIND-50 | Ubiquitous | The system shall count as code each file, other than a markdown file, whose whole name or the longest end of whose name after a `.` is an extension of a syntax that zendo knows, with the plugins, other than Markdown and Plain Text. | User, 2026-12-10 |
+| FIND-50 | Ubiquitous | The system shall count as code each file, other than a markdown file, whose whole name or the longest end of whose name after a `.` is an extension of a syntax that zendo knows or a name that zendo colors with one, with the plugins, other than Markdown and Plain Text, without regard to letter case. | User, 2026-12-10; Design |
 | FIND-51 | Optional   | Where `[find.<mode>]` of the settings has `include` or `exclude`, the system shall search by path and by text in that mode each file that `include` matches, unless an exclude wins (FIND-55), and keep out of the mode each file that `exclude` matches. | User, 2026-12-10 |
 | FIND-52 | Optional   | Where `[find]` of the settings has `exclude`, the system shall show a file that it matches in no mode and not in the recent files. | User, 2026-12-10; Design |
 | FIND-53 | Ubiquitous | The system shall show a file in each mode whose rules take it, and search its text in each of them that takes its text. | User, 2026-12-10 |

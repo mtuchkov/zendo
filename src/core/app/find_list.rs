@@ -85,16 +85,14 @@ pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
 /// The files whose title the list lacks while it is made: the model asks for them.
 type Wanted = std::cell::RefCell<std::collections::BTreeSet<PathBuf>>;
 
-/// Notes, Docs or Code: the kind of a file (FIND-28 to FIND-30).
+/// Notes, Docs or Code: the kind of a file. A note is a markdown file of a notes folder, so a file
+/// of code there is code (FIND-28 to FIND-30, FIND-49).
 fn find_kind(app: &App, p: &Path) -> FindMode {
-    let notes = std::iter::once(app.cfg.notes_dir.clone()).chain(crate::core::app::info::repo_notes_outside(app));
-    if notes.into_iter().any(|d| p.starts_with(&d)) {
-        FindMode::Notes
-    } else if p.extension().is_some_and(|e| e == "md") {
-        FindMode::Docs
-    } else {
-        FindMode::Code
+    if p.extension().is_none_or(|e| e != "md") {
+        return FindMode::Code;
     }
+    let mut notes = std::iter::once(app.cfg.notes_dir.clone()).chain(crate::core::app::info::repo_notes_outside(app));
+    if notes.any(|d| p.starts_with(&d)) { FindMode::Notes } else { FindMode::Docs }
 }
 
 /// Every row, with the modes that show it.

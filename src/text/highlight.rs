@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
+use syntect::parsing::{ParseState, ScopeStack, SyntaxDefinition, SyntaxReference, SyntaxSet};
 
 pub const DEFAULT_LANGUAGES: [&str; 7] = ["sh", "rust", "java", "python", "go", "yaml", "json"];
 
@@ -46,28 +46,7 @@ pub fn plugin_dir() -> PathBuf {
 }
 
 fn build(cfg: Option<&Config>, plugins: &Path) -> Engine {
-    let mut problems = Vec::new();
-    let mut builder = SyntaxSet::load_defaults_newlines().into_builder();
-    // syntect ships no TOML.
-    if let Ok(def) = syntect::parsing::SyntaxDefinition::load_from_str(TOML_SYNTAX, true, None) {
-        builder.add(def);
-    }
-    let mut plugin_names = Vec::new();
-    if let Ok(dir) = std::fs::read_dir(plugins) {
-        for e in dir.flatten() {
-            let p = e.path();
-            if p.extension().is_some_and(|x| x == "sublime-syntax") {
-                match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| syntect::parsing::SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string())) {
-                    Ok(def) => {
-                        plugin_names.push(def.name.clone());
-                        builder.add(def);
-                    }
-                    Err(e) => problems.push(format!("{}: {e}", p.display())),
-                }
-            }
-        }
-    }
-    let set = builder.build();
+    let (set, plugin_names, mut problems) = syntax_set(plugins);
     let wanted: Vec<String> = cfg.and_then(|c| c.languages.clone()).unwrap_or_else(|| DEFAULT_LANGUAGES.iter().map(|s| s.to_string()).collect());
     let mut on: BTreeSet<String> = plugin_names.into_iter().collect();
     for w in wanted {
@@ -81,20 +60,46 @@ fn build(cfg: Option<&Config>, plugins: &Path) -> Engine {
     Engine { set, on, problems }
 }
 
+/// Every syntax that zendo knows: those of syntect, TOML, and the plugins of the folder
+/// `plugins`; with the names of the plugins, and the plugin files that did not load.
+pub(crate) fn syntax_set(plugins: &Path) -> (SyntaxSet, Vec<String>, Vec<String>) {
+    let mut builder = SyntaxSet::load_defaults_newlines().into_builder();
+    let (defs, plugin_names, problems) = extra_defs(plugins);
+    defs.into_iter().for_each(|def| builder.add(def));
+    (builder.build(), plugin_names, problems)
+}
+
+/// The syntaxes that syntect does not ship: TOML, and the plugins of the folder `plugins`; with
+/// the names of the plugins, and the plugin files that did not load.
+pub(crate) fn extra_defs(plugins: &Path) -> (Vec<SyntaxDefinition>, Vec<String>, Vec<String>) {
+    let load = |t: &str| SyntaxDefinition::load_from_str(t, true, None).map_err(|e| e.to_string());
+    let mut defs: Vec<SyntaxDefinition> = load(TOML_SYNTAX).into_iter().collect();
+    let (mut names, mut problems) = (Vec::new(), Vec::new());
+    let files = std::fs::read_dir(plugins).into_iter().flatten().flatten().map(|e| e.path());
+    for p in files.filter(|p| p.extension().is_some_and(|x| x == "sublime-syntax")) {
+        match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| load(&t)) {
+            Ok(def) => {
+                names.push(def.name.clone());
+                defs.push(def);
+            }
+            Err(e) => problems.push(format!("{}: {e}", p.display())),
+        }
+    }
+    (defs, names, problems)
+}
+
+/// The words that zendo reads as another word of a syntax: a name of a language, or a file
+/// extension whose files read better in the colors of a near syntax. The find panel counts their
+/// files as code too (FIND-50).
+pub(crate) const ALIASES: [(&str, &str); 20] = [
+    ("shell", "sh"), ("bash", "sh"), ("zsh", "sh"), ("console", "sh"), ("yml", "yaml"), ("py", "python"), ("rs", "rust"), ("golang", "go"),
+    ("ts", "js"), ("tsx", "js"), ("jsx", "js"), ("mjs", "js"), ("cjs", "js"), ("typescript", "js"),
+    ("ini", "properties"), ("cfg", "properties"), ("conf", "properties"), ("dockerfile", "sh"), ("containerfile", "sh"), ("env", "sh"),
+];
+
 fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxReference> {
     let l = lang.trim().to_lowercase();
-    let l = match l.as_str() {
-        "shell" | "bash" | "zsh" | "sh" | "console" => "sh",
-        "yml" => "yaml",
-        "py" => "python",
-        "rs" => "rust",
-        "golang" => "go",
-        // Near enough: a whole file of these reads better with the colors of the other.
-        "ts" | "tsx" | "jsx" | "mjs" | "cjs" | "typescript" => "js",
-        "ini" | "cfg" | "conf" => "properties",
-        "dockerfile" | "containerfile" | "env" => "sh",
-        other => other,
-    };
+    let l = ALIASES.iter().find(|(a, _)| *a == l).map_or(l.as_str(), |(_, t)| t);
     set.find_syntax_by_token(l).or_else(|| set.syntaxes().iter().find(|s| s.name.to_lowercase() == l))
 }
 

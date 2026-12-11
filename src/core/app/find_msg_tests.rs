@@ -3,7 +3,7 @@ use super::*;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
-    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()] });
+    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()], plugins: "/r/syntaxes".into() });
     (f, out)
 }
 
@@ -13,7 +13,7 @@ fn opened(seed: &str) -> (Find, Vec<Out>) {
 #[test]
 fn the_find_panel_runs_by_its_messages() {
     let (mut f, out) = opened("parser");
-    assert!(matches!(&out[..], [Out::Cmd(FindCmd::Walk(_)), Out::Cmd(FindCmd::Search { ask: Ask::Text { .. }, .. }), Out::List]), "{out:?}");
+    assert!(matches!(&out[..], [Out::Cmd(FindCmd::Walk { .. }), Out::Cmd(FindCmd::Search { ask: Ask::Text { .. }, .. }), Out::List]), "{out:?}");
     f.query.set("(");
     assert!(f.update(Msg::Regex).is_empty() && f.bad_regex, "the last results stay");
     f.update(Msg::Regex);
@@ -91,7 +91,7 @@ fn the_find_panel_takes_answers_only_while_open() {
     f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item.clone()], wanted: vec!["/r/a.md".into()] });
     f.update(Msg::Close);
     let (mut f2, _) = (f, ());
-    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![] });
+    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![], plugins: "/r/syntaxes".into() });
     let again = f2.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item], wanted: vec!["/r/a.md".into()] });
     assert!(again.iter().any(|o| matches!(o, Out::Titles(_))), "asked again after the close: {again:?}");
 }

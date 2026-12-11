@@ -31,9 +31,11 @@ pub fn open_find(app: &mut App, cmds: &mut Commands) {
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));
     let roots: Vec<PathBuf> = std::iter::once(app.cfg.root.clone()).chain(crate::core::app::info::repo_notes_outside(app)).collect();
     let patterns = id_patterns(app);
+    // The syntax plugins are the folder `syntaxes` beside the config (FIND-50).
+    let plugins = app.cfg.user_config.parent().filter(|d| !d.as_os_str().is_empty()).map_or_else(crate::text::highlight::plugin_dir, |d| d.join("syntaxes"));
     app.overlays.update(overlays::Msg::Open(Overlay::Find));
     app.find_back = Some((app.focus, view));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots, plugins }));
 }
 
 /// `esc`: the screen as it was under the panel (FIND-12).

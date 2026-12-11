@@ -162,7 +162,7 @@ impl Services {
         let (wake, walk) = (self.wake.clone(), self.walk);
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
-            FindCmd::Walk(roots) => finder.walk(roots),
+            FindCmd::Walk { roots, plugins } => finder.walk(roots, plugins),
             FindCmd::Search { seq, ask } => finder.search(seq, ask),
             FindCmd::Stop { seq } => finder.stop(seq),
         }
