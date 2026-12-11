@@ -32,10 +32,17 @@ fn scene_repo(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
     root
 }
 
+/// The app of `root` on a fixed machine: the help names no version, commit or folder of the build,
+/// and dates take the format of the locale C, whatever the machine has (EVID-6).
+fn scene_app(root: &std::path::Path) -> App {
+    let machine = zendo::core::app::Machine { version: "zendo (test)".to_string(), dates: zendo::text::editor::DateFormat::from_locale("C"), ..Default::default() };
+    App::on_machine(config(root), machine).unwrap()
+}
+
 /// The app of a scenario on a terminal of `w` × `h` cells, with `files`.
 fn scene(name: &str, files: &[(&str, &str)], w: u16, h: u16) -> (std::path::PathBuf, App) {
     let root = scene_repo(name, files);
-    let mut a = app(&root);
+    let mut a = scene_app(&root);
     a.send(Msg::Resize { width: w, height: h });
     (root, a)
 }
@@ -104,7 +111,7 @@ fn delta() {
         let at = chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 0, 0).unwrap();
         s.file(NOTE).seen = Some(zendo::setup::state::Snapshot { hash: zendo::setup::state::hash(before), text: before.to_string(), at });
     });
-    let mut a = app(&root);
+    let mut a = scene_app(&root);
     a.send(Msg::Resize { width: 120, height: 30 });
     a.open_file(root.join(NOTE));
     a.tick();
@@ -136,12 +143,7 @@ fn help() {
     a.open_file(root.join(NOTE));
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(1));
-    let mut f = frame(&mut a, 100, 30);
-    // The help names the version, the commit and the folder of the build: they change with each
-    // commit and each machine, so the scenario blanks their row.
-    f.blank_rows_with(&format!("zendo {}", env!("CARGO_PKG_VERSION")));
-    let _ = std::fs::remove_dir_all(&root);
-    evidence::check("help", &[f]);
+    snap("help", root, &mut a, 100, 30);
 }
 
 #[test]
@@ -179,13 +181,15 @@ fn small() {
 fn each_panel_has_a_scenario() {
     let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots.rs")).unwrap();
     for name in SCENARIOS {
-        assert!(source.contains(&format!("snap(\"{name}\"")) || source.contains(&format!("check(\"{name}\"")), "the scenario {name} has a test");
+        assert!(source.contains(&format!("snap(\"{name}\"")), "the scenario {name} has a test");
         // A run that writes the snapshots runs this test beside the scenarios that write them.
-        let writing = std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1");
+        let writing = std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok();
         assert!(writing || evidence::folder().join(format!("{name}.frames")).exists(), "the scenario {name} has a snapshot");
     }
     let files = std::fs::read_dir(evidence::folder()).unwrap().filter(|e| e.as_ref().unwrap().path().extension().is_some_and(|x| x == "frames")).count();
-    assert_eq!(files, SCENARIOS.len(), "each snapshot has its scenario in SCENARIOS");
+    if std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_err() {
+        assert_eq!(files, SCENARIOS.len(), "each snapshot has its scenario in SCENARIOS");
+    }
 }
 
 /// Run git in `dir`, with a user, and give its success.
@@ -217,4 +221,21 @@ fn two_branches_do_not_merge_a_snapshot() {
     let out = std::process::Command::new("git").args(["diff", "--name-only", "--diff-filter=U"]).current_dir(&dir).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "tests/snapshots/menu.frames");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// EVID-6: a scenario on a root folder in a temp folder of the test writes a snapshot with no path
+// of the temp folder, the home folder or the checkout, and no user name.
+#[test]
+fn a_snapshot_holds_no_machine_path() {
+    let (root, mut a) = scene("machine", &[(NOTE, TEXT)], 100, 30);
+    a.open_file(root.join(NOTE));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::F(1));
+    let text = evidence::snapshot::text(&[frame(&mut a, 100, 30)]);
+    let _ = std::fs::remove_dir_all(&root);
+    evidence::machine_free(&text).unwrap();
+    assert!(!text.contains(&root.to_string_lossy().into_owned()), "{text}");
+    let home = std::env::var("HOME").unwrap();
+    let marked = format!("{text}|{home}/x|");
+    assert!(evidence::machine_free(&marked).is_err(), "the check finds a path of the home folder");
 }

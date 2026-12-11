@@ -22,23 +22,10 @@ impl Frame {
         let cursor = backend.cursor_visible().then(|| backend.cursor_position()).map(|p| (p.x, p.y));
         Frame { buffer: backend.buffer().clone(), cursor }
     }
-}
 
-impl Frame {
     /// The symbols of each row, as the snapshot writes them.
     pub fn rows(&self) -> Vec<String> {
         (0..self.buffer.area.height).map(|y| row_text(&self.buffer, y)).collect()
-    }
-
-    /// Blank each row that holds `needle`: a row that changes with each build or machine.
-    pub fn blank_rows_with(&mut self, needle: &str) {
-        let rows: Vec<u16> = (0..self.buffer.area.height).filter(|&y| row_text(&self.buffer, y).contains(needle)).collect();
-        assert!(!rows.is_empty(), "no row holds `{needle}`");
-        for y in rows {
-            (0..self.buffer.area.width).for_each(|x| {
-                self.buffer[(x, y)].set_symbol(" ");
-            });
-        }
     }
 }
 

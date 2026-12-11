@@ -55,7 +55,7 @@ fn a_changed_frame_fails_its_snapshot() {
 
 // EVID-6: a snapshot that holds a path of the machine fails, also with the update.
 #[test]
-fn a_frame_with_a_machine_path_fails() {
+fn a_machine_path_fails_also_the_update() {
     let dir = folder("machine");
     let mut frame = sample();
     let temp = std::env::temp_dir();

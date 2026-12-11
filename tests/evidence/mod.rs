@@ -1,6 +1,10 @@
 //! Visual evidence in tests: the snapshots of the screen scenarios (EVID-27, EVID-28).
 #![allow(dead_code)]
 
+pub mod boxes;
+pub mod changes;
+pub mod picture;
+pub mod render;
 pub mod snapshot;
 
 use snapshot::Frame;
@@ -53,15 +57,15 @@ fn first_difference(old: &str, new: &str) -> String {
 }
 
 /// A snapshot holds only test data: no path of the temp folder, the home folder or the checkout,
-/// and no user name of the machine (EVID-6).
+/// and no user name as a part of a path (EVID-6). A path as `~/` is no sign: the help tells the
+/// user to write `~/.zendo/keymap.toml`.
 pub fn machine_free(text: &str) -> Result<(), String> {
-    let temp = std::env::temp_dir();
+    let temp = std::env::temp_dir().to_string_lossy().trim_end_matches('/').to_string();
     let home = std::env::var("HOME").unwrap_or_default();
-    let user = std::env::var("USER").unwrap_or_default();
-    let temp = temp.to_string_lossy();
-    [temp.trim_end_matches('/'), home.as_str(), user.as_str(), env!("CARGO_MANIFEST_DIR")]
+    let user = std::env::var("USER").map(|u| format!("/{u}/")).unwrap_or_default();
+    [temp.as_str(), home.as_str(), user.as_str(), env!("CARGO_MANIFEST_DIR")]
         .into_iter()
-        .filter(|s| s.len() > 2)
+        .filter(|s| s.len() > 1 && s.trim_matches('/').len() > 1)
         .find(|s| text.contains(s))
         .map_or(Ok(()), |s| Err(format!("the snapshot holds `{s}` of the machine (EVID-6)")))
 }

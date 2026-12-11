@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.150.8"
+version = "0.150.9"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -50,6 +50,11 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 serial_test = "3"
 syn = { version = "2", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
+# The test renderer of visual evidence (docs/zendo/visual-evidence-pictures.md, EVID-10): the
+# font DejaVu Sans Mono with its license, a rasterizer and a PNG writer, all in Rust.
+dejavu = "2.37"
+ab_glyph = "0.2"
+png = "0.18"
 
 # AGENTS.md, Code: short functions with few branches. clippy.toml has the limits.
 [lints.clippy]

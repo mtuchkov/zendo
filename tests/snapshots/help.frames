@@ -26,7 +26,7 @@ frame 100 30 cursor 12 2
 |                           esc             clear t                                                  |
 |                                                                                                    |
 |  keymap: none · start one: zendo keymap > ~/.zendo/keymap.toml                                     |
-|                                                                                                    |
+|  zendo (test) · any key closes this                                                                |
 |                                                                                                    |
 |────────────────────────────────────────────────────────────────────────────────────────────────────|
 |   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
@@ -191,8 +191,8 @@ s 23 50 99 #D6D3CB #1C1E22 - Reset
 s 24 0 99 #D6D3CB #1C1E22 - Reset
 s 25 0 62 #8B8D94 #1C1E22 - Reset
 s 25 63 99 #D6D3CB #1C1E22 - Reset
-s 26 0 94 #8B8D94 #1C1E22 - Reset
-s 26 95 99 #D6D3CB #1C1E22 - Reset
+s 26 0 35 #8B8D94 #1C1E22 - Reset
+s 26 36 99 #D6D3CB #1C1E22 - Reset
 s 27 0 99 #D6D3CB #16171A - Reset
 s 28 0 99 #2A2D33 #16171A - Reset
 s 29 0 1 #D6D3CB #16171A - Reset
