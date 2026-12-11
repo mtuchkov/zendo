@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-11"
 revision: "1"
 date: "2026-12-11"
 parent: "files.md"
 prev: "files-worktree-base.md"
 next: "files-worktree-recap.md"
 level: "the files of a submodule in the worktree changed view, in the delta of a file and in the worktree recap, and the commit of the submodule that they count from"
-note: "From the request of the user on 2026-12-11 (issue #169). Not reviewed by the user."
+note: "From the request of the user on 2026-12-11 (issue #169). The user approved FILES-111 to FILES-116 on 2026-12-11, and that the recap sends no text of the files that git does not track in a submodule. Implemented in zendo 0.154.0."
 ---
 
 # File tree: submodules in the worktree changed view
@@ -36,7 +37,9 @@ of the submodule that the commit of its base records. The same holds for the oth
 delta (WORK-6): `main` and git HEAD read the file at the commit of the submodule that they record.
 
 **The recap.** The diff that the worktree recap sends (FILES-28, FILES-100) holds the changes of the
-files of each submodule against its base, in place of the line of the changed commit.
+files of each submodule against its base, in place of the line of the changed commit. A file
+that git does not track in a submodule shows in the view, but its text does not go into the recap
+(User, 2026-12-11).
 
 **When a submodule cannot be read.** A submodule that is not checked out, a submodule that the
 checkout deleted, and a submodule whose repository does not have the recorded commit stay one row of
