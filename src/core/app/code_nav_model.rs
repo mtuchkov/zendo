@@ -20,11 +20,15 @@ pub struct Spot {
     pub version: Option<u64>,
 }
 
-/// The request that waits and the list of places.
+#[path = "code_hover_model.rs"]
+pub mod hover;
+
+/// The request that waits, the list of places, and the hover (NAV-11).
 #[derive(Debug, Default)]
 pub struct Nav {
     waits: Option<(Kind, Spot)>,
     list: Option<List>,
+    hover: hover::Hover,
 }
 
 /// The places of an answer, in the order of the server, the one that is selected, and where the
@@ -56,6 +60,8 @@ pub enum Msg {
     Close,
     /// The user is here now: a request that waits elsewhere ends, a list elsewhere closes (NAV-7).
     Follow(Spot),
+    /// A message of the hover (NAV-11).
+    Hover(hover::Msg),
 }
 
 /// What navigation tells its parent.
@@ -68,6 +74,8 @@ pub enum Out {
     Counts(Option<Kind>),
     /// The place that the user chose in the list.
     Chosen(Option<Place>),
+    /// What the hover tells.
+    Hover(hover::Out),
 }
 
 impl Nav {
@@ -81,6 +89,7 @@ impl Nav {
             Msg::Take(i) => return Out::Chosen(self.list.take().and_then(|list| list.places.into_iter().nth(i))),
             Msg::Close => self.list = None,
             Msg::Follow(here) => return self.follow(&here),
+            Msg::Hover(msg) => return Out::Hover(self.hover.update(msg)),
         }
         Out::Done
     }
@@ -92,6 +101,10 @@ impl Nav {
 
     pub fn list(&self) -> Option<&List> {
         self.list.as_ref()
+    }
+
+    pub fn hover(&self) -> &hover::Hover {
+        &self.hover
     }
 
     fn step(&mut self, by: isize) {

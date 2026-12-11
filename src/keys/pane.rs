@@ -97,6 +97,7 @@ impl Group {
 }
 
 /// An action of a pane, its group, and its help, with the agent names as marks (CODEXCLI-4).
+#[derive(Clone, Copy)]
 pub struct Action {
     pub pane: Pane,
     pub group: Group,

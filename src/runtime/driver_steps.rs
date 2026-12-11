@@ -6,7 +6,7 @@ impl Driver {
     /// The time of now on the clock of the driver: the clock of the machine and the time that the
     /// test let pass, so that the messages of a test only go forward (S81-60).
     pub fn now(&self) -> At {
-        let at = clock::now();
+        let at = self.frozen.unwrap_or_else(clock::now);
         let instant = (at.instant + self.passed).max(self.last.unwrap_or(at.instant));
         At { instant, local: at.local + chrono::Duration::from_std(instant - at.instant).unwrap_or_default() }
     }
@@ -23,6 +23,12 @@ impl Driver {
     pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
         let msg = crate::runtime::terminal::message(event, &mut self.terminal.mouse);
         self.send_at(msg, clock::at(read));
+    }
+
+    /// The clock of the driver stops: from now on only `pass` moves it, so that a test of a time,
+    /// as a pause of the pointer, does not depend on how fast the machine runs it.
+    pub fn freeze(&mut self) {
+        self.frozen = Some(clock::now());
     }
 
     /// The test lets `time` pass: each later message has a later time, and one timer message

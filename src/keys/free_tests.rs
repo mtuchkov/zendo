@@ -106,8 +106,9 @@ fn the_keys_of_code_clash_with_read_and_write() {
     let save = map.owner(Pane::Write, key("ctrl-b")).expect("ctrl-b has an action in write");
     assert_eq!(clash(&map, Pane::Code, "references", key("ctrl-b")), Some(Clash::Taken(Pane::Write, save, key("ctrl-b"))));
     assert!(related(Pane::Code).contains(&Pane::Selected), "a key of `selection` comes before the layer in write mode");
-    assert!(map.owner(Pane::Read, key("K")).is_some(), "K selects up in read mode");
-    assert_eq!(clash(&map, Pane::Code, "references", key("K")), None, "a key of `code` hides a key of read mode");
+    assert!(map.owner(Pane::Read, key("J")).is_some(), "J selects down in read mode");
+    assert_eq!(clash(&map, Pane::Code, "references", key("J")), None, "a key of `code` hides a key of read mode");
+    assert_eq!(map.owner(Pane::Code, key("K")), Some("hover"), "K hides select up of read mode (NAV-20)");
 }
 
 /// NAV-19, REKEY-3: a key alone clashes with a sequence that starts with it, and a sequence with a

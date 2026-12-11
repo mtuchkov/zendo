@@ -41,6 +41,8 @@ pub struct Frame<'d> {
     pub(super) tab_buttons: Vec<(Rect, usize, bool)>,
     /// The back button of a jump inside a document (JUMP-1).
     pub(super) back_button: Option<Rect>,
+    /// The hover in code with its border: the pointer on it keeps it (NAV-14).
+    pub(super) hover: Option<Rect>,
     pub(super) play_buttons: Vec<(Rect, String)>,
     /// The names and the `×` of the background line, and their process groups (BG-3, BG-8).
     pub(super) bg_buttons: Vec<(Rect, u32, bool)>,
@@ -133,7 +135,7 @@ impl<'d> Frame<'d> {
         self.chip_rects.clear();
         self.transcript_chips.clear();
         self.tab_buttons.clear();
-        self.back_button = None;
+        (self.back_button, self.hover) = (None, None);
     }
 
     /// A modal layer covers the screen: no element drawn so far gets the mouse. Each cell names

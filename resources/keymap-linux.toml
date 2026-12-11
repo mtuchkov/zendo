@@ -432,11 +432,13 @@ back = ["esc"]  # back to the input
 
 [code]
 # Code navigation in a code file whose language server runs: these keys come before the keys of
-# read mode, so `g d` there is the definition, not the link; in write mode only a key with ctrl or
-# alt, or a function key, so that typing stays. read.jump_back (ctrl-o, alt-left) leads back.
+# read mode, so `g d` there is the definition, not the link, and `K` the hover, not a selection up
+# (shift-up still selects); in write mode only a key with ctrl or alt, or a function key, so that
+# typing stays. read.jump_back (ctrl-o, alt-left) leads back.
 
 # navigation
 definition = ["g d", "f12"]  # the definition of the name under the cursor
 type_definition = ["g y"]  # the definition of the type of the name under the cursor
 implementations = ["g i"]  # the implementations of the trait or the method under the cursor
 references = ["g r"]  # the places that use the name under the cursor
+hover = ["K"]  # the type and the documentation of the name under the cursor

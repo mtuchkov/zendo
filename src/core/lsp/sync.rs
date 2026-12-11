@@ -95,6 +95,11 @@ impl Lsp {
         self.key_of(path).and_then(|k| self.servers.get(&k)).is_some_and(synced)
     }
 
+    /// The server of the file `path` runs and reads no code: a hover asks it (NAV-15).
+    pub fn ready(&self, path: &Path) -> bool {
+        self.key_of(path).and_then(|k| self.servers.get(&k)).is_some_and(|s| s.state == State::Ready)
+    }
+
     /// The request `ticket` is not wanted any more: its server forgets it.
     fn cancel(&mut self, ticket: u64, out: &mut Vec<Out>) {
         let Some((key, server)) = self.servers.iter_mut().find(|(_, s)| s.asks.contains_key(&ticket)) else {

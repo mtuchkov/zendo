@@ -10,6 +10,7 @@ impl Frame<'_> {
         let mut out: Vec<(Rect, Target)> = Vec::new();
         out.extend(self.pane_rects.iter().map(|(pane, area)| (*area, Target::Pane(*pane))));
         out.extend(self.regions.iter().map(|(region, area)| (*area, Target::Region(*region))));
+        out.extend(self.hover.map(|area| (area, Target::Hover)));
         out.extend(self.tree_rows.iter().map(|(area, row)| (*area, Target::TreeRow(*row))));
         out.extend(self.tree_fold.iter().map(|(area, open)| (*area, Target::TreeFold(*open))));
         out.extend(self.tree_moves.iter().map(|(area, to)| (*area, Target::TreeMove(to.clone()))));

@@ -131,6 +131,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String) {
         }
         Region::Note => format!("Selected text from {}:\n{quoted}", rel(app, app.docs.writer().path())),
         Region::Delta => format!("Selected text from the delta:\n{quoted}"),
+        Region::Hover => format!("Selected text from the hover of a name in {}:\n{quoted}", rel(app, app.docs.writer().path())),
         Region::Panel if app.agent.cli().pane().is_some() => format!("Text from the terminal:\n{quoted}"),
         Region::Panel => format!("Text from this chat:\n{quoted}"),
     };

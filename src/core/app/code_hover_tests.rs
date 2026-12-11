@@ -1,0 +1,144 @@
+//! The hover in the app without a server: what closes it, and what a key does then.
+use super::*;
+use ratatui::crossterm::event::KeyEventKind;
+
+fn ev(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::NONE)
+}
+
+/// A mouse event of `kind` over `targets`, the first on top.
+fn pointed(kind: MouseEventKind, targets: &[Target]) -> Pointed {
+    let under = targets.iter().map(|target| Under { target: target.clone(), x: 1, y: 1, width: 30, height: 8 }).collect();
+    Pointed { kind, mods: KeyModifiers::NONE, under, moved: (0, 0) }
+}
+
+/// An app whose hover shows for the cursor, or for the pointer.
+fn showing(pointer: bool) -> App {
+    let mut app = crate::core::app::new::tests::app();
+    let at = here(&app);
+    let name = name_of("Store", 0, 0, 0, 0).unwrap();
+    update(&mut app, Msg::Asked { name, pointer, at: at.clone() });
+    update(&mut app, Msg::Answer(lay::lay("pub struct Store", "rs", 40), at));
+    assert!(shown(&app).is_some());
+    app
+}
+
+// NAV-14: a key closes the hover; `esc` does nothing else then, another key does its own work; the
+// release of a key changes nothing.
+#[test]
+fn a_key_closes_the_hover_and_esc_does_nothing_else() {
+    let mut cmds = Commands::default();
+    let mut app = showing(false);
+    let mut up = ev(KeyCode::Char('j'));
+    up.kind = KeyEventKind::Release;
+    assert!(!key(&mut app, &mut cmds, &up) && shown(&app).is_some(), "a release");
+    assert!(key(&mut app, &mut cmds, &ev(KeyCode::Esc)) && shown(&app).is_none());
+    assert!(!key(&mut app, &mut cmds, &ev(KeyCode::Esc)), "with no hover `esc` does what it did");
+    let mut app = showing(false);
+    assert!(!key(&mut app, &mut cmds, &ev(KeyCode::Char('j'))) && shown(&app).is_none());
+}
+
+// NAV-14: a press on the hover keeps it, to select its text; a press outside it closes it.
+#[test]
+fn a_press_outside_the_hover_closes_it() {
+    let mut cmds = Commands::default();
+    let mut app = showing(false);
+    let down = MouseEventKind::Down(MouseButton::Left);
+    pressed(&mut app, &mut cmds, &pointed(down, &[Target::Region(Region::Hover), Target::Hover, Target::Region(Region::Note)]));
+    assert!(shown(&app).is_some());
+    pressed(&mut app, &mut cmds, &pointed(down, &[Target::Region(Region::Note), Target::Pane(Focus::Note)]));
+    assert!(shown(&app).is_none());
+}
+
+// NAV-13, NAV-14: the wheel over the hover scrolls it within its rows; over the note pane it closes
+// the hover, and the code scrolls.
+#[test]
+fn the_wheel_scrolls_the_hover_or_closes_it() {
+    let mut cmds = Commands::default();
+    let mut app = showing(false);
+    let text: String = (0..20).map(|n| format!("line {n}\n\n")).collect();
+    let at = here(&app);
+    update(&mut app, Msg::Asked { name: name_of("Store", 0, 0, 0, 0).unwrap(), pointer: false, at: at.clone() });
+    update(&mut app, Msg::Answer(lay::lay(&text, "rs", 40), at));
+    assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 3));
+    assert_eq!(shown(&app).map(|h| h.scroll), Some(3));
+    assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 100));
+    let last = shown(&app).map_or(0, |h| h.rows.len()) - 6;
+    assert_eq!(shown(&app).map(|h| h.scroll), Some(last), "the last row shows at the bottom of the 6 rows of the text");
+    assert!(!wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollUp, &[Target::Region(Region::Note), Target::Pane(Focus::Note)]), true, 1));
+    assert!(shown(&app).is_none());
+}
+
+// NAV-11, NAV-14: where no server serves the file, the hover does not apply: a move asks nothing,
+// and the end of a step closes a hover, with a selection in it.
+#[test]
+fn without_a_server_the_hover_closes_and_a_move_asks_nothing() {
+    let mut cmds = Commands::default();
+    let mut app = crate::core::app::new::tests::app();
+    moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
+    assert!(!app.nav.hover().busy() && due_at(&app).is_none());
+    let mut app = showing(false);
+    app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
+    follow(&mut app, &mut cmds);
+    assert!(shown(&app).is_none() && !app.nav.hover().busy());
+    assert!(app.pointer.sel().is_none(), "the selection went with the hover");
+}
+
+// NAV-14: in another pane `esc` is a key of that pane, as the interrupt of the agent: it closes the
+// hover and does its own work.
+#[test]
+fn esc_in_another_pane_closes_the_hover_and_acts() {
+    let mut cmds = Commands::default();
+    let mut app = showing(false);
+    app.focus = Focus::Claude;
+    assert!(!key(&mut app, &mut cmds, &ev(KeyCode::Esc)), "the key goes on to its pane");
+    assert!(shown(&app).is_none());
+}
+
+// NAV-14: a press on the border of the hover is a press on the hover: it keeps it, and it places
+// no cursor and starts no selection in the code under it.
+#[test]
+fn a_press_on_the_border_of_the_hover_does_nothing_under_it() {
+    let mut cmds = Commands::default();
+    let mut app = showing(false);
+    let down = pointed(MouseEventKind::Down(MouseButton::Left), &[Target::Hover, Target::Region(Region::Note), Target::Pane(Focus::Note)]);
+    crate::core::app::mouse::mouse_in(&mut app, &mut cmds, down);
+    assert!(shown(&app).is_some());
+    assert!(app.pointer.sel().is_none(), "no selection in the code under the border");
+}
+
+// NAV-14: a move of the pointer reaches the hover before anything takes the mouse: under an
+// overlay, the move off the name closes the hover of the pointer.
+#[test]
+fn a_move_closes_the_hover_also_where_another_part_takes_the_mouse() {
+    let mut cmds = Commands::default();
+    let mut app = showing(true);
+    app.overlays.update(overlays::Msg::Open(Overlay::Tips));
+    crate::core::app::mouse::mouse_in(&mut app, &mut cmds, pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
+    assert!(shown(&app).is_none());
+}
+
+// NAV-14: when the terminal window loses the focus, the hover goes and the pause is spent.
+#[test]
+fn the_hover_goes_when_the_window_loses_the_focus() {
+    let mut cmds = Commands::default();
+    let mut app = showing(true);
+    focus(&mut app, &mut cmds, true);
+    assert!(shown(&app).is_some());
+    focus(&mut app, &mut cmds, false);
+    assert!(shown(&app).is_none() && !app.nav.hover().busy());
+}
+
+// NAV-13: a scroll of the hover ends a selection in it, whose cells show other text now.
+#[test]
+fn a_scroll_of_the_hover_ends_its_selection() {
+    let mut cmds = Commands::default();
+    let mut app = showing(false);
+    let text: String = (0..20).map(|n| format!("line {n}\n\n")).collect();
+    let at = here(&app);
+    update(&mut app, Msg::Asked { name: name_of("Store", 0, 0, 0, 0).unwrap(), pointer: false, at: at.clone() });
+    update(&mut app, Msg::Answer(lay::lay(&text, "rs", 40), at));
+    app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
+    assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 1));
+    assert!(app.pointer.sel().is_none());
+}

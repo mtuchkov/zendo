@@ -26,6 +26,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = seen(app);
     let outs = app.lsp.update(LspMsg::Follow(seen));
     apply(app, cmds, outs);
+    crate::core::app::code_nav::hover::follow(app, cmds);
 }
 
 /// What the servers see of the app now. The location is trusted when the start went on (TRUST-2)
@@ -65,6 +66,12 @@ fn apply(app: &mut App, cmds: &mut Commands, outs: Vec<LspOut>) {
 /// the request went: the server of its language runs and answered its handshake.
 pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
     follow(app, cmds);
+    send(app, cmds, kind, line, column)
+}
+
+/// `ask` with the servers as they follow the app already: the end of a step asks the hover of a
+/// pause of the pointer (NAV-11).
+pub(crate) fn send(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
     let Some(path) = app.docs.files().current().cloned() else {
         return false;
     };
@@ -78,6 +85,11 @@ pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: 
 pub(crate) fn cancel(app: &mut App, cmds: &mut Commands, want: Want) {
     let outs = app.lsp.update(LspMsg::Cancel(want));
     apply(app, cmds, outs);
+}
+
+/// The server of the document of the note pane is ready: it reads no code (NAV-15).
+pub(crate) fn ready(app: &App) -> bool {
+    app.docs.files().current().is_some_and(|p| app.lsp.ready(p))
 }
 
 /// The latest answer of the kind `want` (TICKET-2).

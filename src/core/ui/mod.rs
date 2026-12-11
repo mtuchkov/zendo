@@ -13,6 +13,7 @@ mod conflict;
 pub(crate) mod cli;
 mod code_pane;
 mod code_places;
+pub(crate) mod code_hover;
 mod delta_pane;
 mod field;
 mod find;
@@ -184,6 +185,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
             draw_panes(f, app, fr, &t, panes);
             tab_row::draw_tabs(f, app, fr, &t, rows.tabs);
             back_button::draw_back(f, app, fr, &t);
+            code_hover::draw_hover(f, app, fr, &t);
         }
     }
     // The theme picker is a side panel at the right of the note (SIDE-1).

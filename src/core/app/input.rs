@@ -36,7 +36,8 @@ pub(super) fn key_in(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // The sequence that waits goes on only with a key of the pane where it waits; any other key
     // drops it (NAV-19).
     let waiting = app.key_seq.take();
-    if key_comes(app, cmds, &k) {
+    // A key closes the hover in code; `esc` does nothing else then (NAV-14).
+    if super::code_nav::hover::key(app, cmds, &k) || key_comes(app, cmds, &k) {
         return;
     }
     match overlays::active(app) {

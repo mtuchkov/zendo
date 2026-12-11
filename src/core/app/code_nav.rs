@@ -16,6 +16,8 @@ mod model;
 pub use model::{List, Msg as NavMsg, Nav, Out as NavOut, Spot};
 #[path = "code_nav_list.rs"]
 mod places;
+#[path = "code_hover.rs"]
+pub mod hover;
 pub(crate) use places::{key_places, mouse_places};
 
 /// The note pane shows a file whose server runs, in read mode or in write mode, with no float
@@ -84,8 +86,8 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// list (NAV-6); no place, or an error of the server, is said in the flash line (NAV-8). An answer
 /// that comes after the user left is dropped quietly.
 pub(crate) fn answered(app: &mut App, cmds: &mut Commands, want: Want) {
-    if want != Want::Places {
-        return;
+    if want == Want::Hover {
+        return hover::answered(app);
     }
     let NavOut::Counts(Some(kind)) = app.nav.update(NavMsg::Answer(spot(app))) else { return };
     match crate::core::app::lsp::answer(app, want).cloned() {
@@ -152,6 +154,7 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) 
         CodeAct::TypeDefinition => Kind::TypeDefinition,
         CodeAct::Implementations => Kind::Implementation,
         CodeAct::References => Kind::References,
+        CodeAct::Hover => return hover::run(app, cmds, pane),
     };
     let at = if pane == Pane::Write { Some((app.docs.writer().editor().row, app.docs.writer().editor().col)) } else { reader_at(app).map(|(_, _, line, col)| (line, col)) };
     match at {

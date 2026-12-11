@@ -14,6 +14,8 @@ pub enum Region {
     Note,
     Delta,
     Panel,
+    /// The hover of a name in code (NAV-11).
+    Hover,
 }
 
 /// The char of `row` under column `x` of the screen; past the end of the text, its last char.

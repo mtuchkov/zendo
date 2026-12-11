@@ -83,7 +83,8 @@ fn part(v: &Value) -> Option<String> {
     let value = v["value"].as_str().filter(|t| !t.trim().is_empty())?;
     Some(match (v["language"].as_str(), v["kind"].as_str()) {
         (Some(language), _) => fenced(language, value),
-        (None, Some("plaintext")) => fenced("", value),
+        // Plain text shows as it is: a fence of `text` gets no colors of a language (NAV-17).
+        (None, Some("plaintext")) => fenced("text", value),
         _ => value.to_string(),
     })
 }

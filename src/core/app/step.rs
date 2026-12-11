@@ -117,7 +117,10 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         }
         Msg::Paste(text) => crate::core::app::undo::on_paste(app, cmds, text),
         Msg::Pointer(pointed) => crate::core::app::undo::on_mouse(app, cmds, pointed),
-        Msg::Focus(focused) => crate::core::app::attention::on_focus(app, cmds, focused),
+        Msg::Focus(focused) => {
+            crate::core::app::code_nav::hover::focus(app, cmds, focused);
+            crate::core::app::attention::on_focus(app, cmds, focused);
+        }
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
         Msg::Keyboard { legacy } => app.keys.legacy = legacy,
         Msg::Agent(event) => crate::core::app::events::on_agent(app, cmds, event),

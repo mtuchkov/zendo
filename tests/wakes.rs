@@ -62,6 +62,7 @@ fn each_timer_has_a_test_of_its_wake() {
         ("status room", "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/activity.rs)"),
         ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/write_conflicts.rs)"),
         ("language server", "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/language_servers.rs)"),
+        ("hover", "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_hover.rs)"),
     ];
     // These need a turn of the agent that runs: no test waits for their wake yet.
     let open = ["hold", "recap", "name"];

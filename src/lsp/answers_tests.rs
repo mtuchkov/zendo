@@ -58,9 +58,9 @@ fn markup_content_is_its_markdown() {
     let hover = json!({"contents": {"kind": "markdown", "value": "```rust\npub struct Store\n```\nThe store."}});
     assert_eq!(hover_text(&hover).as_deref(), Some("```rust\npub struct Store\n```\nThe store."));
     let plain = json!({"contents": {"kind": "plaintext", "value": "a *b*"}});
-    assert_eq!(hover_text(&plain).as_deref(), Some("```\na *b*\n```"), "plain text shows as it is (NAV-17)");
+    assert_eq!(hover_text(&plain).as_deref(), Some("```text\na *b*\n```"), "plain text shows as it is, with no colors of a language (NAV-17)");
     let ticks = json!({"contents": {"kind": "plaintext", "value": "x ``` y"}});
-    assert_eq!(hover_text(&ticks).as_deref(), Some("````\nx ``` y\n````"), "the fence is longer than any run of backticks");
+    assert_eq!(hover_text(&ticks).as_deref(), Some("````text\nx ``` y\n````"), "the fence is longer than any run of backticks");
 }
 
 #[test]

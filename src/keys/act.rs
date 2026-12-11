@@ -212,10 +212,11 @@ acts!(
 );
 
 acts!(
-    /// The actions of code navigation (NAV-2).
+    /// The actions of code navigation (NAV-2) and the hover (NAV-12).
     CodeAct {
         Definition = "definition", TypeDefinition = "type_definition",
         Implementations = "implementations", References = "references",
+        Hover = "hover",
     }
 );
 

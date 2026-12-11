@@ -68,7 +68,7 @@ pub(crate) fn did_by_mouse(app: &mut App, cmds: &mut Commands, pane: Pane, act: 
 pub(crate) fn count_selection(app: &mut App, cmds: &mut Commands, region: Region, to_chat: bool) {
     let pane = match region {
         Region::Note if app.docs.writer().mode() == Mode::Write => Pane::Write,
-        Region::Note => Pane::Read,
+        Region::Note | Region::Hover => Pane::Read,
         Region::Panel => Pane::Transcript,
         Region::Delta => Pane::Delta,
     };

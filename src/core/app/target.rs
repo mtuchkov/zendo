@@ -89,6 +89,8 @@ pub enum Target {
     TabClose(usize),
     /// The back button of a jump inside a document (JUMP-2).
     JumpBack,
+    /// The hover in code with its border (NAV-14).
+    Hover,
 }
 
 /// An element under the pointer: the position of the pointer inside it, and its size.

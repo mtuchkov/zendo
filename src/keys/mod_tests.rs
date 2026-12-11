@@ -233,13 +233,14 @@ fn a_key_can_be_a_sequence_of_two_keys() {
     assert_eq!(names, [("g".to_string(), "top"), ("d".to_string(), "follow_link")], "the keys that can follow, in the order of the help");
 }
 
-// NAV-20, HIST-5, NAV-9, JUMP-6: the default keys of `code` and of the history; `K` stays select up
-// until the hover comes, and no other action of the panes under `code` has the new keys.
+// NAV-20, HIST-5, NAV-9, JUMP-6: the default keys of `code` and of the history; `K` is the hover in
+// `code` and stays select up in `read`, and no other action of the panes under `code` has the new
+// keys.
 #[test]
 fn the_default_keys_of_code_and_of_the_history() {
     let k = Keymap::defaults();
     let seq = |s: &str| KeySeq::parse(s).unwrap();
-    for (key, name) in [("g d", "definition"), ("f12", "definition"), ("g y", "type_definition"), ("g i", "implementations"), ("g r", "references")] {
+    for (key, name) in [("g d", "definition"), ("f12", "definition"), ("g y", "type_definition"), ("g i", "implementations"), ("g r", "references"), ("K", "hover")] {
         assert_eq!(k.owner(Pane::Code, seq(key)), Some(name), "{key}");
     }
     for (key, name) in [("g g", "top"), ("g d", "follow_link"), ("alt-left", "jump_back"), ("ctrl-o", "jump_back"), ("alt-right", "jump_forward")] {
@@ -247,6 +248,7 @@ fn the_default_keys_of_code_and_of_the_history() {
     }
     assert_eq!(k.first(Pane::Read, "jump_back"), "alt-←");
     assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('K'), KeyModifiers::NONE)), Some("select_up"));
+    assert_eq!(k.action(Pane::Code, &ev(KeyCode::Char('K'), KeyModifiers::NONE)), Some("hover"));
     // ctrl-o hands the chat over to Claude Code only in the chat; alt-left and alt-right move a word
     // only where the user writes.
     assert_eq!(k.action(Pane::Chat, &ev(KeyCode::Char('o'), KeyModifiers::CONTROL)), Some("handoff"));
