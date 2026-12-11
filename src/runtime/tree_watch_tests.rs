@@ -1,5 +1,6 @@
 use super::*;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
+use crate::runtime::tree_watching::Watching;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -57,7 +58,7 @@ struct Fake {
     events: Option<Sender<Heard>>,
 }
 
-static FAKES: [Mutex<Option<Fake>>; 4] = [Mutex::new(None), Mutex::new(None), Mutex::new(None), Mutex::new(None)];
+static FAKES: [Mutex<Option<Fake>>; 5] = [Mutex::new(None), Mutex::new(None), Mutex::new(None), Mutex::new(None), Mutex::new(None)];
 
 struct FakeWatcher<const N: usize>;
 
@@ -225,4 +226,12 @@ fn the_changed_view_asks_git_at_each_interval() {
     assert_eq!(interval(true, &Want::Text { worktree: None }, every), FULL);
     assert_eq!(interval(false, &Want::Text { worktree: None }, every), every);
     assert_eq!(interval(true, &Want::Changes { worktree: PathBuf::from("wt"), base: None }, every), every);
+}
+
+// FILES-109: while no limit holds, the source does not count the folders for a start again: a
+// quiet repository costs nothing each second.
+#[test]
+fn no_count_of_the_folders_without_a_limit() {
+    let watching = Watching::new(fake::<4>(10));
+    assert!(!watching.may_start_again(|| panic!("counted without a limit")));
 }

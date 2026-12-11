@@ -52,7 +52,7 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sink: Unbounded
             Some(k) if k.scan == scan && !k.due(interval) => k,
             _ => full(told, &sink, scan, next(&mut revs)),
         };
-        if watching.followed != Some(now.rev) || watching.may_start_again(now.folders().len()) {
+        if watching.followed != Some(now.rev) || watching.may_start_again(|| now.folders().len()) {
             let (msg, added) = watching.follow(&now.folders());
             watching.followed = Some(now.rev);
             msg.into_iter().for_each(|msg| drop(sink.send(msg)));

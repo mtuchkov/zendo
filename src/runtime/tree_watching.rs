@@ -46,18 +46,19 @@ impl Watching {
         self.on.is_some()
     }
 
-    /// The limit stopped the watch, and has grown to `folders` or above since (FILES-109).
-    pub fn may_start_again(&self, folders: usize) -> bool {
+    /// The limit stopped the watch, and has grown to the number of folders that `folders` counts
+    /// or above since (FILES-109); `folders` counts only while the limit holds.
+    pub fn may_start_again(&self, folders: impl FnOnce() -> usize) -> bool {
         self.limited.is_some_and(|was| {
             let now = (self.backend.limit)();
-            now > was && now.is_some_and(|limit| limit >= folders as u64)
+            now > was && now.is_some_and(|limit| limit >= folders() as u64)
         })
     }
 
     /// Watch `folders` from now on: the fact for the core when the watch stops, and the folders
     /// that got a watch now. After the limit, the watch starts again only when the limit grew.
     pub fn follow(&mut self, folders: &BTreeSet<PathBuf>) -> (Option<Msg>, Vec<PathBuf>) {
-        if self.limited.is_some() && !self.may_start_again(folders.len()) {
+        if self.limited.is_some() && !self.may_start_again(|| folders.len()) {
             return (None, Vec::new());
         }
         self.limited = None;
