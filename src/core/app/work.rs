@@ -204,6 +204,7 @@ impl Work {
     }
 
     /// The choices of the base of a worktree so far (WORK-16).
+    #[cfg(test)]
     pub fn base_moves(&self) -> u64 {
         self.base_moves
     }

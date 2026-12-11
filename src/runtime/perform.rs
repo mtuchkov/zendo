@@ -117,7 +117,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load_in(&context.locks, &config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt, base, name } => {
             let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
-            vec![Msg::WorktreeDiff { wt, diff, name }]
+            vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),

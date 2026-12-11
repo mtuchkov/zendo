@@ -234,7 +234,7 @@ fn a_broken_object_is_not_read() {
     let read = read_at(&d, "a.md", &Rev::Branch("main".into()));
     assert_eq!(read.text, None);
     assert!(read.said.unread.is_some(), "a broken object is no new file: {read:?}");
-    assert!(file_at(&d, "refs/heads/main", "a.md", &german()).is_err(), "in German too");
+    assert!(file_in(&d, "refs/heads/main", "a.md", &german()).is_err(), "in German too");
     let new = read_at(&d, "nowhere.md", &Rev::Branch("main".into()));
     assert_eq!((new.text, new.said.unread), (None, None), "a path that main does not have is a new file");
     let _ = std::fs::remove_dir_all(&d);
@@ -245,9 +245,9 @@ fn a_broken_object_is_not_read() {
 #[test]
 fn a_new_file_is_new_in_any_language_of_git() {
     let d = repo("language");
-    assert_eq!(file_at(&d, "refs/heads/main", "nowhere.md", &german()), Ok(None));
-    assert_eq!(file_at(&d, "refs/heads/main", "a.md", &german()), Ok(Some("# a\n".into())));
-    assert!(file_at(&d, "refs/heads/elsewhere", "a.md", &german()).is_err(), "no such commit");
+    assert_eq!(file_in(&d, "refs/heads/main", "nowhere.md", &german()), Ok(None));
+    assert_eq!(file_in(&d, "refs/heads/main", "a.md", &german()), Ok(Some("# a\n".into())));
+    assert!(file_in(&d, "refs/heads/elsewhere", "a.md", &german()).is_err(), "no such commit");
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -282,4 +282,43 @@ fn a_failure_of_git_is_an_error_of_the_check() {
     let read = read_at(&d, "a.md", &Rev::Branch("main".into()));
     assert!(read.text.is_none() && read.said.unread.as_deref().is_some_and(|e| !e.contains("no branch")), "{read:?}");
     let _ = std::fs::remove_dir_all(d.parent().unwrap());
+}
+
+// WORK-17: a path is read as it is, never as a pattern of git: `:a.md` is its own file beside
+// `a.md`, and a name that looks like magic of git is a new file, not an error.
+#[test]
+fn a_path_is_read_as_it_is() {
+    let d = repo("literal");
+    std::fs::write(d.join(":a.md"), "colon\n").unwrap();
+    git(&d, &["add", "-A"]);
+    git(&d, &["commit", "-q", "-m", "colon"]);
+    assert_eq!(file_at(&d, "HEAD", ":a.md"), Ok(Some("colon\n".into())));
+    assert_eq!(file_at(&d, "HEAD", "a.md"), Ok(Some("# a\n\ntopic\n".into())));
+    for name in [":(glob)y", ":!x", ":/a.md"] {
+        assert_eq!(file_at(&d, "HEAD", name), Ok(None), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// WORK-15, WORK-17: git HEAD of a checkout: a path that HEAD does not have, or a HEAD with no
+// commit, is a new file; a broken object or a folder that is not there is not read, with why; a
+// missing base of the worktree in a folder that is not there is not read either.
+#[test]
+fn the_head_is_read_with_the_rules_of_a_base() {
+    let d = repo("head");
+    assert_eq!(read_head(&d, "a.md").text.as_deref(), Some("# a\n\ntopic\n"));
+    let new = read_head(&d, "nowhere.md");
+    assert_eq!((new.text, new.said.unread), (None, None));
+    let gone = d.join("gone");
+    let read = read_head(&gone, "a.md");
+    assert!(read.text.is_none() && read.said.unread.is_some(), "{read:?}");
+    let read = read_at(&gone, "a.md", &Rev::MergeBase(None));
+    assert!(read.text.is_none() && read.said.unread.is_some(), "a missing base in a folder that is not there: {read:?}");
+    let blob = out(&d, &["rev-parse", "HEAD:a.md"]).trim().to_string();
+    let object = d.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
+    let _ = std::fs::remove_file(&object);
+    std::fs::write(&object, "not an object").unwrap();
+    let read = read_head(&d, "a.md");
+    assert!(read.text.is_none() && read.said.unread.is_some(), "{read:?}");
+    let _ = std::fs::remove_dir_all(&d);
 }

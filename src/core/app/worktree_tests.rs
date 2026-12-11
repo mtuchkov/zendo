@@ -27,10 +27,12 @@ fn an_old_or_busy_recap_diff_starts_no_recap() {
     crate::core::app::tree::tree(&mut app, &mut cmds, TreeMsg::Scan { root, notes: None, worktree: Some(".worktrees/1".into()), main: false });
     crate::core::app::tree::tree(&mut app, &mut cmds, TreeMsg::SetBase { dir: ".worktrees/1".into(), name: "refs/heads/topic".into() });
     checked(&mut app, &mut cmds);
-    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "main".into()));
+    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "main".into(), None));
     assert!(recap_check(&app).is_some(), "an answer for the old base: the check waits as it is");
     assert!(app.agent.jobs().free(), "no recap");
     assert!(!app.agent.link().ready(), "the agent of the test app is not ready");
-    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "topic".into()));
+    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "topic".into(), Some("refs/tags/topic".into())));
+    assert!(recap_check(&app).is_some(), "the tag topic is not the branch topic: an old answer");
+    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "topic".into(), Some("refs/heads/topic".into())));
     assert_eq!(recap_check(&app), None, "busy: the check comes again");
 }

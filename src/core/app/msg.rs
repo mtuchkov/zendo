@@ -134,7 +134,7 @@ pub enum Msg {
     /// The answer of the light model to one question, or its error.
     ApiAnswer { question: crate::agent::api::Question, result: Result<String, String> },
     /// The changes of a worktree, for its recap.
-    WorktreeDiff { wt: PathBuf, diff: String, name: String },
+    WorktreeDiff { wt: PathBuf, diff: String, name: String, base: Option<String> },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
     /// The answer to a question about the checkouts of the forks.

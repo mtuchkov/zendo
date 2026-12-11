@@ -156,7 +156,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
         Msg::WasRead { why: Why::Tab(path), text } => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),
         Msg::WasRead { why: Why::Step { place, line, output, ticket }, text } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
-        Msg::WorktreeDiff { wt, diff, name } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name)),
+        Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::Forks(told) => crate::core::app::forks::told(app, cmds, told),
         Msg::Base(answer) => crate::core::app::base_pick::answer(app, cmds, answer),
