@@ -341,7 +341,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     assert!(scans(&commands).is_empty() && zendo::core::app::wake::next_wake(&core).is_none(), "no timed scan: {commands:?}");
     // The source found one more file.
     zendo::core::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md", "docs/notes/b.md"]))), later(at, 61_000));
-    assert_eq!(core.docs.files().tree().files.len(), 2, "the answer of the source shows");
+    assert_eq!(core.docs.files().tree().files().len(), 2, "the answer of the source shows");
     zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree);
     assert!(!zendo::core::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(_))), "the tree closed: the source stops");
 }

@@ -25,8 +25,8 @@ impl Tree {
 
     /// `[+]` in the head of the tree: every folder and main material opens (FILES-57).
     pub fn expand_all(&mut self) {
-        let mut open: Vec<PathBuf> = self.files.iter().flat_map(|f| folders_above(f)).collect();
-        open.extend(self.dirs.iter().cloned());
+        let mut open: Vec<PathBuf> = self.listing.files().iter().flat_map(|f| folders_above(f)).collect();
+        open.extend(self.listing.dirs().iter().cloned());
         open.extend(self.structure.iter().flat_map(|s| s.main().map(section_id)));
         if let Some(d) = &self.notes {
             open.push(d.clone());

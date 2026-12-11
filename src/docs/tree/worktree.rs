@@ -172,8 +172,7 @@ impl Tree {
     pub(super) fn worktree_rows(&self) -> Vec<Row> {
         let wt = if self.view == View::WorktreeChanged { self.changes_dir() } else { self.worktree.clone() };
         let Some(wt) = wt.as_deref() else { return Vec::new() };
-        let files: Vec<PathBuf> = self.files.iter().filter_map(|f| f.strip_prefix(wt).ok().map(Path::to_path_buf)).collect();
-        self.tree_rows(&files, &[], wt, 0)
+        self.listing.bare().at(wt).map(|n| n.rows(&self.opened, wt, 0)).unwrap_or_default()
     }
 }
 

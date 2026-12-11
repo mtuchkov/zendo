@@ -50,13 +50,13 @@ fn docs_filter_and_gitignore() {
     let root = repo("filter");
     let mut t = Tree::default();
     t.scan_wait(&root);
-    let files: Vec<String> = t.files.iter().map(|p| p.display().to_string()).collect();
+    let files: Vec<String> = t.files().iter().map(|p| p.display().to_string()).collect();
     assert_eq!(files, vec!["docs/adr/0001-x.md", "docs/notes/a.md", "docs/notes/b.md", "svc/orders/docs/design.md"]);
     t.view = View::Text;
     t.scan_wait(&root);
-    assert!(t.files.iter().any(|p| p == Path::new("README.md")));
-    assert!(!t.files.iter().any(|p| p.starts_with("build") || p.starts_with("node_modules")));
-    assert!(!t.files.iter().any(|p| p.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.'))), "no file of a hidden folder: {:?}", t.files);
+    assert!(t.files().iter().any(|p| p == Path::new("README.md")));
+    assert!(!t.files().iter().any(|p| p.starts_with("build") || p.starts_with("node_modules")));
+    assert!(!t.files().iter().any(|p| p.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.'))), "no file of a hidden folder: {:?}", t.files());
 }
 
 // FILES-2: the structure view shows the main materials in the order of the file.
@@ -161,7 +161,7 @@ fn the_text_view_shows_every_text_file() {
     std::fs::write(root.join("Makefile"), "all:\n\techo hi\n").unwrap();
     let mut t = Tree { view: View::Text, ..Default::default() };
     t.scan_wait(&root);
-    let files: Vec<String> = t.files.iter().map(|p| p.display().to_string()).collect();
+    let files: Vec<String> = t.files().iter().map(|p| p.display().to_string()).collect();
     for f in ["README.md", "Makefile", "svc/orders/Cargo.toml", "svc/orders/src/main.rs"] {
         assert!(files.iter().any(|x| x == f), "{f}: {files:?}");
     }
@@ -284,10 +284,10 @@ fn the_text_view_walks_off_the_ui_thread() {
     let mut t = Tree { view: View::Text, ..Default::default() };
     let scan = t.scan(&root).expect("a scan to do");
     assert!(t.walking(), "the walk runs away from the tree");
-    assert!(t.files.is_empty(), "the scan does not wait for the walk");
+    assert!(t.files().is_empty(), "the scan does not wait for the walk");
     assert_eq!(t.scan(&root), None, "the same scan runs already");
     assert!(t.scanned(perform(scan.clone()), Instant::now()));
-    assert_eq!(t.files, vec![PathBuf::from("src/a.rs")], "text files only");
+    assert_eq!(t.files(), vec![PathBuf::from("src/a.rs")], "text files only");
     assert!(!t.walking() && !t.stale());
     // The view changed while a walk ran: its answer is for a scan that the tree waits for no more.
     t.scanned = None;
@@ -296,7 +296,7 @@ fn the_text_view_walks_off_the_ui_thread() {
     let docs = t.scan(&root).expect("the scan of the new view");
     assert!(!t.scanned(perform(old), Instant::now()), "an old answer is discarded");
     assert!(t.scanned(perform(docs), Instant::now()));
-    assert!(t.files.is_empty(), "the docs view has no markdown file here");
+    assert!(t.files().is_empty(), "the docs view has no markdown file here");
     let _ = std::fs::remove_dir_all(&root);
 }
 

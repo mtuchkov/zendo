@@ -141,16 +141,16 @@ impl Tree {
             Want::Under { .. } => {}
             Want::Text { .. } => {
                 if self.shown_text.as_ref() != Some(&scan.want) {
-                    (self.files, self.dirs) = (Vec::new(), Vec::new());
+                    self.listing.set(Vec::new(), Vec::new());
                 }
                 self.drop_changes();
                 self.deleted.clear();
             }
-            Want::Worktree { .. } => self.dirs.clear(),
+            Want::Worktree { .. } => self.listing.dirs_mut().clear(),
             Want::Changes { worktree } => {
-                self.dirs.clear();
+                self.listing.dirs_mut().clear();
                 if self.git.shown.as_ref() != Some(worktree) {
-                    self.files.clear();
+                    self.listing.files_mut().clear();
                     self.deleted.clear();
                     self.drop_changes();
                 }
@@ -177,21 +177,21 @@ impl Tree {
         match scan.want {
             Want::Under { under, .. } => {
                 let all = under != scan.root;
-                self.files = files.into_iter().filter(|rel| all || self.view != View::Docs || self.docs.is_match(rel)).collect();
-                self.dirs = dirs;
+                let files = files.into_iter().filter(|rel| all || self.view != View::Docs || self.docs.is_match(rel)).collect();
+                self.listing.set(files, dirs);
                 self.drop_changes();
                 self.notes_files = notes_files;
             }
             Want::Text { .. } if self.want(&scan.root) != scan.want => return false,
             Want::Text { .. } => {
-                (self.files, self.dirs) = (files, dirs);
+                self.listing.set(files, dirs);
                 self.shown_text = Some(scan.want);
                 self.notes_files = notes_files;
             }
             Want::Worktree { .. } => {
                 self.drop_changes();
                 self.deleted.clear();
-                self.files = files;
+                *self.listing.files_mut() = files;
             }
             Want::Changes { worktree } => {
                 if self.view != View::WorktreeChanged || self.changes_dir().as_ref() != Some(&worktree) {
@@ -238,21 +238,24 @@ impl Tree {
     }
 
     /// The files whose path has every word of `q`, in any case; more words in the file name come first.
-    pub(super) fn found(&self, q: &str) -> Vec<Row> {
+    pub(super) fn found(&self, q: &str) -> Rc<[Row]> {
+        self.listing.found(q, self.find_regex, || self.find_rows(q))
+    }
+
+    fn find_rows(&self, q: &str) -> Vec<Row> {
         if self.find_regex {
             let Ok(re) = regex::RegexBuilder::new(q).case_insensitive(true).build() else { return Vec::new() };
-            let rows = self.files.iter().filter(|f| re.is_match(&f.to_string_lossy()));
+            let rows = self.listing.files().iter().filter(|f| re.is_match(&f.to_string_lossy()));
             return rows.map(|f| Row { rel: f.clone(), name: f.display().to_string(), depth: 0, kind: Kind::File, section: false }).collect();
         }
         let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
         let mut hits: Vec<(std::cmp::Reverse<usize>, &PathBuf)> = self
-            .files
+            .listing
+            .files()
             .iter()
-            .filter_map(|f| {
-                let path = f.to_string_lossy().to_lowercase();
-                let name = f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-                words.iter().all(|w| path.contains(w.as_str())).then(|| (std::cmp::Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()), f))
-            })
+            .zip(self.listing.lower())
+            .filter(|(_, (path, _))| words.iter().all(|w| path.contains(w.as_str())))
+            .map(|(f, (_, name))| (std::cmp::Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()), f))
             .collect();
         hits.sort();
         hits.into_iter().map(|(_, f)| Row { rel: f.clone(), name: f.display().to_string(), depth: 0, kind: Kind::File, section: false }).collect()

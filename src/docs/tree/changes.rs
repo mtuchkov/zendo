@@ -63,7 +63,7 @@ impl Tree {
 
     /// The answer of git for the worktree `wt`: its changed and deleted files, or its error.
     pub(super) fn take_changes(&mut self, wt: PathBuf, answer: Result<Vec<Change>, String>) {
-        self.files.clear();
+        self.listing.files_mut().clear();
         self.deleted.clear();
         self.git.error = answer.as_ref().err().cloned();
         let answered = answer.is_ok();
@@ -91,7 +91,7 @@ impl Tree {
             if matches!(kind, ChangeKind::Deleted | ChangeKind::MovedTo(_)) {
                 self.deleted.insert(rel.clone());
             }
-            self.files.push(rel.clone());
+            self.listing.files_mut().push(rel.clone());
         }
         self.git.shown = Some(wt);
     }
