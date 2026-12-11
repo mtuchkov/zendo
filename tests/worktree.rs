@@ -69,7 +69,7 @@ fn settle(a: &mut App) {
 }
 
 fn files(a: &App) -> Vec<String> {
-    a.docs.files().tree().files.iter().map(|p| p.display().to_string()).collect()
+    a.docs.files().tree().files().iter().map(|p| p.display().to_string()).collect()
 }
 
 // FILES-26
@@ -127,7 +127,7 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
     // The step alone: the scan is a command that the runtime has not done yet.
     a.alone(|app, cmds| zendo::core::app::chat::switch_session(app, cmds, 1));
     assert!(a.docs.files().tree().scanning(), "git runs away from the UI loop");
-    assert!(a.docs.files().tree().files.is_empty(), "{:?}", a.docs.files().tree().files);
+    assert!(a.docs.files().tree().files().is_empty(), "{:?}", a.docs.files().tree().files());
     let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
     term.draw(|f| drop(a.draw_alone(f, zendo::runtime::clock::now()))).unwrap();
     let screen: String = term.backend().buffer().content().iter().map(|cell| cell.symbol()).collect();
@@ -179,7 +179,7 @@ fn a_git_error_shows_in_the_changed_view() {
     git(&root, &["branch", "-m", "main", "trunk"]);
     let mut a = tree_in(&root, View::WorktreeChanged);
     settle(&mut a);
-    assert!(a.docs.files().tree().files.is_empty());
+    assert!(a.docs.files().tree().files().is_empty());
     assert!(a.docs.files().tree().error().is_some_and(|e| e.contains("main")), "{:?}", a.docs.files().tree().error());
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("Cannot read the changes"), "{screen}");
@@ -195,7 +195,7 @@ async fn the_worktree_views_follow_the_agent_session() {
     a.switch_session(2);
     a.settle();
     assert_eq!(a.docs.files().tree().worktree, None, "agent session 3 has no worktree");
-    assert!(a.docs.files().tree().files.is_empty(), "{:?}", a.docs.files().tree().files);
+    assert!(a.docs.files().tree().files().is_empty(), "{:?}", a.docs.files().tree().files());
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("has no") && screen.contains("worktree yet"), "{screen}");
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::Text));

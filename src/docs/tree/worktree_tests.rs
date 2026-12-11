@@ -52,9 +52,9 @@ fn the_git_status_shows_no_backup_of_zendo() {
     std::fs::write(wt.join("docs/old.md~~"), "# old\n\nchanged\n").unwrap();
     std::fs::write(wt.join("docs/a.md~~"), "# a\n").unwrap();
     std::fs::write(wt.join("docs/new.md"), "# new\n").unwrap();
-    let found = changes(&wt).unwrap();
+    let found = changes(&wt, None).unwrap();
     assert_eq!(kinds(&found), [("docs/a.md".into(), ChangeKind::Modified), ("docs/new.md".into(), ChangeKind::Added)]);
-    let diffed = diff(&wt, 100_000);
+    let diffed = diff(&wt, 100_000, None);
     assert!(diffed.contains("new file docs/new.md") && !diffed.contains("a.md~~"), "{diffed}");
     assert!(diffed.contains("docs/a.md") && !diffed.contains("old.md~~"), "S73-2: no hunk of a committed backup: {diffed}");
     let _ = std::fs::remove_dir_all(&wt);
@@ -75,6 +75,6 @@ fn a_committed_backup_is_no_source_of_a_move() {
     std::fs::remove_file(wt.join("docs/a.md~~")).unwrap();
     std::fs::write(wt.join("docs/b.md"), text).unwrap();
     git(&wt, &["add", "docs/b.md"]);
-    assert_eq!(kinds(&changes(&wt).unwrap()), [("docs/b.md".into(), ChangeKind::Added)]);
+    assert_eq!(kinds(&changes(&wt, None).unwrap()), [("docs/b.md".into(), ChangeKind::Added)]);
     let _ = std::fs::remove_dir_all(&wt);
 }

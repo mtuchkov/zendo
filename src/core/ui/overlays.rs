@@ -62,8 +62,7 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
     }
 }
 
-/// The area of the help in `area`: as high as its longest column, one column wide for each 72
-/// chars, at the center.
+/// The area of the help in `area`: as high as its longest column, one column wide for each 72 chars, at the center.
 pub(super) fn help_rect(app: &App, t: &Theme, area: Rect) -> Rect {
     let (cols, footer) = help_parts(app, t, area.height);
     let h = (cols.iter().map(Vec::len).max().unwrap_or(0) + footer.len() + 1) as u16;
@@ -226,13 +225,15 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::Float if pass == super::Pass::Front => {}
             Overlay::Float => continue,
             // The chip window and the popup of a worktree belong to the screen behind a float.
-            Overlay::ChipView | Overlay::WorktreeConfirm if pass == super::Pass::Front => continue,
+            Overlay::ChipView | Overlay::WorktreeConfirm | Overlay::BasePick if pass == super::Pass::Front => continue,
+            Overlay::BasePick => super::base_pick::draw_base_pick(f, app, fr, &theme, r),
             Overlay::ChipView => draw_chip_view(f, app, fr, &theme, r),
             Overlay::WorktreeConfirm => draw_confirm(f, app, &theme, r),
             // The status bar draws the question of a file action in its line.
             Overlay::FilePrompt => {}
             Overlay::Conflict => (fr.conflict_answers, fr.conflict_explain) = super::conflict::draw_conflict(f, app, &theme, r),
             Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", &music_question(app), answers(app, "keep on", "turn off")),
+            Overlay::WatchLimit => fr.watch_limit_answers = super::watch_limit::draw_watch_limit(f, app, &theme, r),
             Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
             Overlay::CodexTrust => fr.codex_answers = super::codex_trust::draw(f, app, &theme, r),
             Overlay::RecipeQuestion => fr.recipe_answers = question(f, &theme, r, " font ", &recipe_question(app), answers(app, "yes", "no")),

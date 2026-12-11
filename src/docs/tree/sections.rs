@@ -30,15 +30,14 @@ impl Tree {
                 continue;
             }
             // A main material that is a file, of any kind (e.g. a .toml).
-            if self.files.contains(&rel) || self.named_files.contains(&rel) || rel.extension().is_some_and(|x| x == "md") {
+            if self.listing.files().contains(&rel) || self.named_files.contains(&rel) || rel.extension().is_some_and(|x| x == "md") {
                 out.push(Row { rel, name: e.label(), depth: 0, kind: Kind::File, section: true });
                 continue;
             }
             let open = self.opened.contains(&rel);
             out.push(Row { rel: rel.clone(), name: e.label(), depth: 0, kind: Kind::Dir { open }, section: true });
             if open {
-                let stripped: Vec<PathBuf> = self.files.iter().filter(|f| f.starts_with(&rel) && **f != rel).filter_map(|f| f.strip_prefix(&rel).ok().map(Path::to_path_buf)).collect();
-                out.extend(self.tree_rows(&stripped, &[], &rel, 1));
+                out.extend(self.listing.bare().at(&rel).map(|n| n.rows(&self.opened, &rel, 1)).unwrap_or_default());
             }
         }
         out
@@ -58,7 +57,7 @@ impl Tree {
     /// The files of every location of a material: the listed ones, and files that are locations.
     pub fn group_files(&self, e: &Entry) -> Vec<PathBuf> {
         let named = e.paths.iter().map(|p| PathBuf::from(p.trim_end_matches('/'))).filter(|p| self.named_files.contains(p));
-        let mut files: Vec<PathBuf> = self.files.iter().filter(|f| e.covers(f)).cloned().chain(named).collect();
+        let mut files: Vec<PathBuf> = self.listing.files().iter().filter(|f| e.covers(f)).cloned().chain(named).collect();
         files.sort();
         files.dedup();
         files

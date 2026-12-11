@@ -12,7 +12,7 @@ impl Tree {
         let open = self.opened.contains(dir);
         let mut out = vec![Row { rel: dir.clone(), name: "notes".into(), depth: 0, kind: Kind::Dir { open }, section: true }];
         if open {
-            out.extend(self.tree_rows(&self.notes_files, &[], dir, 1));
+            out.extend(Node::new(&self.notes_files, &[]).rows(&self.opened, dir, 1));
         }
         out
     }

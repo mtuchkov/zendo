@@ -8,7 +8,7 @@ use std::path::Path;
 
 pub const FILE: &str = "project-structure.toml";
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Structure {
     #[serde(default)]
     pub project: Project,
@@ -19,7 +19,7 @@ pub struct Structure {
     pub entries: Vec<Entry>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Project {
     pub name: Option<String>,
     pub about: Option<String>,
@@ -29,7 +29,7 @@ pub struct Project {
     pub tag_patterns: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Entry {
     /// A folder or a file, relative to the repo root, or a list of them: the locations of one
     /// material. `*` and `**` are allowed.
