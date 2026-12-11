@@ -2,10 +2,6 @@
 use super::*;
 use crate::keys::GlobalAct;
 
-pub fn switch_base(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::SwitchBase));
-}
-
 /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
 pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
     if !panes.contains(&app.focus) {
@@ -87,7 +83,9 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
 /// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the
 /// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
 /// and of a backup (WRITE-29), the help (any key closes it), the float (FLOAT-10), the chip window
-/// (CLAUDE-50), and the find panel and the questions of a file action after a few global keys.
+/// (CLAUDE-50), the base window (FILES-91), the questions of the trust of Codex (CODEXCLI-6) and of
+/// the font recipe (CMD-31), and the find panel and the questions of a file action after a few
+/// global keys.
 fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     if global_over(app, cmds, top, &k) {
         return;
@@ -103,6 +101,7 @@ fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
         Overlay::Float => crate::core::app::float::key_float(app, cmds, k),
         Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
+        Overlay::BasePick => super::base_pick::key(app, cmds, k),
     }
 }
 
@@ -141,6 +140,7 @@ fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -
         Overlay::KeyFloat | Overlay::Float => return false,
         Overlay::Find => &[Pane::List, Pane::Field],
         Overlay::FilePrompt => &[Pane::Question, Pane::Field],
+        Overlay::BasePick => &[Pane::Question, Pane::Field, Pane::List],
         Overlay::ChipView => &[Pane::List],
         _ => &[Pane::Question],
     };

@@ -18,6 +18,10 @@ pub enum Target {
     /// `[+]` and `[-]` in the head of the tree: true opens every folder (FILES-57).
     TreeFold(bool),
     TreeView(crate::docs::tree::View),
+    /// The name of the worktree changed view in the head of the tree, and a row of the base window
+    /// (FILES-91, FILES-92).
+    TreeBase,
+    BaseRow(usize),
     /// `[→]` or `[←]` of a moved file in the worktree changed view, with the place it leads to
     /// (FILES-84 to FILES-86).
     TreeMove(PathBuf),

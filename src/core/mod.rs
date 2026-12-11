@@ -11,6 +11,7 @@ pub mod hold;
 pub mod images;
 pub mod jobs;
 pub mod background;
+pub mod base_pick;
 pub mod board_link;
 pub mod docs;
 pub mod editor;

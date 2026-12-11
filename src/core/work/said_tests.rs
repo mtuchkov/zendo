@@ -94,3 +94,62 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     crate::core::app::step::update(&mut app, Msg::FilesMarked { ticket: older, marks: [std::path::PathBuf::from("old.md")].into() }, at);
     assert_eq!(app.docs.files().marked(), &[std::path::PathBuf::from("new.md")].into(), "the marks of the newer ask stay");
 }
+
+// WORK-6, WORK-14: the delta asks for the open file at the merge base of the base of its worktree
+// first, then, with the base `main`, in the last commit of `main`; a file of a worktree is read in
+// its worktree, whose branches are those of the repository, at the base chosen for that worktree.
+#[test]
+fn the_delta_reads_main_for_the_main_base() {
+    use crate::core::app::{Cmd, WorkMsg};
+    use crate::docs::{disk::Source, tree::base::Rev};
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    let work = |app: &mut App, cmds: &mut crate::core::app::Commands, msg| crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(msg));
+    crate::core::app::tree::tree(&mut app, &mut cmds, crate::core::app::TreeMsg::SetBase { dir: ".worktrees/1".into(), name: "topic".into() });
+    work(&mut app, &mut cmds, WorkMsg::Toggle);
+    let asks = |app: &mut App, cmds: &mut crate::core::app::Commands| {
+        let mut sources = Vec::new();
+        for rel in ["a.md", ".worktrees/1/b.md"] {
+            work(app, cmds, WorkMsg::AskHead(rel.into()));
+            let asked = crate::core::app::step::finish(app, std::mem::take(cmds));
+            sources.extend(asked.into_iter().filter_map(|c| if let Cmd::Read { source, .. } = c { Some(source) } else { None }));
+        }
+        sources
+    };
+    let root = app.cfg.root.clone();
+    let at = |rel: &str, rev: Rev| Source::At { root: root.clone(), rel: rel.into(), rev };
+    assert_eq!(asks(&mut app, &mut cmds), [at("a.md", Rev::MergeBase(None)), at(".worktrees/1/b.md", Rev::MergeBase(Some("topic".into())))]);
+    for _ in 0..3 {
+        work(&mut app, &mut cmds, WorkMsg::SwitchBase);
+    }
+    let main = || Rev::Branch("main".into());
+    assert_eq!(asks(&mut app, &mut cmds), [at("a.md", main()), at(".worktrees/1/b.md", main())]);
+}
+
+// WORK-15, WORK-17: a base whose read failed is no new file: the label names the base and why for
+// every base, and the delta compares the note with itself; a file that the base, or git HEAD in
+// place of a missing worktree base, does not have is a new file.
+#[test]
+fn a_base_that_was_not_read_is_no_new_file() {
+    use crate::docs::tree::base::BaseSaid;
+    let unread = |why: &str| BaseSaid { base: None, missing: None, unread: Some(why.into()) };
+    for (base, label) in [
+        (Base::Worktree, "vs worktree base main · not read: a defect"),
+        (Base::GitHead, "vs git HEAD · not read: a defect"),
+        (Base::LastVisit, "vs git HEAD · not read: a defect"),
+        (Base::Main, "vs main · not read: a defect"),
+        (Base::OriginMain, "vs origin/main · not read: a defect"),
+    ] {
+        assert_eq!(label_of(base, Some("main".into()), Some(&unread("a defect"))), label, "{base:?}");
+    }
+    let said = unread("a defect");
+    assert_eq!(base_text("vs main · not read: a defect".into(), Some(&None), Some(&said)), ("vs main · not read: a defect".into(), None));
+    assert_eq!(base_text("vs worktree base main".into(), Some(&None), Some(&BaseSaid::default())), ("vs worktree base main · new file".into(), Some("")));
+    let head = BaseSaid { base: Some("main".into()), missing: Some("no main".into()), unread: None };
+    let label = label_of(Base::Worktree, Some("main".into()), Some(&head));
+    assert_eq!(label, "vs git HEAD (no worktree base: no main)");
+    assert_eq!(base_text(label, Some(&None), Some(&head)), ("vs git HEAD (no worktree base: no main) · new file".into(), Some("")), "not in HEAD either");
+    let text = Some("# a\n".to_string());
+    assert_eq!(base_text("vs worktree base main".into(), Some(&text), None), ("vs worktree base main".into(), Some("# a\n")));
+    assert_eq!(label_of(Base::Worktree, None, None), "vs worktree base");
+}

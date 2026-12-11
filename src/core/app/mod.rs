@@ -62,6 +62,7 @@ pub(crate) mod key_hints;
 pub mod overlays;
 use overlays::Overlay;
 pub mod rekey;
+mod base_pick;
 pub mod tips;
 mod say;
 pub mod side_info;
@@ -148,7 +149,7 @@ pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use crate::core::editor::Mode;
 pub use pointer::{Msg as PointerMsg, Pointer};
 pub use crate::core::editor::{Draft, Pass, Pos, Reader, Writer};
-pub use work::{Diffed, Work};
+pub use work::{Base, Diffed, Work};
 pub use worktree::{RECAP_EVERY, TreeAct, WorktreeUi};
 
 use crate::agent::{self, Attachment, Event};
@@ -170,15 +171,6 @@ pub enum Focus {
     Note,
     Delta,
     Claude,
-}
-
-/// What the delta compares the note with.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Base {
-    /// The text at the end of your last visit that counted as work.
-    #[default]
-    LastVisit,
-    GitHead,
 }
 
 #[derive(Default)]
@@ -267,6 +259,8 @@ pub struct App {
 
     /// The key button and the key float: the change of a key in place (REKEY-1).
     pub rekey: rekey::Rekey,
+    /// The name of the worktree changed view as a button, and the base window (FILES-91).
+    base_pick: crate::core::base_pick::BasePick,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).
     pub tips: tips::Tips,
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).

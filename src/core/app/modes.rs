@@ -2,6 +2,11 @@
 use super::*;
 use crate::keys::DeltaAct;
 
+/// The next base of the delta (WORK-6).
+pub fn switch_base(app: &mut App, cmds: &mut Commands) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::SwitchBase));
+}
+
 pub(crate) fn key_delta(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct>) {
     let page = crate::core::app::fit::view_height(app).saturating_sub(3).max(1);
     match act {
@@ -9,7 +14,7 @@ pub(crate) fn key_delta(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct
             crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::Close));
             app.focus = Focus::Note;
         }
-        Some(DeltaAct::Base) => crate::core::app::input::switch_base(app, cmds),
+        Some(DeltaAct::Base) => crate::core::app::modes::switch_base(app, cmds),
         Some(DeltaAct::Ask) => crate::core::work::ask_about_delta(app, cmds),
         Some(DeltaAct::Recap) => crate::core::work::recap::recap_now(app, cmds),
         Some(DeltaAct::Write) if app.docs.writer().mode() == Mode::Read => crate::core::app::files::start_write(app, cmds, false),

@@ -92,6 +92,8 @@ pub enum Msg {
     Branches(Vec<PathBuf>),
     /// zendo looked at `at` whether the recap of the worktree is out of date.
     RecapChecked(std::time::Instant),
+    /// The recap of the worktree is made again at the next check: its base changed (FILES-100).
+    RecapAgain,
     /// The key that shows another version of the open document, held in read mode.
     Peek(crate::core::app::peek::Msg),
     /// The folders under `parent`, for a question about a file.
@@ -213,6 +215,7 @@ impl Files {
             Msg::Today(date) => self.today = date,
             Msg::WhenOpen(place) => self.place = Some(place),
             Msg::RecapChecked(at) => self.worktree.recap_check = Some(at),
+            Msg::RecapAgain => self.worktree.recap_check = None,
             _ => {}
         }
         None

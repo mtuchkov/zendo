@@ -3,6 +3,7 @@
 pub mod theme;
 pub mod caret;
 mod background;
+mod base_pick;
 mod chat;
 mod chat_plan;
 mod questions;

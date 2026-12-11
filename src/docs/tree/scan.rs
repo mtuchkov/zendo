@@ -24,8 +24,9 @@ pub enum Want {
     Text { worktree: Option<PathBuf> },
     /// The text files of the worktree, with no folders; none without a worktree.
     Worktree { worktree: Option<PathBuf> },
-    /// The files that differ from the base of the worktree, as git tells them.
-    Changes { worktree: PathBuf },
+    /// The files that differ from the base of the worktree, as git tells them; `base`: the base
+    /// that the user chose, none for the default (FILES-93, FILES-97).
+    Changes { worktree: PathBuf, base: Option<String> },
 }
 
 /// The answer to a scan; the paths are relative to the root.
@@ -38,21 +39,27 @@ pub struct Scanned {
     /// The paths of `scan.named` that are files.
     pub named_files: Vec<PathBuf>,
     pub changes: Option<Result<Vec<Change>, String>>,
+    /// The base that the changes count from: the chosen one, or the default (FILES-96).
+    pub against: Option<String>,
 }
 
 /// Does a scan: it reads the disk and can run git, so it runs away from the UI loop.
 pub fn perform(scan: Scan) -> Scanned {
     let notes_files = scan.notes.as_deref().map(notes_in).unwrap_or_default();
-    let (mut files, mut dirs, mut changed) = (Vec::new(), Vec::new(), None);
+    let (mut files, mut dirs, mut changed, mut against) = (Vec::new(), Vec::new(), None, None);
     match &scan.want {
         Want::Under { under, text } => (files, dirs) = walk_under(&scan.root, under, *text),
         Want::Text { worktree } => (files, dirs) = walk(&scan.root, worktree.as_deref()),
         Want::Worktree { worktree: Some(wt) } => files = text_files(&scan.root.join(wt)).into_iter().map(|p| wt.join(p)).collect(),
         Want::Worktree { worktree: None } => {}
-        Want::Changes { worktree } => changed = Some(changes(&scan.root.join(worktree))),
+        Want::Changes { worktree, base } => {
+            let dir = scan.root.join(worktree);
+            against = Some(base.clone().unwrap_or_else(|| super::worktree::default_base(&dir).to_string()));
+            changed = Some(changes(&dir, base.as_deref()));
+        }
     }
     let named_files = scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect();
-    Scanned { scan, files, dirs, notes_files, named_files, changes: changed }
+    Scanned { scan, files, dirs, notes_files, named_files, changes: changed, against }
 }
 
 /// The markdown files under `under`, and with `text` the other text files and the folders.
@@ -127,7 +134,7 @@ impl Tree {
         }
         match self.changes_dir() {
             _ if !self.view.is_worktree() => Want::Under { under: root.to_path_buf(), text: false },
-            Some(worktree) if self.view == View::WorktreeChanged => Want::Changes { worktree },
+            Some(worktree) if self.view == View::WorktreeChanged => Want::Changes { base: self.base_of(&worktree).map(str::to_string), worktree },
             worktree => Want::Worktree { worktree },
         }
     }
@@ -147,7 +154,7 @@ impl Tree {
                 self.deleted.clear();
             }
             Want::Worktree { .. } => self.dirs.clear(),
-            Want::Changes { worktree } => {
+            Want::Changes { worktree, .. } => {
                 self.dirs.clear();
                 if self.git.shown.as_ref() != Some(worktree) {
                     self.files.clear();
@@ -172,7 +179,7 @@ impl Tree {
             return false;
         }
         self.pending = None;
-        let Scanned { scan, files, dirs, notes_files, named_files, changes } = answer;
+        let Scanned { scan, files, dirs, notes_files, named_files, changes, against } = answer;
         self.named_files = named_files.into_iter().collect();
         match scan.want {
             Want::Under { under, .. } => {
@@ -193,9 +200,13 @@ impl Tree {
                 self.deleted.clear();
                 self.files = files;
             }
-            Want::Changes { worktree } => {
-                if self.view != View::WorktreeChanged || self.changes_dir().as_ref() != Some(&worktree) {
+            Want::Changes { worktree, base } => {
+                // An answer for another base than the chosen one is old (FILES-93).
+                if self.view != View::WorktreeChanged || self.changes_dir().as_ref() != Some(&worktree) || self.base_of(&worktree) != base.as_deref() {
                     return false;
+                }
+                if let Some(against) = against {
+                    self.git.known.insert(worktree.clone(), against);
                 }
                 self.take_changes(worktree, changes.unwrap_or_else(|| Err("git stopped without an answer".into())));
             }

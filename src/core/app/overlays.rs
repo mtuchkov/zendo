@@ -29,6 +29,8 @@ pub enum Overlay {
     WorktreeConfirm,
     /// The question or the field of a file action in the status bar (FILES-30).
     FilePrompt,
+    /// The base window of the worktree changed view (FILES-91).
+    BasePick,
     /// The question whether Codex may trust the hooks of zendo (CODEXCLI-6).
     CodexTrust,
     /// The question of the font recipe after the upgrade of the top bar (CMD-31).
@@ -114,11 +116,12 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 11] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 12] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
         (Overlay::FilePrompt, app.docs.files().prompt().is_some()),
+        (Overlay::BasePick, app.base_pick.window().is_some()),
         (Overlay::Float, app.docs.writer().float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::Tips, app.tips.open()),
