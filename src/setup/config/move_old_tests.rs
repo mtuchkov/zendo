@@ -240,15 +240,13 @@ fn the_config_of_a_move_is_written_in_place_under_the_lock() {
 
 // PROFILE-18, WRITE-17, A3R-1, A3R-20: a move while a second zendo writes the config halfway: the
 // move reads the whole text under the lock, and the setting of the second zendo stays. The first
-// read of the move waits only briefly (about 0.3 s), so the second zendo stays halfway for a short
-// moment: with a pause near that wait, its write and sync under load end after the wait, and the
-// move leaves the config for the next run.
+// read of the move waits only briefly (A3R-20); the second zendo lets its lock go when the move met
+// it, not after a time, so the load of the machine does not decide the result.
 #[test]
 fn a_move_keeps_a_change_of_a_config_written_halfway() {
     let config = files("halfway", "width = 80\n[profiles.work]\nA = \"1\"\n", &[]);
     let theirs = b"width = 80\nsound = false\n[profiles.work]\nA = \"1\"\n";
-    let halfway = std::time::Duration::from_millis(20);
-    let m = crate::atomic::meet_halfway_for(&locks(&config), &config, (Some(b"width = 80\n"), theirs), halfway, || move_profiles(&locks(&config), &config));
+    let m = crate::atomic::meet_halfway(&locks(&config), &config, Some(b"width = 80\n"), theirs, || move_profiles(&locks(&config), &config));
     assert_eq!(m.moved, ["work"], "{m:?}");
     assert_eq!(read(&config), "width = 80\nsound = false\n");
     assert!(read(&profile_file(&config, "work")).contains("A = \"1\""));

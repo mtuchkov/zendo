@@ -1,0 +1,134 @@
+pr = 155
+reviewed = "a8e9ddb5dac4824ad241762537a220b0b389ef8f"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "tea"
+severity = "low"
+rule = "CORE-4"
+where = "src/testing.rs:1"
+summary = "The module whose values the tests of the core use also held the waits, threads and /proc reads of other tests, and no check kept a test of the core from them."
+fix = "Move the waits to src/testing/waits.rs and check in tests/core_source.rs that the core names none of them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "tea"
+severity = "low"
+rule = "CORE-4"
+where = "tests/core_source.rs:46"
+summary = "The new check read only the unit tests of the core and missed tokio, std::thread and a use of the waits under another name."
+fix = "Read all the code of the core, with the marks tokio, std::thread and the forms of a use of the waits."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Documentation and requirement authority: EARS"
+where = "AGENTS.md:181"
+summary = "The rule on time had a permission and a definition in place of EARS, and no measure of the deadline of a poll."
+fix = "State the poll as IF ... THEN with 30 s, and the bound on time as WHERE ... with the timed work run at most three times."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Commits: the title and the description of a pull request"
+where = "PR #155, title and description"
+summary = "The title and the description covered only the first commit, and the checks named an old head."
+fix = "A title for the whole change and a summary of each group of the change with the checks of the head."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Tests"
+where = "src/testing.rs:28"
+summary = "The help of the three runs, also in tests/common/waits.rs, cited a sentence of AGENTS.md that the fix of B-3 removed."
+fix = "Cite the rule as it reads now."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Commits: the description of a pull request"
+where = "PR #155, description"
+summary = "The count of the sleeps before the change was the one of the issue, not of the base of the pull request."
+fix = "Name the count on main at the base, 214, beside the one of the issue."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "tea"
+severity = "medium"
+rule = "CORE-2, CORE-3"
+where = "src/runtime/services.rs:32"
+summary = "The fix for the runner of CI made the runtime open another output of the music than the one the core asked, also in the test of CORE-3."
+fix = "Give the output to the core at the start of the loop (Start.music); the core asks for it and the services do exactly that."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "high"
+rule = "VERSION.md; AGENTS.md, Commits: the version above main"
+where = "Cargo.toml:3"
+summary = "Main moved to 0.153.2 and the head was below it, with main not merged."
+fix = "Merge main and set the version to 0.153.3."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md, Commits: the description of a pull request"
+where = "PR #155, description"
+summary = "The description said every seam in a production file is a test seam, named an old head, and did not name the fix for the runner of CI."
+fix = "Name the fix for the runner and Start.music, and give the checks of the head."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Tests: the requirements that a test names"
+where = "src/runtime/executor_late.rs:55"
+summary = "Comments cited LOFI-11, the start state of the music, for a machine with no sound."
+fix = "Cite LOFI-11 for the start that plays the music and LOFI-3 for a machine with no audio output."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Tests: the requirements that a test names"
+where = "src/session/screen_tests.rs:4"
+summary = "The test of the printed text named TERM-45, the wheel over a program, though it verifies an aid of the tests."
+fix = "Name the rule of AGENTS.md that it serves, \"A test shall not depend on time\", and TERM-45 only as the scrollback that it reads."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Commits: the description of a pull request"
+where = "PR #155, description"
+summary = "The description did not name the fix of the waits that raced the scroll of a terminal and its read-only API of the test driver, and named an old head."
+fix = "A bullet for the fix and its API, the seam sentence with it, and the checks of the head."
+outcome = "fixed"
+

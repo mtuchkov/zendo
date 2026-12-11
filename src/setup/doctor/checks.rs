@@ -135,7 +135,7 @@ fn check_repo(paths: &Paths, cfg: &UserConfig, quiet_outside_repo: bool, o: &mut
 }
 
 fn check_settings(cfg: &UserConfig, o: &mut Out) {
-    let (on, hl_problems) = crate::text::highlight::problems(cfg.highlight.as_ref());
+    let (on, hl_problems) = crate::runtime::syntax_load::problems(cfg.highlight.as_ref());
     o.ok("highlight", on.join(", "));
     for p in hl_problems {
         o.warn("highlight", p);

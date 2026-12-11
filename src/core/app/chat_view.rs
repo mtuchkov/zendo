@@ -32,6 +32,14 @@ pub struct ChatView {
     tail: Vec<Row>,
     /// The chat pane is open.
     shown: bool,
+    /// The scroll to the end after rows came below a view at the end (PANES-60).
+    follow: Option<follow::Follow>,
+    /// The next fit shows the end at once, with the rows that came: after a question of the user,
+    /// an open of the chat pane, a fit with no transcript, or an event of a replay of the history
+    /// (PANES-66).
+    jump: bool,
+    /// The round of laid rows that the view asked of its parent.
+    asked: Option<settle::Asked>,
 }
 
 /// The rows of the last fit: the frozen ones, or the laid rows of the thread of the fit in the
@@ -110,88 +118,20 @@ impl ChatView {
     }
 
     /// `fit` for the rows of the transcript, in a view of `h` rows. The items of the view and of a
-    /// screen above and below it are laid first (`settle`): the view, the cursor and the selection
-    /// stay on their text while the counts arrive, and a view at the end stays at the end.
-    fn fit_rows(&mut self, h: usize, on: bool, threads: &mut Threads) -> usize {
+    /// screen above and below it are laid in rounds (`fit_rounds`): the view, the cursor and the
+    /// selection stay on their text while the counts arrive, and a view at the end stays at the end.
+    fn fit_rows(&mut self, h: usize, on: bool, threads: &Threads) -> Vec<Out> {
         if let Some(kept) = &mut self.freeze.rows {
             kept.cycle();
         }
-        let (len, above) = {
-            let rows = rows_of(&self.freeze, &self.live, threads);
-            (rows.len(), self.came_above(&rows))
-        };
-        self.total = self.total.map(|t| t.saturating_add_signed(above));
-        let mut start = self.fit(len, h, on);
-        for _ in 0..crate::core::transcript::laid::settles(h) {
-            let (top, pinned) = (rows_of(&self.freeze, &self.live, threads).place_of(start), self.scroll == 0);
-            if !self.settle(crate::core::transcript::laid::around(start, h), threads) {
-                break;
-            }
-            let rows = rows_of(&self.freeze, &self.live, threads);
-            let (len, top) = (rows.len(), rows.row_of(top));
-            self.total = Some(len);
-            self.scroll = if pinned { 0 } else { len.saturating_sub(h).saturating_sub(top) };
-            start = self.fit(len, h, on);
+        self.absorb(threads, on);
+        let len = rows_of(&self.freeze, &self.live, threads).len();
+        let start = self.fit(len, h, on);
+        let top = rows_of(&self.freeze, &self.live, threads).place_of(start);
+        if self.scroll == 0 {
+            self.follow = None;
         }
-        self.top = Some((rows_of(&self.freeze, &self.live, threads).place_of(start), start));
-        start
-    }
-
-    /// The items with a row in `rows` are laid, in the frozen rows or in the model of the thread;
-    /// the cursor and the selection stay on their text. True when a row moved (VIEW-4).
-    fn settle(&mut self, rows: std::ops::Range<usize>, threads: &mut Threads) -> bool {
-        let places = self.transcript.places(&rows_of(&self.freeze, &self.live, threads));
-        let moved = if let Some(kept) = &mut self.freeze.rows {
-            kept.settle(rows)
-        } else if let Some(key) = self.freeze.key() {
-            let moves = |threads: &Threads| threads.get(key).map(|t| t.laid().moves());
-            let before = moves(threads);
-            crate::core::transcript::update(threads, crate::core::transcript::Msg::Settle { key: key.to_string(), rows });
-            moves(threads) != before
-        } else {
-            false
-        };
-        if moved {
-            self.transcript.put(places, &rows_of(&self.freeze, &self.live, threads));
-        }
-        moved
-    }
-
-    /// The rows of the selection are laid before a read of all of them.
-    fn settle_selection(&mut self, threads: &mut Threads) {
-        while let Some(((a, _), (b, _))) = self.transcript.selection()
-            && self.settle(a..b + 1, threads)
-        {}
-    }
-
-    /// What `fit_rows` chooses for `rows`, with no change of the state.
-    pub fn start_rows(&self, rows: &Shown, h: usize, on: bool) -> usize {
-        self.start_after(self.total.map(|t| t.saturating_add_signed(self.came_above(rows))), rows.len(), h, on)
-    }
-
-    /// The first row that `fit` chooses for `total` rows in a view of `h` rows, with no change
-    /// of the state. Rows that came below a view away from the end since the last `fit` do not
-    /// move it (PANES-58): the events of the agent need no correction of the scroll.
-    pub fn start(&self, total: usize, h: usize, on: bool) -> usize {
-        self.start_after(self.total, total, h, on)
-    }
-
-    /// `start` for a thread that had `before` rows at the last fit.
-    fn start_after(&self, before: Option<usize>, total: usize, h: usize, on: bool) -> usize {
-        let scroll = match before {
-            Some(before) if self.scroll > 0 => (self.scroll + total).saturating_sub(before),
-            _ => self.scroll,
-        };
-        let max = total.saturating_sub(h);
-        let bottom = max - scroll.min(max);
-        let row = self.transcript.cursor().0;
-        if on { bottom.min(row).max((row + 1).saturating_sub(h)).min(max) } else { bottom }
-    }
-
-    /// The first row of the view that `fit` chose for `total` rows in a view of `h` rows.
-    fn view_start(&self, total: usize, h: usize) -> usize {
-        let max = total.saturating_sub(h);
-        max - self.scroll.min(max)
+        self.fit_rounds(settle::Then::Fit { h, on, round: 0, start, top, pinned: self.scroll == 0 }, threads)
     }
 
     /// The row and the char of the transcript at row `y` and column `x` of a view of `h` rows.
@@ -208,6 +148,10 @@ impl ChatView {
         let other = moved || self.freeze.again();
         if moved {
             self.top = None;
+            // The scroll to the end is of the rows of the other thread or width (PANES-66).
+            if self.follow.take().is_some() {
+                self.scroll = 0;
+            }
         }
         // Frozen rows have the sums of the last frame: the places of the cursor in them hold
         // through the rows that come after them (PANES-51).
@@ -286,8 +230,12 @@ impl ChatView {
     }
 }
 
+#[path = "chat_follow.rs"]
+pub(crate) mod follow;
 #[path = "frozen.rs"]
 pub(crate) mod frozen;
+#[path = "chat_settle.rs"]
+mod settle;
 #[path = "chat_view_msg.rs"]
 pub(crate) mod msg;
 pub use msg::{Msg, Out};

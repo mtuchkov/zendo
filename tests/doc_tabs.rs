@@ -41,11 +41,11 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
     a.tick();
 }
 
-/// The key of agent session `n`, `F6` to `F10`, as the user presses it after a pause: the model
-/// settles in the step of the key, before the screen follows the session at the answer of the
-/// look (TABS-3).
+/// The key of agent session `n`, `F6` to `F10`, as the user presses it after a pause on the clock
+/// of the driver: the model settles in the step of the key, before the screen follows the session
+/// at the answer of the look (TABS-3).
 fn session_key(a: &mut App, n: u8) {
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    after_a_pause(a, std::time::Duration::from_millis(300));
     key(a, KeyCode::F(6 + n));
 }
 
@@ -612,13 +612,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     assert!(current(&a).ends_with("two.md"), "{}", current(&a));
     // The notes list loads on a worker, and its order can change while it loads: one of `]` and
     // `[` steps to one.md.
-    for _ in 0..200 {
-        if a.docs.files().notes().len() == 2 {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        a.tick();
-    }
+    tick_until(&mut a, "the notes list has both notes", |a| a.docs.files().notes().len() == 2);
     for k in [']', '['] {
         if !current(&a).ends_with("one.md") {
             key(&mut a, KeyCode::Char(k));

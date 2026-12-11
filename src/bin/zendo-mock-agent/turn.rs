@@ -114,9 +114,21 @@ async fn slow(cx: &Cx, sid: &agent_client_protocol::v1::schema::SessionId, n: u6
         sid.clone(),
         SessionUpdate::ToolCall(ToolCall::new(format!("slow-{n}"), "Read src/parser.rs").kind(ToolKind::Read).status(ToolCallStatus::InProgress)),
     ))?;
-    tokio::time::sleep(Duration::from_secs(8)).await;
+    work().await;
     stream(cx, sid, "Done.").await?;
     Ok(StopReason::EndTurn)
+}
+
+/// The work of a slow turn: 8 s; with `ZENDO_MOCK_SLOW_UNTIL`, until that file is there, so that a
+/// test ends the turn when it lets it. The wait also ends when the folder of the file is gone or
+/// the process that started the agent ended, so that a failed test leaves no agent behind.
+async fn work() {
+    let Some(go) = std::env::var_os("ZENDO_MOCK_SLOW_UNTIL") else { return tokio::time::sleep(Duration::from_secs(8)).await };
+    let (go, parent) = (std::path::PathBuf::from(go), std::os::unix::process::parent_id());
+    let folder = go.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+    while !go.exists() && folder.is_dir() && std::os::unix::process::parent_id() == parent {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }
 
 /// `background 6101 6102`: a step for each number starts `sleep <number>` in a shell, in a process group of

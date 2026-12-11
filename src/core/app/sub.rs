@@ -26,6 +26,9 @@ pub enum Sub {
     /// A language server of a checkout, while the core wants it to run: a new start is a new
     /// subscription (LSP-16). Its events come as messages.
     Lsp(crate::core::lsp::Wanted),
+    /// The plugin folder of the syntaxes: the source tells when a syntax comes or changes there
+    /// (SYNTAX-5).
+    Syntaxes(PathBuf),
 }
 
 /// What the core listens to now.
@@ -33,7 +36,8 @@ pub fn subscriptions(app: &App) -> Vec<Sub> {
     let disk = Sub::Disk(crate::core::app::files::look(app, crate::core::app::branch::branch_paths(app)));
     let screens = app.agent.cli().shown().map(Sub::Pty);
     let tree = app.docs.files().tree_watched().filter(|_| app.state.tree).cloned().map(Sub::Tree);
-    std::iter::once(disk).chain(crate::core::app::background::background_sub(app)).chain(crate::core::app::board::board_sub(app)).chain(tree).chain(screens).chain(crate::core::app::lsp::subs(app)).collect()
+    let syntaxes = Sub::Syntaxes(crate::core::app::syntax_question::plugins(app));
+    std::iter::once(disk).chain(std::iter::once(syntaxes)).chain(crate::core::app::background::background_sub(app)).chain(crate::core::app::board::board_sub(app)).chain(tree).chain(screens).chain(crate::core::app::lsp::subs(app)).collect()
 }
 
 

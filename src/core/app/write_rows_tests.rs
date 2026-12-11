@@ -30,10 +30,14 @@ fn a_row_spans_two_source_lines() {
 fn the_spans_of_a_long_line_take_linear_time() {
     let line = "word ".repeat(40_000);
     let starts: Vec<(usize, (usize, usize), usize)> = (0..2_500).map(|k| (k, (0, k * 80), 0)).collect();
-    let started = std::time::Instant::now();
-    let spans = spans(&[line], 0, &starts, &[0]);
-    assert_eq!(spans.len(), 2_500);
-    assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+    // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
+    // Tests).
+    crate::testing::within_three_runs_now(|| {
+        let started = std::time::Instant::now();
+        let spans = spans(std::slice::from_ref(&line), 0, &starts, &[0]);
+        assert_eq!(spans.len(), 2_500);
+        crate::testing::over("the spans of a long line", started.elapsed(), std::time::Duration::from_secs(2))
+    });
 }
 
 // NAV-1: a ctrl-click asks only for a char of the row that is no space: none in the indent, on a

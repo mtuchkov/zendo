@@ -10,6 +10,7 @@ pub mod steps;
 pub(crate) mod branch;
 pub mod chat;
 pub(crate) mod cmd;
+mod app_config;
 mod task;
 mod commands;
 mod msg;
@@ -65,6 +66,7 @@ mod base_pick;
 pub mod tips;
 pub mod watch_limit;
 mod say;
+pub mod syntax_question;
 pub mod side_info;
 pub(crate) mod side_chat;
 pub mod forks;
@@ -113,6 +115,7 @@ pub use effect::Effect;
 pub use commands::Commands;
 pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, Visible, Why, Wrap};
 pub use task::Task;
+pub use app_config::Config;
 pub use sub::Sub;
 pub use target::{Pointed, Target, Under};
 pub use crate::core::terms_io::{TermCmd, Terminals};
@@ -175,37 +178,6 @@ pub enum Focus {
     Claude,
 }
 
-#[derive(Default)]
-pub struct Config {
-    pub root: PathBuf,
-    pub notes_dir: PathBuf,
-    pub agent: String,
-    /// The variables of the agents and their profile (ENV-1, PROFILE-1).
-    pub agent_env: crate::setup::config::AgentEnv,
-    /// Started with --offline: no Claude in this run.
-    pub offline: bool,
-    /// The private notes repo, when it is on and `--notes` did not override it.
-    pub notes_repo: Option<crate::setup::config::NotesRepo>,
-    /// The error of the `notes` of the run: no note opens, saves or syncs (PROFILE-14, PROFILE-16).
-    pub notes_off: Option<String>,
-    /// The config file of the user that the app reads and writes: `~/.zendo/config.toml`, a file
-    /// of its own in a test.
-    pub user_config: PathBuf,
-    /// The programs of the terminals: none takes the ones of the system and of the agent.
-    pub programs: crate::core::shared::Programs,
-}
-
-impl Config {
-    /// The key of the threads in `.zendo/db.json`: the agent command, with the profile when there is
-    /// one, so that each profile has threads of its own (PROFILE-4, PROFILE-6).
-    pub fn threads_key(&self) -> String {
-        match &self.agent_env.profile {
-            Some(p) => format!("{} --profile {p}", self.agent),
-            None => self.agent.clone(),
-        }
-    }
-}
-
 /// `new::init` makes the one model of a run from its config (CORE-6): it has no `Default`.
 pub struct App {
     /// The identity of this app among the apps of the process, from the runtime: the key of a
@@ -260,6 +232,8 @@ pub struct App {
     pub font_tip: FontTip,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
     watch_limit: crate::core::watch_limit::WatchLimit,
+    /// The question about the extensions that no syntax covers (SYNTAX-2).
+    syntaxes: crate::core::syntax_ask::SyntaxAsk,
     /// The key button and the key float: the change of a key in place (REKEY-1).
     pub rekey: rekey::Rekey,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).

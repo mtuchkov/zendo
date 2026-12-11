@@ -16,7 +16,7 @@ part of zendo.
 | -------------------------------------------- | ------------------------------------------------------------- |
 | [Panes and layouts](panes/panes.md)          | The panes, the two layouts, resizing, hiding; text selection; keys, hints and help |
 | [Notes](notes.md)                            | The note pane: read mode and write mode                       |
-| [Tables](notes-tables.md)                    | Pipe tables and the tables of pandoc |
+| [Tables](notes-tables.md)                    | Pipe tables and pandoc tables |
 | [Write mode](write.md)                       | The live view, hard wrap, the cursor between modes            |
 | [Say it here](say.md)                        | `ctrl-shift-s`: the agent writes an idea at a place in the note |
 | [Notes list and search](notes-list.md)       | Titles, tags, links, the notes list, search                   |
@@ -24,7 +24,7 @@ part of zendo.
 | [New note in a float](float.md)              | `alt-n`: a new note in a float over the open file, without distraction |
 | [Title of a new note](float-title.md)        | The name model writes the title of the note in the float      |
 | [Find](find.md)                              | `alt-/`: recent files, search by path and text, the preview   |
-| [Find: mouse and pages](find-list.md)        | Click, wheel and `PageUp`/`PageDown` in the list              |
+| [Find: mouse and pages](find-list.md)        | Click, wheel, `PageUp`/`PageDown`              |
 | [Find: modes](find-modes.md)                 | Notes, Docs, Code and All modes; `tab`; the `/` key           |
 | [Find: tags and IDs](find-ids.md)            | `#`: tags and requirement IDs in docs and code                |
 | [Find: background](find-background.md)       | search off the UI thread with the ripgrep crates; All merge   |
@@ -32,8 +32,8 @@ part of zendo.
 | [Notes repo](notes-repo.md)                  | Notes in a private git repo, in sync between machines         |
 | [Length](length.md)                          | The word limit, the red area, the split with Claude            |
 | [File tree](files/files.md)                  | The files of the repository and their views                   |
-| [Language servers](language-servers.md)      | Plug-ins, the life of a server, failures |
-| [The choice of a language server](language-server-choice.md) | The choice of a repository, init, doctor |
+| [Language servers](language-servers.md)      | Plug-ins, server life, failures |
+| [The choice of a language server](language-server-choice.md) | Init and doctor |
 | [Work, delta and recaps](work.md)            | Visits that count, the delta pane, recaps                     |
 | [Claude](claude.md)                          | The connection to Claude, edits                               |
 | [Agent environment](agent-env.md)            | The environment of the agents: its sources, `.envrc`, worktrees |
@@ -81,5 +81,8 @@ part of zendo.
 | [Telemetry log](telemetry.md)                | The events of the actions in rolling files in the data folder, for a later analytics service |
 | [Internals of the TUI](internals/internals.md) | The core and the runtime of the TUI: one specification for each chapter of the zendo book |
 | [The tea demo](tea-demo/tea-demo.md)                 | `zendo tea-demo`: the example of the architecture of the book |
-| [Visual evidence](visual-evidence.md) | Pictures of the screen before and after a change, rendered from the frames of tests |
-| [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds: the cells, the font, the red rectangle, the limits |
+| [Visual evidence](visual-evidence.md) | Snapshots of the screen, and pictures of each change |
+| [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds |
+| [Visual evidence: the snapshots](visual-evidence-snapshots.md) | The snapshot files and their comments |
+| [Visual evidence: perception](visual-evidence-perception.md) | The perception tests |
+| [Visual evidence: the guidelines](visual-evidence-guidelines.md) | The research behind the perception tests |

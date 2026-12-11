@@ -121,7 +121,7 @@ async fn a_failed_server_turns_off_only_navigation() {
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
     let key = zendo::core::app::CHAT_KEY;
-    until(&mut a, |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(_))))).await;
+    until(&mut a, "the answer of the agent", |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(_))))).await;
     let user = a.agent.threads()[key].items.iter().any(|i| matches!(i, zendo::core::app::Item::User(q) if q.contains("what is in it")));
     assert!(user, "the agent got the question: {:?}", a.agent.threads()[key].items.iter().collect::<Vec<_>>());
     // A second word would be a new flash with a later time.

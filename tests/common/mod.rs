@@ -4,6 +4,9 @@
 pub mod claude;
 pub mod lsp;
 pub mod rekey;
+pub mod waits;
+
+pub use waits::*;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -167,11 +170,11 @@ pub fn ask_slow(app: &mut App) {
     ask_slow_when(app, None);
 }
 
-/// Feed agent events and ticks until `done` holds.
-pub async fn until(app: &mut App, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
+/// Feed agent events and ticks until `done` holds, at most `WITHIN`; the failure names `what`.
+pub async fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    let end = Instant::now() + WITHIN;
     while !done(app) {
-        assert!(Instant::now() < end, "timeout");
+        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
         app.tick();
         app.next_message(Duration::from_millis(50)).await;
     }
@@ -193,10 +196,30 @@ pub fn ahead(a: &App) -> Instant {
     a.now().instant + Duration::from_secs(60)
 }
 
+/// The next input event of the user comes `pause` after the last message, on the clock of the
+/// driver: a test of what a pause changes does not wait for the time of the machine.
+pub fn after_a_pause(a: &mut App, pause: Duration) {
+    let at = a.now().instant + pause;
+    a.input_at(at);
+}
+
 /// A click on the file `place` of a step, at its `line` (INTER-9): the read of the file and its
 /// answer, with the ticket of the click (S81-74).
 #[allow(dead_code)]
 pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
     a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), line, None));
     a.settle();
+}
+
+/// The model runs by its timers, as the program does with no input, until the chat transcript ends
+/// its scroll to the end (PANES-60, PANES-65). The timers come at least 20 ms apart, as in the
+/// program.
+pub fn follow_out(a: &mut App) {
+    for _ in 0..2000 {
+        let at = zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "follow").and_then(|(_, at)| at);
+        let Some(at) = at else { return };
+        let now = a.now.instant;
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at.max(now + Duration::from_millis(20))));
+    }
+    panic!("the scroll of the transcript to the end does not end");
 }

@@ -75,7 +75,7 @@ mod model;
 mod place;
 #[path = "fit_chat.rs"]
 mod chat;
-pub(crate) use chat::fit_shown;
+pub(crate) use chat::{fit_shown, pane_height};
 use place::keep_text_place;
 pub(crate) use model::hold_document;
 

@@ -30,7 +30,8 @@ the chat. Every key comes from the keymap
 Tables show with solid borders and fit the pane; zendo reads the table forms of pandoc too
 ([Tables](notes-tables.md)). The body rows of a table alternate two backgrounds
 of the same tone: the page color and a color a small step from it. Code blocks and front matter show with syntax
-colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other languages are plugins.
+colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other languages are plugins, and
+[Syntaxes](notes-syntaxes.md) says how zendo gets them.
 
 ## Architecturally significant requirements
 

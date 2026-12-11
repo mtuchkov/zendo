@@ -64,6 +64,8 @@ fn each_timer_has_a_test_of_its_wake() {
         ("language server", "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/language_servers.rs)"),
         ("hover", "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_hover.rs)"),
         ("occurrences", "the_occurrences_of_a_name_have_a_background (tests/code_search.rs)"),
+        ("syntaxes", "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)"),
+        ("follow", "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/transcript_follow.rs)"),
     ];
     // These need a turn of the agent that runs: no test waits for their wake yet.
     let open = ["hold", "recap", "name"];

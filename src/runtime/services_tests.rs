@@ -16,11 +16,11 @@ fn a_find_command_goes_to_the_find_service() {
     let other = Cmd::LoadStructure { root: root.clone() };
     assert!(matches!(services.take(other), Some(Cmd::LoadStructure { .. })));
     assert!(services.take(Cmd::Find(FindCmd::Walk(vec![root.clone()]))).is_none());
-    let Some(Msg::Found(Out::Files(files))) = services.wait(Duration::from_secs(10)) else { panic!("the files of the walk") };
+    let Some(Msg::Found(Out::Files(files))) = services.wait(crate::testing::waits::WITHIN) else { panic!("the files of the walk") };
     assert_eq!(files, vec![root.join("docs/a.md")]);
     let ask = Ask::Text { query: "needle".into(), regex: false };
     assert!(services.take(Cmd::Find(FindCmd::Search { seq: 1, ask })).is_none());
-    let Some(Msg::Found(Out::Hits { seq: 1, hits })) = services.wait(Duration::from_secs(10)) else { panic!("the matches of the search") };
+    let Some(Msg::Found(Out::Hits { seq: 1, hits })) = services.wait(crate::testing::waits::WITHIN) else { panic!("the matches of the search") };
     assert_eq!(hits.len(), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -46,10 +46,8 @@ fn the_tick_writes_the_recorded_events_at_their_interval() {
     services.tick(start + EVERY + Duration::from_secs(1));
     assert!(services.telemetry.waiting().is_empty(), "the event went to the writer");
     // The exit has a limit that covers the last write of the telemetry (WRITE-7, B4B-3).
-    services.finish(std::time::Instant::now() + Duration::from_secs(1));
-    // The writer may end the write after that limit on a loaded machine: the test waits for it,
-    // at most 30 seconds.
-    let written = crate::telemetry::read_when(&data, Duration::from_secs(30), |written| !written.is_empty());
+    services.finish(std::time::Instant::now() + crate::testing::waits::WITHIN);
+    let written = crate::telemetry::read(&data);
     let _ = std::fs::remove_dir_all(&data);
     assert_eq!(written.len(), 1, "{written:?}");
 }

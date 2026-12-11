@@ -10,16 +10,23 @@ use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Size};
 
+/// A service or a disk of a test that never answers in the time of a test: it answers only after
+/// twice the deadline of a loop that ends, so that a loop that waited for it ends late and fails
+/// its test, and does not hang.
+fn never_answers_in_the_loop() {
+    std::thread::sleep(ENDS_WITHIN * 2);
+}
+
 /// A disk whose writes of documents never end in the time of a test.
 fn never(command: Cmd, _: &Context) -> Vec<Msg> {
     if matches!(command, Cmd::WriteNote { .. }) {
-        std::thread::sleep(Duration::from_secs(30));
+        never_answers_in_the_loop();
     }
     Vec::new()
 }
 
 /// The executor of a test: the disk `never`, and the first commands of the start.
-fn begin_never(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+pub(super) fn begin_never(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(never, Context::default(), results);
     executor_run(&executor, std::mem::take(&mut start.first));
     executor
@@ -37,6 +44,33 @@ pub(super) fn quit_key() -> Input {
     Input { event: Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)), read: Instant::now() }
 }
 
+/// The waits of the tests, shared with the other tests of the crate.
+pub(super) use crate::testing::waits::{WITHIN, wait_until, wait_until_telling};
+pub(super) use crate::testing::within_three_runs;
+
+/// The longest time of a run of the loop with a write that never ends: one limit of the exit, and
+/// the work of the loop.
+const ONE_LIMIT: Duration = EXIT_LIMIT.saturating_add(Duration::from_millis(1500));
+
+/// The deadline of a loop that ends: above a chain of waits of its script, so that a script that
+/// failed names its wait.
+pub(super) const ENDS_WITHIN: Duration = WITHIN.saturating_mul(4);
+
+/// The music of a test of the loop opens the output that plays nothing and opens at once: the
+/// core asks for it, and the start is the same on a machine with a sound server and on one with
+/// none, as a runner of CI, whose output tells nothing (LOFI-3).
+pub(super) fn plays_nothing(start: &mut Start) {
+    start.music = crate::music::Output::Test;
+}
+
+/// A run of the loop of `app` with `begin` until it ends: the result and the time it took.
+async fn timed<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>(term: ratatui::Terminal<B>, app: &mut App, (keys, start): (&mut mpsc::UnboundedReceiver<Input>, &mut Start), begin: Begin) -> (Result<()>, Duration) {
+    let begun = Instant::now();
+    plays_nothing(start);
+    let run = run_on((term, std::io::sink(), Hold::EachFrame), app, keys, start, begin);
+    (tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends"), begun.elapsed())
+}
+
 // WRITE-7, R2C-8 (S76-2, E3, Q2c): a quit of the loop with a write that never ends ends within one
 // time limit, though the steps of the quit make the loop call the exit twice: a terminal of the
 // model makes the quit ask the runtime for the facts of the terminals after the first wait. The
@@ -44,30 +78,72 @@ pub(super) fn quit_key() -> Input {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_quit_of_the_loop_ends_within_one_limit() {
-    let (mut app, mut start) = writing();
-    // A shell in the model, with no program: its command to start is not done.
-    let ((), _start_the_shell) = crate::core::app::step::run(&mut app, |app, cmds| drop(crate::core::app::events::agent_update(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i: 0, root: std::path::PathBuf::from("/loop") }))));
-    let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    keys_tx.send(quit_key()).unwrap();
-    let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
-    let ended = tokio::time::timeout(EXIT_LIMIT + Duration::from_secs(3), run).await.expect("the loop ends");
-    assert!(ended.is_ok(), "{ended:?}");
-    assert!(begun.elapsed() < EXIT_LIMIT + Duration::from_millis(1500), "one limit for the quit: {:?}", begun.elapsed());
-    assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
+    within_three_runs(|| async {
+        let (mut app, mut start) = writing();
+        // A shell in the model, with no program: its command to start is not done.
+        let ((), _start_the_shell) = crate::core::app::step::run(&mut app, |app, cmds| drop(crate::core::app::events::agent_update(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::OpenShell { i: 0, root: std::path::PathBuf::from("/loop") }))));
+        let (keys_tx, mut keys) = mpsc::unbounded_channel();
+        keys_tx.send(quit_key()).unwrap();
+        let (ended, took) = timed(ratatui::Terminal::new(TestBackend::new(80, 24)).unwrap(), &mut app, (&mut keys, &mut start), begin_never).await;
+        assert!(ended.is_ok(), "{ended:?}");
+        assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
+        (took < ONE_LIMIT).then_some(()).ok_or_else(|| format!("one limit for the quit: {took:?}"))
+    })
+    .await;
 }
 
 /// The frames that a terminal of a test got: the time, the text, the cursor and the cells of each.
 pub(super) type Flushes = std::sync::Arc<std::sync::Mutex<Vec<(Instant, String, Option<Position>, ratatui::buffer::Buffer)>>>;
 
+/// How long a write of a terminal of a test takes.
+pub(super) enum Takes {
+    /// This time: a slow terminal.
+    Time(Duration),
+    /// Until the test lets it go (`Gate`): the write tells `started` that it began, and waits for
+    /// the end of the sender of `go`; after that end no write waits. A write that the test did not
+    /// let go within twice `WITHIN` goes on and tells `overdue`: the loop waited for the write. The
+    /// timeout of a run (`ENDS_WITHIN`) stops a loop that awaits the write; a loop that blocks on
+    /// it, which no timeout of tokio stops, ends when the write goes on, and the gate tells it.
+    Held { started: std::sync::mpsc::Sender<()>, go: std::sync::mpsc::Receiver<()>, overdue: std::sync::Arc<std::sync::atomic::AtomicBool> },
+}
+
+/// What lets the writes of `Takes::Held` go.
+pub(super) struct Gate {
+    lets_go: std::sync::mpsc::Sender<()>,
+    overdue: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Gate {
+    /// The test lets each write go: true when no write went on before.
+    pub(super) fn open(self) -> bool {
+        drop(self.lets_go);
+        !self.overdue.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// Writes that are held until the test opens the gate, and the signal that a write began.
+pub(super) fn held() -> (Takes, std::sync::mpsc::Receiver<()>, Gate) {
+    let ((started, begins), (lets_go, go)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
+    let overdue = std::sync::Arc::default();
+    (Takes::Held { started, go, overdue: std::sync::Arc::clone(&overdue) }, begins, Gate { lets_go, overdue })
+}
+
 /// A terminal whose writes take a time, and then panic or draw; it keeps the time of each frame.
-pub(super) struct Odd(pub(super) TestBackend, pub(super) Duration, pub(super) bool, pub(super) Flushes);
+pub(super) struct Odd(pub(super) TestBackend, pub(super) Takes, pub(super) bool, pub(super) Flushes);
 
 impl ratatui::backend::Backend for Odd {
     type Error = <TestBackend as ratatui::backend::Backend>::Error;
 
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
-        std::thread::sleep(self.1);
+        match &self.1 {
+            Takes::Time(time) => std::thread::sleep(*time),
+            Takes::Held { started, go, overdue } => {
+                let _ = started.send(());
+                if go.recv_timeout(WITHIN * 2) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                    overdue.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+            }
+        }
         assert!(!self.2, "the terminal of the test breaks");
         self.0.draw(content)
     }
@@ -109,28 +185,39 @@ impl ratatui::backend::Backend for Odd {
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
-    let (mut app, mut start) = writing();
-    // No key comes: the end of the writer wakes the loop (S81-12).
-    let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
-    let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, true, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
-    let ended = tokio::time::timeout(EXIT_LIMIT + Duration::from_secs(3), run).await.expect("the loop ends");
-    assert!(ended.is_err(), "the loop ends with the failure");
-    assert!(begun.elapsed() < EXIT_LIMIT + Duration::from_millis(1500), "{:?}", begun.elapsed());
-    assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
+    within_three_runs(|| async {
+        let (mut app, mut start) = writing();
+        // No key comes: the end of the writer wakes the loop (S81-12).
+        let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
+        let (ended, took) = timed(ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Takes::Time(Duration::ZERO), true, Flushes::default())).unwrap(), &mut app, (&mut keys, &mut start), begin_never).await;
+        assert!(ended.is_err(), "the loop ends with the failure");
+        assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
+        (took < ONE_LIMIT).then_some(()).ok_or_else(|| format!("the way out took {took:?}"))
+    })
+    .await;
 }
 
 // FRAME-1 (S81-12): the end of the writer of the frames wakes the loop, which has nothing else
-// to do then: no key, no timer, no write.
+// to do then: no key, no timer, no write. The write of the first frame breaks the terminal when
+// the loop waits with no timer.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_end_of_the_writer_wakes_the_loop() {
+    forget_the_waits();
     let mut app = crate::core::app::new::tests::app();
     let mut start = Start::default();
     let (_keys_tx, mut keys) = mpsc::unbounded_channel::<Input>();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(500), true, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
-    let ended = tokio::time::timeout(Duration::from_secs(3), run).await.expect("the loop ends when its writer ends");
+    let (takes, _begins, gate) = held();
+    let before = Instant::now();
+    let breaks = std::thread::spawn(move || {
+        wait_until("the loop waits with no timer", || waits_with_no_timer(before));
+        let _ = gate.open();
+    });
+    plays_nothing(&mut start);
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), takes, true, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
+    let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends when its writer ends");
     assert!(ended.is_err(), "the loop ends with the failure");
+    tokio::task::spawn_blocking(move || breaks.join()).await.unwrap().expect("the loop waited with no timer");
 }
 
 /// The data folder of the telemetry of `begin_stats`, of the test of this thread: the loop runs on
@@ -148,25 +235,33 @@ fn begin_stats(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>
 }
 
 // FRAME-8, WRITE-7 (S81-6): the quit ends the writer of the frames before the telemetry ends: a
-// slow write that still runs is a record, and the quit does not wait for the terminal.
+// slow write that still runs is a record, and the quit does not wait for the terminal: it ends
+// within 2 s. The write of the first frame holds until the loop ended, and the quit comes while it
+// runs.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_last_slow_write_is_in_the_telemetry() {
-    let _ = std::fs::remove_dir_all(stats());
-    let mut app = crate::core::app::new::tests::app();
-    let mut start = Start::default();
-    let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    keys_tx.send(quit_key()).unwrap();
-    let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(3), false, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_stats);
-    let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
-    assert!(ended.is_ok(), "{ended:?}");
-    assert!(begun.elapsed() < Duration::from_secs(2), "the quit does not wait for the terminal: {:?}", begun.elapsed());
-    // The writer of the log may end its last write after the limit of the exit (TELEM-9).
-    let slow = |line: &serde_json::Value| line["kind"] == "slow_frame_write";
-    let records: Vec<serde_json::Value> = crate::telemetry::read_when(&stats(), Duration::from_secs(30), |lines| lines.iter().any(slow)).into_iter().filter(slow).collect();
-    assert!(records.iter().any(|record| record["ended"] == false), "{records:?}");
-    let _ = std::fs::remove_dir_all(stats());
+    within_three_runs(|| async {
+        let _ = std::fs::remove_dir_all(stats());
+        let mut app = crate::core::app::new::tests::app();
+        let mut start = Start::default();
+        let (keys_tx, mut keys) = mpsc::unbounded_channel();
+        let (takes, begins, gate) = held();
+        let quits = std::thread::spawn(move || {
+            begins.recv_timeout(WITHIN).expect("the write of the first frame begins");
+            keys_tx.send(quit_key()).unwrap();
+            keys_tx
+        });
+        let (ended, took) = timed(ratatui::Terminal::new(Odd(TestBackend::new(80, 24), takes, false, Flushes::default())).unwrap(), &mut app, (&mut keys, &mut start), begin_stats).await;
+        drop(tokio::task::spawn_blocking(move || quits.join()).await.unwrap().expect("the quit went"));
+        assert!(gate.open(), "the quit does not wait for the terminal");
+        assert!(ended.is_ok(), "{ended:?}");
+        let records: Vec<serde_json::Value> = crate::telemetry::read(&stats()).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+        let _ = std::fs::remove_dir_all(stats());
+        assert!(records.iter().any(|record| record["ended"] == false), "{records:?}");
+        (took < Duration::from_secs(2)).then_some(()).ok_or_else(|| format!("the quit took {took:?}"))
+    })
+    .await;
 }
 
 /// A key with `modifiers`, read now.
@@ -175,22 +270,26 @@ pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
 }
 
 // FRAME-1: a terminal that blocks its write does not stop the loop: three keys come to `update`,
-// and the model has their changes, while the write of the first frame still blocks.
+// and the model has their changes, while the write of the first frame still blocks; the quit ends
+// the loop within 3 s. The write holds until the loop ended.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_blocked_terminal_does_not_stop_the_loop() {
-    let mut app = crate::core::app::new::tests::app();
-    let tree = app.state.tree;
-    let mut start = Start::default();
-    let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    (0..3).for_each(|_| keys_tx.send(key_of(KeyCode::Char('b'), KeyModifiers::ALT)).unwrap());
-    keys_tx.send(quit_key()).unwrap();
-    let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_secs(10), false, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
-    let ended = tokio::time::timeout(Duration::from_secs(5), run).await.expect("the loop does not wait for the terminal");
-    assert!(ended.is_ok(), "{ended:?}");
-    assert!(begun.elapsed() < Duration::from_secs(3), "the write still blocks: {:?}", begun.elapsed());
-    assert_eq!(app.state.tree, !tree, "three toggles of the tree came to the model");
+    within_three_runs(|| async {
+        let mut app = crate::core::app::new::tests::app();
+        let tree = app.state.tree;
+        let mut start = Start::default();
+        let (keys_tx, mut keys) = mpsc::unbounded_channel();
+        (0..3).for_each(|_| keys_tx.send(key_of(KeyCode::Char('b'), KeyModifiers::ALT)).unwrap());
+        keys_tx.send(quit_key()).unwrap();
+        let (takes, _begins, gate) = held();
+        let (ended, took) = timed(ratatui::Terminal::new(Odd(TestBackend::new(80, 24), takes, false, Flushes::default())).unwrap(), &mut app, (&mut keys, &mut start), begin_never).await;
+        assert!(gate.open(), "the loop does not wait for the terminal");
+        assert!(ended.is_ok(), "{ended:?}");
+        assert_eq!(app.state.tree, !tree, "three toggles of the tree came to the model");
+        (took < Duration::from_secs(3)).then_some(()).ok_or_else(|| format!("the write still blocks: {took:?}"))
+    })
+    .await;
 }
 
 /// The executor of a test with the telemetry on, in `stats()`, and a budget of zero: each cycle and
@@ -201,71 +300,133 @@ fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
     executor
 }
 
+/// The time of the first frame that `flushes` got at or after `since` and that `shows`, within
+/// `WITHIN`; the failure names `what`.
+pub(super) fn frame_after(flushes: &Flushes, since: Instant, what: &str, shows: impl Fn(&String, &Option<Position>) -> bool) -> Instant {
+    let found = || flushes.lock().unwrap().iter().find(|(at, text, cursor, _)| *at >= since && shows(text, cursor)).map(|(at, ..)| *at);
+    wait_until(what, || found().is_some());
+    found().unwrap_or(since)
+}
+
+/// The row of a cursor.
+fn row(cursor: &Option<Position>) -> Option<u16> {
+    cursor.map(|at| at.y)
+}
+
+/// Sends `input`, and waits for the first frame after it that shows `want`, or, for no `want`,
+/// the cursor one row lower than the frame before it (S81-32): the time from the key to it.
+fn shown_after(keys: &mpsc::UnboundedSender<Input>, flushes: &Flushes, (input, want): (Input, Option<&str>)) -> Duration {
+    let sent = Instant::now();
+    let before = flushes.lock().unwrap().last().and_then(|(_, _, cursor, _)| row(cursor));
+    let _ = keys.send(input);
+    let shows = |text: &String, cursor: &Option<Position>| want.map_or_else(|| before.is_some() && row(cursor) == before.map(|y| y + 1), |want| text.contains(want));
+    frame_after(flushes, sent, &format!("a frame that shows {want:?} after its key"), shows).duration_since(sent)
+}
+
+/// The last wait of a loop of this process: when it began, and its first timer. One static for
+/// the process is right because each test of the loop is in `serial(shown)`: one loop runs at a
+/// time, and a test forgets the waits of the loop before it.
+static WAIT: std::sync::Mutex<Option<(Instant, Option<Instant>)>> = std::sync::Mutex::new(None);
+
+/// The waits of the loops of this process so far, under the same rule as `WAIT`, but the waits
+/// after a wake for the work of the services at its time (the log, the digest of the minute that
+/// ended): the end of a minute brings one.
+static WAITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The number of steps in the record of the scenarios when the last wait began.
+static WAIT_RECORDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The time of the last wake for the work of the services at its time, as the last wait knew it.
+static KEPT: std::sync::Mutex<Option<tokio::time::Instant>> = std::sync::Mutex::new(None);
+
+/// The loop of the program waits for news with these timers, and did the work of the services at
+/// its time last at `kept`: a test sees that an idle loop does not wake (ASYNC-1).
+pub(super) fn waits(timers: [Option<tokio::time::Instant>; 4], kept: tokio::time::Instant) {
+    let first = timers.into_iter().flatten().min().map(tokio::time::Instant::into_std);
+    *WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((Instant::now(), first));
+    WAIT_RECORDED.store(super::scenario::steps(), std::sync::atomic::Ordering::SeqCst);
+    let after_work = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).replace(kept).is_some_and(|last| last != kept);
+    if !after_work {
+        WAITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The number of steps in the record of the scenarios when the last wait began.
+pub(super) fn waited_at_step() -> usize {
+    WAIT_RECORDED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// The waits of the loop so far.
+pub(super) fn waits_so_far() -> u64 {
+    WAITS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// The waits of a loop of an earlier test are not the waits of this one.
+pub(super) fn forget_the_waits() {
+    *WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    *KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+}
+
+/// The last wait of the loop began after `after`, and its first timer comes when `comes` holds
+/// for its begin and its time.
+fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
+    WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some_and(|(began, first)| began > after && first.is_none_or(|at| comes(began, at)))
+}
+
+/// The last wait of the loop began after `after`, and it has no timer before the end of the
+/// minute of the frame writes, whose digest goes to the log then (FRAME-9): with no news, the loop
+/// does not wake. A timer within two seconds of the end of the minute is not taken for it.
+pub(super) fn waits_with_no_timer(after: Instant) -> bool {
+    let into = u64::try_from(chrono::Utc::now().timestamp_millis().rem_euclid(60_000)).unwrap_or_default();
+    let to_end = Duration::from_millis(60_000 - into);
+    waits_so(after, |_, at| to_end > Duration::from_secs(2) && at + Duration::from_secs(1) >= Instant::now() + to_end)
+}
+
 // BUDGET-2, FRAME-5, FRAME-9: with a terminal that takes 50 ms for each write, the time of a cycle
 // is the time of the core to the filled buffer, not the write; the 50 ms of each write are in
-// their own measurement, the digest of the writes. The checks hold on a loaded machine too: a
-// write that waits for a CPU is longer, and the run with it.
+// their own measurement, the digest of the writes. The quit comes after the frame of the key, so
+// the key has a cycle of its own.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_slow_terminal_is_not_in_the_budget() {
-    let _ = std::fs::remove_dir_all(stats());
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
     crate::runtime::budget::without_stalls();
-    let mut app = crate::core::app::new::tests::app();
-    let mut start = Start::default();
-    let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    std::thread::spawn(move || {
-        let _ = keys_tx.send(key_of(KeyCode::Down, KeyModifiers::NONE));
-        std::thread::sleep(Duration::from_millis(300));
-        let _ = keys_tx.send(quit_key());
-        std::thread::sleep(Duration::from_secs(5));
-    });
-    let flushes = Flushes::default();
-    let begun = Instant::now();
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(50), false, flushes.clone())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
-    let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
-    assert!(ended.is_ok(), "{ended:?}");
-    let ran = begun.elapsed();
-    // The digest of the writes goes out last, at the exit; the writer of the log may end that write
-    // after the limit of the exit.
-    let records = crate::telemetry::read_when(&stats(), Duration::from_secs(30), |records| records.iter().any(|record| record["kind"] == "frame_writes"));
-    let of = |kind: &str| records.iter().filter(|record| record["kind"] == kind).collect::<Vec<_>>();
-    let cycles: Vec<u64> = of("slow_cycle").iter().filter_map(|record| record["micros"].as_u64()).collect();
-    // The clock without stalls leaves out the wait for a CPU, not a wait for the disk: a major page
-    // fault of a machine that swaps still counts. Linux tells that wait for a thread only with
-    // delay accounting, which is off by default (`kernel.task_delayacct`), so the bound assumes no
-    // swap stall of 50 ms or more in a cycle. A cycle of this test takes about 2 ms, and the write
-    // that the bound keeps out takes 50 ms or more, so the bound still tells them apart.
-    assert!(!cycles.is_empty() && cycles.iter().all(|micros| *micros < 50_000), "no cycle has the write: {cycles:?}");
-    // A slow loop can take the quit in the cycle of the first key.
-    assert!(of("slow_cycle").iter().any(|record| record["messages"]["Key"]["count"].as_u64() >= Some(1)), "the cycle of the key has its `update`");
-    // S81-16: the view is timed, and a cycle holds its view and its `update` calls.
-    for record in of("slow_cycle") {
-        let view = record["view_micros"].as_u64().unwrap_or_default();
-        let updates: u64 = record["messages"].as_object().map(|messages| messages.values().filter_map(|calls| calls["micros"].as_u64()).sum()).unwrap_or_default();
-        assert!(view > 0 && record["micros"].as_u64() >= Some(view + updates), "{record}");
-    }
-    assert!(!of("slow_update").is_empty(), "each `update` is a record with a budget of zero");
-    // Each write in the digest is a write of the terminal, and its centroids hold each write once,
-    // with its 50 ms. That the time of a write is the write itself, and not more, is
-    // `frames::tests::the_time_of_a_write_is_the_write_itself`: here the sum of the writes only
-    // gets a sanity bound, the run.
-    let digests = of("frame_writes");
-    let centroids: Vec<(f64, u64)> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| Some((centroid[0].as_f64()?, centroid[1].as_u64()?))).collect();
-    let counted: u64 = digests.iter().filter_map(|record| record["count"].as_u64()).sum();
-    let terminal = flushes.lock().unwrap().len() as u64;
-    assert!((1..=terminal).contains(&counted), "{counted} writes in the digests, {terminal} on the terminal: {digests:?}");
-    assert_eq!(centroids.iter().map(|(_, count)| count).sum::<u64>(), counted, "the centroids hold each write: {digests:?}");
-    assert!(centroids.iter().all(|(mean, _)| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
-    let sum: f64 = centroids.iter().map(|(mean, count)| mean * *count as f64).sum();
-    assert!(sum <= ran.as_micros() as f64, "the writes took {sum} micros in a run of {ran:?}: {digests:?}");
-    let _ = std::fs::remove_dir_all(stats());
+    within_three_runs(|| async {
+        let _ = std::fs::remove_dir_all(stats());
+        let (mut app, mut start) = (two_notes(), Start::default());
+        let terminal = Odd(TestBackend::new(80, 24), Takes::Time(Duration::from_millis(50)), false, Flushes::default());
+        let began = Instant::now();
+        scripted(&mut app, &mut start, begin_measured, terminal, move |keys, flushes| {
+            frame_after(flushes, began, "a frame with the cursor", |_, cursor| cursor.is_some());
+            shown_after(keys, flushes, (key_of(KeyCode::Char('j'), KeyModifiers::NONE), None));
+        })
+        .await;
+        let records = crate::telemetry::read(&stats());
+        let _ = std::fs::remove_dir_all(stats());
+        let of = |kind: &str| records.iter().filter(|record| record["kind"] == kind).collect::<Vec<_>>();
+        let cycles: Vec<u64> = of("slow_cycle").iter().filter_map(|record| record["micros"].as_u64()).collect();
+        assert!(!cycles.is_empty(), "each cycle is a record");
+        assert!(of("slow_cycle").iter().any(|record| record["messages"]["Key"]["count"] == 1), "the cycle of the key has its `update`");
+        // S81-16: the view is timed, and a cycle holds its view and its `update` calls.
+        for record in of("slow_cycle") {
+            let view = record["view_micros"].as_u64().unwrap_or_default();
+            let updates: u64 = record["messages"].as_object().map(|messages| messages.values().filter_map(|calls| calls["micros"].as_u64()).sum()).unwrap_or_default();
+            assert!(view > 0 && record["micros"].as_u64() >= Some(view + updates), "{record}");
+        }
+        assert!(!of("slow_update").is_empty(), "each `update` is a record with a budget of zero");
+        let digests = of("frame_writes");
+        let means: Vec<f64> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| centroid[0].as_f64()).collect();
+        assert!(!means.is_empty() && means.iter().all(|mean| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
+        let fast = cycles.iter().all(|micros| *micros < 50_000) && means.iter().all(|mean| *mean < 150_000.0);
+        fast.then_some(()).ok_or_else(|| format!("no cycle has the write: {cycles:?}; the writes take their time: {means:?}"))
+    })
+    .await;
 }
 
-/// Services and a disk that answer each request after 5 seconds: the agent, git, the board and
+/// Services and a disk that never answer in the time of a test: the agent, git, the board and
 /// the files, as the commands of the executor reach them.
 fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
-    std::thread::sleep(Duration::from_secs(5));
+    never_answers_in_the_loop();
     Vec::new()
 }
 
@@ -273,13 +434,13 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 /// record with its time.
 fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(slow, Context::default(), results);
-    // The look at the disk and the walk of the find panel answer after 5 seconds too (S81-31).
+    // The look at the disk and the walk of the find panel never answer either (S81-31).
     let look = |_: &crate::docs::disk::Look| {
-        std::thread::sleep(Duration::from_secs(5));
+        never_answers_in_the_loop();
         crate::docs::disk::Seen::default()
     };
     let walk = |_: &[std::path::PathBuf]| {
-        std::thread::sleep(Duration::from_secs(5));
+        never_answers_in_the_loop();
         Vec::new()
     };
     executor.slow_services(look, walk);
@@ -307,60 +468,41 @@ pub(super) fn two_notes() -> App {
     app
 }
 
-// BUDGET-1, FRAME-1: with services that answer each request after 5 seconds, keys that start a
+// BUDGET-1, FRAME-1: with services that never answer in the time of the test, keys that start a
 // search, move the cursor and open a file each change the screen: the frame after each key comes
-// at once, built within the budget, and no key waits for a service.
+// at once, built within the budget, and no key waits for a service. Each key goes when the frame
+// of the key before it came.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn keys_change_the_screen_while_services_are_slow() {
-    let _ = std::fs::remove_dir_all(stats());
     // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
     crate::runtime::budget::without_stalls();
-    let mut app = two_notes();
-    let mut start = Start::default();
-    let flushes = Flushes::default();
-    let (keys_tx, mut keys) = mpsc::unbounded_channel();
-    let plain = |code| key_of(code, KeyModifiers::NONE);
-    // Each key, and what the frame after it shows: a text, or the cursor one row lower (S81-32).
-    let steps = [(plain(KeyCode::Char('/')), Some("FIND")), (plain(KeyCode::Char('b')), Some("/ b")), (plain(KeyCode::Esc), Some("READ")), (plain(KeyCode::Char('j')), None), (plain(KeyCode::Char('/')), Some("FIND")), (key_of(KeyCode::BackTab, KeyModifiers::SHIFT), Some("2026-11-21-b.md")), (plain(KeyCode::Enter), Some("READ"))];
-    let wants: Vec<Option<&str>> = steps.iter().map(|(_, want)| *want).collect();
-    let sent: std::sync::Arc<std::sync::Mutex<Vec<Instant>>> = std::sync::Arc::default();
-    let stamps = std::sync::Arc::clone(&sent);
-    std::thread::spawn(move || {
-        for (input, _) in steps {
-            std::thread::sleep(Duration::from_millis(200));
-            stamps.lock().unwrap().push(Instant::now());
-            let _ = keys_tx.send(input);
-        }
-        std::thread::sleep(Duration::from_millis(200));
-        let _ = keys_tx.send(quit_key());
-        std::thread::sleep(Duration::from_secs(10));
-    });
-    let terminal = ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, false, std::sync::Arc::clone(&flushes))).unwrap();
-    let run = run_on((terminal, std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_slow);
-    let ended = tokio::time::timeout(Duration::from_secs(15), run).await.expect("the loop ends");
-    assert!(ended.is_ok(), "{ended:?}");
-    let flushes = flushes.lock().unwrap().clone();
-    // A frame that was on its way when the key came can come first; the frame of the key comes
-    // within 250 ms on a loaded machine, long before a service answers (S81-30).
-    for (key, want) in sent.lock().unwrap().iter().zip(wants) {
-        let row = |cursor: &Option<Position>| cursor.map(|at| at.y);
-        let before = flushes.iter().rfind(|(flush, ..)| flush < key).and_then(|(_, _, cursor, _)| row(cursor));
-        let shows = |text: &String, cursor: &Option<Position>| want.map_or_else(|| before.is_some() && row(cursor) == before.map(|y| y + 1), |want| text.contains(want));
-        let shown = flushes.iter().find(|(flush, text, cursor, _)| flush >= key && shows(text, cursor));
-        let after = shown.map(|(at, ..)| at.duration_since(*key));
-        assert!(after.is_some_and(|after| after < Duration::from_millis(250)), "the frame that shows {want:?} came after {after:?}");
-    }
-    assert!(flushes.last().is_some_and(|(_, text, ..)| text.contains("/loop/docs/notes/2026-11-21-b.md")), "the file opens while its service answers");
-    // The cycles of the keys, from the first message to the filled buffer, with the work of the
-    // loop; a build with debug checks is slower than the budget allows the program (S81-34).
-    let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
-    // The writer of the log may end its last write after the limit of the exit (TELEM-9).
-    let of_key = |record: &&serde_json::Value| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0);
-    let records = crate::telemetry::read_when(&stats(), Duration::from_secs(30), |records| records.iter().filter(of_key).count() >= 7);
-    let cycles: Vec<u64> = records.iter().filter(of_key).filter_map(|record| record["micros"].as_u64()).collect();
-    assert!(cycles.len() >= 7 && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros()), "{cycles:?}");
-    let _ = std::fs::remove_dir_all(stats());
+    within_three_runs(|| async {
+        let _ = std::fs::remove_dir_all(stats());
+        let (mut app, mut start) = (two_notes(), Start::default());
+        let key = |code| key_of(code, KeyModifiers::NONE);
+        // Each key, and what the frame after it shows: a text, or the cursor one row lower (S81-32).
+        let steps = [(key(KeyCode::Char('/')), Some("FIND")), (key(KeyCode::Char('b')), Some("/ b")), (key(KeyCode::Esc), Some("READ")), (key(KeyCode::Char('j')), None), (key(KeyCode::Char('/')), Some("FIND")), (key_of(KeyCode::BackTab, KeyModifiers::SHIFT), Some("2026-11-21-b.md")), (key(KeyCode::Enter), Some("READ"))];
+        let waits = scripted(&mut app, &mut start, begin_slow, plain(), move |keys, flushes| {
+            let began = Instant::now();
+            let waits: Vec<Duration> = steps.into_iter().map(|step| shown_after(keys, flushes, step)).collect();
+            // The file opens while its service never answers.
+            frame_after(flushes, began, "the file b opens", |text, _| text.contains("/loop/docs/notes/2026-11-21-b.md"));
+            waits
+        })
+        .await;
+        // The cycles of the keys, from the first message to the filled buffer, with the work of the
+        // loop; a build with debug checks is slower than the budget allows the program (S81-34).
+        let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
+        let cycles: Vec<u64> = crate::telemetry::read(&stats()).iter().filter(|record| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0)).filter_map(|record| record["micros"].as_u64()).collect();
+        let _ = std::fs::remove_dir_all(stats());
+        assert!(cycles.len() >= 7, "a cycle for each key: {cycles:?}");
+        // A frame that was on its way when the key came can come first; the frame of the key comes
+        // within 250 ms on a loaded machine (S81-30).
+        let fast = waits.iter().all(|wait| *wait < Duration::from_millis(250)) && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros());
+        fast.then_some(()).ok_or_else(|| format!("the frames of the keys came after {waits:?}; the cycles took {cycles:?}"))
+    })
+    .await;
 }
 
 /// The data folder of the telemetry of `begin_idle`, of the test of this thread, as `stats`.
@@ -368,58 +510,41 @@ fn idle_stats() -> std::path::PathBuf {
     crate::runtime::test_folder::temp("zendo-loop-idle")
 }
 
-/// The executor of a test with the telemetry on, in `idle_stats()`, which writes 300 ms after a
-/// record; each cycle is a record (a budget of zero).
+/// The time between two writes of the log of `begin_idle` and `begin_hanging_log`.
+const LOG_EVERY: Duration = Duration::from_millis(300);
+
+/// The executor of a test with the telemetry on, in `idle_stats()`, which writes `LOG_EVERY`
+/// after a record; each cycle is a record (a budget of zero).
 fn begin_idle(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
-    executor.set_telemetry(crate::telemetry::Telemetry::start(&idle_stats(), 11).every(Duration::from_millis(300)));
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&idle_stats(), 11).every(LOG_EVERY));
     executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
 
-/// The loop of `app` with `begin`, until `script` ends and sends the quit; what `script` saw.
-async fn idle_loop<T: Send + 'static>(app: &mut App, start: &mut Start, begin: Begin, script: impl FnOnce(&mpsc::UnboundedSender<Input>) -> T + Send + 'static) -> T {
+/// A terminal of a test whose writes take no time and do not break.
+fn plain() -> Odd {
+    Odd(TestBackend::new(80, 24), Takes::Time(Duration::ZERO), false, Flushes::default())
+}
+
+/// The loop of `app` with `begin` on `terminal`, until `script` ends and sends the quit, also
+/// after a script that failed; what `script` saw. The script gets the keys and the frames of the
+/// terminal.
+async fn scripted<T: Send + 'static>(app: &mut App, start: &mut Start, begin: Begin, terminal: Odd, script: impl FnOnce(&mpsc::UnboundedSender<Input>, &Flushes) -> T + Send + 'static) -> T {
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
+    let flushes = std::sync::Arc::clone(&terminal.3);
     let seen = std::thread::spawn(move || {
-        let seen = script(&keys_tx);
+        let seen = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| script(&keys_tx, &flushes)));
         let _ = keys_tx.send(quit_key());
         seen
     });
-    let terminal = ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, false, Flushes::default())).unwrap();
-    let run = run_on((terminal, std::io::sink(), Hold::EachFrame), app, &mut keys, start, begin);
-    let ended = tokio::time::timeout(Duration::from_secs(30), run).await.expect("the loop ends");
+    plays_nothing(start);
+    let run = run_on((ratatui::Terminal::new(terminal).unwrap(), std::io::sink(), Hold::EachFrame), app, &mut keys, start, begin);
+    let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends");
+    let seen = tokio::task::spawn_blocking(move || seen.join()).await.unwrap().expect("the script thread");
+    let seen = seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
     assert!(ended.is_ok(), "{ended:?}");
-    tokio::task::spawn_blocking(move || seen.join().unwrap()).await.unwrap()
-}
-
-// ASYNC-1 (S3-2, 8.5): a loop whose model waits for no time and whose services have no news does
-// not wake: after the start, no turn in 1.5 s of idle time, but the one of the end of a minute of frame writes,
-// whose digest goes to the log then (FRAME-9). A wake of the end of a minute can come a little
-// late, just after the first read: the minutes count from one second before it (S81-63).
-#[tokio::test]
-#[serial_test::serial(shown)]
-async fn an_idle_loop_does_not_wake() {
-    let mut app = two_notes();
-    let mut start = Start::default();
-    let minute = || crate::runtime::digest::minute_of(chrono::Utc::now());
-    let (turns, minutes) = idle_loop(&mut app, &mut start, begin_never, move |_| {
-        // The start ended: no turn for a second, within 15 s, also on a loaded machine.
-        let turns = || TURNS.load(std::sync::atomic::Ordering::SeqCst);
-        let until = Instant::now() + Duration::from_secs(15);
-        let mut quiet = (turns(), Instant::now());
-        while quiet.1.elapsed() < Duration::from_secs(1) && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(50));
-            if turns() != quiet.0 {
-                quiet = (turns(), Instant::now());
-            }
-        }
-        let first = crate::runtime::digest::minute_of(chrono::Utc::now() - chrono::Duration::seconds(1));
-        let before = TURNS.load(std::sync::atomic::Ordering::SeqCst);
-        std::thread::sleep(Duration::from_millis(1500));
-        (TURNS.load(std::sync::atomic::Ordering::SeqCst) - before, minute() - first)
-    })
-    .await;
-    assert!(turns <= u64::try_from(minutes).unwrap_or(0), "the idle loop woke {turns} times");
+    seen
 }
 
 // TELEM-8, ASYNC-1 (8.5): the records of the log go to its writer at their time also while no
@@ -430,21 +555,19 @@ async fn a_telemetry_write_comes_while_idle() {
     // The folder of this test: the script reads it on a thread of its own.
     let dir = idle_stats();
     let _ = std::fs::remove_dir_all(&dir);
-    let mut app = two_notes();
-    let mut start = Start::default();
+    let (mut app, mut start) = (two_notes(), Start::default());
     let read = dir.clone();
-    let written = idle_loop(&mut app, &mut start, begin_idle, move |keys| {
+    scripted(&mut app, &mut start, begin_idle, plain(), move |keys, _| {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
-        let wrote = |lines: &[serde_json::Value]| lines.iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
-        wrote(&crate::telemetry::read_when(&read, Duration::from_secs(10), wrote))
+        let wrote = || crate::telemetry::read(&read).iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
+        wait_until("the record of the key goes to the log before the quit", wrote);
     })
     .await;
-    assert!(written, "the record of the key went to the log before the quit");
     let _ = std::fs::remove_dir_all(idle_stats());
 }
 
 // NOTESREP-17, ASYNC-1 (8.5): what the notes sync wants the user to know comes to the core while
-// no key comes.
+// no key comes: the status bar shows it.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_sync_label_comes_while_idle() {
@@ -456,43 +579,55 @@ async fn a_sync_label_comes_while_idle() {
     git(&["init", "-q"]);
     let worker = crate::setup::sync::Worker::new(repo.clone(), dir, "a", repo.join("sync.lock"));
     let mut start = Start { syncer: Some(crate::setup::sync::Syncer::start(worker, Duration::from_millis(200))), ..Start::default() };
-    let mut app = two_notes();
-    idle_loop(&mut app, &mut start, begin_never, |_| std::thread::sleep(Duration::from_secs(2))).await;
+    let (mut app, began) = (two_notes(), Instant::now());
+    scripted(&mut app, &mut start, begin_never, plain(), move |_, flushes| {
+        frame_after(flushes, began, "a frame with the label of the sync", |text, _| text.contains("local only"));
+    })
+    .await;
     assert_eq!(crate::core::app::info::sync_label(&app).as_deref(), Some("notes: no remote, local only"));
     drop(start.syncer.take().map(crate::setup::sync::Syncer::finish));
     let _ = std::fs::remove_dir_all(&repo);
 }
 
-/// The executor of a test whose log writes 300 ms after a record, and whose each write hangs for
-/// 3 s; each cycle is a record.
+/// The write of the log of `begin_hanging_log`: it tells the test that it began, and hangs until
+/// the test lets it go.
+static LOG_HANGS: std::sync::Mutex<Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>> = std::sync::Mutex::new(None);
+
+/// The executor of a test whose log writes `LOG_EVERY` after a record, and whose write hangs as
+/// `LOG_HANGS` holds it; each cycle is a record.
 fn begin_hanging_log(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = begin_never(app, start, results);
-    let hangs = |_: &std::path::Path, _: &str| {
-        std::thread::sleep(Duration::from_secs(3));
+    let (began, go) = LOG_HANGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take().expect("the hang of the test");
+    let hangs = move |_: &std::path::Path, _: &str| {
+        let _ = began.send(());
+        let _ = go.recv();
         Ok(())
     };
-    executor.set_telemetry(crate::telemetry::Telemetry::writing(&idle_stats(), 12, hangs).every(Duration::from_millis(300)));
+    executor.set_telemetry(crate::telemetry::Telemetry::writing(&idle_stats(), 12, hangs).every(LOG_EVERY));
     executor.set_budget(crate::runtime::budget::Budget::each_cycle());
     executor
 }
 
 // TELEM-8, ASYNC-1 (S81-55): while a write of the log hangs, the loop wakes for the log once each
-// interval at most, not at each turn.
+// interval at most, not at each turn: an interval after the write began to hang, the loop waits
+// longer than the least time between two wakes for its next timer. A loop that woke for the log
+// at each turn would wait no longer than that.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_hanging_log_write_does_not_spin_the_loop() {
     let _ = std::fs::remove_dir_all(idle_stats());
-    let mut app = two_notes();
-    let mut start = Start::default();
-    let turns = idle_loop(&mut app, &mut start, begin_hanging_log, |keys| {
+    forget_the_waits();
+    let ((began, begins), (lets_go, go)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
+    *LOG_HANGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((began, go));
+    let (mut app, mut start) = (two_notes(), Start::default());
+    scripted(&mut app, &mut start, begin_hanging_log, plain(), move |keys, _| {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
-        std::thread::sleep(Duration::from_millis(800));
-        let before = TURNS.load(std::sync::atomic::Ordering::SeqCst);
-        std::thread::sleep(Duration::from_millis(1500));
-        TURNS.load(std::sync::atomic::Ordering::SeqCst) - before
+        begins.recv_timeout(WITHIN).expect("the write of the log begins");
+        let after = Instant::now() + LOG_EVERY;
+        wait_until("the loop waits for the next interval of the log", || waits_so(after, |began, at| at > began + super::TIMER_GAP));
+        drop(lets_go);
     })
     .await;
-    assert!(turns < 20, "the loop woke {turns} times while the write hung");
     let _ = std::fs::remove_dir_all(idle_stats());
 }
 

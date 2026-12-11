@@ -87,13 +87,13 @@ impl Driver {
         self.perform(commands, at);
     }
 
-    /// Wait until the walk and the search of the find panel end, at most ten seconds.
+    /// Wait until the walk and the search of the find panel end, at most 30 s, far above their
+    /// time; a test that waits longer fails, and says what it waited for.
     pub fn settle_find(&mut self) {
         self.settle();
-        for _ in 0..200 {
-            if !crate::core::app::find::find_list::finding(&self.app) {
-                break;
-            }
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while crate::core::app::find::find_list::finding(&self.app) {
+            assert!(std::time::Instant::now() < end, "not within 30 s: the end of the walk and the search of the find panel");
             if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
                 self.send(msg);
             }
@@ -118,6 +118,13 @@ impl Driver {
     /// has a snapshot only of a screen that shows.
     pub fn terminal_text(&self, n: usize) -> String {
         self.services.terminal_text(n)
+    }
+
+    /// The text that the program of the terminal in slot `n` printed, with the lines that left its
+    /// screen: a line that the program printed once stays in it while later lines scroll the
+    /// screen, as the ticks of the mock command line do.
+    pub fn terminal_printed(&self, n: usize) -> String {
+        self.services.terminal_printed(n)
     }
 
     /// The quit, as the loop runs it: with a terminal that runs, the first step asks the

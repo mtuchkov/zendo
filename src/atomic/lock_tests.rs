@@ -24,12 +24,12 @@ fn text(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
 }
 
-/// Runs `job` on a thread, and checks that it still waits after 150 ms.
-fn waits<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> std::thread::JoinHandle<T> {
-    let thread = std::thread::spawn(job);
-    std::thread::sleep(Duration::from_millis(150));
-    assert!(!thread.is_finished(), "it did not wait for the lock");
-    thread
+/// Runs `job` on a thread, and checks that it waits for a lock: it stops at its first pause
+/// between two tries of a lock, until the test ends the steps. A job that ends with no pause fails.
+fn waits<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> crate::testing::waits::Stepped<T> {
+    let job = crate::testing::waits::stepped(job);
+    job.paused("it did not wait for the lock");
+    job
 }
 
 #[test]
@@ -40,12 +40,11 @@ fn the_lock_keeps_a_second_writer_out() {
     let file = d.join("note.md");
     fs::write(&file, "one").unwrap();
     let held = lock(&locks, &file).unwrap();
-    let (path, folder, waited) = (file.clone(), locks.clone(), Instant::now());
+    let (path, folder) = (file.clone(), locks.clone());
     let writer = waits(move || in_place(&folder, &path, "two"));
     assert_eq!(text(&file), "one");
     drop(held);
-    writer.join().unwrap().unwrap();
-    assert!(waited.elapsed() >= Duration::from_millis(150));
+    writer.end().unwrap();
     assert_eq!(text(&file), "two");
 
     let held = lock(&locks, &file).unwrap();
@@ -83,7 +82,7 @@ fn the_lock_holds_for_a_file_that_a_rename_replaced() {
     let (path, folder) = (file.clone(), locks.clone());
     let writer = waits(move || in_place(&folder, &path, "three"));
     drop(held);
-    writer.join().unwrap().unwrap();
+    writer.end().unwrap();
     assert_eq!(text(&file), "three");
 }
 
@@ -98,7 +97,7 @@ fn a_link_and_its_target_have_one_lock() {
     let (path, folder) = (d.join("link.md"), locks.clone());
     let writer = waits(move || in_place(&folder, &path, "two"));
     drop(held);
-    writer.join().unwrap().unwrap();
+    writer.end().unwrap();
     assert_eq!(text(&file), "two");
 }
 
@@ -109,9 +108,9 @@ fn two_lock_folders_do_not_share_a_lock() {
     // not wait for each other, and each lock file is in its own lock folder.
     let ((one, one_locks), (two, two_locks)) = (dirs("folders-one"), dirs("folders-two"));
     let held = lock(&one_locks, &one.join("a.md")).unwrap();
-    let started = Instant::now();
+    let before = pauses();
     in_place(&two_locks, &two.join("a.md"), "two").unwrap();
-    assert!(started.elapsed() < Duration::from_millis(500), "the write waited for the lock of another folder");
+    assert_eq!(pauses(), before, "the write waited for the lock of another folder");
     drop(held);
     in_place(&one_locks, &one.join("a.md"), "one").unwrap();
     assert_eq!((text(&one.join("a.md")), text(&two.join("a.md"))), ("one".to_string(), "two".to_string()));
@@ -134,7 +133,7 @@ fn a_read_of_zendo_waits_for_a_write_of_zendo() {
     let reader = waits(move || read(&folder, &path).unwrap());
     fs::write(&file, "the new text").unwrap();
     drop(held);
-    assert_eq!(reader.join().unwrap(), b"the new text");
+    assert_eq!(reader.end(), b"the new text");
 }
 
 #[test]
@@ -209,7 +208,7 @@ fn a_linked_folder_and_its_target_have_one_lock() {
         let (path, folder) = (d.join("linked").join(name), locks.clone());
         let writer = waits(move || in_place(&folder, &path, "two"));
         drop(held);
-        writer.join().unwrap().unwrap();
+        writer.end().unwrap();
     }
     assert_eq!(names(&locks).len(), 2);
 }
@@ -287,12 +286,12 @@ fn a_held_file_keeps_the_writes_out_and_lets_the_reads_in() {
     let writer = waits(move || in_place(&folder, &path, "two"));
     assert_eq!(text(&file), "one");
     drop(held);
-    writer.join().unwrap().unwrap();
+    writer.end().unwrap();
     assert_eq!(text(&file), "two");
     let write = lock(&locks, &file).unwrap();
-    let start = Instant::now();
+    let before = pauses();
     assert!(hold(&locks, &file).unwrap().is_none(), "a write holds the file");
-    assert!(start.elapsed() >= Duration::from_millis(500), "the hold tried for a while");
+    assert_eq!(pauses() - before, LOCK_TRIES - 1, "the hold tried all its tries");
     drop(write);
     assert!(hold(&locks, &file).unwrap().is_some());
 }
@@ -331,7 +330,7 @@ fn copy_of_open(name: &Path) -> File {
         if let Some(found) = open.into_iter().find_map(copy) {
             return found;
         }
-        assert!(start.elapsed() < Duration::from_secs(10), "the read opened no lock file");
+        assert!(start.elapsed() < crate::testing::waits::WITHIN, "the read opened no lock file");
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -355,7 +354,7 @@ fn read_lets_the_lock_go(name: &str, read: fn(&Path, &Path) -> io::Result<Vec<u8
     let mut writer = loop {
         match rustix::fs::open(&file, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
             Ok(writer) => break File::from(writer),
-            Err(error) => assert!(start.elapsed() < Duration::from_secs(10), "the read did not open the file: {error}"),
+            Err(error) => assert!(start.elapsed() < crate::testing::waits::WITHIN, "the read did not open the file: {error}"),
         }
         std::thread::sleep(Duration::from_millis(1));
     };

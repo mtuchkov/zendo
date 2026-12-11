@@ -34,23 +34,15 @@ fn done(root: &std::path::Path, a: &mut App) {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// Tick until `done` holds, at most `secs` seconds.
-fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(secs);
-    while !done(a) {
-        assert!(Instant::now() < end, "timeout");
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+/// Tick until `done` holds, at most `WITHIN`; the failure names `what`.
+fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    tick_until(a, what, done);
 }
 
-/// Tick for `ms` milliseconds.
-fn idle(a: &mut App, ms: u64) {
-    let end = Instant::now() + Duration::from_millis(ms);
-    while Instant::now() < end {
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+/// The hook of the mock command line reports the state of the key `key`, and zendo has it.
+fn report(a: &mut App, key: &[u8], state: State) {
+    a.term_write(0, key);
+    wait(a, &format!("the state {state:?}"), |a| a.agent.cli().state(0) == Some(state));
 }
 
 fn chat_on(a: &mut App, n: usize) {
@@ -66,17 +58,16 @@ fn leave(a: &mut App) {
 fn start_cli(a: &mut App) {
     chat_on(a, 0);
     ctrl(a, 'o');
-    wait(a, 10, |a| a.terminal_text(0).contains("tick "));
+    wait(a, "the first output", |a| a.terminal_text(0).contains("tick "));
 }
 
-/// One turn of the mock command line: the hooks report *works*, then *idle*.
+/// One turn of the mock command line: the hooks report *works*, then *idle*. The session is idle
+/// first, at its prompt: a session that prints is already *works* by its output, so a *works*
+/// report would show no change.
 fn turn(a: &mut App) {
-    a.term_write(0, b"r");
-    wait(a, 5, |a| a.agent.cli().state(0) == Some(State::Works) && a.terminal_text(0).contains("tick "));
-    idle(a, 100);
-    a.term_write(0, b"i");
-    wait(a, 5, |a| a.agent.cli().state(0) == Some(State::Idle));
-    idle(a, 100);
+    report(a, b"i", State::Idle);
+    report(a, b"r", State::Works);
+    report(a, b"i", State::Idle);
 }
 
 /// Draw one frame; the buffer, with the styles.
@@ -125,13 +116,15 @@ async fn a_claude_code_turn_rings_and_blinks_while_the_user_is_away() {
     start_cli(&mut a);
     leave(&mut a);
     chat_on(&mut a, 1);
-    idle(&mut a, 1500);
+    // ATTN-6: zendo has the first word of a hook: the start rang nothing until then.
+    report(&mut a, b"i", State::Idle);
     assert_eq!((a.attention.bells(), zendo::core::app::attention::blink(&a, 0)), (0, None), "no hook reported a turn: no bell");
     turn(&mut a);
     assert_eq!(a.attention.bells(), 1, "one bell for one turn");
     assert!(zendo::core::app::attention::blink(&a, 0).is_some(), "the F6 button blinks");
     chat_on(&mut a, 0);
-    idle(&mut a, 300);
+    // The blinks of the slots that the user sees end at the next tick.
+    a.tick();
     assert_eq!(zendo::core::app::attention::blink(&a, 0), None, "the chat of the session stops the blink");
     done(&root, &mut a);
 }
@@ -149,7 +142,7 @@ async fn a_turn_on_the_screen_rings_only_without_the_focus() {
     assert_eq!(a.attention.bells(), 1);
     assert!(zendo::core::app::attention::blink(&a, 0).is_some());
     a.on_focus(true);
-    idle(&mut a, 300);
+    a.tick();
     assert_eq!(zendo::core::app::attention::blink(&a, 0), None, "the user is back");
     done(&root, &mut a);
 }
@@ -160,12 +153,14 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     let (root, mut a) = app_here("attn-term");
     key(&mut a, KeyCode::F(5));
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "F5 shows the F5 terminal");
-    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$') || a.terminal_text(shell(0)).contains('#'));
-    a.term_write(shell(0), b"sleep 1\r");
-    wait(&mut a, 5, |a| a.agent.cli().busy(0));
+    wait(&mut a, "the prompt of the shell", |a| a.terminal_text(shell(0)).contains('$') || a.terminal_text(shell(0)).contains('#'));
+    // The command runs until the test ends its input.
+    a.term_write(shell(0), b"cat >/dev/null\r");
+    wait(&mut a, "the command runs", |a| a.agent.cli().busy(0));
     leave(&mut a);
-    wait(&mut a, 5, |a| !a.agent.cli().busy(0));
-    idle(&mut a, 100);
+    a.term_write(shell(0), b"\x04");
+    // The end of the command comes with the fact that the shell is free, and rings at that tick.
+    wait(&mut a, "the command ends", |a| !a.agent.cli().busy(0));
     assert_eq!(a.attention.bells(), 1);
     assert!(zendo::core::app::attention::blink(&a, shell(0)).is_some(), "the F5 button blinks");
     done(&root, &mut a);
@@ -288,7 +283,7 @@ async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     assert_eq!(chip.1, sound.1);
     click(&mut a, (chip.0 + 1, chip.1));
     assert!(a.agent.view().shown() && a.state.session == 1, "the click opens the chat of session 2");
-    idle(&mut a, 300);
+    a.tick();
     assert_eq!(zendo::core::app::attention::blink(&a, 1), None);
     done(&root, &mut a);
 }

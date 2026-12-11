@@ -93,7 +93,7 @@ fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Poi
         Overlay::WatchLimit => super::watch_limit::click_watch_limit(app, cmds, p),
         Overlay::BasePick => super::base_pick::click_window(app, cmds, p),
         Overlay::Conflict => super::conflict::click_conflict(app, cmds, p),
-        Overlay::CodexTrust | Overlay::RecipeQuestion => crate::core::app::cli::codex_keys::click(app, cmds, p),
+        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => crate::core::app::cli::codex_keys::click(app, cmds, question, p),
         _ => crate::core::app::undo::click_external_question(app, cmds, p),
     }
 }

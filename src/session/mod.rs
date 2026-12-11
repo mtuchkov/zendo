@@ -141,6 +141,11 @@ impl Sessions {
         self.cli(n).map(|c| c.with_screen(|s| s.contents())).unwrap_or_default()
     }
 
+    /// The text that the program of slot `n` printed, with the lines that left its screen.
+    pub fn printed(&self, n: usize) -> String {
+        self.cli(n).map(Cli::printed).unwrap_or_default()
+    }
+
     /// Start the Claude Code session of slot `n` with its session ID, if it does not run: of an agent
     /// session, or of the fork with the zendo session id `zid` (FORK-20).
     pub fn open(&mut self, (n, zid): (usize, usize), cmd: (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, root: &Path, size: (u16, u16)) -> std::io::Result<()> {

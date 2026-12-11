@@ -2,7 +2,7 @@
 //! gives to `update`, what the core asks for, and what the services do (MSG-1, MSG-2, CORE-3,
 //! ASYNC-1, ASYNC-2). Each loop writes the frame of the mouse of the process: the tests are serial
 //! with the other tests of the loop.
-use super::tests::{Flushes, Odd, key_of, quit_key, two_notes};
+use super::tests::{ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of, plays_nothing, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step, waits_so_far, waits_with_no_timer};
 use super::*;
 use crate::core::app::Cmd;
 use crate::runtime::frames::Hold;
@@ -35,8 +35,16 @@ static ANSWERS: Mutex<Vec<(Instant, String)>> = Mutex::new(Vec::new());
 /// The time at which the fake delete of a file ended.
 static DELETED: Mutex<Option<Instant>> = Mutex::new(None);
 
+/// The fake delete of a file began, and what lets it end: it ends when the test drops the sender.
+static DELETE: Mutex<(bool, Option<std::sync::mpsc::Receiver<()>>)> = Mutex::new((false, None));
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The number of steps of the loop in the record, while a test records.
+pub(super) fn steps() -> usize {
+    lock(&RECORD).as_ref().map_or(0, Vec::len)
 }
 
 /// A test records what the loop does.
@@ -99,9 +107,10 @@ async fn recorded<T: Send + 'static>(app: &mut App, start: &mut Start, (begin, f
         let _ = keys_tx.send(quit_key());
         seen.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     });
-    let terminal = ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::ZERO, false, std::sync::Arc::clone(flushes))).expect("a terminal");
+    let terminal = ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Takes::Time(Duration::ZERO), false, std::sync::Arc::clone(flushes))).expect("a terminal");
+    plays_nothing(start);
     let run = run_on((terminal, std::io::sink(), Hold::EachFrame), app, &mut keys, start, begin);
-    let ended = tokio::time::timeout(Duration::from_secs(30), run).await.expect("the loop ends");
+    let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends");
     let did = lock(&RECORD).take().unwrap_or_default();
     assert!(ended.is_ok(), "{ended:?}");
     (did, tokio::task::spawn_blocking(move || seen.join().expect("the script")).await.expect("the script"))
@@ -164,24 +173,34 @@ fn loading(mut app: App) -> (App, Start) {
 // `update`: a key, a paste, a click, a resize, the answer of the load of the notes, the facts of
 // the source of the disk and the timer of the burst each give one message, and no input gives
 // another. The model changes only in `update`: its state after each `update` (its screen at its
-// size, its focus, its overlays, its saved state) is its state before the next one.
+// size, its focus, its overlays, its saved state) is its state before the next one. After the
+// timer of the burst the loop waits with no timer: no second one comes.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn each_event_becomes_one_message() {
     lock(&CALLS).clear();
+    forget_the_waits();
     // The question of the music at the first start was answered: the inputs go to the panes.
     let mut app = crate::core::app::new::tests::app();
     let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
     let (mut app, mut start) = loading(app);
-    let (did, ()) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), |keys| {
-        // The start settled: the notes and the facts of the disk came, and the timer after them.
-        assert!(recorded_until(|got| got.iter().position(|(kind, _)| *kind == "DiskSeen").is_some_and(|seen| got[seen..].iter().any(|(kind, _)| *kind == "Tick"))), "the start settles");
+    let began = Instant::now();
+    let (did, ()) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), move |keys| {
+        // The start settled: the notes, the writes and the facts of the disk came, and no timer
+        // waits after them.
+        let answered = [STARTS[0], ("LoadNotes", "NotesLoaded"), ("Write {", "Wrote")];
+        // The fake disk answers none of the other commands of the start: the cancel of an old load
+        // of the notes, the tips, the play of the music, the highlights of an empty frame.
+        let silent = ["Cancel(", "LoadTips", "Music(Play(", "Highlight("];
+        wait_until_telling("the start settles", || start_settled(began, (&answered, &silent)), record_so_far);
         let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 7, row: 5, modifiers: KeyModifiers::NONE };
         let events = [key_of(KeyCode::Char('j'), KeyModifiers::NONE), input(Event::Paste("a pasted text".into())), input(Event::Mouse(click)), input(Event::Resize(100, 30))];
+        // Each wait of the loop from the burst to its timer has that timer.
+        let burst = Instant::now();
         events.into_iter().for_each(|event| drop(keys.send(event)));
-        // The timer after the burst came, and the time of a second one passed.
+        // The timer after the burst came, and the loop waits with no timer for a second one.
         assert!(recorded_until(|got| got.iter().position(|(_, msg)| msg.contains("width: 100")).is_some_and(|last| got[last..].iter().any(|(kind, _)| *kind == "Tick"))), "the timer after the burst");
-        std::thread::sleep(crate::core::app::wake::SETTLE_EVERY * 2);
+        wait_until("the loop waits with no timer after the timer of the burst", || waits_with_no_timer(burst));
     })
     .await;
     let updates = updates(&did);
@@ -211,17 +230,114 @@ async fn each_event_becomes_one_message() {
     assert!(ticks(after) == 1 && ticks(inside) < cycles, "one timer after the burst: {updates:#?}");
 }
 
+/// The `update` calls of the record so far: their kinds and texts.
+fn updates_now() -> Vec<(&'static str, String)> {
+    lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { kind, msg, .. } = did { Some((*kind, msg.clone())) } else { None }).collect()
+}
+
+/// The commands of the start that get an answer with any disk of a test, and the kind of the
+/// message of each answer: the start of the music tells its output, which is the output of a test
+/// (`recorded`), so that it opens on each machine. A test whose disk answers more (`answers`) adds
+/// its commands.
+const STARTS: [(&str, &str); 1] = [("Music(Start(", "MusicOutput")];
+
+/// Each command of the record that gets an answer has it: the source of the disk told its facts
+/// once for each subscription to a look and once for each `LookAtDisk` of the core, as in
+/// `each_event_becomes_one_message`, and each command of `answered` (its name, and the kind of the
+/// message of its answer) got as many answers as the record asked for it. A command that the
+/// services of the test do not answer is not in `answered`.
+fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> bool {
+    let record = lock(&RECORD);
+    let did = record.as_deref().unwrap_or_default();
+    let asked = |name: &str| asked_of(did).iter().filter(|cmd| cmd.starts_with(name)).count();
+    let came = |kind: &str| got.iter().filter(|(k, _)| *k == kind).count();
+    let mut subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().filter(|sub| sub.starts_with("Disk(")).collect();
+    subs.sort();
+    subs.dedup();
+    came("DiskSeen") >= subs.len() + asked("LookAtDisk") && answered.iter().all(|(name, kind)| came(kind) >= asked(name))
+}
+
+/// The start of the loop settled: each command of the start that gets an answer has it (with the
+/// commands of `answered`), the loop waits after the report of the write of its last frame, no
+/// step came since the wait began, and the wait, which began after `after`, has no timer. The
+/// steps that follow the state ran after the last answer, in its `update` or at the timer after
+/// it, in any order of the answers: a timer that waits for them is a timer of the wait. The
+/// services of the test answer no command of `silent`; a command of the start that is in none of
+/// these lists fails the test, so that a new command with an answer does not make it flaky.
+fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str])) -> bool {
+    let got = updates_now();
+    let settled = last_of(&got, "Drawn") > last_of(&got, "Frame") && start_answered(&got, answered) && waited_at_step() == steps() && waits_with_no_timer(after);
+    // The commands are read after the start settled: no step came since the loop waits, so each
+    // command of the start is in the record.
+    if settled {
+        let known = |cmd: &String| cmd.starts_with("LookAtDisk") || answered.iter().any(|(name, _)| cmd.starts_with(name)) || silent.iter().any(|name| cmd.starts_with(name));
+        let unknown: Vec<String> = asked_of(lock(&RECORD).as_deref().unwrap_or_default()).into_iter().filter(|cmd| !known(cmd)).cloned().collect();
+        assert!(unknown.is_empty(), "a command of the start that the test does not know whether its services answer: {unknown:#?}");
+    }
+    settled
+}
+
+/// The record so far, for the failure of a wait: the messages that `update` took (the start of
+/// each), the commands that the core asked for, and its subscriptions to the sources.
+fn record_so_far() -> String {
+    let record = lock(&RECORD);
+    let did = record.as_deref().unwrap_or_default();
+    let took: Vec<String> = updates(did).into_iter().map(|(kind, msg)| format!("{kind}: {}", msg.chars().take(100).collect::<String>())).collect();
+    let subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().collect();
+    format!("the messages: {took:#?}\nthe commands: {:#?}\nthe subscriptions: {subs:#?}", asked_of(did))
+}
+
+/// The place of the last `update` of `kind` in `got`.
+fn last_of(got: &[(&'static str, String)], kind: &str) -> Option<usize> {
+    got.iter().rposition(|(k, _)| *k == kind)
+}
+
 /// True when the `update` calls of the record, their kinds and texts, make `done` hold within
-/// 10 s: a script waits for the loop, also on a loaded machine.
+/// `WITHIN`: a script waits for the loop, also on a loaded machine.
 fn recorded_until(done: impl Fn(&[(&'static str, String)]) -> bool) -> bool {
-    let got = || -> Vec<(&'static str, String)> { lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { kind, msg, .. } = did { Some((*kind, msg.clone())) } else { None }).collect() };
-    // A bound of wall time, not a pause: the loop ends as soon as `done` holds. Under a heavy load
-    // of the machine the start can take more than 10 s, so the bound is generous.
-    let until = Instant::now() + Duration::from_secs(60);
+    let got = updates_now;
+    let until = Instant::now() + WITHIN;
     while !done(&got()) && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(20));
     }
     done(&got())
+}
+
+// ASYNC-1 (S3-2, 8.5): a loop whose model waits for no time and whose services have no news does
+// not wake: after the start, and after a key, its frame and the report of its write, the loop
+// waits with no timer but the one of the end of a minute of frame writes, whose digest goes to the
+// log then (FRAME-9). From the wait after the start to the end of the loop, it waits only after
+// the turns that the key needs: no news and no timer woke it between them. A wait after the work
+// of the end of a minute is not counted.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn an_idle_loop_does_not_wake() {
+    forget_the_waits();
+    let (mut app, mut start) = (two_notes(), Start::default());
+    let (flushes, began) = (Flushes::default(), Instant::now());
+    let shown = std::sync::Arc::clone(&flushes);
+    let (did, (idle, at)) = recorded(&mut app, &mut start, (begin_never, &flushes), move |keys| {
+        let last = || lock(&shown).last().map_or(began, |(at, ..)| *at);
+        // The disk of `begin_never` answers none of the other commands of the start: the tips, the
+        // play of the music, the writes of the state, the highlights of an empty frame.
+        let silent = ["LoadTips", "Music(Play(", "Write { file: State", "Highlight("];
+        wait_until_telling("the start settles", || start_settled(last(), (&STARTS, &silent)), record_so_far);
+        let idle = (waits_so_far(), steps());
+        let sent = Instant::now();
+        let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
+        frame_after(&shown, sent, "the frame of the key", |_, _| true);
+        wait_until("the loop waited after the key and after the report of the write of its frame", || waits_so_far() - idle.0 >= 2);
+        wait_until("the loop waits with no timer after the frame of the key", || waits_with_no_timer(last()));
+        idle
+    })
+    .await;
+    // The turns that the key needs, each followed by a wait: the key, the timer that settles after
+    // it, and the reports of the writes of their two frames. A frame that the next one replaced has
+    // no report, and a report that comes after the quit has no turn: after the wait for two waits
+    // above, that can only be the report of the frame of the timer. The quit ends the loop with no
+    // wait.
+    let woke = waits_so_far() - idle;
+    assert!((2..=4).contains(&woke), "the idle loop waited {woke} times for a key: {:#?}", updates(&did[at..]));
 }
 
 /// A model with the chat open, which has the keys; the question of the music at the first start
@@ -251,7 +367,10 @@ async fn a_burst_of_messages_gives_one_frame() {
     let mut app = chat();
     let mut start = Start::default();
     let flushes = Flushes::default();
-    let (did, ()) = recorded(&mut app, &mut start, (begin_burst, &flushes), |_| std::thread::sleep(Duration::from_millis(500))).await;
+    let shown = std::sync::Arc::clone(&flushes);
+    // The quit goes when a frame shows the whole text.
+    let whole = move || lock(&shown).iter().any(|(_, text, ..)| text.contains("w00") && text.contains("w49"));
+    let (did, ()) = recorded(&mut app, &mut start, (begin_burst, &flushes), move |_| wait_until("a frame with the whole text", whole)).await;
     let updates = updates(&did);
     let parts: Vec<usize> = updates.iter().enumerate().filter(|(_, (kind, _))| *kind == "Agent").map(|(i, _)| i).collect();
     assert_eq!(parts.len(), 50, "{updates:#?}");
@@ -265,7 +384,9 @@ async fn a_burst_of_messages_gives_one_frame() {
 
 // CORE-3: the runtime makes no decision of its own. With fake services that record each call, a
 // scenario of keys, answers and events calls a service only for a command or a subscription that
-// the core returned, each command once, and each answer of a service comes to the core.
+// the core returned, each command once, and each answer of a service comes to the core. Each input
+// goes when `update` took the one before it, and the quit goes when each answer so far came to
+// the core.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_runtime_does_only_what_the_core_asks() {
@@ -274,12 +395,20 @@ async fn the_runtime_does_only_what_the_core_asks() {
     let (mut app, mut start) = loading(two_notes());
     let (did, quit) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), |keys| {
         let plain = |code| key_of(code, KeyModifiers::NONE);
-        for event in [plain(KeyCode::Char('/')), plain(KeyCode::Char('b')), plain(KeyCode::Esc), plain(KeyCode::Char('j')), input(Event::Paste("text".into()))] {
-            std::thread::sleep(Duration::from_millis(150));
+        let inputs = |got: &[(&'static str, String)]| got.iter().filter(|(kind, _)| ["Key", "Paste"].contains(kind)).count();
+        for (n, event) in [plain(KeyCode::Char('/')), plain(KeyCode::Char('b')), plain(KeyCode::Esc), plain(KeyCode::Char('j')), input(Event::Paste("text".into()))].into_iter().enumerate() {
             let _ = keys.send(event);
+            assert!(recorded_until(|got| inputs(got) > n), "`update` took the input {n}");
         }
-        std::thread::sleep(Duration::from_millis(1500));
-        Instant::now()
+        // The load of the notes at the start answers: there is an answer, and each one so far came.
+        let mut quit = Instant::now();
+        wait_until("the answer of the load of the notes, and each answer so far, came to the core", || {
+            quit = Instant::now();
+            let came: Vec<String> = lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { msg, .. } = did { Some(msg.clone()) } else { None }).collect();
+            let answers: Vec<String> = lock(&ANSWERS).iter().filter(|(at, _)| *at < quit).map(|(_, answer)| answer.clone()).collect();
+            answers.iter().any(|answer| answer.starts_with("NotesLoaded")) && answers.iter().all(|answer| came.contains(answer))
+        });
+        quit
     })
     .await;
     let asked = asked_of(&did);
@@ -307,10 +436,12 @@ async fn the_runtime_does_only_what_the_core_asks() {
     }
 }
 
-/// A disk whose delete of a file takes 1.5 seconds; each other command gives nothing.
+/// A disk whose delete of a file ends when the test lets it (`DELETE`); each other command gives
+/// nothing.
 fn slow_delete(command: Cmd, _: &Context) -> Vec<Msg> {
     let Cmd::File(op @ crate::core::app::FileOp::Delete { .. }) = command else { return Vec::new() };
-    std::thread::sleep(Duration::from_millis(1500));
+    let ends = std::mem::replace(&mut *lock(&DELETE), (true, None)).1;
+    let _ = ends.map(|ends| ends.recv());
     *lock(&DELETED) = Some(Instant::now());
     vec![Msg::FileDone { op, result: Ok(None) }]
 }
@@ -331,8 +462,8 @@ fn background(buffer: &ratatui::buffer::Buffer, name: &str) -> Option<ratatui::s
 }
 
 // ASYNC-1: the loop never waits for a command. The user confirms the delete of a file, whose
-// answer the fake disk holds, and moves the cursor of the tree two rows down: the screen shows the
-// cursor on its new row while the delete still runs.
+// answer the fake disk holds until the test lets it go, and moves the cursor of the tree two rows
+// down: the screen shows the cursor on its new row while the delete still runs.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_key_is_handled_while_a_command_runs() {
@@ -341,6 +472,8 @@ async fn a_key_is_handled_while_a_command_runs() {
     std::fs::create_dir_all(root.join("docs")).expect("the folder");
     ["alpha.md", "bravo.md", "charlie.md"].iter().for_each(|name| std::fs::write(root.join("docs").join(name), "# note\n").expect("a file"));
     *lock(&DELETED) = None;
+    let (lets_go, ends) = std::sync::mpsc::channel::<()>();
+    *lock(&DELETE) = (false, Some(ends));
     let mut app = crate::core::app::new::tests::app();
     (app.cfg.root, app.cfg.notes_dir, app.state.tree) = (root.clone(), root.join("docs"), true);
     let ((), first) = crate::core::app::step::run(&mut app, crate::core::app::info::scan_tree);
@@ -350,29 +483,33 @@ async fn a_key_is_handled_while_a_command_runs() {
     let flushes = Flushes::default();
     let shown = std::sync::Arc::clone(&flushes);
     let (_, (selected, sent)) = recorded(&mut app, &mut start, (begin_slow_delete, &flushes), move |keys| {
-        let until = Instant::now() + Duration::from_secs(5);
-        // The first frame that shows `name`, within the time of the test.
+        // The first frame that shows `name`.
+        let found = |name: &str| lock(&shown).iter().find(|(_, text, ..)| text.contains(name)).map(|(.., buffer)| buffer.clone());
         let frame_with = |name: &str| {
-            let found = || lock(&shown).iter().find(|(_, text, ..)| text.contains(name)).map(|(.., buffer)| buffer.clone());
-            while found().is_none() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            found()
+            wait_until(&format!("a frame that shows {name}"), || found(name).is_some());
+            found(name).unwrap_or_default()
         };
-        frame_with("docs/").expect("the tree");
+        frame_with("docs/");
         let _ = keys.send(key_of(KeyCode::Char('='), KeyModifiers::NONE));
         // The cursor is on the folder: its background is the one of the cursor.
         // The tree shows the names of the notes with no `.md`.
-        let open = frame_with("charlie").expect("the open folder");
+        let open = frame_with("charlie");
         let selected = background(&open, "] docs/").filter(|bg| background(&open, "charlie") != Some(*bg)).expect("the cursor on the folder");
-        for code in [KeyCode::Down, KeyCode::Delete, KeyCode::Char('y'), KeyCode::Down, KeyCode::Down] {
-            std::thread::sleep(Duration::from_millis(100));
+        // Each key goes when `update` took the one before it.
+        let taken = || lock(&RECORD).iter().flatten().filter(|did| matches!(did, Did::Update { kind: "Key", .. })).count();
+        for code in [KeyCode::Down, KeyCode::Delete, KeyCode::Char('y')] {
+            let before = taken();
             let _ = keys.send(key_of(code, KeyModifiers::NONE));
+            wait_until(&format!("`update` takes the key {code:?}"), || taken() > before);
         }
+        wait_until("the delete runs", || lock(&DELETE).0);
         let sent = Instant::now();
-        while lock(&DELETED).is_none() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        (0..2).for_each(|_| drop(keys.send(key_of(KeyCode::Down, KeyModifiers::NONE))));
+        // The delete ends when a frame after the keys showed the cursor on charlie.
+        let moved = || lock(&shown).iter().any(|(at, .., buffer)| sent < *at && background(buffer, "charlie") == Some(selected));
+        wait_until("a frame with the cursor on charlie", moved);
+        drop(lets_go);
+        wait_until("the delete ends", || lock(&DELETED).is_some());
         (selected, sent)
     })
     .await;

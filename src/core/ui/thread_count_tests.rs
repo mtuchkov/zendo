@@ -64,6 +64,17 @@ fn tick(app: &mut App, at: At) {
     crate::core::app::step::update(app, Msg::Tick, at);
 }
 
+/// The timers of the model run, as the program runs them, until the scroll of the transcript to
+/// the end is over (PANES-60, PANES-65); the time of the last.
+fn follow_out(app: &mut App, mut at: At) -> At {
+    for _ in 0..2000 {
+        let Some(due) = crate::core::app::wake::timers(app).into_iter().find(|(name, _)| *name == "follow").and_then(|(_, due)| due) else { return at };
+        at = crate::testing::at(due.max(at.instant + std::time::Duration::from_millis(20)));
+        tick(app, at);
+    }
+    panic!("the scroll to the end does not end");
+}
+
 /// An action of the transcript, with its fit.
 fn act(app: &mut App, act: &'static str, at: At) {
     let msg = crate::core::agent::Msg::View(ViewMsg::Key { act, page: 20, now: at.instant });
@@ -168,7 +179,7 @@ fn the_rows_are_those_of_the_whole_render_once_they_are_counted() {
     assert_eq!(shown, want[start..], "the screen is the end of the rows");
 }
 
-// PANES-58, VIEW-4, BUDGET-1: a view at the end of the thread stays at the end while the counts of
+// PANES-68, VIEW-4, BUDGET-1: a view at the end of the thread stays at the end while the counts of
 // the items above it arrive: each cycle shows the same rows, the end of the whole render.
 #[test]
 fn the_end_stays_while_the_counts_arrive() {
@@ -301,9 +312,9 @@ fn a_jump_to_the_first_row_shows_the_rows_of_the_whole_render() {
     assert_eq!(selected.lines().collect::<Vec<_>>()[..text.len() - 1], text[..text.len() - 1], "the text of the selection");
 }
 
-// VIEW-4, MODEL-7 (review W52X-9): after events of the agent that skipped the fit, the frame lays
-// the items of the window: the draw after it shows the end of the whole render, also when no
-// budget counted the new items.
+// VIEW-4, MODEL-7 (review W52X-9), PANES-66: after events of the agent that skipped the fit, the
+// frame lays the items of the window: the draw after it shows the end of the whole render, also
+// when no budget counted the new items; a replay shows the end at once.
 #[test]
 fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
     let (mut app, at) = long_app(60);
@@ -323,7 +334,7 @@ fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
     assert_eq!(shown, want[want.len() - shown.len()..], "the end of the whole render");
 }
 
-// PANES-58, VIEW-4: a view at the end stays at the end when the items of its own window get their
+// PANES-68, VIEW-4: a view at the end stays at the end when the items of its own window get their
 // counts: the first fit of a thread of short messages, whose counts are all guesses, shows the end
 // of the whole render.
 #[test]
@@ -624,9 +635,11 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
     assert!(new >= 2 && !screen(&app, at).0.iter().any(|row| row.contains("First new")), "the rows wait below the frozen rows: {new}");
     app.focus = Focus::Note;
     tick(&mut app, at);
+    let at = follow_out(&mut app, at);
     assert!(app.agent.view().transcript().on() && screen(&app, at).0.iter().any(|row| row.contains("First new")), "with the focus away the thread shows");
     stream(&mut app, "\n\nSecond new paragraph.");
     frame(&mut app, at);
+    let at = follow_out(&mut app, at);
     assert!(screen(&app, at).0.iter().any(|row| row.contains("Second new")), "and a stream shows with the draw after it: {:#?}", screen(&app, at).0);
 }
 
@@ -734,4 +747,27 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
     }
     assert!(each.iter().all(|&n| n > spare / 2), "each thread came to its limit: {each:?}");
     assert!(most <= spare + 8 * h, "the threads held {most} rows, the limit is {spare} and a window {h}");
+}
+
+// PANES-66 (review M-4, P-4): the fits while the chat pane shows no transcript tell the view, so
+// the output that comes meanwhile does not scroll in when the pane shows the transcript again: the
+// first draw shows the end of the whole render.
+#[test]
+fn a_pane_that_shows_the_transcript_again_shows_the_end() {
+    let (mut app, at) = long_app(60);
+    let key = crate::core::app::info::key(&app);
+    press(&mut app, KeyCode::Char('x'), at);
+    let view = |app: &mut App, msg: ViewMsg| crate::core::app::step::run(app, |a, c| crate::core::app::events::agent_msg(a, c, crate::core::agent::Msg::View(msg)));
+    view(&mut app, ViewMsg::Hide);
+    tick(&mut app, at);
+    for i in 0..6 {
+        crate::core::app::step::update(&mut app, Msg::Agent(crate::agent::Event::Text { key: key.clone(), text: format!("\n\nnew paragraph {i} {}", "word ".repeat(80)) }), at);
+    }
+    tick(&mut app, at);
+    view(&mut app, ViewMsg::Show);
+    tick(&mut app, at);
+    let (shown, _) = screen(&app, at);
+    let want = whole(&app, at);
+    assert_eq!(shown, want[want.len() - shown.len()..], "the end of the whole render");
+    assert!(crate::core::app::wake::timers(&app).iter().all(|(name, due)| *name != "follow" || due.is_none()), "no scroll");
 }

@@ -5,7 +5,7 @@ revision: "2"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "notes.md"
-next: "write.md"
+next: "notes-syntaxes.md"
 level: "the forms of a markdown table that zendo renders: the pipe table and the three tables of pandoc, and how write mode shows them"
 note: "From the request of the user on 2026-12-10 in chat: the markdown renderer supports the table format of pandoc, as issue #114 asks (pandoc tables with multiline cells, so that a table fits a narrow page); a subtask of code navigation, since comments with markdown and the hover render tables too. Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 adds NOTE-45, the bound of 256 lines on a multiline or headless table, and waits for the review of the user."
 ---
@@ -13,7 +13,7 @@ note: "From the request of the user on 2026-12-10 in chat: the markdown renderer
 # Tables
 
 Parent: [zendo](zendo.md). Before: [Notes](notes.md), which says how a table looks (NOTE-2,
-NOTE-34). Next: [Write mode](write.md).
+NOTE-34). Next: [Syntaxes](notes-syntaxes.md).
 
 zendo renders a table wherever it renders markdown: a note, the transcript, a
 [comment with markdown](files/files-code-comments.md) in code and the

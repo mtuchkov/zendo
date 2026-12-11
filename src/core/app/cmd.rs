@@ -85,6 +85,10 @@ pub enum Cmd {
     WorktreeDiff { root: PathBuf, wt: PathBuf, base: Option<String>, name: String },
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
+    /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1).
+    FindUncovered { root: PathBuf, declined: Vec<String> },
+    /// Load the syntaxes again from the plugin folder (SYNTAX-5).
+    LoadSyntaxes { dir: PathBuf },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
     Forks(crate::core::app::forks::io::ForkAsk),
     /// A question about the trust of the hooks of zendo in the Codex config (CODEXCLI-6).
@@ -229,38 +233,8 @@ pub enum Setting {
     /// `word` is what the status bar says about the change.
     Music { on: bool, word: String },
     TipsOff,
-}
-
-/// The wrap of a document that opens: the column of prose, or the code pane `columns` wide with
-/// the code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wrap {
-    Prose(usize),
-    Code { columns: u16, width: u16 },
-}
-
-/// The part of a document that its open renders (DOC-9): the screen of `height` rows and the
-/// margin, around the source line `line` where the open goes, the top for 0, with `lead` rows of
-/// the screen above it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Visible {
-    pub line: usize,
-    pub lead: usize,
-    pub height: usize,
-}
-
-impl Wrap {
-    /// The width of the text of `text` in the read view.
-    pub fn width(self, text: &str) -> usize {
-        match self {
-            Wrap::Prose(width) => width,
-            Wrap::Code { columns, width } => usize::from(crate::core::ui::code_column(ratatui::layout::Rect::new(0, 0, columns, 1), width, text.lines().count()).1.width),
-        }
-    }
-
-    pub fn code(self) -> bool {
-        matches!(self, Wrap::Code { .. })
-    }
+    /// Add the extensions to `[highlight] declined` (SYNTAX-4).
+    Declined(Vec<String>),
 }
 
 impl Setting {
@@ -269,6 +243,7 @@ impl Setting {
             Setting::Sound(on) => user.sound = Some(*on),
             Setting::Music { on, .. } => user.music = Some(*on),
             Setting::TipsOff => user.tips = Some(false),
+            Setting::Declined(exts) => user.highlight.get_or_insert_default().decline(exts),
         }
     }
 
@@ -278,6 +253,7 @@ impl Setting {
             Setting::Sound(_) => "sound",
             Setting::Music { .. } => "music",
             Setting::TipsOff => "tips",
+            Setting::Declined(_) => "highlight",
         }
     }
 }
@@ -292,3 +268,7 @@ pub(crate) mod own_text;
 
 #[path = "cmd_order.rs"]
 mod order;
+
+#[path = "cmd_wrap.rs"]
+mod wrap;
+pub use wrap::{Visible, Wrap};

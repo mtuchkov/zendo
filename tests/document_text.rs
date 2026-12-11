@@ -1458,7 +1458,7 @@ async fn esc_after_an_edit_of_a_long_code_file_renders_the_window() {
     let mut a = app(&root);
     a.send(Msg::Resize { width: 80, height: 50 });
     a.open_file(root.join(CODE));
-    until(&mut a, |a| a.docs.writer().document().is_some_and(|d| d.kept().block_count() > 1)).await;
+    until(&mut a, "the blocks of the document", |a| a.docs.writer().document().is_some_and(|d| d.kept().block_count() > 1)).await;
     a.focus_on(Focus::Note);
     draw(&mut a, 80, 50);
     for typed in ["x", "{"] {

@@ -39,7 +39,7 @@ pub fn spawn_input(tx: mpsc::UnboundedSender<Input>) {
 }
 
 /// What the start of the program hands to the loop.
-#[derive(Default)]
+#[derive(smart_default::SmartDefault)]
 pub struct Start {
     /// The first commands of the core, from `app::new::init`.
     pub first: Vec<crate::core::app::Cmd>,
@@ -52,13 +52,19 @@ pub struct Start {
     pub given_up: Option<String>,
     /// The sync of the notes repository; it stays here for its last run after the loop.
     pub syncer: Option<crate::setup::sync::Syncer>,
+    /// The audio output that the music of the loop opens: the one of the system. A test of the
+    /// loop gives the output that plays nothing and opens at once, so that its start is the same
+    /// on a machine with a sound server and on one with none (LOFI-3).
+    #[default(crate::music::Output::System)]
+    pub music: crate::music::Output,
 }
 
-/// The lofi music opens its output here, not in `init`, so tests play nothing (LOFI-11), and the
-/// tip menu starts: their commands go after the first commands of the core.
-pub(super) fn started(app: &mut App) -> Vec<crate::core::app::Cmd> {
+/// The start plays the music (LOFI-11): it opens its output `music` here, not in `init`, so tests
+/// of the core play nothing, and the tip menu starts: their commands go after the first commands
+/// of the core.
+pub(super) fn started(app: &mut App, music: crate::music::Output) -> Vec<crate::core::app::Cmd> {
     let ((), commands) = super::stepped(crate::core::app::step::run(app, |app, cmds| {
-        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(crate::music::Output::System));
+        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Start(music));
         crate::core::app::tips::tips_msg(app, cmds, crate::core::tips::Msg::Start);
     }));
     commands

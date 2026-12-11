@@ -120,6 +120,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
+        Cmd::FindUncovered { root, declined } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found(super::uncovered::uncovered(&root, &declined)))],
+        Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
@@ -173,7 +175,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::Board(crate::core::board_link::Cmd { dir, at, asks, .. }) => vec![Msg::Board(Box::new(board(&dir, at, asks)))],
+        Cmd::Board(crate::core::board_link::Cmd { dir, at, asks, .. }) => vec![Msg::Board(Box::new(super::perform_board::board(&dir, at, asks)))],
         Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
         Cmd::SetFont { recipes, terminal, family, name } => {
             let result = set_font(&context.locks, &recipes, &terminal, &family);
@@ -215,32 +217,6 @@ fn keys_now(locks: &Path, config: &Path, profile: Option<&str>, path: PathBuf) -
     let user = config::layers::load_in(locks, config, profile).cfg;
     let (keys, problems) = user.keymap_in(locks);
     KeysNow { path, keys, problems, file: user.keymap.clone() }
-}
-
-/// Do what the model asks of the journal of the message board, in its order, and read the
-/// journal from the place `at` that the model read to (ADR 0021).
-fn board(dir: &std::path::Path, at: (u64, u64), asks: Vec<crate::core::app::BoardAsk>) -> crate::core::app::BoardNews {
-    use crate::core::app::BoardAsk;
-    use crate::board::{How, Journal};
-    let journal = Journal::at(dir);
-    let mut won = Vec::new();
-    for ask in asks {
-        match ask {
-            // The read at the end is the poll.
-            BoardAsk::Poll => {}
-            BoardAsk::Claim(claims) => {
-                let mine = |(session, ids): (usize, Vec<String>)| (session, ids.into_iter().filter(|id| journal.claim(id, session, How::Delivered)).collect::<Vec<_>>());
-                won.extend(claims.into_iter().map(mine).filter(|(_, ids)| !ids.is_empty()));
-            }
-            BoardAsk::Append(events) => drop(journal.append(&events)),
-            BoardAsk::Land { session, ids } => journal.land(&ids, session),
-            BoardAsk::Unbeat => journal.unbeat(std::process::id()),
-        }
-    }
-    let (file, len) = journal.stamp();
-    let reset = file != at.1 || len < at.0;
-    let (lines, offset) = journal.read_from(if reset { 0 } else { at.0 });
-    crate::core::app::BoardNews { file, offset, reset, lines, won, again: Vec::new() }
 }
 
 /// The fonts on the machine, and the recipe of the terminal (FONT-34).
