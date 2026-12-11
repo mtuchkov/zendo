@@ -1,5 +1,5 @@
 pr = 155
-reviewed = "34e0eca626798643a43a275c7522f7928c4bcdd8"
+reviewed = "a26a626ad8e071a60c0af3d710119de33911023b"
 date = "2026-12-11"
 
 [tea]
@@ -71,3 +71,44 @@ where = "PR #155, description"
 summary = "The count of the sleeps before the change was the one of the issue, not of the base of the pull request."
 fix = "Name the count on main at the base, 214, beside the one of the issue."
 outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "tea"
+severity = "medium"
+rule = "CORE-2, CORE-3"
+where = "src/runtime/services.rs:32"
+summary = "The fix for the runner of CI made the runtime open another output of the music than the one the core asked, also in the test of CORE-3."
+fix = "Give the output to the core at the start of the loop (Start.music); the core asks for it and the services do exactly that."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "high"
+rule = "VERSION.md; AGENTS.md, Commits: the version above main"
+where = "Cargo.toml:3"
+summary = "Main moved to 0.153.2 and the head was below it, with main not merged."
+fix = "Merge main and set the version to 0.153.3."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md, Commits: the description of a pull request"
+where = "PR #155, description"
+summary = "The description said every seam in a production file is a test seam, named an old head, and did not name the fix for the runner of CI."
+fix = "Name the fix for the runner and Start.music, and give the checks of the head."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md, Tests: the requirements that a test names"
+where = "src/runtime/executor_late.rs:55"
+summary = "Comments cited LOFI-11, the start state of the music, for a machine with no sound."
+fix = "Cite LOFI-11 for the start that plays the music and LOFI-3 for a machine with no audio output."
+outcome = "fixed"
+
