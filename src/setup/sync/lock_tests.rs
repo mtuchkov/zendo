@@ -34,9 +34,9 @@ fn take_within_waits_a_bounded_time() {
         crate::testing::over("a wait of 200 ms for a busy lock", start.elapsed(), Duration::from_secs(2))
     });
     // The second taker stops at its first pause between two tries until the test ends the steps.
-    let second = crate::testing::stepped({
+    let second = crate::testing::waits::stepped({
         let path = path.clone();
-        move || SyncLock::take_within(&path, "b", crate::testing::WITHIN)
+        move || SyncLock::take_within(&path, "b", crate::testing::waits::WITHIN)
     });
     second.paused("the second taker did not wait for the lock");
     drop(first);

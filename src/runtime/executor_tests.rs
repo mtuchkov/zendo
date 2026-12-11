@@ -5,7 +5,8 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use super::{Context, Executor};
 use crate::core::app::{Cmd, Msg, Own};
-use crate::testing::{Signal, WITHIN, over, wait_until, within_three_runs_now};
+use crate::testing::waits::{Signal, WITHIN, wait_until};
+use crate::testing::{over, within_three_runs_now};
 
 /// A write that answers with its text; a write whose text is `held:<key>`, and a read of the state
 /// of the root `<key>`, wait while the test holds `<key>` (`hold`). A read of the state answers

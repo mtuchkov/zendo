@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 
 /// The limit of a git of a test that ends: far above its time, also on a loaded machine.
-const T: Duration = crate::testing::WITHIN;
+const T: Duration = crate::testing::waits::WITHIN;
 
 /// A bare remote and two clones `a` and `b` with a first commit of `a/~/x.md` and `a/~/gone.md`,
 /// and the folder of the lock files of the test `name`; an earlier run leaves nothing. The config
@@ -807,7 +807,7 @@ fn each_interval_of_a_conflict_tells_it_again() {
     let heard = Arc::clone(&told);
     s.tell(Box::new(move |label| heard.lock().unwrap().push(label)));
     let conflicts = || told.lock().unwrap().iter().filter(|l| l.as_deref().is_some_and(|l| l.contains("conflict"))).count();
-    crate::testing::wait_until("the conflict is told at three intervals", || conflicts() >= 3);
+    crate::testing::waits::wait_until("the conflict is told at three intervals", || conflicts() >= 3);
     drop(s.finish());
     let _ = std::fs::remove_dir_all(&base);
 }

@@ -34,7 +34,7 @@ fn a_second_run_of_a_test_waits_for_the_first() {
 /// with the pid of this process and the device and the inode of the file. On btrfs the device
 /// of a file is the one of its subvolume, which `/proc/locks` does not show: the tests run on
 /// ext4 and xfs. The demo has its own
-/// copy of `testing::lock_waits` of zendo: it uses no zendo code (TEA-1).
+/// copy of `testing::waits::lock_waits` of zendo: it uses no zendo code (TEA-1).
 fn waits_for(lock: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     let Ok(file) = std::fs::metadata(lock) else { return false };

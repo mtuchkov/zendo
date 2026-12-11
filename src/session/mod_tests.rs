@@ -20,7 +20,7 @@ async fn woke(notify: &tokio::sync::Notify, wait: Duration) -> bool {
 /// its wake, if any.
 fn printed(s: &Sessions, n: usize, word: &str) {
     s.write(n, format!("echo {word}\r").as_bytes());
-    crate::testing::wait_until(&format!("the output {word} of the shell"), || s.text(n).lines().any(|line| line.trim_end() == word));
+    crate::testing::waits::wait_until(&format!("the output {word} of the shell"), || s.text(n).lines().any(|line| line.trim_end() == word));
 }
 
 // SUB-2, ASYNC-7: the output of a terminal wakes the loop only while the model watches its
@@ -36,9 +36,9 @@ async fn only_a_watched_terminal_wakes_the_loop() {
     printed(&s, n, "first-done");
     assert!(!woke(&s.notify, Duration::ZERO).await, "a terminal that the model does not watch printed and woke the loop");
     s.watch(n, true);
-    assert!(woke(&s.notify, crate::testing::WITHIN).await, "a new watch asks for a snapshot");
+    assert!(woke(&s.notify, crate::testing::waits::WITHIN).await, "a new watch asks for a snapshot");
     s.write(n, b"echo second\r");
-    assert!(woke(&s.notify, crate::testing::WITHIN).await, "a watched terminal printed");
+    assert!(woke(&s.notify, crate::testing::waits::WITHIN).await, "a watched terminal printed");
     printed(&s, n, "second");
     s.watch(n, false);
     // The output of the watched command and its wakes are over when a later output is there.
@@ -75,9 +75,9 @@ async fn a_shell_tells_its_prompt_and_its_end() {
     let n = shell(1);
     s.open_shell(1, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
     s.put(1, "echo put-$((40+2))", true);
-    assert!(news_until(&mut s, crate::testing::WITHIN, |s, _| s.text(n).contains("put-42")).await, "the text went in: {}", s.text(n));
+    assert!(news_until(&mut s, crate::testing::waits::WITHIN, |s, _| s.text(n).contains("put-42")).await, "the text went in: {}", s.text(n));
     s.write(n, b"exit\r");
-    assert!(news_until(&mut s, crate::testing::WITHIN, |_, news| news.ended == [n]).await, "the end came");
+    assert!(news_until(&mut s, crate::testing::waits::WITHIN, |_, news| news.ended == [n]).await, "the end came");
     assert!(!s.running(n));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -132,7 +132,7 @@ fn stubborn(s: &mut Sessions, dir: &std::path::Path, i: usize) -> u32 {
 
 /// The pid that a program of the test wrote to `file`, when it is there.
 fn pid_in(file: &std::path::Path) -> u32 {
-    crate::testing::wait_until(&format!("the pid in {}", file.display()), || std::fs::read_to_string(file).is_ok_and(|t| !t.trim().is_empty()));
+    crate::testing::waits::wait_until(&format!("the pid in {}", file.display()), || std::fs::read_to_string(file).is_ok_and(|t| !t.trim().is_empty()));
     std::fs::read_to_string(file).unwrap().trim().parse().unwrap()
 }
 
@@ -143,7 +143,7 @@ fn the_end_stops_a_program_that_ignores_the_hang_up() {
     let dir = folder("stubborn");
     let mut s = Sessions::default();
     let programs = [stubborn(&mut s, &dir, 3), stubborn(&mut s, &dir, 4)];
-    s.finish(std::time::Instant::now() + crate::testing::WITHIN);
+    s.finish(std::time::Instant::now() + crate::testing::waits::WITHIN);
     assert!(programs.into_iter().all(gone), "the programs ended within the limit");
     let mut late = Sessions::default();
     let killed_late = stubborn(&mut late, &dir, 0);
@@ -162,7 +162,7 @@ fn the_end_kills_the_foreground_command_of_a_terminal() {
     let mut s = Sessions::default();
     let pid_file = dir.join("job.pid");
     s.open_shell(2, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
-    crate::testing::wait_until("the prompt of the shell", || !s.text(shell(2)).trim().is_empty());
+    crate::testing::waits::wait_until("the prompt of the shell", || !s.text(shell(2)).trim().is_empty());
     let job = format!("sh -c 'echo $$ > {}; trap \"\" HUP; while :; do sleep 0.1; done'\r", pid_file.display());
     s.write(shell(2), job.as_bytes());
     let job = pid_in(&pid_file);
@@ -193,11 +193,11 @@ fn stranger() -> std::process::Child {
 /// is written at its fork, and `nohup` sets the hang-up aside only later. An end before that kills
 /// the child, so a test waits for it (the bit of SIGHUP in `SigIgn` of its status).
 fn ignores_the_hang_up(pid: u32) -> bool {
-    let until = std::time::Instant::now() + crate::testing::WITHIN;
-    while !crate::testing::ignores_hang_up(pid) && std::time::Instant::now() < until {
+    let until = std::time::Instant::now() + crate::testing::waits::WITHIN;
+    while !crate::testing::waits::ignores_hang_up(pid) && std::time::Instant::now() < until {
         std::thread::sleep(Duration::from_millis(10));
     }
-    crate::testing::ignores_hang_up(pid)
+    crate::testing::waits::ignores_hang_up(pid)
 }
 
 /// The process `pid` is there, not a zombie, and no signal that would end it waits for it: the
@@ -283,7 +283,7 @@ fn a_stop_with_nothing_left_keeps_no_id() {
     let mut s = Sessions::default();
     s.slots[0] = Some(Cli::of_script("exec sleep 1000"));
     s.stop_all();
-    crate::testing::wait_until("the waiter reaps the stopped program", || s.stopped.iter().all(|program| program.reaped.load(std::sync::atomic::Ordering::SeqCst)));
+    crate::testing::waits::wait_until("the waiter reaps the stopped program", || s.stopped.iter().all(|program| program.reaped.load(std::sync::atomic::Ordering::SeqCst)));
     assert_eq!(s.stopped.len(), 1, "the stop waits for the end of the exit");
     s.stop_all();
     assert!(s.stopped.is_empty(), "the program and its group are gone: no id stays");

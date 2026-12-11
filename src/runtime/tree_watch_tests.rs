@@ -2,7 +2,8 @@ use super::*;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::tree_watching::Watching;
 use std::sync::mpsc::Sender;
-use crate::testing::{WITHIN, wait_until, within_three_runs_now};
+use crate::testing::waits::{WITHIN, wait_until};
+use crate::testing::within_three_runs_now;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::UnboundedReceiver;
 

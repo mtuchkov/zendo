@@ -79,7 +79,7 @@ fn two_writers_keep_both_changes() {
         // Under load the other writer can hold the lock past the tries of one change: the change
         // goes again, so the test counts lost changes, not the time of a lock (AGENTS.md, Tests).
         let remember = move |i: usize| {
-            crate::testing::wait_until("a change of the answers takes the lock", || match answers.remember(&format!("{name}-{i}"), "s", false) {
+            crate::testing::waits::wait_until("a change of the answers takes the lock", || match answers.remember(&format!("{name}-{i}"), "s", false) {
                 Ok(()) => true,
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
                 Err(e) => panic!("{name}-{i}: {e}"),

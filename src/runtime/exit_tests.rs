@@ -2,7 +2,8 @@
 use super::*;
 use crate::core::app::{App, Cmd, Msg};
 use crate::runtime::perform::Context;
-use crate::testing::{WITHIN, never_answers, over, wait_until, within_three_runs, within_three_runs_now};
+use crate::testing::waits::{WITHIN, never_answers, wait_until};
+use crate::testing::{over, within_three_runs, within_three_runs_now};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 

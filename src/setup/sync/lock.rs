@@ -67,7 +67,7 @@ impl SyncLock {
 fn pause() {
     #[cfg(test)]
     {
-        if crate::testing::paused_by_test() {
+        if crate::testing::waits::paused_by_test() {
             return;
         }
     }

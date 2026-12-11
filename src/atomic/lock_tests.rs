@@ -26,8 +26,8 @@ fn text(path: &Path) -> String {
 
 /// Runs `job` on a thread, and checks that it waits for a lock: it stops at its first pause
 /// between two tries of a lock, until the test ends the steps. A job that ends with no pause fails.
-fn waits<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> crate::testing::Stepped<T> {
-    let job = crate::testing::stepped(job);
+fn waits<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> crate::testing::waits::Stepped<T> {
+    let job = crate::testing::waits::stepped(job);
     job.paused("it did not wait for the lock");
     job
 }
@@ -330,7 +330,7 @@ fn copy_of_open(name: &Path) -> File {
         if let Some(found) = open.into_iter().find_map(copy) {
             return found;
         }
-        assert!(start.elapsed() < crate::testing::WITHIN, "the read opened no lock file");
+        assert!(start.elapsed() < crate::testing::waits::WITHIN, "the read opened no lock file");
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -354,7 +354,7 @@ fn read_lets_the_lock_go(name: &str, read: fn(&Path, &Path) -> io::Result<Vec<u8
     let mut writer = loop {
         match rustix::fs::open(&file, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
             Ok(writer) => break File::from(writer),
-            Err(error) => assert!(start.elapsed() < crate::testing::WITHIN, "the read did not open the file: {error}"),
+            Err(error) => assert!(start.elapsed() < crate::testing::waits::WITHIN, "the read did not open the file: {error}"),
         }
         std::thread::sleep(Duration::from_millis(1));
     };

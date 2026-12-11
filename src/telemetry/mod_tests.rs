@@ -20,7 +20,7 @@ fn event(action: &'static str, ms: Option<u64>) -> Event {
 fn finish(t: &mut Telemetry) {
     t.finish();
     if let Some(w) = t.writer.as_mut() {
-        w.settle(Instant::now() + crate::testing::WITHIN);
+        w.settle(Instant::now() + crate::testing::waits::WITHIN);
     }
 }
 
@@ -213,7 +213,7 @@ fn the_log_tells_when_its_events_are_due() {
     let due = t.due().expect("the event is due");
     assert!(before + EVERY <= due && due <= after + EVERY, "one interval after the start of the log");
     t.tick(due);
-    crate::testing::wait_until("the event went to the writer, and its write ended", || t.due().is_none());
+    crate::testing::waits::wait_until("the event went to the writer, and its write ended", || t.due().is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -231,14 +231,14 @@ fn a_failed_write_stays_due() {
     t.record(event("copy", Some(2)));
     t.tick(t0 + EVERY);
     assert!(t.due().is_some(), "a write runs");
-    tries.recv_timeout(crate::testing::WITHIN).expect("the write ran");
+    tries.recv_timeout(crate::testing::waits::WITHIN).expect("the write ran");
     // The test takes the answer of the failed write, as a later `due` or `tick` does.
-    t.writer.as_mut().expect("the log is on").settle(Instant::now() + crate::testing::WITHIN);
+    t.writer.as_mut().expect("the log is on").settle(Instant::now() + crate::testing::waits::WITHIN);
     assert!(t.writer.as_ref().is_some_and(log::Writer::lost), "the writer answered that the write failed");
     assert!(t.due().is_some(), "the write failed: its events wait");
     let again = t.due().unwrap_or(t0) + EVERY;
     t.tick(again);
-    tries.recv_timeout(crate::testing::WITHIN).expect("the kept events went to the writer again");
+    tries.recv_timeout(crate::testing::waits::WITHIN).expect("the kept events went to the writer again");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -274,7 +274,7 @@ fn a_gone_writer_is_not_due() {
     let t0 = Instant::now();
     t.record(event("copy", Some(2)));
     t.tick(t0 + EVERY);
-    crate::testing::wait_until("the gone writer keeps nothing due", || t.due().is_none());
+    crate::testing::waits::wait_until("the gone writer keeps nothing due", || t.due().is_none());
     t.record(event("copy", Some(3)));
     assert_eq!(t.due(), None, "the log is off: a new event waits for no writer");
     let _ = std::fs::remove_dir_all(&dir);

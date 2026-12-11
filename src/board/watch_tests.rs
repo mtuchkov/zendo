@@ -1,7 +1,7 @@
 use super::super::tests::{fresh, other};
 use super::super::tools::{Ctx, call};
 use super::*;
-use crate::testing::{Stepped, WITHIN, stepped};
+use crate::testing::waits::{Stepped, WITHIN, stepped};
 use serde_json::json;
 
 /// A watch that the end of zendo ends; its timeout only ends a watch that the test does not end.

@@ -67,7 +67,7 @@ impl Executor {
     /// is idle and no answer waits: the test then has each answer of its commands (in place of a
     /// time with no answer). At most `WITHIN`.
     pub(crate) async fn drain(&self, results: &mut tokio::sync::mpsc::UnboundedReceiver<crate::core::app::Msg>, mut take: impl FnMut(crate::core::app::Msg)) {
-        let end = Instant::now() + crate::testing::WITHIN;
+        let end = Instant::now() + crate::testing::waits::WITHIN;
         loop {
             while let Ok(msg) = results.try_recv() {
                 take(msg);
@@ -75,7 +75,7 @@ impl Executor {
             if self.idle() && results.is_empty() {
                 return;
             }
-            assert!(Instant::now() < end, "not within {:?}: the commands end", crate::testing::WITHIN);
+            assert!(Instant::now() < end, "not within {:?}: the commands end", crate::testing::waits::WITHIN);
             if let Ok(Some(msg)) = tokio::time::timeout(std::time::Duration::from_millis(10), results.recv()).await {
                 take(msg);
             }

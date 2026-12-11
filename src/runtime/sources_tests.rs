@@ -1,6 +1,7 @@
 //! The sources with real threads and a real folder.
 use super::*;
-use crate::testing::{WITHIN, wait_until, within_three_runs_now};
+use crate::testing::waits::{WITHIN, wait_until};
+use crate::testing::within_three_runs_now;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn look(root: &std::path::Path) -> Look {

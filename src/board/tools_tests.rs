@@ -134,12 +134,12 @@ fn bad_targets_are_refused() {
 #[test]
 fn assign_without_a_target_waits_for_the_choice() {
     // The tool waits for the choice far longer than the chooser takes, also on a loaded machine.
-    let c3 = Ctx { choose_for: crate::testing::WITHIN, ..fresh("choice", 3) };
+    let c3 = Ctx { choose_for: crate::testing::waits::WITHIN, ..fresh("choice", 3) };
     let chooser = |to: Option<usize>| {
         let j = c3.journal.clone();
         std::thread::spawn(move || {
             let mut waiting = None;
-            crate::testing::wait_until("a task without a target waits for the choice", || {
+            crate::testing::waits::wait_until("a task without a target waits for the choice", || {
                 let st = j.state();
                 waiting = st.msgs.iter().map(|(_, m)| m).rfind(|m| m.to.is_none() && st.choice(&m.id).is_none()).map(|m| m.id.clone());
                 waiting.is_some()

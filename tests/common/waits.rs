@@ -1,7 +1,7 @@
 //! The waits of the integration tests (AGENTS.md, Tests): a poll for another thread or process
 //! with a deadline far above its normal time, whose failure names what it waited for, and the
-//! three runs of a test of a bound on the time of a run. `src/testing.rs` has the same for the
-//! unit tests, which these tests cannot use.
+//! three runs of a test of a bound on the time of a run. `src/testing/waits.rs` and
+//! `src/testing.rs` have the same for the unit tests, which these tests cannot use.
 use std::future::Future;
 use std::time::{Duration, Instant};
 use zendo::runtime::Driver as App;

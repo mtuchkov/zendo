@@ -207,7 +207,7 @@ fn take(file: &File, try_lock: impl Fn(&File) -> Result<(), TryLockError>, tries
 
 /// The pause between two tries of a lock. In a test, the first pause of a thread can do what the
 /// test set with `on_first_pause` in place of the time (A3R-1), and a pause can be a step of the
-/// test (`testing::on_pause`); each pause of a thread counts (A3R-20).
+/// test (`testing::waits::on_pause`); each pause of a thread counts (A3R-20).
 fn pause() {
     #[cfg(test)]
     {
@@ -215,7 +215,7 @@ fn pause() {
         if let Some(wait) = FIRST.with(|w| w.borrow_mut().take()) {
             return wait();
         }
-        if crate::testing::paused_by_test() {
+        if crate::testing::waits::paused_by_test() {
             return;
         }
     }

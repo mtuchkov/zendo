@@ -97,7 +97,7 @@ fn the_worker_answers_the_last_query_only() {
     w.search(1, Ask::Text { query: "alpha".into(), regex: false });
     w.search(2, Ask::Text { query: "beta".into(), regex: false });
     let mut got = Vec::new();
-    while let Some(out) = w.wait(crate::testing::WITHIN) {
+    while let Some(out) = w.wait(crate::testing::waits::WITHIN) {
         let done = matches!(out, Out::Hits { seq: 2, .. });
         got.push(out);
         if done {

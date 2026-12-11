@@ -1,7 +1,8 @@
 //! The lane alone, with commands that the test holds.
 use super::*;
 use crate::core::app::Own;
-use crate::testing::{Signal, WITHIN, over, within_three_runs_now};
+use crate::testing::waits::{Signal, WITHIN};
+use crate::testing::{over, within_three_runs_now};
 
 /// The commands of a lane that a test holds: each tells that it began, and waits until the test
 /// opens `go`, at most twice `WITHIN`.

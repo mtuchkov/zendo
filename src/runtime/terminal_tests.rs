@@ -45,7 +45,8 @@ pub(super) fn quit_key() -> Input {
 }
 
 /// The waits of the tests, shared with the other tests of the crate.
-pub(super) use crate::testing::{WITHIN, wait_until, within_three_runs};
+pub(super) use crate::testing::waits::{WITHIN, wait_until};
+pub(super) use crate::testing::within_three_runs;
 
 /// The longest time of a run of the loop with a write that never ends: one limit of the exit, and
 /// the work of the loop.

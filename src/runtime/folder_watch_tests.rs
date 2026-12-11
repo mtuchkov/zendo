@@ -1,6 +1,7 @@
 //! The watch of the folders of the documents, on real folders, each test in a folder of its own.
 use super::*;
-use crate::testing::{WITHIN, over, wait_until, within_three_runs_now};
+use crate::testing::waits::{WITHIN, wait_until};
+use crate::testing::{over, within_three_runs_now};
 use std::time::{Duration, Instant};
 
 fn folder(name: &str) -> PathBuf {

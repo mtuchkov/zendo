@@ -43,7 +43,7 @@ fn fifo(path: &Path) {
 fn writer_of(path: &Path, what: &str) -> std::fs::File {
     use rustix::fs::{Mode, OFlags, open};
     let mut writer = None;
-    crate::testing::wait_until(what, || {
+    crate::testing::waits::wait_until(what, || {
         writer = open(path, OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC, Mode::empty()).ok();
         writer.is_some()
     });
@@ -72,7 +72,7 @@ fn kill(pid: u32) {
 
 /// Waits until the file `path` has at least `len` bytes, at most `WITHIN`.
 fn grown(path: &Path, len: usize, what: &str) {
-    crate::testing::wait_until(what, || std::fs::metadata(path).is_ok_and(|m| usize::try_from(m.len()).unwrap_or(0) >= len));
+    crate::testing::waits::wait_until(what, || std::fs::metadata(path).is_ok_and(|m| usize::try_from(m.len()).unwrap_or(0) >= len));
 }
 
 // S81-33, BUDGET-1: a paste into a terminal whose program does not read waits in the queue of
@@ -108,7 +108,7 @@ fn a_paste_waits_for_a_program_that_does_not_read() {
             let _ = wrote.send(());
             cli
         });
-        let returned = ended.recv_timeout(crate::testing::WITHIN).is_ok();
+        let returned = ended.recv_timeout(crate::testing::waits::WITHIN).is_ok();
         open_gate(&gate);
         assert!(returned, "the end of the input waited for the program");
         let cli = writer.join().unwrap();
@@ -136,7 +136,7 @@ fn the_answer_to_a_question_of_the_program_comes_after_the_input_before_it() {
     let cli = Cli::start(b, (24, 80), (Arc::new(tokio::sync::Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
     // The paste fills the input of the terminal before the question: most of it waits in the
     // queue, and the answer waits behind it (S81-46). The terminal is raw before the paste.
-    crate::testing::wait_until("the terminal of the program is raw", || ready.exists());
+    crate::testing::waits::wait_until("the terminal of the program is raw", || ready.exists());
     cli.write(&paste);
     open_gate(&gate);
     grown(&got, want, "the program reads the paste and the answer");
@@ -174,7 +174,7 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     open_gate(&gate);
     // The terminal that keeps its `Cli` holds its flag still.
     let left_over = || threads.iter().map(std::sync::Weak::strong_count).collect::<Vec<_>>();
-    let until = Instant::now() + crate::testing::WITHIN;
+    let until = Instant::now() + crate::testing::waits::WITHIN;
     while left_over() != [0, 1, 0] && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -217,13 +217,13 @@ fn a_stop_does_not_wait_for_the_program() {
     crate::testing::within_three_runs_now(|| {
         let (cli, changes) = told("trap '' HUP; sleep 1000", 7, None);
         let pid = cli.pid().expect("a program");
-        crate::testing::wait_until("the program ignores the hang-up", || crate::testing::ignores_hang_up(pid));
+        crate::testing::waits::wait_until("the program ignores the hang-up", || crate::testing::waits::ignores_hang_up(pid));
         // The time of this thread without its waits for a CPU, as for the paste above.
         crate::runtime::budget::without_stalls();
         let start = crate::runtime::budget::start();
         cli.stop();
         let took = crate::runtime::budget::end().saturating_duration_since(start);
-        let got = changes_until(&changes, crate::testing::WITHIN, |c| matches!(c, super::super::watch::Change::Ended));
+        let got = changes_until(&changes, crate::testing::waits::WITHIN, |c| matches!(c, super::super::watch::Change::Ended));
         assert!(matches!(got.last(), Some((7, super::super::watch::Change::Ended))), "{got:?}");
         let gone = rustix::process::Pid::from_raw(i32::try_from(pid).unwrap_or(0)).is_none_or(|pid| rustix::process::test_kill_process(pid).is_err());
         assert!(gone, "the program ended");
@@ -246,22 +246,22 @@ fn a_session_tells_its_hooks_and_its_end() {
     let hooks = Hooks { state: state.clone(), inbox: Some(Inbox::new(messages)) };
     let (cli, changes) = told(&script, 3, Some(hooks));
     // Two looks after the word is in the file: the second began after it, and read it.
-    crate::testing::wait_until("the hook writes works", || std::fs::read_to_string(&state).is_ok_and(|w| w == "works"));
+    crate::testing::waits::wait_until("the hook writes works", || std::fs::read_to_string(&state).is_ok_and(|w| w == "works"));
     let looked = cli.looks();
-    crate::testing::wait_until("two looks at the word works", || cli.looks() >= looked + 2);
+    crate::testing::waits::wait_until("two looks at the word works", || cli.looks() >= looked + 2);
     open_gate(&turn);
     let told = std::cell::RefCell::new(Vec::new());
     let has = |got: &[(u64, Change)], f: &dyn Fn(&Change) -> bool| got.iter().any(|(_, c)| f(c));
     let idle = |c: &Change| matches!(c, Change::Seen(seen) if seen.state == crate::session::State::Idle);
     let message = |c: &Change| matches!(c, Change::Messages(m) if *m == [crate::session::Message::Prompt("hello".into())]);
-    crate::testing::wait_until("the state idle, the end of the turn and the message", || {
+    crate::testing::waits::wait_until("the state idle, the end of the turn and the message", || {
         told.borrow_mut().extend(changes.try_iter());
         let got = told.borrow();
         has(&got, &idle) && has(&got, &|c| matches!(c, Change::Finished)) && has(&got, &message)
     });
     open_gate(&end);
     let mut got = told.into_inner();
-    got.extend(changes_until(&changes, crate::testing::WITHIN, |c| matches!(c, Change::Ended)));
+    got.extend(changes_until(&changes, crate::testing::waits::WITHIN, |c| matches!(c, Change::Ended)));
     let kinds: Vec<String> = got.iter().map(|(id, c)| format!("{id} {c:?}")).collect();
     assert!(got.iter().all(|(id, _)| *id == 3), "{kinds:?}");
     assert!(matches!(got.last(), Some((_, Change::Ended))), "{kinds:?}");
@@ -274,13 +274,13 @@ fn a_session_tells_its_hooks_and_its_end() {
 #[test]
 fn a_quiet_terminal_tells_nothing() {
     let (cli, changes) = told("printf ready; sleep 1000", 1, None);
-    crate::testing::wait_until("the program printed", || cli.with_screen(|s| s.contents()).contains("ready"));
+    crate::testing::waits::wait_until("the program printed", || cli.with_screen(|s| s.contents()).contains("ready"));
     // Two looks after the output: the second began after it, and knew it.
     let printed = cli.looks();
-    crate::testing::wait_until("two looks after the output", || cli.looks() >= printed + 2);
+    crate::testing::waits::wait_until("two looks after the output", || cli.looks() >= printed + 2);
     let before: Vec<_> = changes.try_iter().collect();
     let quiet = cli.looks();
-    crate::testing::wait_until("fifteen looks at the quiet terminal", || cli.looks() >= quiet + 15);
+    crate::testing::waits::wait_until("fifteen looks at the quiet terminal", || cli.looks() >= quiet + 15);
     let after: Vec<_> = changes.try_iter().collect();
     assert!(after.is_empty(), "before {before:?}, then {after:?}");
     cli.stop();
@@ -300,7 +300,7 @@ fn a_look_that_blocks_does_not_stop_the_screen() {
     let (cli, _changes) = told(&format!("printf first; read x < '{}'; printf second; sleep 1000", gate.display()), 9, Some(hooks));
     let held = writer_of(&state, "a look opens the file of the state");
     open_gate(&gate);
-    let until = Instant::now() + crate::testing::WITHIN;
+    let until = Instant::now() + crate::testing::waits::WITHIN;
     while !cli.with_screen(|s| s.contents()).contains("second") && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(10));
     }

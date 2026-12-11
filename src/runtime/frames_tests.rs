@@ -3,7 +3,7 @@ use super::*;
 use ratatui::backend::{ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::layout::{Rect, Size};
-use crate::testing::{WITHIN, wait_until};
+use crate::testing::waits::{WITHIN, wait_until};
 use std::sync::mpsc;
 
 fn frame(number: u64, shows: u64) -> Frame {

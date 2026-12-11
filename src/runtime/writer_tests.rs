@@ -9,7 +9,7 @@ use super::{Does, Writer};
 use crate::core::app::{BaseHash, Cmd, Msg};
 
 /// The longest time that a test waits for a write.
-const LONG: std::time::Duration = crate::testing::WITHIN;
+const LONG: std::time::Duration = crate::testing::waits::WITHIN;
 
 /// A disk that holds each write whose body is "held" until the test lets it go, and keeps the
 /// writes in the order in which they start: the path, the body, the base.
@@ -119,7 +119,7 @@ fn two_paths_do_not_wait_for_each_other() {
     disk.started(1);
     writer.push(write(Path::new("/notes/b.md"), "B", None));
     let mut got = Vec::new();
-    crate::testing::wait_until("the answer of the second note, which does not wait for the first", || {
+    crate::testing::waits::wait_until("the answer of the second note, which does not wait for the first", || {
         got = answered(&mut answers);
         !got.is_empty()
     });

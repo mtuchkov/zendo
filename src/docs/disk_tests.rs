@@ -122,7 +122,7 @@ fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
         let held = crate::atomic::lock(&locks, &file).unwrap();
         std::fs::write(&file, "half").unwrap();
         // The read stops at its first pause between two tries of the lock until the test ends it.
-        let reader = crate::testing::stepped(read);
+        let reader = crate::testing::waits::stepped(read);
         reader.paused(&format!("the read {n} did not wait for the write"));
         std::fs::write(&file, "# a\n\nthe new text\n").unwrap();
         drop(held);

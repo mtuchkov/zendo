@@ -90,7 +90,7 @@ fn a_change_with_the_old_time_answers_changed() {
     let scan = scanned(&path);
     // The write again until the clock of the file system moves the time of the change of the
     // inode, which no call sets back.
-    crate::testing::wait_until("the time of the change of the inode moves", || {
+    crate::testing::waits::wait_until("the time of the change of the inode moves", || {
         std::fs::write(&path, "one\ntwo\n").unwrap();
         std::fs::File::options().write(true).open(&path).unwrap().set_modified(scan.stamp.modified.unwrap()).unwrap();
         stamp(&std::fs::metadata(&path).unwrap()).changed != scan.stamp.changed
@@ -194,13 +194,13 @@ fn a_command_answers_through_the_runtime() {
 /// The test of the cancel through the executor saw its stop flag set.
 static SAW_STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// The read of the test of the cancel through the executor runs.
-static READ_RUNS: crate::testing::Signal = crate::testing::Signal::new();
+static READ_RUNS: crate::testing::waits::Signal = crate::testing::waits::Signal::new();
 
 /// A read that runs until its task is cancelled, or for twice `WITHIN`: it looks at its stop flag
 /// between its steps, as a read of a large document does.
 fn read_until_stopped(_: Cmd, _: &super::super::perform::Context) -> Vec<Msg> {
     READ_RUNS.set();
-    let until = std::time::Instant::now() + crate::testing::WITHIN * 2;
+    let until = std::time::Instant::now() + crate::testing::waits::WITHIN * 2;
     while !super::super::abort::stopped() && std::time::Instant::now() < until {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
@@ -227,7 +227,7 @@ async fn a_cancel_stops_a_read_that_runs() {
     executor.drain(&mut answers, |msg| answered.push(format!("{msg:?}"))).await;
     assert!(answered.is_empty(), "the answer of a cancelled read is dropped: {answered:?}");
     assert!(SAW_STOP.load(std::sync::atomic::Ordering::SeqCst), "the read saw its stop");
-    executor.finish(crate::testing::WITHIN);
+    executor.finish(crate::testing::waits::WITHIN);
 }
 
 /// The lines of the file of the A6W-40 tests: 1,300 lines of 1,000 bytes, about 20 blocks.

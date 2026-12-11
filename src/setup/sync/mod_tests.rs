@@ -152,23 +152,23 @@ fn syncer_commits_on_its_own_and_at_exit() {
     prepare(&dir, &Location { machine: "a".into(), path: "/h".into(), origin: None }).unwrap();
     let s = Syncer::start(Worker::new(a.clone(), dir.clone(), "a", base.join("notes-sync.lock")).with_locks(base.join("locks")), Duration::from_millis(300));
     std::fs::write(dir.join("one.md"), "# one\n").unwrap();
-    crate::testing::wait_until("the syncer pushes the note on its own", || in_remote(&base, "a/~/one.md"));
-    crate::testing::wait_until("the syncer is synced", || s.state() == State::Synced);
+    crate::testing::waits::wait_until("the syncer pushes the note on its own", || in_remote(&base, "a/~/one.md"));
+    crate::testing::waits::wait_until("the syncer is synced", || s.state() == State::Synced);
     std::fs::write(dir.join("two.md"), "# two\n").unwrap();
     assert_eq!(s.finish(), State::Synced);
-    let log = git(&base.join("remote.git"), &["log", "--format=%s", "main"], crate::testing::WITHIN).unwrap();
+    let log = git(&base.join("remote.git"), &["log", "--format=%s", "main"], crate::testing::waits::WITHIN).unwrap();
     assert!(log.lines().count() >= 2 && log.lines().all(|l| l == "notes: a ~"), "{log}");
     let _ = std::fs::remove_dir_all(&base);
 }
 
 /// True when the branch `main` of the remote has the file `path`.
 fn in_remote(base: &Path, path: &str) -> bool {
-    git(&base.join("remote.git"), &["ls-tree", "-r", "--name-only", "main"], crate::testing::WITHIN).is_ok_and(|files| files.lines().any(|f| f == path))
+    git(&base.join("remote.git"), &["ls-tree", "-r", "--name-only", "main"], crate::testing::waits::WITHIN).is_ok_and(|files| files.lines().any(|f| f == path))
 }
 
 /// True when the last commit of the repo `repo` has the file `path`.
 fn committed(repo: &Path, path: &str) -> bool {
-    git(repo, &["ls-tree", "-r", "--name-only", "HEAD"], crate::testing::WITHIN).is_ok_and(|files| files.lines().any(|f| f == path))
+    git(repo, &["ls-tree", "-r", "--name-only", "HEAD"], crate::testing::waits::WITHIN).is_ok_and(|files| files.lines().any(|f| f == path))
 }
 
 /// One note in the folder of machine `a`, and a worker for that folder.
@@ -182,7 +182,7 @@ fn worker_with_a_note(name: &str) -> (PathBuf, PathBuf, Worker) {
 }
 
 fn pushed(base: &Path) -> usize {
-    git(&base.join("remote.git"), &["log", "--format=%s", "main"], crate::testing::WITHIN).map_or(0, |l| l.lines().count())
+    git(&base.join("remote.git"), &["log", "--format=%s", "main"], crate::testing::waits::WITHIN).map_or(0, |l| l.lines().count())
 }
 
 // NOTESREP-15: while another zendo holds the sync lock, the interval passes without a commit and
@@ -272,7 +272,7 @@ fn a_large_output_does_not_hang_git() {
     sh(&base, &["init", "-q"]);
     let big = "a line of a large file\n".repeat(20_000);
     std::fs::write(base.join("big.txt"), &big).unwrap();
-    let limit = crate::testing::WITHIN;
+    let limit = crate::testing::waits::WITHIN;
     let hash = git(&base, &["hash-object", "-w", "big.txt"], limit).unwrap();
     // The bound on the time of git: the first of three runs within it counts.
     crate::testing::within_three_runs_now(|| {
@@ -295,11 +295,11 @@ fn the_sync_tells_its_label_when_it_changes() {
     let labels = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&labels);
     s.tell(Box::new(move |label| heard.lock().unwrap().push(label)));
-    crate::testing::wait_until("the first commit of the syncer", || committed(&a, "a/~/one.md"));
+    crate::testing::waits::wait_until("the first commit of the syncer", || committed(&a, "a/~/one.md"));
     // A second commit comes to the same state: no new label. The end of the syncer waits for the
     // interval that committed it, and its new state.
     std::fs::write(a.join("a/~/two.md"), "# two\n").unwrap();
-    crate::testing::wait_until("the second commit of the syncer", || committed(&a, "a/~/two.md"));
+    crate::testing::waits::wait_until("the second commit of the syncer", || committed(&a, "a/~/two.md"));
     assert_eq!(s.finish(), State::Local);
     assert_eq!(*labels.lock().unwrap(), [Some("notes: no remote, local only".to_string())]);
     let _ = std::fs::remove_dir_all(&base);

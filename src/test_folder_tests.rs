@@ -66,12 +66,12 @@ fn a_second_run_of_a_test_waits_for_the_first() {
     });
     // The lock of the folder holds the second run back: it waits for that lock, so it has sent
     // nothing.
-    crate::testing::wait_until("the second run waits for the lock of the folder", || crate::testing::lock_waits(&lock_of(&dir)));
+    crate::testing::waits::wait_until("the second run waits for the lock of the folder", || crate::testing::waits::lock_waits(&lock_of(&dir)));
     assert_eq!(got.1.try_recv(), Err(TryRecvError::Empty), "the second run waits");
     assert!(dir.join("in use").exists(), "the files of the first run stay while it runs");
     end.0.send(()).unwrap();
     first.unwrap().join().unwrap();
-    assert_eq!(got.1.recv_timeout(crate::testing::WITHIN), Ok(false), "the second run goes on after the first, in a clean folder");
+    assert_eq!(got.1.recv_timeout(crate::testing::waits::WITHIN), Ok(false), "the second run goes on after the first, in a clean folder");
     second.unwrap().join().unwrap();
 }
 

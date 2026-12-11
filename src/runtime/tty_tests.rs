@@ -28,7 +28,7 @@ fn a_terminal_that_does_not_read_does_not_hold_the_way_back() {
         let (mut tty, mut reader) = piped(&given);
         let (wrote, ended) = std::sync::mpsc::channel();
         std::thread::spawn(move || drop(wrote.send(tty.write_all(&vec![b'x'; 1 << 20]))));
-        crate::testing::wait_until("the writer fills the pipe and waits outside the lock", || given.waited());
+        crate::testing::waits::wait_until("the writer fills the pipe and waits outside the lock", || given.waited());
         let start = Instant::now();
         let back = given.give_back(Duration::from_secs(2));
         let took = start.elapsed();
@@ -36,7 +36,7 @@ fn a_terminal_that_does_not_read_does_not_hold_the_way_back() {
         drop(back);
         let before = drain(&mut reader);
         assert!(before > 0, "the writer filled the pipe");
-        let ended = ended.recv_timeout(crate::testing::WITHIN).expect("the writer stops at the way back");
+        let ended = ended.recv_timeout(crate::testing::waits::WITHIN).expect("the writer stops at the way back");
         assert!(ended.is_err(), "the writer stops at the way back");
         // The writer returned: no write of it comes after the drain.
         assert_eq!(drain(&mut reader), 0, "no byte after the way back");
