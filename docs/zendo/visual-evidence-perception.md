@@ -17,84 +17,83 @@ time that the user waits for the result of an action is in
 
 ## Perception tests
 
-A perception test is a scenario whose snapshot keeps the time between its frames. It shows what the
-user perceives over time: an animation, a short state, a blink, a change that comes too fast to
-notice. Only a perception test makes a GIF; each other change shows as PNG pictures, because a GIF
-is heavier (User, 2026-12-10). A perception test checks its times against the guidelines below. The
-design values of zendo that rest on these guidelines and on design practice are in the
-[timing blueprint](../guides/ui-timing-blueprint.md).
+A perception test is a scenario whose snapshot keeps the time between its frames: an animation, a
+short state, a blink. Only a perception test makes a GIF, because a GIF is heavier (User,
+2026-12-10). It checks its times against the guidelines below. The design values of zendo are in
+the [timing blueprint](../guides/ui-timing-blueprint.md).
 
 ## Guidelines
 
-Each guideline comes from research or from a standard that rests on research. A value of design
-practice is no guideline here.
+Each guideline comes from research or from a standard on research, never from design practice. A
+limit that a requirement takes from a guideline has the source "Derived".
 
 | Guideline | Value | Kind | Source |
 | --------- | ----- | ---- | ------ |
-| One cycle of perception | about 100 ms, from 50 to 200 ms | Model from experiments | Card, Moran and Newell 1983 |
-| A reaction feels instant; the flow of thought holds; the attention holds | 0.1 s; 1 s; 10 s | Research | Miller 1968; Card, Robertson and Mackinlay 1991 |
-| A second change that comes 200 to 500 ms after a first one is often missed (attentional blink) | 200 to 500 ms | Experiment | Raymond, Shapiro and Arnell 1992 |
-| The meaning of a picture can be caught from one short frame | from 13 ms | Experiment | Potter and others 2014 |
-| Silent reading of adults | 238 words a minute, about 252 ms a word | Meta-analysis of 190 studies | Brysbaert 2019 |
-| Flashes of an area (a flash is a pair of opposite changes of relative luminance of 10 % or more, the darker state below 0.80) | at most 3 in any second | Standard from research on photosensitive seizures | WCAG 2.2, 2.3.1 and 2.3.2 |
+| One cycle of the perceptual processor | about 100 ms, from 50 to 200 ms | Model from experiments | Card, Moran and Newell 1983 |
+| Response times of a conversation with a computer | 0.1 s and 2 s | Analysis | Miller 1968 |
+| A reaction feels instant; the flow of thought holds; the attention holds | 0.1 s; 1 s; 10 s | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993 |
+| A second target in a fast stream of masked pictures is often missed (attentional blink) | about 180 to 450 ms after the first | Experiment | Raymond, Shapiro and Arnell 1992 |
+| Silent reading of adults | 238 words a minute on average, about 175 at the slow end | Meta-analysis of 190 studies | Brysbaert 2019 |
+| General flash: a pair of opposite changes of relative luminance by 0.1 or more of the maximum, the darker state below 0.80; red flash: a pair of opposite changes that involves a saturated red | at most 3 in any second | Standard from research on photosensitive seizures | WCAG 2.2, 2.3.1 and 2.3.2 |
 | Motion that starts by itself, lasts more than 5 s and runs with other content | a way to pause, stop or hide it | Standard | WCAG 2.2, 2.2.2 |
+| Content that leaves after a time | a way to keep it longer | Standard | WCAG 2.2, 2.2.1 |
+| The delay of a GIF frame | steps of 10 ms; browsers show a delay under 20 ms as 100 ms | Format and practice of browsers | GIF89a |
 
 ## Detailed requirements
 
 | ID      | Pattern  | Requirement | Source |
 | ------- | -------- | ----------- | ------ |
 | EVID-35 | Event    | When a change alters what the user perceives over time, the change shall come with a perception test, and the workflow shall show its snapshot as a GIF. | User, 2026-12-10 |
-| EVID-36 | Unwanted | If a state that a perception test names as one to notice stays on the screen less than 200 ms, the slowest cycle of perception, then the perception test shall fail. | Design; Model Human Processor |
-| EVID-37 | Unwanted | If an area of the screen flashes more than 3 times in any second, where a flash is a pair of opposite changes of relative luminance of 10 % or more with the darker state below 0.80, then the perception test shall fail. | Design; WCAG 2.3.2 |
-| EVID-38 | Unwanted | If a short message that a perception test names stays on the screen less than 200 ms and 252 ms for each of its words, then the perception test shall fail. | Design; Card, Moran and Newell 1983; Brysbaert 2019 |
-| EVID-41 | Unwanted | If a perception test names two changes to notice and the second comes 200 to 500 ms after the first, then the perception test shall fail. | Design; Raymond, Shapiro and Arnell 1992 |
-| EVID-42 | Event    | When a value of the timing blueprint differs from a guideline of research, the draft pull request shall show both values as an A/B pair of GIFs in one comment, so that the user chooses. | User, 2026-12-10 |
-| EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, at least 20 ms, and shall mark a frame that is shorter in the snapshot. | Design |
+| EVID-36 | Unwanted | If a state that a perception test names as one to notice stays on the screen less than 200 ms, the slow end of one cycle of the perceptual processor, then the perception test shall fail. | Derived; Card, Moran and Newell 1983 |
+| EVID-37 | Unwanted | If an area of the screen shows more than 3 general flashes or red flashes in any second, as WCAG 2.2 defines them, then the perception test shall fail. | Design; WCAG 2.3.2 |
+| EVID-38 | Unwanted | If a short message that a perception test names stays on the screen less than 200 ms plus 343 ms for each of its words, the slow end of silent reading, then the perception test shall fail. | Derived; Card, Moran and Newell 1983; Brysbaert 2019 |
+| EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, rounded to 10 ms and at least 20 ms, and shall mark a frame that is shorter in the snapshot. | Design; GIF89a |
+| EVID-41 | Unwanted | If a perception test names two changes to notice and the second change is gone from the screen less than 500 ms after the first change came, then the perception test shall fail. | Derived; Raymond, Shapiro and Arnell 1992 |
+| EVID-42 | Event    | When the agent sets a value of the timing blueprint from practice that differs from a value of research, the agent shall show both values as an A/B pair of GIFs in one comment of the draft pull request, so that the user chooses. | User, 2026-12-10 |
 
 ### Tests
 
 **`a_short_state_fails_its_perception_test`** (unit test; verifies EVID-36, EVID-38)
 
-- Given a scenario where a state to notice shows for 150 ms and a message of 3 words for 600 ms.
+- Given a scenario where a state to notice shows for 150 ms and a message of 3 words for 1 s.
 - When its perception test runs.
-- Then it fails and names both, with their times and the limits of 200 ms and 956 ms.
+- Then it fails and names both, with their times and the limits of 200 ms and 1,229 ms.
 
 **`a_fast_blink_fails_its_perception_test`** (unit test; verifies EVID-37)
 
-- Given a scenario where an area goes from dark to light and back 4 times in one second, and
-  another area 3 times.
+- Given a scenario where an area goes from dark to light and back 4 times in one second, by a
+  change of relative luminance of 0.5, and another area 3 times.
 - When its perception test runs.
 - Then it fails, names the first area and the count 4, and does not name the second area.
 
 **`a_second_change_in_the_blink_fails`** (unit test; verifies EVID-41)
 
-- Given a scenario with two changes to notice, 300 ms apart, and another with two 700 ms apart.
+- Given a scenario where a second change to notice comes 300 ms after the first and is gone 100 ms
+  later, and another where the second change stays.
 - When their perception tests run.
 - Then the first fails and names both changes; the second passes.
 
 **`a_gif_keeps_the_times_of_its_frames`** (unit test; verifies EVID-35, EVID-39)
 
-- Given the snapshot of a perception test with frames of 10 ms, 120 ms and 600 ms.
+- Given the snapshot of a perception test with frames of 10 ms, 120 ms, 600 ms and 125 ms.
 - When the test renderer draws the GIF.
-- Then the frames show for 20 ms (marked), 120 ms and 600 ms.
+- Then the frames show for 20 ms (marked), 120 ms and 600 ms; a frame of 125 ms shows for 130 ms.
 
 ## Sources
 
-- Card, Moran and Newell, The Psychology of Human-Computer Interaction, Erlbaum, 1983: the Model
-  Human Processor.
+- Card, Moran and Newell, The Psychology of Human-Computer Interaction, Erlbaum, 1983.
 - Miller, Response time in man-computer conversational transactions, AFIPS Fall Joint Computer
   Conference, 1968.
 - Card, Robertson and Mackinlay,
-  [The Information Visualizer](https://courses.ischool.berkeley.edu/i213/s99/Readings/p181-card.pdf),
-  CHI 1991; summed up by Nielsen,
+  [The Information Visualizer, an Information Workspace](https://courses.ischool.berkeley.edu/i213/s99/Readings/p181-card.pdf),
+  CHI 1991; Nielsen, Usability Engineering, 1993, summed up in
   [Response Times: The 3 Important Limits](https://www.nngroup.com/alertbox/response-times.html).
 - Raymond, Shapiro and Arnell, Temporary suppression of visual processing in an RSVP task: an
   attentional blink?, Journal of Experimental Psychology: Human Perception and Performance, 1992.
-- Potter, Wyble, Hagmann and McCourt,
-  [Detecting meaning in RSVP at 13 ms per picture](https://pubmed.ncbi.nlm.nih.gov/24374558/),
-  Attention, Perception, and Psychophysics, 2014.
 - Brysbaert, How many words do we read per minute? A review and meta-analysis of reading rate,
   Journal of Memory and Language 109, 2019,
   [doi:10.1016/j.jml.2019.104047](https://doi.org/10.1016/j.jml.2019.104047).
-- W3C, [Understanding SC 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)
-  and [Understanding SC 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide).
+- W3C, [Understanding SC 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html),
+  [Understanding SC 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide) and
+  Understanding SC 2.2.1.
+- CompuServe, Graphics Interchange Format, Version 89a, 1990.

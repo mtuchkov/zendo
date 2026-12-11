@@ -9,11 +9,14 @@ note: "Draft on the request of the user on 2026-12-10. Not reviewed by the user.
 
 This guide gives the timing values that the design of a panel of zendo starts from. The Design
 sections of the specifications refer to it. The perception tests check the values that come from
-research ([Perception](../zendo/visual-evidence-perception.md), EVID-36 to EVID-41).
+research ([Perception](../zendo/visual-evidence-perception.md), EVID-36, EVID-37, EVID-38 and
+EVID-41).
 
 Each value has a strength:
 
 - **Research**: an experiment, a model from experiments, or a meta-analysis.
+- **Synthesis**: a summary of research by its authors, such as the limits of 0.1 s, 1 s and 10 s.
+- **Derived**: a limit that this project takes from research; the row names the research.
 - **Standard**: a standard that rests on research.
 - **Practice**: a value of design systems and of common terminal programs. A practice value is a
   default. Where it differs from a research value, the draft pull request shows both as an A/B
@@ -23,14 +26,15 @@ Each value has a strength:
 
 | Moment | Value | Strength | Source |
 | ------ | ----- | -------- | ------ |
-| The screen answers a key or a click | the next frame, at most 100 ms | Research | Miller 1968; Card, Robertson and Mackinlay 1991; [Responsiveness](../zendo/responsiveness.md) |
-| A busy mark shows | when the action takes more than 1 s | Research | Card, Robertson and Mackinlay 1991 |
-| A busy mark, once shown, stays | at least 200 ms | Research | Card, Moran and Newell 1983 |
-| Progress shows as a percent or as steps | when the action takes more than 10 s | Research | Card, Robertson and Mackinlay 1991; Myers 1985 |
-| A short message stays | at least 200 ms and 252 ms for each word | Research | Brysbaert 2019; EVID-38 |
+| The screen answers a key or a click | the next frame, at most 100 ms | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993; [Responsiveness](../zendo/responsiveness.md) |
+| A busy mark shows | when the action takes more than 1 s | Derived | Nielsen 1993: below 1 s no special feedback is needed |
+| A busy mark, once shown, stays | at least 200 ms | Derived | Card, Moran and Newell 1983 |
+| Progress shows as a percent or as steps | when the action takes more than 10 s | Synthesis and research | Card, Robertson and Mackinlay 1991; Myers 1985 |
+| A short message stays | at least 200 ms plus 343 ms for each word | Derived | Brysbaert 2019; EVID-38 |
+| A message that leaves by itself | a way to keep it longer | Standard | WCAG 2.2, 2.2.1 |
 | An error message stays | until the user acts on it | Practice | Common design systems |
-| Two changes that the user must notice | at least 500 ms apart, or one change | Research | Raymond, Shapiro and Arnell 1992; EVID-41 |
-| An area flashes | at most 3 times in any second | Standard | WCAG 2.2, 2.3.1 and 2.3.2; EVID-37 |
+| A second change that the user must notice | stays until at least 500 ms after the first, or the two merge into one | Derived | Raymond, Shapiro and Arnell 1992; EVID-41 |
+| An area flashes (general or red flash) | at most 3 times in any second | Standard | WCAG 2.2, 2.3.1 and 2.3.2; EVID-37 |
 | Motion that runs beside other content for more than 5 s | a setting stops it | Standard | WCAG 2.2, 2.2.2 |
 | One frame of a spinner | 80 to 120 ms | Practice | Common terminal spinners |
 | The cursor blinks | 530 ms on, 530 ms off | Practice | The default of common terminals |
@@ -44,24 +48,26 @@ Each value has a strength:
 - Merge changes. When two states would follow each other within 500 ms, show the end state only.
 - Keep the busy mark quiet. A spinner is one cell or a few cells; it changes its glyph, not the
   brightness of an area, so it is no flash in the sense of WCAG.
-- Give time to read. A message that leaves by itself stays at least its reading time (EVID-38);
-  a message that needs an answer stays until the answer.
+- Give time to read. A message that leaves by itself stays at least its reading time (EVID-38),
+  and the user can keep it longer; a message that needs an answer stays until the answer.
 - Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
   has a setting that stops it.
 
 ## A/B candidates
 
-These practice values differ from a research value. A change that sets one of them shows both
-values as an A/B pair (EVID-42):
+These practice values differ from a value of research or derived from it. A change that sets one of
+them shows both values as an A/B pair (EVID-42):
 
-| Moment | Research | Practice |
-| ------ | -------- | -------- |
-| A busy mark, once shown, stays | 200 ms, one slow cycle of perception | 500 ms, the minimum time of a loading mark in design systems |
-| A busy mark shows | after 1 s, the limit of the flow of thought | after 300 to 400 ms, so that the user sees that the key had an effect |
+| Moment | Research or derived | Practice |
+| ------ | ------------------- | -------- |
+| A busy mark, once shown, stays | 200 ms, the slow end of one cycle of perception | 500 ms, the minimum time of a loading mark in design systems |
+| A short message of one word stays | 543 ms, the reading time at the slow end | about 3 s (SAP Fiori), 4 to 10 s (Material snackbar) |
 
 ## Sources
 
 The research sources are in [Perception](../zendo/visual-evidence-perception.md). In addition:
+
+- Nielsen, Usability Engineering, Academic Press, 1993: the limits of 0.1 s, 1 s and 10 s.
 
 - Myers, The importance of percent-done progress indicators for computer-human interfaces, CHI 1985.
 - Val Head, [How fast should your UI animations be?](https://valhead.com/?p=2978)
