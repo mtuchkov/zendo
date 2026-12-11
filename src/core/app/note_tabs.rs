@@ -217,6 +217,43 @@ pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: b
 
 /// A tab of a file outside the checkout of the session and outside the notes folder (TABS-6).
 pub fn tab_outside(app: &App, path: &str) -> bool {
-    let p = app.cfg.root.join(path);
+    let p = crate::core::app::version::lexical(&app.cfg.root.join(path));
     crate::core::app::version::doc_rel(app, &p).is_none() && !p.starts_with(&app.docs.files().store().dir)
 }
+
+/// The paths of the tabs of the active session and the active index; the active tab holds the
+/// document on the screen, also before the tick writes it (TABS-4).
+pub(crate) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
+    let tabs = tabs(app);
+    let mut paths: Vec<String> = tabs.map(|t| t.docs().iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
+    let active = tabs.map_or(0, |t| t.index().min(paths.len().saturating_sub(1)));
+    match (shown_tab(app, pass), paths.get_mut(active)) {
+        (Some(live), Some(p)) => *p = live,
+        (Some(live), None) => paths.push(live),
+        _ => {}
+    }
+    (paths, active)
+}
+
+/// The paths of the tabs, of their history and of the last documents that a state file of an
+/// older zendo keeps with `.` or `..` in them: the key of their file, as a link gives it now
+/// (TABS-1, TABS-13, TABS-14). The tabs merge two tabs that hold one file. The core folds `..` by
+/// the letters of the path, with no look at the disk: an old key through a linked folder
+/// (`link/..`) names another file then, and its tab says that its file is not here. A link to the
+/// file opens it again with the key that the runtime resolved (`docs::link_find::real`); the old
+/// keys are cleaned once, at the start that reads them.
+pub(crate) fn clean_keys(app: &App, state: &mut crate::setup::state::State) {
+    let key = |path: &mut String| {
+        if path.split('/').any(|part| part == "." || part == "..") {
+            *path = crate::core::app::version::doc_key(app, Path::new(path.as_str()));
+        }
+    };
+    for tabs in state.session_tabs.values_mut() {
+        tabs.docs.iter_mut().for_each(|d| key(&mut d.path));
+        tabs.history.places.iter_mut().for_each(|v| key(&mut v.place.path));
+    }
+    state.session_docs.values_mut().for_each(|d| key(&mut d.path));
+}
+
+#[path = "tab_colors.rs"]
+pub mod colors;

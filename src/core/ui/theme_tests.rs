@@ -96,3 +96,41 @@ fn each_theme_has_a_danger_color_of_its_own() {
         assert!(contrast(t.danger, t.bg) >= 3.0, "{}: the name of the tab reads", t.name);
     }
 }
+
+/// The hue of an RGB color in degrees, 0 to 360; none for a gray.
+fn hue(c: Color) -> Option<f64> {
+    let Color::Rgb(r, g, b) = c else { panic!("{c:?} is not RGB") };
+    let (r, g, b) = (f64::from(r), f64::from(g), f64::from(b));
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let d = max - min;
+    let h = match () {
+        () if d < 1.0 => return None,
+        () if max == r => (g - b) / d,
+        () if max == g => (b - r) / d + 2.0,
+        () => (r - g) / d + 4.0,
+    };
+    Some((h * 60.0).rem_euclid(360.0))
+}
+
+/// The distance of two hues around the circle, 0 to 180 degrees.
+fn hue_apart(a: f64, b: f64) -> f64 {
+    let d = (a - b).abs() % 360.0;
+    d.min(360.0 - d)
+}
+
+// TABS-22, TABS-23: the foreign color of a tab that the checkout holds but does not own is a color
+// of its own, clearly other than the danger color, and the tab reads both ways: its name in the
+// background color on it while the tab is active, and its name in it on the background while not.
+#[test]
+fn each_theme_has_a_foreign_color_other_than_the_danger_color() {
+    for t in THEMES.into_iter().chain(THEMES.iter().map(Theme::on_float)) {
+        assert!(![t.acc, t.acc2, t.acc3, t.fg, t.dim, t.add, t.del, t.danger].contains(&t.foreign), "{}", t.name);
+        let (foreign, danger) = (hue(t.foreign).expect("the foreign color has a hue"), hue(t.danger).expect("the danger color has a hue"));
+        assert!(hue_apart(foreign, danger) >= 30.0, "{}: the foreign hue {foreign:.0} is too near the danger hue {danger:.0}", t.name);
+        for accent in [t.acc, t.acc2].into_iter().filter_map(hue) {
+            assert!(hue_apart(foreign, accent) >= 30.0, "{}: the foreign hue {foreign:.0} is too near the tab accent {accent:.0}", t.name);
+        }
+        // One ratio for both ways: the name in `bg` on the foreign color, and in it on `bg`.
+        assert!(contrast(t.foreign, t.bg) >= 4.5, "{}: the name of the tab reads", t.name);
+    }
+}

@@ -77,14 +77,25 @@ fn headings(text: &str) -> impl Iterator<Item = (usize, &str)> {
     })
 }
 
-/// The file of a path: from home, absolute, or in the first base that has it.
+/// The file of a path: from home, absolute, or in the first base that has it. A path through `..`
+/// is the file that the disk resolves, also through a linked folder (`real`).
 fn find_file(path: &str, bases: &[PathBuf], home: Option<&Path>) -> Option<PathBuf> {
     let p = match path.strip_prefix("~/") {
         Some(rest) => vec![home?.join(rest)],
         None if Path::new(path).is_absolute() => vec![PathBuf::from(path)],
         None => bases.iter().map(|b| b.join(path)).collect(),
     };
-    p.into_iter().find(|p| p.is_file())
+    let found = p.into_iter().find(|p| p.is_file())?;
+    Some(if found.components().any(|c| c == std::path::Component::ParentDir) { real(&found, bases) } else { found })
+}
+
+/// The real file of `path`, in the spelling of the last base that holds it, as the root of the
+/// repository, else its real path: the core takes `name/..` out of a path by its letters, which
+/// through a linked folder names another file (LINK-2).
+fn real(path: &Path, bases: &[PathBuf]) -> PathBuf {
+    let Ok(file) = std::fs::canonicalize(path) else { return path.to_path_buf() };
+    let held = |base: &PathBuf| std::fs::canonicalize(base).ok().and_then(|real| file.strip_prefix(real).ok().map(|rest| base.join(rest)));
+    bases.iter().rev().find_map(held).unwrap_or(file)
 }
 
 /// The note whose file name ends with `name` (NOTE-11), the first by name. A backup `name~~` of

@@ -186,7 +186,10 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     state.tree_view.clear();
     state.tree_all = false;
     app.picker.update(crate::core::picker::Msg::Show(theme::index_of(&state.theme)));
+    crate::core::app::note_tabs::clean_keys(app, &mut state);
     app.state = *state;
+    // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).
+    crate::core::app::note_tabs::colors::tabs_go(app, cmds);
     app.docs.update(crate::core::docs::Msg::TabsLoaded(app.state.session_tabs.clone()));
     app.docs.update(crate::core::docs::Msg::Logs(LogsMsg::Loaded(crate::core::app::writes::writes_msg::SavedLogs(logs))));
     let drafts = app.state.drafts.clone();

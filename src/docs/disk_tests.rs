@@ -198,3 +198,22 @@ fn the_files_of_the_repository_have_no_backup_of_zendo() {
     assert_eq!(files, [PathBuf::from("docs/a.md"), PathBuf::from("docs/b.md~")]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TABS-22: the look stamps each file that it lists to stamp: when it changed last and how long it
+// is, or none where it is not there; an edit of the same file gives another stamp.
+#[test]
+fn the_look_stamps_the_files_that_it_lists() {
+    let root = repo("stamps");
+    let rules = root.join(".gitignore");
+    std::fs::write(&rules, "/target\n").unwrap();
+    let missing = root.join("docs/.gitignore");
+    let stamps = || look(&Look { root: root.clone(), notes: root.join("docs/notes"), stamp: vec![rules.clone(), missing.clone()], ..Look::default() }).stamps;
+    let before = stamps();
+    assert_eq!(before.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>(), [rules.clone(), missing.clone()]);
+    assert_eq!(before[0].1.map(|(_, len)| len), Some(8));
+    assert_eq!(before[1].1, None, "a file that is not there");
+    std::fs::write(&rules, "*.gen.md\n").unwrap();
+    assert_ne!(stamps()[0].1, before[0].1, "the edit of the same file");
+    assert_eq!(look(&Look { root: root.clone(), notes: root.join("docs/notes"), ..Look::default() }).stamps, [], "no file to stamp");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -25,6 +25,8 @@ pub enum Task {
     Step,
     /// The scan or a read of a window of the large document `0` (A6b draft).
     Large(u64, crate::core::docs::large::Part),
+    /// Whose files the tabs of an agent session show: each session has its own tickets.
+    TabsWhose(usize),
 }
 
 impl Cmd {
@@ -40,6 +42,7 @@ impl Cmd {
             Cmd::FindLink { ticket, .. } => Some((Task::Link, *ticket)),
             Cmd::OpenChip { session, ticket, .. } => Some((Task::Chip(*session), *ticket)),
             Cmd::Large(command) => Some(command.task()),
+            Cmd::TabsWhose { session, ticket, .. } => Some((Task::TabsWhose(*session), *ticket)),
             _ => None,
         }
     }

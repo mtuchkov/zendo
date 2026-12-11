@@ -19,7 +19,7 @@ impl Ticket {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Latest<T> {
     value: T,
     waiting: Option<Ticket>,

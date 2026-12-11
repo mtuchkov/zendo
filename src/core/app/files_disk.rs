@@ -65,6 +65,7 @@ impl Files {
         self.worktrees = seen.worktrees;
         self.absent = seen.absent;
         self.first_words = seen.prompt;
+        self.rule_stamps = seen.stamps;
         self.branches.extend(seen.branches);
         let here = seen.open.filter(|(path, _)| self.current.as_ref() == Some(path));
         self.missing = here.as_ref().filter(|(_, there)| !there).map(|(path, _)| path.clone());
@@ -98,6 +99,16 @@ impl Files {
     /// about counts as there: the next look tells.
     pub fn is_there(&self, path: &Path) -> bool {
         !self.absent.contains(path)
+    }
+
+    /// When the head of git moved last, as the last look found it.
+    pub fn head_moved(&self) -> Option<SystemTime> {
+        self.git
+    }
+
+    /// The stamps of the files of the rules of git, as the last look found them (TABS-22).
+    pub fn rule_stamps(&self) -> &[(PathBuf, Option<(SystemTime, u64)>)] {
+        &self.rule_stamps
     }
 
     /// The paths that the screen names and that the last look did not find.

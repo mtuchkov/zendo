@@ -22,6 +22,8 @@ pub struct Look {
     pub sessions: usize,
     /// The paths that the screen names: the look tells which ones are not there.
     pub exist: Vec<PathBuf>,
+    /// The files to stamp: the rules of git that the colors of the tabs depend on (TABS-22).
+    pub stamp: Vec<PathBuf>,
     /// The number of the look, which its answer has too: the core tells an answer that is
     /// older than one that it has, and the answer to a look that it asked for (TICKET-1).
     pub number: u64,
@@ -60,6 +62,8 @@ pub struct Seen {
     pub prompt: Option<String>,
     /// When the head of git moved last, in the checkout of the open document, else of the root.
     pub git: Option<SystemTime>,
+    /// Each file of `stamp`, with when it changed last and how long it is; none: not there.
+    pub stamps: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
     /// The number of the look that this is the answer to.
     pub number: u64,
 }
@@ -80,6 +84,7 @@ pub fn look(look: &Look) -> Seen {
         absent: look.exist.iter().filter(|path| !path.exists()).cloned().collect(),
         prompt: std::fs::read_to_string(crate::setup::state::prompt_file(&look.root)).ok(),
         git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
+        stamps: look.stamp.iter().map(|path| (path.clone(), file_stamp(path))).collect(),
         number: look.number,
     }
 }
@@ -97,8 +102,12 @@ fn backups(entries: &[std::fs::DirEntry], open: Option<&Path>) -> BTreeMap<PathB
 
 /// When `file` and its backup changed last, and how long they are.
 fn stamp(file: &Path) -> Stamp {
-    let of = |path: &Path| std::fs::metadata(path).ok().map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
-    Stamp { file: of(file), backup: of(&crate::atomic::backup_for(file)) }
+    Stamp { file: file_stamp(file), backup: file_stamp(&crate::atomic::backup_for(file)) }
+}
+
+/// When `path` changed last, and how long it is; none: it is not there.
+fn file_stamp(path: &Path) -> Option<(SystemTime, u64)> {
+    std::fs::metadata(path).ok().map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
 }
 
 /// The structure file of `root` as it is now.

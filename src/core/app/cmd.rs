@@ -150,6 +150,8 @@ pub enum Cmd {
     WriteKeys { config: PathBuf, profile: Option<String>, target: rekey::KeyTarget, keys: Vec<KeySeq>, word: String },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
     Lsp(crate::core::lsp::LspCmd),
+    /// Tell whose file each tab of `files` of agent session `session` shows (TABS-21, TABS-22).
+    TabsWhose { session: usize, ticket: Ticket, files: crate::core::tabs::whose::Files },
 }
 
 /// What the find panel asks of its service.

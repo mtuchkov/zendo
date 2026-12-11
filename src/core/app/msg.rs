@@ -182,6 +182,8 @@ pub enum Msg {
     KeysWritten { word: String, result: Result<Box<KeysNow>, String> },
     /// The languages of a checkout, or an event of a language server (ADR 0037).
     Lsp(crate::core::lsp::News),
+    /// Whose each file of the question `ticket` of the tabs of session `session` is (TABS-21).
+    TabsWhose { session: usize, ticket: Ticket, files: crate::core::tabs::whose::Files, whose: Vec<crate::core::tabs::whose::Whose>, rules: Vec<PathBuf> },
 }
 
 /// The keymap after a write of keys, read again from the config.
@@ -283,6 +285,7 @@ impl Msg {
             Msg::KeysWritten { .. } => "KeysWritten",
             Msg::Large(_) => "Large",
             Msg::Lsp(_) => "Lsp",
+            Msg::TabsWhose { .. } => "TabsWhose",
             // The messages that `kind` names itself.
             Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::CommandFailed { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
             Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Pulse | Msg::Highlighted | Msg::Diffed(..) | Msg::DiffFailed(_) | Msg::DeltaTold { .. } | Msg::Drawn { .. } | Msg::Frame => self.kind(),

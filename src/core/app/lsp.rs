@@ -15,7 +15,7 @@ pub(crate) fn of_config(user: &crate::setup::config::UserConfig) -> crate::core:
 }
 
 /// The checkout of agent session `n`: its worktree, or the main checkout while it has none.
-fn checkout_of(app: &App, n: usize) -> PathBuf {
+pub(crate) fn checkout_of(app: &App, n: usize) -> PathBuf {
     app.docs.files().worktree_of(n).map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt))
 }
 

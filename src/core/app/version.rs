@@ -8,9 +8,9 @@ use crate::setup::state::LastDoc;
 pub use super::peek::{Other, Peek};
 
 /// The path of a file of the repo without its worktree: `.worktrees/1/docs/a.md` → `docs/a.md`.
-/// None outside the repo.
+/// None outside the repo, also for a path that goes out of it through `..`.
 pub fn doc_rel(app: &App, p: &Path) -> Option<String> {
-    let rel = p.strip_prefix(&app.cfg.root).ok()?.to_string_lossy().into_owned();
+    let rel = lexical(p).strip_prefix(&app.cfg.root).ok()?.to_string_lossy().into_owned();
     Some(worktree::split(&rel).map_or(rel.clone(), |(_, rest)| rest.to_string()))
 }
 
@@ -30,7 +30,7 @@ pub fn session_path(app: &App, p: &Path) -> PathBuf {
 pub(crate) fn holds(app: &App, session: usize, p: &Path) -> bool {
     let Some(doc) = doc_rel(app, p) else { return true };
     let checkout = app.docs.files().worktree_of(session).map_or_else(|| app.cfg.root.clone(), |wt| app.cfg.root.join(wt));
-    checkout.join(doc) == p
+    checkout.join(doc) == lexical(p)
 }
 
 /// The file of a new note: in the notes folder of the checkout of the session; the notes of a
@@ -205,8 +205,26 @@ fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
 /// The key of a document in the state: its path in the repo without the worktree, else its
 /// whole path.
 pub(crate) fn doc_key(app: &App, p: &Path) -> String {
-    let p = app.cfg.root.join(p);
+    let p = lexical(&app.cfg.root.join(p));
     doc_rel(app, &p).unwrap_or_else(|| p.display().to_string())
+}
+
+/// The path `p` without `.` and without `name/..`, with no look at the disk: a link can name a
+/// file through `..`, and the key of its tab names the file (TABS-6, TABS-21). Through a linked
+/// folder `link/..` is not the folder of the link, so it serves only paths with no link in them or
+/// paths that the runtime resolved already, as the target of a link (`docs::link_find`).
+pub fn lexical(p: &Path) -> PathBuf {
+    use std::path::Component;
+    p.components().fold(PathBuf::new(), |mut out, part| {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir if matches!(out.components().next_back(), Some(Component::Normal(_))) => drop(out.pop()),
+            // `..` of the root is the root.
+            Component::ParentDir if out.has_root() => {}
+            part => out.push(part),
+        }
+        out
+    })
 }
 
 #[cfg(test)]

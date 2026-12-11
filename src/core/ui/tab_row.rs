@@ -1,6 +1,7 @@
 //! The row of tabs over the note pane, in the row under the top line (docs/zendo/panes/tabs.md:
-//! TABS-5, TABS-6, TABS-12; ADR 0031).
+//! TABS-5, TABS-6, TABS-12; ADR 0031), with the colors of docs/zendo/panes/tab-colors.md.
 use super::*;
+use crate::core::tabs::whose::Whose;
 
 /// The close button of a tab, after its name (TABS-20).
 const CROSS: &str = " ×";
@@ -26,30 +27,22 @@ pub(crate) fn window(widths: &[u16], active: usize, width: u16) -> (usize, usize
     }
 }
 
-/// The paths of the tabs of the active session and the active index; the active tab holds the
-/// document on the screen, also before the tick writes it (TABS-4).
-fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
-    let tabs = crate::core::app::note_tabs::tabs(app);
-    let mut paths: Vec<String> = tabs.map(|t| t.docs().iter().map(|d| d.path.clone()).collect()).unwrap_or_default();
-    let active = tabs.map_or(0, |t| t.index().min(paths.len().saturating_sub(1)));
-    match (crate::core::app::note_tabs::shown_tab(app, pass), paths.get_mut(active)) {
-        (Some(live), Some(p)) => *p = live,
-        (Some(live), None) => paths.push(live),
-        _ => {}
-    }
-    (paths, active)
-}
-
 /// The style of a tab: the active one on the accent color, the others on the second accent as the
-/// buttons of the agent sessions that the chat does not show; a tab outside on the danger color
-/// (TABS-5, TABS-6).
-fn tab_style(t: &Theme, active: bool, outside: bool) -> Style {
-    match (outside, active) {
-        // An inactive tab outside: the danger ink on the page, told apart from the active one.
-        (true, false) => Style::new().bg(t.bg).fg(t.danger),
-        (true, true) => Style::new().bg(t.danger).fg(t.bg).add_modifier(Modifier::BOLD),
-        (false, true) => Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD),
-        (false, false) => Style::new().bg(t.acc2).fg(t.bg),
+/// buttons of the agent sessions that the chat does not show. A tab of a file outside the checkout
+/// of the session, also of another checkout, has the danger color; one of a file that the
+/// checkout holds but does not own the foreign color (TABS-5, TABS-6, TABS-21, TABS-22).
+fn tab_style(t: &Theme, active: bool, whose: Whose) -> Style {
+    let mark = match whose {
+        Whose::Outside => Some(t.danger),
+        Whose::Foreign => Some(t.foreign),
+        Whose::Ours => None,
+    };
+    match (mark, active) {
+        // An inactive marked tab: its ink on the page, told apart from the active one.
+        (Some(color), false) => Style::new().bg(t.bg).fg(color),
+        (Some(color), true) => Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD),
+        (None, true) => Style::new().bg(t.acc).fg(t.bg).add_modifier(Modifier::BOLD),
+        (None, false) => Style::new().bg(t.acc2).fg(t.bg),
     }
 }
 
@@ -62,7 +55,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
     let Some(note) = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r) else { return };
     // The right end is the one of the language server: the tabs fit in the rest (NAV-4).
     let server = draw_server(f, app, fr.now().instant, t, Rect { x: note.x, width: note.width, ..row });
-    let (paths, active) = tab_paths(app, pass);
+    let (paths, active) = crate::core::app::note_tabs::tab_paths(app, pass);
     if paths.is_empty() {
         return;
     }
@@ -81,7 +74,7 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
     }
     let mut x = area.x + if from > 0 { MARK } else { 0 };
     for i in from..to {
-        spans.extend([Span::styled(names[i].clone(), tab_style(t, i == active, crate::core::app::note_tabs::tab_outside(app, &paths[i]))), Span::raw(" ")]);
+        spans.extend([Span::styled(names[i].clone(), tab_style(t, i == active, crate::core::app::note_tabs::colors::whose(app, &paths[i]))), Span::raw(" ")]);
         let w = widths[i] - 1;
         if !cross.is_empty() {
             // The `×` and the space after it: the close button.

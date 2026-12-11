@@ -61,7 +61,8 @@ impl Driver {
     /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
     /// gets them from the system. The settings are read under the locks of the context (A3R-82).
     pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
-        let context = Context::new(config.root.clone());
+        // No rule of the global gitignore of the machine changes a test (TABS-22).
+        let context = Context { global_ignore: false, ..Context::new(config.root.clone()) };
         let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, config.agent_env.profile.as_deref()).cfg;
         crate::text::highlight::init(user.highlight.as_ref());
         let at = clock::now();

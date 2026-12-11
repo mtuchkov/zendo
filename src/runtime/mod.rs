@@ -25,6 +25,7 @@ pub mod pointer;
 mod perform_files;
 mod perform_forks;
 mod perform_backup;
+mod tab_whose;
 pub mod services;
 pub mod sources;
 pub(crate) mod tree_watch;

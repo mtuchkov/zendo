@@ -52,3 +52,16 @@ fn a_frozen_clock_moves_only_when_the_test_lets_time_pass() {
     assert_eq!(d.now().instant, at + std::time::Duration::from_millis(200));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TABS-22: the program reads the global gitignore of the user for the colors of the tabs; the
+// driver of the tests does not, so a rule of the developer's machine changes no test.
+#[test]
+fn the_driver_reads_no_global_gitignore() {
+    let root = crate::test_folder::temp("zendo-driver-global-ignore");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    assert!(super::Context::new(root.clone()).global_ignore, "the program");
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    assert!(!Driver::new(config).unwrap().context.global_ignore, "the driver of the tests");
+    let _ = std::fs::remove_dir_all(&root);
+}

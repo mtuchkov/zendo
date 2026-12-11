@@ -1,11 +1,9 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
-
 use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
-
 use super::perform_files as files;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
@@ -27,11 +25,13 @@ pub struct Context {
     pub decor: std::sync::Arc<std::sync::Mutex<crate::text::decor::Decor>>,
     /// A file longer than this opens from its windows, not read whole (A6b draft); a test lowers it.
     pub large: u64,
+    /// The global gitignore of the user counts for the tab colors (TABS-22); a test driver: off.
+    pub global_ignore: bool,
 }
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: crate::text::windows::BUDGET }
+        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: crate::text::windows::BUDGET, global_ignore: true }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -186,6 +186,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
         Cmd::Lsp(command) => super::lsp_servers::perform(command),
+        Cmd::TabsWhose { session, ticket, files } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &question, &prompt, image.as_deref());
             vec![Msg::ApiAnswer { question, result }]

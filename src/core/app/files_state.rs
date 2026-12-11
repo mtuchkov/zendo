@@ -85,6 +85,10 @@ pub struct Files {
     today: chrono::NaiveDate,
     /// When the head of git moved last, as the last look found it.
     git: Option<SystemTime>,
+    /// The answers of the walks of the tree that came: a walk follows the rules of git too.
+    tree_walks: u64,
+    /// The stamps of the files of the rules of git, as the last look found them (TABS-22).
+    rule_stamps: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
     /// No documents came yet: the newest note of the first ones is the open document.
     first: bool,
     /// `m` or `u` held in read mode: the version of `main` or of the disk (FILES-45, FILES-47).

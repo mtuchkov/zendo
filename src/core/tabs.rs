@@ -10,6 +10,8 @@ use std::collections::BTreeSet;
 #[path = "tabs_history.rs"]
 pub mod history;
 use history::{History, Went};
+#[path = "tabs_whose.rs"]
+pub mod whose;
 
 /// The most tabs of a session (TABS-17).
 pub const MAX_TABS: usize = 12;
@@ -23,6 +25,8 @@ pub struct Tabs {
     clock: u64,
     /// The navigation history of the session; it stays with the tabs (HIST-1, HIST-6).
     history: History,
+    /// Whose file each tab shows, as the runtime told it (TABS-21, TABS-22); not saved.
+    whose: whose::Classes,
 }
 
 /// A message of the tabs.
@@ -48,6 +52,8 @@ pub enum Msg {
     Go { forward: bool, here: Option<LastDoc>, gone: BTreeSet<String> },
     /// A rename or a move in zendo (TABS-14).
     Rename { old: String, new: String },
+    /// A message of whose files the tabs show (TABS-21, TABS-22).
+    Whose(whose::Msg),
 }
 
 /// What the tabs tell their parent.
@@ -59,11 +65,20 @@ pub enum Out {
     Changed,
     /// Where back or forward goes, and the documents that are gone (HIST-3, HIST-7).
     Went(Went),
+    /// Ask the runtime whose files the tabs show: the question `ticket`, and the older one that it
+    /// makes old (TABS-21, TABS-22, TICKET-6).
+    Ask { ticket: crate::core::shared::Ticket, replaced: Option<crate::core::shared::Ticket>, files: whose::Files },
 }
 
 impl From<&Saved> for Tabs {
     fn from(saved: &Saved) -> Tabs {
-        Tabs { docs: saved.docs.clone(), active: saved.active, used: saved.used.clone(), clock: saved.clock, history: History::from(&saved.history) }
+        let mut tabs = Tabs { docs: saved.docs.clone(), active: saved.active, used: saved.used.clone(), clock: saved.clock, history: History::from(&saved.history), whose: whose::Classes::default() };
+        // The paths of an older state file that name one file are one tab (TABS-2).
+        let mut seen = BTreeSet::new();
+        if !tabs.docs.iter().all(|d| seen.insert(d.path.clone())) {
+            tabs.dedupe();
+        }
+        tabs
     }
 }
 
@@ -88,6 +103,7 @@ impl Tabs {
                 self.rename(&old, &new);
                 false
             }
+            Msg::Whose(msg) => return self.whose.update(msg).map_or(Out::Same, |(ticket, replaced, files)| Out::Ask { ticket, replaced, files }),
         };
         if changed { Out::Changed } else { Out::Same }
     }
@@ -100,6 +116,11 @@ impl Tabs {
     /// The navigation history of the session (HIST-1).
     pub fn history(&self) -> &History {
         &self.history
+    }
+
+    /// Whose file each tab shows, as far as the runtime told it (TABS-21, TABS-22).
+    pub fn whose(&self) -> &whose::Classes {
+        &self.whose
     }
 
     /// The documents of the tabs, with their places.
