@@ -70,11 +70,22 @@ impl Follow {
         aim.min(self.speed * 2f64.powf(dt / DOUBLES)).max(SLOWEST)
     }
 
+    /// The first timer message of the scroll: it starts the clock of the motion.
+    fn starts(&mut self, now: Instant) -> bool {
+        self.at.is_none() && self.at.replace(now).is_none()
+    }
+
     /// The time of the next row at the speed of now; `now` before the first timer message.
     fn next_at(&self, now: Instant) -> Instant {
         let Some(at) = self.at else { return now };
         at + Duration::from_secs_f64(((1.0 - self.part) / self.speed).max(0.0)) + Duration::from_millis(1)
     }
+}
+
+/// The rows that a round of a step counts: the view, a screen above it and `AHEAD` screens below
+/// it, for a view of `h` rows from `start` (PANES-65).
+pub(super) fn counted(start: usize, h: usize) -> std::ops::Range<usize> {
+    start.saturating_sub(h)..start + h + AHEAD * h
 }
 
 impl ChatView {
@@ -117,39 +128,33 @@ impl ChatView {
     /// A timer message at `now` moves the scroll to the end in a view of `h` rows; only a timer
     /// message moves it, so the screen does not depend on the times of the fits (PANES-65,
     /// LAYOUT-3).
-    pub(super) fn follow_step(&mut self, threads: &mut Threads, h: usize, now: Instant) {
+    pub(super) fn follow_step(&mut self, threads: &Threads, h: usize, now: Instant) -> Vec<super::Out> {
         self.absorb(threads, self.freeze.rows.is_some());
         // A pane of no rows has no view to move: the scroll ends at the end.
         if h == 0 && self.follow.take().is_some() {
             self.scroll = 0;
         }
         if self.follow.is_none() {
-            return;
+            return vec![];
         }
-        let (room, lag) = self.counted_gap(threads, h);
+        self.follow_rounds(h, now, 0, threads)
+    }
+
+    /// The step of the scroll after its rounds: it moves over the rows below the view that are
+    /// counted, and its speed comes from the gap with the rows after them guessed by their texts
+    /// alone, so the speed is the same whatever the fits counted (PANES-65).
+    pub(super) fn follow_move(&mut self, h: usize, now: Instant, threads: &Threads) {
+        let bottom = self.view_start(rows_of(&self.freeze, &self.live, threads).len(), h) + h;
+        let ahead = self.freeze.key().and_then(|key| threads.get(key)).and_then(|th| th.laid().ahead(bottom + AHEAD * h - 1, &th.items));
+        let (room, lag) = ahead.map_or((self.scroll, self.scroll), |(end, guess)| (end.saturating_sub(bottom), end.saturating_sub(bottom) + guess + self.live.after.len()));
         if let Some(f) = &mut self.follow {
-            self.scroll -= f.step((room.min(self.scroll), lag), h, now);
+            let room = room.min(self.scroll);
+            // One new row comes in at the first timer message, as a stream shows it (PANES-60).
+            self.scroll -= if self.scroll == 1 && f.starts(now) { room } else { f.step((room, lag), h, now) };
         }
         if self.scroll == 0 {
             self.follow = None;
         }
-    }
-
-    /// The rows below the view that a step may pass, and the gap that gives its speed. The rows of
-    /// the view and of `AHEAD` screens below it are counted, again until no row moves, and the
-    /// rows after them are guessed by their texts alone: the speed is the same whatever the fits
-    /// counted, a step lays at most a few screens, and it moves only over counted rows (PANES-65).
-    fn counted_gap(&mut self, threads: &mut Threads, h: usize) -> (usize, usize) {
-        for _ in 0..crate::core::transcript::laid::settles(h) {
-            let start = self.view_start(rows_of(&self.freeze, &self.live, threads).len(), h);
-            if !self.settle(start.saturating_sub(h)..start + h + AHEAD * h, threads) {
-                break;
-            }
-            self.absorb(threads, false);
-        }
-        let bottom = self.view_start(rows_of(&self.freeze, &self.live, threads).len(), h) + h;
-        let ahead = self.freeze.key().and_then(|key| threads.get(key)).and_then(|th| th.laid().ahead(bottom + AHEAD * h - 1, &th.items));
-        ahead.map_or((self.scroll, self.scroll), |(end, guess)| (end.saturating_sub(bottom), end.saturating_sub(bottom) + guess + self.live.after.len()))
     }
 
     /// The time at which the view needs a timer message: the next row of its scroll to the end,

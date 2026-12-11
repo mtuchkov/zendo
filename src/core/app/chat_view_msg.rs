@@ -54,6 +54,8 @@ pub enum Msg {
     Drag { y: usize, h: usize, x: usize, free: bool },
     /// The edge scroll of a drag moves the selection by `by` rows (PANES-52).
     EdgeScroll(isize),
+    /// The parent laid the rows of the last `Settle`: the fit, the step or the read goes on.
+    Settled,
     /// The transcript gets the keys, or gives them back.
     Focus(bool),
     /// The selection of the transcript goes.
@@ -67,16 +69,19 @@ pub enum Msg {
 }
 
 /// What the view tells its parent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     /// The transcript did nothing with the key: the parent may.
     Unused,
+    /// Lay the items with a row in `rows` of the thread `key`, then send `Settled` (MODEL-7,
+    /// COMP-3).
+    Settle { key: String, rows: std::ops::Range<usize> },
 }
 
 impl ChatView {
     /// The message changes the view; the rows of the transcript are the laid rows of the thread in
-    /// `threads`, which a fit asks to lay the items of its window (MODEL-7).
-    pub fn update(&mut self, msg: Msg, threads: &mut Threads) -> Vec<Out> {
+    /// `threads`, whose items in its window a fit asks its parent to lay (MODEL-7, COMP-3).
+    pub fn update(&mut self, msg: Msg, threads: &Threads) -> Vec<Out> {
         // A scroll of the user, or the keys, stop the scroll to the end (PANES-61).
         if matches!(msg, Msg::ToEnd | Msg::Scroll { .. } | Msg::Wheel { .. } | Msg::Click { .. } | Msg::Drag { .. } | Msg::EdgeScroll(_) | Msg::Focus(true) | Msg::Key { .. } | Msg::Hide) {
             self.follow = None;
@@ -86,7 +91,7 @@ impl ChatView {
             Msg::Fit { key, width, height, hold, now } => {
                 self.live.at = Some(now);
                 self.view_rows(&key, width, hold, threads);
-                self.fit_rows(height, hold, threads);
+                return self.fit_rows(height, hold, threads);
             }
             Msg::After { rows, names } => (self.live.after, self.live.names) = (rows, names),
             Msg::Tail(rows) => self.tail = rows,
@@ -95,12 +100,13 @@ impl ChatView {
                     self.keep_places(threads);
                 }
             }
-            Msg::SettleSelection => self.settle_selection(threads),
+            Msg::SettleSelection => return self.selection_rounds(threads),
+            Msg::Settled => return self.settled(threads),
             Msg::Show => self.shown = true,
             Msg::Hide => self.shown = false,
             Msg::Pin(key) => self.pinned = Some(key),
             Msg::Unpin => self.pinned = None,
-            Msg::Follow { height, now } => self.follow_step(threads, height, now),
+            Msg::Follow { height, now } => return self.follow_step(threads, height, now),
             Msg::ToEnd => (self.scroll, self.jump) = (0, true),
             Msg::Replayed(key) if self.freeze.key() != Some(key.as_str()) => {}
             // The rows that come meanwhile have no reader, also during a scroll (PANES-66).

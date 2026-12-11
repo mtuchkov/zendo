@@ -6,7 +6,7 @@ parent: "panes.md"
 prev: "transcript-selection.md"
 next: "keymap.md"
 level: "how the view of the chat transcript follows new output: the scroll to the end, its speed, and what stops it"
-note: "From issue #153 and the decision of the user on 2026-12-10: the view at the end does not jump past rows that the user has not read; it drives to the end like a car. The values come from the timing skill .skills/ui-timing. Waits for the review of the user."
+note: "From issue #153 and the decision of the user on 2026-12-10: the view at the end does not jump past rows that the user has not read; it drives to the end like a car. The values come from the timing skill .skills/ui-timing. On 2026-12-11 the user chose that one new row comes in at the next timer message, so that the screen does not depend on the times of the fits. Waits for the review of the user."
 ---
 
 # The transcript follows new output
@@ -17,8 +17,9 @@ Next: [Keys, hints and help](keymap.md).
 ## The scroll to the end
 
 A view at the end of the thread does not jump to new output: a jump takes away rows before the user
-reads them, and the user loses their place (issue #153). The view keeps its rows, then drives to
-the end like a car (User, 2026-12-10):
+reads them, and the user loses their place (issue #153). One new row comes in at the next frame, as
+a stream shows it. For more rows, the view keeps its rows, then drives to the end like a car (User,
+2026-12-10):
 
 - It starts at one row each 200 ms, so that the first step is a move that the eye sees, not a
   jump: 200 ms is the slow end of one cycle of perception (Card, Moran and Newell 1983).
@@ -33,22 +34,29 @@ the end like a car (User, 2026-12-10):
 of the user, when the pane shows the transcript again, and during a replay of its history; another
 thread or width, and a pane of no rows, end the scroll (PANES-66, PANES-67).
 
-Only a timer message moves the scroll, over counted rows; its speed comes from counted rows and
-from guesses by the texts alone (PANES-65). So the screen does not depend on when the fits run
-(LAYOUT-3), a click reaches the row that shows, and a step lays a few screens at most (BUDGET-1).
+The frames of the scroll do not depend on when the rows of the thread are counted (PANES-65,
+LAYOUT-3), and a click reaches the row that shows.
 
 **What stops it.** A scroll of the transcript, a click or a drag in it, its keys, and a chat pane
-that closes stop the scroll; the view keeps its rows (PANES-58). Frozen rows do not scroll
+that closes stop the scroll; the view keeps its rows (PANES-61, PANES-58). Frozen rows do not scroll
 (PANES-51).
 
 ## Architecturally significant requirements
 
 | ID       | Pattern | Requirement | Source |
 | -------- | ------- | ----------- | ------ |
-| PANES-60 | Event   | When rows come below a view at the end of the thread whose rows are not frozen, the system shall keep the rows of the view, and shall then scroll the view to the end over more than one frame. | User, 2026-12-10 |
+| PANES-60 | Event   | When rows come below a view at the end of the thread whose rows are not frozen, the system shall keep the rows of the view in that frame; then it shall move the view by one row at the next frame for one row, and scroll the view to the end over more than one frame for more rows. | User, 2026-12-10, 2026-12-11 |
 | PANES-61 | Event   | When the user scrolls the transcript, clicks or drags in it, or gives it the keys, or the chat pane closes, during the scroll of PANES-60, the system shall stop that scroll, and the view shall keep its rows. | User, 2026-12-10 |
+| PANES-66 | Event   | When the user sends a question, the chat pane shows the transcript again, or a replay of the history of the thread comes, while the view is at the end or in the scroll of PANES-60, the system shall show the end of the thread at once, with no scroll. | Design |
 
 ### Acceptance tests
+
+**`one_new_row_comes_in_at_the_next_timer`** (unit test; verifies PANES-60)
+
+- Given a view at the end of a thread.
+- When one row comes, and then two rows.
+- Then the first frame keeps the rows, the one row shows at the next timer message, and the two rows
+  wait for the scroll.
 
 **`a_long_output_scrolls_to_the_end_over_time`** (unit test; verifies PANES-60)
 
@@ -82,19 +90,8 @@ that closes stop the scroll; the view keeps its rows (PANES-58). Frozen rows do 
 
 | ID       | Pattern    | Requirement | Source |
 | -------- | ---------- | ----------- | ------ |
-| PANES-62 | Ubiquitous | The scroll of PANES-60 shall start at one row each 200 ms and shall at most double its speed in each 200 ms. | User, 2026-12-10; Card, Moran and Newell 1983 |
+| PANES-62 | Ubiquitous | The system shall start the scroll of PANES-60 at one row each 200 ms, and shall at most double its speed in each 200 ms. | User, 2026-12-10; Card, Moran and Newell 1983 |
 | PANES-63 | State      | While the scroll of PANES-60 is more than one screen from the end, the system shall move the view toward the speed that closes the gap in 1 s, with no top speed. | User, 2026-12-10; Card, Robertson and Mackinlay 1991; Nielsen 1993 |
 | PANES-64 | State      | While the scroll of PANES-60 is one screen or less from the end, the system shall slow the view with a constant deceleration that stops it on the last row, and never slower than one row each 200 ms. | User, 2026-12-10 |
-| PANES-65 | Ubiquitous | The model shall hold the scroll of PANES-60, shall move it only at a timer message and only over counted rows, shall take its speed from counted rows and from guesses by the texts alone, and shall ask for a timer message at the time of its next row. | VIEW-9, VIEW-11, LAYOUT-3 |
-| PANES-66 | Event      | When the user sends a question, the chat pane shows the transcript again, or a replay of the history of the thread comes, while the view is at the end or in the scroll of PANES-60, the system shall show the end of the thread at once, with no scroll. | Design |
-| PANES-67 | Event      | When the chat pane shows another thread or width during the scroll of PANES-60, the system shall end that scroll and show the end of the thread. | Design |
-
-Tests that verify detailed requirements: `the_scroll_to_the_end_starts_slow_and_speeds_up`
-(PANES-62, PANES-63), `the_scroll_to_the_end_brakes_on_the_last_screen` (PANES-64),
-`one_new_row_comes_in_by_the_scroll`, `the_scroll_to_the_end_asks_for_a_timer`,
-`a_long_answer_scrolls_to_the_end_at_its_wakes`, `single_rows_and_bursts_under_a_stream` and
-`a_burst_of_items_under_a_stream`, `the_scroll_does_not_depend_on_the_counts_of_the_fits` and
-`a_pane_of_no_rows_ends_the_scroll` (PANES-65), `a_replay_of_another_thread_leaves_the_scroll`,
-`a_pane_away_during_the_scroll_shows_the_end_after` and
-`a_pane_that_shows_the_transcript_again_shows_the_end` (PANES-66), `another_thread_ends_the_scroll_to_the_end` and
-`another_thread_ends_the_scroll_to_the_end_of_the_old` (PANES-67).
+| PANES-65 | Ubiquitous | The system shall draw the same rows in each frame of the scroll of PANES-60, whatever the times at which the rows of the thread are counted, and shall draw each row of the scroll at its time. | VIEW-9, VIEW-11, LAYOUT-3 |
+| PANES-67 | Event      | When the chat pane shows another thread or width, or has no rows, during the scroll of PANES-60, the system shall end that scroll and show the end of the thread. | Design |
