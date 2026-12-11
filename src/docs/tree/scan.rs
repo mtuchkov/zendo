@@ -2,7 +2,7 @@
 //! walks the disk or asks git away from the UI loop, and the tree takes the answer only if it
 //! still waits for it (ADR 0009, ADR 0028, FILES-79).
 use super::walk::{Walk, Walked};
-use super::worktree::{Change, changes};
+use super::worktree::Change;
 use super::*;
 
 /// What the tree needs from the disk for its view.
@@ -47,36 +47,18 @@ pub struct Scanned {
     pub against: Option<String>,
 }
 
-/// Does a scan, with what the view makes of its files: it reads the disk and can run git, so it
-/// runs away from the UI loop.
-pub fn perform(scan: Scan) -> Scanned {
-    answer(scan).with_made()
-}
-
-/// Does a scan, without what the view makes of its files: what a source compares with its last
-/// answer.
-pub fn answer(scan: Scan) -> Scanned {
-    answer_walked(scan, false).0
-}
-
 /// Does a scan, without what the view makes of its files, with the walk and what it found: the
 /// folders that a watch follows (FILES-102). The changed view walks its worktree only when
-/// `folders` asks for them.
+/// `folders` asks for them; its changes come from git, which `runtime::tree_git` asks and adds.
 pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walked)>) {
-    let walk = Walk::of(&scan).filter(|_| folders || !matches!(scan.want, Want::Changes { .. }));
+    let changed = matches!(scan.want, Want::Changes { .. });
+    let walk = Walk::of(&scan).filter(|_| folders || !changed);
     let walked = walk.as_ref().map(Walk::all);
-    let (changed, against) = match &scan.want {
-        Want::Changes { worktree, base } => {
-            let dir = scan.root.join(worktree);
-            (Some(changes(&dir, base.as_deref())), Some(base.clone().unwrap_or_else(|| super::worktree::default_base(&dir).to_string())))
-        }
-        _ => (None, None),
-    };
     let (files, dirs) = match (&walk, &walked) {
-        (Some(walk), Some(walked)) if changed.is_none() => (walked.files.clone(), walk.dirs(walked)),
+        (Some(walk), Some(walked)) if !changed => (walked.files.clone(), walk.dirs(walked)),
         _ => (Vec::new(), Vec::new()),
     };
-    let found = Scanned { notes_files: notes_of(&scan), named_files: named_of(&scan), files, dirs, changes: changed, made: Made::default(), against, scan };
+    let found = Scanned { notes_files: notes_of(&scan), named_files: named_of(&scan), files, dirs, changes: None, made: Made::default(), against: None, scan };
     (found, walk.zip(walked))
 }
 
@@ -221,7 +203,7 @@ impl Tree {
     #[cfg(test)]
     pub fn scan_wait(&mut self, root: &Path) {
         if let Some(scan) = self.scan(root) {
-            self.scanned(perform(scan), Instant::now());
+            self.scanned(crate::runtime::tree_git::perform(scan), Instant::now());
         }
     }
 
