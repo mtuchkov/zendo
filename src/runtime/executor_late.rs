@@ -52,14 +52,6 @@ impl Executor {
 
 #[cfg(test)]
 impl Executor {
-    /// The music of a test opens the output that plays nothing, in place of the output of the
-    /// system: the test plays nothing, and the output opens at once, on a machine with a sound
-    /// server and on one with none, as a runner of CI (LOFI-11). Without it, the start of the loop
-    /// gets the message of the output only where a player of the system starts.
-    pub(crate) fn test_music(&self) {
-        self.services.borrow_mut().system_music = crate::music::Output::Test;
-    }
-
     /// No command runs or waits: no command in the lane, no write of a document, and no thread of
     /// a command or of a look of the core that holds a sender of the results. Each answer that
     /// these commands send to the results is there. It does not count what other ways answer: the

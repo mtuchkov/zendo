@@ -29,9 +29,6 @@ pub struct Services {
     pub telemetry: crate::telemetry::Telemetry,
     /// The player of the lofi music, with its audio thread.
     player: crate::music::Player,
-    /// The output that a start of the output of the system opens: that one, or in a test the
-    /// output that plays nothing and opens at once (LOFI-11).
-    pub(super) system_music: crate::music::Output,
 }
 
 impl Services {
@@ -41,7 +38,7 @@ impl Services {
         let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
-        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player, system_music: crate::music::Output::System }
+        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -153,10 +150,6 @@ impl Services {
             }
             Cmd::Record(event) => {
                 self.telemetry.record(event);
-                return None;
-            }
-            Cmd::Music(crate::music::Ask::Start(crate::music::Output::System)) => {
-                self.player.ask(crate::music::Ask::Start(self.system_music));
                 return None;
             }
             Cmd::Music(ask) => {

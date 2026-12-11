@@ -45,7 +45,7 @@ pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc:
 /// The loop on the terminal `term`, whose other bytes go to `out`, which the writer holds as
 /// `hold` says, with the executor of `begin`.
 pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>((term, out, hold): (ratatui::Terminal<B>, impl std::io::Write + Send + 'static, crate::runtime::frames::Hold), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
-    start.first.extend(started(app));
+    start.first.extend(started(app, start.music));
     let (results_tx, mut results) = mpsc::unbounded_channel();
     tell_the_sync(start, &results_tx);
     let size = term.size().ok();

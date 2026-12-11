@@ -25,11 +25,9 @@ fn never(command: Cmd, _: &Context) -> Vec<Msg> {
     Vec::new()
 }
 
-/// The executor of a test: the disk `never`, the music of a test, and the first commands of the
-/// start.
+/// The executor of a test: the disk `never`, and the first commands of the start.
 pub(super) fn begin_never(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(never, Context::default(), results);
-    executor.test_music();
     executor_run(&executor, std::mem::take(&mut start.first));
     executor
 }
@@ -58,9 +56,17 @@ const ONE_LIMIT: Duration = EXIT_LIMIT.saturating_add(Duration::from_millis(1500
 /// failed names its wait.
 pub(super) const ENDS_WITHIN: Duration = WITHIN.saturating_mul(4);
 
+/// The music of a test of the loop opens the output that plays nothing and opens at once: the
+/// core asks for it, and the start is the same on a machine with a sound server and on one with
+/// none, as a runner of CI, whose output tells nothing (LOFI-3).
+pub(super) fn plays_nothing(start: &mut Start) {
+    start.music = crate::music::Output::Test;
+}
+
 /// A run of the loop of `app` with `begin` until it ends: the result and the time it took.
 async fn timed<B: ratatui::backend::Backend<Error: 'static> + Send + 'static>(term: ratatui::Terminal<B>, app: &mut App, (keys, start): (&mut mpsc::UnboundedReceiver<Input>, &mut Start), begin: Begin) -> (Result<()>, Duration) {
     let begun = Instant::now();
+    plays_nothing(start);
     let run = run_on((term, std::io::sink(), Hold::EachFrame), app, keys, start, begin);
     (tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends"), begun.elapsed())
 }
@@ -207,6 +213,7 @@ async fn the_end_of_the_writer_wakes_the_loop() {
         wait_until("the loop waits with no timer", || waits_with_no_timer(before));
         let _ = gate.open();
     });
+    plays_nothing(&mut start);
     let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), takes, true, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_never);
     let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends when its writer ends");
     assert!(ended.is_err(), "the loop ends with the failure");
@@ -531,6 +538,7 @@ async fn scripted<T: Send + 'static>(app: &mut App, start: &mut Start, begin: Be
         let _ = keys_tx.send(quit_key());
         seen
     });
+    plays_nothing(start);
     let run = run_on((ratatui::Terminal::new(terminal).unwrap(), std::io::sink(), Hold::EachFrame), app, &mut keys, start, begin);
     let ended = tokio::time::timeout(ENDS_WITHIN, run).await.expect("the loop ends");
     let seen = tokio::task::spawn_blocking(move || seen.join()).await.unwrap().expect("the script thread");
