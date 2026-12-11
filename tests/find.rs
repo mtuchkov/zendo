@@ -153,17 +153,18 @@ async fn the_recent_files_stay_after_a_restart() {
 #[tokio::test]
 async fn the_row_shows_title_path_and_time() {
     let (root, mut a) = find_app("find-row");
+    let opened = chrono::Local::now();
     open(&mut a, &root, A);
+    let shown = chrono::Local::now();
     open(&mut a, &root, B);
     alt(&mut a, '/');
     draw(&mut a, 140, 40);
-    // The time that zendo recorded at the open, and a draw on that day: no clock of the test.
+    // The time that zendo recorded at the open is the time of the open; the row shows it, drawn on
+    // that day, so that a change of the minute or of the day during the test changes nothing.
     let item = a.docs.files().find().items().iter().find(|i| i.title == "Alpha").cloned();
     let at = item.and_then(|i| i.at).expect("the recent file Alpha has the time of its open");
-    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(140, 40)).unwrap();
-    term.draw(|f| a.draw_at(f, zendo::core::app::At { instant: std::time::Instant::now(), local: at })).unwrap();
-    let buf = term.backend().buffer().clone();
-    let screen: Vec<String> = (0..40).map(|y| (0..140).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
+    assert!(opened <= at && at <= shown, "Alpha opened between {opened} and {shown}, recorded {at}");
+    let screen = draw_at(&mut a, 140, 40, zendo::core::app::At { instant: std::time::Instant::now(), local: at });
     let row = screen.iter().find(|l| l.contains("Alpha")).unwrap_or_else(|| panic!("{}", screen.join("\n")));
     assert!(row.contains(A) && row.contains(&at.format("%H:%M").to_string()), "{row}, opened at {at}");
     let _ = std::fs::remove_dir_all(&root);
