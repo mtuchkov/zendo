@@ -151,6 +151,22 @@ zendo is built as a core that decides and a runtime that does
 - IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
   add an exception, a public field or a door into a model.
 
+## Boyscout review
+
+- Before a pull request leaves draft, the agent shall commit `.boyscout/pr-<number>.boyscout`,
+  written with the skill [.skills/zendo-boyscout/SKILL.md](.skills/zendo-boyscout/SKILL.md): the
+  evidence that an architect reviewed the change against the core and the runtime (part I), that a
+  reviewer reviewed it against the discipline of the requirements (part II), and that a critic
+  agreed with each part. The file is the report of this review, in place of a report in "Code
+  reviews".
+- The architect, the reviewer and the critics shall be persons, or agents with a new context, that
+  did not write the change; a critic shall not have written its fixes either.
+- WHEN the pull request changes a Rust file or a file of `docs/` after the reviewed commit, the
+  agent shall run the skill again.
+- The last commit of the skill shall delete each `.boyscout` file that `main` already holds.
+- `.githooks/boyscout.sh` checks it in CI (`.github/workflows/pr-requirements.yml`) for each pull
+  request that is not a draft.
+
 ## Tests
 
 - The agent shall use test-driven development: first a test that fails, then the code that makes
