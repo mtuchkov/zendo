@@ -15,12 +15,21 @@ async fn woke(notify: &tokio::sync::Notify, wait: Duration) -> bool {
     tokio::time::timeout(wait, notify.notified()).await.is_ok()
 }
 
-/// Runs `echo word` in the shell of slot `n`, and waits until the output of the command is on its
-/// screen. The output of each command before it went through the thread of the output first, with
-/// its wake, if any.
+/// What the shell prints for `printed(…, word)`: a sum that the shell computes, so that the typed
+/// command does not show it. A shell without line editing, as `dash`, the `/bin/sh` of Ubuntu,
+/// does not echo the text itself: the terminal echoes a text typed before the first prompt above
+/// that prompt, and the output then follows the prompt on its line.
+fn output_of(word: &str) -> String {
+    format!("{word}-42")
+}
+
+/// Runs `echo word-$((6*7))` in the shell of slot `n`, and waits until the output of the command is
+/// on its screen. The output of each command before it went through the thread of the output
+/// first, with its wake, if any.
 fn printed(s: &Sessions, n: usize, word: &str) {
-    s.write(n, format!("echo {word}\r").as_bytes());
-    crate::testing::waits::wait_until(&format!("the output {word} of the shell"), || s.text(n).lines().any(|line| line.trim_end() == word));
+    s.write(n, format!("echo {word}-$((6*7))\r").as_bytes());
+    let out = output_of(word);
+    crate::testing::waits::wait_until_telling(&format!("the output {out} of the shell"), || s.text(n).contains(&out), || format!("the screen:\n{}", s.text(n)));
 }
 
 // SUB-2, ASYNC-7: the output of a terminal wakes the loop only while the model watches its
@@ -47,7 +56,7 @@ async fn only_a_watched_terminal_wakes_the_loop() {
     printed(&s, n, "third");
     printed(&s, n, "third-done");
     assert!(!woke(&s.notify, Duration::ZERO).await, "the watch ended, and the output woke the loop");
-    assert!(s.text(n).contains("third"), "the screen of the service still follows the output: {}", s.text(n));
+    assert!(s.text(n).contains(&output_of("third-done")), "the screen of the service still follows the output: {}", s.text(n));
     s.stop_all();
     let _ = std::fs::remove_dir_all(&dir);
 }

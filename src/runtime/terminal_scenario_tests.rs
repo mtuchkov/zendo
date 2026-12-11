@@ -2,7 +2,7 @@
 //! gives to `update`, what the core asks for, and what the services do (MSG-1, MSG-2, CORE-3,
 //! ASYNC-1, ASYNC-2). Each loop writes the frame of the mouse of the process: the tests are serial
 //! with the other tests of the loop.
-use super::tests::{ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of, quit_key, two_notes, wait_until, waited_at_step, waits_so_far, waits_with_no_timer};
+use super::tests::{ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step, waits_so_far, waits_with_no_timer};
 use super::*;
 use crate::core::app::Cmd;
 use crate::runtime::frames::Hold;
@@ -145,10 +145,11 @@ fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
     Vec::new()
 }
 
-/// The executor of a test with the fake services that record.
+/// The executor of a test with the fake services that record, and the music of a test.
 fn recording_services(_: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(answers, Context::default(), results);
     executor.slow_services(look, walk);
+    executor.test_music();
     executor
 }
 
@@ -191,7 +192,7 @@ async fn each_event_becomes_one_message() {
         // The fake disk answers none of the other commands of the start: the cancel of an old load
         // of the notes, the tips, the play of the music, the highlights of an empty frame.
         let silent = ["Cancel(", "LoadTips", "Music(Play(", "Highlight("];
-        wait_until("the start settles", || start_settled(began, (&answered, &silent)));
+        wait_until_telling("the start settles", || start_settled(began, (&answered, &silent)), record_so_far);
         let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 7, row: 5, modifiers: KeyModifiers::NONE };
         let events = [key_of(KeyCode::Char('j'), KeyModifiers::NONE), input(Event::Paste("a pasted text".into())), input(Event::Mouse(click)), input(Event::Resize(100, 30))];
         // Each wait of the loop from the burst to its timer has that timer.
@@ -235,8 +236,9 @@ fn updates_now() -> Vec<(&'static str, String)> {
 }
 
 /// The commands of the start that get an answer with any disk of a test, and the kind of the
-/// message of each answer: the start of the music tells its output. A test whose disk answers
-/// more (`answers`) adds its commands.
+/// message of each answer: the start of the music tells its output, which is the output of a test
+/// (`Executor::test_music`), so that it opens on each machine. A test whose disk answers more
+/// (`answers`) adds its commands.
 const STARTS: [(&str, &str); 1] = [("Music(Start(", "MusicOutput")];
 
 /// Each command of the record that gets an answer has it: the source of the disk told its facts
@@ -275,6 +277,16 @@ fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str]))
     settled
 }
 
+/// The record so far, for the failure of a wait: the messages that `update` took (the start of
+/// each), the commands that the core asked for, and its subscriptions to the sources.
+fn record_so_far() -> String {
+    let record = lock(&RECORD);
+    let did = record.as_deref().unwrap_or_default();
+    let took: Vec<String> = updates(did).into_iter().map(|(kind, msg)| format!("{kind}: {}", msg.chars().take(100).collect::<String>())).collect();
+    let subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().collect();
+    format!("the messages: {took:#?}\nthe commands: {:#?}\nthe subscriptions: {subs:#?}", asked_of(did))
+}
+
 /// The place of the last `update` of `kind` in `got`.
 fn last_of(got: &[(&'static str, String)], kind: &str) -> Option<usize> {
     got.iter().rposition(|(k, _)| *k == kind)
@@ -309,7 +321,7 @@ async fn an_idle_loop_does_not_wake() {
         // The disk of `begin_never` answers none of the other commands of the start: the tips, the
         // play of the music, the writes of the state, the highlights of an empty frame.
         let silent = ["LoadTips", "Music(Play(", "Write { file: State", "Highlight("];
-        wait_until("the start settles", || start_settled(last(), (&STARTS, &silent)));
+        wait_until_telling("the start settles", || start_settled(last(), (&STARTS, &silent)), record_so_far);
         let idle = (waits_so_far(), steps());
         let sent = Instant::now();
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));

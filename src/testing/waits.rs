@@ -9,10 +9,18 @@ use std::time::Instant;
 pub(crate) const WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Waits until `done` holds, trying again each 10 ms, at most `WITHIN`; the failure names `what`.
-pub(crate) fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+pub(crate) fn wait_until(what: &str, done: impl FnMut() -> bool) {
+    wait_until_telling(what, done, String::new);
+}
+
+/// Waits as `wait_until`; the failure also tells `seen`, what the test sees at the deadline, so
+/// that a failure on another machine explains itself.
+pub(crate) fn wait_until_telling(what: &str, mut done: impl FnMut() -> bool, seen: impl FnOnce() -> String) {
     let end = Instant::now() + WITHIN;
     while !done() {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
+        if Instant::now() >= end {
+            panic!("not within {WITHIN:?}: {what}\n{}", seen());
+        }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }

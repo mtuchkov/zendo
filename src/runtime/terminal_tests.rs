@@ -25,9 +25,11 @@ fn never(command: Cmd, _: &Context) -> Vec<Msg> {
     Vec::new()
 }
 
-/// The executor of a test: the disk `never`, and the first commands of the start.
+/// The executor of a test: the disk `never`, the music of a test, and the first commands of the
+/// start.
 pub(super) fn begin_never(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(never, Context::default(), results);
+    executor.test_music();
     executor_run(&executor, std::mem::take(&mut start.first));
     executor
 }
@@ -45,7 +47,7 @@ pub(super) fn quit_key() -> Input {
 }
 
 /// The waits of the tests, shared with the other tests of the crate.
-pub(super) use crate::testing::waits::{WITHIN, wait_until};
+pub(super) use crate::testing::waits::{WITHIN, wait_until, wait_until_telling};
 pub(super) use crate::testing::within_three_runs;
 
 /// The longest time of a run of the loop with a write that never ends: one limit of the exit, and
