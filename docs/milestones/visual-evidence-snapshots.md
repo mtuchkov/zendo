@@ -6,7 +6,7 @@ parent: "visual-evidence.md"
 version: "0.150.7"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #122 and the task of the user on 2026-12-11. The version is the one that the branch has when the milestone ships. EVID-45 waits for the review of the user."
+note: "From issue #122 and the task of the user on 2026-12-11. The version is the one that the branch has when the milestone ships. The user approved EVID-45 on 2026-12-11."
 ---
 
 # Milestone: visual evidence, the snapshots and the pictures

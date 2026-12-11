@@ -6,7 +6,7 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the snapshots, the test renderer, the workflow and the critic"
-note: "From issue #122 and the answers of the user on 2026-12-10. EVID-45 (2026-12-11) waits for the review of the user. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10)."
+note: "From issue #122 and the answers of the user on 2026-12-10. The user approved EVID-45 on 2026-12-11. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10)."
 ---
 
 # Visual evidence
@@ -52,7 +52,7 @@ attachments of the comment, and they show only test data, because the repository
 | EVID-27 | Ubiquitous | The test of a screen scenario shall compare the frames that the code makes with the snapshot of the scenario in git. | User, 2026-12-10 |
 | EVID-28 | Unwanted   | If the frames of a scenario differ from its snapshot, then the test shall fail, unless `ZENDO_UPDATE_SNAPSHOTS=1` asks it to write the new snapshot. | User, 2026-12-10 |
 | EVID-29 | Event      | When a pull request changes snapshots, the workflow shall attach to it a picture of each changed snapshot at the merge base with `main` and in the pull request, within the limits of EVID-32 and EVID-33. | User, 2026-12-10 |
-| EVID-45 | Unwanted   | If the pull request comes from a fork, then the workflow shall draw the pictures and attach none, with a notice that it attaches none, because the token of a fork only reads. | Design, 2026-12-11 |
+| EVID-45 | Unwanted   | If the pull request comes from a fork, then the workflow shall draw the pictures and attach none, with a notice that it attaches none, because the token of a fork only reads. | User, 2026-12-11 |
 | EVID-31 | Event      | When a critic reviews a change that changes snapshots, the critic shall check that each changed snapshot follows from the change of the code. | User, 2026-12-10 |
 
 Retired in revision 2: EVID-19, EVID-22 to EVID-26 (the evidence tests that ran on `main` and on
