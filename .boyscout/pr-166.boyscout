@@ -1,0 +1,63 @@
+pr = 166
+reviewed = "13f89db710df8c6f268794c49ba2e94d71c38714"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: tests name the requirements that they verify"
+where = "src/runtime/tree_watch_tests.rs:193"
+summary = "The new tests named only FILES-103, though the defect breaks FILES-101."
+fix = "Name FILES-101 and FILES-103 in each new test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Documentation and requirement authority"
+where = "the description of pull request 166"
+summary = "The description gave FILES-103 a meaning that it does not have."
+fix = "Say that FILES-101 covers the behavior and FILES-103 the partial walk."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: test-driven development"
+where = "src/docs/tree/walk_tests.rs:83"
+summary = "The case that the property found was only in a local file."
+fix = "Run the exact case as a test of its own."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Visual evidence"
+where = "the description of pull request 166"
+summary = "The description did not say what changes on the screen."
+fix = "Say in words what the tree showed before and shows now."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: CMD-32 and CMD-33 checked in a meaningful way"
+where = "src/setup/answers_tests.rs:85"
+summary = "The test of two writers passed when only one writer saved a change."
+fix = "Ask that each writer saved at least one change."
+outcome = "fixed"
