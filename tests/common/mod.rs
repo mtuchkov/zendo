@@ -199,3 +199,16 @@ pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
     a.alone(|app, cmds| zendo::core::app::steps::open_step_file(app, cmds, place.into(), line, None));
     a.settle();
 }
+
+/// The model runs by its timers, as the program does with no input, until the chat transcript ends
+/// its scroll to the end (PANES-60, PANES-65). The timers come at least 20 ms apart, as in the
+/// program.
+pub fn follow_out(a: &mut App) {
+    for _ in 0..2000 {
+        let at = zendo::core::app::wake::timers(a).into_iter().find(|(name, _)| *name == "follow").and_then(|(_, at)| at);
+        let Some(at) = at else { return };
+        let now = a.now.instant;
+        a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(at.max(now + Duration::from_millis(20))));
+    }
+    panic!("the scroll of the transcript to the end does not end");
+}

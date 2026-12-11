@@ -1,0 +1,35 @@
+//! The view of the chat pane and the transcript, its sibling, in the agent group (COMP-3, COMP-7):
+//! the view reads the threads, and asks the group to lay the items of its rows; the group lays
+//! them in the transcript and tells the view.
+use crate::core::app::{ChatView, Threads, ViewMsg, ViewOut};
+use crate::core::transcript::{Msg as TranscriptMsg, Out as TranscriptOut};
+
+/// A message of the view. Each round of rows that it asks to lay goes to the transcript, and the
+/// view goes on with `Settled`. What the view tells the root, and what the transcript tells.
+pub(super) fn view_msg(view: &mut ChatView, threads: &mut Threads, msg: ViewMsg) -> (Vec<ViewOut>, Vec<TranscriptOut>) {
+    let (mut said, mut told, mut next) = (Vec::new(), Vec::new(), Some(msg));
+    while let Some(msg) = next.take() {
+        for o in view.update(msg, threads) {
+            match o {
+                ViewOut::Settle { key, rows } => {
+                    told.extend(crate::core::transcript::update(threads, TranscriptMsg::Settle { key, rows }));
+                    next = Some(ViewMsg::Settled);
+                }
+                o => said.push(o),
+            }
+        }
+    }
+    (said, told)
+}
+
+/// Before an event of the transcript: it can move the rows under the cursor of the view, which
+/// keeps their places first (PANES-51); a fit and its settles keep them themselves. A replay of
+/// the history does not scroll in (PANES-66).
+pub(super) fn before_event(view: &mut ChatView, threads: &Threads, msg: &TranscriptMsg) {
+    if !matches!(msg, TranscriptMsg::Fit { .. } | TranscriptMsg::Settle { .. }) {
+        view.update(ViewMsg::Keep, threads);
+    }
+    if let TranscriptMsg::Replay { key, .. } = msg {
+        view.update(ViewMsg::Replayed(key.clone()), threads);
+    }
+}
