@@ -61,6 +61,7 @@ fn each_timer_has_a_test_of_its_wake() {
         ("quiet", "a_turn_with_no_news_wakes_when_it_gets_quiet"),
         ("status room", "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/activity.rs)"),
         ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/write_conflicts.rs)"),
+        ("syntaxes", "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)"),
         ("follow", "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/transcript_follow.rs)"),
     ];
     // These need a turn of the agent that runs: no test waits for their wake yet.

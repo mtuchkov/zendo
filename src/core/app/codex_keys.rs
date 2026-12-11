@@ -1,5 +1,5 @@
 //! The keys and the clicks of the popups of the machine: the trust of the hooks of zendo in Codex
-//! (CODEXCLI-6) and the font recipe (CMD-31).
+//! (CODEXCLI-6), the font recipe (CMD-31) and the syntaxes (SYNTAX-2).
 use super::*;
 use crate::core::codex_trust::Answer;
 
@@ -7,6 +7,7 @@ use crate::core::codex_trust::Answer;
 pub(crate) fn key(app: &mut App, cmds: &mut Commands, top: crate::core::app::overlays::Overlay, k: &KeyEvent) {
     match top {
         crate::core::app::overlays::Overlay::RecipeQuestion => key_recipe(app, cmds, k),
+        crate::core::app::overlays::Overlay::SyntaxQuestion => crate::core::app::syntax_question::key(app, cmds, k),
         _ => key_trust(app, cmds, k),
     }
 }
@@ -39,12 +40,22 @@ fn key_recipe(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
     }
 }
 
-/// A click on an answer of a popup of the machine.
-pub(crate) fn click(app: &mut App, cmds: &mut Commands, p: &crate::core::app::target::Pointed) {
+/// A click on an answer of the popup `top` of the machine: only an answer of that popup counts,
+/// not one of a popup under it.
+pub(crate) fn click(app: &mut App, cmds: &mut Commands, top: crate::core::app::overlays::Overlay, p: &crate::core::app::target::Pointed) {
+    use crate::core::app::overlays::Overlay;
     use crate::core::app::target::Target;
-    if let Some(chosen) = p.find(|t| if let Target::CodexAnswer(a) = t { Some(*a) } else { None }) {
-        super::codex_hooks::answer(app, cmds, chosen);
-    } else if let Some(yes) = p.find(|t| if let Target::RecipeAnswer(yes) = t { Some(*yes) } else { None }) {
-        super::codex_hooks::answer_recipe(app, cmds, yes);
+    match top {
+        Overlay::RecipeQuestion => {
+            if let Some(yes) = p.find(|t| if let Target::RecipeAnswer(yes) = t { Some(*yes) } else { None }) {
+                super::codex_hooks::answer_recipe(app, cmds, yes);
+            }
+        }
+        Overlay::SyntaxQuestion => crate::core::app::syntax_question::click(app, cmds, p),
+        _ => {
+            if let Some(chosen) = p.find(|t| if let Target::CodexAnswer(a) = t { Some(*a) } else { None }) {
+                super::codex_hooks::answer(app, cmds, chosen);
+            }
+        }
     }
 }

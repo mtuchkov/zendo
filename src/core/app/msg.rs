@@ -143,6 +143,11 @@ pub enum Msg {
     WorktreeDiff { wt: PathBuf, diff: String, name: String, base: Option<String> },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
+    /// A message of the question about the syntaxes (SYNTAX-1, SYNTAX-2).
+    Syntax(crate::core::syntax_ask::SyntaxMsg),
+    /// The plugin folder of the syntaxes changed (SYNTAX-5); the syntaxes of the load are loaded.
+    SyntaxesChanged,
+    SyntaxesLoaded,
     /// The answer to a question about the checkouts of the forks.
     Forks(crate::core::app::forks::io::Told),
     /// The answer to a question about the Codex config (CODEXCLI-6).
@@ -263,6 +268,9 @@ impl Msg {
             Msg::ApiAnswer { .. } => "ApiAnswer",
             Msg::WorktreeDiff { .. } => "WorktreeDiff",
             Msg::FilesListed { .. } => "FilesListed",
+            Msg::Syntax(_) => "Syntax",
+            Msg::SyntaxesChanged => "SyntaxesChanged",
+            Msg::SyntaxesLoaded => "SyntaxesLoaded",
             Msg::Forks(_) => "Forks",
             Msg::Codex(_) => "Codex",
             Msg::FoldersListed { .. } => "FoldersListed",

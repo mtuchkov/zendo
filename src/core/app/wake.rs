@@ -107,7 +107,7 @@ pub fn next_wake(app: &App) -> Option<Instant> {
 
 /// Each timed change of the model by its name, with its time while the model waits for it. A
 /// change that is not in this list gets no timer message (VIEW-11).
-pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 19] {
+pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 20] {
     let now = app.now.instant;
     let w = &app.wakes;
     let trailing = w.unsettled.then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
@@ -140,6 +140,8 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 19] {
         ("status room", room_at(app)),
         ("follow", follow_at(app)),
         ("saving", w.writing.map(|since| since + SAVING_AFTER).filter(|at| *at > now)),
+        // The question about the syntaxes waits for a pause of the keys (SYNTAX-2).
+        ("syntaxes", crate::core::app::syntax_question::due(app).map(|at| at + MOMENT)),
     ]
 }
 
