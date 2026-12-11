@@ -8,7 +8,7 @@ description: Use when designing or changing what the screen of zendo shows over 
 # Timing of the screen
 
 This skill gives the timing values that the design of a panel of zendo starts from. The Design
-sections of the specifications refer to it. Its status is draft until the user reviews it. The
+sections of the specifications refer to it. The user approved it on 2026-12-10. The
 perception tests check the values that come from research
 ([Perception](../../docs/zendo/visual-evidence-perception.md), EVID-36, EVID-37, EVID-38 and
 EVID-41).

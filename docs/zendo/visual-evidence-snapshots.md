@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "visual-evidence-pictures.md"
 next: "visual-evidence-perception.md"
 level: "the scenarios with snapshots, the files of the snapshots, their update, and the comments that show them"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review."
+note: "From issue #122 and the answers of the user on 2026-12-10."
 ---
 
 # Visual evidence: the snapshots

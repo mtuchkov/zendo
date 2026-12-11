@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "visual-evidence-snapshots.md"
 next: "visual-evidence-guidelines.md"
 level: "the perception tests: what the user can notice in time, the guidelines, and the GIF evidence"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review. The guidelines come only from research or from standards that rest on research (User, 2026-12-10)."
+note: "From issue #122 and the answers of the user on 2026-12-10. The guidelines come only from research or from standards that rest on research (User, 2026-12-10)."
 ---
 
 # Visual evidence: perception

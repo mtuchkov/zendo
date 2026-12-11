@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-10"
 revision: "2"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "visual-evidence.md"
 next: "visual-evidence-snapshots.md"
 level: "what one picture of the test renderer holds: the cells, the font, the marks, the limits"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. The IDs are proposals until the review. Revision 2: the pictures come from snapshots; the rectangle marks the cells that changed; a GIF keeps the times of its perception test."
+note: "From issue #122 and the answers of the user on 2026-12-10. Revision 2: the pictures come from snapshots; the rectangle marks the cells that changed; a GIF keeps the times of its perception test."
 ---
 
 # Visual evidence: the pictures
@@ -75,4 +76,4 @@ perception test with their times.
 - Then the whole rectangle is inside the picture and outside the frame.
 
 Not used: EVID-18, a fallback for a machine without a font of the system; the font comes from the
-crates since the draft of 2026-12-10.
+crates since revision 1 of 2026-12-10.

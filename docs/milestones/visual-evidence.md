@@ -1,18 +1,19 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-10"
 date: "2026-12-10"
 parent: "tea-architecture.md"
 version: "0.145.25"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review. Revised on 2026-12-10: snapshots replace the evidence tests."
+note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests."
 ---
 
 # Milestone: visual evidence, the comments before the snapshots
 
 The rules of [Visual evidence](../zendo/visual-evidence.md) and the script that attaches pictures to
 comments come first. The snapshot tests, the test renderer and the step of the workflow of a pull
-request come in a later milestone, after the review of the specification.
+request come in a later milestone.
 
 ## Scope
 
@@ -21,7 +22,7 @@ of the fix of an investigation; the rule Visual evidence of `AGENTS.md`.
 
 Out of scope: the snapshot tests, the test renderer, the step of the workflow of a pull request and
 the perception tests: EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-27 to EVID-30 and EVID-32 to
-EVID-43, in the milestone after the review of the specification.
+EVID-43, in a later milestone.
 
 ## Temporary behavior
 

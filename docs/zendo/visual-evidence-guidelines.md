@@ -1,11 +1,12 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "visual-evidence-perception.md"
 level: "the guidelines of perception that the perception tests rest on, with their research and sources"
-note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. Split from visual-evidence-perception.md to keep each document within 1,000 words. It holds no requirement."
+note: "From issue #122 and the answers of the user on 2026-12-10. Split from visual-evidence-perception.md to keep each document within 1,000 words. It holds no requirement."
 ---
 
 # Visual evidence: the guidelines of perception
