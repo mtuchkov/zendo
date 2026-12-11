@@ -36,7 +36,7 @@ Each value has a strength:
 | An error message stays | until the user acts on it | Practice | Common design systems |
 | A second change that the user must notice | stays until at least 700 ms after the first, or the two merge into one | Derived | Raymond, Shapiro and Arnell 1992; EVID-41 |
 | An area flashes (general or red flash) | at most 3 times in any second | Standard | WCAG 2.2, 2.3.1 and 2.3.2; EVID-37 |
-| Motion that runs beside other content for more than 5 s | a setting stops it | Standard | WCAG 2.2, 2.2.2 |
+| Motion that runs beside other content for more than 5 s | an action of the user stops it, unless it shows the progress of an external process | Standard | WCAG 2.2, 2.2.2, narrowed by the user on 2026-12-10 |
 | The view catches up with new rows: the first steps | one row each 200 ms | Derived | Card, Moran and Newell 1983 |
 | The view catches up with new rows: the speed it reaches | fast enough to close the gap in about 1 s | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993 |
 | One frame of a spinner | 80 to 120 ms | Practice | Common terminal spinners |
@@ -54,8 +54,11 @@ Each value has a strength:
   brightness of an area, so it is no flash in the sense of WCAG.
 - Give time to read. A message that leaves by itself stays at least its reading time (Brysbaert
   2019), and the user can keep it longer; a message that needs an answer stays until the answer.
-- Let the user stop motion. A pulse, a spinner or an animation that runs longer than 5 s next to
-  other content has a setting that stops it (WCAG 2.2.2; EVID-43 tests it).
+- Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other
+  content stops by an action of the user, for example when the focus moves to its session (WCAG
+  2.2.2; EVID-43 tests it). A spinner or a timer that shows the progress of an external process,
+  such as a working agent, needs no stop: it tells that the process is alive (the user,
+  2026-12-10).
 - Prefer a still hover. A design where a mark under the mouse changes only when the mouse moves
   onto another target, not on each cell, and where a move of the mouse with no button redraws
   little else, avoids states shorter than one slow cycle of perception, 200 ms (Card, Moran and

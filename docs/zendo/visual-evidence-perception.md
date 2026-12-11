@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "visual-evidence-snapshots.md"
 next: "visual-evidence-guidelines.md"
 level: "the perception tests: what the user can notice in time, the guidelines, and the GIF evidence"
-note: "From issue #122 and the answers of the user on 2026-12-10. The guidelines come only from research or from standards that rest on research (User, 2026-12-10)."
+note: "From issue #122 and the answers of the user on 2026-12-10. On 2026-12-10 the user narrowed EVID-43: the progress of an external process needs no stop, and a move of the focus is a stop. The guidelines come only from research or from standards that rest on research (User, 2026-12-10)."
 ---
 
 # Visual evidence: perception
@@ -36,7 +36,7 @@ design values of zendo are in the [timing skill](../../.skills/ui-timing/SKILL.m
 | EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, rounded half up to 10 ms and at least 20 ms, and shall mark a frame that is shorter than 20 ms in the snapshot. | Design; GIF89a; Mozilla bug 232822; WebKit bug 26455 |
 | EVID-41 | Unwanted | If a perception test names two changes to notice and the second change is gone from the screen less than 700 ms after the first change came, the end of the blink with a margin (500 ms) plus a slow cycle of perception (200 ms), then the perception test shall fail. | Derived; Raymond, Shapiro and Arnell 1992; Card, Moran and Newell 1983 |
 | EVID-42 | Event    | When the agent sets a value of the timing skill from practice that differs from a value of research or derived from it, the agent shall show both values as an A/B pair of GIFs in one comment of the draft pull request, so that the user chooses. | User, 2026-12-10 |
-| EVID-43 | Unwanted | If a motion that starts by itself runs longer than 5 s beside other content and no setting can pause, stop or hide it, then the perception test shall fail. | Design; WCAG 2.2.2 |
+| EVID-43 | Unwanted | If a motion that starts by itself runs longer than 5 s beside other content, the perception test does not name it as the progress of an external process, and no action of the user, such as a move of the focus, stops it, then the perception test shall fail. | User, 2026-12-10; WCAG 2.2.2 |
 
 ### Tests
 
@@ -68,6 +68,7 @@ design values of zendo are in the [timing skill](../../.skills/ui-timing/SKILL.m
 
 **`a_long_motion_needs_a_stop`** (unit test; verifies EVID-43)
 
-- Given a pulse that runs 6 s beside text, with and without a setting that stops it.
-- When the perception test runs.
-- Then it fails without the setting and passes with it.
+- Given, each for 6 s beside text: a pulse that nothing stops, a pulse that stops when the focus
+  moves to its session, and a spinner named as the progress of a working agent.
+- When the perception tests run.
+- Then only the first fails.
