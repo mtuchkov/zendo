@@ -1,0 +1,93 @@
+pr = 175
+reviewed = "578aa0464bcf37bb96c0568219f0f96956a43dfd"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Architecture, Tests, Documentation (baselines)"
+where = "AGENTS.md:268"
+summary = "The definition of a defect made each gap that a baseline counts a defect to fix at once."
+fix = "Leave the gaps that a baseline counts out of the definition; the rules of that check apply."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Book, Code, Project structure, Architecture"
+where = "AGENTS.md:284"
+summary = "The rule named only two approvals of the user, so a fix could skip another approval."
+fix = "Ask the user before the fix for each decision or approval that a rule names."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Issues"
+where = "AGENTS.md:286"
+summary = "No case for a defect whose cause the agent cannot find, or that the user leaves."
+fix = "File a Bug when the user defers the fix or the cause is not found; the user may leave a defect."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority (EARS, terms)"
+where = "AGENTS.md:268"
+summary = "Definitions mixed with requirements, an undefined term, and outside failures of CI counted."
+fix = "Add a list of terms, define the change of the task, and write the rules in EARS."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "zendo session rules (worktree, branch)"
+where = "AGENTS.md:281"
+summary = "The rule did not say where a fix outside the task is made."
+fix = "Fix it on a branch of its own, in the worktree that the rules of the zendo session give."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority (EARS)"
+where = "AGENTS.md:288"
+summary = "The choice of the user to leave a defect was a permission, not EARS."
+fix = "Write it as an IF/THEN rule."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority (EARS)"
+where = "AGENTS.md:282"
+summary = "The worktree of the zendo session has no meaning where zendo does not run the session."
+fix = "State it in a WHERE clause."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Defects that the agent finds"
+where = "AGENTS.md:268"
+summary = "A failure could be called outside zendo without evidence, or a flaky bullet overrode the exception."
+fix = "A failure is a defect unless the agent shows a cause outside the files of zendo."
+outcome = "fixed"

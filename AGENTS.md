@@ -261,6 +261,32 @@ zendo is built as a core that decides and a runtime that does
 - `tests/book_review.rs` checks in `cargo test` that the hash in each review is the hash of the
   current file. An edit after the review, also an edit of the review data, fails the test.
 
+## Defects that the agent finds
+
+Terms:
+
+- A defect is a test that fails or passes only by chance, a check of CI that fails, or code or a
+  document that breaks a rule of this file. A failure is not a defect when the agent shows its
+  cause outside the files of zendo, such as an outage of a service or a fault of the machine. A
+  gap that a baseline of a check counts, such as `tests/core-baseline.toml`, is not a defect in
+  this sense: the rules of that check apply to it.
+- The change of the task is the set of files that the task changes.
+
+Rules:
+
+- WHEN the agent finds a defect, the agent shall fix it, also when its task did not cause the
+  defect.
+- IF a test fails and passes on a new run, THEN the agent shall not take the new run as the fix:
+  the test passes only by chance.
+- IF the defect is outside the change of the task, THEN the agent shall fix it on a branch of its
+  own and in a pull request of its own. WHERE zendo runs the session, the agent shall make the fix
+  in the worktree that the rules of the session give.
+- IF the fix needs a decision or an approval of the user that a rule of this file or of the zendo
+  session names, THEN the agent shall ask the user before it makes the fix.
+- IF the user defers the fix, or the agent cannot find the cause of the defect, THEN the agent shall
+  create an issue of the type `Bug` for the defect (section Issues) and shall tell the user.
+- IF the user decides that a defect needs no change, THEN the agent shall not fix it.
+
 ## Issues
 
 - WHEN the agent creates an issue, the agent shall give it its type (`Bug`, `Task` or `Feature`)
