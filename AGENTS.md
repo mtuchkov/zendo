@@ -261,6 +261,18 @@ zendo is built as a core that decides and a runtime that does
 - `tests/book_review.rs` checks in `cargo test` that the hash in each review is the hash of the
   current file. An edit after the review, also an edit of the review data, fails the test.
 
+## Issues
+
+- WHEN the agent creates an issue, the agent shall give it its type (`Bug`, `Task` or `Feature`)
+  and one label `priority: P0` to `priority: P3` in the same call, with the rules of the
+  workflow Triage (`.github/workflows/triage.yml`):
+  `gh api repos/<owner>/<repo>/issues -f title=<title> -f body=<body> -f type=<type> -f "labels[]=priority: <P>"`.
+- Triage runs on each new issue and skips only an issue that has a type and a priority label
+  already. It sets the type and the priority of any other issue with a model and overwrites a type
+  that the agent set without a priority, or set after the issue was created.
+- IF the type of an issue differs from the type that the agent chose, THEN the agent shall set it
+  again and tell the user.
+
 ## Commits
 
 - Each commit message shall follow [.skills/git-commit/SKILL.md](.skills/git-commit/SKILL.md): a
