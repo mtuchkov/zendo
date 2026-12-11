@@ -1,7 +1,7 @@
 //! The search in one file of the find panel: the hits of the lines, and the query across lines.
 //! The rules of markdown (the title line, the marks of headings and lists) apply to markdown files
 //! only; a line of code shows as it is.
-use super::{Ask, Hit, Snippet};
+use crate::docs::grep::{Ask, Hit, Snippet};
 use grep_regex::RegexMatcher;
 use grep_searcher::{Searcher, sinks::UTF8};
 use std::path::Path;
@@ -45,7 +45,7 @@ fn any_match(searcher: &mut Searcher, matcher: &RegexMatcher, p: &Path) -> bool 
 /// A query across lines, with the search of lines of `docs::search` on the text from the disk.
 fn search_lines(q: &str, p: &Path, mark: Option<&regex::Regex>, md: bool) -> Option<Hit> {
     let note = crate::docs::notes::load(p).ok()?;
-    let group = super::super::search_lines::search(std::slice::from_ref(&note), q).into_iter().next()?;
+    let group = crate::docs::search_lines::search(std::slice::from_ref(&note), q).into_iter().next()?;
     let lines: Vec<&str> = note.body().lines().collect();
     let snippets = group.snippets.into_iter().map(|s| snippet(s.line, lines.get(s.line).copied().unwrap_or(&s.text), mark, md)).collect();
     Some(Hit { path: p.to_path_buf(), count: group.count, exact: false, snippets })

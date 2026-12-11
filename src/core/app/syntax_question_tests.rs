@@ -46,8 +46,9 @@ fn start_asks_once_about_uncovered_extensions() {
     assert_eq!((user.music, set[0].key()), (Some(false), "highlight"), "only the highlight setting changes");
     let mut cmds = Commands::default();
     at_start(&mut app, &mut cmds, &user);
-    let declined: Vec<&Vec<String>> = cmds.root.iter().filter_map(|c| if let Cmd::FindUncovered { declined, .. } = c { Some(declined) } else { None }).collect();
-    assert_eq!(declined, [&vec!["proto".to_string(), "tf".to_string()]], "the next start does not ask about them");
+    let declined: Vec<(&Vec<String>, &str)> = cmds.root.iter().filter_map(|c| if let Cmd::FindUncovered { declined, key, .. } = c { Some((declined, *key)) } else { None }).collect();
+    // The search names the file of a decline by the key of the setting that the core gives (CORE-3).
+    assert_eq!(declined, [(&vec!["proto".to_string(), "tf".to_string()], set[0].key())], "the next start does not ask about them");
 }
 
 // SYNTAX-13, SYNTAX-14: a key just before the list comes holds the popup back until a pause of the keys, at

@@ -9,7 +9,7 @@ use super::stack::stack;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub use super::file_choice::{changed, file_for_in, keys_override, override_for, winners};
+pub use super::file_choice::{changed, declined_over_run, file_for_in, keys_override, override_for, winners};
 pub use super::repo_file::Sources;
 
 pub use super::parts::OWN;

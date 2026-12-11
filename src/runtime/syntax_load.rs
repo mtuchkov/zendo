@@ -22,7 +22,7 @@ pub fn plugin_dir() -> PathBuf {
 }
 
 /// The plugin files of `dir` that load, with their paths, and the reason of each file that does not.
-pub(crate) fn load_plugins(dir: &Path) -> (Vec<(PathBuf, SyntaxDefinition)>, Vec<String>) {
+pub(super) fn load_plugins(dir: &Path) -> (Vec<(PathBuf, SyntaxDefinition)>, Vec<String>) {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sublime-syntax")).collect();
     paths.sort();
     let load = |p: &PathBuf| std::fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string()));

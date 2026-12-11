@@ -22,6 +22,16 @@ pub fn file_for_in(locks: &Path, config: &Path, sources: &Sources, key: &str) ->
     override_for(locks, config, sources, &[key]).or_else(|| profile.filter(|p| sets_in(locks, p, &[key]))).unwrap_or_else(|| config.to_path_buf())
 }
 
+/// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file
+/// as a whole, so the file gets the extensions that the settings of the run decline already, also
+/// those that another file declines, read under their locks in `locks` (SYNTAX-4, REPO-3). The
+/// write chooses its file first (`file_for_in`), in the same folder of locks (A3R-60).
+pub fn declined_over_run(locks: &Path, config: &Path, sources: &Sources, exts: &[String]) -> Vec<String> {
+    let mut all = load_in(locks, config, sources).cfg.highlight.and_then(|h| h.declined).unwrap_or_default();
+    all.extend(exts.iter().cloned());
+    all
+}
+
 /// The overrides file that a change of the setting at `path` in zendo goes to: the last overrides
 /// file of the run that sets it; else, when the repository file of the run sets it, the overrides
 /// file of the run, the one of the profile while a profile applies. None: no layer after the
@@ -36,11 +46,19 @@ pub fn override_for(locks: &Path, config: &Path, sources: &Sources, path: &[&str
     last.or_else(|| team().then(|| of_profile.unwrap_or_else(|| overrides_file(config))))
 }
 
-/// The overrides file that the keys of `action` of `pane` go to: REPO-3 for the keys of the action,
-/// or for `keymap` while a layer after the profile file names a keymap file, since `[keys]` of an
-/// overrides file goes over it.
+/// The overrides file that the keys of `action` of `pane` go to: REPO-3 for the keys of the action;
+/// else, while a layer after the profile file names a keymap file, the overrides file of the run,
+/// the one of the profile while a profile applies, since `[keys]` of an overrides file goes over it.
 pub fn keys_override(locks: &Path, config: &Path, sources: &Sources, (pane, action): (&str, &str)) -> Option<PathBuf> {
-    override_for(locks, config, sources, &["keys", pane, action]).or_else(|| override_for(locks, config, sources, &["keymap"]))
+    if config.as_os_str().is_empty() {
+        return None;
+    }
+    override_for(locks, config, sources, &["keys", pane, action]).or_else(|| {
+        let of_profile = sources.profile.as_deref().map(|n| profile_overrides_file(config, n));
+        let named = of_profile.iter().cloned().chain([overrides_file(config)]).any(|p| sets_in(locks, &p, &["keymap"]));
+        let later = named || sets(&load_in(locks, config, sources).from_repo, &["keymap"]);
+        later.then(|| of_profile.unwrap_or_else(|| overrides_file(config)))
+    })
 }
 
 /// The file `p` sets the setting at `path`, or a second zendo holds it unread, so the change goes

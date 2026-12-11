@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-code.md"
 next: "find-pages.md"
 level: "the two orders of the list of the find panel, the button that changes them, and the limits of rank"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. The pages of dir are in find-pages.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the settings come from the layers of repo-config.md; the key of list.sort is alt-s (the user, 2026-12-11). On 2026-12-11 the user approved the EARS form of FIND-71 (no change of meaning)."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. The pages of dir are in find-pages.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the settings come from the layers of repo-config.md; the key of list.sort is alt-s (the user, 2026-12-11). On 2026-12-11 the user approved the EARS form of FIND-71 (no change of meaning). On 2026-12-11 the user approved the Event form of FIND-70 (no change of meaning)."
 ---
 
 # Find: sort
@@ -86,7 +86,7 @@ only its own setting (CMD-17, FIND-73).
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| FIND-70 | Unwanted   | If the user opens a row that searches more, then the system shall open no file and show no preview for that row. | Design |
+| FIND-70 | Event      | When the user opens a row that searches more, the system shall open no file and show no preview for that row. | Design |
 | FIND-71 | Ubiquitous | The system shall show the order button in the find panel only, and do nothing for `list.sort` in the filter of the file tree. | Design |
 | FIND-72 | Ubiquitous | The system shall show a file of two modes in All as its first row in the order of rank. | Design |
 | FIND-73 | Unwanted   | If `sort`, `rank_by_path`, `rank_by_text` or `page` is not valid, or a number is below 1, then the system shall use the default of that setting (CMD-17). | Design |

@@ -10,6 +10,7 @@ mod driver;
 mod driver_msgs;
 mod driver_screen;
 mod executor;
+pub(crate) mod find;
 pub mod exit;
 mod guard;
 mod lane;

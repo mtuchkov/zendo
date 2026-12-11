@@ -85,8 +85,9 @@ pub enum Cmd {
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
     /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1),
-    /// and the file of the settings `config` and `layers` that `[highlight]` goes to (REPO-3).
-    FindUncovered { root: PathBuf, declined: Vec<String>, config: PathBuf, layers: crate::setup::config::layers::Sources },
+    /// and the file of the settings `config` and `layers` that the setting `key`, `[highlight]`,
+    /// goes to (REPO-3).
+    FindUncovered { root: PathBuf, declined: Vec<String>, key: &'static str, config: PathBuf, layers: crate::setup::config::layers::Sources },
     /// Load the syntaxes again from the plugin folder (SYNTAX-5).
     LoadSyntaxes { dir: PathBuf },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
@@ -168,14 +169,15 @@ pub enum FindCmd {
     /// Search for the query with the number `seq`, in dir by pages; the search of an older number
     /// stops (FIND-40, FIND-62).
     Search { seq: u64, ask: crate::docs::grep::Ask, dir: Option<crate::docs::grep::DirAsk> },
-    /// The next page of dir of the query `seq`: `want` more files of the mode `view`; `fill`
-    /// numbers this `more` (FIND-66, FIND-75).
-    More { seq: u64, view: usize, want: usize, fill: u64 },
+    /// The next page of dir of the query `seq`: `want` more files of the mode `view` from the place
+    /// `place` in the order of dir, where the last page ended; `fill` numbers this `more` (FIND-66,
+    /// FIND-74, FIND-75).
+    More { seq: u64, view: usize, want: usize, fill: u64, place: usize },
     /// The mode in view changed: each `more` before the number `fill` stops (FIND-75).
     Halt { fill: u64 },
     /// No search for now: the running one stops.
     Stop { seq: u64 },
-    /// The panel closed: the search stops, and the worker forgets the files (FIND-67).
+    /// The panel closed: the search stops, and the worker forgets the files (ADR 0038).
     Close { seq: u64 },
 }
 

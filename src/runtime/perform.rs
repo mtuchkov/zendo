@@ -2,7 +2,7 @@
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
 
-use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own};
+use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own, Setting};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
 
@@ -81,8 +81,8 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::FileDone { op, result }]
         }
         Cmd::SetConfig { config, layers, setting } => {
-            // One folder of locks for the choice of the file and its change (A3R-60).
-            let (file, written) = (config::layers::file_for_in(&context.locks, &config, &layers, setting.key()), setting.over_run(|| config::layers::load_in(&context.locks, &config, &layers).cfg));
+            let file = config::layers::file_for_in(&context.locks, &config, &layers, setting.key());
+            let written = match &setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, &config, &layers, exts)), other => other.clone() };
             let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
@@ -120,7 +120,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
-        Cmd::FindUncovered { root, declined, config, layers } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, &layers, "highlight") })],
+        Cmd::FindUncovered { root, declined, key, config, layers } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, &layers, key) })],
         Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],

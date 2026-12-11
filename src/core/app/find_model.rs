@@ -63,6 +63,9 @@ pub struct Find {
     dir_paths: Vec<PathBuf>,
     /// The search of dir reached the end of the files; None before its first page (FIND-65).
     end: Option<bool>,
+    /// The place in the order of dir where the last page that came ended: the next page starts
+    /// there (FIND-74).
+    place: usize,
     /// The page that the user asked for, after the last row of the list then (none: no row): its
     /// first row is selected when it comes (FIND-66, FIND-76).
     page_after: Option<Option<PathBuf>>,

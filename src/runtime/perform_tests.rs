@@ -590,6 +590,24 @@ fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
     assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("team.toml")).unwrap()), ("tips = true\n".into(), "[read]\nask = [\"alt-a\"]\n".into()));
 }
 
+// REPO-3: a key under a keymap file of a later layer goes into the overrides file of the run: the
+// one of the profile while a profile applies, also when only `config.overrides.toml` names the
+// keymap file.
+#[test]
+fn a_key_under_a_later_keymap_goes_into_the_overrides_file_of_the_run() {
+    use crate::setup::config::layers::{Sources, keys_override};
+    use crate::setup::config::repo_file::profile_overrides_file;
+    let dir = folder("later-keymap");
+    let config = dir.join("config.toml");
+    std::fs::write(&config, "tips = true\n").unwrap();
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "width = 90\n").unwrap();
+    std::fs::write(dir.join("config.overrides.toml"), format!("keymap = \"{}\"\n", dir.join("team.toml").display())).unwrap();
+    let got = keys_override(&context(&dir).locks, &config, &Sources::of_profile(Some("work")), ("read", "ask"));
+    assert_eq!(got, Some(profile_overrides_file(&config, "work")));
+    assert_eq!(keys_override(&context(&dir).locks, &config, &Sources::of_profile(None), ("read", "ask")), Some(dir.join("config.overrides.toml")));
+}
+
 // REPO-3, CMD-19: without a config file there is no overrides file either: the change is refused,
 // and no file of the current folder gets it.
 #[test]
@@ -636,7 +654,7 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
     std::fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
     for (team_text, file) in [("[highlight]\nlanguages = [\"rust\"]\n", overrides_file(&config)), ("width = 90\n", config.clone())] {
         let layers = team(&dir, team_text, None);
-        let got = one(&dir, Cmd::FindUncovered { root: dir.join("no-repository"), declined: Vec::new(), config: config.clone(), layers });
+        let got = one(&dir, Cmd::FindUncovered { root: dir.join("no-repository"), declined: Vec::new(), key: "highlight", config: config.clone(), layers });
         assert!(matches!(&got, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file), "{got:?}");
     }
 }

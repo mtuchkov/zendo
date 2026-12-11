@@ -84,7 +84,8 @@ fn without_mine(before: &str, a: &Answer) -> Option<String> {
 }
 
 /// `list` without the values of `mine`: the line of a removed value goes with it, so a comment
-/// after it, which the next value holds before itself, goes too.
+/// after it on its line, which the next value holds before itself, goes too; the lines before the
+/// next value stay, a comment on a line of its own too (REPO-5).
 fn drop_from(list: &mut Array, mine: &dyn Fn(&Value) -> bool) {
     let mut i = 0;
     while i < list.len() {
@@ -93,9 +94,23 @@ fn drop_from(list: &mut Array, mine: &dyn Fn(&Value) -> bool) {
             continue;
         }
         let gone = list.remove(i);
-        if let (Some(next), Some(prefix)) = (list.get_mut(i), gone.decor().prefix().cloned()) {
+        let text = |v: Option<&toml_edit::RawString>| v.and_then(toml_edit::RawString::as_str).unwrap_or_default().to_string();
+        if let Some(next) = list.get_mut(i) {
+            let prefix = joined(&text(gone.decor().prefix()), &text(next.decor().prefix()));
             next.decor_mut().set_prefix(prefix);
         }
+    }
+}
+
+/// The prefix of the next value after a removed value with the prefix `gone`, from its own prefix
+/// `next`: the lines before the removed value stay, and the rest of its line goes. A next value on
+/// the same line gets the prefix of the removed value; else the lines of `next` after the line of
+/// the removed value stay.
+fn joined(gone: &str, next: &str) -> String {
+    let Some(end) = next.find('\n') else { return gone.to_string() };
+    match gone.rfind('\n') {
+        Some(last) => format!("{}{}", &gone[..=last], &next[end + 1..]),
+        None => next[end..].to_string(),
     }
 }
 

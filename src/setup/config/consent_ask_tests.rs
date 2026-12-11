@@ -119,7 +119,8 @@ fn a_new_consent_keeps_the_other_lines() {
     let (t, main) = fresh("keeps");
     std::fs::write(main.join("zendo.toml"), "width = 90\n").unwrap();
     let mine = format!("  {{ dir = \"{}\", hash = \"sha256:old\", user = \"u\", answer = \"y\" }},  # old\n", main.display());
-    let theirs = format!("  {{ dir = \"{}\", hash = \"sha256:x\", user = \"v\", answer = \"y\" }},  # theirs\n", main.display());
+    // A comment on a line of its own after the replaced record stays (FAIL-3).
+    let theirs = format!("  # about theirs\n  {{ dir = \"{}\", hash = \"sha256:x\", user = \"v\", answer = \"y\" }},  # theirs\n", main.display());
     let other = "  { dir = \"/elsewhere\", hash = \"sha256:y\", user = \"u\", answer = \"never\" },\n";
     let before = format!("# my config\nsound = true  # the bell\n{}repo_consents = [\n{mine}{theirs}{other}]\n\n# the keys\n[keys.read]\nask = [\"alt-a\"]\n", trust(&t));
     std::fs::write(config(&t), &before).unwrap();

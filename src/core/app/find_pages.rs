@@ -40,29 +40,29 @@ impl Find {
     /// The first page of a new query in dir: the mode in view and the size of a page; the worker
     /// takes the query of the path from the ask (FIND-62). A new query forgets the pages of the old
     /// one.
-    pub(in crate::core::app::find) fn first_page(&mut self) -> Option<DirAsk> {
+    pub(in crate::core::app::find::model) fn first_page(&mut self) -> Option<DirAsk> {
         self.forget_pages();
         (self.order == Order::Dir).then(|| DirAsk { view: self.view(), want: self.rules.page() })
     }
 
     /// The pages of dir go: a new search, a close or an open (FIND-65).
-    pub(in crate::core::app::find) fn forget_pages(&mut self) {
-        (self.dir_paths, self.end, self.page_after) = (Vec::new(), None, None);
+    pub(in crate::core::app::find::model) fn forget_pages(&mut self) {
+        (self.dir_paths, self.end, self.page_after, self.place) = (Vec::new(), None, None, 0);
     }
 
-    /// `want` more files of the mode in view, while the search of dir has not reached the end and
-    /// does not run (FIND-66, FIND-75).
-    pub(in crate::core::app::find) fn next_page(&mut self, want: usize) -> Vec<Out> {
+    /// `want` more files of the mode in view from the place where the last page ended, while the
+    /// search of dir has not reached the end and does not run (FIND-66, FIND-74, FIND-75).
+    pub(in crate::core::app::find::model) fn next_page(&mut self, want: usize) -> Vec<Out> {
         if self.order != Order::Dir || self.end != Some(false) || self.running || want == 0 {
             return Vec::new();
         }
         self.running = true;
-        vec![Out::Cmd(FindCmd::More { seq: self.seq, view: self.view(), want, fill: self.fill })]
+        vec![Out::Cmd(FindCmd::More { seq: self.seq, view: self.view(), want, fill: self.fill, place: self.place })]
     }
 
     /// The mode in view changes: a page that a `more` of the old mode reads stops, so that it does
     /// not read on for a mode out of view; the new mode fills its own page (FIND-75).
-    pub(in crate::core::app::find) fn leave_mode(&mut self) -> Vec<Out> {
+    pub(in crate::core::app::find::model) fn leave_mode(&mut self) -> Vec<Out> {
         if self.order != Order::Dir || !self.running || self.end.is_none() {
             return Vec::new();
         }
@@ -72,7 +72,7 @@ impl Find {
 
     /// The row that searches more is opened: in rank the order dir, in dir the next page, whose
     /// first row is selected when it comes (FIND-64, FIND-66).
-    pub(in crate::core::app::find) fn open_more(&mut self) -> Vec<Out> {
+    pub(in crate::core::app::find::model) fn open_more(&mut self) -> Vec<Out> {
         if self.order == Order::Rank {
             return self.sort(Order::Dir);
         }
@@ -85,25 +85,32 @@ impl Find {
 
     /// The list of the mode in view came: in dir a mode with less than a page before the stop fills
     /// its page, also after a mode change while a page came (FIND-75).
-    pub(in crate::core::app::find) fn fill_mode(&mut self) -> Vec<Out> {
+    pub(in crate::core::app::find::model) fn fill_mode(&mut self) -> Vec<Out> {
         let have = self.counts[self.view()];
         self.next_page(self.rules.page().saturating_sub(have))
     }
 
-    /// A page of dir came: its files go below the list (FIND-66, FIND-74). A page of a `more` that a
-    /// mode change stopped too late still counts, but the search of the new mode goes on.
-    pub(in crate::core::app::find) fn page_came(&mut self, (paths, hits, end): (Vec<PathBuf>, Vec<grep::Hit>, bool), fill: Option<u64>) {
+    /// The page of dir from the place `from` is the one that the model waits for: the first page of
+    /// the query, or the last `more` from the place where the last page ended. A page of a `more`
+    /// that a mode change stopped too late, or from another place, is dropped: the next page starts
+    /// at the place of the model again, so no file is left out (FIND-74, FIND-75, TICKET-1).
+    pub(in crate::core::app::find::model) fn awaited(&self, fill: Option<u64>, from: usize) -> bool {
+        fill.is_none_or(|f| f == self.fill) && from == self.place
+    }
+
+    /// A page of dir came: its files go below the list, and the next page starts where it ended
+    /// (FIND-66, FIND-74).
+    pub(in crate::core::app::find::model) fn page_came(&mut self, (paths, hits, end): (Vec<PathBuf>, Vec<grep::Hit>, bool), to: usize) {
         self.dir_paths.extend(paths);
         self.hits.extend(hits);
-        self.end = Some(end);
-        self.running &= fill.is_some_and(|f| f != self.fill);
+        (self.end, self.place, self.running) = (Some(end), to, false);
     }
 
     /// The list after a page that the user asked for: the first row after the last row of the list
     /// before it, also a row that waited for its title then, is selected, or the last file when the
     /// end brought none; a row that waits for its title waits for the selection too (FIND-66,
     /// FIND-76).
-    pub(in crate::core::app::find) fn select_page(&mut self, titles_wait: bool) {
+    pub(in crate::core::app::find::model) fn select_page(&mut self, titles_wait: bool) {
         let Some(after) = self.page_after.as_ref().filter(|_| !self.running) else { return };
         let after = after.as_ref().map(|p| self.dir_key(p));
         let first = self.items.iter().position(|i| after.as_ref().is_none_or(|a| self.dir_key(&i.path) > *a));

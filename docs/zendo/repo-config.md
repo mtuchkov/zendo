@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "profile-errors.md"
 next: "repo-consent.md"
 level: "the layers of the settings: the file of a repository for its team, and the overrides of the user over it"
-note: "From the decisions of the user on 2026-12-11 in chat, for issue 163: a repository can set any setting for its team in `zendo.toml`, and the user can always opt out with an overrides file of the config or of a profile. Changes PROFILE-20 and PROFILE-23 (profile-files.md, profile-errors.md). Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user approved the EARS form of REPO-4 (no change of meaning)."
+note: "From the decisions of the user on 2026-12-11 in chat, for issue 163: a repository can set any setting for its team in `zendo.toml`, and the user can always opt out with an overrides file of the config or of a profile. Changes PROFILE-20 and PROFILE-23 (profile-files.md, profile-errors.md). Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user approved the EARS form of REPO-4 (no change of meaning). On 2026-12-11 the user approved that REPO-3 names the case of a key under a keymap file of a later layer."
 ---
 
 # Settings of a repository
@@ -59,7 +59,8 @@ exclude = { glob = [] }        # none of the globs of the team
 ## Changes in zendo and in setup
 
 Design: a change of a setting in zendo goes into the last overrides file of the run that sets it;
-else, when the repository file sets it, into the overrides file of the run: the one of the profile
+else, when the repository file sets it, or for a key a later layer than the profile file names a
+keymap file, into the overrides file of the run: the one of the profile
 while a profile applies, else `~/.zendo/config.overrides.toml`; else as PROFILE-23 says. zendo
 never writes the repository file. The write changes no other line of any file. A write that fails
 leaves the file as it was (FAIL-2), and the change counts for this run only. Design: a change that
@@ -75,7 +76,7 @@ repository file or an overrides file (REPO-13).
 | ------ | -------- | ----------- | ------ |
 | REPO-1 | Ubiquitous | The system shall read the config, the profile file of the run, `zendo.toml` of the main checkout with the consent of REPO-5 and REPO-6, `~/.zendo/config.overrides.toml`, and `~/.zendo/overrides/<name>.toml` of the profile of the run, in this order, each over the ones before, a table key by key and a list as a whole. | User, 2026-12-11; Design |
 | REPO-2 | Optional | Where the config, a profile file or an overrides file sets `ignore_repo`, the system shall take nothing from the repository file for `true`, and none of the tables and keys that the lists of these files name together; `true` in any of them wins. | Design |
-| REPO-3 | Event    | When the user changes a setting in zendo, the system shall write it into the last overrides file of the run that sets it, else into the overrides file of the run if the repository file sets it, else as PROFILE-23 says, never into the repository file, and change no other line of any file. | Design |
+| REPO-3 | Event    | When the user changes a setting in zendo, the system shall write it into the last overrides file of the run that sets it, else into the overrides file of the run if the repository file sets it or, for a key, a later layer than the profile file names a keymap file, else as PROFILE-23 says, never into the repository file, and change no other line of any file. | Design |
 
 ### Acceptance tests
 

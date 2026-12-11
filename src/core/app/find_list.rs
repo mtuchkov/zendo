@@ -79,8 +79,15 @@ pub(crate) fn find_meta_read(app: &mut App, cmds: &mut Commands, metas: Vec<(Pat
 }
 
 /// The lists of every mode for the query: the counts, and the rows of the active mode.
-/// In dir the rows come in the order of the paths; in rank they sort here (FIND-61, FIND-62).
 pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
+    let listed = listed(app);
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(listed));
+}
+
+/// The message of the lists of the query: the counts of every mode, the modes that a limit cut, the
+/// rows of the active mode, the files whose titles they lack, and the file of the last row. In dir
+/// the rows come in the order of the paths; in rank they sort here (FIND-61, FIND-62).
+fn listed(app: &App) -> super::FindMsg {
     let wanted = Wanted::default();
     let rank = app.docs.files().find().order() == Order::Rank;
     let (rows, cut) = if rank { find_rows(app, &wanted) } else { dir::dir_rows(app, &wanted) };
@@ -94,7 +101,7 @@ pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
     let last = mine.last().map(|r| r.path.clone());
     let items = mine.into_iter().filter_map(|r| find_item(app, r, &wanted)).collect::<Vec<_>>();
     let wanted = wanted.into_inner().into_iter().collect();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, cut, items, wanted, last }));
+    super::FindMsg::Listed { counts, cut, items, wanted, last }
 }
 
 /// The files whose title the list lacks while it is made: the model asks for them.
@@ -251,3 +258,7 @@ fn find_item(app: &App, r: Row, w: &Wanted) -> Option<FindItem> {
     };
     (text || !r.snippets.is_empty()).then_some(FindItem { path: r.path, title, at: r.at, snippets: r.snippets, path_hits: r.path_hits })
 }
+
+#[cfg(test)]
+#[path = "find_list_tests.rs"]
+mod tests;

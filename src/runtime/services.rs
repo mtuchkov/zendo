@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::agent::{AgentHandle, Event};
 use crate::core::app::{Cmd, FindCmd, Msg, TermCmd};
-use crate::docs::grep::Worker;
+use super::find::Worker;
 use crate::session::{Resume, Sessions};
 
 pub struct Services {
@@ -20,7 +20,7 @@ pub struct Services {
     wake: Arc<Notify>,
     /// The worker of the find panel, started with its first command, and its walk of the files.
     finder: Option<Worker>,
-    pub(super) walk: crate::docs::grep::Walk,
+    pub(super) walk: super::find::Walk,
     /// The process of the agent, while one was started.
     agent: Option<AgentHandle>,
     /// The Claude Code sessions and the shells in their terminals.
@@ -42,7 +42,7 @@ impl Services {
         let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
-        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player, locks }
+        Self { sink, wake: terms.changed.clone(), finder: None, walk: super::find::walk, agent: None, terms, telemetry: Default::default(), player, locks }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -172,9 +172,9 @@ impl Services {
         let (wake, walk) = (self.wake.clone(), self.walk);
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
-            FindCmd::Walk { roots, notes, plugins, config, layers, open } => finder.walk((roots, notes, plugins, open), Some(crate::docs::grep::Settings { locks: self.locks.clone(), config, layers })),
+            FindCmd::Walk { roots, notes, plugins, config, layers, open } => finder.walk((roots, notes, plugins, open), Some(super::find::Settings { locks: self.locks.clone(), config, layers })),
             FindCmd::Search { seq, ask, dir } => finder.search(seq, ask, dir),
-            FindCmd::More { seq, view, want, fill } => finder.more(seq, view, want, fill),
+            FindCmd::More { seq, view, want, fill, place } => finder.more(seq, view, want, fill, place),
             FindCmd::Halt { fill } => finder.halt(fill),
             FindCmd::Stop { seq } => finder.stop(seq),
             FindCmd::Close { seq } => finder.close(seq),

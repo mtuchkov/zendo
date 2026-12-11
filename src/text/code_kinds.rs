@@ -34,12 +34,11 @@ impl CodeKinds {
     /// syntax of code names it, as the colors take the last syntax that names it.
     pub fn of<'a>(syntaxes: impl Iterator<Item = (&'a str, &'a [String])>) -> Self {
         let mut kinds: HashMap<String, bool> = HashMap::new();
-        for (name, extensions) in syntaxes {
+        let pairs = syntaxes.flat_map(|(name, extensions)| {
             let code = !NOT_CODE.contains(&name);
-            for e in extensions {
-                *kinds.entry(e.to_lowercase()).or_insert(code) |= code;
-            }
-        }
+            extensions.iter().map(move |e| (e.to_lowercase(), code))
+        });
+        pairs.for_each(|(e, code)| *kinds.entry(e).or_insert(code) |= code);
         Self(kinds)
     }
 

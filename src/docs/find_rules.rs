@@ -235,18 +235,17 @@ pub fn problems(v: &toml::Value) -> Vec<String> {
         let bad = table.get(key).filter(|v| v.as_integer().is_none_or(|n| n < 1));
         out.extend(bad.map(|_| format!("find.{key} is a number of 1 or more, so zendo takes its default")));
     }
-    for mode in ["notes", "docs", "code"] {
-        let Some(m) = table.get(mode) else { continue };
-        let Some(m) = m.as_table() else {
-            out.push(format!("find.{mode} is a table, [find.{mode}], so zendo skips it"));
-            continue;
-        };
-        out.extend(m.keys().filter(|k| !["include", "exclude"].contains(&k.as_str())).map(|k| format!("find.{mode}.{k} is no rule of a mode: zendo does not use it")));
-        for part in ["include", "exclude"] {
-            out.extend(m.get(part).map(|r| rule_problems(&format!("find.{mode}.{part}"), r)).unwrap_or_default());
-        }
-    }
+    out.extend(["notes", "docs", "code"].into_iter().filter_map(|mode| Some((mode, table.get(mode)?))).flat_map(|(mode, m)| mode_problems(mode, m)));
     out
+}
+
+/// The errors of the table of one mode: its keys other than `include` and `exclude`, and the errors
+/// of each of those two rules.
+fn mode_problems(mode: &str, m: &toml::Value) -> Vec<String> {
+    let Some(m) = m.as_table() else { return vec![format!("find.{mode} is a table, [find.{mode}], so zendo skips it")] };
+    let unknown = m.keys().filter(|k| !["include", "exclude"].contains(&k.as_str())).map(|k| format!("find.{mode}.{k} is no rule of a mode: zendo does not use it"));
+    let rules = ["include", "exclude"].into_iter().filter_map(|part| Some((part, m.get(part)?))).flat_map(|(part, r)| rule_problems(&format!("find.{mode}.{part}"), r));
+    unknown.chain(rules).collect()
 }
 
 /// The errors of one rule: a table of the lists `ext` and `glob` of texts, each glob a pattern.

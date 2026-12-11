@@ -140,7 +140,7 @@ impl Find {
 
     /// The user chose the order `order`: it stays until the panel closes, and the search runs
     /// again from the first row (FIND-59, FIND-60, FIND-64).
-    pub(in crate::core::app::find) fn sort(&mut self, order: crate::docs::find_rules::Order) -> Vec<Out> {
+    pub(in crate::core::app::find::model) fn sort(&mut self, order: crate::docs::find_rules::Order) -> Vec<Out> {
         (self.order, self.switched) = (order, true);
         self.again()
     }
@@ -148,7 +148,7 @@ impl Find {
     /// The search runs again from the first row: of the query, or while the expression of `[.*]`
     /// does not compile, of the last valid query, so that the list shows its results in the order
     /// of now and no match of an older search (FIND-46, FIND-59).
-    pub(in crate::core::app::find) fn again(&mut self) -> Vec<Out> {
+    pub(in crate::core::app::find::model) fn again(&mut self) -> Vec<Out> {
         if !self.bad_regex {
             return self.run();
         }
@@ -165,7 +165,7 @@ impl Find {
         self.preview_next()
     }
 
-    /// `esc`: the panel closes, the search stops, and the files and the matches go (FIND-12, FIND-67).
+    /// `esc`: the panel closes, the search stops, and the files and the matches go (FIND-12; ADR 0038).
     fn close(&mut self) -> Vec<Out> {
         self.seq += 1;
         (self.items, self.running) = (Vec::new(), false);

@@ -32,7 +32,8 @@ pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &crate::setup::
     // The start counts as the last input: the popup comes one second after it at the earliest
     // (SYNTAX-13).
     app.syntaxes.update(SyntaxMsg::Heard(app.now.instant));
-    cmds.push(Cmd::FindUncovered { root: app.cfg.root.clone(), declined, config: app.cfg.user_config.clone(), layers: app.cfg.agent_env.sources() });
+    let key = Setting::Declined(Vec::new()).key();
+    cmds.push(Cmd::FindUncovered { root: app.cfg.root.clone(), declined, key, config: app.cfg.user_config.clone(), layers: app.cfg.agent_env.sources() });
 }
 
 /// A message of the question; an answer goes to the agent or to the config.
