@@ -38,7 +38,7 @@ pub enum Msg {
     /// (PANES-66).
     ToEnd,
     /// An event of a replay of the history of the thread `key` comes: a view of that thread at the
-    /// end shows its end at once (PANES-66).
+    /// end or in the scroll to the end shows its end at once (PANES-66).
     Replayed(String),
     /// The chat pane does not show the transcript at this fit: a view at the end shows the end at
     /// once when it shows again (PANES-66).

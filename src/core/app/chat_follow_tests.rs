@@ -238,6 +238,11 @@ fn a_replay_of_another_thread_leaves_the_scroll() {
     assert_eq!(start(&t, &th), first, "the draw keeps the rows");
     fit_at(&mut t, &mut th, 160, t0);
     assert_eq!(start(&t, &th), first, "and so does the fit");
+    assert!(t.follow_at(&t.rows(&th), t0).is_some(), "the scroll to the end runs");
+    t.update(Msg::Replayed("b".into()), &mut th);
+    fit_at(&mut t, &mut th, 160, t0);
+    assert_eq!(start(&t, &th), first, "a replay of another thread during the scroll keeps the rows");
+    assert!(t.follow_at(&t.rows(&th), t0).is_some(), "and the scroll goes on");
 }
 
 // PANES-67 (review N-4, M-3): another thread or width ends the scroll to the end of the old one.
@@ -348,14 +353,21 @@ fn the_scroll_does_not_depend_on_the_counts_of_the_fits() {
     let ((mut a, mut ta, ca), (mut b, mut tb, cb)) = (copy(true), copy(false));
     // Ticks of 10 ms, then late ticks of 300 ms: a step then passes more rows than the region of
     // the last step laid (review Q-2).
+    let mut late = 0;
     for k in 0..=120 {
         let at = t0 + if k <= 100 { ms(10 * k) } else { ms(1000 + 300 * (k - 100)) };
+        let before = start(&a, &ta);
         for (t, th, cycle) in [(&mut a, &mut ta, &ca), (&mut b, &mut tb, &cb)] {
             t.update(Msg::Follow { height: H, now: at }, th);
             cycle(th);
             t.update(Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: crate::testing::at(at) }, th);
         }
-        let (sa, sb) = (a.rows(&ta).text(a.start_rows(&a.rows(&ta), H, false)), b.rows(&tb).text(b.start_rows(&b.rows(&tb), H, false)));
+        late = if k > 100 { late.max(start(&a, &ta) - before) } else { late };
+        let (sa, sb) = (a.rows(&ta).text(start(&a, &ta)), b.rows(&tb).text(start(&b, &tb)));
         assert_eq!(sa.map(|r| r.to_string()), sb.map(|r| r.to_string()), "the same first row at tick {k}");
     }
+    // The test guards the settle of a step only while a late step passes more than a screen
+    // (review S-1).
+    assert!(late > H, "a late step passes more than a screen: {late}");
+    assert_eq!((start(&a, &ta), start(&b, &tb)), (end(&a, &ta), end(&b, &tb)), "both views reach the end");
 }
