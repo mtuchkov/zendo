@@ -34,6 +34,7 @@ async fn file_from_the_tree_works_like_a_note() {
     key(&mut a, KeyCode::Esc);
 
     a.open_panel();
+    select_open_document(&mut a);
     a.focus_on(Focus::Claude);
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);

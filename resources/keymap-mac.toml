@@ -407,3 +407,19 @@ bottom = ["end"]  # bottom
 # zendo
 ok = ["enter"]  # close the tip menu
 toggle = ["space"]  # the option: do not show tips at start
+
+[tools]
+# The chat tools under the chat input, while the cursor is on them.
+
+# navigation
+up = ["up", "k"]  # the tool above; on the top tool, back to the input
+down = ["down", "j"]  # the tool below
+left = ["left", "h"]  # the tool on the left
+right = ["right", "l"]  # the tool on the right
+
+# features
+toggle = ["space"]  # turn a checkbox on or off
+confirm = ["enter"]  # turn a checkbox on or off, or run a tool
+
+# panes and view
+back = ["esc"]  # back to the input

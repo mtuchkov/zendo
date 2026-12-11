@@ -60,13 +60,13 @@ pub(crate) fn open_session(app: &mut App, cmds: &mut Commands) {
 /// Ask in the one chat thread. `scope` is what the question is about: a file key, the new
 /// note, or all notes.
 pub fn ask(app: &mut App, cmds: &mut Commands, question: String, scope: String) {
-    ask_question(app, cmds, Question { shown: question.clone(), text: question, doc: None }, scope);
+    ask_question(app, cmds, Question { shown: question.clone(), text: question, ..Question::default() }, scope);
 }
 
 /// Ask about the file `doc`, where it is: not about the open document or its version in the
 /// checkout of the session (SPEC-1).
 pub(crate) fn ask_about(app: &mut App, cmds: &mut Commands, question: String, scope: String, doc: PathBuf) {
-    ask_question(app, cmds, Question { shown: question.clone(), text: question, doc: Some(doc) }, scope);
+    ask_question(app, cmds, Question { shown: question.clone(), text: question, doc: Some(doc), with_doc: false }, scope);
 }
 
 /// A question as the transcript shows it and as it goes to the agent (CLAUDE-59, CLAUDE-62).
@@ -74,13 +74,13 @@ pub(crate) fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scop
     let (shown, question) = (q.shown.trim().to_string(), q.text.trim().to_string());
     // `/side`, `/btw` and `/fork` are commands of zendo: a tab of the second row (ASIDE-7, FORK-6).
     if crate::core::side_chats::strip_side(&question).or(crate::core::side_chats::strip_fork(&question)).is_some() {
-        return crate::core::app::forks::open_tab(app, cmds, Question { shown, text: question, doc: q.doc }, scope);
+        return crate::core::app::forks::open_tab(app, cmds, Question { shown, text: question, ..q }, scope);
     }
     // `/new` is a command of zendo: a new thread, then the text (HISTORY-8, ADR 0027). The
     // queue keeps the command as the user typed it; the new thread shows the text (CLAUDE-34).
     let text_of_new = fresh::strip_new(&question).map(str::to_string);
     let is_new = text_of_new.is_some();
-    if !crate::core::app::side_chat::may_start_thread(app, cmds, &Question { shown: shown.clone(), text: question.clone(), doc: q.doc.clone() }, &scope, is_new) {
+    if !crate::core::app::side_chat::may_start_thread(app, cmds, &Question { shown: shown.clone(), text: question.clone(), ..q.clone() }, &scope, is_new) {
         return;
     }
     let question = text_of_new.unwrap_or(question);
@@ -99,7 +99,7 @@ pub(crate) fn ask_question(app: &mut App, cmds: &mut Commands, q: Question, scop
     let key = crate::core::app::info::key(app);
     // A slash command goes to the agent as the user typed it.
     let command = question.starts_with('/');
-    let (text, (file, named)) = if command || question.is_empty() { (question.clone(), (None, None)) } else { prompt_text(app, cmds, &question, &scope, &key, is_new, q.doc) };
+    let (text, (file, named)) = if command || question.is_empty() { (question.clone(), (None, None)) } else { prompt_text(app, cmds, &question, &scope, &key, is_new, (q.doc, q.with_doc)) };
     let mut attach = input(app, cmds, crate::core::app::ComposerMsg::TakeAttach).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default();
     if let Some(p) = &file {
         attach.push(Attachment::File(p.clone()));
@@ -215,7 +215,10 @@ pub fn toggle_chat(app: &mut App, cmds: &mut Commands) {
 /// Send the chat input: the chips in it bring their text as context.
 pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     let absent = app.docs.files().absent().clone();
-    let Some(q) = input(app, cmds, crate::core::app::ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Question(v) = o { Some(v) } else { None }) else { return };
+    // The choice of the open document in this input goes with the question, also to a side chat or
+    // a fork (TOOLS-3).
+    let with_doc = crate::core::app::chip_keys::tools::chosen(app);
+    let Some(q) = input(app, cmds, crate::core::app::ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let crate::core::app::ComposerOut::Question(v) = o { Some(Question { with_doc, ..v }) } else { None }) else { return };
     if !app.agent.link().images() && crate::core::app::info::composer(app).sends_image() {
         crate::core::app::info::flash(app, format!("{} takes no images here: they go as file links", crate::core::app::info::agent_label(app)));
     }

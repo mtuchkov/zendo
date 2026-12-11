@@ -221,7 +221,8 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
 
 // SPEC-1, SPEC-11: the task for a session with a checkout of its own names and attaches the file of the
 // note where the user wrote it, not a version of it in the checkout of that session. The note pane
-// shows that file, and the next question names it, until another document opens.
+// shows that file, and the next question names it, until another document opens. TOOLS-14: the
+// task goes with its note while the chat tool `open document` is off.
 #[tokio::test]
 async fn the_task_names_the_note_where_it_is() {
     let old = format!(".worktrees/1/{NOTE}");
@@ -232,6 +233,7 @@ async fn the_task_names_the_note_where_it_is() {
     assert!(prompt.contains(&format!("file://{real}")), "the prompt has the note of the user as a file:\n{prompt}");
     assert!(!prompt.contains(&root.join(&old).display().to_string()), "no version of the other checkout:\n{prompt}");
     assert_eq!(a.docs.files().current(), Some(&root.join(NOTE)), "the note pane shows the note of the user");
+    select_open_document(&mut a);
     a.focus_on(Focus::Claude);
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);

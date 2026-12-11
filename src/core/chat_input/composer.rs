@@ -35,13 +35,13 @@ pub struct Composer {
     /// `up` in the history: the index of the message on show, and the input before the first `up`
     /// (HISTORY-5, HISTORY-6).
     recall: Option<(usize, Editor, Vec<Chip>)>,
-    /// The chip window, the last click on a chip, and the open document that the user unselected
-    /// with the stamp of its text (CLAUDE-48, CLAUDE-55).
+    /// The chip window and the last click on a chip (CLAUDE-48).
     pub(in crate::core::chat_input) view: Option<ChipView>,
     /// The file of a chip that the runtime opens: the answer for the last one counts.
     opening: crate::core::shared::Latest<()>,
     last_click: Option<(String, std::time::Instant)>,
-    doc_skip: Option<(String, u64)>,
+    /// The chat tools under the input (TOOLS-1 to TOOLS-12).
+    pub(in crate::core::chat_input) tools: super::tools::Tools,
 }
 
 impl Default for Composer {
@@ -63,7 +63,7 @@ impl Default for Composer {
             view: None,
             opening: crate::core::shared::Latest::new(()),
             last_click: None,
-            doc_skip: None,
+            tools: Default::default(),
         }
     }
 }
@@ -88,6 +88,11 @@ impl Composer {
     /// `enter` there is a new line (TEXT-10).
     pub fn in_code(&self) -> bool {
         self.input.in_fence() || self.input.opens_fence()
+    }
+
+    /// The chat tools: the cursor on them and the choice of the open document.
+    pub fn tools(&self) -> &super::tools::Tools {
+        &self.tools
     }
 
     pub fn chips(&self) -> &[Chip] {
@@ -236,7 +241,7 @@ impl Composer {
             shown = format!("{} {default}", shown.trim()).trim().to_string();
             text = format!("{} {default}", text.trim()).trim().to_string();
         }
-        Question { shown, text, doc: None }
+        Question { shown, text, ..Question::default() }
     }
 }
 
@@ -247,6 +252,9 @@ pub struct Question {
     pub text: String,
     /// The file that the question is about, in place of the open document (SPEC-1).
     pub doc: Option<PathBuf>,
+    /// The open document goes with the question: the user selected the chat tool `open document`
+    /// in the input where the question was written (TOOLS-3).
+    pub with_doc: bool,
 }
 
 /// A chip as the transcript keeps it: its label, then its text, or `@` and its file (CLAUDE-62).

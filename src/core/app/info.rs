@@ -106,7 +106,10 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
     }
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Context(ctx) });
     let scope = scope(app, Pass::Front);
-    crate::core::app::chat::ask(app, cmds, format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), scope);
+    // The task is about the document: it goes, whatever the chat tool says (TOOLS-14); not while
+    // the checkout of the session has no version of it (FILES-40).
+    let (q, doc) = (format!("Split {rel}: {words} words, the limit is {limit}. Keep the altitude."), crate::core::app::version::session_path(app, &path));
+    if app.docs.files().open_missing() { crate::core::app::chat::ask(app, cmds, q, scope) } else { crate::core::app::chat::ask_about(app, cmds, q, scope, doc) }
 }
 
 /// What the notes sync wants the user to know, if anything.

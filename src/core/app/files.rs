@@ -90,9 +90,9 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Saved { path: path.clone(), at: app.now.local }));
     // A new note does not take a file that is there (NOTE-35).
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Write { path: path.clone(), body: body.clone(), at: app.now.local, new });
-    // The document of the editor is the open one; the note of a float is not, and the open
-    // document of the screen behind stays.
+    // The editor's document is the open one, and a new note keeps its chat tool (TOOLS-5); a float's is not.
     if app.docs.writer().float().is_none() {
+        crate::core::app::chip_keys::tools::first_save(app, cmds, new, &path);
         crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Saved { path, body, at: app.now.local }));
     }
     crate::core::work::mark_edited(app, cmds);
@@ -275,7 +275,7 @@ pub(crate) fn settle(app: &mut App, cmds: &mut Commands) {
     crate::core::app::board::board_tick(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Hold(crate::core::hold::Msg::Tick(app.now.instant)));
     crate::core::app::attention::attention_tick(app, cmds);
-    crate::core::app::chip_keys::doc_msg(app, cmds, false);
+    crate::core::app::chip_keys::tools::doc_msg(app, cmds, false);
     crate::core::app::wake::settle_times(app, cmds);
 }
 
