@@ -1,6 +1,6 @@
 //! Visual evidence (docs/zendo/visual-evidence.md): `.githooks/evidence-comment.sh` attaches the
 //! pictures of the screen to comments, and the fix of an investigation changes snapshots only on
-//! purpose (EVID-5, EVID-21, EVID-28, EVID-31, and the milestone visual-evidence).
+//! purpose (EVID-5, EVID-21, EVID-31, and the milestone visual-evidence).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -128,7 +128,7 @@ fn an_old_gh_posts_nothing_and_names_the_version() {
 
 #[test]
 fn the_fix_updates_the_snapshots_it_means_to_change() {
-    // EVID-28, EVID-31, and the milestone visual-evidence: the fix changes a snapshot only on
+    // EVID-31, and the milestone visual-evidence: the fix changes a snapshot only on
     // purpose and commits it; the workflow of the pull request shows the pictures, so the
     // investigation makes and attaches none itself.
     // The prompt wraps its lines: compare with each run of white space as one space.
@@ -160,4 +160,32 @@ fn a_second_run_posts_no_picture_again() {
     assert_eq!(calls(&dir), first, "the second run posts nothing");
     let comments: Vec<Vec<String>> = first.iter().map(|c| attached(c)).collect();
     assert_eq!(comments, [vec!["menu-before.gif", "menu-after.gif"], vec!["B.PNG", "a.png"]], "{first:?}");
+}
+
+#[test]
+fn a_new_picture_after_is_posted_again() {
+    // EVID-5: a push that changes a snapshot again gives a new picture after with the same name;
+    // the script posts the pair again, and posts no other picture twice.
+    let dir = zendo::test_folder::temp("evidence-changed");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["menu-before.png", "menu-after.png", "a.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("menu-after.png"), b"new").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["menu-before.png", "menu-after.png"], vec!["a.png"], vec!["menu-before.png", "menu-after.png"]]);
+}
+
+#[test]
+fn a_new_picture_alone_is_the_only_post() {
+    // EVID-5: a new picture beside posted ones goes into a comment of its own; the others are not
+    // posted again.
+    let dir = zendo::test_folder::temp("evidence-added");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "b.png", "c.png", "d.png", "e.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("aa.png"), b"x").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["a.png", "b.png", "c.png", "d.png"], vec!["e.png"], vec!["aa.png"]]);
 }

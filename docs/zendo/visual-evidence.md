@@ -27,9 +27,9 @@ attachments of the comment, and they show only test data, because the repository
 - Design: each screen scenario has a snapshot in git: a text file of its frames. Its test compares
   the frames of the code with the snapshot, so a change of the screen that nobody meant fails the
   test. A run with `ZENDO_UPDATE_SNAPSHOTS=1` writes the new snapshot (User, 2026-12-10).
-- Design: "before" is the snapshot on `main`, "after" is the snapshot of the pull request. The
-  picture before never changes during the pull request, and it matches the picture after of the
-  change that wrote it (User, 2026-12-10).
+- Design: "before" is the snapshot on `main` where the pull request starts (the merge base),
+  "after" is the snapshot of the pull request. The snapshot before never changes during the pull
+  request, and it is the snapshot after of the change that wrote it (User, 2026-12-10).
 - Design: the pictures show each change to the reviewer, and a critic checks that each changed
   snapshot follows from the change of the code (User, 2026-12-10).
 - Design: the test renderer is test code: it draws the cells of a snapshot. Its crates are
@@ -49,7 +49,7 @@ attachments of the comment, and they show only test data, because the repository
 | EVID-6  | Ubiquitous | The snapshots and the pictures shall show only test data: no path, user name or file of the machine that runs the test. | User, 2026-12-10 |
 | EVID-27 | Ubiquitous | The test of a screen scenario shall compare the frames that the code makes with the snapshot of the scenario in git. | User, 2026-12-10 |
 | EVID-28 | Unwanted   | If the frames of a scenario differ from its snapshot, then the test shall fail, unless `ZENDO_UPDATE_SNAPSHOTS=1` asks it to write the new snapshot. | User, 2026-12-10 |
-| EVID-29 | Event      | When a pull request changes snapshots, the workflow shall attach to it a picture of each changed snapshot from `main` and from the pull request. | User, 2026-12-10 |
+| EVID-29 | Event      | When a pull request changes snapshots, the workflow shall attach to it a picture of each changed snapshot at the merge base with `main` and in the pull request, within the limits of EVID-32 and EVID-33. | User, 2026-12-10 |
 | EVID-31 | Event      | When a critic reviews a change that changes snapshots, the critic shall check that each changed snapshot follows from the change of the code. | User, 2026-12-10 |
 
 Retired in revision 2: EVID-19, EVID-22 to EVID-26 (the evidence tests that ran on `main` and on

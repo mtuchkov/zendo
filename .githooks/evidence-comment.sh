@@ -7,8 +7,9 @@
 #
 # <scenario>-before.png and <scenario>-after.png of one scenario go into one comment, the picture
 # before first; so do the two .gif pictures. A picture before or after with no pair comes alone.
-# Each other picture goes into comments of at most 4 pictures. Each comment names its pictures in
-# a hidden mark, so a run again posts no picture twice. No folder or no picture: no comment.
+# Each other picture goes into comments of at most 4 pictures. Each comment holds a hidden mark of
+# each picture, its name and checksum: a run again posts no picture whose content a comment holds,
+# and posts a pair again when one of its pictures changed. No folder or no picture: no comment.
 # gh 2.99.0 or newer (`--attach`) is necessary; gh takes the repository from the clone or from
 # GH_REPO. Never waits for input.
 
@@ -39,30 +40,41 @@ gh "$kind" comment --help 2>/dev/null </dev/null | grep -q -- '--attach' ||
 posted=$(gh "$kind" view "$target" --json comments -q '.comments[].body' </dev/null)
 text='**Visual evidence**: pictures of the screen from test data, before and after the change.'
 
-# Post one comment with the pictures of "--attach <file>" pairs, unless a comment holds its mark.
+# The hidden mark of a picture: its name and the checksum of its content.
+mark() { printf '<!-- evidence: %s %s -->' "${1##*/}" "$(cksum <"$1" | cut -d ' ' -f 1)"; }
+
+# Whether a comment holds the picture already, with the same content.
+seen() {
+	case $posted in *"$(mark "$1")"*) return 0 ;; *) return 1 ;; esac
+}
+
+# Post one comment with the pictures of "--attach <file>" pairs and the mark of each picture.
 post() {
-	mark='<!-- evidence:'
+	body=$text
 	for a in "$@"; do
-		[ "$a" = --attach ] || mark="$mark ${a##*/}"
+		[ "$a" = --attach ] || body="$body
+$(mark "$a")"
 	done
-	mark="$mark -->"
-	case $posted in *"$mark"*) return 0 ;; esac
-	gh "$kind" comment "$target" --body "$text
-$mark" "$@" </dev/null
+	gh "$kind" comment "$target" --body "$body" "$@" </dev/null
 }
 
 n=0
 for f in "$dir"/*; do
 	picture "$f" || continue
-	case $f in
+	case ${f##*/} in
 	*-before.*)
 		after="${f%-before.*}-after.${f##*.}"
-		if [ -f "$after" ]; then post --attach "$f" --attach "$after"; else post --attach "$f"; fi
+		if [ -f "$after" ]; then
+			{ seen "$f" && seen "$after"; } || post --attach "$f" --attach "$after"
+		else
+			seen "$f" || post --attach "$f"
+		fi
 		;;
 	*-after.*)
-		[ -f "${f%-after.*}-before.${f##*.}" ] || post --attach "$f"
+		[ -f "${f%-after.*}-before.${f##*.}" ] || seen "$f" || post --attach "$f"
 		;;
 	*)
+		seen "$f" && continue
 		set -- "$@" --attach "$f"
 		n=$((n + 1))
 		if [ "$n" -eq 4 ]; then
