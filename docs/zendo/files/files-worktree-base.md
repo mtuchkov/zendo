@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
 parent: "files.md"
 prev: "files-worktree-changes.md"
 next: "files-worktree-recap.md"
 level: "the base branch of the worktree changed view: how the user chooses it, and the fetch of a branch that is not local"
-note: "From the request of the user on 2026-12-10, as a part of issue #104. Not reviewed by the user."
+note: "From the request of the user on 2026-12-10, as a part of issue #104. The user approved the requirements FILES-91 to FILES-100 on 2026-12-10. Implemented in zendo 0.149.3."
 ---
 
 # File tree: the base of the worktree changed view
