@@ -484,3 +484,16 @@ fn a_bad_find_costs_only_itself() {
     assert!(l.problems.iter().any(|(_, p)| p.error.starts_with("find.code.include") && p.line == Some(2)), "{:?}", l.problems);
 }
 
+// WORK-18, PROFILE-14, PROFILE-19: `auto_recap` is a strict setting of every file of the run, the
+// repository file too: its value lies over the config, and an error turns it off and names the
+// feature that is off.
+#[test]
+fn auto_recap_is_strict_in_every_file() {
+    let l = layer("auto_recap = true\n", Some("auto_recap = false\n"));
+    assert_eq!((l.cfg.auto_recap, l.off.is_empty(), l.problems.is_empty()), (Some(false), true, true), "{:?}", l.problems);
+    assert!(super::super::parts::used_in(Origin::Repo, "auto_recap") && super::super::parts::used_in(Origin::Overrides, "auto_recap"));
+    let l = layer("auto_recap = true\n", Some("auto_recap = \"no\"\n"));
+    assert_eq!(l.off.get("auto_recap").map(|o| (o.origin, o.problem.line)), Some((Origin::Profile, Some(1))), "{:?}", l.off);
+    let said = off_messages(&l, Path::new("/c/config.toml"));
+    assert!(said["auto_recap"].ends_with("no recap comes while you are idle"), "{said:?}");
+}

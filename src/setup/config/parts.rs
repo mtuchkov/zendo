@@ -43,7 +43,7 @@ impl Parts {
 pub const OWN: [&str; 10] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage", "find"];
 
 /// The strict settings that a profile file can set (PROFILE-14).
-pub const STRICT: [&str; 6] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env"];
+pub const STRICT: [&str; 7] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env", "auto_recap"];
 
 /// The settings of the user, which a profile file and an overrides file do not set (PROFILE-13,
 /// REPO-8).

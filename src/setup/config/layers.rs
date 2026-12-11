@@ -89,6 +89,7 @@ pub fn off_messages(run: &Layered, config: &Path) -> BTreeMap<String, String> {
         "system_ca" => "no certificates of the system are added",
         "name_models" => "nothing names a session, a note or an image",
         "hint_models" => "no key hint comes",
+        "auto_recap" => "no recap comes while you are idle",
         "repo_consents" => "no repository file has the consent of the user",
         _ => "the setting is off",
     };

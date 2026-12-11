@@ -47,3 +47,17 @@ fn the_keyboard_protocol_comes_as_a_message() {
     crate::core::app::step::update(&mut app, Msg::Keyboard { legacy: true }, crate::testing::now());
     assert!(app.keys.legacy);
 }
+
+// WORK-18, PROFILE-14: `auto_recap = false` turns the automatic recaps off, and so does an error of
+// `auto_recap` in any file of the run, over a `true` of an earlier file; by default they are on.
+#[test]
+fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
+    let now = crate::testing::now();
+    let on = |cfg: Config, user: UserConfig| init(cfg, &user, Machine::default(), now, crate::testing::identity(), false).0.agent.jobs().recaps().auto_at(now.instant).is_some();
+    assert!(on(Config::default(), UserConfig::default()), "on by default");
+    assert!(on(Config::default(), UserConfig { auto_recap: Some(true), ..UserConfig::default() }));
+    assert!(!on(Config::default(), UserConfig { auto_recap: Some(false), ..UserConfig::default() }));
+    let mut cfg = Config::default();
+    cfg.agent_env.off.insert("auto_recap".into(), "auto_recap: broken: zendo writes no recap by itself".into());
+    assert!(!on(cfg, UserConfig { auto_recap: Some(true), ..UserConfig::default() }), "an error turns them off");
+}

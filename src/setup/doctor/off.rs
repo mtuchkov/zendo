@@ -12,6 +12,7 @@ fn fix(k: &str) -> &'static str {
         "system_ca" => "system_ca is true or false",
         "name_models" => "[name_models] gives claude, codex or other the name of a model, a text",
         "hint_models" => "[hint_models] gives claude, codex or other the name of a model, a text",
+        "auto_recap" => "auto_recap is true or false",
         "profile_dirs" => "each line of [profile_dirs] is \"<folder>\" = \"<profile>\"",
         "profiles" => "each line of [profiles.<name>] is NAME = \"value\"",
         _ => "fix the line by hand",

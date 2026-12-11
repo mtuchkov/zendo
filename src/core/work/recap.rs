@@ -70,7 +70,7 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
     let week = chrono::Duration::days(7);
     let worked = app.state.files.values().any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
     let ready = !app.cfg.offline && agent_idle(app) && (worked || crate::core::work::visit_counts(app));
-    ready.then(|| app.agent.jobs().recaps().auto_at(app.now.instant))
+    ready.then(|| app.agent.jobs().recaps().auto_at(app.now.instant)).flatten()
 }
 
 /// Called on every tick: start a requested recap, or an automatic one when all is idle. A

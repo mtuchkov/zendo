@@ -45,11 +45,11 @@ fn doctor_asks_before_an_agent_runs_without_the_env_of_the_profile() {
 #[test]
 fn doctor_explains_each_strict_setting_with_an_error() {
     let mut o = Out::new();
-    let env = env_off(&["notes", "env"]);
+    let env = env_off(&["notes", "env", "auto_recap"]);
     check_off(&paths(env.clone(), Some("env: bad".into())), &mut o);
     assert!(o.failed);
     let text = o.text();
-    for want in ["notes: bad", "env: bad", "profiles/work.toml line 2", "[notes]", "[env]", "no agent starts"] {
+    for want in ["notes: bad", "env: bad", "auto_recap: bad", "profiles/work.toml line 2", "[notes]", "[env]", "no agent starts", "auto_recap is true or false"] {
         assert!(text.contains(want), "{want}: {text}");
     }
     // PROFILE-21: after `y`, the error says that the checks start the agent without the profile.

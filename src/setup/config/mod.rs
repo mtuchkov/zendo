@@ -18,6 +18,7 @@ mod profile;
 mod read;
 pub mod repo_file;
 mod scan;
+mod models;
 mod stack;
 mod settings_read;
 mod sizes;
@@ -109,6 +110,9 @@ pub struct UserConfig {
     /// TIPS-7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tips: Option<bool>,
+    /// The recaps that zendo writes while Claude and the user are idle; default on (WORK-18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_recap: Option<bool>,
     /// The private notes repo, when the user turned it on; `false` in a profile file turns off the
     /// one of the config (PROFILE-22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -144,13 +148,13 @@ impl UserConfig {
     /// The model that names the agent sessions of an agent of `kind`: the one of `[name_models]`,
     /// else `haiku` for Claude and `luna` for Codex (NAMES-12, NAMES-13).
     pub fn name_model(&self, kind: Kind) -> Option<String> {
-        model_of(&self.name_models, kind)
+        models::model_of(&self.name_models, kind)
     }
 
     /// The model of the key hints of an agent of `kind`: the one of `[hint_models]`, else `haiku`
     /// for Claude and `luna` for Codex (REKEY-6).
     pub fn hint_model(&self, kind: Kind) -> Option<String> {
-        model_of(&self.hint_models, kind)
+        models::model_of(&self.hint_models, kind)
     }
 
     /// The telemetry log is on: `stats`, or the old `usage`; default on (TELEM-12).
@@ -237,17 +241,6 @@ impl UserConfig {
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
         crate::atomic::in_place(locks, path, format!("{CONFIG_HEAD}{text}"))
     }
-}
-
-/// The model of `models` for an agent of `kind`, else `haiku` for Claude and `luna` for Codex.
-fn model_of(models: &BTreeMap<String, String>, kind: Kind) -> Option<String> {
-    let (id, default) = match kind {
-        Kind::Claude => ("claude", Some("haiku")),
-        Kind::Codex => ("codex", Some("luna")),
-        Kind::Other => ("other", None),
-    };
-    let name = models.get(id).map(String::as_str).or(default)?;
-    (!name.trim().is_empty()).then(|| name.trim().to_string())
 }
 
 /// Where the agent command came from, for `zendo doctor`.
