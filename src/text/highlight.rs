@@ -9,10 +9,9 @@
 use crate::core::ui::theme::Theme;
 use ratatui::style::{Modifier, Style};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
-use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
+use syntect::parsing::{ParseState, ScopeStack, SyntaxSet};
 
 pub const DEFAULT_LANGUAGES: [&str; 7] = ["sh", "rust", "java", "python", "go", "yaml", "json"];
 
@@ -22,95 +21,42 @@ pub struct Config {
     /// The languages that are on, by name or file extension. The default is DEFAULT_LANGUAGES.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub languages: Option<Vec<String>>,
+    /// The extensions whose syntax the user does not want: zendo does not ask about them again
+    /// (SYNTAX-4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declined: Option<Vec<String>>,
 }
 
-struct Engine {
-    set: SyntaxSet,
-    /// The names of the syntaxes that are on.
-    on: BTreeSet<String>,
-    /// Plugin files that did not load, with the reason.
-    problems: Vec<String>,
-}
+pub use crate::text::syntaxes::generation;
+use crate::text::syntaxes::{engine, find};
 
-const TOML_SYNTAX: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/toml.sublime-syntax"));
-
-static ENGINE: OnceLock<Engine> = OnceLock::new();
-type Cache = HashMap<(String, u64), Rows>;
+/// The pieces under the name of the syntax, the load of the syntaxes and the hash of the lines: a
+/// parse of the old syntaxes that ends after a reload does not fill the key of the new ones.
+type Cache = HashMap<(String, u64, u64), Rows>;
 
 /// The pieces of each line of a code block.
 pub type Rows = Vec<Vec<(Kind, String)>>;
 static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
 
-pub fn plugin_dir() -> PathBuf {
-    crate::setup::config::config_dir().join("syntaxes")
-}
-
-fn build(cfg: Option<&Config>, plugins: &Path) -> Engine {
-    let mut problems = Vec::new();
-    let mut builder = SyntaxSet::load_defaults_newlines().into_builder();
-    // syntect ships no TOML.
-    if let Ok(def) = syntect::parsing::SyntaxDefinition::load_from_str(TOML_SYNTAX, true, None) {
-        builder.add(def);
+impl Config {
+    /// Add `exts` to `declined`, each once, in order (SYNTAX-4).
+    pub fn decline(&mut self, exts: &[String]) {
+        let mut all: std::collections::BTreeSet<String> = self.declined.take().unwrap_or_default().into_iter().collect();
+        all.extend(exts.iter().map(|e| e.trim_start_matches('.').to_lowercase()));
+        self.declined = Some(all.into_iter().collect());
     }
-    let mut plugin_names = Vec::new();
-    if let Ok(dir) = std::fs::read_dir(plugins) {
-        for e in dir.flatten() {
-            let p = e.path();
-            if p.extension().is_some_and(|x| x == "sublime-syntax") {
-                match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| syntect::parsing::SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string())) {
-                    Ok(def) => {
-                        plugin_names.push(def.name.clone());
-                        builder.add(def);
-                    }
-                    Err(e) => problems.push(format!("{}: {e}", p.display())),
-                }
-            }
-        }
+}
+
+/// Forget the pieces of the last syntaxes: a reload of the syntaxes calls it (SYNTAX-5).
+pub(crate) fn forget() {
+    if let Some(c) = CACHE.get() {
+        c.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
-    let set = builder.build();
-    let wanted: Vec<String> = cfg.and_then(|c| c.languages.clone()).unwrap_or_else(|| DEFAULT_LANGUAGES.iter().map(|s| s.to_string()).collect());
-    let mut on: BTreeSet<String> = plugin_names.into_iter().collect();
-    for w in wanted {
-        match find(&set, &w) {
-            Some(s) => {
-                on.insert(s.name.clone());
-            }
-            None => problems.push(format!("[highlight] languages: no syntax for \"{w}\"")),
-        }
-    }
-    Engine { set, on, problems }
 }
 
-fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxReference> {
-    let l = lang.trim().to_lowercase();
-    let l = match l.as_str() {
-        "shell" | "bash" | "zsh" | "sh" | "console" => "sh",
-        "yml" => "yaml",
-        "py" => "python",
-        "rs" => "rust",
-        "golang" => "go",
-        // Near enough: a whole file of these reads better with the colors of the other.
-        "ts" | "tsx" | "jsx" | "mjs" | "cjs" | "typescript" => "js",
-        "ini" | "cfg" | "conf" => "properties",
-        "dockerfile" | "containerfile" | "env" => "sh",
-        other => other,
-    };
-    set.find_syntax_by_token(l).or_else(|| set.syntaxes().iter().find(|s| s.name.to_lowercase() == l))
-}
-
-/// Set up the languages from the config and the plugin folder. Without a call, the defaults apply.
-pub fn init(cfg: Option<&Config>) {
-    let _ = ENGINE.set(build(cfg, &plugin_dir()));
-}
-
-fn engine() -> &'static Engine {
-    ENGINE.get_or_init(|| build(None, &plugin_dir()))
-}
-
-/// What is wrong with the plugins and the language list, for `zendo doctor`.
-pub fn problems(cfg: Option<&Config>) -> (Vec<String>, Vec<String>) {
-    let e = build(cfg, &plugin_dir());
-    (e.on.into_iter().collect(), e.problems)
+/// Whether a syntax of zendo covers the extension or the name `lang`, on or not (SYNTAX-1).
+pub fn knows(lang: &str) -> bool {
+    find(&engine().set, lang).is_some()
 }
 
 /// The kind of a piece of code; the theme gives it a color.
@@ -184,12 +130,12 @@ fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Rows> {
     let syntax = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name))?;
     let mut h = std::collections::hash_map::DefaultHasher::new();
     std::hash::Hash::hash(lines, &mut h);
-    let key = (syntax.name.clone(), std::hash::Hasher::finish(&h));
+    let key = (syntax.name.clone(), e.generation, std::hash::Hasher::finish(&h));
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(v) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
         return Some(v);
     }
-    let mut carry = Carry { state: ParseState::new(syntax), stack: ScopeStack::new() };
+    let mut carry = Carry { state: ParseState::new(syntax), stack: ScopeStack::new(), generation: e.generation };
     let out = carry.run(lines)?;
     if let Ok(mut c) = cache.lock() {
         if c.len() > 200 {
@@ -207,17 +153,30 @@ fn pieces_in(lang: &str, lines: &[String], every: bool) -> Option<Rows> {
 pub struct Carry {
     state: ParseState,
     stack: ScopeStack,
+    /// The load of the syntaxes that the state is of: after a reload, it does not go on (SYNTAX-5).
+    generation: u64,
 }
 
 /// The state at the first line of a code block in `lang`; `every` for a whole file, where every
 /// language is on. None when the language is off or unknown.
 pub fn start(lang: &str, every: bool) -> Option<Carry> {
+    start_in(lang, every).1
+}
+
+/// `start`, with the number of the load of the syntaxes that it saw: a cache keys the state, or the
+/// language that is off, by the load that found it, never by a newer one (SYNTAX-5).
+pub fn start_in(lang: &str, every: bool) -> (u64, Option<Carry>) {
     let e = engine();
-    let syntax = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name))?;
-    Some(Carry { state: ParseState::new(syntax), stack: ScopeStack::new() })
+    let carry = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name)).map(|syntax| Carry { state: ParseState::new(syntax), stack: ScopeStack::new(), generation: e.generation });
+    (e.generation, carry)
 }
 
 impl Carry {
+    /// The number of the load of the syntaxes that the state is of.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// The lines from this state on, cut into pieces of a kind, and the state after them. None
     /// when the parse fails.
     pub fn pieces<S: AsRef<str>>(&self, lines: impl IntoIterator<Item = S>) -> Option<(Rows, Carry)> {
@@ -227,7 +186,11 @@ impl Carry {
     }
 
     fn run<S: AsRef<str>>(&mut self, lines: impl IntoIterator<Item = S>) -> Option<Rows> {
-        let set = &engine().set;
+        let e = engine();
+        if e.generation != self.generation {
+            return None;
+        }
+        let set = &e.set;
         let line = |line: S| {
             PARSED.with(|n| n.set(n.get() + 1));
             self.line(line.as_ref(), set)

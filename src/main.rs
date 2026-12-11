@@ -234,7 +234,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)>
     // The config is the one read before the screen (CORE-6): the profile file over the config
     // (PROFILE-11).
     let user = zendo::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
-    zendo::text::highlight::init(user.highlight.as_ref());
+    zendo::runtime::syntax_load::init(user.highlight.as_ref(), &cfg.user_config.with_file_name("syntaxes"));
     let connect = !cfg.offline;
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());
     // The message board between the sessions, in the folder of the user (ADR 0021).

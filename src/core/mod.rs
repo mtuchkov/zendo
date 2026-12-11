@@ -7,6 +7,7 @@ pub mod app;
 pub mod attention;
 pub mod watch_limit;
 pub mod codex_trust;
+pub mod syntax_ask;
 pub mod help;
 pub mod hold;
 pub mod images;

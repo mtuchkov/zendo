@@ -70,6 +70,7 @@ impl Frame<'_> {
         out.extend(self.watch_limit_answers.iter().flatten().map(|(area, answer)| (*area, Target::WatchLimitAnswer(*answer))));
         out.extend(self.codex_answers.iter().map(|(area, answer)| (*area, Target::CodexAnswer(*answer))));
         out.extend(self.recipe_answers.into_iter().flat_map(|(yes, no)| [(yes, Target::RecipeAnswer(true)), (no, Target::RecipeAnswer(false))]));
+        out.extend(self.syntax_answers.into_iter().flat_map(|(yes, no)| [(yes, Target::SyntaxAnswer(true)), (no, Target::SyntaxAnswer(false))]));
         out
     }
 }

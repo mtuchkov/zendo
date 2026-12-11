@@ -286,8 +286,9 @@ fn later(at: zendo::core::app::At, ms: u64) -> zendo::core::app::At {
     zendo::core::app::At { instant: at.instant + Duration::from_millis(ms), local: at.local + chrono::Duration::milliseconds(ms as i64) }
 }
 
-// SUB-3, VIEW-11, KEYMAP-9, SUB-9: a model at rest waits for no time, asks for no frame, and
-// listens only to the disk: no message comes while nothing changes. A timed change names its
+// SUB-3, VIEW-11, KEYMAP-9, SUB-9, SYNTAX-5: a model at rest waits for no time, asks for no frame,
+// and listens only to the disk and to the plugin folder of the syntaxes: no message comes while
+// nothing changes. A timed change names its
 // time, the timer message at that time does it, and then the model is at rest again.
 #[test]
 fn nothing_runs_while_nothing_changes() {
@@ -298,7 +299,7 @@ fn nothing_runs_while_nothing_changes() {
     let rest = later(at, 1000);
     zendo::core::app::step::update(&mut core, Msg::Tick, rest);
     assert_eq!((zendo::core::app::wake::next_wake(&core), zendo::core::app::wake::frame_wait(&core)), (None, None), "at rest: no timer and no frame");
-    assert!(matches!(&zendo::core::app::sub::subscriptions(&core)[..], [Sub::Disk(_)]), "the disk is the only source");
+    assert!(matches!(&zendo::core::app::sub::subscriptions(&core)[..], [Sub::Disk(_), Sub::Syntaxes(_)]), "the disk and the syntaxes are the only sources");
     // A message of the status bar goes after its time.
     zendo::core::app::info::flash(&mut core, "a message");
     let end = zendo::core::app::wake::next_wake(&core).expect("the message has an end");
