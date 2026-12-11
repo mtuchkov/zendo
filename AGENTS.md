@@ -276,8 +276,8 @@ Rules:
 
 - WHEN the agent finds a defect, the agent shall fix it, also when its task did not cause the
   defect.
-- IF a test fails and passes on a new run, THEN the agent shall treat the test as a defect and shall
-  not take the new run as the fix.
+- IF a test fails and passes on a new run, THEN the agent shall not take the new run as the fix:
+  the test passes only by chance.
 - IF the defect is outside the change of the task, THEN the agent shall fix it on a branch of its
   own and in a pull request of its own. WHERE zendo runs the session, the agent shall make the fix
   in the worktree that the rules of the session give.
