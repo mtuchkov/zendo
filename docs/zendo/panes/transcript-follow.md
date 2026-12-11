@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-11"
 revision: "1"
 date: "2026-12-11"
 parent: "panes.md"
 prev: "transcript-selection.md"
 next: "keymap.md"
 level: "how the view of the chat transcript follows new output: the scroll to the end, its speed, and what stops it"
-note: "From issue #153 and the decision of the user on 2026-12-10: the view at the end does not jump past rows that the user has not read; it drives to the end like a car. The values come from the timing skill .skills/ui-timing. On 2026-12-11 the user chose that one new row comes in at the next timer message, so that the screen does not depend on the times of the fits. Waits for the review of the user."
+note: "From issue #153 and the decision of the user on 2026-12-10: the view at the end does not jump past rows that the user has not read; it drives to the end like a car. The values come from the timing skill .skills/ui-timing. On 2026-12-11 the user chose that one new row comes in at the next timer message, so that the screen does not depend on the times of the fits. The user approved PANES-60 to PANES-68 on 2026-12-11. Implemented in zendo 0.152.4."
 ---
 
 # The transcript follows new output
