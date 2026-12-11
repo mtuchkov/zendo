@@ -262,6 +262,7 @@ pub const ACTIONS: &[Action] = &[
     a(Question, App, "ok", "do it"),
     a(Question, App, "yes", "yes: delete the file, keep the music, undo the change from outside, keep name~~"),
     a(Question, App, "no", "no: turn the music off, keep the change from outside, keep the file"),
+    a(Question, App, "other", "the third answer of a question: trust the hooks of zendo in Codex"),
     a(Question, App, "toggle", "a choice of a question of the agent with many answers"),
     // date
     a(Date, Navigation, "prev_part", "the part before; on the first part, the end"),

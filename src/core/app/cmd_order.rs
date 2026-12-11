@@ -15,6 +15,8 @@ impl Cmd {
             Cmd::Find(_) | Cmd::FindMeta { .. } | Cmd::FindPreview { .. } | Cmd::Highlight(_) | Cmd::Diff(_) | Cmd::DeltaText(_) | Cmd::ListFiles { .. } | Cmd::ListFolders { .. } | Cmd::Forks(_) => false,
             Cmd::FindApi { .. } | Cmd::Term(_) | Cmd::Ring | Cmd::LoadTips { .. } | Cmd::Record(_) | Cmd::Music(_) | Cmd::LookAtFonts { .. } | Cmd::Escape(_) | Cmd::ReadScreen(_) => false,
             Cmd::SetFont { .. } | Cmd::Board(_) | Cmd::LoadState { .. } => true,
+            // The answers of the user and the Codex config change in the order of the asks (CMD-33).
+            Cmd::Codex(_) => true,
             // The last copy is the one that the clipboard keeps.
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.

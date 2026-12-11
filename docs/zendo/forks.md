@@ -1,19 +1,19 @@
 ---
 status: "implemented"
-approved: "2026-12-03"
-revision: "1"
-date: "2026-12-03"
+approved: "2026-12-10"
+revision: "2"
+date: "2026-12-10"
 parent: "zendo.md"
 prev: "side-chats.md"
-next: "forks-talk.md"
-level: "forks: a child zendo session on a copy of a thread, in its own worktree; how it opens, where it may change code, how it closes"
-note: "Draft from the requests of the user on 2026-12-03 in chat: `/fork` is a normal fork, `/side` is read only; each fork works in its own worktree, `.worktrees/0-0`, `0-1`, `0-2`. Answers of the user on 2026-12-03: no fork in a fork; a fork can go on in Claude Code or Codex in a terminal; the changes of the parent that are not committed are none of the business of zendo; closing a fork with changes that are not committed asks first. Approved by the user on 2026-12-03."
+next: "forks-close.md"
+level: "forks: a child zendo session on a copy of a thread, in its own worktree; how it opens and where it may change code"
+note: "Draft from the requests of the user on 2026-12-03 in chat: `/fork` is a normal fork, `/side` is read only; each fork works in its own worktree, `.worktrees/0-0`, `0-1`, `0-2`. Answers of the user on 2026-12-03: no fork in a fork; a fork can go on in Claude Code or Codex in a terminal; the changes of the parent that are not committed are none of the business of zendo; closing a fork with changes that are not committed asks first. Approved by the user on 2026-12-03. Revision 2 (decision of the user on 2026-12-10): a new thread of the parent closes its forks and asks first while the worktree of a fork has changes that are not committed (FORK-21, a new identifier); FORK-14 is retired; the close of a fork, FORK-8, FORK-19 and FORK-21, moved to forks-close.md; approved by the user on 2026-12-10."
 ---
 
 # Forks
 
 Parent: [zendo](zendo.md). Previous: [Side chats](side-chats.md). Next:
-[Forks: parent and talk](forks-talk.md). The decision is
+[Forks: close](forks-close.md). The decision is
 [ADR 0033](../architecture/decisions/0033-forks-as-child-zendo-sessions.md).
 
 A *fork* is a child of a [zendo session](zendo-session.md): a copy of its thread that goes on as a
@@ -39,9 +39,7 @@ question to the user (ASK-2).
 terminal of its own, with the MCP server `zendo` of the fork ([Sessions](sessions.md)).
 
 **Keep and close.** A fork is a tab in the second row ([Side chats and forks: tabs](side-chats-tabs.md))
-and stays after a restart of zendo. Closing its tab ends the fork; if its worktree has changes that
-are not committed, zendo asks first. zendo does not remove its worktree or its branch. A `/clear` or `/new` in the parent starts a new thread there; the forks stay
-children of the zendo session.
+and stays after a restart of zendo. How a fork closes is in [Forks: close](forks-close.md).
 
 ## Architecturally significant requirements
 
@@ -84,8 +82,7 @@ The **mock agent** can copy a session. The tests are in `tests/forks.rs`.
 | FORK-11 | Event      | When a fork sends its first question, the system shall send with it a boundary: the id and the worktree of the fork, and that the rules of the thread before the copy no longer hold. | Design |
 | FORK-12 | Ubiquitous | The instructions of a fork shall tell its agent to make its worktree from the commit of the checkout of its parent before its first change of code. | Design |
 | FORK-13 | Event      | When the user makes a fork while the thread answers, the system shall show that the fork waits, and make the copy when the turn ends. | Design |
-| FORK-8  | Event      | When the user closes the tab of a fork, the system shall end its session of the agent, and shall not remove its worktree or its branch. | Design |
-| FORK-19 | Unwanted   | If the worktree of a fork has changes that are not committed when the user closes the fork, then the system shall ask the user before it closes the fork. | User, 2026-12-03 |
 | FORK-20 | Event      | When the user runs the action `chat.handoff` in the tab of a fork, the system shall continue the thread of the fork in Claude Code or Codex in a terminal of its own, with the MCP server `zendo` of the fork. | User, 2026-12-03 |
-| FORK-14 | Event      | When the thread of a parent changes (`/clear`, `/new`), the system shall keep its forks as children of the zendo session. | Design |
 | FORK-9  | Unwanted   | If the user makes a fork in a fork, or while the thread runs in Claude Code or Codex in its terminal, or the agent cannot copy a session, then the system shall not make the fork and shall say why. | User, 2026-12-03; Design |
+
+Retired in revision 2: FORK-14 (forks stay after a new thread; User, 2026-12-10).

@@ -4,7 +4,7 @@ approved: "2026-12-03"
 revision: "1"
 date: "2026-12-03"
 parent: "zendo.md"
-prev: "forks.md"
+prev: "forks-close.md"
 next: "side-chats-tabs.md"
 level: "how a parent zendo session knows its forks, and how a session, its parent and its forks talk"
 note: "Draft from the requests of the user on 2026-12-03 in chat: the parent session knows its forks through a tool of the MCP server `zendo` and through a user message when a fork starts, which goes with the next question of the user (answer of the user, 2026-12-03); the instructions of each session say that the user may have child chats and that the sessions should talk freely through zendo messages or the board. Split by topic from forks.md. Approved by the user on 2026-12-03."
@@ -12,7 +12,7 @@ note: "Draft from the requests of the user on 2026-12-03 in chat: the parent ses
 
 # Forks: parent and talk
 
-Parent: [zendo](zendo.md). Previous: [Forks](forks.md). Next:
+Parent: [zendo](zendo.md). Previous: [Forks: close](forks-close.md). Next:
 [Side chats and forks: tabs](side-chats-tabs.md).
 
 **Notices.** When a fork starts, zendo keeps a notice for the thread of the parent, with the label

@@ -68,8 +68,9 @@ fn nz(n: u16) -> NonZeroU16 {
 
 impl Cli {
     /// Start `cmd`, then `id`, in `cwd`, on a screen of `size`, with the variables of the agents
-    /// `env` (ENV-1). Only Claude Code gets the hooks; a tool without them has its state from the
-    /// activity of its terminal (CODEXCLI-2, CODEXCLI-3).
+    /// `env` (ENV-1). Claude Code gets the hooks, and Codex when its config trusts them; a tool
+    /// without them has its state from the activity of its terminal (CODEXCLI-2, CODEXCLI-3,
+    /// CODEXCLI-5).
     pub fn spawn((cmd, env): (&Command, &std::collections::BTreeMap<String, String>), resume: Resume, (cwd, dir): (&Path, &Path), (n, zid): (usize, usize), size: (u16, u16), wakes: (Arc<tokio::sync::Notify>, Tell)) -> std::io::Result<Cli> {
         std::fs::create_dir_all(dir)?;
         let state_file = dir.join(format!("{}.state", n + 1));
@@ -81,13 +82,21 @@ impl Cli {
         if cmd.claude {
             claude_options(&mut b, dir, (n, zid), &state_file, &messages)?;
         }
+        let codex = cmd.codex == Some(true);
+        if codex {
+            b.args(super::codex_hooks::args());
+            b.env("ZENDO_STATE", &state_file);
+            b.env("ZENDO_MESSAGES", &messages);
+        }
         b.args(&cmd.args);
         b.arg(resume.id);
         b.args(resume.prompt);
         b.cwd(cwd);
         b.env("TERM", "xterm-256color");
-        // The messages come from the hooks of Claude Code (CLIMSG-1).
-        let hooks = Hooks { state: state_file, inbox: cmd.claude.then(|| Inbox::new(messages)) };
+        // The messages come from the hooks of Claude Code (CLIMSG-1); Codex tells only a new
+        // conversation (FORK-22).
+        let inbox = if codex { Some(Inbox::codex(messages)) } else { cmd.claude.then(|| Inbox::new(messages)) };
+        let hooks = Hooks { state: state_file, inbox };
         Cli::start(b, size, wakes, Some(hooks))
     }
 
