@@ -1,18 +1,18 @@
 ---
 status: "approved"
 approved: "2026-12-10"
-revision: "1"
+revision: "2"
 date: "2026-12-10"
 parent: "panes.md"
-prev: "jumps.md"
-next: "code-hover.md"
+prev: "history.md"
+next: "code-requests.md"
 level: "code navigation in the note pane: a ctrl-click or a key on a name opens its definition, its type, its implementations or its uses, the way back, the progress of the server"
-note: "From the request of the user on 2026-12-10 in chat: navigation by a click in code to a struct, a trait, a variable and more, as in VS Code, through rust-analyzer; the progress of the server shows with a live animation; a file outside the checkout opens as any other file, and its tab has its color (TABS-6, TABS-22). On 2026-12-10 the user added: a name keeps its colors and format and gets no extra char, as a markdown link has, also in write mode; read mode of a code file needs keys of its own, as in vim (code-keys.md). Approved by the user on 2026-12-10 in chat."
+note: "From the request of the user on 2026-12-10 in chat: navigation by a click in code to a struct, a trait, a variable and more, as in VS Code, through rust-analyzer; the progress of the server shows with a live animation; a file outside the checkout opens as any other file, and its tab has its color (TABS-6, TABS-22). On 2026-12-10 the user added: a name keeps its colors and format and gets no extra char, as a markdown link has, also in write mode; read mode of a code file needs keys of its own, as in vim (code-keys.md). Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): what ends a request and what the flash line says move to code-requests.md, with NAV-7 and NAV-8 and the new NAV-22 to NAV-26."
 ---
 
 # Code navigation
 
-Parent: [Panes and layouts](panes.md). Before: [Jumps](jumps.md). Next: [Hover in code](code-hover.md). The keys are in
+Parent: [Panes and layouts](panes.md). Before: [Navigation history](history.md). Next: [Requests of code navigation](code-requests.md). The keys are in
 [Keys of code](code-keys.md). The server that knows the code is
 in [Language servers](../language-servers.md). The decision is
 [ADR 0037](../../architecture/decisions/0037-language-servers-as-plugins.md).
@@ -40,9 +40,8 @@ button `↩` leads back. A place in another file opens in a [tab](tabs.md), as a
 cursor on the name (TABS-1, TABS-2). A file outside the checkout, as one of `~/.cargo/registry`,
 opens as any other file, and its tab has its color (TABS-6, TABS-22).
 
-**More than one place.** When the server gives more than one place, zendo shows them in a list over
-the note pane: the file, the line and the text of each line. `enter` or a click opens one, `esc`
-closes the list (NAV-6).
+**More than one place.** When the server gives more than one place, zendo shows them in the Symbols
+tab of the find panel, with the preview of each ([Searches of code](code-search.md), NAV-6).
 
 **The way back.** `read.jump_back` goes back one step, also into another tab: from a definition that
 opened a tab, it makes the tab of the name active again, at its place (NAV-3).
@@ -50,10 +49,9 @@ opened a tab, it makes the tab of the name active again, at its place (NAV-3).
 **While the server reads the code.** A server reads the whole code first, a minute or more in a
 large repository. Meanwhile the right end of the tab row shows the server with a live animation and
 its progress, such as `⠹ rust-analyzer 42%` (NAV-4). A request waits and opens its place when the
-answer comes. A new request, a change of the tab or `esc` cancels the request that waits (NAV-7).
-
-**No place.** When the server knows no place, the flash line says so (NAV-8). Where the server is
-off or missing, a ctrl-click on a name does what it did before (LSP-3, LSP-4).
+answer comes; what ends a request that waits, and what the flash line says, is in
+[Requests of code navigation](code-requests.md). Where the server is off or missing, a ctrl-click
+on a name does what it did before (LSP-3, LSP-4).
 
 ## Architecturally significant requirements
 
@@ -95,8 +93,6 @@ The tests are in `tests/code_navigation.rs` and use the mock language server of
 | ID    | Pattern | Requirement | Source |
 | ----- | ------- | ----------- | ------ |
 | NAV-5 | Event   | When the user ctrl-clicks a link in a code file, the system shall open the link and shall not ask the server. | LINK-1 |
-| NAV-6 | Event   | When the server gives more than one place, the system shall show them in a list with the file, the line and the text of each, and open the place that the user chooses. | Design |
-| NAV-7 | Event   | When the user starts a new request, changes the tab or presses `esc` while a request waits, the system shall cancel the request that waits. | Design |
-| NAV-8 | Unwanted | If the server knows no place for a request, then the system shall say so in the flash line and open nothing. | Design |
+| NAV-6 | Event   | When the server gives more than one place, the system shall show them in the Symbols tab of the find panel, with the preview of each, and open the place that the user chooses. | User, 2026-12-11 |
 | NAV-9 | Ubiquitous | The system shall give the action `code.definition` the default key `F12`. | Design |
 | NAV-10 | Ubiquitous | The system shall show a name in a code file in the colors of its language and its format, and add no char to it, in read mode and in write mode. | User, 2026-12-10 |

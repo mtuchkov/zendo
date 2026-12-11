@@ -14,6 +14,20 @@ fn event(action: &'static str, ms: Option<u64>) -> Event {
     Event { at: Utc::now(), pane: Pane::Read, action, trigger: Trigger::Key, wait: ms.map(Duration::from_millis) }
 }
 
+/// The events of the log in `dir` once it has at least `least` of them: the exit waits for the
+/// write only up to its limit, and the writer may end it later on a loaded machine (TELEM-9).
+fn written(dir: &Path, least: usize) -> Vec<serde_json::Value> {
+    read_when(dir, Duration::from_secs(30), |events| events.len() >= least)
+}
+
+/// The answers of the writes that `t` gave to its writer, waited for at most 30 seconds: the exit
+/// waits for them only up to its limit.
+fn settled(t: &mut Telemetry) {
+    if let Some(w) = &mut t.writer {
+        w.settle(Instant::now() + Duration::from_secs(30));
+    }
+}
+
 fn names(dir: &Path) -> Vec<String> {
     let mut n: Vec<String> = std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
     n.sort();
@@ -28,9 +42,9 @@ fn the_log_stays_in_the_data_folder() {
     t.record(event("copy", Some(3)));
     t.record(event("add_to_chat", Some(12)));
     t.finish();
+    assert_eq!(written(&dir, 2).len(), 2);
     assert_eq!(names(&dir), ["telemetry"], "nothing else in the data folder");
     assert_eq!(t.dir(), Some(dir.join("telemetry").as_path()));
-    assert_eq!(read(&dir).len(), 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -84,7 +98,7 @@ fn the_events_reach_the_disk_within_15_seconds() {
     t.tick(t0 + Duration::from_secs(16));
     assert!(t.waiting().is_empty(), "the events went to the writer");
     t.finish();
-    assert_eq!(read(&dir).len(), 1);
+    assert_eq!(written(&dir, 1).len(), 1);
     t.tick(t0 + Duration::from_secs(40));
     t.finish();
     assert_eq!(names(&dir.join("telemetry")).len(), 1, "no event, no new file");
@@ -98,7 +112,7 @@ fn the_exit_writes_the_events() {
     let mut t = Telemetry::start(&dir, 1);
     t.record(event("open", None));
     t.finish();
-    assert_eq!(read(&dir).len(), 1);
+    assert_eq!(written(&dir, 1).len(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -111,6 +125,7 @@ fn two_processes_write_two_files() {
     b.record(event("copy", Some(1)));
     a.finish();
     b.finish();
+    assert_eq!(written(&dir, 2).len(), 2);
     let files = names(&dir.join("telemetry"));
     assert_eq!(files.len(), 2, "{files:?}");
     for f in &files {
@@ -133,11 +148,12 @@ fn a_failed_write_keeps_the_events() {
     t.record(event("copy", Some(2)));
     t.tick(t0 + EVERY);
     t.finish();
+    settled(&mut t);
     assert!(read(&dir).is_empty(), "the write failed");
     std::fs::remove_file(dir.join("telemetry")).unwrap();
     t.record(event("copy", Some(3)));
     t.finish();
-    assert_eq!(read(&dir).len(), 2, "the next write has the kept events");
+    assert_eq!(written(&dir, 2).len(), 2, "the next write has the kept events");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -174,7 +190,7 @@ fn a_measurement_is_one_event_with_its_kind() {
     t.measure(serde_json::json!({ "kind": "slow_frame_write", "frame": 3, "micros": 120_000 }));
     t.record(event("copy", Some(2)));
     t.finish();
-    let lines = read(&dir);
+    let lines = written(&dir, 2);
     let measured = lines.iter().find(|line| line["kind"] == "slow_frame_write").expect("the record");
     assert_eq!((measured["frame"].as_u64(), measured["micros"].as_u64(), measured["pid"].as_u64()), (Some(3), Some(120_000), Some(9)));
     assert!(measured["at"].is_string() && measured["zendo"].is_string() && measured["os"].is_string(), "{measured}");

@@ -1,12 +1,13 @@
 ---
 status: "approved"
 approved: "2026-12-10"
-revision: "1"
+revision: "2"
 date: "2026-12-10"
 parent: "panes.md"
 prev: "code-hover.md"
+next: "code-search.md"
 level: "the keys of read mode in a code file whose language server is on: the keymap pane `code`, its keys as in vim, the sequences of keys"
-note: "From the request of the user on 2026-12-10 in chat: the actions of code navigation may need keys as in vim for read mode, other than the keys of read mode, where the language server of the file is on. Approved by the user on 2026-12-10 in chat."
+note: "From the request of the user on 2026-12-10 in chat: the actions of code navigation may need keys as in vim for read mode, other than the keys of read mode, where the language server of the file is on. Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): the rule of the keys of `code` in write mode (NAV-27)."
 ---
 
 # Keys of code
@@ -22,7 +23,10 @@ navigation.
 **The pane `code`.** The keymap gets the pane `code`. While the note pane shows a code file in read
 mode and the server of its language is on, a key of `code` comes first, and every other key does
 what it does in `read` (NAV-18). In every other file, and where the server is off or missing, read
-mode keeps its keys. Write mode keeps its keys; `F12` and a ctrl-click work there too.
+mode keeps its keys. In write mode a key of `code` counts only when it types nothing (it has `ctrl`
+or `alt`, or it is a function key such as `F12`) and no key of write mode, of the selection or of
+`global` takes it, so typing and the keys of write mode stay as they are (NAV-27). A ctrl-click
+works in write mode too.
 
 **Sequences.** A key of the keymap can be a sequence of two keys, written with a space, as
 `"g d"`. After the first key, the status bar shows it and the keys that can follow, until the
@@ -77,4 +81,5 @@ The tests are in `tests/code_keys.rs` and use the mock language server of
 | ID     | Pattern | Requirement | Source |
 | ------ | ------- | ----------- | ------ |
 | NAV-20 | Ubiquitous | The system shall give the pane `code` the default keys `g d`, `g y`, `g i` and `g r` for the four actions of code navigation, `K` for `code.hover`, `ctrl-o` for `read.jump_back` and `g g` for `read.top`. | User, 2026-12-10; Design |
+| NAV-27 | State | While the note pane shows a code file in write mode and the server of its language is on, the system shall take a key of the keymap pane `code` only when the key types nothing and no action of write mode, of the selection or of `global` has it. | User, 2026-12-11 |
 | NAV-21 | Ubiquitous | The system shall show the keys of the pane `code` in the help while the pane applies, above the keys of `read` that stay. | Design |

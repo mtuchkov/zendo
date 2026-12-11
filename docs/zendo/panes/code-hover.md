@@ -4,7 +4,7 @@ approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
 parent: "panes.md"
-prev: "code-navigation.md"
+prev: "code-requests.md"
 next: "code-keys.md"
 level: "the hover in code: when the type and the documentation of a name show, where, and when they go"
 note: "From the request of the user on 2026-12-10 in chat: as in VS Code, the type and the documentation of a name show when the mouse pointer rests on it. Approved by the user on 2026-12-10 in chat."
@@ -12,7 +12,7 @@ note: "From the request of the user on 2026-12-10 in chat: as in VS Code, the ty
 
 # Hover in code
 
-Parent: [Panes and layouts](panes.md). Before: [Code navigation](code-navigation.md). Next: [Keys of code](code-keys.md). The server is
+Parent: [Panes and layouts](panes.md). Before: [Requests of code navigation](code-requests.md). Next: [Keys of code](code-keys.md). The server is
 in [Language servers](../language-servers.md). The decision is
 [ADR 0037](../../architecture/decisions/0037-language-servers-as-plugins.md).
 

@@ -71,7 +71,8 @@ async fn a_slow_write_of_a_frame_is_a_record() {
     written(&mut app, &executor, &mut writes, write(1, 20), chrono::Utc::now());
     (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150), chrono::Utc::now()));
     let _ = executor.finish(Duration::from_secs(2));
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    let slow = |line: &serde_json::Value| line["kind"] == "slow_frame_write";
+    let records: Vec<serde_json::Value> = crate::telemetry::read_when(&dir, Duration::from_secs(30), |lines| lines.iter().filter(|line| slow(line)).count() >= 10).into_iter().filter(slow).collect();
     assert_eq!(records.len(), 10, "{records:?}");
     assert_eq!((records[0]["frame"].as_u64(), records[0]["micros"].as_u64()), (Some(2), Some(150_000)));
     let _ = std::fs::remove_dir_all(&dir);
@@ -151,7 +152,8 @@ async fn a_slow_write_at_the_exit_is_a_record() {
     screen.finish(&mut app, &executor, Duration::from_millis(50));
     assert!(start.elapsed() < Duration::from_secs(1), "the exit does not wait for the terminal: {:?}", start.elapsed());
     let _ = executor.finish(Duration::from_secs(2));
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    let slow = |line: &serde_json::Value| line["kind"] == "slow_frame_write";
+    let records: Vec<serde_json::Value> = crate::telemetry::read_when(&dir, Duration::from_secs(30), |lines| lines.iter().any(slow)).into_iter().filter(slow).collect();
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!((records[0]["frame"].as_u64(), records[0]["ended"].as_bool()), (Some(1), Some(false)), "{records:?}");
     assert!(records[0]["micros"].as_u64().is_some_and(|micros| micros >= 150_000), "{records:?}");
@@ -194,7 +196,8 @@ async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
     written(&mut app, &executor, &mut writes, write(2, 120), minute + chrono::Duration::seconds(20));
     written(&mut app, &executor, &mut writes, write(3, 90), minute + chrono::Duration::seconds(60));
     let _ = executor.finish(Duration::from_secs(2));
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "frame_writes").collect();
+    let digest = |line: &serde_json::Value| line["kind"] == "frame_writes";
+    let records: Vec<serde_json::Value> = crate::telemetry::read_when(&dir, Duration::from_secs(30), |lines| lines.iter().filter(|line| digest(line)).count() >= 2).into_iter().filter(digest).collect();
     let means = |record: &serde_json::Value| record["centroids"].as_array().map(|cs| cs.iter().filter_map(|c| c[0].as_f64()).collect::<Vec<f64>>()).unwrap_or_default();
     assert_eq!(records.len(), 2, "{records:?}");
     assert_eq!((records[0]["count"].as_u64(), means(&records[0])), (Some(2), vec![30_000.0, 120_000.0]), "{records:?}");

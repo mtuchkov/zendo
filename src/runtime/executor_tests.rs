@@ -561,9 +561,11 @@ fn measured(name: &str) -> (Executor, std::path::PathBuf) {
     (executor, dir)
 }
 
-/// The records of the kind `kind` in the log of `dir`.
-fn records(dir: &std::path::Path, kind: &str) -> Vec<serde_json::Value> {
-    crate::telemetry::read(dir).into_iter().filter(|record| record["kind"] == kind).collect()
+/// The records of the kind `kind` in the log of `dir`, once it has at least `least` of them: the
+/// writer of the log may end its write after the limit of the exit (TELEM-9).
+fn records(dir: &std::path::Path, kind: &str, least: usize) -> Vec<serde_json::Value> {
+    let of = |record: &serde_json::Value| record["kind"] == kind;
+    crate::telemetry::read_when(dir, Duration::from_secs(30), |records| records.iter().filter(|record| of(record)).count() >= least).into_iter().filter(of).collect()
 }
 
 // BUDGET-3, BUDGET-5 (S81-20): a cycle with a paste of 20 ms and two cursor keys of 1 ms each, and
@@ -581,11 +583,11 @@ async fn a_slow_cycle_gets_a_record() {
     executor.updated("Key", at(100, 101));
     executor.viewed(at(101, 102));
     let _ = executor.finish(Duration::from_secs(2));
-    let cycles = records(&dir, "slow_cycle");
+    let cycles = records(&dir, "slow_cycle", 1);
     assert_eq!(cycles.len(), 1, "{cycles:?}");
     assert_eq!((cycles[0]["messages"]["Paste"]["count"].as_u64(), cycles[0]["messages"]["Paste"]["micros"].as_u64()), (Some(1), Some(20_000)));
     assert_eq!(cycles[0]["messages"]["Key"]["count"].as_u64(), Some(2));
-    assert_eq!(records(&dir, "slow_update").len(), 1, "the paste is a slow update too (BUDGET-6)");
+    assert_eq!(records(&dir, "slow_update", 1).len(), 1, "the paste is a slow update too (BUDGET-6)");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -605,7 +607,7 @@ async fn the_digest_of_a_minute_goes_out_at_the_tick_and_at_the_end() {
     assert!(due <= std::time::Instant::now() + Duration::from_secs(61), "{due:?}");
     executor.housekeep();
     let _ = executor.finish(Duration::from_secs(2));
-    let digests = records(&dir, "frame_writes");
+    let digests = records(&dir, "frame_writes", 2);
     assert_eq!(digests.iter().map(|record| record["count"].as_u64()).collect::<Vec<_>>(), [Some(1), Some(1)], "{digests:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -618,7 +620,7 @@ async fn the_end_writes_the_count_of_the_dropped_records() {
     let start = std::time::Instant::now();
     (0..13u32).for_each(|n| executor.updated("Key", (start + Duration::from_millis(u64::from(n) * 5), start + Duration::from_millis(u64::from(n) * 5 + 5))));
     let _ = executor.finish(Duration::from_secs(2));
-    let dropped = records(&dir, "slow_dropped");
+    let dropped = records(&dir, "slow_dropped", 1);
     assert_eq!(dropped.iter().map(|record| record["dropped"].as_u64()).collect::<Vec<_>>(), [Some(3)], "{dropped:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }

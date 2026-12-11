@@ -162,7 +162,9 @@ async fn the_last_slow_write_is_in_the_telemetry() {
     let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
     assert!(begun.elapsed() < Duration::from_secs(2), "the quit does not wait for the terminal: {:?}", begun.elapsed());
-    let records: Vec<serde_json::Value> = crate::telemetry::read(&stats()).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
+    // The writer of the log may end its last write after the limit of the exit (TELEM-9).
+    let slow = |line: &serde_json::Value| line["kind"] == "slow_frame_write";
+    let records: Vec<serde_json::Value> = crate::telemetry::read_when(&stats(), Duration::from_secs(30), |lines| lines.iter().any(slow)).into_iter().filter(slow).collect();
     assert!(records.iter().any(|record| record["ended"] == false), "{records:?}");
     let _ = std::fs::remove_dir_all(stats());
 }
@@ -201,7 +203,8 @@ fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
 
 // BUDGET-2, FRAME-5, FRAME-9: with a terminal that takes 50 ms for each write, the time of a cycle
 // is the time of the core to the filled buffer, not the write; the 50 ms of each write are in
-// their own measurement, the digest of the writes.
+// their own measurement, the digest of the writes. The checks hold on a loaded machine too: a
+// write that waits for a CPU is longer, and the run with it.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_slow_terminal_is_not_in_the_budget() {
@@ -217,14 +220,25 @@ async fn a_slow_terminal_is_not_in_the_budget() {
         let _ = keys_tx.send(quit_key());
         std::thread::sleep(Duration::from_secs(5));
     });
-    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(50), false, Flushes::default())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
+    let flushes = Flushes::default();
+    let begun = Instant::now();
+    let run = run_on((ratatui::Terminal::new(Odd(TestBackend::new(80, 24), Duration::from_millis(50), false, flushes.clone())).unwrap(), std::io::sink(), Hold::EachFrame), &mut app, &mut keys, &mut start, begin_measured);
     let ended = tokio::time::timeout(Duration::from_secs(10), run).await.expect("the loop ends");
     assert!(ended.is_ok(), "{ended:?}");
-    let records = crate::telemetry::read(&stats());
+    let ran = begun.elapsed();
+    // The digest of the writes goes out last, at the exit; the writer of the log may end that write
+    // after the limit of the exit.
+    let records = crate::telemetry::read_when(&stats(), Duration::from_secs(30), |records| records.iter().any(|record| record["kind"] == "frame_writes"));
     let of = |kind: &str| records.iter().filter(|record| record["kind"] == kind).collect::<Vec<_>>();
     let cycles: Vec<u64> = of("slow_cycle").iter().filter_map(|record| record["micros"].as_u64()).collect();
+    // The clock without stalls leaves out the wait for a CPU, not a wait for the disk: a major page
+    // fault of a machine that swaps still counts. Linux tells that wait for a thread only with
+    // delay accounting, which is off by default (`kernel.task_delayacct`), so the bound assumes no
+    // swap stall of 50 ms or more in a cycle. A cycle of this test takes about 2 ms, and the write
+    // that the bound keeps out takes 50 ms or more, so the bound still tells them apart.
     assert!(!cycles.is_empty() && cycles.iter().all(|micros| *micros < 50_000), "no cycle has the write: {cycles:?}");
-    assert!(of("slow_cycle").iter().any(|record| record["messages"]["Key"]["count"] == 1), "the cycle of the key has its `update`");
+    // A slow loop can take the quit in the cycle of the first key.
+    assert!(of("slow_cycle").iter().any(|record| record["messages"]["Key"]["count"].as_u64() >= Some(1)), "the cycle of the key has its `update`");
     // S81-16: the view is timed, and a cycle holds its view and its `update` calls.
     for record in of("slow_cycle") {
         let view = record["view_micros"].as_u64().unwrap_or_default();
@@ -232,9 +246,19 @@ async fn a_slow_terminal_is_not_in_the_budget() {
         assert!(view > 0 && record["micros"].as_u64() >= Some(view + updates), "{record}");
     }
     assert!(!of("slow_update").is_empty(), "each `update` is a record with a budget of zero");
+    // Each write in the digest is a write of the terminal, and its centroids hold each write once,
+    // with its 50 ms. That the time of a write is the write itself, and not more, is
+    // `frames::tests::the_time_of_a_write_is_the_write_itself`: here the sum of the writes only
+    // gets a sanity bound, the run.
     let digests = of("frame_writes");
-    let means: Vec<f64> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| centroid[0].as_f64()).collect();
-    assert!(!means.is_empty() && means.iter().all(|mean| (50_000.0..150_000.0).contains(mean)), "the writes are in their own measurement: {digests:?}");
+    let centroids: Vec<(f64, u64)> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| Some((centroid[0].as_f64()?, centroid[1].as_u64()?))).collect();
+    let counted: u64 = digests.iter().filter_map(|record| record["count"].as_u64()).sum();
+    let terminal = flushes.lock().unwrap().len() as u64;
+    assert!((1..=terminal).contains(&counted), "{counted} writes in the digests, {terminal} on the terminal: {digests:?}");
+    assert_eq!(centroids.iter().map(|(_, count)| count).sum::<u64>(), counted, "the centroids hold each write: {digests:?}");
+    assert!(centroids.iter().all(|(mean, _)| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
+    let sum: f64 = centroids.iter().map(|(mean, count)| mean * *count as f64).sum();
+    assert!(sum <= ran.as_micros() as f64, "the writes took {sum} micros in a run of {ran:?}: {digests:?}");
     let _ = std::fs::remove_dir_all(stats());
 }
 
@@ -331,7 +355,10 @@ async fn keys_change_the_screen_while_services_are_slow() {
     // The cycles of the keys, from the first message to the filled buffer, with the work of the
     // loop; a build with debug checks is slower than the budget allows the program (S81-34).
     let budget = crate::runtime::budget::BUDGET * if cfg!(debug_assertions) { 3 } else { 1 };
-    let cycles: Vec<u64> = crate::telemetry::read(&stats()).iter().filter(|record| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0)).filter_map(|record| record["micros"].as_u64()).collect();
+    // The writer of the log may end its last write after the limit of the exit (TELEM-9).
+    let of_key = |record: &&serde_json::Value| record["kind"] == "slow_cycle" && record["messages"]["Key"]["count"].as_u64() > Some(0);
+    let records = crate::telemetry::read_when(&stats(), Duration::from_secs(30), |records| records.iter().filter(of_key).count() >= 7);
+    let cycles: Vec<u64> = records.iter().filter(of_key).filter_map(|record| record["micros"].as_u64()).collect();
     assert!(cycles.len() >= 7 && cycles.iter().all(|micros| u128::from(*micros) <= budget.as_micros()), "{cycles:?}");
     let _ = std::fs::remove_dir_all(stats());
 }
@@ -408,12 +435,8 @@ async fn a_telemetry_write_comes_while_idle() {
     let read = dir.clone();
     let written = idle_loop(&mut app, &mut start, begin_idle, move |keys| {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
-        let until = Instant::now() + Duration::from_secs(10);
-        let wrote = || crate::telemetry::read(&read).iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
-        while !wrote() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        wrote()
+        let wrote = |lines: &[serde_json::Value]| lines.iter().any(|line| line["kind"] == "slow_cycle" && line["messages"]["Key"]["count"] == 1);
+        wrote(&crate::telemetry::read_when(&read, Duration::from_secs(10), wrote))
     })
     .await;
     assert!(written, "the record of the key went to the log before the quit");

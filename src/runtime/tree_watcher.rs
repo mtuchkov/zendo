@@ -8,8 +8,9 @@ use notify::{RecursiveMode, Watcher as _};
 
 /// What the watch of the operating system heard.
 pub(super) enum Heard {
-    /// A change of these paths.
-    Paths(Vec<PathBuf>),
+    /// A change of these paths. `dropped`: the paths went or moved away, and the watcher dropped
+    /// its watches of them and of the folders under them.
+    Paths { paths: Vec<PathBuf>, dropped: bool },
     /// Events were lost: only a full walk knows what changed.
     Lost,
 }
@@ -103,13 +104,20 @@ fn refused(error: notify::Error) -> Refused {
     }
 }
 
+/// The event drops the watches of its paths: notify ends the watch of a path that went or moved
+/// away, and the watches of the paths under it, also when a folder comes back to the path.
+fn drops(kind: &notify::EventKind) -> bool {
+    use notify::event::{ModifyKind, RenameMode};
+    matches!(kind, notify::EventKind::Remove(_) | notify::EventKind::Modify(ModifyKind::Name(RenameMode::From | RenameMode::Any)))
+}
+
 fn start() -> Result<Started, String> {
     let (tell, heard) = std::sync::mpsc::channel();
     let inner = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let heard = match event {
             // A read, or a change of the text of a file alone, changes no list of files.
             Ok(e) if e.kind.is_access() || matches!(e.kind, notify::EventKind::Modify(notify::event::ModifyKind::Data(_))) => None,
-            Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths(e.paths)),
+            Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths { dropped: drops(&e.kind), paths: e.paths }),
             _ => Some(Heard::Lost),
         };
         heard.into_iter().for_each(|h| drop(tell.send(h)));
@@ -121,3 +129,7 @@ fn start() -> Result<Started, String> {
     let watcher = Notify { inner };
     Ok((Box::new(watcher), heard))
 }
+
+#[cfg(test)]
+#[path = "tree_watcher_tests.rs"]
+mod tests;

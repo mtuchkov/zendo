@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-12-10"
 date: "2026-12-10"
-note: "From the decisions of the user of 2026-12-10: watches without recursion, no check in `zendo doctor`, and a question with the command in the F5 terminal when the limit of the watches stops the watch. Approved by the user on 2026-12-10 with the defaults of the open questions."
+note: "From the decisions of the user of 2026-12-10: watches without recursion, no check in `zendo doctor`, and a question with the command in the F5 terminal when the limit of the watches stops the watch. Approved by the user on 2026-12-10 with the defaults of the open questions. Amended on 2026-12-11 (approved by the user in chat): a folder in a folder that is walked again counts as new when its device, inode or birth time changed, from a bug that a property test found."
 sources:
   - "../../zendo/files/files-watch.md (FILES-101 to FILES-110)"
   - "../../zendo/files/files-views.md (FILES-79)"
@@ -52,6 +52,11 @@ For the limit of the watches:
    events of the folders that the walk skips.
 2. An event shall walk again only its folder, with the rules of `.gitignore` of the folders above
    it. A new folder gets a watch and a walk; a folder that went loses its files and its watches.
+   A folder in a folder that is walked again counts as new when it is another folder on the disk
+   (device, inode and birth time), as one that went and came back under the same name in one burst
+   (`git checkout`, `mv c c_old && mkdir c`): it is walked whole, what the tree knew under it goes,
+   and its folders get their watches again. A folder that stayed, as after `touch` or `chmod`, is
+   walked as before.
 3. A lost event (`IN_Q_OVERFLOW`) or an error of a watch shall start a full walk. A full walk shall
    come at least once a minute.
 4. If the limit of the watches stops a watch, then the source shall drop its watches and walk

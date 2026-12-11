@@ -2,7 +2,8 @@
 //! the stop at the limit of the watches and the start again when the limit grew (FILES-104,
 //! FILES-109), and the wait for a burst of changes (FILES-101).
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::ops::Bound;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
@@ -20,7 +21,8 @@ pub(super) enum Woke {
     Quiet,
     /// Events were lost, or the watcher ended: only a full walk knows what changed.
     Lost,
-    Paths(BTreeSet<PathBuf>),
+    /// The changed paths, and the ones of them whose watches the watcher dropped.
+    Paths { paths: BTreeSet<PathBuf>, dropped: BTreeSet<PathBuf> },
 }
 
 /// The watches of the folders of the tree.
@@ -85,12 +87,14 @@ impl Watching {
         (failure.and_then(|why| self.fail(why)), added)
     }
 
-    /// The folders of `paths` that had a watch lose it: a folder that went and came again in a
-    /// burst gets a new watch at the next `follow`.
-    pub fn forget(&mut self, paths: &BTreeSet<PathBuf>) {
-        let before = self.watched.len();
-        self.watched.retain(|f| !paths.contains(f));
-        if self.watched.len() != before {
+    /// The folders `folders` and the folders under them lose their watch: a folder that came in
+    /// the place of another one, or whose watch the watcher dropped, gets a new watch at the next
+    /// `follow`, and so does each folder in it.
+    pub fn forget<'a>(&mut self, folders: impl IntoIterator<Item = &'a PathBuf>) {
+        // The folders under a folder come right after it in path order.
+        let gone: Vec<PathBuf> = folders.into_iter().flat_map(|p| self.watched.range::<Path, _>((Bound::Included(p.as_path()), Bound::Unbounded)).take_while(move |f| f.starts_with(p))).cloned().collect();
+        for folder in &gone {
+            self.watched.remove(folder);
             self.followed = None;
         }
     }
@@ -127,13 +131,16 @@ impl Watching {
             let Ok(more) = heard.recv_timeout(QUIET.min(left)) else { break };
             all.push(more);
         }
-        let mut paths = BTreeSet::new();
+        let (mut paths, mut dropped) = (BTreeSet::new(), BTreeSet::new());
         for heard in all {
             match heard {
                 Heard::Lost => return Woke::Lost,
-                Heard::Paths(more) => paths.extend(more),
+                Heard::Paths { paths: more, dropped: drops } => {
+                    dropped.extend(more.iter().filter(|_| drops).cloned());
+                    paths.extend(more);
+                }
             }
         }
-        Woke::Paths(paths)
+        Woke::Paths { paths, dropped }
     }
 }

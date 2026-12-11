@@ -338,7 +338,10 @@ async fn measure_large_document() {
     let mut seen = tokio::task::spawn_blocking(move || user_thread.join().unwrap()).await.unwrap();
     seen.put("file_bytes", std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0));
     seen.put("rss_before_open_mb", rss_before);
-    let records = crate::telemetry::read(&data);
+    // The last write of the log may end after the limit of the exit (TELEM-9): it holds the records
+    // from the end of the last phase on, of the quit; their times are whole milliseconds.
+    let last = seen.phases.last().map(|(_, _, to)| *to - chrono::Duration::milliseconds(1));
+    let records = crate::telemetry::read_when(&data, Duration::from_secs(30), |records| records.iter().any(|record| at_of(record).is_some_and(|at| last.is_none_or(|last| at >= last))));
     let phases = phases(&seen, &records);
     seen.put("phases", phases);
     println!("MEASURE {}", serde_json::Value::Object(seen.report));

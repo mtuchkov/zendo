@@ -224,11 +224,27 @@ fn remove_old(data: &Path) {
 
 /// The events of the log in the data folder `data`, oldest first; a line that does not parse, such
 /// as the last line of a crash, is skipped.
+#[doc(hidden)]
 pub fn read(data: &Path) -> Vec<serde_json::Value> {
     let dir = data.join("telemetry");
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
     files.sort();
     files.iter().filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|t| t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect::<Vec<_>>()).collect()
+}
+
+/// For a test: the events of the log in `data` (`read`) as soon as `done` holds for them, read
+/// again until then for at most `most`. The thread of the writer ends its write in its own time:
+/// the exit waits for it only up to its limit (TELEM-9), so a test waits for the write, not for a
+/// machine fast enough to end it within the limit.
+#[doc(hidden)]
+pub fn read_when(data: &Path, most: Duration, done: impl Fn(&[serde_json::Value]) -> bool) -> Vec<serde_json::Value> {
+    let until = Instant::now() + most;
+    let mut events = read(data);
+    while !done(&events) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+        events = read(data);
+    }
+    events
 }
 
 #[cfg(test)]
