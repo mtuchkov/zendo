@@ -1,6 +1,6 @@
 //! Visual evidence (docs/zendo/visual-evidence.md): `.githooks/evidence-comment.sh` attaches the
-//! pictures of the screen to comments, and the investigation asks for them (EVID-5, EVID-19,
-//! EVID-21, and the temporary rule of the milestone visual-evidence).
+//! pictures of the screen to comments, and the fix of an investigation changes snapshots only on
+//! purpose (EVID-5, EVID-21, AGENTS.md "Visual evidence", and the milestone visual-evidence).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -11,15 +11,15 @@ const WORKFLOW: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.github/workflows/i
 const END: &str = "--end-of-call--";
 
 /// A fake `gh` in `dir/bin`: it writes each argument of each call on a line of `dir/calls`, ends
-/// each call with `END`, and shows `help` for `--help`.
+/// each call with `END`, shows `help` for `--help`, and shows the calls so far for `view`.
 fn fake_gh(dir: &Path, help: &str) -> PathBuf {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let gh = bin.join("gh");
     let calls = dir.join("calls");
     let body = format!(
-        "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = --help ] && {{ printf '%s\\n' '{help}'; exit 0; }}; done\nprintf '%s\\n' \"$@\" '{END}' >> '{}'\n",
-        calls.display()
+        "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = --help ] && {{ printf '%s\\n' '{help}'; exit 0; }}; done\n[ \"$2\" = view ] && {{ cat '{calls}' 2>/dev/null; exit 0; }}\nprintf '%s\\n' \"$@\" '{END}' >> '{calls}'\n",
+        calls = calls.display()
     );
     std::fs::write(&gh, body).unwrap();
     std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -98,7 +98,7 @@ fn a_scenario_gets_one_comment_before_and_after() {
     ok(&run(&dir, &bin, &folder, "issue", "7"));
     let calls = calls(&dir);
     let comments: Vec<Vec<String>> = calls.iter().map(|c| attached(c)).collect();
-    let expected = [vec!["menu-after.gif"], vec!["menu-before.png", "menu-after.png"], vec!["new tab-after.gif"], vec!["tab-before.gif"]];
+    let expected = [vec!["menu-before.png", "menu-after.png"], vec!["tab-before.gif"], vec!["menu-after.gif"], vec!["new tab-after.gif"]];
     assert_eq!(comments, expected, "{calls:?}");
 }
 
@@ -127,26 +127,221 @@ fn an_old_gh_posts_nothing_and_names_the_version() {
 }
 
 #[test]
-fn the_fix_asks_for_pictures_before_and_after() {
-    // EVID-19, EVID-5, and the milestone visual-evidence: the prompt of the fix asks for the pictures before the change
-    // first, names them, and asks for words while no renderer exists; the step after the fix
-    // attaches them to the issue and to the open pull request, and its failure does not fail
-    // the investigation.
+fn the_fix_updates_the_snapshots_it_means_to_change() {
+    // AGENTS.md "Visual evidence", and the milestone visual-evidence: the fix changes a snapshot
+    // only on purpose and commits it; the workflow of the pull request shows the pictures, so the
+    // investigation makes and attaches none itself.
     // The prompt wraps its lines: compare with each run of white space as one space.
     let workflow = std::fs::read_to_string(WORKFLOW).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
     for text in [
-        "before you change any code",
-        "names the first picture `<scenario>-before` and the next `<scenario>-after`",
-        "an evidence test: an ignored test that saves the pictures of one scenario",
-        "cargo test --test <file> -- --ignored --exact <name>",
-        "describe the change of the screen in words",
-        "ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence",
-        "GH_REPO: ${{ github.repository }}",
-        "continue-on-error: true",
-        "evidence-comment.sh \"$ZENDO_EVIDENCE_DIR\" issue \"$N\"",
-        "gh pr list --head \"fix/issue-$N\" --state open",
-        "evidence-comment.sh \"$ZENDO_EVIDENCE_DIR\" pr \"$pr\"",
+        "ZENDO_UPDATE_SNAPSHOTS=1",
+        "only where the change of the screen is the purpose of the fix",
+        "commit the snapshots",
+        "While the code has no snapshot tests, describe the change of the screen in words",
     ] {
         assert!(workflow.contains(text), "investigate.yml has {text}");
     }
+    for text in ["evidence_scratch", "ZENDO_EVIDENCE_DIR", "evidence-comment.sh"] {
+        assert!(!workflow.contains(text), "investigate.yml has no {text}");
+    }
+}
+
+
+#[test]
+fn a_second_run_posts_no_picture_again() {
+    // EVID-5: a run again after a failure, or after a run that posted, posts each picture once;
+    // an extension in capitals is a picture too.
+    let dir = zendo::test_folder::temp("evidence-again");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "B.PNG", "menu-before.gif", "menu-after.gif"]);
+    ok(&run(&dir, &bin, &folder, "issue", "7"));
+    let first = calls(&dir);
+    ok(&run(&dir, &bin, &folder, "issue", "7"));
+    assert_eq!(calls(&dir), first, "the second run posts nothing");
+    let comments: Vec<Vec<String>> = first.iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["menu-before.gif", "menu-after.gif"], vec!["B.PNG", "a.png"]], "{first:?}");
+}
+
+#[test]
+fn a_new_picture_after_is_posted_again() {
+    // EVID-5: a push that changes a snapshot again gives a new picture after with the same name;
+    // the script posts the pair again, and posts no other picture twice.
+    let dir = zendo::test_folder::temp("evidence-changed");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["menu-before.png", "menu-after.png", "a.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("menu-after.png"), b"new").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["menu-before.png", "menu-after.png"], vec!["a.png"], vec!["menu-before.png", "menu-after.png"]]);
+}
+
+#[test]
+fn a_new_picture_alone_is_the_only_post() {
+    // EVID-5: a new picture beside posted ones goes into a comment of its own; the others are not
+    // posted again.
+    let dir = zendo::test_folder::temp("evidence-added");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "b.png", "c.png", "d.png", "e.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("aa.png"), b"x").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["a.png", "b.png", "c.png", "d.png"], vec!["e.png"], vec!["aa.png"]]);
+}
+
+#[test]
+fn a_picture_back_to_an_earlier_content_is_posted_again() {
+    // EVID-5: the newest comment with a picture shows its current content, also after a revert.
+    let dir = zendo::test_folder::temp("evidence-revert");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("a.png"), b"b").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("a.png"), b"x").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let calls = calls(&dir);
+    assert_eq!(calls.len(), 3, "the revert is posted");
+    assert_eq!(attached(&calls[2]), ["a.png"]);
+}
+
+#[test]
+fn a_quoted_mark_does_not_count() {
+    // EVID-5: a reply that quotes an old comment holds its mark behind "> "; the newest picture
+    // is still the one that the script posted, so nothing is posted again.
+    let dir = zendo::test_folder::temp("evidence-quote");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let old = std::fs::read_to_string(dir.join("calls")).unwrap();
+    let mark = old.lines().find(|l| l.starts_with("<!-- evidence:")).unwrap().to_string();
+    std::fs::write(folder.join("a.png"), b"y").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let mut calls_file = std::fs::OpenOptions::new().append(true).open(dir.join("calls")).unwrap();
+    std::io::Write::write_all(&mut calls_file, format!("> {mark}\n").as_bytes()).unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    assert_eq!(calls(&dir).len(), 2, "the quote posts nothing");
+}
+
+#[test]
+fn a_stage_word_inside_a_name_does_not_pair() {
+    // EVID-21: only "-before" or "-after" right before the extension names a stage.
+    let dir = zendo::test_folder::temp("evidence-inner");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["x-before.y-after.png", "x-after.png", "m-before.PNG", "m-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-before.PNG", "m-after.png"], vec!["x-after.png"], vec!["x-before.y-after.png"]]);
+}
+
+#[test]
+fn a_name_that_ends_a_comment_is_skipped() {
+    // EVID-5: a name with "-->" would end the hidden mark; the script skips it and says so.
+    let dir = zendo::test_folder::temp("evidence-arrow");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a-->b.png", "c.png"]);
+    let out = run(&dir, &bin, &folder, "pr", "5");
+    ok(&out);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("a-->b.png"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["c.png"]]);
+}
+
+#[test]
+fn a_second_picture_after_of_another_case_comes_alone() {
+    // EVID-21: of `m-after.png` and `m-after.PNG`, one pairs with `m-before.png`, and the other
+    // still comes, alone.
+    let dir = zendo::test_folder::temp("evidence-two-cases");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-before.png", "m-after.png", "m-after.PNG"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let mut all: Vec<String> = calls(&dir).iter().flat_map(|c| attached(c)).collect();
+    all.sort();
+    assert_eq!(all, ["m-after.PNG", "m-after.png", "m-before.png"]);
+}
+
+#[test]
+fn a_folder_of_skipped_names_needs_no_gh() {
+    // EVID-5: a folder whose only picture has "-->" in its name posts nothing, also with an old gh.
+    let dir = zendo::test_folder::temp("evidence-only-arrow");
+    let bin = fake_gh(&dir, "  --body text   The comment body");
+    let folder = pictures(&dir, &["a-->b.png"]);
+    let out = run(&dir, &bin, &folder, "pr", "5");
+    ok(&out);
+    assert!(calls(&dir).is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("a-->b.png"), "the skip is named");
+}
+
+#[test]
+fn a_mark_matches_its_whole_name() {
+    // EVID-5: the mark of `a.png x.png` is no mark of `a.png`; a second run posts nothing.
+    let dir = zendo::test_folder::temp("evidence-prefix");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "a.png x.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    assert_eq!(calls(&dir).len(), 1);
+}
+
+#[test]
+fn each_picture_after_goes_into_one_pair() {
+    // EVID-21: two pictures before of one scenario share no picture after; a pair keeps one case
+    // of the extension when it can.
+    let dir = zendo::test_folder::temp("evidence-cases");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-before.png", "m-before.PNG", "m-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-before.png", "m-after.png"], vec!["m-before.PNG"]]);
+    let dir = zendo::test_folder::temp("evidence-four-cases");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-before.png", "m-before.PNG", "m-after.png", "m-after.PNG"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-before.PNG", "m-after.PNG"], vec!["m-before.png", "m-after.png"]]);
+}
+
+#[test]
+fn an_arrow_in_another_file_is_no_warning() {
+    // EVID-5: only a picture with "-->" in its name is skipped with a message.
+    let dir = zendo::test_folder::temp("evidence-arrow-text");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a-->b.txt", "c.png"]);
+    let out = run(&dir, &bin, &folder, "pr", "5");
+    ok(&out);
+    assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn a_stage_word_in_capitals_pairs_with_its_like() {
+    // EVID-21: `m-BEFORE.png` pairs with `m-AFTER.png`, and `m-before.png` with `m-after.png`.
+    let dir = zendo::test_folder::temp("evidence-stage-case");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-BEFORE.png", "m-before.png", "m-after.png", "m-AFTER.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-BEFORE.png", "m-AFTER.png"], vec!["m-before.png", "m-after.png"]]);
+}
+
+#[test]
+fn a_stage_word_in_title_case_pairs_with_its_like() {
+    // EVID-21: `m-Before.png` pairs with `m-After.png`; `m-after.png` comes alone.
+    let dir = zendo::test_folder::temp("evidence-title-case");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-Before.png", "m-After.png", "m-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-Before.png", "m-After.png"], vec!["m-after.png"]]);
+}
+
+#[test]
+fn pictures_after_alone_come_before_the_others() {
+    // EVID-21: the comments come in the order that the header of the script states.
+    let dir = zendo::test_folder::temp("evidence-order");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "b.png", "c.png", "d.png", "z-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["z-after.png"], vec!["a.png", "b.png", "c.png", "d.png"]]);
 }
