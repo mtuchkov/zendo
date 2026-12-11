@@ -189,9 +189,9 @@ fn cursor(pic: &mut Picture, x: u16, y: u16) {
     pic.fill((px, py + CELL_H - 3, CELL_W, 2), INK_FG);
 }
 
-/// A red line of 2 px on the outer edge of the cells around `m`: a whole cell lies between it and
-/// the cells that changed, and the text of a cell starts below its top edge (EVID-16). The margin
-/// holds it at the edge of the frame (EVID-17).
+/// A red line of 2 px on the outer 2 px of the cells around `m`, one cell outside the cells that
+/// changed (EVID-16): it may hide an underline of those cells, but not their text, which starts
+/// below the top edge of a cell. The margin holds it at the edge of the frame (EVID-17).
 fn rectangle(pic: &mut Picture, m: Area) {
     let (left, top) = origin(m.x0, m.y0);
     let (right, bottom) = origin(m.x1 + 1, m.y1 + 1);

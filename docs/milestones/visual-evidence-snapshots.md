@@ -86,10 +86,10 @@ In addition:
 
 ## Measurement
 
-On 2026-12-11, the 31 tests of visual evidence ran alone in 4.6 s. Two full runs of
-`cargo nextest run` with them took 91 and 111 s, and without them 104 and 128 s, on a machine with
-a load of about 130: the difference is within the noise, far below 20 %. So each pull request runs
-all of them, and no job at night is needed.
+On 2026-12-11, the 31 tests of visual evidence ran alone in 4.6 s, against about 100 s for a full
+run of `cargo nextest run`: about 5 %, far below 20 %. The full runs with and without them, at a
+load of about 130, spread by more than 20 % and cannot show the difference. So each pull request
+runs all of them, and no job at night is needed.
 
 ## Open items
 

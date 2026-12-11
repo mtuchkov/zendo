@@ -31,7 +31,9 @@ jobs:
         fetch-depth: 0
     - uses: Swatinem/rust-cache@v2
       with:
-        shared-key: evidence
+        # The cache of the tests that rust.yml saves on main: a pull request cannot read the cache
+        # of another pull request.
+        shared-key: test
     - name: Copy the snapshots at the merge base and in the pull request
       env:
         BASE: origin/${{ github.base_ref }}
@@ -42,7 +44,12 @@ jobs:
         ZENDO_EVIDENCE_AFTER: ${{ runner.temp }}/after
         ZENDO_EVIDENCE_OUT: ${{ runner.temp }}/pictures
       run: cargo test --test evidence_changes -- --ignored --exact draw_the_changed_snapshots --nocapture
+    # A pull request from a fork gets a token that can only read: it draws the pictures, and posts none.
+    - name: Tell that a pull request from a fork posts no pictures
+      if: github.event.pull_request.head.repo.full_name != github.repository
+      run: echo "::notice::A pull request from a fork gets no comments with pictures; the owner draws them with the test draw_the_changed_snapshots."
     - name: Install gh ${{ env.GH_NEEDED }} when the runner has an older one, checked by its checksum
+      if: github.event.pull_request.head.repo.full_name == github.repository
       run: |
         have=$(gh --version | head -n 1 | awk '{print $3}')
         if [ "$(printf '%s\n%s\n' "$GH_NEEDED" "$have" | sort -V | head -n 1)" = "$GH_NEEDED" ]; then
@@ -58,6 +65,7 @@ jobs:
         tar -xzf "$dir/$tar" -C "$dir"
         echo "$dir/gh_${GH_NEEDED}_linux_amd64/bin" >> "$GITHUB_PATH"
     - name: Attach the pictures, and name the snapshots past the limit
+      if: github.event.pull_request.head.repo.full_name == github.repository
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
@@ -68,7 +76,7 @@ jobs:
         if [ -f "$OUT/others.txt" ]; then
           # A hidden mark with the checksum of the list: a run again posts the list only when it changed.
           mark="<!-- evidence-others: $(cksum < "$OUT/others.txt" | awk '{print $1}') -->"
-          if ! gh pr view "$PR" --json comments -q '.comments[].body' | grep -qxF -- "$mark"; then
+          if ! gh pr view "$PR" --json comments -q '.comments[].body' | tr -d '\r' | grep -qxF -- "$mark"; then
             body=$(printf 'More snapshots changed than the 20 with pictures (EVID-32):\n\n'; sed 's/^/- `/; s/$/`/' "$OUT/others.txt"; printf '\n%s\n' "$mark")
             gh pr comment "$PR" --body "$body"
           fi
