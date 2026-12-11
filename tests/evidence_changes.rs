@@ -134,16 +134,17 @@ fn the_workflow_draws_and_attaches_the_changed_snapshots() {
         "sh .githooks/evidence-comment.sh \"$OUT\" pr \"$PR\"",
         "others.txt",
         "pull-requests: write",
-        "if: github.event.pull_request.head.repo.full_name != github.repository",
         "draw_the_changed_snapshots.\"",
     ] {
         assert!(workflow.contains(text), "evidence.yml has {text}");
     }
-    // The steps that install gh and attach run only for a pull request of the repository.
-    for step in ["- name: Install gh", "- name: Attach the pictures"] {
+    // The steps that install gh and attach run only for a pull request of the repository, and the
+    // notice only for a fork.
+    let (own, fork) = ("== github.repository", "!= github.repository");
+    for (step, side) in [("- name: Tell that a pull request from a fork", fork), ("- name: Install gh", own), ("- name: Attach the pictures", own)] {
         let rest = &workflow[workflow.find(step).unwrap_or_else(|| panic!("evidence.yml has {step}"))..];
         let guard = rest.lines().nth(1).unwrap_or_default().trim();
-        assert_eq!(guard, "if: github.event.pull_request.head.repo.full_name == github.repository", "{step}");
+        assert_eq!(guard, format!("if: github.event.pull_request.head.repo.full_name {side}"), "{step}");
     }
 }
 

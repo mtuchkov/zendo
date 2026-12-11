@@ -30,7 +30,7 @@ In scope:
 - The test renderer of PNG pictures: EVID-1 to EVID-4, EVID-7 to EVID-12 and EVID-15 to EVID-17 of
   [The pictures](../zendo/visual-evidence-pictures.md). It lives in `tests/`, and its crates are
   dev-dependencies (EVID-2).
-- The step of the workflow of a pull request: EVID-29, EVID-32, EVID-33 and EVID-34. The workflow
+- The step of the workflow of a pull request: EVID-29, EVID-32, EVID-33, EVID-34 and EVID-45. The workflow
   takes the snapshots at the merge base with git, and gives the test renderer two folders: before
   and after. It attaches the pictures with `.githooks/evidence-comment.sh`.
 - The measurement of the time that the snapshot tests add to `cargo nextest run`.
