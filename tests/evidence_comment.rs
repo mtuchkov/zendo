@@ -1,6 +1,6 @@
 //! Visual evidence (docs/zendo/visual-evidence.md): `.githooks/evidence-comment.sh` attaches the
 //! pictures of the screen to comments, and the fix of an investigation changes snapshots only on
-//! purpose (EVID-5, EVID-21, EVID-31, and the milestone visual-evidence).
+//! purpose (EVID-5, EVID-21, AGENTS.md "Visual evidence", and the milestone visual-evidence).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -128,8 +128,8 @@ fn an_old_gh_posts_nothing_and_names_the_version() {
 
 #[test]
 fn the_fix_updates_the_snapshots_it_means_to_change() {
-    // EVID-31, and the milestone visual-evidence: the fix changes a snapshot only on
-    // purpose and commits it; the workflow of the pull request shows the pictures, so the
+    // AGENTS.md "Visual evidence", and the milestone visual-evidence: the fix changes a snapshot
+    // only on purpose and commits it; the workflow of the pull request shows the pictures, so the
     // investigation makes and attaches none itself.
     // The prompt wraps its lines: compare with each run of white space as one space.
     let workflow = std::fs::read_to_string(WORKFLOW).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");

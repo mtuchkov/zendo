@@ -273,7 +273,8 @@ zendo is built as a core that decides and a runtime that does
 
 - Each screen scenario shall have a snapshot in git, `tests/snapshots/<scenario>.frames`: one
   scenario for each panel and one for each main edge case of a panel. The test of the scenario
-  gives raw input to the view and compares the frames with the snapshot as text
+  gives keys and events to the core as messages and compares the frames that the view draws with
+  the snapshot as text
   ([Visual evidence](docs/zendo/visual-evidence.md)).
 - WHEN a change alters what the screen shows on purpose, the agent shall update the snapshots of
   that change with `ZENDO_UPDATE_SNAPSHOTS=1` and shall commit them. The agent shall not update a

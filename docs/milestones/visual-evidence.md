@@ -3,7 +3,7 @@ status: "approved"
 approved: "2026-12-10"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.145.25"
+version: "0.150.7"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
 note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests."
@@ -17,8 +17,9 @@ request come in a later milestone.
 
 ## Scope
 
-In scope: EVID-5 and EVID-21, the script `.githooks/evidence-comment.sh`; EVID-31 in the prompt
-of the fix of an investigation; the rule Visual evidence of `AGENTS.md`.
+In scope: EVID-5 and EVID-21, the script `.githooks/evidence-comment.sh`; the rule Visual
+evidence of `AGENTS.md`, also in the prompt of the fix of an investigation; EVID-31 as a rule
+of the critics.
 
 Out of scope: the snapshot tests, the test renderer, the step of the workflow of a pull request and
 the perception tests: EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-27 to EVID-30 and EVID-32 to
@@ -45,8 +46,8 @@ The milestone is accepted when these tests pass: `the_evidence_comments_hold_at_
 `pictures_after_alone_come_before_the_others`,
 `a_scenario_gets_one_comment_before_and_after`,
 `no_picture_posts_no_comment`, `an_old_gh_posts_nothing_and_names_the_version` (EVID-5, EVID-21),
-and `the_fix_updates_the_snapshots_it_means_to_change` (EVID-31, and the request for words of
-EVID-20). That test names EVID-20 in words only: `tests/traceability.rs` reads the IDs of
+and `the_fix_updates_the_snapshots_it_means_to_change` (the rule Visual evidence of `AGENTS.md`
+in the prompt of the fix, and the request for words of EVID-20). That test names EVID-20 in words only: `tests/traceability.rs` reads the IDs of
 `docs/zendo`, not of the milestones.
 
 ## Open items

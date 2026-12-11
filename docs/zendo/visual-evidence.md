@@ -87,7 +87,8 @@ the change, replaced by the snapshots).
 **`a_changed_frame_fails_its_snapshot`** (unit test; verifies EVID-27, EVID-28)
 
 - Given a scenario and its snapshot, and a change of one cell of the frame.
-- When the test runs, and then runs with `ZENDO_UPDATE_SNAPSHOTS=1`.
+- When the test runs in a child process, and then in a child process with
+  `ZENDO_UPDATE_SNAPSHOTS=1` in its environment.
 - Then the first run fails and names the scenario; the second run passes and writes the snapshot.
 
 **`the_pull_request_shows_its_changed_snapshots`** (unit test; verifies EVID-29)
@@ -96,13 +97,6 @@ the change, replaced by the snapshots).
 - When the step of the workflow runs.
 - Then it attaches before and after of the changed snapshot, only after of the new one, and only
   before of the deleted one.
-
-**`the_fix_updates_the_snapshots_it_means_to_change`** (source check; verifies EVID-31)
-
-- Given `.github/workflows/investigate.yml`.
-- When the test reads it.
-- Then the prompt of the fix updates snapshots only where the change of the screen is its purpose,
-  and the investigation itself attaches no picture.
 
 **A critic on a real pull request** (review check; verifies EVID-31)
 

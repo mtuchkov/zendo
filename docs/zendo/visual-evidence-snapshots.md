@@ -18,8 +18,8 @@ and the architecturally significant requirements; [The pictures](visual-evidence
 
 ## The scenarios
 
-A scenario is a test that gives raw input to the view of zendo, as the screen tests do today, and
-keeps its frames in a snapshot. Each panel has one scenario, and each main edge case of a panel has
+A scenario is a test that gives keys and events to the core of zendo as messages, as the screen
+tests do today, and keeps the frames that the view draws in a snapshot. Each panel has one scenario, and each main edge case of a panel has
 one more, for example an empty list, a long line or a small terminal (User, 2026-12-10). The
 committed test stays text based: the snapshot is text, and only the workflow draws pictures of it.
 
