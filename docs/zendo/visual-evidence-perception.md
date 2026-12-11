@@ -24,8 +24,8 @@ the [timing blueprint](../guides/ui-timing-blueprint.md).
 
 ## Guidelines
 
-Each guideline comes from research or from a standard on research, never from design practice. A
-limit that a requirement takes from a guideline has the source "Derived".
+Each guideline comes from research or from a standard on research, never from design practice; the
+last row is a fact of the format. A limit that a requirement takes from a guideline is "Derived".
 
 | Guideline | Value | Kind | Source |
 | --------- | ----- | ---- | ------ |
@@ -33,11 +33,11 @@ limit that a requirement takes from a guideline has the source "Derived".
 | Response times of a conversation with a computer | 0.1 s and 2 s | Analysis | Miller 1968 |
 | A reaction feels instant; the flow of thought holds; the attention holds | 0.1 s; 1 s; 10 s | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993 |
 | A second target in a fast stream of masked pictures is often missed (attentional blink) | about 180 to 450 ms after the first | Experiment | Raymond, Shapiro and Arnell 1992 |
-| Silent reading of adults | 238 words a minute on average, about 175 at the slow end | Meta-analysis of 190 studies | Brysbaert 2019 |
+| Silent reading of adults | 238 words a minute on average, about 175 at the low end of the range for non-fiction | Meta-analysis of 190 studies | Brysbaert 2019 |
 | General flash: a pair of opposite changes of relative luminance by 0.1 or more of the maximum, the darker state below 0.80; red flash: a pair of opposite changes that involves a saturated red | at most 3 in any second | Standard from research on photosensitive seizures | WCAG 2.2, 2.3.1 and 2.3.2 |
 | Motion that starts by itself, lasts more than 5 s and runs with other content | a way to pause, stop or hide it | Standard | WCAG 2.2, 2.2.2 |
 | Content that leaves after a time | a way to keep it longer | Standard | WCAG 2.2, 2.2.1 |
-| The delay of a GIF frame | steps of 10 ms; browsers show a delay under 20 ms as 100 ms | Format and practice of browsers | GIF89a |
+| The delay of a GIF frame | steps of 10 ms; browsers show a delay under 20 ms as 100 ms | Format; behavior of browsers | GIF89a |
 
 ## Detailed requirements
 
@@ -45,11 +45,11 @@ limit that a requirement takes from a guideline has the source "Derived".
 | ------- | -------- | ----------- | ------ |
 | EVID-35 | Event    | When a change alters what the user perceives over time, the change shall come with a perception test, and the workflow shall show its snapshot as a GIF. | User, 2026-12-10 |
 | EVID-36 | Unwanted | If a state that a perception test names as one to notice stays on the screen less than 200 ms, the slow end of one cycle of the perceptual processor, then the perception test shall fail. | Derived; Card, Moran and Newell 1983 |
-| EVID-37 | Unwanted | If an area of the screen shows more than 3 general flashes or red flashes in any second, as WCAG 2.2 defines them, then the perception test shall fail. | Design; WCAG 2.3.2 |
+| EVID-37 | Unwanted | If an area of the screen shows more than 3 general flashes, or more than 3 red flashes, in any second, as WCAG 2.2 defines them, then the perception test shall fail. | Design; WCAG 2.3.2 |
 | EVID-38 | Unwanted | If a short message that a perception test names stays on the screen less than 200 ms plus 343 ms for each of its words, the slow end of silent reading, then the perception test shall fail. | Derived; Card, Moran and Newell 1983; Brysbaert 2019 |
-| EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, rounded to 10 ms and at least 20 ms, and shall mark a frame that is shorter in the snapshot. | Design; GIF89a |
-| EVID-41 | Unwanted | If a perception test names two changes to notice and the second change is gone from the screen less than 500 ms after the first change came, then the perception test shall fail. | Derived; Raymond, Shapiro and Arnell 1992 |
-| EVID-42 | Event    | When the agent sets a value of the timing blueprint from practice that differs from a value of research, the agent shall show both values as an A/B pair of GIFs in one comment of the draft pull request, so that the user chooses. | User, 2026-12-10 |
+| EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, rounded half up to 10 ms and at least 20 ms, and shall mark a frame that is shorter in the snapshot. | Design; GIF89a |
+| EVID-41 | Unwanted | If a perception test names two changes to notice and the second change is gone from the screen less than 700 ms after the first change came, the end of the blink plus a slow cycle of perception, then the perception test shall fail. | Derived; Raymond, Shapiro and Arnell 1992; Card, Moran and Newell 1983 |
+| EVID-42 | Event    | When the agent sets a value of the timing blueprint from practice that differs from a value of research or derived from it, the agent shall show both values as an A/B pair of GIFs in one comment of the draft pull request, so that the user chooses. | User, 2026-12-10 |
 
 ### Tests
 
@@ -61,17 +61,17 @@ limit that a requirement takes from a guideline has the source "Derived".
 
 **`a_fast_blink_fails_its_perception_test`** (unit test; verifies EVID-37)
 
-- Given a scenario where an area goes from dark to light and back 4 times in one second, by a
-  change of relative luminance of 0.5, and another area 3 times.
-- When its perception test runs.
-- Then it fails, names the first area and the count 4, and does not name the second area.
+- Given an area that flashes 4 times in one second, by a change of relative luminance of 0.5, and
+  an area that flashes 3 times.
+- When the perception test runs.
+- Then it fails and names the first area only.
 
 **`a_second_change_in_the_blink_fails`** (unit test; verifies EVID-41)
 
-- Given a scenario where a second change to notice comes 300 ms after the first and is gone 100 ms
-  later, and another where the second change stays.
-- When their perception tests run.
-- Then the first fails and names both changes; the second passes.
+- Given second changes to notice that show from 100 to 350 ms and from 300 to 700 ms after the
+  first, and one that stays.
+- When the perception tests run.
+- Then the first two fail, and the third passes; none fails EVID-36.
 
 **`a_gif_keeps_the_times_of_its_frames`** (unit test; verifies EVID-35, EVID-39)
 
@@ -95,5 +95,5 @@ limit that a requirement takes from a guideline has the source "Derived".
   [doi:10.1016/j.jml.2019.104047](https://doi.org/10.1016/j.jml.2019.104047).
 - W3C, [Understanding SC 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html),
   [Understanding SC 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide) and
-  Understanding SC 2.2.1.
+  [Understanding SC 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable).
 - CompuServe, Graphics Interchange Format, Version 89a, 1990.

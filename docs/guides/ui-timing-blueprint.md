@@ -29,11 +29,11 @@ Each value has a strength:
 | The screen answers a key or a click | the next frame, at most 100 ms | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993; [Responsiveness](../zendo/responsiveness.md) |
 | A busy mark shows | when the action takes more than 1 s | Derived | Nielsen 1993: below 1 s no special feedback is needed |
 | A busy mark, once shown, stays | at least 200 ms | Derived | Card, Moran and Newell 1983 |
-| Progress shows as a percent or as steps | when the action takes more than 10 s | Synthesis and research | Card, Robertson and Mackinlay 1991; Myers 1985 |
+| Progress shows as a percent or as steps | when the action takes more than 10 s | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993; Myers 1985 on percent-done marks |
 | A short message stays | at least 200 ms plus 343 ms for each word | Derived | Brysbaert 2019; EVID-38 |
 | A message that leaves by itself | a way to keep it longer | Standard | WCAG 2.2, 2.2.1 |
 | An error message stays | until the user acts on it | Practice | Common design systems |
-| A second change that the user must notice | stays until at least 500 ms after the first, or the two merge into one | Derived | Raymond, Shapiro and Arnell 1992; EVID-41 |
+| A second change that the user must notice | stays until at least 700 ms after the first, or the two merge into one | Derived | Raymond, Shapiro and Arnell 1992; EVID-41 |
 | An area flashes (general or red flash) | at most 3 times in any second | Standard | WCAG 2.2, 2.3.1 and 2.3.2; EVID-37 |
 | Motion that runs beside other content for more than 5 s | a setting stops it | Standard | WCAG 2.2, 2.2.2 |
 | One frame of a spinner | 80 to 120 ms | Practice | Common terminal spinners |
@@ -45,7 +45,7 @@ Each value has a strength:
 
 - Prefer no motion. A terminal draws in cells, and a move of a few cells reads as a jump, not as a
   motion. A change of color or of weight shows a change of state better.
-- Merge changes. When two states would follow each other within 500 ms, show the end state only.
+- Merge changes. When two states would follow each other within 700 ms, show the end state only.
 - Keep the busy mark quiet. A spinner is one cell or a few cells; it changes its glyph, not the
   brightness of an area, so it is no flash in the sense of WCAG.
 - Give time to read. A message that leaves by itself stays at least its reading time (EVID-38),
@@ -68,7 +68,6 @@ them shows both values as an A/B pair (EVID-42):
 The research sources are in [Perception](../zendo/visual-evidence-perception.md). In addition:
 
 - Nielsen, Usability Engineering, Academic Press, 1993: the limits of 0.1 s, 1 s and 10 s.
-
 - Myers, The importance of percent-done progress indicators for computer-human interfaces, CHI 1985.
 - Val Head, [How fast should your UI animations be?](https://valhead.com/?p=2978)
 - SAP, [Fiori design: timing](https://www.sap.com/design-system/fiori-design-web/v1-154/foundations/interaction/timing).
