@@ -251,11 +251,11 @@ impl Kept {
 
 /// The text after a change, read through the old lines and the new lines of the change, with no
 /// copy of the text.
-struct Spliced<'a> {
-    old: &'a [(String, Mark)],
-    same: usize,
-    lines: &'a [(String, Mark)],
-    old_end: usize,
+pub(super) struct Spliced<'a> {
+    pub(super) old: &'a [(String, Mark)],
+    pub(super) same: usize,
+    pub(super) lines: &'a [(String, Mark)],
+    pub(super) old_end: usize,
 }
 
 impl super::table_find::Source for Spliced<'_> {

@@ -100,7 +100,28 @@ fn a_change_of_the_text_moves_the_comments() {
     lines[3] = "/// Each note is a changed **file**.";
     k.update(&src(&lines), 100, None);
     assert_eq!(k.comments().0, [1..3, 4..8]);
-    assert_eq!(k.text()[3], lines[3], "the changed line shows as it is");
+    // The last line of the first part, `///`, holds only marks: it has no row (FILES-111).
+    assert_eq!(k.text()[2], lines[3], "the changed line shows as it is");
+}
+
+// FILES-111, FILES-118: a comment is cut where the mark of its lines changes kind: the
+// documentation of a module, of an item and of a block comment are comments of their own, also
+// when a change takes out the line between two of them.
+#[test]
+fn a_change_of_mark_cuts_a_comment() {
+    let lines = ["//! The module.", "/// The item.", "/** Block", " * - item", " */", "fn a() {}"];
+    let k = commented(&lines, one(0..5));
+    assert_eq!(k.comments().0, [0..1, 1..2, 2..5]);
+    let text: Vec<String> = k.text().iter().map(|r| r.trim_end().to_string()).collect();
+    assert_eq!(text, ["│ The module.", "│ The item.", "│ Block", "│ • item", "fn a() {}"]);
+    let mut k = commented(&["//! The module.", "let x = 1;", "/// The item."], vec![0..1, 2..3]);
+    k.update(&src(&["//! The module.", "/// The item."]), 100, None);
+    assert_eq!(k.comments().0, [0..1, 1..2]);
+    // Places that differ from the ones before only where two comments touch render too.
+    let lines = ["/// The item.", "//! The module.", "/// The item."];
+    let mut k = commented(&lines, vec![0..1, 2..3]);
+    k.comment(one(0..3), Some(2), None);
+    assert_eq!((k.comments().0, k.text()), (&[0..1, 1..2, 2..3][..], commented(&lines, one(0..3)).text()));
 }
 
 // DOC-10, FILES-111: with a limit of rows, the places render the lines up to the limit, and a
@@ -259,15 +280,15 @@ fn an_edit_inside_a_comment_renders_as_the_whole() {
 }
 
 /// The comments of documentation of `lines` as the server marks them: each run of lines that
-/// start with `///`.
+/// start with `///` or `//!`.
 fn runs(lines: &[String]) -> Vec<Range<usize>> {
-    let doc = |i: &usize| lines[*i].trim_start().starts_with("///");
+    let doc = |i: &usize| lines[*i].trim_start().starts_with("///") || lines[*i].trim_start().starts_with("//!");
     let starts = (0..lines.len()).filter(|i| doc(i) && (*i == 0 || !doc(&(i - 1))));
     starts.map(|s| s..(s..lines.len()).find(|i| !doc(i)).unwrap_or(lines.len())).collect()
 }
 
 fn doc_line() -> impl Strategy<Value = String> {
-    let pieces = ["/// The store of", "/// the notes, each a **file**.", "///", "/// ```", "/// let x = 1;", "/// - an item", "///     let y = 2;", "/// | a | b |", "/// |---|---|", "    /// Indented.", "fn a() {}", "let x = 1;", ""];
+    let pieces = ["/// The store of", "/// the notes, each a **file**.", "///", "/// ```", "/// let x = 1;", "/// - an item", "///     let y = 2;", "/// | a | b |", "/// |---|---|", "    /// Indented.", "//! The module.", "///     ```", "fn a() {}", "let x = 1;", ""];
     proptest::sample::select(pieces.to_vec()).prop_map(str::to_string)
 }
 

@@ -233,7 +233,7 @@ impl Kept {
         let walked = self.widened(&change, &lines);
         let owned = self.own_changed(&walked);
         self.shift_notes(&change, &lines);
-        self.shift_docs(&change);
+        self.shift_docs(&change, &lines);
         self.refence(&change, &lines);
         self.src.splice(change.same()..change.old_end, lines);
         self.rehash(&change);

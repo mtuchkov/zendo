@@ -51,11 +51,25 @@ fn joined(mut lines: Vec<Range<usize>>) -> Vec<Range<usize>> {
     lines
 }
 
+/// The comments `lines` of the text `src`, cut where the kind of the mark of their lines changes:
+/// each kind documents another thing, as the module or the item below (FILES-111).
+fn by_kind(lines: Vec<Range<usize>>, src: &(impl super::table_find::Source + ?Sized)) -> Vec<Range<usize>> {
+    let opener = |i: usize| src.line(i).and_then(super::doc_comment::opener);
+    let cut = |r: Range<usize>| {
+        let mut kind = opener(r.start);
+        let cuts: Vec<usize> = (r.start + 1..r.end).filter(|&i| opener(i).is_some_and(|k| kind.replace(k) != Some(k))).collect();
+        let ends = cuts.iter().copied().chain(std::iter::once(r.end));
+        std::iter::once(r.start).chain(cuts.iter().copied()).zip(ends).map(|(a, b)| a..b).collect::<Vec<_>>()
+    };
+    lines.into_iter().flat_map(cut).collect()
+}
+
 /// The lines whose state differs between the comments `a` and `b`: from the first one to the last.
+/// A start and an end are apart, so two comments that touch differ from one comment.
 fn differ(a: &[Range<usize>], b: &[Range<usize>]) -> Option<Range<usize>> {
-    let edges = |rs: &[Range<usize>]| rs.iter().flat_map(|r| [r.start, r.end]).collect::<std::collections::BTreeSet<usize>>();
+    let edges = |rs: &[Range<usize>]| rs.iter().flat_map(|r| [(r.start, false), (r.end, true)]).collect::<std::collections::BTreeSet<(usize, bool)>>();
     let (ea, eb) = (edges(a), edges(b));
-    let mut changed = ea.symmetric_difference(&eb).copied();
+    let mut changed = ea.symmetric_difference(&eb).map(|e| e.0);
     let first = changed.next()?;
     let last = changed.last().unwrap_or(first);
     // A comment that starts at the first edge that changed starts a line before it at most.
@@ -103,7 +117,7 @@ impl Kept {
     pub fn comment(&mut self, mut lines: Vec<Range<usize>>, version: Option<u64>, rows: Option<Range<usize>>) -> bool {
         let n = self.src.len();
         lines.iter_mut().for_each(|r| *r = r.start.min(n)..r.end.min(n));
-        let lines = joined(lines);
+        let lines = by_kind(joined(lines), &self.src[..]);
         let changed = differ(&self.docs.lines, &lines).filter(|_| self.docs.on && self.is_code());
         (self.docs.lines, self.docs.version) = (lines, version);
         changed.is_some_and(|c| self.restate(c, rows))
@@ -133,18 +147,19 @@ impl Kept {
         self.is_code() && self.docs.of(line).is_some()
     }
 
-    /// The lines of each comment after the change `change` of the text: the ones before it stay,
-    /// the ones after it move with it, and the ones in it go (FILES-112); the parts of a comment
-    /// that a change took lines out of, with no line put in, are one comment again, as the places
-    /// that the server gives are (FILES-118).
-    pub(super) fn shift_docs(&mut self, change: &Change) {
+    /// The lines of each comment after the change `change` of the text, with its new lines
+    /// `lines`: the ones before it stay, the ones after it move with it, and the ones in it go
+    /// (FILES-112); comments that touch then are one comment, as the places that the server gives
+    /// are, unless the kind of their marks differs (FILES-111, FILES-118).
+    pub(super) fn shift_docs(&mut self, change: &Change, lines: &[(String, Mark)]) {
         let (same, old_end, new_end) = (change.same(), change.old_end, change.new_end);
         if self.docs.lines.is_empty() || (same == old_end && same == new_end) {
             return;
         }
         let moved = |l: usize| l - old_end + new_end;
         let parts = |r: &Range<usize>| [r.start..r.end.min(same), moved(r.start.max(old_end))..moved(r.end.max(old_end))];
-        self.docs.lines = joined(self.docs.lines.iter().flat_map(parts).collect());
+        let text = super::walk::Spliced { old: &self.src, same, lines, old_end };
+        self.docs.lines = by_kind(joined(self.docs.lines.iter().flat_map(parts).collect()), &text);
     }
 
     /// The lines `lines` of the same text render again from the states at their starts, as an edit

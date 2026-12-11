@@ -147,11 +147,43 @@ fn a_fence_of_rustdoc_attributes_is_in_the_language_of_the_file() {
     assert_eq!(labeled("```toml", "rs"), "```toml file");
 }
 
-// FILES-111: a block comment reads its lone `*` as a mark; an empty comment has a row with its bar.
+// FILES-111, FILES-113: a block comment reads its lone `*` as a mark; a first or a last line of
+// only marks shows no row, and is on the row of the line next to it; an empty comment has a row
+// with its bar.
 #[test]
 fn a_block_comment_reads_its_stars_as_marks() {
     let r = comment(&[" /**", " * b", " * - item", " */"]);
-    assert_eq!(texts(&r)[1..3], [" │ b", " │ • item"]);
+    assert_eq!(texts(&r), [" │ b", " │ • item"]);
+    assert_eq!(r.rows, [0, 0, 1, 1]);
+    let one = comment(&["/**", " * Doc.", " */"]);
+    assert_eq!((texts(&one), one.rows), (vec!["│ Doc.".to_string()], vec![0, 0, 0]));
     let empty = comment(&["///"]);
     assert_eq!((texts(&empty), empty.rows), (vec!["│".to_string()], vec![0]));
+}
+
+// FILES-118: a blank line between two lines of an indented block of code is a line of the block, as
+// CommonMark reads it; the blank lines after the block are not.
+#[test]
+fn an_indented_block_keeps_its_blank_lines() {
+    let r = comment(&["/// Before:", "///", "///     a();", "///", "///     b();", "///", "/// After."]);
+    assert_eq!(r.rows, [0, 1, 2, 3, 4, 5, 6]);
+    assert_eq!(r.code, [false, false, true, true, true, false, false], "{:#?}", texts(&r));
+}
+
+// FILES-118: a fence line in an indented block of code is a line of its code: it opens no fence,
+// and the text after the block is prose.
+#[test]
+fn a_fence_line_in_an_indented_block_is_code() {
+    let r = comment(&["///     ```", "///     a();", "///", "/// After *it*."]);
+    assert_eq!(r.code, [true, true, false, false], "{:#?}", texts(&r));
+    assert_eq!(texts(&r)[0], "│   ```");
+    assert_eq!(texts(&r)[3], "│ After it.");
+}
+
+// FILES-118: in a block comment with no `*` marks, the code of a fence keeps its indent from the
+// indent that all the lines of the comment have.
+#[test]
+fn a_block_comment_with_no_stars_keeps_the_indent_of_its_code() {
+    let r = comment(&["/**", "    Doc.", "    ```", "    if a {", "        b();", "    }", "    ```", "*/"]);
+    assert_eq!(texts(&r)[..5], ["│ Doc.", "│", "│   if a {", "│       b();", "│   }"]);
 }
