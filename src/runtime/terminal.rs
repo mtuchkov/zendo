@@ -31,10 +31,6 @@ use ratatui::crossterm::event::Event;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
-/// The turns of the loops of this process: a test sees that an idle loop does not wake (ASYNC-1).
-#[cfg(test)]
-static TURNS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 /// The way the loop gets its executor: the one of the program, or one of a test.
 pub(super) type Begin = fn(&App, &mut Start, mpsc::UnboundedSender<Msg>) -> Executor;
 
@@ -86,6 +82,8 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
         // than `TIMER_GAP`.
         let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         let due = executor.due().map(|at| tokio::time::Instant::from_std(at).max(kept + TIMER_GAP));
+        #[cfg(test)]
+        tests::waits([wake, due, frame_at, screens_at], kept);
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             report = screen.reports.recv() => dirty = reported(app, &executor, &mut screen.writes, report),
@@ -109,8 +107,6 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
             // (VIEW-9, SUB-9).
             _ = tokio::time::sleep_until(frame_at.unwrap_or(ticked)), if frame_at.is_some() => (dirty, animates) = (true, true),
         }
-        #[cfg(test)]
-        TURNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         // The messages of this turn draw nothing: the next cycle starts at a message that draws
         // (BUDGET-2).
         if !dirty {

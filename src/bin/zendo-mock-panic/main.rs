@@ -5,12 +5,13 @@
 //! `thread` another thread panics, and the program goes on and ends as zendo ends; with `tty` it
 //! tells how the writer of the frames writes to the terminal, and panics not; with `writer`
 //! the loop panics while the writer of the frames writes frames that fill a terminal that does
-//! not read; else the thread of the loop panics. zendo itself has no such switch.
+//! not read, and makes the file that the next argument names when the terminal is full, before
+//! the panic; else the thread of the loop panics. zendo itself has no such switch.
 use std::io::Write;
 
 /// The frames of the writer: more than a terminal that does not read takes, so that the writer
 /// blocks in the middle of a frame, and the loop panics then (S81-1, S81-10).
-fn writer_panics(terminal: ratatui::DefaultTerminal) -> ! {
+fn writer_panics(terminal: ratatui::DefaultTerminal, full: Option<String>) -> ! {
     let size = terminal.size().unwrap_or_default();
     // The writer of the frames as zendo starts it, on a terminal of its own.
     drop(terminal);
@@ -31,11 +32,31 @@ fn writer_panics(terminal: ratatui::DefaultTerminal) -> ! {
         let _ = writer.bytes().write_all(b"\x07");
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    // The writer has frames to write after the panic: none of them may come (S81-1).
+    // The test lets the terminal read when the writer filled it: the panic comes while the writer
+    // is blocked in the middle of a frame. A terminal that is not full within 30 s fails the
+    // program, and the test with it.
+    if let Some(full) = full {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !terminal_full() {
+            assert!(std::time::Instant::now() < until, "the terminal of the writer is not full within 30 s");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let _ = std::fs::write(full, "");
+    }
     let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| panic!("a panic of the loop while the writer writes")));
-    std::thread::sleep(std::time::Duration::from_millis(1500));
+    // The writer has a frame to write after the panic: none may come (S81-1). The end of the
+    // writer waits for its thread, which took each frame that waited, so a frame that it would
+    // write is written before the program ends.
+    writer.show(frame(60), None, 0);
     drop((writer, panicked));
     std::process::exit(101);
+}
+
+/// The terminal takes no more bytes: a write to it would block.
+fn terminal_full() -> bool {
+    let stdout = std::io::stdout();
+    let mut fds = [rustix::event::PollFd::new(&stdout, rustix::event::PollFlags::OUT)];
+    rustix::event::poll(&mut fds, Some(&rustix::event::Timespec::default())).is_ok_and(|ready| ready == 0)
 }
 
 /// How the writer of the frames writes to this terminal: its hold, whether the output of its
@@ -56,7 +77,7 @@ fn main() {
     let restore = zendo::runtime::terminal::Restore::arm();
     zendo::runtime::terminal::terminal_on();
     if mode == "writer" {
-        writer_panics(terminal);
+        writer_panics(terminal, std::env::args().nth(2));
     }
     assert!(mode == "thread", "a panic of the loop for the test of the terminal");
     drop(std::thread::spawn(|| panic!("a panic of a thread for the test of the terminal")).join());

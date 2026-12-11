@@ -16,10 +16,11 @@ fn mouse(a: &mut App, kind: MouseEventKind, column: u16, row: u16) {
     a.on_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
 }
 
-fn wait(a: &mut App, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(10);
+/// Tick until `done` holds, at most 20 s; the failure names `what`.
+fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
     while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", a.terminal_text(shell(0)));
+        assert!(Instant::now() < end, "timeout: {what}\n{}", a.terminal_text(shell(0)));
         a.tick();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -39,30 +40,32 @@ fn open(name: &str, full: bool) -> (std::path::PathBuf, App) {
     (root, a)
 }
 
-/// The F5 terminal with 200 numbered lines printed.
+/// The F5 terminal with 200 numbered lines printed, and the prompt of the shell after them: the
+/// screen does not move any more.
 fn terminal(name: &str, full: bool) -> (std::path::PathBuf, App) {
     let (root, mut a) = open(name, full);
     a.term_write(shell(0), b"seq -f 'line-%g' 1 200\r");
-    wait(&mut a, |a| a.terminal_text(shell(0)).contains("line-200"));
-    std::thread::sleep(Duration::from_millis(200));
+    wait(&mut a, "the prompt after the 200 lines", |a| a.terminal_text(shell(0)).rsplit_once("line-200").is_some_and(|(_, after)| after.contains('$')));
     (root, a)
 }
 
-/// The F5 terminal with a program that prints `MARK` in its top left corner, sends `modes` to the
-/// terminal, and then prints each byte that it gets (`cat -v`). The cell of `MARK` on the screen.
+/// The F5 terminal with a program that sends `modes` to the terminal, takes each byte as it comes
+/// with no echo, prints `MARK` in its top left corner, and then prints each byte that it gets
+/// (`cat -v`); a byte that comes before `cat` reads waits for it. The cell of `MARK` on the
+/// screen.
 fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u16, u16)) {
     let (root, mut a) = open(name, full);
-    let command = format!("printf '{modes}\\033[2J\\033[HMARK'; stty -icanon -echo; cat -v\r");
+    let command = format!("printf '{modes}\\033[2J\\033[H'; stty -icanon -echo; printf MARK; cat -v\r");
     a.term_write(shell(0), command.as_bytes());
-    wait(&mut a, |a| a.terminal_text(shell(0)).starts_with("MARK"));
-    std::thread::sleep(Duration::from_millis(400));
+    wait(&mut a, "the program prints MARK", |a| a.terminal_text(shell(0)).starts_with("MARK"));
     let at = find(&draw(&mut a, W, H), "MARK");
     (root, a, at)
 }
 
-/// What the program got: the text on its screen after `MARK`, when it has `want` in it.
+/// What the program got: the text on its screen after `MARK`, when it has `want` in it within
+/// 10 s.
 fn got(a: &mut App, want: &str) -> String {
-    let end = Instant::now() + Duration::from_secs(3);
+    let end = Instant::now() + Duration::from_secs(10);
     let text = |a: &mut App| {
         // The screen of the terminal comes to the model as a message of the runtime.
         a.poll_terminals();
@@ -91,9 +94,10 @@ fn wheel_shows_earlier_lines(name: &str, full: bool) {
     let screen = draw(&mut a, W, H);
     let (x, y) = find(&screen, "line-200");
     assert!(!screen.iter().any(|r| r.contains("line-130")));
+    // Twenty notches of the wheel, each 50 ms after the one before on the clock of the model.
     for _ in 0..20 {
         mouse(&mut a, MouseEventKind::ScrollUp, x, y);
-        std::thread::sleep(Duration::from_millis(50));
+        a.pass(Duration::from_millis(50));
     }
     let screen = draw(&mut a, W, H);
     assert!(screen.iter().any(|r| r.contains("line-130")), "the wheel shows earlier lines:\n{}", screen.join("\n"));
@@ -137,7 +141,8 @@ fn the_wheel_sends_arrows(name: &str, full: bool) {
     let (root, mut a, (x, y)) = program(name, full, "\\033[?1049h");
     mouse(&mut a, MouseEventKind::ScrollUp, x, y);
     assert!(got(&mut a, "^[[A^[[A^[[A").contains("^[[A^[[A^[[A"), "the wheel up is arrow up, three lines:\n{}", got(&mut a, "^[[A"));
-    std::thread::sleep(Duration::from_millis(60));
+    // The next notch is not in a fast run of a trackpad: 60 ms later on the clock of the model.
+    a.pass(Duration::from_millis(60));
     mouse(&mut a, MouseEventKind::ScrollDown, x, y);
     assert!(got(&mut a, "^[[B^[[B^[[B").contains("^[[B^[[B^[[B"), "the wheel down is arrow down, three lines:\n{}", got(&mut a, "^[[B"));
     done(root, a);

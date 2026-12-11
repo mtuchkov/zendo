@@ -41,7 +41,11 @@ struct Program {
     /// Each byte that the program wrote to its terminal.
     wrote: Arc<Mutex<Vec<u8>>>,
     /// The terminal reads what the program writes; when false, the writes of the program block.
-    reads: Arc<std::sync::atomic::AtomicBool>,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    reads: Arc<(Mutex<bool>, std::sync::Condvar)>,
+    /// The terminal read the end of the output: the program and each process that it started
+    /// closed the terminal.
+    read_all: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// zendo without an agent in a terminal of 120 by 40, in `root`.
@@ -71,36 +75,43 @@ fn start_env(dir: &Path, root: &Path, variable: Option<(&str, String)>) -> Progr
     if let Some((name, value)) = variable {
         command.env(name, value);
     }
-    in_terminal(command)
+    in_terminal(command, true)
 }
 
-/// `command` in a terminal of 120 by 40.
-fn in_terminal(command: CommandBuilder) -> Program {
+/// `command` in a terminal of 120 by 40, which `reads` what the program writes, or not.
+fn in_terminal(command: CommandBuilder, reads: bool) -> Program {
     let pair = native_pty_system().openpty(PtySize { rows: 40, cols: 120, pixel_width: 0, pixel_height: 0 }).unwrap();
     let child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
     let screen = Arc::new(Mutex::new(vt100::Parser::new(40.try_into().unwrap(), 120.try_into().unwrap(), 0)));
     let wrote = Arc::new(Mutex::new(Vec::new()));
     let (mut reader, seen, all) = (pair.master.try_clone_reader().unwrap(), screen.clone(), wrote.clone());
-    let reads = Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let read_on = Arc::clone(&reads);
+    let reads = Arc::new((Mutex::new(reads), std::sync::Condvar::new()));
+    let read_all = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (read_on, at_end) = (Arc::clone(&reads), Arc::clone(&read_all));
     std::thread::spawn(move || {
         let mut bytes = [0u8; 4096];
         while let Ok(n @ 1..) = {
             // A terminal that does not read: the writes of the program block.
-            while !read_on.load(std::sync::atomic::Ordering::SeqCst) {
-                std::thread::sleep(Duration::from_millis(10));
-            }
+            drop(read_on.1.wait_while(read_on.0.lock().unwrap(), |reads| !*reads).unwrap());
             reader.read(&mut bytes)
         } {
             seen.lock().unwrap().process(&bytes[..n]);
             all.lock().unwrap().extend_from_slice(&bytes[..n]);
         }
+        at_end.store(true, std::sync::atomic::Ordering::SeqCst);
     });
     let writer = pair.master.take_writer().unwrap();
     // The terminal lives as long as the test: the child reads from it.
     std::mem::forget(pair.master);
-    Program { child, keys: writer, screen, wrote, reads }
+    Program { child, keys: writer, screen, wrote, reads, read_all }
+}
+
+/// The terminal of `program` reads, or does not.
+#[cfg(target_os = "linux")]
+fn read(program: &Program, on: bool) {
+    *program.reads.0.lock().unwrap() = on;
+    program.reads.1.notify_all();
 }
 
 /// Wait at most 20 s until `done` holds; the timeout shows the screen.
@@ -155,10 +166,31 @@ fn the_program_saves_after_a_pause_with_no_key() {
 }
 
 // ASYNC-1, BUDGET-1: a terminal that floods its screen does not hold the keys. The `F5` terminal
-// runs `yes`; the key that leaves the terminal shows the note again within the time limit of
-// `until`, and two quits stop the command and end the program.
+// runs `yes`; the key that leaves the terminal shows the note again within 3 s, and two quits stop
+// the command and end the program. The bound on the time is a performance requirement: the test
+// runs at most three times, and the first run within the bound counts (AGENTS.md, Tests).
 #[test]
 fn keys_change_the_screen_while_a_terminal_floods() {
+    within_three_runs("the key waited behind the output", Duration::from_secs(3), key_while_a_terminal_floods);
+}
+
+/// A bound on the time of a run is a performance requirement (AGENTS.md, Tests): `run` runs at
+/// most three times, one after the other, and the first run within `bound` counts; each run
+/// returns its time and checks the rest itself.
+fn within_three_runs(what: &str, bound: Duration, mut run: impl FnMut() -> Duration) {
+    let mut runs = Vec::new();
+    while runs.len() < 3 {
+        runs.push(run());
+        if runs.last().is_some_and(|took| *took < bound) {
+            return;
+        }
+    }
+    panic!("{what}: {runs:?}");
+}
+
+/// One run of `keys_change_the_screen_while_a_terminal_floods`: the time from the key that leaves
+/// the terminal to the note on the screen.
+fn key_while_a_terminal_floods() -> Duration {
     let (dir, root) = place("flood");
     let Program { mut child, mut keys, screen, .. } = start(&dir, &root);
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
@@ -176,35 +208,44 @@ fn keys_change_the_screen_while_a_terminal_floods() {
     keys.write_all(b"\x1bq").unwrap();
     keys.flush().unwrap();
     until("the key leaves the terminal", &screen, || shows("first line"));
-    assert!(pressed.elapsed() < Duration::from_secs(3), "the key waited behind the output: {:?}", pressed.elapsed());
+    let took = pressed.elapsed();
     // The quit asks while a command runs; the second quit stops it.
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
-    std::thread::sleep(Duration::from_millis(300));
+    until("the quit asks", &screen, || shows("quit again"));
     if let Err(error) = keys.write_all(b"\x11").and_then(|()| keys.flush()) {
         panic!("the program is gone after the first quit ({error}):\n{}", screen.lock().unwrap().screen().contents());
     }
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let _ = std::fs::remove_dir_all(dir);
+    took
 }
 
-/// A `claude` on the PATH whose `auth status` takes `secs` seconds.
-fn slow_claude(dir: &Path, secs: u32) -> String {
+/// A `claude` on the PATH whose `auth status` answers only when the folder of the test is gone or
+/// the program that asked ended: it does not end while the program runs, and outlives no test.
+fn slow_claude(dir: &Path) -> String {
     use std::os::unix::fs::PermissionsExt;
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let file = bin.join("claude");
-    std::fs::write(&file, format!("#!/bin/sh\ntouch {}\nsleep {secs}\necho '{{\"loggedIn\": false}}'\n", dir.join("claude-ran").display())).unwrap();
+    let script = format!("#!/bin/sh\ntouch '{}'\nwhile [ -d '{}' ] && kill -0 $PPID 2>/dev/null; do sleep 1; done\necho '{{\"loggedIn\": false}}'\n", dir.join("claude-ran").display(), dir.display());
+    std::fs::write(&file, script).unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
     format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())
 }
 
 // ASYNC-3, WRITE-7: the quit waits for the writes, and for nothing else: a command that is not
-// a write still runs (the check of the `claude` login takes 12 s here), and the program ends.
+// a write still runs (the check of the `claude` login does not end while the program runs), and
+// the program ends within 3 s.
 #[test]
 fn the_quit_does_not_wait_for_a_slow_command() {
+    within_three_runs("the quit took", Duration::from_secs(3), quit_while_a_command_runs);
+}
+
+/// One run of `the_quit_does_not_wait_for_a_slow_command`: the time from the quit to the end.
+fn quit_while_a_command_runs() -> Duration {
     let (dir, root) = place("slow-quit");
-    let path = slow_claude(&dir, 12);
+    let path = slow_claude(&dir);
     let Program { mut child, mut keys, screen, .. } = start_with(&dir, &root, Some(path));
     let shows = |text: &str| screen.lock().unwrap().screen().contents().contains(text);
     until("the note of the start shows", &screen, || shows("first line"));
@@ -212,9 +253,10 @@ fn the_quit_does_not_wait_for_a_slow_command() {
     let asked = Instant::now();
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
-    until("the program ends", &screen, || child.try_wait().unwrap().is_some());
-    assert!(asked.elapsed() < Duration::from_secs(3), "the quit took {:?}", asked.elapsed());
+    until("the program ends while the check of the login runs", &screen, || child.try_wait().unwrap().is_some());
+    let took = asked.elapsed();
     let _ = std::fs::remove_dir_all(dir);
+    took
 }
 
 // FILES-51, FILES-55, CORE-7: the saved state names a last document that is gone: the program
@@ -242,17 +284,22 @@ const MODES_OFF: [&str; 3] = ["\x1b[?1000l", "\x1b[?2004l", "\x1b[?1004l"];
 /// The test program that holds the terminal as zendo does and panics: on the thread of the
 /// loop, or with `thread` on another thread.
 fn panics(mode: &str) -> Program {
-    let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_zendo-mock-panic"));
-    command.arg(mode);
-    command.env("TERM", "xterm-256color");
-    in_terminal(command)
+    panics_with(&[mode], true)
 }
 
-/// `panics` on a terminal that does not read until the test lets it.
-fn panics_blocked(mode: &str) -> Program {
-    let program = panics(mode);
-    program.reads.store(false, std::sync::atomic::Ordering::SeqCst);
-    program
+/// The test program with `args`, on a terminal that `reads` or not.
+fn panics_with(args: &[&str], reads: bool) -> Program {
+    let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_zendo-mock-panic"));
+    command.args(args);
+    command.env("TERM", "xterm-256color");
+    in_terminal(command, reads)
+}
+
+/// The test program with `writer` on a terminal that does not read until the test lets it: the
+/// program makes the file `full` when it found the terminal full and panics.
+#[cfg(target_os = "linux")]
+fn panics_blocked(full: &Path) -> Program {
+    panics_with(&["writer", &full.display().to_string()], false)
 }
 
 // FAIL-8: a panic of the loop gives the terminal back as zendo got it, the modes of the mouse,
@@ -261,13 +308,13 @@ fn panics_blocked(mode: &str) -> Program {
 // over the failure.
 #[test]
 fn the_terminal_goes_back_after_a_panic_of_the_loop() {
-    let Program { mut child, screen, wrote, .. } = panics("loop");
+    let Program { mut child, screen, wrote, read_all, .. } = panics("loop");
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let said = "a panic of the loop for the test of the terminal";
     until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
     assert!(!child.wait().unwrap().success(), "the panic did not end the program with a failure");
     // The end of the program wrote what it writes after the failure.
-    std::thread::sleep(Duration::from_millis(300));
+    until("the terminal read the end of the output", &screen, || read_all.load(std::sync::atomic::Ordering::SeqCst));
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     let entered = output.find("\x1b[?1049h").expect("the program took the alternate screen");
     let left = entered + output[entered..].find(LEAVE_SCREEN).expect("the program did not leave the alternate screen");
@@ -323,16 +370,26 @@ fn zendo_arms_the_guard_of_the_terminal() {
 
 // FAIL-8 (S81-1, S81-9, S81-10): a panic of the loop while the writer of the frames is blocked in
 // the middle of a frame, on a terminal that does not read: the terminal goes back once, with the
-// cursor shown, and after it comes only the failure: no byte of a frame, no bell.
+// cursor shown, and after it comes only the failure: no byte of a frame, no bell. The terminal
+// reads when the program found it full and panics. The program makes its mark before the panic,
+// so the terminal can read before the way back took it: the writer can then write more of its
+// frames before the way back, which the test allows; after the way back no frame may come. The
+// program finds a full terminal with poll(2), which on macOS does not take a terminal: the test
+// runs on Linux.
+#[cfg(target_os = "linux")]
 #[test]
 fn no_frame_comes_after_the_terminal_went_back() {
-    let Program { mut child, screen, wrote, reads, .. } = panics_blocked("writer");
-    std::thread::sleep(Duration::from_millis(1500));
-    reads.store(true, std::sync::atomic::Ordering::SeqCst);
+    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-program-blocked-{}", zendo::runtime::test_folder::tag())));
+    std::fs::create_dir_all(&dir).unwrap();
+    let full = dir.join("full");
+    let program = panics_blocked(&full);
+    until("the terminal is full and the loop panics", &program.screen, || full.exists());
+    read(&program, true);
+    let Program { mut child, screen, wrote, read_all, .. } = program;
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let said = "a panic of the loop while the writer writes";
     until("the failure is printed", &screen, || String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said));
-    std::thread::sleep(Duration::from_millis(500));
+    until("the terminal read the end of the output", &screen, || read_all.load(std::sync::atomic::Ordering::SeqCst));
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     let left = output.find(LEAVE_SCREEN).expect("the program left the alternate screen");
     let after = &output[left + LEAVE_SCREEN.len()..];
@@ -361,10 +418,10 @@ fn an_action_gets_the_time_to_its_frame() {
     // `i` starts write mode, an action of the keymap; `esc` goes back.
     keys.write_all(b"i").unwrap();
     keys.flush().unwrap();
-    std::thread::sleep(Duration::from_millis(500));
+    until("write mode shows", &screen, || shows("WRITE"));
     keys.write_all(b"\x1b").unwrap();
     keys.flush().unwrap();
-    std::thread::sleep(Duration::from_millis(500));
+    until("read mode shows", &screen, || shows("READ") && !shows("WRITE"));
     keys.write_all(b"\x11").unwrap();
     keys.flush().unwrap();
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
