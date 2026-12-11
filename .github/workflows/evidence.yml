@@ -1,0 +1,59 @@
+name: Visual evidence
+
+# Each snapshot of the screen that a pull request changes shows in comments of the pull request as
+# pictures before and after (docs/zendo/visual-evidence.md, EVID-29; EVID-32 to EVID-34 of
+# docs/zendo/visual-evidence-snapshots.md). The picture before comes from the merge base.
+# This workflow runs the code of the pull request with a token that only reads: it draws the
+# pictures and keeps them as an artifact. The workflow evidence-attach.yml runs from main with the
+# token of the owner and attaches them, because gh attaches a file only with write access.
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+    branches: [ "main" ]
+    paths: [ "tests/snapshots/**" ]
+
+concurrency:
+  group: evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.pull_request.head.sha }}
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: Swatinem/rust-cache@v2
+      with:
+        # The cache of the tests that rust.yml saves on main: a pull request cannot read the cache
+        # of another pull request.
+        shared-key: test
+    - name: Copy the snapshots at the merge base and in the pull request
+      env:
+        BASE: origin/${{ github.base_ref }}
+      run: sh .githooks/evidence-snapshots.sh "$BASE" "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+    - name: Draw the snapshots that differ, 20 at most
+      env:
+        ZENDO_EVIDENCE_BEFORE: ${{ runner.temp }}/before
+        ZENDO_EVIDENCE_AFTER: ${{ runner.temp }}/after
+        ZENDO_EVIDENCE_OUT: ${{ runner.temp }}/pictures
+      run: cargo test --test evidence_changes -- --ignored --exact draw_the_changed_snapshots --nocapture
+    # A pull request from a fork: the pictures are drawn, and evidence-attach.yml attaches none (EVID-45).
+    - name: Tell that a pull request from a fork posts no pictures
+      if: github.event.pull_request.head.repo.full_name != github.repository
+      run: echo "::notice::A pull request from a fork gets no comments with pictures; the owner draws them with the test draw_the_changed_snapshots."
+    - name: Keep the pictures for the workflow that attaches them
+      if: github.event.pull_request.head.repo.full_name == github.repository
+      uses: actions/upload-artifact@v4
+      with:
+        name: evidence-pictures
+        path: ${{ runner.temp }}/pictures
+        if-no-files-found: ignore
+        retention-days: 3

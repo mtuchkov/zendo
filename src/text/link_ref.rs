@@ -189,7 +189,7 @@ fn path(p: &str, line: Option<u32>, col: Option<u32>) -> Target {
 
 /// A link to a name in a comment of documentation, `[Note]`, `` [`Note`] `` or
 /// `[the note](crate::Note)`, at the char `col` of `text`: the char where the name starts, where a
-/// language server finds its definition (FILES-114). A link to a web address or a path is no link
+/// language server finds its definition (FILES-122). A link to a web address or a path is no link
 /// to a name.
 pub fn name_at(text: &str, col: usize) -> Option<usize> {
     let chars = |b: usize| text[..b].chars().count();

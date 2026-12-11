@@ -20,7 +20,7 @@ pub struct Annotated {
 
 /// The comments of documentation of the code file `path` from its language server: their lines in
 /// the version `version` of the text that the server read, or none, which clears them, and the
-/// rows of the view from the top that must be current (DOC-10, FILES-111, FILES-112).
+/// rows of the view from the top that must be current (DOC-10, FILES-119, FILES-120).
 #[derive(Clone, Debug)]
 pub struct Comments {
     pub path: std::path::PathBuf,
@@ -62,7 +62,7 @@ impl Document {
     }
 
     /// The comments of documentation `comments`: their lines render again up to the end of the rows
-    /// that must be current, and read mode makes its rows again (FILES-111, FILES-116).
+    /// that must be current, and read mode makes its rows again (FILES-119, FILES-124).
     pub(in crate::core::editor) fn comment(&mut self, comments: Comments) -> Moved {
         let head = self.head.len();
         let rows = comments.rows.start.saturating_sub(head)..comments.rows.end.saturating_sub(head);

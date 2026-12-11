@@ -14,7 +14,7 @@ pub(super) struct Canvas<'a> {
     h: Vec<usize>,
     owner: Vec<Vec<usize>>,
     width: usize,
-    /// Each source line gets a row at least, and a line between two rows is a border (FILES-113).
+    /// Each source line gets a row at least, and a line between two rows is a border (FILES-121).
     pub(super) every_line: bool,
 }
 

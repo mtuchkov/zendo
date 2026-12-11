@@ -169,6 +169,9 @@ struct Changers<'m> {
     in_folder: bool,
     /// The module of the component: only code under it is inside the component.
     home: Vec<String>,
+    /// The files of the home hold root functions, which are the code outside: a `pub(in <home>)`
+    /// reaches them (S13B-3).
+    open_home: bool,
     self_is_a_model: bool,
 }
 
@@ -189,15 +192,17 @@ impl Changers<'_> {
     }
 
     /// The visibility lets code outside the component reach it: any `pub` but `pub(super)` in
-    /// a file of the folder of the component, whose parent module is the component itself.
+    /// a file of the folder of the component, whose parent module is the component itself, and
+    /// `pub(in <home>)` when the home holds root functions.
     fn outside(&self, visibility: &syn::Visibility) -> bool {
         match visibility {
             syn::Visibility::Inherited => false,
             syn::Visibility::Restricted(r) if self.in_folder && (r.path.is_ident("super") || r.path.is_ident("self")) => false,
-            // `pub(in crate::core::<component>)`: only the component sees it.
+            // `pub(in crate::core::<component>)`: only the component sees it, unless the root
+            // functions of its files see it too.
             syn::Visibility::Restricted(r) => {
                 let path: Vec<String> = r.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
-                !path.starts_with(&self.home)
+                !path.starts_with(&self.home) || (self.open_home && path == self.home)
             }
             _ => true,
         }
@@ -256,8 +261,8 @@ impl<'ast> Visit<'ast> for Changers<'_> {
 }
 
 /// The functions and the fields in `file` that let code outside its component change a model.
-fn changers_of(file: &Path, models: &[String], home: Vec<String>, in_folder: bool) -> Vec<String> {
-    let mut changers = Changers { models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder, home, self_is_a_model: false };
+fn changers_of(file: &Path, models: &[String], (home, open_home): (Vec<String>, bool), in_folder: bool) -> Vec<String> {
+    let mut changers = Changers { models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder, home, open_home, self_is_a_model: false };
     changers.visit_file(&parse(file));
     changers.found
 }
@@ -266,24 +271,25 @@ fn changers_of(file: &Path, models: &[String], home: Vec<String>, in_folder: boo
 fn only_update_changes_the_model() {
     let mut found: Vec<(String, Vec<String>)> = Vec::new();
     let mut of_the_components: Vec<String> = Vec::new();
+    // A file that a module includes is inside it, and `pub(super)` or `pub(in <home>)` there stays
+    // in the module: but not when the module holds root functions, which are the code outside
+    // (S13B-3).
+    let inside = |files: &[PathBuf]| !files.iter().any(|file| !root::root_functions(&std::fs::read_to_string(file).unwrap()).is_empty());
     for (component, files) in components() {
         let mut models = Models::default();
         files.iter().for_each(|file| models.visit_file(&parse(file)));
         let inner = root::changed_in(&files).into_iter().filter(|name| INNER_MODELS.contains(&name.as_str()) && !models.found.contains(name));
         models.found.extend(inner.collect::<Vec<_>>());
-        let home = vec!["crate".to_string(), "core".to_string(), component.clone()];
+        let home = (vec!["crate".to_string(), "core".to_string(), component.clone()], !inside(&files));
         found.extend(files.iter().map(|file| (file.display().to_string(), changers_of(file, &models.found, home.clone(), file != &Path::new("src/core").join(format!("{component}.rs"))))));
         of_the_components.extend(models.found);
     }
     // The models of the root (`src/core/app`, `src/core/work`) are no components of their own
     // files: the root functions around them are the code outside.
     let models: Vec<String> = root::models().into_iter().chain(of_the_components).collect();
-    // A file that a module includes is inside it, and `pub(super)` there stays in the module:
-    // but not when the module holds root functions, which are the code outside (S13B-3).
-    let inside = |files: &[PathBuf]| !files.iter().any(|file| !root::root_functions(&std::fs::read_to_string(file).unwrap()).is_empty());
     let of_the_root = root::modules().into_iter().flat_map(|(home, files)| {
         let inside = inside(&files);
-        files.into_iter().enumerate().map(move |(n, file)| (home.clone(), n > 0 && inside, file))
+        files.into_iter().enumerate().map(move |(n, file)| ((home.clone(), !inside), n > 0 && inside, file))
     });
     found.extend(of_the_root.map(|(home, in_folder, file)| (file.display().to_string(), changers_of(&file, &models, home, in_folder))));
     found.retain(|(_, what)| !what.is_empty());
@@ -317,7 +323,7 @@ fn a_function_of_a_model_with_another_name_than_update_is_a_changer() {
     // does, on the model and as a free function of its module.
     let code = "pub struct Pointer; pub enum Msg {} impl Pointer { pub fn update(&mut self, _m: Msg) {} pub fn m8_sneak(&mut self, _m: Msg) {} pub fn tree_update(&mut self, _m: Msg) {} fn own(&mut self) {} } pub fn update(_p: &mut Pointer, _m: Msg) {}";
     let models = vec!["Pointer".to_string()];
-    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], open_home: false, self_is_a_model: false };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn m8_sneak", "fn tree_update"]);
 }
@@ -328,7 +334,7 @@ fn a_function_of_the_unit_tests_is_no_changer_and_no_door() {
     // no way into a model of the program; the same function in the program is one.
     let code = "pub struct Pointer; impl Pointer { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
     let models = vec!["Pointer".to_string()];
-    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], open_home: false, self_is_a_model: false };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn sneak"]);
     let code = "pub struct Agent; impl Agent { #[cfg(test)] pub fn in_test(&mut self) {} pub fn sneak(&mut self) {} }";
@@ -341,9 +347,24 @@ fn a_free_update_with_no_message_is_a_changer() {
     // that takes the model and no message.
     let code = "pub struct Pointer; impl Pointer { pub fn update(&mut self, _m: Msg) {} } pub fn update(p: &mut Pointer) {} pub mod tree { pub fn update(p: &mut super::Pointer, m: &TreeMsg) {} }";
     let models = vec!["Pointer".to_string()];
-    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], self_is_a_model: false };
+    let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "pointer".into()], open_home: false, self_is_a_model: false };
     changers.visit_file(&syn::parse_file(code).unwrap());
     assert_eq!(changers.found, ["fn update"]);
+}
+
+#[test]
+fn a_pub_in_a_home_with_root_functions_is_a_changer() {
+    // MODEL-3 (S13B-3, the boyscout review of #171, B-2): `pub(in <home>)` reaches the root
+    // functions of the home when its files hold any; a deeper module keeps the function inside.
+    let code = "pub struct Find; impl Find { pub(in crate::core::app::find) fn sort(&mut self) {} pub(in crate::core::app::find::model) fn again(&mut self) {} }";
+    let models = vec!["Find".to_string()];
+    let found = |open_home: bool| {
+        let mut changers = Changers { models: &models, found: Vec::new(), in_a_trait: false, in_a_model: false, in_an_impl: false, in_folder: false, home: vec!["crate".into(), "core".into(), "app".into(), "find".into()], open_home, self_is_a_model: false };
+        changers.visit_file(&syn::parse_file(code).unwrap());
+        changers.found
+    };
+    assert_eq!(found(true), ["fn sort"]);
+    assert!(found(false).is_empty());
 }
 
 #[test]

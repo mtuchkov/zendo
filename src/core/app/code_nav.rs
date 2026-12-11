@@ -256,7 +256,7 @@ pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> 
     }
     let Some((path, text, line, column)) = reader_at(app) else { return false };
     // A link to a name in a rendered comment: the definition of the name, with no search for a
-    // file of its name (FILES-114).
+    // file of its name (FILES-122).
     if let Some(column) = comments::name_link(app, line, &text, column) {
         return ask(app, cmds, Kind::Definition, line, column);
     }

@@ -78,7 +78,7 @@ pub enum Other {
     /// (NAV-29, NAV-37).
     Symbols { query: String, deps: bool },
     /// The semantic tokens of the file, for the places of its comments of documentation
-    /// (FILES-112).
+    /// (FILES-120).
     Tokens,
 }
 

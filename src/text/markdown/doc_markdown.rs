@@ -1,4 +1,4 @@
-//! The markdown of a comment of documentation (FILES-111, FILES-118): the text of each line with no
+//! The markdown of a comment of documentation (FILES-119, FILES-125): the text of each line with no
 //! comment marks, the lines of the blocks of code that four spaces indent, as CommonMark and rustdoc
 //! read them, also in an item of a list and not in a table, and no first or last line of only
 //! marks.
@@ -83,7 +83,7 @@ fn bare(line: &str) -> bool {
 
 /// The text of the line `line` of a comment, and the chars of the line before it: with no marks,
 /// and a line with no mark in a block comment with only the indent `common` of all such lines
-/// taken away, so that its own indent stays (FILES-118).
+/// taken away, so that its own indent stays (FILES-125).
 fn text_of(line: &str, block: bool, common: Option<usize>) -> (&str, usize) {
     let text = match common.filter(|_| bare(line)) {
         Some(n) => {
@@ -98,7 +98,7 @@ fn text_of(line: &str, block: bool, common: Option<usize>) -> (&str, usize) {
 }
 
 /// The markdown of the lines `src` of a comment, with no first or last line of only marks; each
-/// line of an indented block of code with no indent (FILES-111, FILES-118).
+/// line of an indented block of code with no indent (FILES-119, FILES-125).
 pub(super) fn markdown(src: &[(String, Mark)], block: bool) -> Vec<Md> {
     let indent = |l: &str| l.chars().take_while(|c| c.is_whitespace()).count();
     let common = src.iter().map(|(l, _)| l.as_str()).filter(|l| block && bare(l)).map(indent).min();

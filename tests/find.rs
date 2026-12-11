@@ -153,13 +153,24 @@ async fn the_recent_files_stay_after_a_restart() {
 #[tokio::test]
 async fn the_row_shows_title_path_and_time() {
     let (root, mut a) = find_app("find-row");
+    let opened = chrono::Local::now();
     open(&mut a, &root, A);
+    let shown = chrono::Local::now();
     open(&mut a, &root, B);
     alt(&mut a, '/');
-    let screen = draw(&mut a, 140, 40);
-    let now = chrono::Local::now().format("%H:%M").to_string();
+    draw(&mut a, 140, 40);
+    // The time that zendo recorded at the open is the time of the open; the row shows it, drawn on
+    // that day, so that a change of the minute or of the day during the test changes nothing.
+    let item = a.docs.files().find().items().iter().find(|i| i.title == "Alpha").cloned();
+    let at = item.and_then(|i| i.at).expect("the recent file Alpha has the time of its open");
+    assert!(opened <= at && at <= shown, "Alpha opened between {opened} and {shown}, recorded {at}");
+    // The draw comes six hours away from the open, on the same day: the row shows the time of the
+    // open, not the time of the draw.
+    let later = at + chrono::Duration::hours(if chrono::Timelike::hour(&at) < 12 { 6 } else { -6 });
+    let screen = draw_at(&mut a, 140, 40, zendo::core::app::At { instant: std::time::Instant::now(), local: later });
     let row = screen.iter().find(|l| l.contains("Alpha")).unwrap_or_else(|| panic!("{}", screen.join("\n")));
-    assert!(row.contains(A) && row.contains(&now), "{row}");
+    let hm = |t: chrono::DateTime<chrono::Local>| t.format("%H:%M").to_string();
+    assert!(row.contains(A) && row.contains(&hm(at)) && !row.contains(&hm(later)), "{row}, opened at {at}, drawn at {later}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

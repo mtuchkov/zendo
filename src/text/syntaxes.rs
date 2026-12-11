@@ -27,14 +27,16 @@ static GENERATION: AtomicU64 = AtomicU64::new(0);
 /// The number of the load that the syntaxes of now came from.
 static INSTALLED: AtomicU64 = AtomicU64::new(0);
 
+/// The syntax of TOML, which syntect does not ship.
+pub(crate) fn toml() -> Option<SyntaxDefinition> {
+    SyntaxDefinition::load_from_str(TOML_SYNTAX, true, None).ok()
+}
+
 /// The syntaxes of syntect, TOML and the plugin definitions `defs`, each with its file, with the
 /// languages of `cfg` on; `problems` are those of the files that did not load.
 pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinition)], mut problems: Vec<String>) -> Engine {
     let mut builder = SyntaxSet::load_defaults_newlines().into_builder();
-    // syntect ships no TOML.
-    if let Ok(def) = syntect::parsing::SyntaxDefinition::load_from_str(TOML_SYNTAX, true, None) {
-        builder.add(def);
-    }
+    toml().into_iter().for_each(|def| builder.add(def));
     defs.iter().for_each(|(_, def)| builder.add(def.clone()));
     let plugin_names: Vec<String> = defs.iter().map(|(_, def)| def.name.clone()).collect();
     let set = builder.build();
@@ -55,20 +57,18 @@ pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinitio
     Engine { set, on, problems, generation: 0 }
 }
 
+/// The words that zendo reads as another word of a syntax: a name of a language, or a file
+/// extension whose files read better in the colors of a near syntax. The find panel counts their
+/// files as code too (FIND-50).
+pub(crate) const ALIASES: [(&str, &str); 20] = [
+    ("shell", "sh"), ("bash", "sh"), ("zsh", "sh"), ("console", "sh"), ("yml", "yaml"), ("py", "python"), ("rs", "rust"), ("golang", "go"),
+    ("ts", "js"), ("tsx", "js"), ("jsx", "js"), ("mjs", "js"), ("cjs", "js"), ("typescript", "js"),
+    ("ini", "properties"), ("cfg", "properties"), ("conf", "properties"), ("dockerfile", "sh"), ("containerfile", "sh"), ("env", "sh"),
+];
+
 pub(crate) fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxReference> {
     let l = lang.trim().to_lowercase();
-    let l = match l.as_str() {
-        "shell" | "bash" | "zsh" | "sh" | "console" => "sh",
-        "yml" => "yaml",
-        "py" => "python",
-        "rs" => "rust",
-        "golang" => "go",
-        // Near enough: a whole file of these reads better with the colors of the other.
-        "ts" | "tsx" | "jsx" | "mjs" | "cjs" | "typescript" => "js",
-        "ini" | "cfg" | "conf" => "properties",
-        "dockerfile" | "containerfile" | "env" => "sh",
-        other => other,
-    };
+    let l = ALIASES.iter().find(|(a, _)| *a == l).map_or(l.as_str(), |(_, t)| t);
     set.find_syntax_by_token(l).or_else(|| set.syntaxes().iter().find(|s| s.name.to_lowercase() == l))
 }
 

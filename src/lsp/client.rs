@@ -127,7 +127,7 @@ pub enum Answer {
     Places(Vec<Place>),
     /// The markdown of a hover; none: nothing to show.
     Hover(Option<String>),
-    /// The lines of the comments of documentation of a file, from its semantic tokens (FILES-111):
+    /// The lines of the comments of documentation of a file, from its semantic tokens (FILES-119):
     /// the runtime keeps no token.
     Comments(Vec<std::ops::Range<usize>>),
     /// The occurrences of a name in its file (NAV-28).

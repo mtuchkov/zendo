@@ -100,6 +100,7 @@ pub(super) const LATER: &[Action] = &[
     a(List, View, "open", "open the item"),
     a(List, View, "regex", "the find panel and the file name filter: a regular expression"),
     a(List, View, "deps", "the Symbols tab of the find panel: the symbols of the dependencies too"),
+    a(List, View, "sort", "the find panel: the order rank or dir"),
     // the theme list
     a(Theme, Navigation, "down", "the next theme"),
     a(Theme, Navigation, "up", "the theme before"),

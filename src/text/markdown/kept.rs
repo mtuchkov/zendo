@@ -2,7 +2,7 @@
 //! again from the block that it changed, and stops at the first block that is the same as before
 //! (DOC-15, DOC-16, DOC-18), or at the end of the screen and the margin, after which the blocks
 //! are not current (DOC-10, DOC-17); a resize wraps each block again, up to the limit. In a code
-//! file a block is a line, or a comment of documentation (DOC-8, FILES-118). No block holds a
+//! file a block is a line, or a comment of documentation (DOC-8, FILES-125). No block holds a
 //! highlight of code but such a comment: the view takes it from its cache (DOC-3, ADR 0039).
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
@@ -180,7 +180,7 @@ pub struct Kept {
     /// The annotations above the blocks, and the changes of the lines so far (DOC-19, DOC-24).
     notes: notes::Notes,
     edits: u64,
-    /// The comments of documentation of a code file (FILES-111).
+    /// The comments of documentation of a code file (FILES-119).
     docs: docs::Docs,
 }
 

@@ -154,7 +154,7 @@ fn a_file_is_served_while_its_server_runs() {
     assert!(!l.serves(&main_rs()), "a failed server");
 }
 
-// FILES-112, TICKET-2: the semantic tokens of a file, the places of its comments of documentation,
+// FILES-120, TICKET-2: the semantic tokens of a file, the places of its comments of documentation,
 // are a request of their own kind: it cancels no request of another kind, and its answer goes into
 // its own field.
 #[test]

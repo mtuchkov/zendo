@@ -6,8 +6,8 @@ use super::*;
 pub(super) fn click_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     if p.on(&Target::Music) {
         crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Toggle);
-    } else if p.on(&Target::FindRegex) {
-        if app.overlays.has(Overlay::Find) { crate::core::app::find::toggle_find_regex(app, cmds) } else { drop(crate::core::app::tree::tree(app, cmds, crate::core::app::TreeMsg::FilterRegex)) }
+    } else if p.on(&Target::FindRegex) || p.on(&Target::FindOrder) {
+        crate::core::app::find::click_find_button(app, cmds, p.on(&Target::FindOrder));
     } else if p.on(&Target::FindDeps) {
         crate::core::app::find::toggle_find_deps(app, cmds);
     } else if let Some(i) = p.find(|t| if let Target::FindRow(i) = t { Some(*i) } else { None }) {

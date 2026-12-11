@@ -142,7 +142,7 @@ impl Find {
         let rows = self.symbols.iter().flat_map(|s| s.rows.iter());
         rows.map(|r| {
             let snippet = crate::docs::grep::Snippet { line: r.place.line, text: r.place.text.trim().to_string(), hits: Vec::new() };
-            FindItem { path: r.place.path.clone(), title: r.name.clone(), at: None, snippets: vec![snippet] }
+            FindItem { path: r.place.path.clone(), title: r.name.clone(), at: None, snippets: vec![snippet], path_hits: Vec::new() }
         })
         .collect()
     }

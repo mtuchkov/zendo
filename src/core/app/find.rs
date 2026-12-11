@@ -37,9 +37,18 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, symbols: Option
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));
     let roots: Vec<PathBuf> = std::iter::once(app.cfg.root.clone()).chain(crate::core::app::info::repo_notes_outside(app)).collect();
     let patterns = id_patterns(app);
+    // The syntax plugins are the folder `syntaxes` beside the config (FIND-50).
+    let plugins = app.cfg.user_config.with_file_name("syntaxes");
     app.overlays.update(overlays::Msg::Open(Overlay::Find));
     app.find_back = Some((app.focus, view));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots, symbols }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots: (roots, find_list::notes_dirs(app)), plugins, settings: (app.cfg.user_config.clone(), app.cfg.agent_env.sources()), symbols: symbols.map(Box::new) }));
+}
+
+/// The first open of the find panel has the rules of `[find]` of the start; each walk reads them
+/// again (FIND-52, FIND-57).
+pub(crate) fn start_rules(app: &mut App, cmds: &mut Commands, user: &crate::setup::config::UserConfig) {
+    let rules = crate::docs::find_rules::FindRules::of(&user.find.clone().unwrap_or_default());
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Rules(Box::new(rules))));
 }
 
 /// `esc`: the screen as it was under the panel (FIND-12).
@@ -62,6 +71,7 @@ pub(crate) fn key_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (_, Some(ListAct::PrevMode), _) => FindMsg::Mode { back: true },
         (_, Some(ListAct::Regex), _) => FindMsg::Regex,
         (_, Some(ListAct::Deps), _) => FindMsg::Deps,
+        (_, Some(ListAct::Sort), _) => FindMsg::Sort,
         (_, _, Some(ReadAct::PageDown)) => FindMsg::Page { down: true, rows: page_rows(app) },
         (_, _, Some(ReadAct::PageUp)) => FindMsg::Page { down: false, rows: page_rows(app) },
         // The query line of the places that code found takes no text: its line keys go to the
@@ -116,6 +126,18 @@ pub fn toggle_find_deps(app: &mut App, cmds: &mut Commands) {
 /// `[.*]` or `alt-r`: the regular expression on or off (FIND-44).
 pub fn toggle_find_regex(app: &mut App, cmds: &mut Commands) {
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Regex));
+}
+
+/// A click on the order button of the find panel, or on `[.*]` of the panel or of the filter of
+/// the tree (FIND-44, FIND-59, FILES-67).
+pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool) {
+    if order {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Sort));
+    } else if app.overlays.has(Overlay::Find) {
+        toggle_find_regex(app, cmds);
+    } else {
+        drop(super::tree::tree(app, cmds, crate::core::app::TreeMsg::FilterRegex));
+    }
 }
 
 /// After a key or a tick: the file in the note pane is the most recent file, unless the float,
@@ -191,8 +213,12 @@ fn id_patterns(app: &App) -> Vec<regex::Regex> {
 }
 
 /// `enter`: open the selected file in the note pane at the line of the match (FIND-11); after
-/// `?` in Notes mode, ask the agent about all notes (FIND-41).
+/// `?` in Notes mode, ask the agent about all notes (FIND-41); on the last row that searches more,
+/// search in the order of the paths and open no file (FIND-64, FIND-70).
 fn find_enter(app: &mut App, cmds: &mut Commands) {
+    if app.docs.files().find().on_more() {
+        return crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::More));
+    }
     if let Some(q) = app.docs.files().find().query().strip_prefix('?').map(|q| q.trim().to_string()) {
         if app.docs.files().find().mode() != FindMode::Notes {
             return;

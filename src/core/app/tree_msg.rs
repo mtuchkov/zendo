@@ -75,7 +75,7 @@ pub enum Out {
     /// What a key did in the name filter.
     Filter(FilterKey),
     /// Ask the runtime for a scan: the command goes after those of the root.
-    Ask(crate::core::app::Cmd),
+    Ask(Box<crate::core::app::Cmd>),
 }
 
 /// The update of the file tree, a part of the library.
@@ -88,9 +88,9 @@ impl Files {
         let out = match msg {
             Msg::Scan { root, notes, worktree, main } => {
                 self.set_main_checkout(main);
-                self.scan(&root, notes, worktree).map(Out::Ask)
+                self.scan(&root, notes, worktree).map(|cmd| Out::Ask(Box::new(cmd)))
             }
-            Msg::ScanIn { root, under } => self.scan_in(&root, &under).map(Out::Ask),
+            Msg::ScanIn { root, under } => self.scan_in(&root, &under).map(|cmd| Out::Ask(Box::new(cmd))),
             Msg::ScanAgain => {
                 self.scan_again();
                 None
@@ -101,7 +101,7 @@ impl Files {
             }
             Msg::SetBase { dir, name } => {
                 let (changed, scan) = self.set_base(dir, name);
-                return changed.then_some(Out::BaseSet).into_iter().chain(scan.map(Out::Ask)).collect();
+                return changed.then_some(Out::BaseSet).into_iter().chain(scan.map(|cmd| Out::Ask(Box::new(cmd)))).collect();
             }
             Msg::Scanned { answer, now } => self.tree_scanned(*answer, now).then_some(Out::Changed),
             Msg::ApplyView { saved, all } => {

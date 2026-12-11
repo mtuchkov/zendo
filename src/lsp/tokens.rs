@@ -1,7 +1,7 @@
 //! The semantic tokens of a file, from the answer of `textDocument/semanticTokens/full` and the
 //! legend of the server (ADR 0037): the places of the comments of documentation come from the
 //! tokens `comment` with the modifier `documentation`, so zendo keeps no table of comment forms
-//! (FILES-111, FILES-112).
+//! (FILES-119, FILES-120).
 
 use super::position::{Encoding, from_server};
 use serde_json::Value;
@@ -62,7 +62,7 @@ pub fn decode(data: &[u32], legend: &Legend, encoding: Encoding, line: &dyn Fn(u
 /// indent at most, and after which no code follows on the line: the tokens of the comment reach
 /// the end of the text of the line, or each token after it is of the comment or of the code of an
 /// example in it (`injected`). So a comment after code, and code after the end of a comment, stay
-/// as they are (FILES-111). The tokens come in the order of their lines.
+/// as they are (FILES-119). The tokens come in the order of their lines.
 pub fn comment_lines(tokens: &[Token], line: &dyn Fn(usize) -> Option<String>) -> Vec<Range<usize>> {
     let doc = |t: &Token| t.kind == "comment" && t.modifiers.iter().any(|m| m == "documentation");
     let of_comment = |t: &Token| doc(t) || t.modifiers.iter().any(|m| m == "injected");

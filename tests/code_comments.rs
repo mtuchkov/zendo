@@ -66,7 +66,7 @@ async fn rendered(p: &Mock) -> App {
     a
 }
 
-// FILES-111, FILES-113, FILES-23: read mode renders the comment of documentation as markdown, with
+// FILES-119, FILES-121, FILES-23: read mode renders the comment of documentation as markdown, with
 // no `///`, `file` in bold and the example in the colors of Rust, keeps the plain comment, and shows
 // the number 3 on the row of `Each note`; write mode shows each `///` of the source.
 #[tokio::test]
@@ -90,7 +90,7 @@ async fn a_doc_comment_renders_as_markdown_in_read_mode() {
     let _ = std::fs::remove_dir_all(&p.dir);
 }
 
-// FILES-112: with the choice of `rust` off, each `///` line shows as it is in the source.
+// FILES-120: with the choice of `rust` off, each `///` line shows as it is in the source.
 #[tokio::test]
 async fn with_the_server_off_comments_stay_as_they_are() {
     let p = store_mock("comments-off");
@@ -118,7 +118,7 @@ fn place(a: &mut App, line: usize, col: usize) {
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
 }
 
-// FILES-115: a selection in a rendered comment copies the source: a line of a comment whole with
+// FILES-123: a selection in a rendered comment copies the source: a line of a comment whole with
 // its marks, a line of code from or to the end of the selection; with no selection, the line of
 // the comment under the cursor.
 #[tokio::test]
@@ -144,7 +144,7 @@ async fn a_copy_in_a_rendered_comment_gives_the_source() {
     let _ = std::fs::remove_dir_all(&p.dir);
 }
 
-// FILES-114, NAV-1: a link to a name in the rendered comment opens its definition through the
+// FILES-122, NAV-1: a link to a name in the rendered comment opens its definition through the
 // server, asked at the name in the source line.
 #[tokio::test]
 async fn a_link_to_a_name_opens_its_definition() {
@@ -162,7 +162,7 @@ async fn a_link_to_a_name_opens_its_definition() {
     let _ = std::fs::remove_dir_all(&p.dir);
 }
 
-// FILES-23, FILES-111: the cursor in a rendered comment stands on the same line of the source in
+// FILES-23, FILES-119: the cursor in a rendered comment stands on the same line of the source in
 // write mode, and back in read mode.
 #[tokio::test]
 async fn the_cursor_keeps_its_line_across_modes() {
@@ -178,7 +178,7 @@ async fn the_cursor_keeps_its_line_across_modes() {
     let _ = std::fs::remove_dir_all(&p.dir);
 }
 
-// FILES-114: a markdown link whose target is a name, `[the note](crate::Note)`, opens the
+// FILES-122: a markdown link whose target is a name, `[the note](crate::Note)`, opens the
 // definition of the name, asked at the name in the source line, with no search for a file.
 #[tokio::test]
 async fn a_markdown_link_to_a_name_opens_its_definition() {
@@ -196,7 +196,7 @@ async fn a_markdown_link_to_a_name_opens_its_definition() {
     let _ = std::fs::remove_dir_all(&p.dir);
 }
 
-// FILES-115: a mouse selection from a rendered comment to the middle of a line of code copies the
+// FILES-123: a mouse selection from a rendered comment to the middle of a line of code copies the
 // comment line whole and the code up to the char under the pointer, which the selection holds.
 #[tokio::test]
 async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
@@ -221,7 +221,7 @@ const GRID: &str = "The keys:\n\n+------+------+\n|Key   |Pane  |\n+======+=====
 /// A code file with a simple table in a comment of documentation.
 const TABLE: &str = "/// The keys:\n///\n/// Key   Pane\n/// ----- ------\n/// g d   code\n///\npub struct Keys;\n";
 
-// NOTE-46, FILES-118: an answer of the agent with a grid table shows with solid borders in the
+// NOTE-46, FILES-125: an answer of the agent with a grid table shows with solid borders in the
 // transcript, and a simple table in a `///` comment of `src/a.rs` shows with solid borders in read
 // mode.
 #[tokio::test]

@@ -1,4 +1,4 @@
-//! A comment of documentation in read mode (FILES-111, FILES-113, FILES-118).
+//! A comment of documentation in read mode (FILES-119, FILES-121, FILES-125).
 use super::*;
 use crate::text::highlight::Kind;
 
@@ -25,7 +25,7 @@ fn ink_at(row: &Row, at: usize) -> Ink {
     row.inks.iter().find(|(a, b, _)| (*a..*b).contains(&at)).map(|(_, _, ink)| *ink).expect("a piece")
 }
 
-// FILES-111: each form of a comment of documentation loses its marks and the space after them; in
+// FILES-119: each form of a comment of documentation loses its marks and the space after them; in
 // a block comment a lone `*` at the start of a line is a mark, and `**bold**` is text.
 #[test]
 fn each_comment_form_loses_its_marks() {
@@ -50,7 +50,7 @@ fn each_comment_form_loses_its_marks() {
     }
 }
 
-// FILES-111, DOC-16: a comment is a block of its own: the state after it is the state of code, as
+// FILES-119, DOC-16: a comment is a block of its own: the state after it is the state of code, as
 // its render and the skim of its lines give it, whatever its example leaves open.
 #[test]
 fn the_state_after_a_comment_is_the_state_of_code() {
@@ -60,7 +60,7 @@ fn the_state_after_a_comment_is_the_state_of_code() {
     assert_eq!(super::super::split::skim_from(&src(&lines), 60, &at, None), (0, Parse::code_file()));
 }
 
-// FILES-111: a line renders as a line of a note: no `///`, bold in bold, at the indent of the
+// FILES-119: a line renders as a line of a note: no `///`, bold in bold, at the indent of the
 // comment with a bar in the dim color.
 #[test]
 fn a_line_renders_as_markdown_at_the_indent_with_a_bar() {
@@ -73,7 +73,7 @@ fn a_line_renders_as_markdown_at_the_indent_with_a_bar() {
     assert!(!ink_at(row, 7).bold, "the text before the bold word");
 }
 
-// FILES-118, FILES-113: the lines of a paragraph join and wrap at the width of the pane less the
+// FILES-125, FILES-121: the lines of a paragraph join and wrap at the width of the pane less the
 // indent and the bar; the paragraph starts its first line, and a row that goes on with it starts
 // no line.
 #[test]
@@ -91,7 +91,7 @@ fn the_lines_of_a_paragraph_join_and_wrap() {
     assert!(r.words.iter().all(|w| *w == 0), "a code file has no words");
 }
 
-// FILES-118, FILES-111: a fence keeps its lines, which take the colors of the language of the file
+// FILES-125, FILES-119: a fence keeps its lines, which take the colors of the language of the file
 // when it names none; the paragraph after it is prose again.
 #[test]
 fn a_fence_keeps_its_lines_in_the_colors_of_the_file() {
@@ -103,7 +103,7 @@ fn a_fence_keeps_its_lines_in_the_colors_of_the_file() {
     assert_eq!(r.starts[1], Some((1, 4)), "a row of code starts at its line");
 }
 
-// FILES-118: a block of code indented by four spaces keeps its lines, as code in the colors of the
+// FILES-125: a block of code indented by four spaces keeps its lines, as code in the colors of the
 // file; an indented line in a paragraph or after an item of a list is text.
 #[test]
 fn an_indented_block_of_code_keeps_its_lines() {
@@ -118,7 +118,7 @@ fn an_indented_block_of_code_keeps_its_lines() {
     assert_eq!(text.lines[0].text.trim_end(), "│ One two");
 }
 
-// FILES-118: a list renders as in a note: an item a row of its own, with its bullet.
+// FILES-125: a list renders as in a note: an item a row of its own, with its bullet.
 #[test]
 fn a_list_renders_as_in_a_note() {
     let r = comment(&["/// The parts:", "/// - one", "///   more", "/// - two"]);
@@ -126,7 +126,7 @@ fn a_list_renders_as_in_a_note() {
     assert_eq!(r.rows, [0, 1, 1, 2]);
 }
 
-// NOTE-46, FILES-118: a table in a comment renders with solid borders under the bar; each line of
+// NOTE-46, FILES-125: a table in a comment renders with solid borders under the bar; each line of
 // the table has a row.
 #[test]
 fn a_table_in_a_comment_renders_with_borders() {
@@ -137,7 +137,7 @@ fn a_table_in_a_comment_renders_with_borders() {
     assert_eq!(r.rows.len(), 3);
 }
 
-// FILES-111: a fence of rustdoc with attributes holds code of the file; one that names a language
+// FILES-119: a fence of rustdoc with attributes holds code of the file; one that names a language
 // keeps it.
 #[test]
 fn a_fence_of_rustdoc_attributes_is_in_the_language_of_the_file() {
@@ -147,7 +147,7 @@ fn a_fence_of_rustdoc_attributes_is_in_the_language_of_the_file() {
     assert_eq!(labeled("```toml", "rs"), "```toml file");
 }
 
-// FILES-111, FILES-113: a block comment reads its lone `*` as a mark; a first or a last line of
+// FILES-119, FILES-121: a block comment reads its lone `*` as a mark; a first or a last line of
 // only marks shows no row, and is on the row of the line next to it; an empty comment has a row
 // with its bar.
 #[test]
@@ -161,7 +161,7 @@ fn a_block_comment_reads_its_stars_as_marks() {
     assert_eq!((texts(&empty), empty.rows), (vec!["│".to_string()], vec![0]));
 }
 
-// FILES-118: a blank line between two lines of an indented block of code is a line of the block, as
+// FILES-125: a blank line between two lines of an indented block of code is a line of the block, as
 // CommonMark reads it; the blank lines after the block are not.
 #[test]
 fn an_indented_block_keeps_its_blank_lines() {
@@ -170,7 +170,7 @@ fn an_indented_block_keeps_its_blank_lines() {
     assert_eq!(r.code, [false, false, true, true, true, false, false], "{:#?}", texts(&r));
 }
 
-// FILES-118: a fence line in an indented block of code is a line of its code: it opens no fence,
+// FILES-125: a fence line in an indented block of code is a line of its code: it opens no fence,
 // and the text after the block is prose.
 #[test]
 fn a_fence_line_in_an_indented_block_is_code() {
@@ -180,7 +180,7 @@ fn a_fence_line_in_an_indented_block_is_code() {
     assert_eq!(texts(&r)[3], "│ After it.");
 }
 
-// FILES-118: in a block comment with no `*` marks, the code of a fence keeps its indent from the
+// FILES-125: in a block comment with no `*` marks, the code of a fence keeps its indent from the
 // indent that all the lines of the comment have.
 #[test]
 fn a_block_comment_with_no_stars_keeps_the_indent_of_its_code() {
@@ -188,7 +188,7 @@ fn a_block_comment_with_no_stars_keeps_the_indent_of_its_code() {
     assert_eq!(texts(&r)[..5], ["│ Doc.", "│", "│   if a {", "│       b();", "│   }"]);
 }
 
-// FILES-118: in an item of a list, code is indented by four spaces more than the text of the item,
+// FILES-125: in an item of a list, code is indented by four spaces more than the text of the item,
 // as CommonMark reads it: it keeps its lines as code with the rest of their indent, and its `*` is
 // no emphasis.
 #[test]
@@ -199,7 +199,7 @@ fn code_in_an_item_of_a_list_is_code() {
     assert_eq!(r.starts[2], Some((2, 10)), "the row starts after the indent of the item and of the code");
 }
 
-// NOTE-46, FILES-118: a multiline table whose row has an empty first cell, a deep line after the
+// NOTE-46, FILES-125: a multiline table whose row has an empty first cell, a deep line after the
 // blank line between rows, stays one table: no line of it is code.
 #[test]
 fn a_multiline_table_with_an_empty_first_cell_stays_a_table() {
@@ -211,7 +211,7 @@ fn a_multiline_table_with_an_empty_first_cell_stays_a_table() {
     assert!(text.iter().any(|t| t.contains("The uses.")) && text.last().is_some_and(|t| t.starts_with("│ └")), "{text:#?}");
 }
 
-// FILES-118: the indent of the text of an item counts a tab as four columns, as the indent of code
+// FILES-125: the indent of the text of an item counts a tab as four columns, as the indent of code
 // does: a line indented less than four columns past the text of the item is no code, and one
 // indented four columns past it is.
 #[test]

@@ -49,7 +49,7 @@ impl<'a> Lit<'a> {
             lines.extend(decor.lines_of(place, &hashes, run.want.clone(), |i| kept.source()[run.first + i].0.as_str()));
         }
         // A line of a comment of documentation renders as markdown, with colors of its own
-        // (FILES-111).
+        // (FILES-119).
         lines.retain(|line, _| !kept.shows_comment(*line));
         Lit { code: kept.is_code(), lines, front: kept.front_lines() }
     }

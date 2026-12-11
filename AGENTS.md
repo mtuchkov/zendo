@@ -265,6 +265,23 @@ zendo is built as a core that decides and a runtime that does
 - `tests/book_review.rs` checks in `cargo test` that the hash in each review is the hash of the
   current file. An edit after the review, also an edit of the review data, fails the test.
 
+## Issues
+
+- WHEN the agent creates an issue, the agent shall give it its type (`Bug`, `Task` or `Feature`)
+  and one label `priority: P0` to `priority: P3` in the same call, with the rules of the
+  workflow Triage (`.github/workflows/triage.yml`):
+  `gh api repos/{owner}/{repo}/issues -f title=<title> -F body=@<file> -f type=<type> -f "labels[]=priority: <P>"`.
+- Triage runs once on each new issue. It skips an issue that has a type and a priority label at
+  its first step. For any other issue its model chooses the type and the priority, and, when the
+  model answers, Triage sets that type over the type of the agent and adds its own priority label
+  and the label `triage: auto`.
+- Triage gives each issue of the owner the label `queued`, also an issue that it skips, so the
+  investigation queue (`.github/workflows/investigate-queue.yml`) takes each issue that the agent
+  creates with the token of the owner.
+- WHEN Triage has run on an issue that the agent created, the agent shall check its type and its
+  priority labels. IF either differs from the choice of the agent, THEN the agent shall set it
+  again and tell the user.
+
 ## Commits
 
 - Each commit message shall follow [.skills/git-commit/SKILL.md](.skills/git-commit/SKILL.md): a
@@ -292,7 +309,8 @@ zendo is built as a core that decides and a runtime that does
   scenario for each panel and one for each main edge case of a panel. The test of the scenario
   gives keys and events to the core as messages and compares the frames that the view draws with
   the snapshot as text
-  ([Visual evidence](docs/zendo/visual-evidence.md)).
+  ([Visual evidence](docs/zendo/visual-evidence.md)). A new scenario goes into
+  `tests/snapshots.rs` and its list `SCENARIOS`.
 - WHEN a change alters what the screen shows on purpose, the agent shall update the snapshots of
   that change with `ZENDO_UPDATE_SNAPSHOTS=1` and shall commit them. The agent shall not update a
   snapshot that the change does not explain: a failing snapshot test then shows a defect.
@@ -311,8 +329,8 @@ zendo is built as a core that decides and a runtime that does
 - WHEN a critic reviews a change that changes snapshots, the critic shall check that each changed
   snapshot follows from the change of the code.
 - The snapshots and the pictures shall come only from test data, never from the files of the user.
-- The [milestone Visual evidence](docs/milestones/visual-evidence.md) states what applies until
-  the snapshot tests are in the code.
+- The [milestone of the snapshots](docs/milestones/visual-evidence-snapshots.md) states what
+  applies until the perception tests are in the code.
 
 <!-- zendo -->
 ## Project structure

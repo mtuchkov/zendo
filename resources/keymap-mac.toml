@@ -355,6 +355,7 @@ close_filter = ["backspace"]  # the file name filter: close it when it is empty
 open = ["enter"]  # open the item
 regex = ["alt-r"]  # the find panel and the file name filter: a regular expression
 deps = ["alt-d"]  # the Symbols tab of the find panel: the symbols of the dependencies too
+sort = ["alt-s"]  # the find panel: the order rank or dir
 
 [theme]
 # The theme list; esc goes back to the theme before.

@@ -74,10 +74,11 @@ pub struct Machine {
 
 /// The buttons and floats save their settings in the config file (LOFI-8, ATTN-8, TIPS-7); the
 /// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
-fn settings_file(app: &mut App, cmds: &mut Commands, at: At) {
+fn settings_file(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
     app.music.config.clone_from(&app.cfg.user_config);
     app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
+    crate::core::app::find::start_rules(app, cmds, user);
+    start_recaps(app, cmds, user, at);
     log_trust(app, cmds);
 }
 
@@ -151,7 +152,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         nav: Default::default(),
         key_seq: None,
     };
-    settings_file(&mut app, cmds, at);
+    settings_file(&mut app, cmds, user, at);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
     crate::core::app::files::reload(&mut app, cmds);
@@ -240,6 +241,16 @@ pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, 
 /// in the strict setting `key` (`name_models`, `hint_models`) that light model is off.
 fn light_off(cfg: &Config, key: &str) -> bool {
     cfg.agent_env.agents_error().is_some() || cfg.agent_env.off.contains_key(key)
+}
+
+/// The recaps wait for an idle user from the start; `auto_recap = false`, or an error of it in a
+/// file of the run, turns the automatic ones off (WORK-18, WORK-19, PROFILE-14).
+fn start_recaps(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
+    let send = |app: &mut App, cmds: &mut Commands, msg| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(msg)));
+    send(app, cmds, crate::core::recaps::Msg::Input(at.instant));
+    if user.auto_recap == Some(false) || app.cfg.agent_env.off.contains_key("auto_recap") {
+        send(app, cmds, crate::core::recaps::Msg::AutoOff);
+    }
 }
 
 /// One thing of the start came. With the documents and the look: the document on the screen

@@ -27,7 +27,7 @@ pub(crate) fn draw_gutter(f: &mut Frame, t: &Theme, area: Rect, rows: (usize, &[
 /// For each row of the screen of `height` rows from `scroll`: the line that starts on it, and
 /// whether it is the line of `cursor`. `rows` has the first row of each line from the line `line0`;
 /// the lines of a joined paragraph of a rendered comment share a row, which shows the first of them
-/// (FILES-113).
+/// (FILES-121).
 pub(crate) fn gutter_rows((line0, rows): (usize, &[usize]), scroll: usize, height: usize, cursor: Option<usize>) -> Vec<Option<(usize, bool)>> {
     let first = |row: usize| rows.partition_point(|r| *r < row);
     let here = cursor.and_then(|c| rows.get(rows.partition_point(|r| *r <= c).saturating_sub(1))).map(|r| line0 + first(*r));

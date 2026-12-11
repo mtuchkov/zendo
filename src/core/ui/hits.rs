@@ -41,7 +41,7 @@ impl Frame<'_> {
         out.extend(self.side_tabs.iter().map(|(area, key, close)| (*area, Target::SideTab(key.clone(), *close))));
         out.extend(self.tab_buttons.iter().map(|(area, i, close)| (*area, if *close { Target::TabClose(*i) } else { Target::Tab(*i) })));
         out.extend(self.back_button.map(|area| (area, Target::JumpBack)));
-        let single = [(self.upgrade_button, Target::Upgrade), (self.spec_button, Target::Spec), (self.sound_button, Target::Sound), (self.find_regex, Target::FindRegex), (self.find_deps, Target::FindDeps), (self.music_button, Target::Music), (self.tree_base, Target::TreeBase)];
+        let single = [(self.upgrade_button, Target::Upgrade), (self.spec_button, Target::Spec), (self.sound_button, Target::Sound), (self.find_regex, Target::FindRegex), (self.find_deps, Target::FindDeps), (self.find_order, Target::FindOrder), (self.music_button, Target::Music), (self.tree_base, Target::TreeBase)];
         out.extend(single.into_iter().filter_map(|(area, target)| area.map(|area| (area, target))));
         out
     }

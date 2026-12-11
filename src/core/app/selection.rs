@@ -86,7 +86,7 @@ pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, m: KeyModifiers)
             let text = transcript_text(app);
             selected(app, cmds, text, to_chat, true);
         }
-        // A selection in a rendered comment copies its source, with its marks (FILES-115).
+        // A selection in a rendered comment copies its source, with its marks (FILES-123).
         Some(selection) => match crate::core::app::code_nav::comments::screen_source(app, &selection).filter(|_| !to_chat) {
             Some(text) => selected(app, cmds, text, false, false),
             None => cmds.push(Cmd::ReadScreen(selection)),
@@ -179,7 +179,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
 
 pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
     // A selection in a rendered comment, or its line under the cursor, copies its source, with its
-    // marks (FILES-115).
+    // marks (FILES-123).
     let cursor = app.docs.writer().view().cursor();
     let (a, b) = read_selection(app).unwrap_or((cursor, cursor));
     let source = crate::core::app::code_nav::comments::source_of(app, a, b);

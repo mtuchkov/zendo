@@ -4,7 +4,7 @@ approved: "2026-12-11"
 revision: "1"
 date: "2026-12-11"
 parent: "zendo.md"
-prev: "find.md"
+prev: "find-selection.md"
 next: "find-modes.md"
 level: "the list of the find panel with the mouse and by pages, in each mode and in the Symbols tab"
 note: "On 2026-12-11 the user decided in chat: in every mode of the find panel, not only in the Symbols tab, a click on a row opens it, the mouse wheel moves the selection, and `PageUp` and `PageDown` page the list by the rows that the screen shows, so that a page step never skips a row that was visible. Approved by the user on 2026-12-11 in chat."
@@ -12,8 +12,8 @@ note: "On 2026-12-11 the user decided in chat: in every mode of the find panel, 
 
 # Find: mouse and pages
 
-Parent: [zendo](zendo.md). Before: [Find](find.md), which has the list, the preview and the keys of
-the panel. Next: [Find: modes](find-modes.md). The Symbols tab is in
+Parent: [zendo](zendo.md). Before: [Find: selection](find-selection.md). [Find](find.md) has the
+list, and [Find: preview](find-preview.md) the preview and the keys of the panel. Next: [Find: modes](find-modes.md). The Symbols tab is in
 [Searches of code](panes/code-search.md).
 
 The list of the find panel works in the same way in each mode, Notes, Docs, Code and All, and in

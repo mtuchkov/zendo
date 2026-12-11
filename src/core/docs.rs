@@ -106,7 +106,7 @@ pub enum Out {
 /// What the tree tells: a scan goes on as a command.
 fn tree_said(out: crate::core::app::TreeOut) -> Out {
     match out {
-        crate::core::app::TreeOut::Ask(cmd) => Out::Cmd(cmd),
+        crate::core::app::TreeOut::Ask(cmd) => Out::Cmd(*cmd),
         out => Out::Tree(out),
     }
 }

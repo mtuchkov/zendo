@@ -151,6 +151,24 @@ fn a_left_backup_of_a_profile_or_a_recipe_is_named() {
     assert_eq!(left.len(), 3, "{left:#?}");
 }
 
+// WRITE-23, FAIL-7, REPO-3: a backup left beside an overrides file, the one of the user or the one
+// of a profile, is named at the start and by doctor, also when only the backup is there.
+#[test]
+fn a_left_backup_of_an_overrides_file_is_named() {
+    let (locks, path) = config_with("overrides-left", "");
+    let overrides = path.with_file_name("overrides");
+    std::fs::create_dir_all(&overrides).unwrap();
+    std::fs::write(path.with_file_name("config.overrides.toml~~"), "sound = false\n").unwrap();
+    std::fs::write(overrides.join("work.toml"), "# work\nmus").unwrap();
+    std::fs::write(overrides.join("work.toml~~"), "music = false\n").unwrap();
+    std::fs::write(overrides.join("home.toml~~"), "music = true\n").unwrap();
+    let left = left_backups(&locks, &path);
+    for backup in [path.with_file_name("config.overrides.toml~~"), overrides.join("work.toml~~"), overrides.join("home.toml~~")] {
+        assert!(left.iter().any(|l| l.starts_with(&format!("{} holds the text of", backup.display()))), "{backup:?} is named: {left:#?}");
+    }
+    assert_eq!(left.len(), 3, "{left:#?}");
+}
+
 // WRITE-17, FAIL-1, A3R-10: zendo starts while a second zendo writes the config in place and
 // is halfway: the start waits for the write and reads the whole new text, not a part of it with
 // the defaults for the rest.

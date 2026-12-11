@@ -1,6 +1,6 @@
-//! The comments of documentation of a code file in read mode (FILES-111, FILES-112): the language
+//! The comments of documentation of a code file in read mode (FILES-119, FILES-120): the language
 //! server gives their lines, and each comment is one block that renders as markdown
-//! (`doc_comment.rs`, FILES-118); every other line stays code, a block of its own. Write mode hides
+//! (`doc_comment.rs`, FILES-125); every other line stays code, a block of its own. Write mode hides
 //! them: it shows the source (FILES-23). A change of the text moves them with their lines and cuts
 //! a comment where it took lines out of it, until the server gives them again for the new text.
 //! The lines whose blocks change render again as after an edit, up to the limit of rows (DOC-10,
@@ -39,7 +39,7 @@ impl Docs {
 }
 
 /// The comments `lines` sorted, with no empty one, and the ones that meet or touch as one: a
-/// comment is one block (FILES-118).
+/// comment is one block (FILES-125).
 fn joined(mut lines: Vec<Range<usize>>) -> Vec<Range<usize>> {
     lines.retain(|r| !r.is_empty());
     lines.sort_by_key(|r| r.start);
@@ -64,7 +64,7 @@ pub(super) fn marks_read() -> usize {
 }
 
 /// The comments `lines` of the text `src`, cut where the kind of the mark of their lines changes:
-/// each kind documents another thing, as the module or the item below (FILES-111).
+/// each kind documents another thing, as the module or the item below (FILES-119).
 fn by_kind(lines: impl IntoIterator<Item = Range<usize>>, src: &(impl super::table_find::Source + ?Sized)) -> Vec<Range<usize>> {
     let opener = |i: usize| {
         MARKS.set(MARKS.get() + 1);
@@ -94,7 +94,7 @@ fn differ(a: &[Range<usize>], b: &[Range<usize>]) -> Option<Range<usize>> {
 impl Kept {
     /// The state `at` at the start of the line `line` of `src`, after the state at the end of the
     /// line before: in a code file a block has the state of its own kind, of code or of the
-    /// comment that holds it, with no state from the block before (DOC-16, FILES-111).
+    /// comment that holds it, with no state from the block before (DOC-16, FILES-119).
     pub(super) fn state_at(&self, src: &[(String, Mark)], line: usize, at: &mut Parse) {
         if !self.is_code() {
             return;
@@ -106,14 +106,14 @@ impl Kept {
     }
 
     /// The end of the block of a code file that starts at the line `line`: the end of the comment
-    /// that holds it, else the line after it (DOC-8, FILES-118).
+    /// that holds it, else the line after it (DOC-8, FILES-125).
     pub(super) fn code_part_end(&self, line: usize) -> usize {
         self.docs.of(line).map_or(line + 1, |r| r.end)
     }
 
     /// The block of `out` where a walk from the block `from` starts: the block that holds the first
     /// line of the comment that the block `from` starts in, as a block that is not rendered can
-    /// (DOC-16, FILES-118).
+    /// (DOC-16, FILES-125).
     pub(super) fn comment_head(&self, out: &[Block], from: usize) -> usize {
         let line = self.prefix(out, from).0;
         let Some(r) = self.docs.of(line).filter(|r| self.is_code() && r.start < line) else { return from };
@@ -157,15 +157,15 @@ impl Kept {
     }
 
     /// The line `line` shows as a line of a comment of documentation: no highlight of the file
-    /// paints it (FILES-111).
+    /// paints it (FILES-119).
     pub fn shows_comment(&self, line: usize) -> bool {
         self.is_code() && self.docs.of(line).is_some()
     }
 
     /// The lines of each comment after the change `change` of the text, with its new lines
     /// `lines`: the ones before it stay, the ones after it move with it, and the ones in it go
-    /// (FILES-112); comments that touch then are one comment, as the places that the server gives
-    /// are, unless the kind of their marks differs (FILES-111, FILES-118).
+    /// (FILES-120); comments that touch then are one comment, as the places that the server gives
+    /// are, unless the kind of their marks differs (FILES-119, FILES-125).
     pub(super) fn shift_docs(&mut self, change: &Change, lines: &[(String, Mark)]) {
         let (same, old_end, new_end) = (change.same(), change.old_end, change.new_end);
         if self.docs.lines.is_empty() || (same == old_end && same == new_end) {
@@ -218,7 +218,7 @@ impl Kept {
     /// The blocks of `out` from the first one that is not current, whose lines meet `lines` and
     /// that keep the rows of a state of before that is wrong for their line, go back to their
     /// source, not rendered: a window renders them from the state of their lines (DOC-17, DOC-25,
-    /// FILES-111).
+    /// FILES-119).
     fn unrender(&mut self, src: &[(String, Mark)], out: &mut [Block], lines: Range<usize>) {
         let Some(first) = self.stale.filter(|s| *s < out.len()) else { return };
         let count = out.len();

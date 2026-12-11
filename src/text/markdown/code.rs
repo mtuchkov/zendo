@@ -52,7 +52,7 @@ pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
 
 /// The lines `src` of a code file: their rows as in the render of the whole file, with no
 /// highlight, which the view takes from its cache (DOC-3, DOC-8, DOC-16); the lines of a comment of
-/// documentation as one text of markdown (FILES-111, FILES-118).
+/// documentation as one text of markdown (FILES-119, FILES-125).
 pub(super) fn code_lines(src: &[(String, Mark)], width: usize, at: Parse) -> (Inked, Parse) {
     if at.doc.is_some() {
         return super::doc_comment::render(src, width, at);

@@ -75,7 +75,7 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
     check_repo(paths, &cfg, quiet_outside_repo, o);
     check_agent_env(&paths.env, o);
     off::check_off(paths, o);
-    off::check_profile_file(&paths.env, &config::config_path(), o);
+    off::check_layer_files(&paths.env, &paths.locks, &config::config_path(), o);
     check_settings(&cfg, o);
     lsp::check_lsp(place, &crate::lsp::System, o);
     check_music(&cfg, o);

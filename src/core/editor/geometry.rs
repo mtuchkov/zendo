@@ -105,7 +105,7 @@ impl Document {
         };
         kept.show_annotations(read);
         let below_head = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
-        // Write mode shows the source: no comment of documentation renders (FILES-23, FILES-111).
+        // Write mode shows the source: no comment of documentation renders (FILES-23, FILES-119).
         kept.show_comments(read, limit.clone().map(below_head));
         let extended = match (limit.map(below_head), same) {
             (Some(rows), Some(n)) => {

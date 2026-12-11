@@ -86,7 +86,7 @@ impl Lsp {
     }
 
     /// A request at no place, to the server of `path`: the calls of an item, the symbols of the
-    /// project, or the semantic tokens of the file (NAV-29, NAV-33, FILES-112).
+    /// project, or the semantic tokens of the file (NAV-29, NAV-33, FILES-120).
     pub(super) fn other(&mut self, path: PathBuf, other: Other, at: Instant, out: &mut Vec<Out>) {
         match other {
             Other::Calls { item, outgoing } => self.ask(Want::Places, path, at, |ticket, _| client::Cmd::Calls { ticket, item, outgoing }, out),

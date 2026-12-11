@@ -32,7 +32,7 @@ fn a_new_base_asks_for_its_scan_at_once() {
     f.tree_update(Msg::PickView(View::WorktreeChanged));
     let out = f.tree_update(Msg::SetBase { dir: ".worktrees/1".into(), name: "refs/heads/topic".into() });
     let want = crate::docs::tree::Want::Changes { worktree: ".worktrees/1".into(), base: Some("refs/heads/topic".into()) };
-    assert!(matches!(&out[..], [Out::BaseSet, Out::Ask(crate::core::app::Cmd::ScanTree(scan))] if scan.want == want), "{out:?}");
+    assert!(matches!(&out[..], [Out::BaseSet, Out::Ask(cmd)] if matches!(cmd.as_ref(), crate::core::app::Cmd::ScanTree(scan) if scan.want == want)), "{out:?}");
     assert!(f.tree().scanning());
     assert_eq!(f.tree().shown_base(), Some("topic"));
 }

@@ -2,9 +2,9 @@
 //! 0037): in read mode, while the server of the file is ready, the core asks it once for the
 //! semantic tokens of each text of the file, with a ticket; the lines of the tokens `comment` with
 //! the modifier `documentation` that start their line go to the document of the note pane, which
-//! renders them as markdown, if its text is still the one that the server read (FILES-111,
-//! FILES-112). While the server does not run, every comment shows as it is. The screen holds to the
-//! text of its top row when the places come (FILES-116).
+//! renders them as markdown, if its text is still the one that the server read (FILES-119,
+//! FILES-120). While the server does not run, every comment shows as it is. The screen holds to the
+//! text of its top row when the places come (FILES-124).
 use super::model::comments::{Msg, Out, Seen};
 use super::*;
 use crate::core::editor::Comments;
@@ -35,7 +35,7 @@ fn seen(app: &App) -> Seen {
 }
 
 /// The end of each step: a text whose places the document lacks is asked for, once, while its
-/// server is ready; while its server does not run, the comments show as they are (FILES-112).
+/// server is ready; while its server does not run, the comments show as they are (FILES-120).
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     match update(app, Msg::Follow(seen(app))) {
         Out::Ask(text) => {
@@ -49,9 +49,9 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 }
 
 /// The answer of the server: the lines of the comments of the text that it was asked for go to
-/// the document, which takes them only for that text (FILES-111). An error of the server, as while
+/// the document, which takes them only for that text (FILES-119). An error of the server, as while
 /// it reads the code, shows nothing: the comments stay as they are, and the text is asked again
-/// once (FILES-112).
+/// once (FILES-120).
 pub(crate) fn answered(app: &mut App, cmds: &mut Commands) {
     let Some((path, version)) = app.nav.comments().asked().cloned() else { return };
     let lines = match crate::core::app::lsp::answer(app, Want::Tokens) {
@@ -69,7 +69,7 @@ fn give(app: &mut App, cmds: &mut Commands, comments: Comments) {
 }
 
 /// The char of the name of a link to a name under the char `col` of the line `line`, `text`, in a
-/// rendered comment of a file whose server runs (FILES-114).
+/// rendered comment of a file whose server runs (FILES-122).
 pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Option<usize> {
     let d = app.docs.writer().document()?;
     let shown = d.kept().shows_comment(line) && app.lsp.serves(d.path());
@@ -79,7 +79,7 @@ pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Optio
 /// The source text of the selection from `a` to `b` of read mode, a row and a char each, both
 /// ends in it, when one of its lines is a line of a rendered comment: a line of a comment whole,
 /// with its marks, so that a paste into code stays valid, and a line of code from or to the end of
-/// the selection (FILES-115). With `a` at `b`, the line under the cursor.
+/// the selection (FILES-123). With `a` at `b`, the line under the cursor.
 pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Option<String> {
     let (note, d) = (crate::core::app::info::note(app)?, app.docs.writer().document()?);
     let (src, shown, kept) = (crate::core::ui::doc_lines(app, Pass::Front, note), crate::core::app::fit::shown(app, Pass::Front), d.kept());

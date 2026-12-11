@@ -116,7 +116,7 @@ pub struct Parse {
     pub(super) title_skipped: bool,
     pub(super) skip_blank: bool,
     pub(super) fence: Option<Arc<Fence>>,
-    /// A code file: its lines have no markup; a line of a comment of documentation (FILES-111).
+    /// A code file: its lines have no markup; a line of a comment of documentation (FILES-119).
     pub(super) code: bool,
     pub(super) colors: bool,
     pub(super) doc: Option<Arc<super::doc_comment::DocAt>>,

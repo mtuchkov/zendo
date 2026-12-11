@@ -166,6 +166,7 @@ acts!(
         Down = "down", Up = "up",
         NextMode = "next_mode", PrevMode = "prev_mode", Rename = "rename",
         Delete = "delete", CloseFilter = "close_filter", Open = "open", Regex = "regex", Deps = "deps",
+        Sort = "sort",
     }
 );
 

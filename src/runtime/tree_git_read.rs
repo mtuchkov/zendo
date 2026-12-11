@@ -1,26 +1,9 @@
 //! The texts of the bases of the delta: at a branch, at the merge base of the worktree, or at git
 //! HEAD, with what the base was or why it was not read (WORK-6, WORK-14 to WORK-17).
-use super::{Found, LIMIT, Rev, asks, check, short};
+use super::tree_git_base::{LIMIT, asks, check};
+use super::tree_git_submodule::GITLINK;
+use crate::docs::tree::base::{AtBase, BaseSaid, Found, Rev, short};
 use std::path::Path;
-
-/// What the delta learned about its base with a text (WORK-15, WORK-17).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BaseSaid {
-    /// The name of the base, as the user knows it: `main`, `origin/main`, `topic`.
-    pub base: Option<String>,
-    /// Why the base of the worktree is missing: the text is that of git HEAD then (WORK-17).
-    pub missing: Option<String>,
-    /// Why the base was not read: no text is no new file then (WORK-15, WORK-17).
-    pub unread: Option<String>,
-}
-
-/// The text of a file at a base of the delta, and what the base was.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AtBase {
-    /// The text; none when the commit has no such file.
-    pub text: Option<String>,
-    pub said: BaseSaid,
-}
 
 /// The text of the file `rel`, from the root, at `rev` in its checkout (WORK-6, WORK-14).
 pub fn at_base(root: &Path, rel: &str, rev: &Rev) -> AtBase {
@@ -48,8 +31,8 @@ pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
             Found::Missing | Found::Invalid => unread(name, format!("no branch {name}")),
         },
         Rev::MergeBase(to) => {
-            let name = to.clone().unwrap_or_else(|| crate::docs::tree::worktree::default_base(dir).to_string());
-            match crate::docs::tree::worktree::base(dir, Some(&name)) {
+            let name = to.clone().unwrap_or_else(|| super::tree_git::default_base(dir).to_string());
+            match super::tree_git::base(dir, Some(&name)) {
                 Ok(commit) => at(&commit, &name),
                 // WORK-17: git HEAD in place of the base.
                 Err(e) => {
@@ -95,8 +78,10 @@ pub(crate) fn file_at(dir: &Path, commit: &str, rel: &str) -> Result<Option<Stri
     file_in(dir, commit, rel, &[])
 }
 
-/// As `file_at`, with `env` for git, as its language: for the tests of the language of git.
-pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<String>, String> {
+/// As `file_at`, with `env` for git, as its language: for the tests of the language of git. A file
+/// of a submodule is read in the submodule, at the commit that `commit` records for it; a commit
+/// that records no submodule there has no such file (FILES-112, FILES-113).
+pub(crate) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<String>, String> {
     if commit.starts_with('-') {
         return Err(format!("{commit} is no commit"));
     }
@@ -105,28 +90,51 @@ pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
     if matches!(rel.rsplit('/').next().unwrap_or_default(), "" | "." | "..") {
         return Ok(None);
     }
+    if let Some((outer, rest)) = super::tree_git_submodule::holder(dir, rel) {
+        match entry(dir, commit, &outer, env)? {
+            Some(e) if e.mode == GITLINK => return file_in(&dir.join(&outer), &e.id, &rest, env),
+            // A folder at the base: its files are in the commit itself.
+            Some(e) if e.kind == "tree" => {}
+            _ => return Ok(None),
+        }
+    }
+    let Some(e) = entry(dir, commit, rel, env)? else { return Ok(None) };
+    // Only a plain or an executable blob is a file; a link is not read, as its text would be its
+    // target; a folder or a submodule is no file.
+    if e.mode == "120000" {
+        return Err("a link at the base".into());
+    }
+    if e.kind != "blob" || !matches!(e.mode.as_str(), "100644" | "100755") {
+        return Ok(None);
+    }
+    let bytes = crate::setup::sync::with_env(dir, &["cat-file", "blob", &e.id], None, env, LIMIT)?;
+    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+/// The entry of the path `rel` in `commit` of the checkout `dir`: its mode, its kind and its id;
+/// none when the commit has no such path. Git lists the path as it is, never as a pattern, and
+/// reads its blob: no message of git, which git translates, tells the cases apart (WORK-17).
+fn entry(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<Entry>, String> {
     let listed = crate::setup::sync::with_env(dir, &["--literal-pathspecs", "ls-tree", "-z", commit, "--", rel], None, env, LIMIT)?;
     let listed = String::from_utf8_lossy(&listed);
-    // `<mode> <type> <id>\t<path>`: the one entry that git matched, when it is a plain or
-    // executable blob, is the file; a folder named so is one tree entry. A file path matches one
-    // entry: more is a tree that lists a path twice, which is not read.
+    // `<mode> <type> <id>\t<path>`: the one entry that git matched; a folder named so is one tree
+    // entry. A file path matches one entry: more is a tree that lists a path twice, which is not
+    // read.
     let entries: Vec<&str> = listed.split('\0').filter(|e| !e.is_empty()).collect();
-    let entry = match entries[..] {
-        [] => "",
+    let meta = match entries[..] {
+        [] => return Ok(None),
         [one] => one.split_once('\t').map_or("", |(meta, _)| meta),
         _ => return Err(format!("git listed {} entries for {rel}", entries.len())),
     };
-    // Only a plain or an executable blob is a file; a link is not read, as its text would be its
-    // target; a folder or a submodule is no file.
-    let mut parts = entry.split(' ');
-    let (mode, kind, id) = (parts.next(), parts.next(), parts.next());
-    if mode == Some("120000") {
-        return Err("a link at the base".into());
-    }
-    let file = kind == Some("blob") && matches!(mode, Some("100644" | "100755"));
-    let Some(id) = id.filter(|_| file) else { return Ok(None) };
-    let bytes = crate::setup::sync::with_env(dir, &["cat-file", "blob", id], None, env, LIMIT)?;
-    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
+    let mut parts = meta.split(' ').map(str::to_string);
+    Ok(Some(Entry { mode: parts.next().unwrap_or_default(), kind: parts.next().unwrap_or_default(), id: parts.next().unwrap_or_default() }))
+}
+
+/// An entry of a tree of git: `100644 blob <id>`, `040000 tree <id>`, `160000 commit <id>`.
+struct Entry {
+    mode: String,
+    kind: String,
+    id: String,
 }
 
 /// The last line of an error of git, without `fatal: `, at most 60 chars.

@@ -101,6 +101,14 @@ pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
     (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
 }
 
+/// The rows of one frame drawn at `at`, in place of the time of now.
+pub fn draw_at(app: &mut App, w: u16, h: u16, at: zendo::core::app::At) -> Vec<String> {
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| app.draw_at(f, at)).unwrap();
+    let buf = term.backend().buffer().clone();
+    (0..h).map(|y| (0..w).map(|x| buf[(x, y)].symbol().to_string()).collect::<String>()).collect()
+}
+
 /// The status bar of a screen: the row under the rule, the last row (PANES-49).
 pub fn status_bar(rows: &[String]) -> String {
     let rule = rows.iter().rposition(|r| r.starts_with("────")).expect("the rule over the status bar");

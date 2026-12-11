@@ -1,5 +1,5 @@
 //! The model of the comments of documentation of a code file (docs/zendo/files/files-code-comments.md,
-//! FILES-111, FILES-112): the text of the file whose semantic tokens the server was asked for, so
+//! FILES-119, FILES-120): the text of the file whose semantic tokens the server was asked for, so
 //! that one text is asked once. The root reads the note pane, asks the server and gives the places
 //! to the document (`code_comments.rs`).
 use std::path::PathBuf;
@@ -34,9 +34,9 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     Done,
-    /// Ask the server for the semantic tokens of this text (FILES-112).
+    /// Ask the server for the semantic tokens of this text (FILES-120).
     Ask(Text),
-    /// The server of the file does not run: its comments show as they are (FILES-112).
+    /// The server of the file does not run: its comments show as they are (FILES-120).
     Clear(PathBuf),
 }
 

@@ -130,10 +130,10 @@ async fn one_search_fills_every_mode() {
     let mut a = app(&root);
     alt(&mut a, '/');
     query(&mut a, "find");
-    assert_eq!(a.docs.files().find().counts(), [1, 1, 0, 2], "Notes, Docs, Code (no text of code), All");
+    assert_eq!(a.docs.files().find().counts(), [1, 1, 1, 3], "Notes, Docs, Code, All");
     to_mode(&mut a, FindMode::All);
     assert!(!a.docs.files().find().running(), "no new search");
-    assert_eq!(listed(&a, &root), vec!["docs/a.md", "docs/notes/2026-11-17-n.md"]);
+    assert_eq!(listed(&a, &root), vec!["docs/a.md", "docs/notes/2026-11-17-n.md", "src/a.rs"]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -1,7 +1,7 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
-use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own};
+use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own, Setting};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
 use super::perform_files as files;
@@ -80,15 +80,15 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             }
             vec![Msg::FileDone { op, result }]
         }
-        Cmd::SetConfig { config, profile, setting } => {
-            // One folder of locks for the choice of the file and its change (A3R-60).
-            let file = config::layers::file_for_in(&context.locks, &config, profile.as_deref(), setting.key());
-            let failure = UserConfig::update(&context.locks, &file, |user| setting.apply(user)).err();
+        Cmd::SetConfig { config, layers, setting } => {
+            let file = config::layers::file_for_in(&context.locks, &config, &layers, setting.key());
+            let written = match &setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, &config, &layers, exts)), other => other.clone() };
+            let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
-        Cmd::WriteKeys { config, profile, target, keys, word } => {
-            let file = profile.as_deref().map(|n| config::layers::profile_file(&config, n));
-            let result = config::write_keys(&context.locks, &config, file.as_deref(), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, profile.as_deref(), path)));
+        Cmd::WriteKeys { config, layers, target, keys, word } => {
+            let (over, file) = (config::layers::keys_override(&context.locks, &config, &layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
+            let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, &layers, path)));
             vec![Msg::KeysWritten { word, result }]
         }
         other => return Err(Box::new(other)),
@@ -114,16 +114,16 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Diff(ask) => files::diff(context, *ask),
         Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
-        Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load_in(&context.locks, &config, profile.as_deref()).cfg.tips != Some(false))],
+        Cmd::LoadTips { config, layers } => vec![Msg::TipsLoaded(config::layers::load_in(&context.locks, &config, &layers).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt, base, name } => {
-            let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
+            let diff = super::tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
-        Cmd::FindUncovered { root, declined } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found(super::uncovered::uncovered(&root, &declined)))],
+        Cmd::FindUncovered { root, declined, key, config, layers } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, &layers, key) })],
         Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
-        Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],
+        Cmd::Base(ask) => vec![Msg::Base(super::tree_git_base::perform(ask))],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
         Cmd::FindLink { ticket, or, ask } => vec![Msg::LinkFound { ticket, or, opening: files::find_link(&ask) }],
@@ -146,7 +146,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
         Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
         Cmd::Spare { bytes } => vec![Msg::SpareMade(crate::text::shared::spare(bytes))],
-        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(crate::docs::tree::perform(scan)))],
+        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(super::tree_git::perform(scan)))],
         Cmd::Large(command) => vec![Msg::Large(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
     })
@@ -211,10 +211,10 @@ fn write_own(root: &Path, file: Own, text: &str) -> std::io::Result<()> {
     std::fs::rename(&tmp, dir.join(name))
 }
 
-/// The keymap as the settings of the run give it after a write of keys (PROFILE-11).
+/// The keymap as the settings of the run give it after a write of keys (PROFILE-11, REPO-1).
 /// The files are read under the locks of the runtime in `locks` (WRITE-17, A3R-72).
-fn keys_now(locks: &Path, config: &Path, profile: Option<&str>, path: PathBuf) -> KeysNow {
-    let user = config::layers::load_in(locks, config, profile).cfg;
+fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path: PathBuf) -> KeysNow {
+    let user = config::layers::load_in(locks, config, layers).cfg;
     let (keys, problems) = user.keymap_in(locks);
     KeysNow { path, keys, problems, file: user.keymap.clone() }
 }

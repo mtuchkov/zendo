@@ -55,7 +55,7 @@ fn the_choice_goes_into_the_profile_file_that_sets_the_entry() {
     assert_eq!(write_choice(&locks, &config, Some("work"), "rust", main, true, Path::new(HOME)), Ok(work.clone()));
     // The lists of the run are the ones that change: `on` of the config is the list of this run.
     assert_eq!(read(&work), "[lsp.rust]\n# mine\noff = []\non = [\"/a\", \"/srv/x\"]\n");
-    let run = super::super::layers::load_in(&locks, &config, Some("work")).cfg;
+    let run = super::super::layers::load_in(&locks, &config, &super::super::layers::Sources::of_profile(Some("work"))).cfg;
     assert_eq!((run.lsp["rust"].on.clone(), run.lsp["rust"].off.clone()), (Some(vec!["/a".to_string(), "/srv/x".into()]), Some(vec![])));
     assert_eq!(read(&config), "[lsp.rust]\non = [\"/a\"]\n");
     assert_eq!(write_choice(&locks, &config, Some("home"), "rust", main, false, Path::new(HOME)), Ok(config.clone()));

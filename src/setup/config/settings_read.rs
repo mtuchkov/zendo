@@ -32,9 +32,15 @@ fn run() -> std::sync::MutexGuard<'static, BTreeMap<(PathBuf, PathBuf), Seen>> {
 
 /// The bytes of the settings file `path`, read under its shared lock in `locks`.
 pub(crate) fn read_settings(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
+    read_settings_up_to(locks, path, u64::MAX)
+}
+
+/// As `read_settings`, with at most `most` bytes: a file that gives more fails with
+/// `FileTooLarge`, whatever its size says (FAIL-1).
+pub(crate) fn read_settings_up_to(locks: &Path, path: &Path, most: u64) -> io::Result<Vec<u8>> {
     let key = (locks.to_path_buf(), path.to_path_buf());
     let tries = if run().get(&key).is_some_and(|s| s.held) { 1 } else { BRIEF };
-    let (read, held) = crate::atomic::read_within(locks, path, tries);
+    let (read, held) = crate::atomic::read_within_up_to(locks, path, tries, most);
     let mut run = run();
     let seen = run.entry(key).or_default();
     seen.held = held;

@@ -1,0 +1,104 @@
+zendo snapshot 1
+frame 100 30 cursor 12 2
+|  main · docs/notes/2026-11-20-a.md                                               [music]  [sound]  |
+| 2026-11-20-a.md                                                                                    |
+|            A note                                                                                  |
+|            Fri 20 Nov · 10:30                                                [ → spec ]            |
+|                                                                                                    |
+|            The first paragraph of the note, with a link and some bold text.                        |
+|                                                                                                    |
+|            По-русски: съешь же ещё этих мягких французских булок, да выпей чаю.                    |
+|                                                                                                    |
+|            • one item                                                                              |
+|            • another item                                                                          |
+|                                                                                                    |
+|             rust                                                                                   |
+|              fn main() {}                                                                          |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 16 #16171A #E2B15B BOLD Reset
+s 1 17 99 #D6D3CB #16171A - Reset
+s 2 0 11 #D6D3CB #16171A - Reset
+s 2 12 17 #D6D3CB #353536 BOLD Reset
+s 2 18 87 #D6D3CB #353536 - Reset
+s 2 88 99 #D6D3CB #16171A - Reset
+s 3 0 11 #D6D3CB #16171A - Reset
+s 3 12 29 #8B8D94 #16171A - Reset
+s 3 30 77 #D6D3CB #16171A - Reset
+s 3 78 79 #8B8D94 #16171A - Reset
+s 3 80 85 #E2B15B #16171A - Reset
+s 3 86 87 #8B8D94 #16171A - Reset
+s 3 88 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 51 #D6D3CB #16171A - Reset
+s 5 52 55 #7FB4CA #16171A UNDERLINED Reset
+s 5 56 65 #D6D3CB #16171A - Reset
+s 5 66 69 #D6D3CB #16171A BOLD Reset
+s 5 70 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 75 #D6D3CB #16171A - Reset
+s 7 76 78 #D6D3CB #16171A ITALIC Reset
+s 7 79 99 #D6D3CB #16171A - Reset
+s 8 0 99 #D6D3CB #16171A - Reset
+s 9 0 11 #D6D3CB #16171A - Reset
+s 9 12 13 #8B8D94 #16171A - Reset
+s 9 14 99 #D6D3CB #16171A - Reset
+s 10 0 11 #D6D3CB #16171A - Reset
+s 10 12 13 #8B8D94 #16171A - Reset
+s 10 14 99 #D6D3CB #16171A - Reset
+s 11 0 99 #D6D3CB #16171A - Reset
+s 12 0 11 #D6D3CB #16171A - Reset
+s 12 12 16 #8B8D94 #1C1E22 - Reset
+s 12 17 87 #D6D3CB #1C1E22 - Reset
+s 12 88 99 #D6D3CB #16171A - Reset
+s 13 0 11 #D6D3CB #16171A - Reset
+s 13 12 13 #D6D3CB #1C1E22 - Reset
+s 13 14 15 #E2B15B #1C1E22 - Reset
+s 13 16 16 #D6D3CB #1C1E22 - Reset
+s 13 17 20 #7FB4CA #1C1E22 - Reset
+s 13 21 87 #D6D3CB #1C1E22 - Reset
+s 13 88 99 #D6D3CB #16171A - Reset
+s 14 0 11 #D6D3CB #16171A - Reset
+s 14 12 87 #D6D3CB #1C1E22 - Reset
+s 14 88 99 #D6D3CB #16171A - Reset
+s 15 0 99 #D6D3CB #16171A - Reset
+s 16 0 99 #D6D3CB #16171A - Reset
+s 17 0 99 #D6D3CB #16171A - Reset
+s 18 0 99 #D6D3CB #16171A - Reset
+s 19 0 99 #D6D3CB #16171A - Reset
+s 20 0 99 #D6D3CB #16171A - Reset
+s 21 0 99 #D6D3CB #16171A - Reset
+s 22 0 99 #D6D3CB #16171A - Reset
+s 23 0 99 #D6D3CB #16171A - Reset
+s 24 0 99 #D6D3CB #16171A - Reset
+s 25 0 99 #D6D3CB #16171A - Reset
+s 26 0 99 #D6D3CB #16171A - Reset
+s 27 0 99 #D6D3CB #16171A - Reset
+s 28 0 99 #2A2D33 #16171A - Reset
+s 29 0 1 #D6D3CB #16171A - Reset
+s 29 2 7 #16171A #E2B15B BOLD Reset
+s 29 8 14 #D6D3CB #16171A - Reset
+s 29 15 22 #8B8D94 #16171A - Reset
+s 29 23 29 #D6D3CB #16171A - Reset
+s 29 30 39 #8B8D94 #16171A - Reset
+s 29 40 55 #D6D3CB #16171A - Reset
+s 29 56 97 #8B8D94 #16171A - Reset
+s 29 98 99 #D6D3CB #16171A - Reset
+end

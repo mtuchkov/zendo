@@ -97,9 +97,9 @@ fn one(lines: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
     std::iter::once(lines).collect()
 }
 
-// FILES-116, DOC-21: when the places of the comments of documentation come after the file shows,
+// FILES-124, DOC-21: when the places of the comments of documentation come after the file shows,
 // the comments render and the top row of the screen keeps its text; the places of another version
-// of the text, or of another file, change nothing (FILES-112).
+// of the text, or of another file, change nothing (FILES-120).
 #[test]
 fn the_places_of_comments_keep_the_top_row() {
     use crate::core::editor::{Comments, DocumentBody, DocumentChange, Msg, update};

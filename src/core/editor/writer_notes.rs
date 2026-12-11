@@ -45,9 +45,9 @@ impl Writer {
     }
 
     /// The comments of documentation of the document of the note pane, for the version of its text
-    /// that the server read, or none, which clears them (FILES-111, FILES-112). When the rows move,
+    /// that the server read, or none, which clears them (FILES-119, FILES-120). When the rows move,
     /// the screen holds to the text of its top row, and the cursor and the other end of the
-    /// selection to their lines (FILES-116, DOC-21).
+    /// selection to their lines (FILES-124, DOC-21).
     pub(in crate::core::editor) fn commented(&mut self, comments: Comments) {
         let Some(d) = self.document.as_mut().filter(|d| d.path() == comments.path && (comments.version.is_none() || d.version() == comments.version)) else { return };
         let (head, v) = (d.head_rows(), &self.view);

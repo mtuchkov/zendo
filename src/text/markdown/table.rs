@@ -19,7 +19,7 @@ pub(super) struct Table {
 
 /// The table of the lines `src`, which hold one table from their first line, drawn at `width`;
 /// in write mode the line `raw` and the other lines of its row show as source (NOTE-30, NOTE-51).
-/// `every_line`: each source line gets a row at least, as a line of a comment needs (FILES-113).
+/// `every_line`: each source line gets a row at least, as a line of a comment needs (FILES-121).
 /// None when they hold no table, or when it does not fit even with narrow columns.
 pub(super) fn table_at(src: &[&str], fence: bool, width: usize, raw: Option<usize>, every_line: bool) -> Option<Table> {
     let m = find(src, 0, fence)?;
@@ -141,7 +141,7 @@ impl Table {
             Part::Caption => canvas.caption().into_iter().enumerate().for_each(|(i, row)| self.push(row, (i == 0).then_some((range.start, 0)))),
             Part::Gap | Part::Skip => {}
         }
-        // In a comment each line of a row starts a row of its own (FILES-113).
+        // In a comment each line of a row starts a row of its own (FILES-121).
         if canvas.every_line && matches!(part, Part::Band(_)) {
             range.clone().enumerate().for_each(|(i, k)| self.rows[k] = (at + i).min(self.lines.len().saturating_sub(1)));
         }

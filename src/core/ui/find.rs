@@ -1,8 +1,9 @@
 //! The find panel: the query field, the list, and the preview of the selected file beside the list,
 //! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13); the Symbols tab has its own
-//! query line and rows (`find_symbols.rs`).
+//! query line and rows (`find_symbols.rs`); the query line of the other modes is `find_query.rs`.
 use super::*;
 use crate::core::app::{FindItem, FindMode};
+pub(crate) use super::find_query::draw_regex_button;
 
 /// A panel narrower than this shows the preview under the list (FIND-13).
 const SIDE_BY_SIDE: u16 = 100;
@@ -53,7 +54,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     if super::find_symbols::shows(app) {
         fr.find_deps = super::find_symbols::draw_query_line(f, app, t, boxr);
     } else {
-        draw_query_line(f, app, fr, t, boxr);
+        super::find_query::draw_query_line(f, app, fr, t, boxr);
     }
     let (list, preview) = if w >= SIDE_BY_SIDE {
         let lw = list_width(w);
@@ -67,34 +68,10 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     draw_preview(f, app, (pass, fr.decor()), t, preview);
 }
 
-/// The query line of the modes that search the text: the field, its hint, and `[.*]` at its end.
-fn draw_query_line(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, boxr: Rect) {
-    let q = app.docs.files().find().query().clone();
-    let hint = match q.chars().next() {
-        None => "recent files".to_string(),
-        Some('?') if app.docs.files().find().mode() == FindMode::Notes => format!("{}asks {}", app.keys.hint(crate::keys::Pane::List, "open", " "), crate::core::app::info::names(app).agent),
-        Some('?') => format!("? asks {} in Notes", crate::core::app::info::names(app).agent),
-        Some(_) => String::new(),
-    };
-    // The hint ends before `[.*]` at the end of the line.
-    super::field::draw_query(f, t, Rect { width: boxr.width.saturating_sub(6), ..boxr }, &q, Span::styled(hint, Style::new().fg(t.dim)));
-    let row = Rect { y: boxr.y + 1, height: 1, ..boxr };
-    fr.find_regex = Some(draw_regex_button(f, app.docs.files().find().regex(), app.docs.files().find().bad_regex(), t, row));
-}
-
-/// `[.*]` at the right end of a query line: the accent color while on, the error color for an
-/// expression that does not compile (FIND-44, FIND-46, FILES-67). Returns its area, for the mouse.
-pub(crate) fn draw_regex_button(f: &mut Frame, on: bool, bad: bool, t: &Theme, row: Rect) -> Rect {
-    let fg = if bad { t.del } else if on { t.acc } else { t.dim };
-    let style = Style::new().fg(fg).add_modifier(if on { Modifier::BOLD } else { Modifier::empty() });
-    let r = Rect { x: row.right().saturating_sub(6), width: 4, ..row };
-    f.render_widget(Paragraph::new(Line::styled("[.*]", style)), r);
-    r
-}
-
 /// The modes after the key hint `tab`, in the colors of the session buttons; the number of results
-/// of each mode, or `…` while the search runs (FIND-25, FIND-26, FIND-43). The Symbols tab stands
-/// before All while code opened the panel, with the number of its rows (NAV-29, NAV-30).
+/// of each mode, or `…` while the search runs, with `+` when a limit left out matches (FIND-25,
+/// FIND-26, FIND-43, FIND-63). The Symbols tab stands before All while code opened the panel, with
+/// the number of its rows (NAV-29, NAV-30).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     let find = app.docs.files().find();
     let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(crate::keys::Pane::List, "next_mode")), Style::new().fg(t.dim))];
@@ -104,7 +81,8 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
             (FindMode::Symbols, Some(tab), _) => format!(" {}", tab.rows().len()),
             _ if find.query().trim().is_empty() || find.query().starts_with('?') => String::new(),
             _ if find.running() => " …".into(),
-            (_, _, i) => format!(" {}", i.map_or(0, |i| find.counts()[i])),
+            (_, _, Some(i)) => format!(" {}{}", find.counts()[i], if find.cut()[i] { "+" } else { "" }),
+            (_, _, None) => String::new(),
         };
         let bg = if *m == find.mode() { t.acc } else { t.acc2 };
         spans.push(Span::styled(format!(" {}{tail} ", m.name()), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
@@ -113,17 +91,26 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     f.render_widget(Paragraph::new(Line::from(spans)), row);
 }
 
-/// The rows of the list, each item row with its index: each file, and under a match in the text
-/// its lines; in the Symbols tab, its symbols.
+/// The rows of the list, each row of a result with its index: each file, and under a match in the
+/// text its lines; the last row that searches more (FIND-63, FIND-65); in the Symbols tab, its
+/// symbols.
 fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, Option<usize>)> {
     if super::find_symbols::shows(app) {
         return super::find_symbols::lines(app, t, w);
     }
+    let find = app.docs.files().find();
     let mut lines = Vec::new();
-    for (i, item) in app.docs.files().find().items().iter().enumerate() {
-        let sel = i == app.docs.files().find().sel();
-        lines.push((item_row(app, t, item, sel, w as usize, now), Some(i)));
+    for (i, item) in find.items().iter().enumerate() {
+        lines.push((item_row(app, t, item, i == find.sel(), w as usize, now), Some(i)));
         lines.extend(item.snippets.iter().map(|s| (snippet_line(s, t), None)));
+    }
+    if find.more() {
+        let sel = find.on_more();
+        // In rank the row switches to dir (FIND-63); in dir it adds the next page (FIND-65).
+        let rank = find.order() == crate::docs::find_rules::Order::Rank;
+        let text = format!("{} to search more{}", app.keys.first(crate::keys::Pane::List, "open"), if rank { " in directory order" } else { "" });
+        let line = Line::from(vec![Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)), Span::styled(text, Style::new().fg(t.dim))]);
+        lines.push((if sel { line.style(Style::new().bg(t.sel)) } else { line }, Some(find.items().len())));
     }
     lines
 }
@@ -145,19 +132,38 @@ fn snippet_line(s: &crate::docs::grep::Snippet, t: &Theme) -> Line<'static> {
     Line::from(spans)
 }
 
-/// A row: the title, the path, and when the user opened the file (FIND-5).
+/// A row: the title, the path with its match marked in dir, and when the user opened the file
+/// (FIND-5, FIND-68).
 fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize, now: crate::core::app::At) -> Line<'static> {
     let path = crate::core::app::info::rel(app, &item.path);
     let when = item.at.map(|at| when_label(at, now.today())).unwrap_or_default();
     let pad = w.saturating_sub(item.title.width() + path.width() + when.width() + 8);
-    let line = Line::from(vec![
+    let mut line = vec![
         Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)),
         Span::styled(item.title.clone(), Style::new().fg(t.fg).add_modifier(Modifier::BOLD)),
-        Span::styled(format!("  {path}"), Style::new().fg(t.dim)),
-        Span::raw(" ".repeat(pad)),
-        Span::styled(when, Style::new().fg(t.dim)),
-    ]);
+        Span::raw("  "),
+    ];
+    line.extend(path_spans(&path, &item.path_hits, t));
+    line.extend([Span::raw(" ".repeat(pad)), Span::styled(when, Style::new().fg(t.dim))]);
+    let line = Line::from(line);
     if sel { line.style(Style::new().bg(t.sel)) } else { line }
+}
+
+/// The path, dim, with the byte ranges `hits` in the accent color (FIND-68).
+fn path_spans(path: &str, hits: &[(usize, usize)], t: &Theme) -> Vec<Span<'static>> {
+    let (dim, mark) = (Style::new().fg(t.dim), Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
+    let mut spans = Vec::new();
+    let mut at = 0;
+    for &(a, b) in hits.iter().filter(|(a, b)| a < b && *b <= path.len() && path.is_char_boundary(*a) && path.is_char_boundary(*b)) {
+        if a < at {
+            continue;
+        }
+        spans.push(Span::styled(path[at..a].to_string(), dim));
+        spans.push(Span::styled(path[a..b].to_string(), mark));
+        at = b;
+    }
+    spans.push(Span::styled(path[at..].to_string(), dim));
+    spans
 }
 
 /// The time today, the day this week, the date before.

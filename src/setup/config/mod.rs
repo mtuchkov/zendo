@@ -2,8 +2,11 @@
 
 mod agent_env;
 mod change;
+mod consent_ask;
+mod consent_save;
 mod cut;
 mod envrc;
+mod file_choice;
 mod keys_write;
 pub mod layers;
 mod lsp_write;
@@ -14,7 +17,10 @@ mod notes;
 mod paths;
 mod profile;
 mod read;
+pub mod repo_file;
 mod scan;
+mod models;
+mod stack;
 mod settings_read;
 mod sizes;
 pub mod trust;
@@ -31,9 +37,8 @@ pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
 pub use read::Problem;
-pub(crate) use settings_read::{chosen, read_settings, refuse_blind, refuse_unread};
+pub(crate) use settings_read::{chosen, read_settings, read_settings_up_to, refuse_blind, refuse_unread};
 pub use settings_read::{held_notices, untold_notices};
-
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -57,6 +62,9 @@ pub struct UserConfig {
     /// The folders that a user trusts, each with the folders in it (TRUST-3, TRUST-9).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trusted_dirs: Vec<trust::Trust>,
+    /// The answers of a user about the repository files (REPO-5, REPO-6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repo_consents: Vec<repo_file::Consent>,
     /// Node.js uses the CA certificates of the system: `zendo setup` saves it when the npm registry
     /// works only with them (ENV-5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -70,6 +78,9 @@ pub struct UserConfig {
     /// Code highlighting: the languages that are on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub highlight: Option<crate::text::highlight::Config>,
+    /// The rules of the find panel (docs/zendo/find-code.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub find: Option<crate::docs::find_rules::FindConfig>,
     /// The width of the text column, in chars: read mode wraps at it, and write mode breaks a
     /// line that is longer. Default 76; `alt-=` and `alt--` change it for a repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -101,6 +112,9 @@ pub struct UserConfig {
     /// TIPS-7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tips: Option<bool>,
+    /// The recaps that zendo writes while Claude and the user are idle; default on (WORK-18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_recap: Option<bool>,
     /// The private notes repo, when the user turned it on; `false` in a profile file turns off the
     /// one of the config (PROFILE-22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -140,13 +154,13 @@ impl UserConfig {
     /// The model that names the agent sessions of an agent of `kind`: the one of `[name_models]`,
     /// else `haiku` for Claude and `luna` for Codex (NAMES-12, NAMES-13).
     pub fn name_model(&self, kind: Kind) -> Option<String> {
-        model_of(&self.name_models, kind)
+        models::model_of(&self.name_models, kind)
     }
 
     /// The model of the key hints of an agent of `kind`: the one of `[hint_models]`, else `haiku`
     /// for Claude and `luna` for Codex (REKEY-6).
     pub fn hint_model(&self, kind: Kind) -> Option<String> {
-        model_of(&self.hint_models, kind)
+        models::model_of(&self.hint_models, kind)
     }
 
     /// The telemetry log is on: `stats`, or the old `usage`; default on (TELEM-12).
@@ -155,9 +169,9 @@ impl UserConfig {
     }
 
     pub fn load() -> Self {
-        // PROFILE-11: the profile file of the run over the config.
-        match layers::run_profile() {
-            Some(p) => layers::load(&config_path(), Some(p)).cfg,
+        // PROFILE-11, REPO-1: the files of the run over the config.
+        match layers::run_sources() {
+            Some(s) => layers::load_run(&config_path(), s).cfg,
             None => Self::load_from(&config_path()),
         }
     }
@@ -193,12 +207,12 @@ impl UserConfig {
     /// The read, the change and the write are under the lock of the file in `locks` (WRITE-17),
     /// `atomic::user_locks` in the program, so that no change of a second zendo is lost.
     pub fn update(locks: &Path, path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
-        no_file(path).and_then(|()| refuse_blind(locks, path))?;
+        change::no_file(path).and_then(|()| refuse_blind(locks, path))?;
         change::change_in_folder(locks, path, |bytes| {
             let mut cfg = Self::of_bytes(bytes);
             let before = cfg.copy();
             change(&mut cfg);
-            Ok(Some(cfg.edited(bytes, &before)?))
+            Ok(Some(change::with_head(path, bytes, cfg.edited(bytes, &before)?)))
         })
     }
 
@@ -206,7 +220,7 @@ impl UserConfig {
     /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first. The
     /// text is read and written under the lock of the file in `locks` (WRITE-17, ADR 0029).
     pub fn save_changes(&self, locks: &Path, path: &Path, before: &Self) -> Result<(), String> {
-        no_file(path)?;
+        change::no_file(path)?;
         change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before)?)))
     }
 
@@ -233,17 +247,6 @@ impl UserConfig {
         let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
         crate::atomic::in_place(locks, path, format!("{CONFIG_HEAD}{text}"))
     }
-}
-
-/// The model of `models` for an agent of `kind`, else `haiku` for Claude and `luna` for Codex.
-fn model_of(models: &BTreeMap<String, String>, kind: Kind) -> Option<String> {
-    let (id, default) = match kind {
-        Kind::Claude => ("claude", Some("haiku")),
-        Kind::Codex => ("codex", Some("luna")),
-        Kind::Other => ("other", None),
-    };
-    let name = models.get(id).map(String::as_str).or(default)?;
-    (!name.trim().is_empty()).then(|| name.trim().to_string())
 }
 
 /// Where the agent command came from, for `zendo doctor`.
@@ -289,11 +292,6 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
 #[cfg(test)]
 #[path = "properties_tests.rs"]
 mod properties;
-/// A save needs a config file: an empty path is none.
-fn no_file(path: &Path) -> Result<(), String> {
-    if path.as_os_str().is_empty() { Err("no config file".into()) } else { Ok(()) }
-}
-
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;

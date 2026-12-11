@@ -1,6 +1,7 @@
 //! The services of the runtime: workers that live as long as the program, take commands and
 //! send messages when they have something: the find worker (ADR 0017) and the process of the
 //! agent (ADR 0010).
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,7 +10,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::agent::{AgentHandle, Event};
 use crate::core::app::{Cmd, FindCmd, Msg, TermCmd};
-use crate::docs::grep::Worker;
+use super::find::Worker;
 use crate::session::{Resume, Sessions};
 
 pub struct Services {
@@ -19,7 +20,7 @@ pub struct Services {
     wake: Arc<Notify>,
     /// The worker of the find panel, started with its first command, and its walk of the files.
     finder: Option<Worker>,
-    pub(super) walk: crate::docs::grep::Walk,
+    pub(super) walk: super::find::Walk,
     /// The process of the agent, while one was started.
     agent: Option<AgentHandle>,
     /// The Claude Code sessions and the shells in their terminals.
@@ -31,17 +32,20 @@ pub struct Services {
     player: crate::music::Player,
     /// The language servers of the checkouts (ADR 0037).
     servers: super::lsp_servers::Servers,
+    /// The folder of the locks of the reads of the settings (FIND-57).
+    locks: PathBuf,
 }
 
 impl Services {
-    pub fn new(sink: UnboundedSender<Msg>) -> Self {
+    /// The services of a run whose reads of the settings take the locks of `locks`.
+    pub fn new(sink: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The player tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = sink.clone();
         let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
         let servers = super::lsp_servers::Servers::new(sink.clone());
-        Self { sink, wake: terms.changed.clone(), finder: None, walk: crate::docs::grep::walk, agent: None, terms, telemetry: Default::default(), player, servers }
+        Self { sink, wake: terms.changed.clone(), finder: None, walk: super::find::walk, agent: None, terms, telemetry: Default::default(), player, servers, locks }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -177,9 +181,12 @@ impl Services {
         let (wake, walk) = (self.wake.clone(), self.walk);
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
-            FindCmd::Walk(roots) => finder.walk(roots),
-            FindCmd::Search { seq, ask } => finder.search(seq, ask),
+            FindCmd::Walk { roots, notes, plugins, config, layers, open } => finder.walk((roots, notes, plugins, open), Some(super::find::Settings { locks: self.locks.clone(), config, layers })),
+            FindCmd::Search { seq, ask, dir } => finder.search(seq, ask, dir),
+            FindCmd::More { seq, view, want, fill, place } => finder.more(seq, view, want, fill, place),
+            FindCmd::Halt { fill } => finder.halt(fill),
             FindCmd::Stop { seq } => finder.stop(seq),
+            FindCmd::Close { seq } => finder.close(seq),
         }
         None
     }

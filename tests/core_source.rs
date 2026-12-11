@@ -29,7 +29,7 @@ const IO: [&str; 46] = [
     "std::fs", "fs::", "File::", "read_to_string", "std::process", "Command::new", "std::thread", "thread::spawn", "tokio::", "std::env",
     "env::var", "crate::atomic", "notes::load", "load_all", "UserConfig::load", "load_from(", ".exists()", ".is_file()", ".is_dir()", "metadata(",
     "read_dir", "git_branch", "select::copy", "select::paste", "paste_image(", "procs::list", "procs::stop", "group_exists", "Journal", "now_ms",
-    "proc_alive", "repo_of(", "State::load", "Logs::load", "Structure::load", "worktree::of(", "worktree::diff", "agent::spawn", "disk::look(", "disk::read(",
+    "proc_alive", "repo_of(", "State::load", "Logs::load", "Structure::load", "worktree::of(", "tree_git::diff", "agent::spawn", "disk::look(", "disk::read(",
     "search_dirs", "current_terminal", "::on_path", "stdout()", "println!", "try_recv",
 ];
 

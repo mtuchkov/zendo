@@ -1,0 +1,99 @@
+zendo snapshot 1
+frame 100 30 cursor 6 4
+|  main · docs/notes/2026-11-20-a.md                                               [music]  [sound]  |
+|                                                                                                    |
+|    tab   Notes   Docs   Code   All                                                                 |
+|                                                                                                    |
+|    /                                                                recent files    [.*] [rank]    |
+|                                                                                                    |
+|                                                                                                    |
+|      No recent files yet.                                                                          |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   FIND   alt-? keys   ↓ move   enter open   esc back   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 99 #D6D3CB #16171A - Reset
+s 2 0 1 #D6D3CB #16171A - Reset
+s 2 2 8 #8B8D94 #16171A - Reset
+s 2 9 15 #16171A #7FB4CA BOLD Reset
+s 2 16 16 #D6D3CB #16171A - Reset
+s 2 17 22 #16171A #E2B15B BOLD Reset
+s 2 23 23 #D6D3CB #16171A - Reset
+s 2 24 29 #16171A #7FB4CA BOLD Reset
+s 2 30 30 #D6D3CB #16171A - Reset
+s 2 31 35 #16171A #7FB4CA BOLD Reset
+s 2 36 99 #D6D3CB #16171A - Reset
+s 3 0 1 #D6D3CB #16171A - Reset
+s 3 2 97 #D6D3CB #1C1E22 - Reset
+s 3 98 99 #D6D3CB #16171A - Reset
+s 4 0 1 #D6D3CB #16171A - Reset
+s 4 2 5 #E2B15B #1C1E22 - Reset
+s 4 6 68 #D6D3CB #1C1E22 - Reset
+s 4 69 80 #8B8D94 #1C1E22 - Reset
+s 4 81 84 #D6D3CB #1C1E22 - Reset
+s 4 85 88 #8B8D94 #1C1E22 - Reset
+s 4 89 89 #D6D3CB #1C1E22 - Reset
+s 4 90 95 #7FB4CA #1C1E22 BOLD Reset
+s 4 96 97 #D6D3CB #1C1E22 - Reset
+s 4 98 99 #D6D3CB #16171A - Reset
+s 5 0 1 #D6D3CB #16171A - Reset
+s 5 2 97 #D6D3CB #1C1E22 - Reset
+s 5 98 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 1 #D6D3CB #16171A - Reset
+s 7 2 25 #8B8D94 #16171A - Reset
+s 7 26 99 #D6D3CB #16171A - Reset
+s 8 0 99 #D6D3CB #16171A - Reset
+s 9 0 99 #D6D3CB #16171A - Reset
+s 10 0 99 #D6D3CB #16171A - Reset
+s 11 0 99 #D6D3CB #16171A - Reset
+s 12 0 99 #D6D3CB #16171A - Reset
+s 13 0 99 #D6D3CB #16171A - Reset
+s 14 0 99 #D6D3CB #16171A - Reset
+s 15 0 99 #D6D3CB #16171A - Reset
+s 16 0 99 #D6D3CB #16171A - Reset
+s 17 0 99 #D6D3CB #16171A - Reset
+s 18 0 99 #D6D3CB #16171A - Reset
+s 19 0 99 #D6D3CB #16171A - Reset
+s 20 0 99 #D6D3CB #16171A - Reset
+s 21 0 99 #D6D3CB #16171A - Reset
+s 22 0 99 #D6D3CB #16171A - Reset
+s 23 0 99 #D6D3CB #16171A - Reset
+s 24 0 99 #D6D3CB #16171A - Reset
+s 25 0 99 #D6D3CB #16171A - Reset
+s 26 0 99 #D6D3CB #16171A - Reset
+s 27 0 99 #D6D3CB #16171A - Reset
+s 28 0 99 #2A2D33 #16171A - Reset
+s 29 0 1 #D6D3CB #16171A - Reset
+s 29 2 7 #16171A #E2B15B BOLD Reset
+s 29 8 14 #D6D3CB #16171A - Reset
+s 29 15 22 #8B8D94 #16171A - Reset
+s 29 23 23 #D6D3CB #16171A - Reset
+s 29 24 31 #8B8D94 #16171A - Reset
+s 29 32 36 #D6D3CB #16171A - Reset
+s 29 37 44 #8B8D94 #16171A - Reset
+s 29 45 47 #D6D3CB #16171A - Reset
+s 29 48 97 #8B8D94 #16171A - Reset
+s 29 98 99 #D6D3CB #16171A - Reset
+end

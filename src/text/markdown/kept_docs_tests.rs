@@ -1,4 +1,4 @@
-//! The comments of documentation in the blocks of a code file (FILES-111, FILES-112, FILES-113,
+//! The comments of documentation in the blocks of a code file (FILES-119, FILES-120, FILES-121,
 //! FILES-23).
 use super::*;
 use proptest::prelude::*;
@@ -39,7 +39,7 @@ fn commented(lines: &[&str], comments: Vec<Range<usize>>) -> Kept {
     k
 }
 
-// FILES-111, FILES-113: the lines that the server marks render with no marks and a bar, each line
+// FILES-119, FILES-121: the lines that the server marks render with no marks and a bar, each line
 // on a row of its own; the code around stays as it is.
 #[test]
 fn the_marked_lines_render_and_the_code_stays() {
@@ -54,7 +54,7 @@ fn the_marked_lines_render_and_the_code_stays() {
     assert!(k.shows_comment(3) && !k.shows_comment(7));
 }
 
-// FILES-112: with no places from the server, every comment stays as it is.
+// FILES-120: with no places from the server, every comment stays as it is.
 #[test]
 fn with_no_places_every_comment_stays() {
     let k = kept(&STORE);
@@ -73,7 +73,7 @@ fn write_mode_shows_the_source() {
     assert_eq!(k.text(), read);
 }
 
-// FILES-111, DOC-16: a change of the places renders the lines as a whole render with the new
+// FILES-119, DOC-16: a change of the places renders the lines as a whole render with the new
 // places does, also where a comment grows, shrinks or goes.
 #[test]
 fn new_places_render_as_a_render_with_them() {
@@ -86,7 +86,7 @@ fn new_places_render_as_a_render_with_them() {
     }
 }
 
-// FILES-112: a change of the text moves the comments with their lines; a comment loses the lines
+// FILES-120: a change of the text moves the comments with their lines; a comment loses the lines
 // that the change took; the version of the places stays the one that the server gave.
 #[test]
 fn a_change_of_the_text_moves_the_comments() {
@@ -100,11 +100,11 @@ fn a_change_of_the_text_moves_the_comments() {
     lines[3] = "/// Each note is a changed **file**.";
     k.update(&src(&lines), 100, None);
     assert_eq!(k.comments().0, [1..3, 4..8]);
-    // The last line of the first part, `///`, holds only marks: it has no row (FILES-111).
+    // The last line of the first part, `///`, holds only marks: it has no row (FILES-119).
     assert_eq!(k.text()[2], lines[3], "the changed line shows as it is");
 }
 
-// FILES-111, FILES-118: a comment is cut where the mark of its lines changes kind: the
+// FILES-119, FILES-125: a comment is cut where the mark of its lines changes kind: the
 // documentation of a module, of an item and of a block comment are comments of their own, also
 // when a change takes out the line between two of them.
 #[test]
@@ -124,7 +124,7 @@ fn a_change_of_mark_cuts_a_comment() {
     assert_eq!((k.comments().0, k.text()), (&[0..1, 1..2, 2..3][..], commented(&lines, one(0..3)).text()));
 }
 
-// DOC-10, FILES-111: with a limit of rows, the places render the lines up to the limit, and a
+// DOC-10, FILES-119: with a limit of rows, the places render the lines up to the limit, and a
 // window renders the rest as an edit does.
 #[test]
 fn the_places_render_up_to_the_limit() {
@@ -168,7 +168,7 @@ fn rows_of(k: &Kept, lines: Range<usize>) -> Vec<String> {
 
 const EXAMPLE: [&str; 7] = ["/// The **store**.", "///", "/// ```", "/// let s = \"a", "/// b\";", "/// ```", "/// After the *example*."];
 
-// FILES-111, DOC-16, DOC-25: places far below the window, given with the limit of the window,
+// FILES-119, DOC-16, DOC-25: places far below the window, given with the limit of the window,
 // render when a window reaches them, as a render with the places does.
 #[test]
 fn places_below_the_window_render_when_the_window_reaches_them() {
@@ -196,7 +196,7 @@ fn write_mode_shows_the_source_below_the_window() {
     assert_eq!(rows_of(&k, 495..512), lines[495..512]);
 }
 
-// FILES-111, DOC-16 (D16-8): a comment whose example is open above the window, skimmed there,
+// FILES-119, DOC-16 (D16-8): a comment whose example is open above the window, skimmed there,
 // renders as a render with the places does when a window reaches it: the closing fence closes it.
 #[test]
 fn a_skimmed_example_renders_as_the_whole_file() {
@@ -252,7 +252,7 @@ fn a_switch_of_mode_keeps_the_code_past_the_window() {
     assert!(docs.iter().all(|i| raw(&k, *i)), "the comments wait for a render");
 }
 
-// FILES-118, FILES-113: the lines of a paragraph of a comment join on the rows of the paragraph:
+// FILES-125, FILES-121: the lines of a paragraph of a comment join on the rows of the paragraph:
 // its first line starts its first row, and the row of each source line is the row of its paragraph.
 #[test]
 fn a_paragraph_of_a_comment_joins_its_lines() {
@@ -264,7 +264,7 @@ fn a_paragraph_of_a_comment_joins_its_lines() {
     assert_eq!((k.row_of_line(3), k.row_of_line(4)), (2, 3), "the row of a line in a comment");
 }
 
-// DOC-16, FILES-118: an edit inside a comment renders the whole comment again, as a render of the
+// DOC-16, FILES-125: an edit inside a comment renders the whole comment again, as a render of the
 // new text with the places of the comments after the edit does.
 #[test]
 fn an_edit_inside_a_comment_renders_as_the_whole() {
@@ -279,7 +279,7 @@ fn an_edit_inside_a_comment_renders_as_the_whole() {
     assert_eq!(k.text(), commented(&lines, one(1..5)).text());
 }
 
-// BUDGET-1, FILES-111: an edit of a file with many comments reads the marks of no comment but the
+// BUDGET-1, FILES-119: an edit of a file with many comments reads the marks of no comment but the
 // ones that the edit can join, as a key in write mode, where the comments do not show.
 #[test]
 fn an_edit_reads_the_marks_of_the_comments_it_can_join() {
@@ -314,7 +314,7 @@ fn doc_line() -> impl Strategy<Value = String> {
 proptest::proptest! {
     #![proptest_config(proptest::prelude::ProptestConfig { failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
 
-    // DOC-7, DOC-16, FILES-111, FILES-118: an edit of a code file with comments, and the places
+    // DOC-7, DOC-16, FILES-119, FILES-125: an edit of a code file with comments, and the places
     // that the server gives after it, render as the whole new text with the same places.
     #[test]
     fn any_edit_of_comments_renders_as_the_whole(old in proptest::collection::vec(doc_line(), 0..14), new in proptest::collection::vec(doc_line(), 0..6), at in 0usize..14, cut in 0usize..4, width in 10usize..50, limit in proptest::option::of(0usize..6)) {

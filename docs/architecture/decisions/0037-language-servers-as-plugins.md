@@ -10,7 +10,7 @@ sources:
   - "../../zendo/panes/code-navigation.md (NAV-1 to NAV-10)"
   - "../../zendo/panes/code-hover.md (NAV-11 to NAV-17)"
   - "../../zendo/panes/code-keys.md (NAV-18 to NAV-21)"
-  - "../../zendo/files/files-code-comments.md (FILES-111, FILES-112, FILES-114: comments with markdown, from the places that the server gives)"
+  - "../../zendo/files/files-code-comments.md (FILES-119, FILES-120, FILES-122: comments with markdown, from the places that the server gives)"
   - "../../zendo/panes/tabs.md (TABS-6, TABS-21 to TABS-23)"
   - "AGENTS.md, Code: zendo needs no utility, and starts no new program without the approval of the user"
   - "ADR 0009, ADR 0028, ADR 0031"

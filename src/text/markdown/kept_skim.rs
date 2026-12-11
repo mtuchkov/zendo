@@ -122,7 +122,7 @@ impl Kept {
     }
 
     /// The row of the source line `line`, of the last line after the end: in a code file, where a
-    /// rendered block of more lines is a comment, the row of the line in its block (FILES-113).
+    /// rendered block of more lines is a comment, the row of the line in its block (FILES-121).
     pub fn row_of_line(&self, line: usize) -> usize {
         let line = line.min(self.src.len().saturating_sub(1));
         let Some(v) = self.block_of_line(line).and_then(|i| self.view(i)) else { return 0 };

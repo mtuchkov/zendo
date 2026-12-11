@@ -133,7 +133,7 @@ fn a_heading_has_the_slug_of_github() {
     assert_eq!(slug("Über  große_Dinge"), "über--große_dinge");
 }
 
-// FILES-114: a link to a name gives the char of the name; a link to a web address or a path, or a
+// FILES-122: a link to a name gives the char of the name; a link to a web address or a path, or a
 // char out of a link, gives none.
 #[test]
 fn a_link_to_a_name_gives_the_char_of_the_name() {

@@ -7,7 +7,7 @@ sources:
   - "../../zendo/internals/document/document.md (DOC-3)"
   - "../../zendo/internals/view.md (VIEW-4)"
   - "../../zendo/internals/async-io.md (ASYNC-4)"
-  - "../../zendo/files/files-code-comments.md (FILES-111, FILES-113)"
+  - "../../zendo/files/files-code-comments.md (FILES-119, FILES-121)"
   - "../../zendo/panes/code-hover.md (NAV-11, NAV-13, NAV-17, NAV-49)"
   - "ADR 0028 (a core that decides and a runtime that does), ADR 0037 (language servers as plug-ins)"
 ---
@@ -26,9 +26,9 @@ the code from its cache (VIEW-4), and a command computes them (ASYNC-4).
 
 Two features of code navigation show code inside markdown:
 
-- **The comments with markdown in code** (FILES-111). Read mode renders a comment of documentation
+- **The comments with markdown in code** (FILES-119). Read mode renders a comment of documentation
   as a note, inside a code file. A code fence in the comment shows in the colors of its language. The
-  whole comment is one block of the code file (DOC-8), rendered as a note (FILES-118).
+  whole comment is one block of the code file (DOC-8), rendered as a note (FILES-125).
 - **The hover** (NAV-11, NAV-17). The signature of a name shows in the colors of its language, and
   the documentation as a note in read mode, with its fences in colors.
 
@@ -66,6 +66,6 @@ highlight of a code file and of the fences of a note stays in the cache of the v
 ## Verification
 
 - `src/text/markdown/doc_comment_tests.rs`: a fence in a comment takes the colors of the language
-  of the file (FILES-111, FILES-118).
+  of the file (FILES-119, FILES-125).
 - `src/core/app/code_hover_lay_tests.rs`: the signature of a hover has the colors of its language,
   and plain text has none (NAV-11, NAV-17, NAV-49).

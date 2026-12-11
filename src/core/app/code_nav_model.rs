@@ -89,7 +89,7 @@ pub enum Msg {
     Hover(hover::Msg),
     /// A message of the occurrences (NAV-28).
     Occ(occ::Msg),
-    /// A message of the comments of documentation (FILES-112).
+    /// A message of the comments of documentation (FILES-120).
     Comments(comments::Msg),
 }
 

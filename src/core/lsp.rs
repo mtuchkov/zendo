@@ -91,7 +91,7 @@ static OFF: State = State::Off;
 
 /// The kind of answer that a request waits for: the places of a name or its calls, its hover, its
 /// occurrences in its file, the symbols of the project, or the semantic tokens of a file, which
-/// give the places of its comments of documentation (FILES-112). Each kind keeps only the answer of
+/// give the places of its comments of documentation (FILES-120). Each kind keeps only the answer of
 /// its latest request (TICKET-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Want {

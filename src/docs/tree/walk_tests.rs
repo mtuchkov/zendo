@@ -15,7 +15,7 @@ fn text_scan(root: &Path) -> Scan {
 }
 
 /// A change of the disk, as another program makes it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 enum Op {
     /// A file in a folder: the folder of a list, a name, an extension.
     AddFile(usize, String, &'static str),
@@ -262,4 +262,30 @@ fn each_view_walks_its_files() {
     assert_eq!(names(&worktree.all().files), ["wt/b.md", "wt/c.rs"]);
     assert_eq!(names(&worktree.all().folders), ["wt"]);
     assert!(Walk::of(&scan(Want::Worktree { worktree: None })).is_none());
+}
+
+// FILES-101, FILES-103: a folder that another takes the place of, by a rename onto an empty folder
+// or by a delete and a new folder of the same name, is walked whole: its new files show, its old
+// ones go.
+#[test]
+fn a_folder_in_the_place_of_another_is_walked_whole() {
+    let root = folder("replaced");
+    for (path, text) in [("a/in/x.md", "x\n"), ("c/old.md", "old\n")] {
+        std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        std::fs::write(root.join(path), text).unwrap();
+    }
+    std::fs::create_dir_all(root.join("b")).unwrap();
+    let walk = Walk::of(&text_scan(&root)).unwrap();
+    let mut walked = walk.all();
+
+    std::fs::rename(root.join("a"), root.join("b")).unwrap();
+    again(&root, &walk, &mut walked, &["a", "b"]);
+    assert_eq!(walked, walk.all(), "a rename onto an empty folder");
+
+    std::fs::remove_dir_all(root.join("c")).unwrap();
+    std::fs::create_dir_all(root.join("c/new")).unwrap();
+    std::fs::write(root.join("c/new/y.md"), "y\n").unwrap();
+    again(&root, &walk, &mut walked, &["c"]);
+    assert_eq!(walked, walk.all(), "a folder made again with other files");
+    let _ = std::fs::remove_dir_all(&root);
 }

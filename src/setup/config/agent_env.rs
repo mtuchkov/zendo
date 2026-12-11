@@ -29,9 +29,18 @@ pub struct AgentEnv {
     /// The strict settings of the run with an error, and what zendo says about each: no feature
     /// that needs them runs (PROFILE-14, PROFILE-19).
     pub off: BTreeMap<String, String>,
+    /// The repository file of a trusted location: its settings are a layer of the run with the
+    /// consent of the user (REPO-1, REPO-6).
+    pub repo: Option<super::repo_file::RepoFile>,
 }
 
 impl AgentEnv {
+    /// The files of this run over the config: the profile file, the repository file and the
+    /// overrides files (REPO-1).
+    pub fn sources(&self) -> super::repo_file::Sources {
+        super::repo_file::Sources { profile: self.profile.clone(), repo: self.repo.clone() }
+    }
+
     /// The strict setting whose error keeps every agent of this run from starting, and what zendo
     /// says about it: `agent`, `env`, or `[profile_dirs]` when no `--profile` names the profile
     /// (PROFILE-14).

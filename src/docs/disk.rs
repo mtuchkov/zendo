@@ -169,7 +169,9 @@ pub fn read(locks: &Path, source: &Source) -> Option<String> {
             None => show(root, format!("HEAD:{rel}")),
         },
         Source::Main { root, doc } => show(root, format!("main:{doc}")),
-        Source::At { root, rel, rev } => crate::docs::tree::base::at_base(root, rel, rev).text,
+        // The runtime reads a file at a commit of its checkout with `runtime::tree_git_read`, before
+        // it reads any other source here.
+        Source::At { .. } => None,
     }
 }
 

@@ -66,7 +66,7 @@ pub enum Msg {
     /// The answer of a source of annotations (DOC-19, DOC-24).
     Annotated(Box<Annotated>),
     /// The comments of documentation of the code file of the note pane, from its language server
-    /// (FILES-111, FILES-112).
+    /// (FILES-119, FILES-120).
     Comments(Box<Comments>),
     /// No document shows: the model keeps no rows (DOC-2).
     NoDocument,

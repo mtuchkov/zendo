@@ -2,7 +2,6 @@
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::*;
 use crate::keys::KeySeq;
-use crate::setup::config::UserConfig;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
 /// (docs/milestones/tea-architecture.md) adds the commands of one kind of IO.
@@ -65,8 +64,8 @@ pub enum Cmd {
     /// Ring the bell of the terminal (ATTN-1).
     Ring,
     /// Read from the config file whether the user wants the tips (TIPS-7).
-    /// `profile`: the profile of the run, whose file goes over the config (PROFILE-11).
-    LoadTips { config: PathBuf, profile: Option<String> },
+    /// `layers`: the files of the run over the config (PROFILE-11, REPO-1).
+    LoadTips { config: PathBuf, layers: crate::setup::config::layers::Sources },
     /// Send the stop signal to the process group `pgid`, or the kill signal with `force`.
     StopGroup { pgid: u32, force: bool, label: String },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
@@ -85,8 +84,10 @@ pub enum Cmd {
     WorktreeDiff { root: PathBuf, wt: PathBuf, base: Option<String>, name: String },
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
-    /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1).
-    FindUncovered { root: PathBuf, declined: Vec<String> },
+    /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1),
+    /// and the file of the settings `config` and `layers` that the setting `key`, `[highlight]`,
+    /// goes to (REPO-3).
+    FindUncovered { root: PathBuf, declined: Vec<String>, key: &'static str, config: PathBuf, layers: crate::setup::config::layers::Sources },
     /// Load the syntaxes again from the plugin folder (SYNTAX-5).
     LoadSyntaxes { dir: PathBuf },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
@@ -147,11 +148,13 @@ pub enum Cmd {
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
-    /// The setting goes to the profile file of the run when it sets it, else to `config`
-    /// (PROFILE-23).
-    SetConfig { config: PathBuf, profile: Option<String>, setting: Setting },
+    /// The setting goes to the last overrides file of the run that sets it, or to the overrides
+    /// file of the run when the repository file sets it (REPO-3); else to the profile file of the
+    /// run when it sets it, else to `config` (PROFILE-23).
+    SetConfig { config: PathBuf, layers: crate::setup::config::layers::Sources, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
-    WriteKeys { config: PathBuf, profile: Option<String>, target: rekey::KeyTarget, keys: Vec<KeySeq>, word: String },
+    /// `layers`: the files of the run over the config, whose keymap it reads (REPO-1).
+    WriteKeys { config: PathBuf, layers: crate::setup::config::layers::Sources, target: rekey::KeyTarget, keys: Vec<KeySeq>, word: String },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
     Lsp(crate::core::lsp::LspCmd),
     /// Tell whose file each tab of `files` of agent session `session` shows (TABS-21, TABS-22).
@@ -161,12 +164,25 @@ pub enum Cmd {
 /// What the find panel asks of its service.
 #[derive(Clone, Debug)]
 pub enum FindCmd {
-    /// Walk the files of the roots again: the panel opens (FIND-39).
-    Walk(Vec<PathBuf>),
-    /// Search for the query with the number `seq`; the search of an older number stops (FIND-40).
-    Search { seq: u64, ask: crate::docs::grep::Ask },
+    /// Walk the files of the roots again, and read the syntaxes of the plugins of the folder and
+    /// the rules of `[find]` of the settings of `config` and the files of `layers` over it again:
+    /// the panel opens (FIND-39, FIND-57, REPO-1).
+    /// `open` numbers the open of the panel, so that the answers of an older walk do not count;
+    /// `notes` are the notes folders, for the modes of the files of dir (FIND-62).
+    Walk { roots: Vec<PathBuf>, notes: Vec<PathBuf>, plugins: PathBuf, config: PathBuf, layers: crate::setup::config::layers::Sources, open: u64 },
+    /// Search for the query with the number `seq`, in dir by pages; the search of an older number
+    /// stops (FIND-40, FIND-62).
+    Search { seq: u64, ask: crate::docs::grep::Ask, dir: Option<crate::docs::grep::DirAsk> },
+    /// The next page of dir of the query `seq`: `want` more files of the mode `view` from the place
+    /// `place` in the order of dir, where the last page ended; `fill` numbers this `more` (FIND-66,
+    /// FIND-74, FIND-75).
+    More { seq: u64, view: usize, want: usize, fill: u64, place: usize },
+    /// The mode in view changed: each `more` before the number `fill` stops (FIND-75).
+    Halt { fill: u64 },
     /// No search for now: the running one stops.
     Stop { seq: u64 },
+    /// The panel closed: the search stops, and the worker forgets the files (ADR 0038).
+    Close { seq: u64 },
 }
 
 /// Where the paste key puts the clipboard.
@@ -226,38 +242,6 @@ pub enum Own {
     Logs,
 }
 
-/// One setting of the config that a button of zendo changes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Setting {
-    Sound(bool),
-    /// `word` is what the status bar says about the change.
-    Music { on: bool, word: String },
-    TipsOff,
-    /// Add the extensions to `[highlight] declined` (SYNTAX-4).
-    Declined(Vec<String>),
-}
-
-impl Setting {
-    pub fn apply(&self, user: &mut UserConfig) {
-        match self {
-            Setting::Sound(on) => user.sound = Some(*on),
-            Setting::Music { on, .. } => user.music = Some(*on),
-            Setting::TipsOff => user.tips = Some(false),
-            Setting::Declined(exts) => user.highlight.get_or_insert_default().decline(exts),
-        }
-    }
-
-    /// The key of the setting in the config file.
-    pub fn key(&self) -> &'static str {
-        match self {
-            Setting::Sound(_) => "sound",
-            Setting::Music { .. } => "music",
-            Setting::TipsOff => "tips",
-            Setting::Declined(_) => "highlight",
-        }
-    }
-}
-
 /// The saved state changed: the runtime writes it.
 pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
     cmds.push(Cmd::Write { file: Own::State, text: app.state.text().into() });
@@ -272,3 +256,7 @@ mod order;
 #[path = "cmd_wrap.rs"]
 mod wrap;
 pub use wrap::{Visible, Wrap};
+
+#[path = "cmd_setting.rs"]
+mod setting;
+pub use setting::Setting;

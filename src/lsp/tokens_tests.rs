@@ -1,5 +1,5 @@
 //! The semantic tokens of a server, decoded with its legend, and the lines of the comments of
-//! documentation (part of FILES-111, FILES-112: the server says where they are).
+//! documentation (part of FILES-119, FILES-120: the server says where they are).
 
 use super::*;
 use serde_json::json;
@@ -52,7 +52,7 @@ fn a_token_with_a_type_out_of_the_legend_is_skipped() {
     assert_eq!(decode(&[0, 0, 2], &legend(), Encoding::Utf16, &line), [], "an incomplete token is no token");
 }
 
-// FILES-111, FILES-112: the lines of the comments of documentation are runs of lines whose token
+// FILES-119, FILES-120: the lines of the comments of documentation are runs of lines whose token
 // of documentation starts the line and reaches its end; a plain comment, a comment after code and
 // code after a comment stay as they are; the code of an example in a comment is of the comment.
 #[test]

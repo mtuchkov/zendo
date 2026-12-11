@@ -53,7 +53,7 @@ struct Found {
 /// The languages of the checkout of `place`; none outside a repository. An error in `[lsp]` is the
 /// message of the setting that is off: no server starts, and no choice is asked (PROFILE-14).
 fn found(place: &Place) -> Result<Option<Found>, String> {
-    let run = config::layers::load_in(&place.locks, &place.config, place.profile.as_deref());
+    let run = config::layers::load_in(&place.locks, &place.config, &config::layers::Sources::of_profile(place.profile.as_deref()));
     if run.off.contains_key("lsp") {
         return Err(config::layers::off_messages(&run, &place.config).remove("lsp").unwrap_or_default());
     }

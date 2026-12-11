@@ -1,7 +1,7 @@
-//! The line numbers of the note pane for a code file (FILES-113).
+//! The line numbers of the note pane for a code file (FILES-121).
 use super::*;
 
-// FILES-113, FILES-118: the lines of a joined paragraph of a rendered comment share its first row:
+// FILES-121, FILES-125: the lines of a joined paragraph of a rendered comment share its first row:
 // that row shows the number of the first of them, and the rows that go on with the paragraph show
 // none; the cursor on the paragraph lights that number.
 #[test]

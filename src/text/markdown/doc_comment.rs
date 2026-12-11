@@ -1,10 +1,10 @@
-//! The comments of documentation of a code file in read mode (FILES-111, FILES-118): a comment is
+//! The comments of documentation of a code file in read mode (FILES-119, FILES-125): a comment is
 //! one block of the code file (DOC-8). Its lines lose their comment marks, and the text renders as
 //! the markdown of a note at the indent of the comment, with a bar in the dim color at its left:
 //! the lines of a paragraph join and wrap, and a block of code, fenced or indented by four spaces,
 //! keeps its lines in the colors of the language of the file (ADR 0039); the markdown of the
 //! lines is in `doc_markdown.rs`. The row of each source line is the first row of what it renders
-//! in, so a line that starts a row shows its number (FILES-113).
+//! in, so a line that starts a row shows its number (FILES-121).
 use super::fence::{Fence, is_fence};
 use super::split::{Parse, render_logicals};
 use super::*;
@@ -56,7 +56,7 @@ impl Parse {
 /// The text of the comment line `line` with no comment marks: `*/` at its end; `///`, `//!`, `/**`,
 /// `/*!`, `//` or `/*` at its start, the marks of the C family of languages; in a block comment,
 /// a lone `*` that starts a line, before a space or the end; and the space after the mark
-/// (FILES-111).
+/// (FILES-119).
 pub fn strip(line: &str, block: bool) -> &str {
     let t = line.trim();
     let t = t.strip_suffix("*/").map_or(t, str::trim_end);
@@ -68,7 +68,7 @@ pub fn strip(line: &str, block: bool) -> &str {
 
 /// The mark that opens the comment of documentation that the line `line` starts: `///`, `//!`,
 /// `/**` or `/*!`; none for a line that goes on with a block comment. A comment ends where the
-/// kind of its mark changes: each kind documents another thing (FILES-111).
+/// kind of its mark changes: each kind documents another thing (FILES-119).
 pub(super) fn opener(line: &str) -> Option<&'static str> {
     let t = line.trim_start();
     ["///", "//!", "/**", "/*!"].into_iter().find(|m| t.starts_with(m))
@@ -109,7 +109,7 @@ fn prose(part: &[Md], width: usize, lang: &str) -> Inked {
 }
 
 /// The rows of the indented block of code `part` of a comment at `width`, as the rows of a fence
-/// in the language of the file `lang`: a line of it that looks like a fence is code too (FILES-118).
+/// in the language of the file `lang`: a line of it that looks like a fence is code too (FILES-125).
 fn code_rows(part: &[Md], width: usize, lang: &str) -> Inked {
     let lines: Vec<String> = part.iter().map(|l| l.text.clone()).collect();
     let (kinds, _) = Fence::opened(&labeled("```", lang)).go_on(&lines);
@@ -123,7 +123,7 @@ fn code_rows(part: &[Md], width: usize, lang: &str) -> Inked {
 /// The rows `r` of the markdown `md` of a comment of `n` lines as the rows of the comment: each row
 /// after the indent `indent` and the bar, the row of each line of the comment, and no words
 /// (DOC-8). A first or a last line that the markdown has not, of only marks, is on the row of the
-/// line next to it (FILES-113).
+/// line next to it (FILES-121).
 fn framed(r: Inked, n: usize, md: &[Md], indent: usize) -> Inked {
     let first = md.first().map_or(0, |l| l.line);
     let rows = (0..n).map(|i| r.rows.get(i.clamp(first, first + md.len().max(1) - 1) - first).copied().unwrap_or(0)).collect();

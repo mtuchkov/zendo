@@ -11,13 +11,14 @@ use std::path::{Path, PathBuf};
 /// the other list; `home` is the home folder, for `~/`. `locks`: the folder of the lock files of
 /// the writes (WRITE-17). Returns the file that changed; a failure changes no file (LSP-18).
 pub fn write_choice(locks: &Path, config: &Path, profile: Option<&str>, lang: &str, main: &Path, on: bool, home: &Path) -> Result<PathBuf, String> {
-    super::no_file(config)?;
-    let run = super::layers::load_in(locks, config, profile);
+    super::change::no_file(config)?;
+    let sources = super::layers::Sources::of_profile(profile);
+    let run = super::layers::load_in(locks, config, &sources);
     if let Some(off) = run.off.get("lsp") {
         return Err(format!("[lsp] has an error: {}", off.problem.error));
     }
     let merged = run.cfg.lsp.get(lang).cloned().unwrap_or_default();
-    let file = super::layers::file_for_path_in(locks, config, profile, &["lsp", lang]);
+    let file = super::layers::file_for_path_in(locks, config, &sources, &["lsp", lang]);
     super::refuse_blind(locks, &file)?;
     super::change_in_folder(locks, &file, |bytes| {
         let own = entries(bytes, &file)?;

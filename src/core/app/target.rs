@@ -56,6 +56,8 @@ pub enum Target {
     FindRegex,
     /// `[deps]` of the Symbols tab of the find panel (NAV-37).
     FindDeps,
+    /// The order button of the find panel (FIND-59).
+    FindOrder,
     FontButton,
     FontItem(usize),
     /// The answers of the music question: keep on (true), turn off.
