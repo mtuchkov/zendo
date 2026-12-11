@@ -46,22 +46,26 @@ Each value has a strength:
 
 - Prefer no motion. A terminal draws in cells, and a move of a few cells reads as a jump, not as a
   motion. A change of color or of weight shows a change of state better.
-- Merge changes. When two states would follow each other within 700 ms, show the end state only.
+- Prefer to merge changes. When two states would follow each other within 700 ms, a design that
+  shows the end state only is easier to notice (EVID-41).
 - Keep the busy mark quiet. A spinner is one cell or a few cells; it changes its glyph, not the
   brightness of an area, so it is no flash in the sense of WCAG.
 - Give time to read. A message that leaves by itself stays at least its reading time (EVID-38),
   and the user can keep it longer; a message that needs an answer stays until the answer.
 - Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
   has a setting that stops it.
-- Keep the hover still. A mark under the mouse changes only when the mouse moves onto another
-  target, not on each cell, and a move of the mouse with no button redraws nothing else. A mark
-  that changes on each cell shows states shorter than 200 ms (EVID-36) and redraws for no gain.
-- Scroll with the wheel as the specifications say: a fixed number of lines for each event, and one
-  line for each event at the rate of a trackpad, with one frame for the events that wait
-  ([Panes](../../docs/zendo/panes/panes.md), PANES-20).
+- Prefer a still hover. A design where a mark under the mouse changes only when the mouse moves
+  onto another target, not on each cell, and where a move of the mouse with no button redraws
+  little else, avoids states shorter than 200 ms (EVID-36) and redraws for no gain.
+- Scroll a pane with the wheel as PANES-20 of [Panes](../../docs/zendo/panes/panes.md) says: when
+  scroll events come faster than one each 40 ms, one line for each event, and one frame for the
+  events that wait. In a terminal, the rules of
+  [Terminal mouse](../../docs/zendo/terminal/terminal-mouse.md) apply (TERM-43 to TERM-45); whether
+  PANES-20 applies to TERM-45 is open there.
 - Keep the place of the reader as "A still view" of
   [Transcript selection](../../docs/zendo/panes/transcript-selection.md) says: a view at the end
-  of the thread follows the new rows, and a view that the user scrolled up keeps its rows.
+  of the thread follows the new rows, unless the rows are frozen: then it stays and shows `↓`; a
+  view that the user scrolled up keeps its rows.
 - Open for the user (reported on 2026-12-10): when a long piece of text comes, a view at the end
   jumps past rows that the user has not read; the slow reader needs 343 ms a word (EVID-38). A
   proposal, for a change of Transcript selection: the view follows, but the first new row stays on
