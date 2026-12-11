@@ -389,14 +389,30 @@ fn a_long_run_of_equal_lines_asks_at_once() {
 }
 
 // WRITE-12 (S74-33): a text too large for the tables, with a change on each side every three
-// lines, asks in bounded time: the merge does not scan the hunks of each gap again.
+// lines, asks in bounded time: the merge does not scan the hunks of each gap again. The bound is
+// the growth, not a time of the wall clock, which a heavy load of the machine stretches: a text
+// ten times as long takes at most 40 times as long (linear work gives about 10, a scan of each gap
+// again about 100), measured in the same moment. Both sizes are too large for the tables.
 #[test]
 fn a_large_text_with_many_changes_asks_in_bounded_time() {
-    let base: Vec<String> = (0..90_000).map(|i| format!("a{i}")).collect();
-    let side = |every: usize| base.iter().enumerate().map(|(i, l)| if i % 3 == every { format!("{l} x") } else { l.clone() }).collect::<Vec<_>>().join("\n");
-    let start = std::time::Instant::now();
-    assert_eq!(merge3_edits(&base.join("\n"), &side(0), &side(1)), None);
-    assert!(start.elapsed() < std::time::Duration::from_secs(3), "{:?}", start.elapsed());
+    let time = |lines: usize| {
+        let base: Vec<String> = (0..lines).map(|i| format!("a{i}")).collect();
+        let side = |every: usize| base.iter().enumerate().map(|(i, l)| if i % 3 == every { format!("{l} x") } else { l.clone() }).collect::<Vec<_>>().join("\n");
+        let (base, mine, theirs) = (base.join("\n"), side(0), side(1));
+        let start = std::time::Instant::now();
+        assert_eq!(merge3_edits(&base, &mine, &theirs), None);
+        start.elapsed()
+    };
+    // The least of three runs of each size, one after the other: a pause of the process under
+    // load stretches one run, not the least of three.
+    let (mut small, mut large) = (std::time::Duration::MAX, std::time::Duration::MAX);
+    for _ in 0..3 {
+        small = small.min(time(9_000));
+        large = large.min(time(90_000));
+    }
+    let small = small.max(std::time::Duration::from_millis(1));
+    assert!(large < small * 40, "90 000 lines: {large:?}, 9 000 lines: {small:?}");
+    assert!(large < std::time::Duration::from_secs(60), "{large:?}");
 }
 
 /// Each text of up to `most` lines of `pool`.

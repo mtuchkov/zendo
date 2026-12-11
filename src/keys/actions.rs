@@ -289,4 +289,9 @@ pub const ACTIONS: &[Action] = &[
     a(Tools, Features, "toggle", "turn a checkbox on or off"),
     a(Tools, Features, "confirm", "turn a checkbox on or off, or run a tool"),
     a(Tools, View, "back", "back to the input"),
+    // code
+    a(Code, Navigation, "definition", "the definition of the name under the cursor"),
+    a(Code, Navigation, "type_definition", "the definition of the type of the name under the cursor"),
+    a(Code, Navigation, "implementations", "the implementations of the trait or the method under the cursor"),
+    a(Code, Navigation, "references", "the places that use the name under the cursor"),
 ];

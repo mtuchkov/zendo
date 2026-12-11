@@ -38,13 +38,20 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
         Overlay::BasePick => super::base_pick::base_pick_rect(app, screen),
         Overlay::ChipView => chat_area(rows).and_then(|chat| super::chip_view::chip_view_rect(app, chat)).unwrap_or_default(),
+        // The list of places stands over the note pane (NAV-6).
+        Overlay::Places => super::code_places::places_rect(app, pane_area(rows, Focus::Note).unwrap_or(screen)),
     }
 }
 
 /// The area of the chat pane, while it is on the screen.
 fn chat_area(rows: Option<&Rows>) -> Option<Rect> {
+    pane_area(rows, Focus::Claude)
+}
+
+/// The area of the pane `focus`, while it is on the screen.
+fn pane_area(rows: Option<&Rows>, focus: Focus) -> Option<Rect> {
     match &rows?.body {
-        Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| *area),
+        Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == focus).map(|(_, area)| *area),
     }
 }
 

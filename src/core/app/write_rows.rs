@@ -59,8 +59,18 @@ impl RowSpan {
         self.indent + self.chars.iter().take_while(|(p, _)| *p < pos).map(|(_, ch)| crate::text::editor::char_width(*ch)).sum::<usize>()
     }
 
+    /// The source position of the char at a column that is no space; none past the end of the row.
+    pub(crate) fn char_at(&self, x: usize) -> Option<(usize, usize)> {
+        let mut w = self.indent;
+        let at = self.chars.iter().find(|(_, ch)| {
+            w += crate::text::editor::char_width(*ch);
+            w > x
+        });
+        at.filter(|(_, ch)| !ch.is_whitespace() && x >= self.indent).map(|(p, _)| *p)
+    }
+
     /// The source position at a column: the char there, or the last place on the row.
-    fn at_x(&self, x: usize) -> (usize, usize) {
+    pub(crate) fn at_x(&self, x: usize) -> (usize, usize) {
         let mut w = self.indent;
         for (p, ch) in &self.chars {
             let cw = crate::text::editor::char_width(*ch);

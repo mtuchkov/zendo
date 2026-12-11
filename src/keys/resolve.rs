@@ -21,6 +21,12 @@ pub fn typed(key: &KeyEvent) -> Option<char> {
     }
 }
 
+/// A key that a text could take: no function key, and no `ctrl` or `alt`. In write mode the layer
+/// `code` takes only the other keys, so that typing stays (NAV-18).
+pub fn may_type(key: &KeyEvent) -> bool {
+    !matches!(key.code, KeyCode::F(_)) && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+}
+
 /// The key without its modifiers: a key with a modifier and no action of its own does what the
 /// plain key does where text is edited (TEXT-1).
 pub fn plain(key: &KeyEvent) -> KeyEvent {

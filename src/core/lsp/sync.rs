@@ -81,6 +81,20 @@ impl Lsp {
         out.push(Out::Do(LspCmd::Send(Run { key, start: server.start }, client::Cmd::Ask { ticket, kind, path, line, column })));
     }
 
+    /// The request of the kind `want` that waits is not wanted any more: its server forgets it,
+    /// and a late answer to it changes nothing (NAV-7, TICKET-7).
+    pub(super) fn cancel_ask(&mut self, want: Want, out: &mut Vec<Out>) {
+        if let Some(old) = self.latest_mut(want).cancel() {
+            self.cancel(code(want, old.number()), out);
+        }
+    }
+
+    /// The server of the file `path` runs and took its first event: navigation in the file asks it
+    /// (NAV-1, LSP-3).
+    pub fn serves(&self, path: &Path) -> bool {
+        self.key_of(path).and_then(|k| self.servers.get(&k)).is_some_and(synced)
+    }
+
     /// The request `ticket` is not wanted any more: its server forgets it.
     fn cancel(&mut self, ticket: u64, out: &mut Vec<Out>) {
         let Some((key, server)) = self.servers.iter_mut().find(|(_, s)| s.asks.contains_key(&ticket)) else {

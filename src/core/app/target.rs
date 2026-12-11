@@ -22,6 +22,8 @@ pub enum Target {
     /// (FILES-91, FILES-92).
     TreeBase,
     BaseRow(usize),
+    /// A row of the list of places of code navigation (NAV-6).
+    PlaceRow(usize),
     /// `[→]` or `[←]` of a moved file in the worktree changed view, with the place it leads to
     /// (FILES-84 to FILES-86).
     TreeMove(PathBuf),

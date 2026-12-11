@@ -32,10 +32,13 @@ pub enum Pane {
     Tip,
     /// The chat tools under the chat input, while the cursor is on them (TOOLS-7).
     Tools,
+    /// Code navigation: a layer over `read` and `write` while the note pane shows a code file whose
+    /// language server runs (NAV-2, NAV-18).
+    Code,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 17] = [Pane::Global, Pane::Read, Pane::Write, Pane::Chat, Pane::Selected, Pane::Field, Pane::Transcript, Pane::Tree, Pane::Delta, Pane::Session, Pane::List, Pane::Theme, Pane::Question, Pane::Date, Pane::Chip, Pane::Tip, Pane::Tools];
+    pub const ALL: [Pane; 18] = [Pane::Global, Pane::Read, Pane::Write, Pane::Chat, Pane::Selected, Pane::Field, Pane::Transcript, Pane::Tree, Pane::Delta, Pane::Session, Pane::List, Pane::Theme, Pane::Question, Pane::Date, Pane::Chip, Pane::Tip, Pane::Tools, Pane::Code];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -56,6 +59,7 @@ impl Pane {
             Pane::Chip => "chip",
             Pane::Tip => "tip",
             Pane::Tools => "tools",
+            Pane::Code => "code",
         }
     }
 

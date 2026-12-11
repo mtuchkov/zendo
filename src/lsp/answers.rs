@@ -7,12 +7,14 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// A place in a file: `line` counts from 0, as the lines of a text of zendo and of the protocol do,
-/// and `column` is a char of the line, as the cursor of zendo is.
+/// and `column` is a char of the line, as the cursor of zendo is. `text` is the text of the line,
+/// for the list of places (NAV-6): empty where zendo has no such line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub path: PathBuf,
     pub line: usize,
     pub column: usize,
+    pub text: String,
 }
 
 /// The text of a line of a file, as zendo has it: the text of the note pane for an open file, else
@@ -30,14 +32,14 @@ pub fn places(result: &Value, encoding: Encoding, lines: &Lines) -> Vec<Place> {
     }
 }
 
-/// The files of the places of an answer whose columns need the text of their line: the column 0
-/// is the same in every encoding.
+/// The files of the places of an answer: a column needs the text of its line, and the list of the
+/// places shows the text of each line (NAV-6).
 pub fn files(result: &Value) -> Vec<PathBuf> {
     let list = match result {
         Value::Array(list) => list.iter().collect(),
         other => vec![other],
     };
-    let mut out: Vec<PathBuf> = list.into_iter().filter_map(spot).filter(|(_, _, units)| *units > 0).map(|(path, _, _)| path).collect();
+    let mut out: Vec<PathBuf> = list.into_iter().filter_map(spot).map(|(path, _, _)| path).collect();
     out.sort();
     out.dedup();
     out
@@ -57,8 +59,9 @@ fn spot(v: &Value) -> Option<(PathBuf, usize, u32)> {
 
 fn place(v: &Value, encoding: Encoding, lines: &Lines) -> Option<Place> {
     let (path, line, units) = spot(v)?;
-    let column = lines(&path, line).map_or(units as usize, |text| from_server(&text, units, encoding));
-    Some(Place { path, line, column })
+    let text = lines(&path, line);
+    let column = text.as_deref().map_or(units as usize, |text| from_server(text, units, encoding));
+    Some(Place { path, line, column, text: text.unwrap_or_default() })
 }
 
 /// The markdown of a hover: a `MarkupContent` of markdown gives its value, one of plain text a

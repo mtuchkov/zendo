@@ -28,6 +28,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
             Overlay::ChipView => return wheel_rows(&p).into_iter().for_each(|by| crate::core::app::chip_keys::scroll_chip_view(app, cmds, crate::core::app::ChipMove::Rows(by))),
             // The wheel moves the list of the changes of the question of a backup (S77-3).
             Overlay::Conflict if !down => return wheel_rows(&p).into_iter().for_each(|by| super::conflict::scroll_conflict(app, cmds, by)),
+            Overlay::Places => return super::code_nav::mouse_places(app, cmds, &p),
             Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => {}
             _ if !down => return,
             question => {
@@ -199,51 +200,6 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
 }
 
-/// A button of the top line, of the find panel or of the note. True when the click hit one.
-fn click_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    if p.on(&Target::Music) {
-        crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Toggle);
-    } else if p.on(&Target::FindRegex) {
-        if app.overlays.has(Overlay::Find) { crate::core::app::find::toggle_find_regex(app, cmds) } else { drop(super::tree::tree(app, cmds, crate::core::app::TreeMsg::FilterRegex)) }
-    } else if p.on(&Target::Sound) {
-        crate::core::app::attention::attention_msg(app, cmds, crate::core::attention::Msg::ToggleSound);
-    } else if p.on(&Target::Spec) {
-        crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Read, "to_spec");
-        crate::core::app::spec::note_to_spec(app, cmds);
-    } else if p.on(&Target::Upgrade) {
-        crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Read, "upgrade");
-        crate::core::app::upgrade::version_msg(app, cmds, crate::core::version::Msg::Upgrade);
-    } else {
-        return false;
-    }
-    true
-}
-
-/// A button of the chat panel: a session, a new terminal, the background line (BG-3, BG-8, BG-11), or
-/// the play button of a shell block. True when the click hit one.
-fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
-        crate::core::app::count::count_session_button(app, cmds, n);
-        if n < SESSIONS { crate::core::app::chat::switch_session(app, cmds, n) } else { crate::core::app::terminal::open_terminal(app, cmds, n - SESSIONS) }
-    } else if let Some((key, close)) = p.find(|t| if let Target::SideTab(key, close) = t { Some((key.clone(), *close)) } else { None }) {
-        crate::core::app::side_chat::click_side_tab(app, cmds, key, close);
-    } else if p.on(&Target::NewTerminal) {
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::New));
-    } else if p.on(&Target::BgToggle) {
-        crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::ToggleList);
-    } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
-        use crate::core::background::Msg as Bg;
-        let at = app.now.instant;
-        crate::core::app::background::background_msg(app, cmds, if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
-    } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
-        crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Global, "terminal");
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Put { command: cmd, run: false }));
-    } else {
-        return false;
-    }
-    true
-}
-
 /// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
 /// input, and to the transcript only for a click in it (PANES-46).
 fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
@@ -298,3 +254,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         None => {}
     }
 }
+
+#[path = "mouse_buttons.rs"]
+mod buttons;
+use buttons::{click_button, click_panel_button};

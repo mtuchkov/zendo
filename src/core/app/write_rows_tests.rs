@@ -35,3 +35,17 @@ fn the_spans_of_a_long_line_take_linear_time() {
     assert_eq!(spans.len(), 2_500);
     assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
 }
+
+// NAV-1: a ctrl-click asks only for a char of the row that is no space: none in the indent, on a
+// space, or past the end of the row.
+#[test]
+fn only_a_char_that_is_no_space_is_under_the_pointer() {
+    let src = lines("    let 漢 = x;");
+    let s = spans(&src, 0, &[(0, (0, 0), 0)], &[0]);
+    assert_eq!(s[0].char_at(4), Some((0, 4)));
+    assert_eq!(s[0].char_at(8), Some((0, 8)), "a wide char takes two columns");
+    assert_eq!(s[0].char_at(9), Some((0, 8)));
+    assert_eq!((s[0].char_at(1), s[0].char_at(7), s[0].char_at(10)), (None, None, None), "the indent and spaces");
+    assert_eq!(s[0].char_at(15), None, "past the end of the row");
+    assert_eq!(s[0].at_x(15), (0, 14), "where a click past the end puts the cursor");
+}

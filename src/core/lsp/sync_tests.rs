@@ -127,3 +127,29 @@ fn the_held_document_moves_to_its_new_server() {
     let open = client::Cmd::Open { path: wt.clone(), text: "text".into() };
     assert_eq!(all, [(key(0, "rust"), open.clone()), (key(0, "rust"), client::Cmd::Close { path: wt.clone() }), (key(1, "rust"), open)]);
 }
+
+// NAV-7: a cancel of the kind that waits tells its server, and a late answer to it does not count;
+// a cancel with no request that waits sends nothing.
+#[test]
+fn a_cancel_drops_the_request_that_waits() {
+    let mut l = ready_rust();
+    let asked = sent(&l.update(Msg::Ask { kind: Kind::Definition, path: main_rs(), line: 0, column: 0, at: at(1) }));
+    let [client::Cmd::Ask { ticket, .. }] = asked[..] else { panic!() };
+    assert_eq!(sent(&l.update(Msg::Cancel(Want::Places))), [client::Cmd::Cancel { ticket }]);
+    assert!(!l.waiting(Want::Places));
+    let late = event(&mut l, &key(0, "rust"), client::Event::Answer { ticket, answer: Answer::Places(Vec::new()) }, 2);
+    assert!(late.is_empty() && l.answer(Want::Places).is_none());
+    assert!(l.update(Msg::Cancel(Want::Places)).is_empty());
+}
+
+// NAV-1, LSP-3: navigation in a file asks its server only while the server runs and took its first
+// event: not for a file of no language, nor before the start or after a failure.
+#[test]
+fn a_file_is_served_while_its_server_runs() {
+    let mut l = ready_rust();
+    assert!(l.serves(&main_rs()));
+    assert!(!l.serves(&checkout(0).join("a.md")), "no language");
+    assert!(!l.serves(&checkout(0).join("a.toy")), "the server of toy has not answered yet");
+    event(&mut l, &key(0, "rust"), failed(), 2);
+    assert!(!l.serves(&main_rs()), "a failed server");
+}

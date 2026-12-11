@@ -93,3 +93,19 @@ fn an_empty_list_removes_the_keys() {
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(map.key(Pane::Read, "ask"), None);
 }
+
+/// NAV-18, NAV-20, REKEY-3: the layer `code` stands over `read` and `write`: a key of `code`
+/// clashes for an action of read mode or write mode, as it would hide it in a code file; a key of
+/// write mode or of `selection` clashes for an action of `code`, which write mode keeps; a key of
+/// read mode is free for `code`, which hides it on purpose, as `g d` and `K` do.
+#[test]
+fn the_keys_of_code_clash_with_read_and_write() {
+    let map = Keymap::defaults();
+    assert_eq!(clash(&map, Pane::Read, "ask", key("f12")), Some(Clash::Taken(Pane::Code, "definition")));
+    assert_eq!(clash(&map, Pane::Write, "bold", key("f12")), Some(Clash::Taken(Pane::Code, "definition")));
+    let save = map.owner(Pane::Write, key("ctrl-b")).expect("ctrl-b has an action in write");
+    assert_eq!(clash(&map, Pane::Code, "references", key("ctrl-b")), Some(Clash::Taken(Pane::Write, save)));
+    assert!(related(Pane::Code).contains(&Pane::Selected), "a key of `selection` comes before the layer in write mode");
+    assert!(map.owner(Pane::Read, key("K")).is_some(), "K selects up in read mode");
+    assert_eq!(clash(&map, Pane::Code, "references", key("K")), None, "a key of `code` hides a key of read mode");
+}

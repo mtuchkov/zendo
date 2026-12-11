@@ -2,9 +2,9 @@
 //! the servers what a step leaves, the news of the runtime and the requests of navigation, and
 //! does what they ask: a command, a word in the flash line (COMP-3, COMP-5).
 //!
-//! For navigation (stage 3): a request that ends because its server stopped or failed comes as
-//! `Answer::Failed`. When the checkout of that server is not the active one any more, the user left
-//! it: navigation drops that answer quietly, with no word in the flash line.
+//! Navigation (`code_nav.rs`) takes each answer of its kind: a request that ends because its
+//! server stopped or failed comes as `Answer::Failed`. When the user left the document of the
+//! request, navigation drops that answer quietly, with no word in the flash line.
 use super::*;
 use crate::core::lsp::{Held, LspCmd, Msg as LspMsg, News, Out as LspOut, Seen, Shows, Want};
 use crate::lsp::client::{self, Answer, Kind};
@@ -22,6 +22,7 @@ fn checkout_of(app: &App, n: usize) -> PathBuf {
 /// The end of each step: the servers follow the active checkout, the document and the text of the
 /// note pane, and the time.
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
+    crate::core::app::code_nav::follow(app, cmds);
     let seen = seen(app);
     let outs = app.lsp.update(LspMsg::Follow(seen));
     apply(app, cmds, outs);
@@ -54,8 +55,7 @@ fn apply(app: &mut App, cmds: &mut Commands, outs: Vec<LspOut>) {
         match out {
             LspOut::Do(command) => cmds.push(Cmd::Lsp(command)),
             LspOut::Say(text) => crate::core::app::info::flash(app, text),
-            // Navigation takes the answer from `answer` (stage 3 of the plan).
-            LspOut::Answered(_) => {}
+            LspOut::Answered(want) => crate::core::app::code_nav::answered(app, cmds, want),
         }
     }
 }
@@ -72,6 +72,12 @@ pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: 
     let asked = outs.iter().any(|out| matches!(out, LspOut::Do(LspCmd::Send(_, client::Cmd::Ask { .. }))));
     apply(app, cmds, outs);
     asked
+}
+
+/// The request of the kind `want` that waits is not wanted any more (NAV-7).
+pub(crate) fn cancel(app: &mut App, cmds: &mut Commands, want: Want) {
+    let outs = app.lsp.update(LspMsg::Cancel(want));
+    apply(app, cmds, outs);
 }
 
 /// The latest answer of the kind `want` (TICKET-2).

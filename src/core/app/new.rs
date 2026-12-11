@@ -72,6 +72,15 @@ pub struct Machine {
     pub ask_again: Vec<String>,
 }
 
+/// The buttons and floats save their settings in the config file (LOFI-8, ATTN-8, TIPS-7); the
+/// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
+fn settings_file(app: &mut App, cmds: &mut Commands, at: At) {
+    app.music.config.clone_from(&app.cfg.user_config);
+    app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
+    log_trust(app, cmds);
+}
+
 /// TRUST-10: the records of the trust that zendo found, in the log of the repository.
 fn log_trust(app: &App, cmds: &mut Commands) {
     if !app.cfg.agent_env.trusted.is_empty() {
@@ -138,12 +147,9 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         step_read: Default::default(),
         write_failed: Vec::new(),
         lsp: crate::core::app::lsp::of_config(user),
+        nav: Default::default(),
     };
-    // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
-    app.music.config.clone_from(&app.cfg.user_config);
-    app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
-    crate::core::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
-    log_trust(&app, cmds);
+    settings_file(&mut app, cmds, at);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
     crate::core::app::files::reload(&mut app, cmds);

@@ -11,7 +11,7 @@ fn lines(path: &Path, line: usize) -> Option<String> {
 }
 
 fn at(path: &str, line: usize, column: usize) -> Place {
-    Place { path: path.into(), line, column }
+    Place { path: path.into(), line, column, text: lines(Path::new(path), line).unwrap_or_default() }
 }
 
 fn range(line: u32, character: u32) -> serde_json::Value {
@@ -78,12 +78,15 @@ fn a_hover_with_nothing_is_none() {
     assert_eq!(hover_text(&json!({"contents": {"kind": "markdown", "value": "  "}})), None);
 }
 
+// NAV-6: the list of the places shows the text of each line, also of a place at the column 0.
 #[test]
-fn the_files_whose_columns_need_their_text() {
+fn the_files_of_the_places_give_the_text_of_their_lines() {
     let list = json!([
         {"uri": "file:///r/c.rs", "range": range(3, 4)},
         {"uri": "file:///r/d.rs", "range": range(1, 0)},
         {"targetUri": "file:///r/c.rs", "targetSelectionRange": range(2, 2)},
     ]);
-    assert_eq!(files(&list), [std::path::PathBuf::from("/r/c.rs")], "a column 0 needs no text");
+    assert_eq!(files(&list), [std::path::PathBuf::from("/r/c.rs"), std::path::PathBuf::from("/r/d.rs")]);
+    let one = json!({"uri": "file:///r/b.rs", "range": range(1, 0)});
+    assert_eq!(places(&one, Encoding::Utf8, &lines)[0].text, "    漢 Store");
 }

@@ -90,6 +90,7 @@ pub(crate) mod conflicts;
 pub mod conflict;
 mod docs_calls;
 pub mod lsp;
+pub mod code_nav;
 pub use crate::core::chat_input::{ComposerMsg, ComposerOut};
 pub use writes::writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
 pub use work::work_msg::{Msg as WorkMsg, Out as WorkOut};
@@ -286,6 +287,8 @@ pub struct App {
     write_failed: Vec<Own>,
     /// The language servers of the checkouts (ADR 0037).
     lsp: crate::core::lsp::Lsp,
+    /// Code navigation: the request that waits and the list of places (NAV-6, NAV-7).
+    nav: code_nav::Nav,
 }
 
 pub const ALL_KEY: &str = "(all notes)";

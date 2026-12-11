@@ -66,6 +66,7 @@ impl Frame<'_> {
         out.extend(self.conflict_answers.into_iter().flat_map(|(keep, file)| [(keep, Target::ConflictAnswer(true)), (file, Target::ConflictAnswer(false))]));
         out.extend(self.conflict_explain.map(|button| (button, Target::ConflictExplain)));
         out.extend(self.base_rows.iter().map(|(area, i)| (*area, Target::BaseRow(*i))));
+        out.extend(self.place_rows.iter().map(|(area, i)| (*area, Target::PlaceRow(*i))));
         out.extend(self.music_answers.into_iter().flat_map(|(keep, off)| [(keep, Target::MusicAnswer(true)), (off, Target::MusicAnswer(false))]));
         out.extend(self.watch_limit_answers.iter().flatten().map(|(area, answer)| (*area, Target::WatchLimitAnswer(*answer))));
         out.extend(self.codex_answers.iter().map(|(area, answer)| (*area, Target::CodexAnswer(*answer))));

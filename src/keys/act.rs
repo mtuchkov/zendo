@@ -210,6 +210,14 @@ acts!(
     }
 );
 
+acts!(
+    /// The actions of code navigation (NAV-2).
+    CodeAct {
+        Definition = "definition", TypeDefinition = "type_definition",
+        Implementations = "implementations", References = "references",
+    }
+);
+
 /// An enum of the actions of one pane: the keymap gives one of them for a key (`Keymap::get`).
 pub trait PaneAct: Copy + Sized {
     const PANE: Pane;
@@ -267,7 +275,7 @@ act_of_panes!(
     Global: GlobalAct, Read: ReadAct, Write: WriteAct, Chat: ChatAct, Selected: SelectedAct,
     Field: FieldAct, Transcript: TranscriptAct, Tree: TreeAct, Delta: DeltaAct,
     Session: SessionAct, List: ListAct, Theme: ThemeAct, Question: QuestionAct, Date: DateAct,
-    Chip: ChipAct, Tip: TipAct, Tools: ToolsAct,
+    Chip: ChipAct, Tip: TipAct, Tools: ToolsAct, Code: CodeAct,
 );
 
 #[cfg(test)]

@@ -425,3 +425,13 @@ confirm = ["enter"]  # turn a checkbox on or off, or run a tool
 
 # panes and view
 back = ["esc"]  # back to the input
+
+[code]
+# Code navigation in a code file whose language server runs: these keys come before the keys of
+# read mode; in write mode only a key with ctrl or alt, or a function key, so that typing stays.
+
+# navigation
+definition = ["f12"]  # the definition of the name under the cursor
+type_definition = []  # the definition of the type of the name under the cursor
+implementations = []  # the implementations of the trait or the method under the cursor
+references = []  # the places that use the name under the cursor

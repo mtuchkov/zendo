@@ -81,7 +81,9 @@ fn the_default_keymap_file_names_every_action() {
     let file: KeyConfig = toml::from_str(DEFAULT_KEYMAP).expect("the default keymap parses");
     for a in ACTIONS {
         let keys = file.get(a.pane.name()).and_then(|m| m.get(a.name)).unwrap_or_else(|| panic!("{}.{} is not in the keymap file", a.pane.name(), a.name));
-        assert!(!keys.list().is_empty());
+        // Of code navigation only `code.definition` has a default key yet (NAV-9).
+        let keyless = a.pane == Pane::Code && a.name != "definition";
+        assert!(keyless || !keys.list().is_empty(), "{}.{} has no key", a.pane.name(), a.name);
     }
     let (_, problems) = Keymap::new(Some(&file), &KeyConfig::new());
     assert!(problems.is_empty(), "{problems:?}");
@@ -196,4 +198,16 @@ fn the_old_session_numbers_get_a_problem() {
     let new: KeyConfig = toml::from_str("[global]\nsession_0 = \"f6\"\nsession_1 = \"f7\"\n").unwrap();
     let (_, problems) = Keymap::new(None, &new);
     assert!(problems.is_empty(), "{problems:?}");
+}
+
+// NAV-9: `F12` is the default key of `code.definition`, and no other action of `code` or of the
+// panes under it has it.
+#[test]
+fn f12_opens_the_definition() {
+    let k = Keymap::defaults();
+    let f12 = ev(KeyCode::F(12), KeyModifiers::NONE);
+    assert_eq!(k.action(Pane::Code, &f12), Some("definition"));
+    for pane in [Pane::Read, Pane::Write, Pane::Global] {
+        assert_eq!(k.action(pane, &f12), None, "{pane:?}");
+    }
 }

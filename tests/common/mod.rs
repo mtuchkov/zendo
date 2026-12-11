@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub mod claude;
+pub mod lsp;
 pub mod rekey;
 
 use ratatui::Terminal;

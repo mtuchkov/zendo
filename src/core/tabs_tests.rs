@@ -225,3 +225,18 @@ fn the_jumps_of_a_file_in_a_renamed_folder_follow_it() {
     assert_eq!(t.last_jump("docs/g/a.md").map(|j| (j.back.path.as_str(), j.line)), Some(("docs/g/a.md", 10)));
     assert_eq!(t.last_jump("docs/fx/a.md").map(|j| j.line), Some(20));
 }
+
+#[test]
+fn a_definition_in_another_tab_leads_back_to_the_tab_of_the_name() {
+    // NAV-3, JUMP-5, TABS-14: the way back of the document of a definition leads to the place of
+    // the name in another document, one step at a time, and follows a rename of either document.
+    let mut t = tabs(&["src/main.rs", "src/store.rs"], 1);
+    let from = LastDoc { path: "src/main.rs".into(), row: 3, col: 8, ..LastDoc::default() };
+    t.update(Msg::JumpTo { doc: "src/store.rs".into(), jump: Jump { back: from, line: 7 } });
+    assert_eq!(t.last_jump("src/store.rs").map(|j| (j.line, j.back.path.as_str())), Some((7, "src/main.rs")));
+    assert!(t.last_jump("src/main.rs").is_none(), "the way back belongs to the document of the definition");
+    t.update(Msg::Rename { old: "src/main.rs".into(), new: "src/app.rs".into() });
+    let jump = back(&mut t, "src/store.rs").expect("the way back");
+    assert_eq!((jump.back.path.as_str(), jump.back.row, jump.back.col), ("src/app.rs", 3, 8));
+    assert!(back(&mut t, "src/store.rs").is_none());
+}

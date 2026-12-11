@@ -47,7 +47,7 @@ async fn a_second_ask_with_a_ticket_cancels_the_first() {
     conn.incoming(answer(1, "/zendo-conn-test/b.rs", 0)).await.unwrap();
     assert!(events.try_recv().is_err(), "the answer of the first request is dropped");
     conn.incoming(answer(2, "/zendo-conn-test/c.rs", 0)).await.unwrap();
-    let place = Place { path: "/zendo-conn-test/c.rs".into(), line: 0, column: 0 };
+    let place = Place { path: "/zendo-conn-test/c.rs".into(), line: 0, column: 0, text: String::new() };
     assert_eq!(events.try_recv().unwrap(), Event::Answer { ticket: 1, answer: Answer::Places(vec![place]) });
 }
 
@@ -63,7 +63,7 @@ async fn an_answer_counts_in_the_text_of_its_request() {
     let got = sent(&mut frames);
     assert_eq!(got[1]["params"]["position"]["character"], 3, "char 2 is byte 3");
     conn.incoming(answer(got[1]["id"].as_u64().unwrap(), path, 3)).await.unwrap();
-    let place = Place { path: path.into(), line: 0, column: 2 };
+    let place = Place { path: path.into(), line: 0, column: 2, text: "é x".into() };
     assert_eq!(events.try_recv().unwrap(), Event::Answer { ticket: 7, answer: Answer::Places(vec![place]) });
 }
 
@@ -86,8 +86,8 @@ async fn place_of(conn: &mut Conn, frames: &mut Queue, events: &mut UnboundedRec
     events.try_recv().unwrap()
 }
 
-fn units(path: &Path, column: usize) -> Event {
-    Event::Answer { ticket: 9, answer: Answer::Places(vec![Place { path: path.into(), line: 0, column }]) }
+fn units(path: &Path, column: usize, text: &str) -> Event {
+    Event::Answer { ticket: 9, answer: Answer::Places(vec![Place { path: path.into(), line: 0, column, text: text.into() }]) }
 }
 
 // A place in a file that is no regular file, or too large, keeps the column of the server: zendo
@@ -106,10 +106,10 @@ async fn a_fifo_and_a_large_file_give_no_text() {
     let (mut conn, mut frames, mut events) = conn();
     let limit = std::time::Duration::from_secs(20);
     let got = tokio::time::timeout(limit, place_of(&mut conn, &mut frames, &mut events, &fifo, 3)).await.expect("a FIFO does not stop the connection");
-    assert_eq!(got, units(&fifo, 3));
-    assert_eq!(place_of(&mut conn, &mut frames, &mut events, &large, 3).await, units(&large, 3));
-    assert_eq!(place_of(&mut conn, &mut frames, &mut events, &small, 3).await, units(&small, 2), "a regular file gives its text");
-    assert_eq!(place_of(&mut conn, &mut frames, &mut events, &dir, 3).await, units(&dir, 3), "a folder has no text");
+    assert_eq!(got, units(&fifo, 3, ""));
+    assert_eq!(place_of(&mut conn, &mut frames, &mut events, &large, 3).await, units(&large, 3, ""));
+    assert_eq!(place_of(&mut conn, &mut frames, &mut events, &small, 3).await, units(&small, 2, "éx"), "a regular file gives its text");
+    assert_eq!(place_of(&mut conn, &mut frames, &mut events, &dir, 3).await, units(&dir, 3, ""), "a folder has no text");
     let request = Cmd::Ask { ticket: 10, kind: Kind::Definition, path: fifo.clone(), line: 0, column: 1 };
     tokio::time::timeout(limit, conn.command(request)).await.expect("a request in a FIFO does not wait").unwrap();
 }

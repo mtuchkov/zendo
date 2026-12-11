@@ -30,7 +30,12 @@ impl Clash {
 fn related(pane: Pane) -> Vec<Pane> {
     match pane {
         Pane::Global => Pane::ALL.to_vec(),
-        Pane::Write | Pane::Chat => vec![pane, Pane::Selected, Pane::Global],
+        // The layer `code` stands over `read` and `write` (NAV-18): a key of one clashes with the other.
+        Pane::Read => vec![pane, Pane::Code, Pane::Global],
+        Pane::Write => vec![pane, Pane::Selected, Pane::Code, Pane::Global],
+        // A key of `code` hides a key of `read` on purpose (NAV-20); write mode keeps its keys.
+        Pane::Code => vec![pane, Pane::Write, Pane::Selected, Pane::Global],
+        Pane::Chat => vec![pane, Pane::Selected, Pane::Global],
         Pane::Selected => vec![pane, Pane::Write, Pane::Chat, Pane::Global],
         // The fields take the keys of `[textbox]` and of their box before the global keys.
         Pane::List | Pane::Question => vec![pane, Pane::Field],

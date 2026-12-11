@@ -149,7 +149,7 @@ async fn a_definition_comes_as_a_place_with_char_columns() {
         let (server, mut rx) = start(&dir, json!({"encoding": encoding, "answers": answers}));
         ready(&mut rx).await;
         server.send(ask(1, Kind::Definition, &main, 1, 13));
-        let place = Place { path: dir.join("src/store.rs"), line: 2, column: 6 };
+        let place = Place { path: dir.join("src/store.rs"), line: 2, column: 6, text: "/// 😀 Store".into() };
         assert_eq!(answer(&mut rx).await, (1, Answer::Places(vec![place])), "{encoding}");
     }
 }
@@ -169,7 +169,7 @@ async fn each_kind_of_request_asks_the_server_for_its_place() {
     ];
     let (server, mut rx) = start(&dir, json!({"answers": answers}));
     ready(&mut rx).await;
-    let at = |file: &str, line: usize, column: usize| Place { path: dir.join(file), line, column };
+    let at = |file: &str, line: usize, column: usize| Place { path: dir.join(file), line, column, text: String::new() };
     let kinds = [
         (Kind::Definition, vec![at("src/a.rs", 1, 0)]),
         (Kind::TypeDefinition, vec![at("src/b.rs", 2, 0)]),

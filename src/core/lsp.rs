@@ -157,6 +157,8 @@ pub enum Msg {
         column: usize,
         at: Instant,
     },
+    /// The request of the kind that waits is not wanted any more (NAV-7).
+    Cancel(Want),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -233,6 +235,7 @@ impl Lsp {
             Msg::News(News::Event(run, event), at) => self.event(run, event, at, &mut out),
             Msg::News(News::Memory(bytes), _) => self.memory = bytes,
             Msg::Ask { kind, path, line, column, at } => self.ask(kind, path, (line, column), at, &mut out),
+            Msg::Cancel(want) => self.cancel_ask(want, &mut out),
         }
         out
     }

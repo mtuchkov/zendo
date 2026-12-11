@@ -12,6 +12,7 @@ mod codex_trust;
 mod conflict;
 pub(crate) mod cli;
 mod code_pane;
+mod code_places;
 mod delta_pane;
 mod field;
 mod find;

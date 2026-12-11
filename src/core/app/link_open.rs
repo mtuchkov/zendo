@@ -14,6 +14,9 @@ pub enum NoLink {
     Write,
     /// `enter` in the transcript goes back to the input.
     Input,
+    /// A ctrl-click in a code file: the server of its language finds the definition of the name
+    /// at this line and char, from 0 (NAV-1, NAV-5).
+    Code { line: usize, column: usize },
 }
 
 /// The candidates of the links at a cursor, and where their targets are (LINK-7).
@@ -33,7 +36,7 @@ mod model;
 pub use model::{Here, LinkWait, WaitMsg, WaitOut};
 
 /// The agent session and the document on the screen now.
-fn here(app: &App) -> Here {
+pub(super) fn here(app: &App) -> Here {
     (app.state.session, app.docs.files().opening().or(app.docs.files().current()).cloned())
 }
 
@@ -44,7 +47,7 @@ fn session_root(app: &App) -> PathBuf {
 
 /// Ask for the target of the link at the char of each text; `doc` is the document of the texts.
 /// False when no text has a candidate there: nothing is asked (LINK-1, LINK-8).
-fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: Option<&Path>, or: NoLink) -> bool {
+pub(super) fn ask_link(app: &mut App, cmds: &mut Commands, texts: &[(String, usize)], doc: Option<&Path>, or: NoLink) -> bool {
     // A note link counts in markdown and in the transcript, not in code: `[[bin]]` of TOML.
     let notes_ok = doc.is_none_or(|d| d.extension().is_some_and(|e| e == "md"));
     let at = |(text, col): &(String, usize)| links_at(text, *col).into_iter().filter(|f| notes_ok || !matches!(f.target, Link::Note(_))).collect::<Vec<_>>();
@@ -86,6 +89,7 @@ fn no_link(app: &mut App, cmds: &mut Commands, or: NoLink) {
         NoLink::Nothing => {}
         NoLink::Write => crate::core::app::files::start_write(app, cmds, false),
         NoLink::Input => crate::core::app::transcript_keys::key_transcript(app, cmds, Some(crate::keys::TranscriptAct::Input)),
+        NoLink::Code { line, column } => drop(crate::core::app::code_nav::ask(app, cmds, crate::lsp::client::Kind::Definition, line, column)),
     }
 }
 
@@ -99,17 +103,22 @@ pub(crate) fn opened_outside(app: &mut App, target: &str, failure: Option<String
 /// `enter` in read mode, or a ctrl-click there: the link under the read cursor (LINK-8). False
 /// when no link is there.
 pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
-    let Some(note) = crate::core::app::info::note(app) else { return false };
-    let (lines, path) = (crate::core::ui::doc_lines(app, Pass::Front, note).into_owned(), note.path.clone());
-    let src: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let Some((path, text, _, col)) = reader_at(app) else { return false };
+    ask_link(app, cmds, &[(text, col)], Some(&path), or)
+}
+
+/// The place of the read cursor in the source: the document, the text of the line, the line and
+/// the char, from 0. None while the rows of the model are of another text.
+pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
+    let note = crate::core::app::info::note(app)?;
+    let src = crate::core::ui::doc_lines(app, Pass::Front, note);
     let shown = crate::core::app::fit::shown(app, Pass::Front);
     // The rows of the model must be of this document.
     if src.is_empty() || shown.rows.len() != src.len() {
-        return false;
+        return None;
     }
-    let (line, col) = cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src, app.docs.writer().view().cursor());
-    let text = src.get(line).copied().unwrap_or_default().to_string();
-    ask_link(app, cmds, &[(text, col)], Some(&path), or)
+    let (line, col) = cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], app.docs.writer().view().cursor());
+    Some((note.path.clone(), src.get(line).cloned().unwrap_or_default(), line, col))
 }
 
 /// The press of the left button, with ctrl at the press or in `mods`, is a click on the text of
@@ -118,7 +127,9 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
 pub(crate) fn link_click(app: &App, mods: KeyModifiers) -> Option<Selection> {
     // Only a click that placed a cursor in the text of the note in read mode or in the
     // transcript: no button, tab, overlay or other pane.
-    let in_text = |s: Selection| (s.region == Region::Note && crate::core::app::info::reads(app, Pass::Front)) || app.pointer.rows();
+    // In write mode only in a code file whose server runs: there the click opens a definition (NAV-1).
+    let note = |s: Selection| s.region == Region::Note && (crate::core::app::info::reads(app, Pass::Front) || crate::core::app::code_nav::writes_code(app));
+    let in_text = |s: Selection| note(s) || app.pointer.rows();
     let ctrl = mods.contains(KeyModifiers::CONTROL) || app.pointer.ctrl();
     // A hand that moves one char on the row during the click still clicks (LINK-9).
     app.pointer.sel().filter(|s| ctrl && !app.pointer.moved() && in_text(*s))
@@ -134,12 +145,13 @@ pub(crate) fn release_left(app: &mut App, cmds: &mut Commands, mods: KeyModifier
     app.pointer.update(PointerMsg::Clear);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(ViewMsg::Unselect));
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
+    let (y, x) = (s.anchor.1.saturating_sub(s.rect.y), s.anchor.0.saturating_sub(s.rect.x));
     if rows {
-        let (y, x) = (s.anchor.1.saturating_sub(s.rect.y), s.anchor.0.saturating_sub(s.rect.x));
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::View(ViewMsg::Click { y: usize::from(y), h: usize::from(s.rect.height), x: usize::from(x) }));
     }
     match crate::core::app::input::key_pane(app) {
-        crate::keys::Pane::Read => open_link_at_reader(app, cmds, NoLink::Nothing),
+        crate::keys::Pane::Read => crate::core::app::code_nav::click_read(app, cmds, x, y),
+        crate::keys::Pane::Write => crate::core::app::code_nav::click_write(app, cmds, x, y),
         crate::keys::Pane::Transcript => open_link_at_transcript(app, cmds, NoLink::Nothing),
         _ => false,
     };

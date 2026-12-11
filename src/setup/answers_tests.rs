@@ -69,14 +69,24 @@ fn a_yes_that_did_not_persist_leaves_a_mark() {
 }
 
 // CMD-32, CMD-33: two writers of the answers at the same time, as doctor and the app, or a check
-// and a recipe: each change of each one stays.
+// and a recipe: each change of each one stays. A writer that finds the lock held for longer than
+// its tries (WRITE-17), as under a heavy load of the machine, gets `WouldBlock` and asks again, as
+// zendo does at its next start (CMD-33); no change that a writer made is lost.
 #[test]
 fn two_writers_keep_both_changes() {
     let d = dir("two-writers");
     let path = d.join("answers.json");
     let writer = |name: &'static str| {
         let answers = Answers::at(path.clone(), d.join("locks"));
-        std::thread::spawn(move || (0..20).for_each(|i| answers.remember(&format!("{name}-{i}"), "s", false).unwrap()))
+        std::thread::spawn(move || {
+            (0..20).for_each(|i| {
+                let question = format!("{name}-{i}");
+                let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+                while let Err(e) = answers.remember(&question, "s", false) {
+                    assert!(e.kind() == std::io::ErrorKind::WouldBlock && std::time::Instant::now() < until, "{question}: {e}");
+                }
+            })
+        })
     };
     let (a, b) = (writer("a"), writer("b"));
     a.join().unwrap();

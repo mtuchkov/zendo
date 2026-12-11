@@ -47,6 +47,9 @@ pub enum Msg {
     CloseAt(usize),
     /// A jump inside the document `back.path` (JUMP-1).
     Jump(Jump),
+    /// A definition in the document `doc`, from the place `jump.back` of another document: the
+    /// way back of `doc` leads to that tab (NAV-3).
+    JumpTo { doc: String, jump: Jump },
     /// Back from the last jump inside the document (JUMP-2, JUMP-4).
     Back(String),
     /// A rename or a move in zendo (TABS-14).
@@ -83,7 +86,11 @@ impl Tabs {
             Msg::Close => self.close(),
             Msg::CloseAt(i) => self.close_at(i),
             Msg::Jump(jump) => {
-                self.push_jump(jump);
+                self.push_jump(jump.back.path.clone(), jump);
+                false
+            }
+            Msg::JumpTo { doc, jump } => {
+                self.push_jump(doc, jump);
                 false
             }
             Msg::Back(path) => return self.pop_jump(&path).map_or(Out::Same, Out::Back),
@@ -244,9 +251,9 @@ impl Tabs {
         true
     }
 
-    /// A jump inside the document `back.path` (JUMP-1).
-    fn push_jump(&mut self, jump: Jump) {
-        self.jumps.entry(jump.back.path.clone()).or_default().push(jump);
+    /// A jump inside the document `doc`, or into it from another one (JUMP-1, NAV-3).
+    fn push_jump(&mut self, doc: String, jump: Jump) {
+        self.jumps.entry(doc).or_default().push(jump);
     }
 
     /// The last jump inside `path`: its back button shows (JUMP-1).
@@ -262,12 +269,12 @@ impl Tabs {
     /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223).
     fn rename(&mut self, old: &str, new: &str) {
         self.docs.iter_mut().for_each(|d| d.path = renamed(&d.path, old, new));
-        let moved: Vec<String> = self.jumps.keys().filter(|path| renamed(path, old, new) != **path).cloned().collect();
-        for path in moved {
-            let mut js = self.jumps.remove(&path).unwrap_or_default();
+        // The way back of a jump from another document follows its rename too (NAV-3).
+        let jumps = std::mem::take(&mut self.jumps).into_iter().map(|(path, mut js)| {
             js.iter_mut().for_each(|j| j.back.path = renamed(&j.back.path, old, new));
-            self.jumps.insert(renamed(&path, old, new), js);
-        }
+            (renamed(&path, old, new), js)
+        });
+        self.jumps = jumps.collect();
     }
 }
 

@@ -136,6 +136,10 @@ Rules:
   numbers. IF the agent needs the line numbers of a failed test, THEN the agent shall build that
   test again with `CARGO_PROFILE_DEV_DEBUG=1` in the environment, and shall not change the
   profile.
+- WHEN the agent sees a flaky test, a test that fails and passes on the same tree, the session that
+  saw it shall find the cause and fix it in its own work, also when the test belongs to another
+  feature or came from `main`. A rerun that passes is no fix. The commit of the fix names the test
+  and the cause.
 - IF a test cannot run in parallel, THEN the agent shall mark it with `#[serial]` of the crate
   `serial_test`, so that it runs sequentially, and shall state the reason in a comment at the test.
   IF it shares state outside its process (a file, a port, the processes of the system), THEN the

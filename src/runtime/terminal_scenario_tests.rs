@@ -215,7 +215,9 @@ async fn each_event_becomes_one_message() {
 /// 10 s: a script waits for the loop, also on a loaded machine.
 fn recorded_until(done: impl Fn(&[(&'static str, String)]) -> bool) -> bool {
     let got = || -> Vec<(&'static str, String)> { lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { kind, msg, .. } = did { Some((*kind, msg.clone())) } else { None }).collect() };
-    let until = Instant::now() + Duration::from_secs(10);
+    // A bound of wall time, not a pause: the loop ends as soon as `done` holds. Under a heavy load
+    // of the machine the start can take more than 10 s, so the bound is generous.
+    let until = Instant::now() + Duration::from_secs(60);
     while !done(&got()) && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(20));
     }
