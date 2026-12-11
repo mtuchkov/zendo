@@ -99,18 +99,21 @@ pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
     if commit.starts_with('-') {
         return Err(format!("{commit} is no commit"));
     }
-    // A path that ends with `/` names a folder: no file.
-    if rel.ends_with('/') {
+    // A path whose last segment is empty, `.` or `..` names a folder: no file. Git would list the
+    // children of the folder, and one of them would stand for it.
+    if matches!(rel.rsplit('/').next().unwrap_or_default(), "" | "." | "..") {
         return Ok(None);
     }
     let listed = crate::setup::sync::with_env(dir, &["--literal-pathspecs", "ls-tree", "-z", commit, "--", rel], None, env, LIMIT)?;
     let listed = String::from_utf8_lossy(&listed);
     // `<mode> <type> <id>\t<path>`: the one entry that git matched, when it is a blob, is the file;
-    // a folder is a tree entry, or lists its children with a trailing `/`, which is refused above.
+    // a folder named so is one tree entry. A file path matches one entry: more is a tree that
+    // lists a path twice, which is not read.
     let entries: Vec<&str> = listed.split('\0').filter(|e| !e.is_empty()).collect();
     let entry = match entries[..] {
+        [] => "",
         [one] => one.split_once('\t').map_or("", |(meta, _)| meta),
-        _ => "",
+        _ => return Err(format!("git listed {} entries for {rel}", entries.len())),
     };
     let mut parts = entry.split(' ');
     let (kind, id) = (parts.nth(1), parts.next());

@@ -330,12 +330,15 @@ fn a_folder_is_no_file_at_a_base() {
     let d = repo("folder");
     std::fs::create_dir_all(d.join("sub/deep")).unwrap();
     std::fs::write(d.join("sub/deep/d.md"), "# d\n").unwrap();
+    std::fs::create_dir_all(d.join("one/x")).unwrap();
+    std::fs::write(d.join("one/o.md"), "# o\n").unwrap();
+    std::fs::write(d.join("one/x/x.md"), "# x\n").unwrap();
     git(&d, &["add", "-A"]);
     git(&d, &["commit", "-q", "-m", "deep"]);
     for spelling in ["sub/deep/d.md", "./sub/deep/d.md", "sub//deep/d.md"] {
         assert_eq!(file_at(&d, "HEAD", spelling), Ok(Some("# d\n".into())), "{spelling}");
     }
-    for folder in ["sub/deep/", "sub/deep", "sub/"] {
+    for folder in ["sub/deep/", "sub/deep", "sub/", "sub/deep/.", "one/x/..", "sub/deep/d.md/..", ".", ".."] {
         assert_eq!(file_at(&d, "HEAD", folder), Ok(None), "{folder}");
     }
     let _ = std::fs::remove_dir_all(&d);
@@ -347,6 +350,21 @@ fn a_gone_folder_has_a_short_reason() {
     let top = folder("gone-reason");
     let d = top.join("a/very/long/path/of/a/checkout/that/is/gone/now/for/good");
     let why = read_head(&d, "a.md").said.unread.expect("not read");
-    assert!(why.chars().count() <= 60 && !why.contains("/very/"), "{why}");
+    assert_eq!(why, "the folder of the checkout is not there");
     let _ = std::fs::remove_dir_all(&top);
+}
+
+// WORK-17: a tree that lists a path twice, which git can hold, is not read: no guess of the file.
+#[test]
+fn a_path_listed_twice_is_not_read() {
+    let d = repo("twice");
+    let blob = out(&d, &["rev-parse", "HEAD:a.md"]).trim().to_string();
+    let tree = std::process::Command::new("git").arg("mktree").current_dir(&d).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().and_then(|mut child| {
+        use std::io::Write;
+        child.stdin.take().unwrap().write_all(format!("100644 blob {blob}\ta.md\n100644 blob {blob}\ta.md\n").as_bytes())?;
+        child.wait_with_output()
+    });
+    let tree = String::from_utf8_lossy(&tree.unwrap().stdout).trim().to_string();
+    assert!(file_at(&d, &tree, "a.md").is_err_and(|e| e.contains("2 entries")), "{:?}", file_at(&d, &tree, "a.md"));
+    let _ = std::fs::remove_dir_all(&d);
 }
