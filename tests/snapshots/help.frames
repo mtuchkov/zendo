@@ -1,0 +1,207 @@
+zendo snapshot 1
+frame 100 30 cursor 12 2
+|                                                                                                    |
+|  READ                     editing                  zendo                    panes and view         |
+|  navigation               i               write h  ?               all key  alt-b ^⇧b       file tr|
+|  j ↓             cursor   enter           open th  U               upgrade  alt-=           a wider|
+|  k ↑             cursor   alt-←           back to  q               quit     alt--           a narro|
+|  h ←             cursor   n               new not                           ^←              move th|
+|  l →             cursor   features                 GLOBAL                   alt-.           the nex|
+|  space pgdn      page do  a               ask the  navigation               alt-,           the pre|
+|  b pgup          page up  alt-a ^⇧a +     add the  tab             next pa  alt-w           close t|
+|  g home          top      alt-s ^⇧s       here is  alt-/ /         find: n  zendo                  |
+|  G end           bottom   S               over th  editing                  alt-m           lofi mu|
+|  ]               next no  s               turn th  alt-n           a new n  alt-? f1        the key|
+|  [               previou  r               recap n  sessions and terminals   ^q              quit   |
+|  text selection           R               show /   f6 alt-f6       agent s                         |
+|  v               start /  ^r              twice:   f7 alt-f7       agent s                         |
+|  ^⇧j ^⇧↓ alt-J J ⇧↓ sele  m               hold: t  f8 alt-f8       agent s                         |
+|  ^⇧k ^⇧↑ alt-K K ⇧↑ sele  u               hold: t  f9 alt-f9       agent s                         |
+|  ^⇧h ^⇧← H ⇧←    select   panes and view           f10 alt-f10     agent s                         |
+|  ^⇧l ^⇧→ L ⇧→    select   c ^⇧c           chat on  alt-]           the nex                         |
+|  alt-H alt-⇧←    select   d               delta    alt-[           the pre                         |
+|  alt-L alt-⇧→    select   e               file tr  f5              put the                         |
+|  y ^c            copy th  o               notes    alt-f5          put the                         |
+|                           t               theme                                                    |
+|                           esc             clear t                                                  |
+|                                                                                                    |
+|  keymap: none · start one: zendo keymap > ~/.zendo/keymap.toml                                     |
+|  zendo (test) · any key closes this                                                                |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 99 #D6D3CB #1C1E22 - Reset
+s 1 0 5 #E2B15B #1C1E22 BOLD Reset
+s 1 6 24 #D6D3CB #1C1E22 - Reset
+s 1 25 33 #7FB4CA #1C1E22 - Reset
+s 1 34 49 #D6D3CB #1C1E22 - Reset
+s 1 50 56 #7FB4CA #1C1E22 - Reset
+s 1 57 74 #D6D3CB #1C1E22 - Reset
+s 1 75 90 #7FB4CA #1C1E22 - Reset
+s 1 91 99 #D6D3CB #1C1E22 - Reset
+s 2 0 11 #7FB4CA #1C1E22 - Reset
+s 2 12 42 #D6D3CB #1C1E22 - Reset
+s 2 43 49 #8B8D94 #1C1E22 - Reset
+s 2 50 67 #D6D3CB #1C1E22 - Reset
+s 2 68 74 #8B8D94 #1C1E22 - Reset
+s 2 75 92 #D6D3CB #1C1E22 - Reset
+s 2 93 99 #8B8D94 #1C1E22 - Reset
+s 3 0 17 #D6D3CB #1C1E22 - Reset
+s 3 18 24 #8B8D94 #1C1E22 - Reset
+s 3 25 42 #D6D3CB #1C1E22 - Reset
+s 3 43 49 #8B8D94 #1C1E22 - Reset
+s 3 50 67 #D6D3CB #1C1E22 - Reset
+s 3 68 74 #8B8D94 #1C1E22 - Reset
+s 3 75 92 #D6D3CB #1C1E22 - Reset
+s 3 93 99 #8B8D94 #1C1E22 - Reset
+s 4 0 17 #D6D3CB #1C1E22 - Reset
+s 4 18 24 #8B8D94 #1C1E22 - Reset
+s 4 25 42 #D6D3CB #1C1E22 - Reset
+s 4 43 49 #8B8D94 #1C1E22 - Reset
+s 4 50 67 #D6D3CB #1C1E22 - Reset
+s 4 68 71 #8B8D94 #1C1E22 - Reset
+s 4 72 92 #D6D3CB #1C1E22 - Reset
+s 4 93 99 #8B8D94 #1C1E22 - Reset
+s 5 0 17 #D6D3CB #1C1E22 - Reset
+s 5 18 24 #8B8D94 #1C1E22 - Reset
+s 5 25 42 #D6D3CB #1C1E22 - Reset
+s 5 43 49 #8B8D94 #1C1E22 - Reset
+s 5 50 92 #D6D3CB #1C1E22 - Reset
+s 5 93 99 #8B8D94 #1C1E22 - Reset
+s 6 0 17 #D6D3CB #1C1E22 - Reset
+s 6 18 24 #8B8D94 #1C1E22 - Reset
+s 6 25 34 #7FB4CA #1C1E22 - Reset
+s 6 35 49 #D6D3CB #1C1E22 - Reset
+s 6 50 57 #E2B15B #1C1E22 BOLD Reset
+s 6 58 92 #D6D3CB #1C1E22 - Reset
+s 6 93 99 #8B8D94 #1C1E22 - Reset
+s 7 0 17 #D6D3CB #1C1E22 - Reset
+s 7 18 24 #8B8D94 #1C1E22 - Reset
+s 7 25 42 #D6D3CB #1C1E22 - Reset
+s 7 43 49 #8B8D94 #1C1E22 - Reset
+s 7 50 61 #7FB4CA #1C1E22 - Reset
+s 7 62 92 #D6D3CB #1C1E22 - Reset
+s 7 93 99 #8B8D94 #1C1E22 - Reset
+s 8 0 17 #D6D3CB #1C1E22 - Reset
+s 8 18 24 #8B8D94 #1C1E22 - Reset
+s 8 25 42 #D6D3CB #1C1E22 - Reset
+s 8 43 49 #8B8D94 #1C1E22 - Reset
+s 8 50 67 #D6D3CB #1C1E22 - Reset
+s 8 68 74 #8B8D94 #1C1E22 - Reset
+s 8 75 92 #D6D3CB #1C1E22 - Reset
+s 8 93 99 #8B8D94 #1C1E22 - Reset
+s 9 0 17 #D6D3CB #1C1E22 - Reset
+s 9 18 20 #8B8D94 #1C1E22 - Reset
+s 9 21 42 #D6D3CB #1C1E22 - Reset
+s 9 43 49 #8B8D94 #1C1E22 - Reset
+s 9 50 67 #D6D3CB #1C1E22 - Reset
+s 9 68 74 #8B8D94 #1C1E22 - Reset
+s 9 75 81 #7FB4CA #1C1E22 - Reset
+s 9 82 99 #D6D3CB #1C1E22 - Reset
+s 10 0 17 #D6D3CB #1C1E22 - Reset
+s 10 18 23 #8B8D94 #1C1E22 - Reset
+s 10 24 42 #D6D3CB #1C1E22 - Reset
+s 10 43 49 #8B8D94 #1C1E22 - Reset
+s 10 50 58 #7FB4CA #1C1E22 - Reset
+s 10 59 92 #D6D3CB #1C1E22 - Reset
+s 10 93 99 #8B8D94 #1C1E22 - Reset
+s 11 0 17 #D6D3CB #1C1E22 - Reset
+s 11 18 24 #8B8D94 #1C1E22 - Reset
+s 11 25 42 #D6D3CB #1C1E22 - Reset
+s 11 43 49 #8B8D94 #1C1E22 - Reset
+s 11 50 67 #D6D3CB #1C1E22 - Reset
+s 11 68 74 #8B8D94 #1C1E22 - Reset
+s 11 75 92 #D6D3CB #1C1E22 - Reset
+s 11 93 99 #8B8D94 #1C1E22 - Reset
+s 12 0 17 #D6D3CB #1C1E22 - Reset
+s 12 18 24 #8B8D94 #1C1E22 - Reset
+s 12 25 42 #D6D3CB #1C1E22 - Reset
+s 12 43 49 #8B8D94 #1C1E22 - Reset
+s 12 50 73 #7FB4CA #1C1E22 - Reset
+s 12 74 92 #D6D3CB #1C1E22 - Reset
+s 12 93 96 #8B8D94 #1C1E22 - Reset
+s 12 97 99 #D6D3CB #1C1E22 - Reset
+s 13 0 15 #7FB4CA #1C1E22 - Reset
+s 13 16 42 #D6D3CB #1C1E22 - Reset
+s 13 43 49 #8B8D94 #1C1E22 - Reset
+s 13 50 67 #D6D3CB #1C1E22 - Reset
+s 13 68 74 #8B8D94 #1C1E22 - Reset
+s 13 75 99 #D6D3CB #1C1E22 - Reset
+s 14 0 17 #D6D3CB #1C1E22 - Reset
+s 14 18 24 #8B8D94 #1C1E22 - Reset
+s 14 25 42 #D6D3CB #1C1E22 - Reset
+s 14 43 49 #8B8D94 #1C1E22 - Reset
+s 14 50 67 #D6D3CB #1C1E22 - Reset
+s 14 68 74 #8B8D94 #1C1E22 - Reset
+s 14 75 99 #D6D3CB #1C1E22 - Reset
+s 15 0 20 #D6D3CB #1C1E22 - Reset
+s 15 21 24 #8B8D94 #1C1E22 - Reset
+s 15 25 42 #D6D3CB #1C1E22 - Reset
+s 15 43 49 #8B8D94 #1C1E22 - Reset
+s 15 50 67 #D6D3CB #1C1E22 - Reset
+s 15 68 74 #8B8D94 #1C1E22 - Reset
+s 15 75 99 #D6D3CB #1C1E22 - Reset
+s 16 0 20 #D6D3CB #1C1E22 - Reset
+s 16 21 24 #8B8D94 #1C1E22 - Reset
+s 16 25 42 #D6D3CB #1C1E22 - Reset
+s 16 43 49 #8B8D94 #1C1E22 - Reset
+s 16 50 67 #D6D3CB #1C1E22 - Reset
+s 16 68 74 #8B8D94 #1C1E22 - Reset
+s 16 75 99 #D6D3CB #1C1E22 - Reset
+s 17 0 17 #D6D3CB #1C1E22 - Reset
+s 17 18 24 #8B8D94 #1C1E22 - Reset
+s 17 25 40 #7FB4CA #1C1E22 - Reset
+s 17 41 67 #D6D3CB #1C1E22 - Reset
+s 17 68 74 #8B8D94 #1C1E22 - Reset
+s 17 75 99 #D6D3CB #1C1E22 - Reset
+s 18 0 17 #D6D3CB #1C1E22 - Reset
+s 18 18 24 #8B8D94 #1C1E22 - Reset
+s 18 25 42 #D6D3CB #1C1E22 - Reset
+s 18 43 49 #8B8D94 #1C1E22 - Reset
+s 18 50 67 #D6D3CB #1C1E22 - Reset
+s 18 68 74 #8B8D94 #1C1E22 - Reset
+s 18 75 99 #D6D3CB #1C1E22 - Reset
+s 19 0 17 #D6D3CB #1C1E22 - Reset
+s 19 18 24 #8B8D94 #1C1E22 - Reset
+s 19 25 42 #D6D3CB #1C1E22 - Reset
+s 19 43 47 #8B8D94 #1C1E22 - Reset
+s 19 48 67 #D6D3CB #1C1E22 - Reset
+s 19 68 74 #8B8D94 #1C1E22 - Reset
+s 19 75 99 #D6D3CB #1C1E22 - Reset
+s 20 0 17 #D6D3CB #1C1E22 - Reset
+s 20 18 24 #8B8D94 #1C1E22 - Reset
+s 20 25 42 #D6D3CB #1C1E22 - Reset
+s 20 43 49 #8B8D94 #1C1E22 - Reset
+s 20 50 67 #D6D3CB #1C1E22 - Reset
+s 20 68 74 #8B8D94 #1C1E22 - Reset
+s 20 75 99 #D6D3CB #1C1E22 - Reset
+s 21 0 17 #D6D3CB #1C1E22 - Reset
+s 21 18 24 #8B8D94 #1C1E22 - Reset
+s 21 25 42 #D6D3CB #1C1E22 - Reset
+s 21 43 47 #8B8D94 #1C1E22 - Reset
+s 21 48 67 #D6D3CB #1C1E22 - Reset
+s 21 68 74 #8B8D94 #1C1E22 - Reset
+s 21 75 99 #D6D3CB #1C1E22 - Reset
+s 22 0 42 #D6D3CB #1C1E22 - Reset
+s 22 43 47 #8B8D94 #1C1E22 - Reset
+s 22 48 99 #D6D3CB #1C1E22 - Reset
+s 23 0 42 #D6D3CB #1C1E22 - Reset
+s 23 43 49 #8B8D94 #1C1E22 - Reset
+s 23 50 99 #D6D3CB #1C1E22 - Reset
+s 24 0 99 #D6D3CB #1C1E22 - Reset
+s 25 0 62 #8B8D94 #1C1E22 - Reset
+s 25 63 99 #D6D3CB #1C1E22 - Reset
+s 26 0 35 #8B8D94 #1C1E22 - Reset
+s 26 36 99 #D6D3CB #1C1E22 - Reset
+s 27 0 99 #D6D3CB #16171A - Reset
+s 28 0 99 #2A2D33 #16171A - Reset
+s 29 0 1 #D6D3CB #16171A - Reset
+s 29 2 7 #16171A #E2B15B BOLD Reset
+s 29 8 14 #D6D3CB #16171A - Reset
+s 29 15 22 #8B8D94 #16171A - Reset
+s 29 23 29 #D6D3CB #16171A - Reset
+s 29 30 39 #8B8D94 #16171A - Reset
+s 29 40 55 #D6D3CB #16171A - Reset
+s 29 56 97 #8B8D94 #16171A - Reset
+s 29 98 99 #D6D3CB #16171A - Reset
+end

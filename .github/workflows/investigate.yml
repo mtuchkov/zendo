@@ -81,7 +81,8 @@ jobs:
             update the snapshots of the scenarios with `ZENDO_UPDATE_SNAPSHOTS=1`, only where the
             change of the screen is the purpose of the fix, and commit the snapshots. The workflow
             of the pull request shows each changed snapshot before and after. While the code has
-            no snapshot tests, describe the change of the screen in words in the pull request.
+            no perception tests, describe in words in the pull request a change of what the user
+            perceives over time.
           - Push the branch and open a draft pull request to `main` with `gh pr create --draft`. Its
             description follows `.github/pull_request_template.md`, starts with
             `Closes #${{ github.event.issue.number }}`, and for a Task has the section

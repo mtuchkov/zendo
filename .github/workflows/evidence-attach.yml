@@ -1,0 +1,105 @@
+name: Visual evidence attach
+
+# Attaches the pictures that the workflow Visual evidence drew to comments of its pull request
+# (docs/zendo/visual-evidence.md, EVID-29; EVID-5, EVID-32 of
+# docs/zendo/visual-evidence-snapshots.md). gh attaches a file only with write access, which the
+# token of a pull request does not have: this workflow runs from main with the token of the owner,
+# and takes from the run of the pull request only its pictures, never its code. The pictures and
+# the list of names come from that code, so only PNG files with the names of the snapshots, within
+# the limit of EVID-12, and only such names pass.
+# The token of the owner is only in the step that attaches. A pull request from a fork gets none (EVID-45).
+on:
+  workflow_run:
+    workflows: [ Visual evidence ]
+    types: [ completed ]
+
+jobs:
+  attach:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    # One run at a time for a branch, in the order of the runs; a skipped job joins no group, and a
+    # fork has none. A run of an older commit then never posts after the run of a newer one.
+    concurrency:
+      group: evidence-attach-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: .githooks
+        persist-credentials: false
+    - name: Take the pictures of the run, when they are still the newest of the pull request
+      id: take
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        RUN: ${{ github.event.workflow_run.id }}
+        HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        DRAWN: ${{ runner.temp }}/drawn
+        OUT: ${{ runner.temp }}/pictures
+      run: |
+        case $PR in '' | *[!0-9]*) echo "the run has no pull request of the repository"; exit 0 ;; esac
+        head=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
+        if [ "$head" != "$HEAD_SHA" ]; then
+          echo "the pull request has a newer commit: its own run attaches its pictures"
+          exit 0
+        fi
+        names=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts" -q '.artifacts[].name')
+        if ! printf '%s\n' "$names" | grep -qxF evidence-pictures; then
+          echo "no snapshot changed: no pictures"
+          exit 0
+        fi
+        gh run download "$RUN" -n evidence-pictures -D "$DRAWN"
+        mkdir -p "$OUT"
+        png=89504e470d0a1a0a
+        n=0
+        for f in "$DRAWN"/*; do
+          name=${f##*/}
+          [ "$name" != others.txt ] || continue
+          if [ "$n" -ge 40 ]; then
+            echo "::warning::more than 40 pictures: the others are not attached"
+            break
+          fi
+          ok=yes
+          case $name in *[!a-z0-9_.-]*) ok=no ;; *-before.png | *-after.png) ;; *) ok=no ;; esac
+          if [ "$ok" = no ] || [ "${#name}" -gt 75 ]; then
+            echo "::warning::skipped a file with a name that no picture of a snapshot has"
+            continue
+          fi
+          if [ -L "$f" ] || [ ! -f "$f" ] || [ "$(wc -c < "$f")" -gt 307200 ] || [ "$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')" != "$png" ]; then
+            echo "::warning::skipped $name: no PNG file of at most 300 KB"
+            continue
+          fi
+          cp "$f" "$OUT/$name"
+          n=$((n + 1))
+        done
+        if [ -f "$DRAWN/others.txt" ] && [ ! -L "$DRAWN/others.txt" ]; then
+          grep -xE '[a-z0-9_-]{1,64}' "$DRAWN/others.txt" | head -n 200 > "$OUT/others.txt" || true
+          [ -s "$OUT/others.txt" ] || rm -f "$OUT/others.txt"
+        fi
+        echo "pr=$PR" >> "$GITHUB_OUTPUT"
+    - name: Attach the pictures, and name the snapshots past the limit
+      if: steps.take.outputs.pr != ''
+      env:
+        GH_TOKEN: ${{ secrets.ZENDO_AUTOMATION_PAT }}
+        GH_REPO: ${{ github.repository }}
+        PR: ${{ steps.take.outputs.pr }}
+        OUT: ${{ runner.temp }}/pictures
+      run: |
+        # The runner has gh 2.106.0, with `--attach` (EVID-5); the script stops when gh has none.
+        sh .githooks/evidence-comment.sh "$OUT" pr "$PR"
+        if [ -f "$OUT/others.txt" ]; then
+          # A hidden mark with the checksum of the list: a run again posts the list only when it changed.
+          mark="<!-- evidence-others: $(cksum < "$OUT/others.txt" | awk '{print $1}') -->"
+          if ! gh pr view "$PR" --json comments -q '.comments[].body' | tr -d '\r' | grep -qxF -- "$mark"; then
+            body=$(printf 'More snapshots changed than the 20 with pictures (EVID-32):\n\n'; awk '{ printf "- \140%s\140\n", $0 }' "$OUT/others.txt"; printf '\n%s\n' "$mark")
+            gh pr comment "$PR" --body "$body"
+          fi
+        fi
