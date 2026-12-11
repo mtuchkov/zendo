@@ -322,3 +322,31 @@ fn the_head_is_read_with_the_rules_of_a_base() {
     assert!(read.text.is_none() && read.said.unread.is_some(), "{read:?}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// WORK-17: a path that names a folder, also with a trailing `/`, is no file, and a file in it does
+// not stand for it; a path that git finds in another spelling is the file.
+#[test]
+fn a_folder_is_no_file_at_a_base() {
+    let d = repo("folder");
+    std::fs::create_dir_all(d.join("sub/deep")).unwrap();
+    std::fs::write(d.join("sub/deep/d.md"), "# d\n").unwrap();
+    git(&d, &["add", "-A"]);
+    git(&d, &["commit", "-q", "-m", "deep"]);
+    for spelling in ["sub/deep/d.md", "./sub/deep/d.md", "sub//deep/d.md"] {
+        assert_eq!(file_at(&d, "HEAD", spelling), Ok(Some("# d\n".into())), "{spelling}");
+    }
+    for folder in ["sub/deep/", "sub/deep", "sub/"] {
+        assert_eq!(file_at(&d, "HEAD", folder), Ok(None), "{folder}");
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// WORK-17: a folder of a checkout that is gone says so in a short reason, without its path.
+#[test]
+fn a_gone_folder_has_a_short_reason() {
+    let top = folder("gone-reason");
+    let d = top.join("a/very/long/path/of/a/checkout/that/is/gone/now/for/good");
+    let why = read_head(&d, "a.md").said.unread.expect("not read");
+    assert!(why.chars().count() <= 60 && !why.contains("/very/"), "{why}");
+    let _ = std::fs::remove_dir_all(&top);
+}

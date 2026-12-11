@@ -75,7 +75,7 @@ pub fn at_head(root: &Path, rel: &str) -> AtBase {
 pub fn read_head(dir: &Path, rel: &str) -> AtBase {
     let unread = |why: String| AtBase { text: None, said: BaseSaid { unread: Some(why), ..BaseSaid::default() } };
     if !dir.is_dir() {
-        return unread(format!("{} is not there", dir.display()));
+        return unread(reason("the folder of the checkout is not there"));
     }
     let head = match crate::repo::root(dir) {
         Some(_) => asks(dir, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]),
@@ -99,10 +99,19 @@ pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
     if commit.starts_with('-') {
         return Err(format!("{commit} is no commit"));
     }
+    // A path that ends with `/` names a folder: no file.
+    if rel.ends_with('/') {
+        return Ok(None);
+    }
     let listed = crate::setup::sync::with_env(dir, &["--literal-pathspecs", "ls-tree", "-z", commit, "--", rel], None, env, LIMIT)?;
     let listed = String::from_utf8_lossy(&listed);
-    // `<mode> <type> <id>\t<path>`: only a blob is a file.
-    let entry = listed.split('\0').next().and_then(|e| e.split('\t').next()).unwrap_or_default();
+    // `<mode> <type> <id>\t<path>`: the one entry that git matched, when it is a blob, is the file;
+    // a folder is a tree entry, or lists its children with a trailing `/`, which is refused above.
+    let entries: Vec<&str> = listed.split('\0').filter(|e| !e.is_empty()).collect();
+    let entry = match entries[..] {
+        [one] => one.split_once('\t').map_or("", |(meta, _)| meta),
+        _ => "",
+    };
     let mut parts = entry.split(' ');
     let (kind, id) = (parts.nth(1), parts.next());
     let Some(id) = id.filter(|_| kind == Some("blob")) else { return Ok(None) };

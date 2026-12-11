@@ -439,8 +439,8 @@ fn the_recap_diff_keeps_the_name_of_its_base() {
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }
 
-// WORK-15, WORK-17: the delta reads git HEAD with the rules of a base: the answer tells a new file
-// from a text, with the time limit of git.
+// WORK-15, WORK-17: the delta reads git HEAD with the rules of a base: the answer tells a text, a
+// new file, and a file that was not read, as in a worktree that is gone.
 #[test]
 fn the_head_of_the_delta_is_read_as_a_base() {
     let dir = folder("delta-head");
@@ -455,5 +455,6 @@ fn the_head_of_the_delta_is_read_as_a_base() {
     };
     assert!(matches!(read("a.md"), Msg::BaseRead { read, .. } if read.text.as_deref() == Some("# a\n")));
     assert!(matches!(read("new.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_none()));
+    assert!(matches!(read(".worktrees/9/a.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_some()), "a worktree that is gone");
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }

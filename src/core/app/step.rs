@@ -146,7 +146,6 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),
         Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::core::app::version::peeked(app, cmds, other, ticket, text),
-        Msg::WasRead { why: Why::DeltaHead(rel, ticket), text } => crate::core::work::head_read(app, cmds, (rel, ticket), crate::docs::tree::base::AtBase { text, said: Default::default() }),
         Msg::BaseRead { rel, ticket, read } => crate::core::work::head_read(app, cmds, (rel, ticket), *read),
         Msg::DocumentOpened { ticket, path, read, kept, refused: None } => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
         Msg::DocumentOpened { ticket, path, refused: Some(why), .. } => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),

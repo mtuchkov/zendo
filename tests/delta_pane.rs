@@ -252,7 +252,9 @@ fn the_text_of_git_head_asks_a_new_diff() {
     a.perform_now(cmds);
     let before = text(&cells(&a), pane(&a));
     assert!(before.iter().any(|row| row.contains("No changes vs git HEAD")), "{before:#?}");
-    a.send(Msg::WasRead { why, text: Some(base(40)) });
+    // The answer that the runtime sends for the read of the delta (WORK-17).
+    let zendo::core::app::Why::DeltaHead(rel, ticket) = why else { panic!("the read of the delta") };
+    a.send(Msg::BaseRead { rel, ticket, read: Box::new(zendo::docs::tree::base::AtBase { text: Some(base(40)), said: Default::default() }) });
     let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
     assert_eq!(diff_asks(&frame).len(), 1, "the text of HEAD asks for its diff");
     a.perform_now(frame);
