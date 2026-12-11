@@ -28,6 +28,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     apply(app, cmds, outs);
     crate::core::app::code_nav::hover::follow(app, cmds);
     crate::core::app::code_nav::occurrences::follow(app, cmds);
+    crate::core::app::code_nav::comments::follow(app, cmds);
 }
 
 /// What the servers see of the app now. The location is trusted when the start went on (TRUST-2)

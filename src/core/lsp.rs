@@ -84,18 +84,20 @@ pub enum State {
 static OFF: State = State::Off;
 
 /// The kind of answer that a request waits for: the places of a name or its calls, its hover, its
-/// occurrences in its file, or the symbols of the project. Each kind keeps only the answer of its
-/// latest request (TICKET-2).
+/// occurrences in its file, the symbols of the project, or the semantic tokens of a file, which
+/// give the places of its comments of documentation (FILES-112). Each kind keeps only the answer of
+/// its latest request (TICKET-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Want {
     Places,
     Hover,
     Occurrences,
     Symbols,
+    Tokens,
 }
 
 impl Want {
-    pub const ALL: [Want; 4] = [Want::Places, Want::Hover, Want::Occurrences, Want::Symbols];
+    pub const ALL: [Want; 5] = [Want::Places, Want::Hover, Want::Occurrences, Want::Symbols, Want::Tokens];
 
     pub fn of(kind: Kind) -> Want {
         match kind {
@@ -155,7 +157,7 @@ pub struct Lsp {
     /// The languages whose failure the flash line told (LSP-4).
     told: BTreeSet<String>,
     /// The latest answer of each kind, in the order of `Want::ALL`.
-    answers: [Latest<Option<Answer>>; 4],
+    answers: [Latest<Option<Answer>>; 5],
     /// The free memory that the runtime told last (LSP-15), and when the core asked for it.
     memory: Option<u64>,
     measured: Option<Instant>,

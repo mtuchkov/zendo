@@ -105,6 +105,8 @@ impl Document {
         };
         kept.show_annotations(read);
         let below_head = |rows: std::ops::Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
+        // Write mode shows the source: no comment of documentation renders (FILES-23, FILES-111).
+        kept.show_comments(read, limit.clone().map(below_head));
         let extended = match (limit.map(below_head), same) {
             (Some(rows), Some(n)) => {
                 kept.extend(rows);
@@ -242,7 +244,7 @@ pub use column::{Column, Flags, LineRows, Texts};
 
 #[path = "geometry_notes.rs"]
 mod notes;
-pub use notes::{Annotated, Moved};
+pub use notes::{Annotated, Comments, Moved};
 
 /// The key of the rows of the text of `key` after `extended` renders of a window: the rows of one
 /// text change when the blocks that are not current render (DOC-25), and the place of the cursor

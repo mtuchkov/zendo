@@ -1,0 +1,231 @@
+//! The comments of documentation in the blocks of a code file (FILES-111, FILES-112, FILES-113,
+//! FILES-23).
+use super::*;
+
+const STORE: [&str; 10] = [
+    "/// The store of the notes.",
+    "///",
+    "/// Each note is a **file**; see [`Note`] and `docs/notes.md`.",
+    "///",
+    "/// ```",
+    "/// let s = Store::open(\"~/notes\")?;",
+    "/// ```",
+    "pub struct Store {",
+    "    // a * b * c",
+    "}",
+];
+
+/// The places of one comment of documentation, its lines `lines`.
+fn one(lines: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
+    std::iter::once(lines).collect()
+}
+
+fn src(lines: &[&str]) -> Vec<(String, Mark)> {
+    lines.iter().map(|l| (l.to_string(), Mark::None)).collect()
+}
+
+/// A rust file of the lines `lines` at the width 100, with no limit.
+fn kept(lines: &[&str]) -> Kept {
+    let mut k = Kept::code("rs");
+    k.update(&src(lines), 100, None);
+    k
+}
+
+/// The comments of documentation of the lines `lines`, of the version 1, with no limit.
+fn commented(lines: &[&str], comments: Vec<Range<usize>>) -> Kept {
+    let mut k = kept(lines);
+    k.comment(comments, Some(1), None);
+    k
+}
+
+// FILES-111, FILES-113: the lines that the server marks render with no marks and a bar, each line
+// on a row of its own; the code around stays as it is.
+#[test]
+fn the_marked_lines_render_and_the_code_stays() {
+    let k = commented(&STORE, one(0..7));
+    let text = k.text();
+    assert!(text.iter().all(|r| !r.contains("///")), "{text:#?}");
+    assert_eq!(text[0].trim_end(), "│ The store of the notes.");
+    assert!(text[2].starts_with("│ Each note is a file;"), "{text:#?}");
+    assert_eq!(&text[text.len() - 3..], ["pub struct Store {", "    // a * b * c", "}"]);
+    assert_eq!(k.rows(), (0..STORE.len()).collect::<Vec<_>>(), "each line starts a row");
+    assert!(k.code_rows()[5], "the code of the example");
+    assert!(k.shows_comment(3) && !k.shows_comment(7));
+}
+
+// FILES-112: with no places from the server, every comment stays as it is.
+#[test]
+fn with_no_places_every_comment_stays() {
+    let k = kept(&STORE);
+    assert_eq!(k.text(), STORE);
+    assert!(!k.shows_comment(0));
+}
+
+// FILES-23: write mode shows the source: the comments hide, and come back with read mode.
+#[test]
+fn write_mode_shows_the_source() {
+    let mut k = commented(&STORE, one(0..7));
+    let read = k.text();
+    k.show_comments(false, None);
+    assert_eq!(k.text(), STORE);
+    k.show_comments(true, None);
+    assert_eq!(k.text(), read);
+}
+
+// FILES-111, DOC-16: a change of the places renders the lines as a whole render with the new
+// places does, also where a comment grows, shrinks or goes.
+#[test]
+fn new_places_render_as_a_render_with_them() {
+    let mut k = commented(&STORE, one(0..3));
+    for places in [one(0..7), one(2..7), vec![0..1, 4..7], vec![]] {
+        k.comment(places.clone(), Some(2), None);
+        let fresh = commented(&STORE, places.clone());
+        assert_eq!(k.text(), fresh.text(), "{places:?}");
+        assert_eq!(k.rows(), fresh.rows(), "{places:?}");
+    }
+}
+
+// FILES-112: a change of the text moves the comments with their lines; a comment loses the lines
+// that the change took; the version of the places stays the one that the server gave.
+#[test]
+fn a_change_of_the_text_moves_the_comments() {
+    let mut k = commented(&STORE, one(0..7));
+    let mut lines: Vec<&str> = STORE.to_vec();
+    lines.insert(0, "use std::io;");
+    k.update(&src(&lines), 100, None);
+    assert_eq!(k.comments(), (&one(1..8)[..], Some(1)));
+    assert_eq!(k.text()[0], "use std::io;");
+    assert!(k.text()[1].starts_with("│ The store"));
+    lines[3] = "/// Each note is a changed **file**.";
+    k.update(&src(&lines), 100, None);
+    assert_eq!(k.comments().0, [1..3, 4..8]);
+    assert_eq!(k.text()[3], lines[3], "the changed line shows as it is");
+}
+
+// DOC-10, FILES-111: with a limit of rows, the places render the lines up to the limit, and a
+// window renders the rest as an edit does.
+#[test]
+fn the_places_render_up_to_the_limit() {
+    let lines: Vec<String> = (0..400).map(|i| if i % 4 == 0 { format!("/// Doc {i} with **bold**.") } else { format!("let x{i} = {i};") }).collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let mut k = Kept::code("rs");
+    k.update(&src(&refs), 100, Some(40));
+    let renders = k.renders();
+    let places: Vec<Range<usize>> = (0..400).step_by(4).map(|i| i..i + 1).collect();
+    k.comment(places.clone(), Some(1), Some(0..40));
+    assert!(k.renders() - renders <= 50, "the lines up to the limit: {}", k.renders() - renders);
+    assert!(k.text()[0].starts_with("│ Doc 0"));
+    k.update(&src(&refs), 100, None);
+    assert_eq!(k.text(), commented(&refs, places).text());
+    k.show_comments(false, Some(0..40));
+    assert!(k.text()[0].starts_with("/// Doc 0"), "write mode shows the source");
+    k.update(&src(&refs), 100, None);
+    assert_eq!(k.text(), lines, "each line of the source, after a render of all of them");
+}
+
+/// A rust file of 600 lines with the comment `comment` from the line `at`, and the lines.
+fn long_file(at: usize, comment: &[&str]) -> Vec<String> {
+    let mut lines: Vec<String> = (0..600).map(|i| format!("let x{i} = {i};")).collect();
+    lines.splice(at..at + comment.len(), comment.iter().map(|l| l.to_string()));
+    lines
+}
+
+/// The file `lines` as the runtime opens it at the line `line` (DOC-9), at the width 100.
+fn opened(lines: &[String], line: usize) -> Kept {
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let mut k = Kept::code("rs");
+    k.open(&src(&refs), 100, line, (40, 40));
+    k
+}
+
+/// The rows of the lines `lines` of `k`, each from its first row to the next line.
+fn rows_of(k: &Kept, lines: Range<usize>) -> Vec<String> {
+    let text = k.text();
+    text[k.row_of_line(lines.start)..k.row_of_line(lines.end)].to_vec()
+}
+
+const EXAMPLE: [&str; 7] = ["/// The **store**.", "///", "/// ```", "/// let s = \"a", "/// b\";", "/// ```", "/// After the *example*."];
+
+// FILES-111, DOC-16, DOC-25: places far below the window, given with the limit of the window,
+// render when a window reaches them, as a render with the places does.
+#[test]
+fn places_below_the_window_render_when_the_window_reaches_them() {
+    let lines = long_file(500, &EXAMPLE);
+    let mut k = opened(&lines, 0);
+    let places = one(500..507);
+    k.comment(places.clone(), Some(1), Some(0..60));
+    let row = k.row_of_line(500);
+    k.extend(row.saturating_sub(20)..row + 40);
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    assert_eq!(rows_of(&k, 495..512), rows_of(&commented(&refs, places), 495..512));
+}
+
+// FILES-23, DOC-25: comments rendered below the window go back to the source in write mode when a
+// window reaches them.
+#[test]
+fn write_mode_shows_the_source_below_the_window() {
+    let lines = long_file(500, &EXAMPLE);
+    let mut k = opened(&lines, 0);
+    k.comment(one(500..507), Some(1), None);
+    assert!(rows_of(&k, 500..501)[0].starts_with("│ "));
+    k.show_comments(false, Some(0..60));
+    let row = k.row_of_line(500);
+    k.extend(row.saturating_sub(20)..row + 40);
+    assert_eq!(rows_of(&k, 495..512), lines[495..512]);
+}
+
+// FILES-111, DOC-16 (D16-8): a comment whose example is open above the window, skimmed there,
+// renders as a render with the places does when a window reaches it: the closing fence closes it.
+#[test]
+fn a_skimmed_example_renders_as_the_whole_file() {
+    let lines = long_file(100, &EXAMPLE);
+    let mut k = opened(&lines, 550);
+    let row = k.row_of_line(550);
+    let places = one(100..107);
+    k.comment(places.clone(), Some(1), Some(row.saturating_sub(40)..row + 50));
+    k.extend(0..k.row_of_line(120));
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let fresh = commented(&refs, places);
+    assert_eq!(rows_of(&k, 95..112), rows_of(&fresh, 95..112));
+    let codes = |k: &Kept| k.code_rows()[k.row_of_line(100)..k.row_of_line(107)].to_vec();
+    assert_eq!(codes(&k), codes(&fresh), "the rows of the example are code, and only they");
+}
+
+/// The rows of the lines `lines` of `k` with their inks and kinds, as the blocks keep them.
+fn inked_rows(k: &Kept, lines: Range<usize>) -> Vec<Row> {
+    lines.filter_map(|l| k.view(k.block_of_line(l)?)).flat_map(|v| v.text.to_vec()).collect()
+}
+
+// D16-8, DOC-25: a window that starts inside an example that opened above it, in the skimmed
+// rows, renders its code as a render with the places does, in the colors that the highlight
+// carries from the lines before (a string over two lines).
+#[test]
+fn a_window_inside_a_skimmed_example_renders_as_the_whole_file() {
+    let mut comment = vec!["/// Before.", "/// ```", "/// let s = \"a"];
+    comment.extend(std::iter::repeat_n("/// b", 20));
+    comment.extend(["/// \";", "/// let t = 1;", "/// ```", "/// After."]);
+    let lines = long_file(100, &comment);
+    let mut k = opened(&lines, 550);
+    let row = k.row_of_line(550);
+    let places = one(100..100 + comment.len());
+    k.comment(places.clone(), Some(1), Some(row.saturating_sub(40)..row + 50));
+    k.extend(k.row_of_line(115)..k.row_of_line(140));
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let fresh = commented(&refs, places);
+    assert_eq!(inked_rows(&k, 118..129), inked_rows(&fresh, 118..129), "the rows and their colors");
+}
+
+// FILES-23, BUDGET-1: a switch of mode in a large file turns back no line of code past the window:
+// only the lines whose state changed wait for a render.
+#[test]
+fn a_switch_of_mode_keeps_the_code_past_the_window() {
+    let lines: Vec<String> = (0..3000).map(|i| if i % 10 == 0 { format!("/// Doc {i}.") } else { format!("let x{i} = {i};") }).collect();
+    let mut k = opened(&lines, 0);
+    k.comment((0..3000).step_by(10).map(|i| i..i + 1).collect(), Some(1), None);
+    let past = k.block_of_line(200).expect("a block");
+    let raw = |k: &Kept, i: usize| k.view(i).is_some_and(|v| v.state == BlockState::Raw);
+    let (code, docs): (Vec<usize>, Vec<usize>) = (past..k.block_count()).filter(|i| !raw(&k, *i)).partition(|i| k.view(*i).is_some_and(|v| v.line % 10 != 0));
+    k.show_comments(false, Some(0..60));
+    assert!(code.len() > 2000 && code.iter().all(|i| !raw(&k, *i)), "the code keeps its rows");
+    assert!(docs.iter().all(|i| raw(&k, *i)), "the comments wait for a render");
+}

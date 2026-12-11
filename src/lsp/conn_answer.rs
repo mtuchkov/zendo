@@ -6,7 +6,7 @@ use super::{Conn, Pending, Texts, Want};
 use crate::lsp::answers::{files, hover_text, places};
 use crate::lsp::client::{Answer, Event};
 use crate::lsp::symbols::{self, first_item, occurrences, raws};
-use crate::lsp::tokens::decode;
+use crate::lsp::tokens::{comment_lines, decode};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -47,7 +47,8 @@ impl Conn {
             Want::Hover => Answer::Hover(hover_text(result)),
             Want::Tokens(path) => {
                 let data: Vec<u32> = result["data"].as_array().into_iter().flatten().filter_map(|n| n.as_u64()).map(|n| n as u32).collect();
-                Answer::Tokens(decode(&data, &self.legend, self.encoding, &|k| line(&path, k)))
+                let tokens = decode(&data, &self.legend, self.encoding, &|k| line(&path, k));
+                Answer::Comments(comment_lines(&tokens, &|k| line(&path, k)))
             }
             Want::Occurrences(path) => Answer::Occurrences(occurrences(result, self.encoding, &|k| line(&path, k))),
             Want::Calls { .. } | Want::Symbols | Want::Prepare { .. } => Answer::Symbols(symbols::symbols(raws, self.encoding, &line)),

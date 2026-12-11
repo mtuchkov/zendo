@@ -109,20 +109,21 @@ pub struct Parse {
     pub(super) title_skipped: bool,
     pub(super) skip_blank: bool,
     pub(super) fence: Option<Arc<Fence>>,
-    /// A code file: its lines have no markup.
+    /// A code file: its lines have no markup; a line of a comment of documentation (FILES-111).
     pub(super) code: bool,
     pub(super) colors: bool,
+    pub(super) doc: Option<Arc<super::doc_comment::DocAt>>,
 }
 
 impl Parse {
     /// The start of a document.
     pub fn start(skip_title: bool) -> Self {
-        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false, fence: None, code: false, colors: true }
+        Parse { front: true, skip_title, title_skipped: !skip_title, skip_blank: false, fence: None, code: false, colors: true, doc: None }
     }
 
     /// The start of a code file, whose lines the model keeps with no highlight (DOC-3, DOC-8).
     pub fn code_file() -> Self {
-        Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: None, code: true, colors: false }
+        Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: None, code: true, colors: false, doc: None }
     }
 
     /// The state with no colors of code: what the words and the geometry of a block depend on
@@ -221,7 +222,7 @@ pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
 /// end when a count under the same state gave them. The model highlights no code (DOC-3).
 pub(super) fn skim_from(src: &[(String, Mark)], width: usize, at: &Parse, known: Option<(usize, Parse)>) -> (usize, Parse) {
     if at.code {
-        return (0, at.clone());
+        return (0, super::doc_comment::skimmed(src, at));
     }
     known.unwrap_or_else(|| words_from(src, width, &at.light()))
 }
@@ -286,7 +287,7 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, a
     starts.resize(out.len(), None);
     let mut code = vec![false; out.len()];
     r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
-    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence: None, code: false, colors: at.colors };
+    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence: None, code: false, colors: at.colors, doc: None };
     (Rendered { lines: out, rows, words, starts, code }, end, r.fence)
 }
 

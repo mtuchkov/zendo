@@ -103,7 +103,12 @@ pub(crate) fn opened_outside(app: &mut App, target: &str, failure: Option<String
 /// `enter` in read mode, or a ctrl-click there: the link under the read cursor (LINK-8). False
 /// when no link is there.
 pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink) -> bool {
-    let Some((path, text, _, col)) = reader_at(app) else { return false };
+    let Some((path, text, line, col)) = reader_at(app) else { return false };
+    // A link to a name in a rendered comment opens the definition of the name (FILES-114).
+    // The link names no file: no search for a target goes (`[text](crate::Note)`).
+    if let Some(column) = crate::core::app::code_nav::comments::name_link(app, line, &text, col) {
+        return crate::core::app::code_nav::ask(app, cmds, crate::lsp::client::Kind::Definition, line, column);
+    }
     ask_link(app, cmds, &[(text, col)], Some(&path), or)
 }
 

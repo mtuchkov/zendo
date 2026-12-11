@@ -57,6 +57,12 @@ pub(crate) fn fence_info(head: &str) -> (String, bool) {
     (lang, info.next() == Some(super::FILE_FENCE))
 }
 
+/// Whether the line `text` opens or closes a code fence: it starts with three backticks after its
+/// indent, as the renders of notes read it.
+pub(super) fn is_fence(text: &str) -> bool {
+    text.trim_start().starts_with("```")
+}
+
 /// The pieces of some lines from a fence, and the fence after them.
 type Piece = (Fence, Rows, Fence);
 type Cache = HashMap<(u64, u64), Piece>;

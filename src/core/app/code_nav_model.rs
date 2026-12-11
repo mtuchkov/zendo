@@ -27,6 +27,8 @@ pub struct Spot {
 pub mod hover;
 #[path = "code_occurrences_model.rs"]
 pub mod occ;
+#[path = "code_comments_model.rs"]
+pub mod comments;
 
 /// The request that waits, the place where a call opened, the hover (NAV-11) and the occurrences
 /// (NAV-28).
@@ -36,6 +38,7 @@ pub struct Nav {
     landed: Option<Landed>,
     hover: hover::Hover,
     occ: occ::Occ,
+    comments: comments::Comments,
 }
 
 /// A request that waits: its kind, where the user asked it, and the name under the cursor then.
@@ -86,6 +89,8 @@ pub enum Msg {
     Hover(hover::Msg),
     /// A message of the occurrences (NAV-28).
     Occ(occ::Msg),
+    /// A message of the comments of documentation (FILES-112).
+    Comments(comments::Msg),
 }
 
 /// What navigation tells its parent.
@@ -100,6 +105,8 @@ pub enum Out {
     Hover(hover::Out),
     /// What the occurrences tell.
     Occ(occ::Out),
+    /// What the comments of documentation ask.
+    Comments(comments::Out),
 }
 
 impl Nav {
@@ -114,6 +121,7 @@ impl Nav {
             Msg::Text(None) => {}
             Msg::Hover(msg) => return Out::Hover(self.hover.update(msg)),
             Msg::Occ(msg) => return Out::Occ(self.occ.update(msg)),
+            Msg::Comments(msg) => return Out::Comments(self.comments.update(msg)),
         }
         Out::Done
     }
@@ -134,6 +142,10 @@ impl Nav {
 
     pub fn occ(&self) -> &occ::Occ {
         &self.occ
+    }
+
+    pub fn comments(&self) -> &comments::Comments {
+        &self.comments
     }
 
     /// The file where a call opened shows the text `version`: the first one counts, another one

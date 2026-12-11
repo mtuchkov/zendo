@@ -3,9 +3,11 @@
 //! the shared rich edits. The model is the writer; the active editor takes the edit (ACTIVE-2).
 //! The parent maps the keys, moves by the rows of the view, pastes, undoes with the history of
 //! the document, and copies to the clipboard (COMP-7).
+mod edits;
+use edits::{retitle, rich};
 mod float;
 mod geometry;
-pub use geometry::{Annotated, Body as DocumentBody, Change as DocumentChange, Column, Document, Flags, Geometry, LineRows, Moved, Texts};
+pub use geometry::{Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags, Geometry, LineRows, Moved, Texts};
 pub use crate::text::markdown::Annotation;
 mod kinds;
 pub mod read;
@@ -63,6 +65,9 @@ pub enum Msg {
     AskAnnotations(Vec<(usize, usize)>),
     /// The answer of a source of annotations (DOC-19, DOC-24).
     Annotated(Box<Annotated>),
+    /// The comments of documentation of the code file of the note pane, from its language server
+    /// (FILES-111, FILES-112).
+    Comments(Box<Comments>),
     /// No document shows: the model keeps no rows (DOC-2).
     NoDocument,
     /// The blocks of the document `path` that its open made (DOC-9): the rows of the model take
@@ -244,6 +249,7 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::NoDocument => writer.drop_document(),
         Msg::AskAnnotations(reserve) => writer.ask_annotations(&reserve),
         Msg::Annotated(answer) => writer.annotated(*answer),
+        Msg::Comments(comments) => writer.commented(*comments),
         Msg::Blocks { path, kept } => writer.take_blocks(path, *kept),
         Msg::Hold { path, text } => writer.hold(&text, path),
         Msg::Rebase { path, text } => writer.rebase(&text, &path),
@@ -275,22 +281,6 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::NotSaved => writer.not_saved(),
         _ => {}
     }
-}
-
-/// The text `new`, with the lines that came at the top before the cursor.
-fn retitle(e: &mut Editor, new: &str) {
-    let shift = new.split('\n').count().saturating_sub(e.text().split('\n').count());
-    let (row, col, anchor) = (e.row + shift, e.col, e.anchor.map(|(r, c)| (r + shift, c)));
-    e.set_text(new);
-    e.row = row.min(e.lines.len() - 1);
-    e.col = col.min(e.lines[e.row].chars().count());
-    e.anchor = anchor;
-    e.dirty = true;
-}
-
-fn rich(e: &mut Editor, act: &str) -> Vec<Out> {
-    let Some((changed, copied)) = crate::text::edit::rich_edit(e, act) else { return vec![Out::Unused] };
-    copied.map(Out::Copy).into_iter().chain(changed.then_some(Out::Edited)).collect()
 }
 
 #[cfg(test)]

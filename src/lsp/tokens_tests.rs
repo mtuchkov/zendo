@@ -52,12 +52,31 @@ fn a_token_with_a_type_out_of_the_legend_is_skipped() {
     assert_eq!(decode(&[0, 0, 2], &legend(), Encoding::Utf16, &line), [], "an incomplete token is no token");
 }
 
+// FILES-111, FILES-112: the lines of the comments of documentation are runs of lines whose token
+// of documentation starts the line and reaches its end; a plain comment, a comment after code and
+// code after a comment stay as they are; the code of an example in a comment is of the comment.
 #[test]
 fn the_documentation_comments_are_ranges_of_lines() {
     let tokens = decode(&DATA, &legend(), Encoding::Utf8, &line);
-    assert_eq!(doc_comments(&tokens), [0..=1]);
-    let apart = [token(2, 0, 3, "comment", &["documentation"]), token(5, 4, 3, "comment", &["documentation"]), token(5, 9, 3, "comment", &["documentation"]), token(6, 0, 3, "comment", &["documentation"])];
-    assert_eq!(doc_comments(&apart), [2..=2, 5..=6]);
+    assert_eq!(comment_lines(&tokens, &line), std::iter::once(0..2).collect::<Vec<_>>());
+    let text = ["/// a", "    /// b", "fn f() {}", "// c", "x(); /// d", "/** e */ fn g() {}", "/// let y = 1;", " * f", " */"];
+    let at = |k: usize| text.get(k).map(|s| s.to_string());
+    let doc = ["documentation"];
+    let tokens = [
+        token(0, 0, 5, "comment", &doc),
+        token(1, 4, 5, "comment", &doc),
+        token(3, 0, 4, "comment", &[]),
+        token(4, 5, 5, "comment", &doc),
+        token(5, 0, 8, "comment", &doc),
+        token(5, 9, 2, "keyword", &[]),
+        token(6, 0, 3, "comment", &doc),
+        token(6, 4, 3, "keyword", &["injected"]),
+        token(6, 8, 1, "variable", &["injected"]),
+        token(7, 0, 4, "comment", &doc),
+        token(8, 0, 3, "comment", &doc),
+    ];
+    assert_eq!(comment_lines(&tokens, &at), [0..2, 6..9]);
+    assert!(comment_lines(&[], &at).is_empty());
 }
 
 #[test]

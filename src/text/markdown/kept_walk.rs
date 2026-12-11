@@ -74,6 +74,7 @@ impl Kept {
         let mut old = Old { next: from, line, tags: Vec::new() };
         let mut made = Vec::new();
         while w.line < src.len() {
+            self.state_at(src, w.line, &mut w.at);
             let (range, fenced_end) = self.part(src, w.line, w.fenced);
             let part = &src[range.clone()];
             let target = change.old_line(w.line);

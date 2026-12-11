@@ -5,6 +5,7 @@
 mod blocks;
 mod change;
 mod code;
+mod doc_comment;
 mod fence;
 mod inline;
 mod kept;

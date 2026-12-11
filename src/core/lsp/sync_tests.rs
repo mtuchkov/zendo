@@ -153,3 +153,21 @@ fn a_file_is_served_while_its_server_runs() {
     event(&mut l, &key(0, "rust"), failed(), 2);
     assert!(!l.serves(&main_rs()), "a failed server");
 }
+
+// FILES-112, TICKET-2: the semantic tokens of a file, the places of its comments of documentation,
+// are a request of their own kind: it cancels no request of another kind, and its answer goes into
+// its own field.
+#[test]
+fn the_tokens_of_a_file_are_a_request_of_their_own_kind() {
+    let mut l = ready_rust();
+    l.update(Msg::Ask { kind: Kind::Definition, path: main_rs(), line: 0, column: 0, at: at(1) });
+    let out = l.update(Msg::Other { path: main_rs(), other: Other::Tokens, at: at(2) });
+    let [client::Cmd::Tokens { ticket, ref path }] = sent(&out)[..] else { panic!("{out:?}") };
+    assert_eq!(path, &main_rs());
+    assert!(l.waiting(Want::Places) && l.waiting(Want::Tokens));
+    let answer = Answer::Comments(Vec::new());
+    let out = event(&mut l, &key(0, "rust"), client::Event::Answer { ticket, answer: answer.clone() }, 3);
+    assert_eq!(out, [Out::Answered(Want::Tokens)]);
+    assert_eq!(l.answer(Want::Tokens), Some(&answer));
+    assert!(l.waiting(Want::Places));
+}

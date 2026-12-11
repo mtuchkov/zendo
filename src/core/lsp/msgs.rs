@@ -77,6 +77,9 @@ pub enum Other {
     /// The symbols of the project whose name matches `query`, with the dependencies where `deps`
     /// (NAV-29, NAV-37).
     Symbols { query: String, deps: bool },
+    /// The semantic tokens of the file, for the places of its comments of documentation
+    /// (FILES-112).
+    Tokens,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -55,6 +55,9 @@ mod code;
 mod notes;
 pub use notes::Annotation;
 
+#[path = "kept_docs.rs"]
+mod docs;
+
 #[path = "kept_offsets.rs"]
 mod offsets;
 #[cfg(test)]
@@ -99,7 +102,9 @@ impl Block {
     /// Whether the state at the start of the block is the one at the end of `before`: both are
     /// rendered, at any width, since the state does not depend on the width (DOC-17).
     fn follows(&self, before: &Block) -> bool {
-        self.known() && before.known() && self.at == before.end && self.fenced == before.fenced_end
+        // A line of a code file has the state of its kind, but a line of a comment that goes on.
+        let carried = !self.at.is_code() || self.at.goes_on();
+        self.known() && before.known() && (!carried || self.at == before.end) && self.fenced == before.fenced_end
     }
 
     /// Whether the block, at the line `line` of `src`, is the part `part` with the state `at` and
@@ -175,12 +180,14 @@ pub struct Kept {
     /// The annotations above the blocks, and the changes of the lines so far (DOC-19, DOC-24).
     notes: notes::Notes,
     edits: u64,
+    /// The comments of documentation of a code file (FILES-111).
+    docs: docs::Docs,
 }
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         let first = Parse::start(skip_title).light();
-        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), fences: Vec::new(), offsets: Offsets::new(), pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0 }
+        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), fences: Vec::new(), offsets: Offsets::new(), pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0, docs: docs::Docs::default() }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
@@ -225,6 +232,7 @@ impl Kept {
         }
         let owned = self.own_changed(&change);
         self.shift_notes(&change, &lines);
+        self.shift_docs(&change);
         self.refence(&change, &lines);
         self.src.splice(change.same()..change.old_end, lines);
         self.rehash(&change);

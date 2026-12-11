@@ -506,7 +506,8 @@ async fn a_server_gets_the_end_of_its_input() {
     assert!(log(&dir).iter().any(|m| m["eof"] == true), "the server saw the end of its input: {:?}", log(&dir));
 }
 
-// Part of FILES-112: the server says where the comments of documentation are.
+// Part of FILES-111, FILES-112: the server says where the comments of documentation are; the
+// answer carries only their lines.
 #[tokio::test]
 async fn the_documentation_comments_come_from_the_semantic_tokens() {
     let dir = folder("tokens");
@@ -518,7 +519,6 @@ async fn the_documentation_comments_come_from_the_semantic_tokens() {
     ready(&mut rx).await;
     server.send(Cmd::Open { path: store.clone(), text: text.into() });
     server.send(Cmd::Tokens { ticket: 4, path: store.clone() });
-    let (ticket, Answer::Tokens(tokens)) = answer(&mut rx).await else { panic!("no tokens") };
-    assert_eq!((ticket, tokens.len(), tokens[0].length), (4, 4, 16), "17 bytes are 16 chars");
-    assert_eq!(zendo::lsp::tokens::doc_comments(&tokens), [0..=1]);
+    let answer = answer(&mut rx).await;
+    assert_eq!(answer, (4, Answer::Comments(std::iter::once(0..2).collect())), "only the lines of the comments");
 }

@@ -21,6 +21,8 @@ pub mod hover;
 pub mod occurrences;
 #[path = "code_search.rs"]
 pub mod search;
+#[path = "code_comments.rs"]
+pub mod comments;
 
 /// The note pane shows a file whose server runs, in read mode or in write mode, with no float
 /// over it: the keys of `code` and a ctrl-click on a name ask the server (NAV-1, NAV-18).
@@ -125,6 +127,7 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, want: Want) {
         Want::Hover => return hover::answered(app),
         Want::Occurrences => return occurrences::answered(app),
         Want::Symbols => return search::answered(app, cmds),
+        Want::Tokens => return comments::answered(app, cmds),
         Want::Places => {}
     }
     let NavOut::Counts(Some((kind, name))) = app.nav.update(NavMsg::Answer(spot(app))) else { return };
@@ -245,6 +248,11 @@ pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> 
         return crate::core::app::link_open::open_link_at_reader(app, cmds, NoLink::Nothing);
     }
     let Some((path, text, line, column)) = reader_at(app) else { return false };
+    // A link to a name in a rendered comment: the definition of the name, with no search for a
+    // file of its name (FILES-114).
+    if let Some(column) = comments::name_link(app, line, &text, column) {
+        return ask(app, cmds, Kind::Definition, line, column);
+    }
     let row = crate::core::app::fit::shown(app, Pass::Front).text.get(app.docs.writer().view().scroll() + usize::from(y)).cloned().unwrap_or_default();
     let on = crate::text::select::char_at(&row, usize::from(x)).and_then(|i| row.chars().nth(i)).is_some_and(|c| !c.is_whitespace());
     let or = if on { NoLink::Code { line, column } } else { NoLink::Nothing };

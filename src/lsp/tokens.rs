@@ -5,7 +5,7 @@
 
 use super::position::{Encoding, from_server};
 use serde_json::Value;
-use std::ops::RangeInclusive;
+use std::ops::Range;
 
 /// The names of the types and of the modifiers of the tokens of a server, by their numbers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -57,15 +57,28 @@ pub fn decode(data: &[u32], legend: &Legend, encoding: Encoding, line: &dyn Fn(u
     out
 }
 
-/// The lines of the comments of documentation: each run of lines that hold a token `comment` with
-/// the modifier `documentation`, as a range from its first line to its last.
-pub fn doc_comments(tokens: &[Token]) -> Vec<RangeInclusive<usize>> {
-    let doc = |t: &&Token| t.kind == "comment" && t.modifiers.iter().any(|m| m == "documentation");
-    let mut out: Vec<RangeInclusive<usize>> = Vec::new();
-    for line in tokens.iter().filter(doc).map(|t| t.line) {
+/// The lines of the comments of documentation of a text whose line `k` is `line(k)`: the runs of
+/// lines with a token `comment` with the modifier `documentation` that starts the line, after its
+/// indent at most, and after which no code follows on the line: the tokens of the comment reach
+/// the end of the text of the line, or each token after it is of the comment or of the code of an
+/// example in it (`injected`). So a comment after code, and code after the end of a comment, stay
+/// as they are (FILES-111). The tokens come in the order of their lines.
+pub fn comment_lines(tokens: &[Token], line: &dyn Fn(usize) -> Option<String>) -> Vec<Range<usize>> {
+    let doc = |t: &Token| t.kind == "comment" && t.modifiers.iter().any(|m| m == "documentation");
+    let of_comment = |t: &Token| doc(t) || t.modifiers.iter().any(|m| m == "injected");
+    let mut out: Vec<Range<usize>> = Vec::new();
+    for on_line in tokens.chunk_by(|a, b| a.line == b.line) {
+        let Some(first) = on_line.iter().position(doc) else { continue };
+        let (k, text) = (on_line[first].line, line(on_line[first].line).unwrap_or_default());
+        let indent = text.chars().take_while(|c| c.is_whitespace()).count();
+        let reach = on_line[first..].iter().filter(|t| doc(t)).map(|t| t.start + t.length).max().unwrap_or(0);
+        let alone = reach >= text.trim_end().chars().count() || on_line[first..].iter().all(of_comment);
+        if on_line[first].start > indent || !alone {
+            continue;
+        }
         match out.last_mut() {
-            Some(run) if line <= run.end() + 1 => *run = *run.start()..=line.max(*run.end()),
-            _ => out.push(line..=line),
+            Some(run) if run.end == k => run.end = k + 1,
+            _ => out.push(k..k + 1),
         }
     }
     out
