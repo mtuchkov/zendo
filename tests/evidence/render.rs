@@ -96,7 +96,8 @@ pub fn draw(frame: &Frame, mark: Option<Area>) -> Result<Picture, String> {
         while x < area.width {
             let cell = &frame.buffer[(x, y)];
             let width = cell.symbol().width().max(1) as u16;
-            (x..(x + width).min(area.width)).for_each(|cx| background(&mut pic, &frame.buffer[(cx, y)], cx, y));
+            // A terminal paints the cells under a wide character with its background.
+            (x..(x + width).min(area.width)).for_each(|cx| background(&mut pic, cell, cx, y));
             symbol(&mut pic, &f, cell, x, y, width);
             x += width;
         }
@@ -104,8 +105,9 @@ pub fn draw(frame: &Frame, mark: Option<Area>) -> Result<Picture, String> {
     if let Some((x, y)) = frame.cursor {
         cursor(&mut pic, x, y);
     }
-    if let Some(m) = mark {
-        rectangle(&mut pic, m);
+    // The mark of two frames of other sizes covers the larger one: each picture holds its part.
+    if let Some(m) = mark.filter(|m| m.x0 < area.width && m.y0 < area.height) {
+        rectangle(&mut pic, Area { x1: m.x1.min(area.width - 1), y1: m.y1.min(area.height - 1), ..m });
     }
     Ok(pic)
 }
@@ -187,13 +189,14 @@ fn cursor(pic: &mut Picture, x: u16, y: u16) {
     pic.fill((px, py + CELL_H - 3, CELL_W, 2), INK_FG);
 }
 
-/// A red line of 2 px through the middle of the cells around `m`, outside the cells that changed
-/// (EVID-16); the margin holds it at the edge of the frame (EVID-17).
+/// A red line of 2 px on the outer edge of the cells around `m`: a whole cell lies between it and
+/// the cells that changed, and the text of a cell starts below its top edge (EVID-16). The margin
+/// holds it at the edge of the frame (EVID-17).
 fn rectangle(pic: &mut Picture, m: Area) {
     let (left, top) = origin(m.x0, m.y0);
     let (right, bottom) = origin(m.x1 + 1, m.y1 + 1);
-    let (x0, x1) = (left - CELL_W / 2 - 1, right + CELL_W / 2 - 1);
-    let (y0, y1) = (top - CELL_H / 2 - 1, bottom + CELL_H / 2 - 1);
+    let (x0, x1) = (left - CELL_W, right + CELL_W - 2);
+    let (y0, y1) = (top - CELL_H, bottom + CELL_H - 2);
     pic.fill((x0, y0, x1 - x0 + 2, 2), RED);
     pic.fill((x0, y1, x1 - x0 + 2, 2), RED);
     pic.fill((x0, y0, 2, y1 - y0 + 2), RED);

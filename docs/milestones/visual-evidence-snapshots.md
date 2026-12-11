@@ -75,13 +75,24 @@ In addition:
 
 - `each_panel_has_a_scenario` (source check; EVID-30): the snapshot folder has a scenario for each
   panel and each edge case of the scope.
+- `the_fix_updates_the_snapshots_it_means_to_change` (source check; EVID-44): the prompt of the fix
+  of an investigation asks for words for a change over time.
+- `the_workflow_draws_and_attaches_the_changed_snapshots` (source check; EVID-29): the workflow
+  `evidence.yml` runs on the pull requests that change snapshots, takes the snapshots at the merge
+  base, draws the changed ones and attaches them.
 - On a pull request that changes one panel, the comment of the workflow shows the picture before
   and after, with the red rectangle around the change (EVID-29, EVID-16).
 - The completion record states the time of `cargo nextest run` with and without the snapshot tests.
+
+## Measurement
+
+On 2026-12-11, the 31 tests of visual evidence ran alone in 4.6 s. Two full runs of
+`cargo nextest run` with them took 91 and 111 s, and without them 104 and 128 s, on a machine with
+a load of about 130: the difference is within the noise, far below 20 %. So each pull request runs
+all of them, and no job at night is needed.
 
 ## Open items
 
 | Open item | Affected | Needed from |
 | --------- | -------- | ----------- |
 | The runner `ubuntu-latest` may have `gh` older than 2.99.0. Default: the step installs the release of `gh` that it needs, checked by its checksum. | EVID-29 | The first run of the step |
-| If the snapshot tests add more than 20 % to `cargo nextest run`, a pull request runs the snapshots of the panels that it changes, and a job runs all of them each night. | EVID-27 | The measurement |

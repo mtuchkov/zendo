@@ -225,7 +225,8 @@ Rules:
 - Each screen scenario shall have a snapshot in git, `tests/snapshots/<scenario>.frames`: one
   scenario for each panel and one for each main edge case of a panel. The test of the scenario
   gives raw input to the view and compares the frames with the snapshot as text
-  ([Visual evidence](docs/zendo/visual-evidence.md)).
+  ([Visual evidence](docs/zendo/visual-evidence.md)). A new scenario goes into `tests/snapshots.rs`
+  and its list `SCENARIOS`.
 - WHEN a change alters what the screen shows on purpose, the agent shall update the snapshots of
   that change with `ZENDO_UPDATE_SNAPSHOTS=1` and shall commit them. The agent shall not update a
   snapshot that the change does not explain: a failing snapshot test then shows a defect.
@@ -244,8 +245,8 @@ Rules:
 - WHEN a critic reviews a change that changes snapshots, the critic shall check that each changed
   snapshot follows from the change of the code.
 - The snapshots and the pictures shall come only from test data, never from the files of the user.
-- The [milestone Visual evidence](docs/milestones/visual-evidence.md) states what applies until
-  the snapshot tests are in the code.
+- The [milestone of the snapshots](docs/milestones/visual-evidence-snapshots.md) states what
+  applies until the perception tests are in the code.
 
 <!-- zendo -->
 ## Project structure

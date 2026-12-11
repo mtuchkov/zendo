@@ -105,6 +105,8 @@ fn the_picture_before_comes_from_the_merge_base() {
     write(&snaps, &[("main-only", "main"), ("panel", "main")]);
     assert!(git(&repo, &["commit", "-qam", "main"]) && git(&repo, &["checkout", "-q", "pr"]));
 
+    // A snapshot of an earlier run in the folder after does not hide the deleted one.
+    write(&d.join("after"), &[("deleted", "base")]);
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join(".githooks/evidence-snapshots.sh");
     let status = std::process::Command::new("sh").arg(script).args(["main"]).arg(d.join("before")).arg(d.join("after")).current_dir(&repo).status().unwrap();
     assert!(status.success());
@@ -113,5 +115,47 @@ fn the_picture_before_comes_from_the_merge_base() {
     std::fs::create_dir_all(&out).unwrap();
     let drawn = changes::draw(&d.join("before"), &d.join("after"), &out).unwrap();
     assert_eq!(drawn.pictures, ["deleted-before.png", "new-after.png", "panel-before.png", "panel-after.png"]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// EVID-29, EVID-32, EVID-34: the workflow of a pull request that changes snapshots copies them at
+// the merge base and in the pull request, draws the changed ones, attaches them, and names the
+// snapshots past the limit.
+#[test]
+fn the_workflow_draws_and_attaches_the_changed_snapshots() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows/evidence.yml");
+    let workflow = std::fs::read_to_string(path).unwrap();
+    for text in [
+        "pull_request:",
+        "paths: [ \"tests/snapshots/**\" ]",
+        "fetch-depth: 0",
+        "sh .githooks/evidence-snapshots.sh \"$BASE\" \"$RUNNER_TEMP/before\" \"$RUNNER_TEMP/after\"",
+        "cargo test --test evidence_changes -- --ignored --exact draw_the_changed_snapshots",
+        "sh .githooks/evidence-comment.sh \"$OUT\" pr \"$PR\"",
+        "others.txt",
+        "pull-requests: write",
+    ] {
+        assert!(workflow.contains(text), "evidence.yml has {text}");
+    }
+}
+
+// EVID-29: in a snapshot of several frames, the pictures show the first frame that differs.
+#[test]
+fn the_pictures_show_the_first_frame_that_differs() {
+    let d = folder("frames");
+    let frame = |text: &str| {
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 12, 2));
+        buffer.set_string(0, 0, text, Style::new());
+        Frame { buffer, cursor: None }
+    };
+    for (dir, first) in [("before", "one"), ("after", "two")] {
+        std::fs::create_dir_all(d.join(dir)).unwrap();
+        std::fs::write(d.join(dir).join("anim.frames"), snapshot::text(&[frame(first), frame("same")])).unwrap();
+    }
+    let out = d.join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    changes::draw(&d.join("before"), &d.join("after"), &out).unwrap();
+    let (b, a) = (std::fs::read(out.join("anim-before.png")).unwrap(), std::fs::read(out.join("anim-after.png")).unwrap());
+    assert_ne!(b, a, "the pictures show the frames that differ");
     let _ = std::fs::remove_dir_all(&d);
 }

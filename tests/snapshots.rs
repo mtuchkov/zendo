@@ -183,11 +183,11 @@ fn each_panel_has_a_scenario() {
     for name in SCENARIOS {
         assert!(source.contains(&format!("snap(\"{name}\"")), "the scenario {name} has a test");
         // A run that writes the snapshots runs this test beside the scenarios that write them.
-        let writing = std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok();
+        let writing = std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1");
         assert!(writing || evidence::folder().join(format!("{name}.frames")).exists(), "the scenario {name} has a snapshot");
     }
     let files = std::fs::read_dir(evidence::folder()).unwrap().filter(|e| e.as_ref().unwrap().path().extension().is_some_and(|x| x == "frames")).count();
-    if std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_err() {
+    if !std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1") {
         assert_eq!(files, SCENARIOS.len(), "each snapshot has its scenario in SCENARIOS");
     }
 }

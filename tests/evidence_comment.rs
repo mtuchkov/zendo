@@ -128,8 +128,8 @@ fn an_old_gh_posts_nothing_and_names_the_version() {
 
 #[test]
 fn the_fix_updates_the_snapshots_it_means_to_change() {
-    // EVID-31, and the milestone visual-evidence: the fix changes a snapshot only on
-    // purpose and commits it; the workflow of the pull request shows the pictures, so the
+    // EVID-31, and the temporary rule of the milestone visual-evidence-snapshots for changes over
+    // time: the fix changes a snapshot only on purpose and commits it; the workflow of the pull request shows the pictures, so the
     // investigation makes and attaches none itself.
     // The prompt wraps its lines: compare with each run of white space as one space.
     let workflow = std::fs::read_to_string(WORKFLOW).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
@@ -137,7 +137,7 @@ fn the_fix_updates_the_snapshots_it_means_to_change() {
         "ZENDO_UPDATE_SNAPSHOTS=1",
         "only where the change of the screen is the purpose of the fix",
         "commit the snapshots",
-        "While the code has no snapshot tests, describe the change of the screen in words",
+        "While the code has no perception tests, describe in words in the pull request a change of what the user perceives over time",
     ] {
         assert!(workflow.contains(text), "investigate.yml has {text}");
     }

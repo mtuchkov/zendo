@@ -127,6 +127,12 @@ fn a_red_rectangle_frames_the_change() {
         assert!(red.len() > 40, "a red rectangle shows");
         let inside = |&(x, y): &(u32, u32)| (MARGIN * CELL_W..(4 + MARGIN) * CELL_W).contains(&x) && (MARGIN * CELL_H..(2 + MARGIN) * CELL_H).contains(&y);
         assert!(!red.iter().any(inside), "the rectangle covers no changed cell");
+        // A whole cell lies between the rectangle and the change: the cells beside the change keep
+        // their text clear of the red line.
+        let (left, right) = (MARGIN * CELL_W, (4 + MARGIN) * CELL_W);
+        let (top, bottom) = (MARGIN * CELL_H, (2 + MARGIN) * CELL_H);
+        let near = |&(x, y): &(u32, u32)| x + CELL_W >= left + 2 && x + 2 < right + CELL_W && y + CELL_H >= top + 2 && y + 2 < bottom + CELL_H;
+        assert!(!red.iter().any(near), "no red within one cell of the change");
     }
     assert_eq!(render::changed(&before, &before), None, "equal frames have no rectangle");
 }
@@ -136,8 +142,10 @@ fn a_red_rectangle_frames_the_change() {
 #[test]
 fn a_wide_character_takes_two_cells() {
     let mut f = blank(6, 1);
-    f.buffer.set_string(0, 0, "中ꙮx", Style::new().fg(Color::White));
+    f.buffer.set_string(0, 0, "中ꙮx", Style::new().fg(Color::White).bg(Color::Blue));
     let pic = render::draw(&f, None).unwrap();
+    let blue = render::rgb(Color::Blue, render::INK_BG);
+    assert_eq!(pic.at((MARGIN + 2) * CELL_W - 4, MARGIN * CELL_H + 1), blue, "the cell under the wide character has its background");
     let lit = |x0: u16, x1: u16| (x0..=x1).map(|x| cells(&pic, (x, 0, x, 0)).iter().filter(|&&p| p == [255, 255, 255]).count()).collect::<Vec<_>>();
     let wide = lit(0, 1);
     assert!(wide.iter().all(|&n| n >= 12), "the placeholder of the wide character spans both cells: {wide:?}");
@@ -196,4 +204,17 @@ fn box_lines_meet_from_cell_to_cell() {
     assert!((left + CELL_W / 2..left + 5 * CELL_W / 2).all(|x| white(x, row)), "the top line runs across the cells");
     let col = (left..left + CELL_W).find(|&x| white(x, top + CELL_H + 4)).expect("the left line");
     assert!((top + CELL_H / 2..top + 5 * CELL_H / 2).all(|y| white(col, y)), "the left line runs down the cells");
+}
+
+// EVID-16, EVID-17: the rectangle of two frames of other sizes stays closed in each picture.
+#[test]
+fn a_rectangle_of_frames_of_two_sizes_stays_closed() {
+    let (small, large) = (blank(10, 3), blank(12, 3));
+    let mark = render::changed(&small, &large);
+    for (frame, w) in [(&small, 10u32), (&large, 12)] {
+        let pic = render::draw(frame, mark).unwrap();
+        let x1 = (w + MARGIN) * CELL_W + CELL_W - 2;
+        assert!(x1 < pic.width, "the right side fits in the picture of {w} columns");
+        assert!((MARGIN * CELL_H..(3 + MARGIN) * CELL_H).all(|y| pic.at(x1, y) == RED), "the right side of the picture of {w} columns is red");
+    }
 }
