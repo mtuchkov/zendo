@@ -2,7 +2,7 @@ name: Requirement changes
 
 on:
   pull_request:
-    types: [ opened, edited, synchronize, reopened ]
+    types: [ opened, edited, synchronize, reopened, ready_for_review ]
     branches: [ "main" ]
 
 jobs:
@@ -19,3 +19,19 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         PR: ${{ github.event.pull_request.number }}
       run: sh .githooks/pr-requirements.sh "$PR"
+
+  boyscout:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: The pull request carries the evidence of its boyscout review
+      env:
+        PR: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        BASE_REF: ${{ github.event.pull_request.base.ref }}
+      run: sh .githooks/boyscout.sh "$PR" "$HEAD_SHA" "origin/$BASE_REF"

@@ -118,6 +118,55 @@ Rules:
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
+## Architecture: the core and the runtime
+
+zendo is built as a core that decides and a runtime that does
+([ADR 0028](docs/architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md),
+[Core and runtime](docs/zendo/internals/core-and-runtime.md)). Each change of code shall keep it.
+
+- The core shall do no IO (CORE-1): no file, process, network, clock, thread, channel or terminal
+  call. An effect is a `Cmd` that the runtime performs; its result comes back as a `Msg`.
+- New code that does IO shall live in `src/runtime`, or in a module that only the runtime calls.
+  It shall not live in a module that holds a model, also where older code does so (`src/docs`).
+- The model shall be data only (MODEL-2), and only `update` shall change it, as the response to a
+  message (MODEL-3). The model shall hold no handle, lock, cell or atomic.
+- A new part with a state shall be a component with its own model, messages, `update` and view
+  (COMP-1). It shall not read or change the model of another component, and shall not name a type
+  of its parent or of a sibling (COMP-2).
+- WHEN an action of a component needs a change in another component, the component shall return
+  an out-message, and the nearest common parent shall decide which messages its children get
+  (COMP-3, COMP-7).
+- The message of a parent shall wrap the message of each child (COMP-5): keys, clicks, pastes and
+  answers reach a component as its own messages, not as calls into its model.
+- The runtime shall give the result of a command as a message of the component that asked, with
+  its ticket or key, and the core shall apply it only while the model still waits for it
+  (COMP-6, TICKET-1).
+- The overlays shall be one stack, with no fixed order of priority (OVERLAY-1, OVERLAY-5). The
+  core shall name no key but `esc`: keys come from the actions of the keymap (KEYMAP-5).
+- A test of a component shall give its model and a message, and check its model, its commands and
+  its out-messages, with no other component (COMP-4).
+- `tests/core_source.rs`, `tests/core_update.rs` and `tests/core-baseline.toml` check a part of
+  these rules. The agent shall not raise a number of the baseline, and shall lower it in the same
+  commit WHEN it removes an old pattern.
+- IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
+  add an exception, a public field or a door into a model.
+
+## Boyscout review
+
+- Before a pull request leaves draft, the agent shall commit `.boyscout/pr-<number>.boyscout`,
+  written with the skill [.skills/zendo-boyscout/SKILL.md](.skills/zendo-boyscout/SKILL.md): the
+  evidence that an architect reviewed the change against the core and the runtime (part I), that a
+  reviewer reviewed it against the discipline of the requirements (part II), and that a critic
+  agreed with each part. The file is the report of this review, in place of a report in "Code
+  reviews".
+- The architect, the reviewer and the critics shall be persons, or agents with a new context, that
+  did not write the change; a critic shall not have written its fixes either.
+- WHEN the pull request changes a Rust file or a file of `docs/` after the reviewed commit, the
+  agent shall run the skill again.
+- The last commit of the skill shall delete each `.boyscout` file that `main` already holds.
+- `.githooks/boyscout.sh` checks it in CI (`.github/workflows/pr-requirements.yml`) for each pull
+  request that is not a draft.
+
 ## Tests
 
 - The agent shall use test-driven development: first a test that fails, then the code that makes

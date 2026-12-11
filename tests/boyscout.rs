@@ -1,0 +1,246 @@
+//! AGENTS.md, Boyscout review: `.githooks/boyscout.sh` checks that a pull request commits
+//! `.boyscout/pr-<number>.boyscout`, in which an architect (part I, TEA) and a reviewer (part II,
+//! requirements) reviewed the change and a critic agreed with each part, with no code of the pull
+//! request after the review and no file that `main` holds.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.githooks/boyscout.sh");
+const PR: &str = "7";
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git").arg("-C").arg(dir).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn write(dir: &Path, rel: &str, text: &str) {
+    let path = dir.join(rel);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+/// A repository of its own: `main` with code and the evidence of an earlier pull request, and the
+/// branch `work` with a change of code.
+fn repo(name: &str) -> PathBuf {
+    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-boyscout-{name}-{}", zendo::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    write(&dir, "src/a.rs", "a\n");
+    write(&dir, "src/b.rs", "b\n");
+    write(&dir, ".boyscout/.gitkeep", "");
+    write(&dir, ".boyscout/pr-1.boyscout", "pr = 1\n");
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "base"]);
+    git(&dir, &["switch", "-q", "-c", "work"]);
+    write(&dir, "src/a.rs", "a of the pull request\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "code"]);
+    dir
+}
+
+/// The evidence of a review of `reviewed`, with the critic of part II and `rest` after the parts;
+/// the file of `main` goes.
+fn evidence(dir: &Path, reviewed: &str, critic: &str, rest: &str) {
+    let _ = std::fs::remove_file(dir.join(".boyscout/pr-1.boyscout"));
+    let text = format!(
+        "pr = {PR}\nreviewed = \"{reviewed}\"\ndate = \"2026-12-11\"\n\n[tea]\narchitect = \"done\"\ncritic = \"agreed\"\n\n[requirements]\nreviewer = \"done\"\ncritic = \"{critic}\"\n{rest}"
+    );
+    write(dir, &format!(".boyscout/pr-{PR}.boyscout"), &text);
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "-m", "evidence"]);
+}
+
+fn check(dir: &Path) -> Output {
+    let head = git(dir, &["rev-parse", "HEAD"]);
+    Command::new("sh").arg(SCRIPT).args([PR, &head, "main"]).current_dir(dir).output().unwrap()
+}
+
+fn fails_with(out: &Output, text: &str) {
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && err.contains(text), "the check should fail with {text:?}: {err}");
+}
+
+#[test]
+fn a_pull_request_without_its_evidence_fails() {
+    let dir = repo("missing");
+    fails_with(&check(&dir), "pr-7.boyscout is missing");
+}
+
+#[test]
+fn the_evidence_of_an_agreed_review_passes() {
+    let dir = repo("agreed");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\nseverity = \"low\"\noutcome = \"fixed\"\n");
+    let out = check(&dir);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn a_critic_that_did_not_agree_fails() {
+    let dir = repo("critic");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "rejected", "");
+    fails_with(&check(&dir), "part II: the field critic");
+}
+
+#[test]
+fn a_finding_without_a_part_fails() {
+    let dir = repo("part");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\nseverity = \"low\"\noutcome = \"fixed\"\n");
+    fails_with(&check(&dir), "with a part");
+}
+
+#[test]
+fn a_finding_without_an_outcome_fails() {
+    let dir = repo("outcome");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\nseverity = \"low\"\noutcome = \"fixed\"\n\n[[finding]]\nid = \"B-2\"\npart = \"requirements\"\nseverity = \"low\"\n");
+    fails_with(&check(&dir), "2 findings");
+}
+
+#[test]
+fn code_of_the_pull_request_after_the_review_fails() {
+    let dir = repo("late");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    write(&dir, "src/a.rs", "a, changed after the review\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "late"]);
+    fails_with(&check(&dir), "after the review");
+}
+
+#[test]
+fn a_change_of_docs_after_the_review_fails() {
+    let dir = repo("docs");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    write(&dir, "docs/zendo/a.md", "a requirement, written after the review\n");
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "late docs"]);
+    fails_with(&check(&dir), "docs/zendo/a.md");
+}
+
+#[test]
+fn evidence_written_before_the_reviewed_commit_fails() {
+    // The review saw a commit of a side branch; the evidence was written on `work` before that
+    // branch came in, so it is earlier than the reviewed code.
+    let dir = repo("early");
+    git(&dir, &["switch", "-q", "-c", "side"]);
+    write(&dir, "src/a.rs", "a of the side branch\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "side code"]);
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    git(&dir, &["switch", "-q", "work"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    git(&dir, &["merge", "-q", "--no-edit", "side"]);
+    fails_with(&check(&dir), "was written before the reviewed commit");
+}
+
+#[test]
+fn a_file_that_a_merge_of_main_brings_unchanged_does_not_count() {
+    let dir = repo("merged");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    git(&dir, &["switch", "-q", "main"]);
+    write(&dir, "src/b.rs", "b of main\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "main goes on"]);
+    git(&dir, &["switch", "-q", "work"]);
+    git(&dir, &["merge", "-q", "--no-edit", "main"]);
+    let out = check(&dir);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn a_boyscout_file_that_main_holds_shall_go() {
+    let dir = repo("stale");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    write(&dir, ".boyscout/pr-1.boyscout", "pr = 1\n");
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "keep the old file"]);
+    fails_with(&check(&dir), "pr-1.boyscout");
+}
+
+/// The evidence of `evidence` with `from` replaced by `to`, committed.
+fn altered(dir: &Path, from: &str, to: &str) {
+    let path = dir.join(format!(".boyscout/pr-{PR}.boyscout"));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(from), "{from:?} in {text}");
+    std::fs::write(&path, text.replacen(from, to, 1)).unwrap();
+    git(dir, &["commit", "-q", "-a", "-m", "altered evidence"]);
+}
+
+#[test]
+fn evidence_of_another_pull_request_fails() {
+    let dir = repo("other-pr");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "pr = 7", "pr = 8");
+    fails_with(&check(&dir), "the field pr");
+}
+
+#[test]
+fn a_part_one_without_its_architect_or_critic_fails() {
+    let dir = repo("tea");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "architect = \"done\"", "architect = \"waits\"");
+    fails_with(&check(&dir), "part I: the field architect");
+    altered(&dir, "architect = \"waits\"", "architect = \"done\"");
+    altered(&dir, "critic = \"agreed\"", "critic = \"rejected\"");
+    fails_with(&check(&dir), "part I: the field critic");
+}
+
+#[test]
+fn a_reviewed_commit_that_is_empty_unknown_or_not_an_ancestor_fails() {
+    let dir = repo("reviewed");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, &reviewed, "");
+    fails_with(&check(&dir), "names no reviewed commit");
+    altered(&dir, "reviewed = \"\"", "reviewed = \"0123456789abcdef0123456789abcdef01234567\"");
+    fails_with(&check(&dir), "is not in the history");
+    git(&dir, &["switch", "-q", "-c", "elsewhere", "main"]);
+    write(&dir, "src/b.rs", "b elsewhere\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "elsewhere"]);
+    let elsewhere = git(&dir, &["rev-parse", "HEAD"]);
+    git(&dir, &["switch", "-q", "work"]);
+    altered(&dir, "0123456789abcdef0123456789abcdef01234567", &elsewhere);
+    fails_with(&check(&dir), "is not an ancestor of the head");
+}
+
+#[test]
+fn a_finding_without_a_severity_fails() {
+    let dir = repo("severity");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "\n[[finding]]\nid = \"B-1\"\npart = \"tea\"\noutcome = \"fixed\"\n");
+    fails_with(&check(&dir), "with a severity");
+}
+
+#[test]
+fn a_part_two_without_its_reviewer_fails() {
+    let dir = repo("reviewer");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "reviewer = \"done\"", "reviewer = \"waits\"");
+    fails_with(&check(&dir), "part II: the field reviewer");
+}
+
+#[test]
+fn a_merge_of_main_that_changes_a_file_of_the_pull_request_fails() {
+    // Main and the pull request change the same file; the merge after the review gives it a text
+    // that the review did not see.
+    let dir = repo("merge-change");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    git(&dir, &["switch", "-q", "main"]);
+    write(&dir, "src/a.rs", "a of main\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "main changes a"]);
+    git(&dir, &["switch", "-q", "work"]);
+    let merged = Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-edit", "main"]).output().unwrap();
+    assert!(!merged.status.success(), "the merge has a conflict");
+    write(&dir, "src/a.rs", "a of the pull request and of main\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "merge main"]);
+    fails_with(&check(&dir), "after the review");
+}
