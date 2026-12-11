@@ -7,11 +7,9 @@ description: Use when designing or changing what the screen of zendo shows over 
 
 # Timing of the screen
 
-This skill gives the timing values that the design of a panel of zendo starts from. The Design
-sections of the specifications refer to it. The user approved it on 2026-12-10. The
-perception tests check the values that come from research
-([Perception](../../docs/zendo/visual-evidence-perception.md), EVID-36, EVID-37, EVID-38 and
-EVID-41).
+This skill gives the timing values that the design of a panel of zendo starts from. The user
+approved it on 2026-12-10; its wording was shortened on 2026-12-11. The perception tests check the
+values from research ([Perception](../../docs/zendo/visual-evidence-perception.md)).
 
 Each value has a strength:
 
@@ -55,37 +53,20 @@ Each value has a strength:
   brightness of an area, so it is no flash in the sense of WCAG.
 - Give time to read. A message that leaves by itself stays at least its reading time (Brysbaert
   2019), and the user can keep it longer; a message that needs an answer stays until the answer.
-- Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
-  stops by an action of the user, for example when the focus moves to its session (WCAG 2.2.2;
-  EVID-43 tests it). The progress of an external process needs no stop: it tells that the process is
-  alive. For a working agent, that is its spinner, the times of its steps (LIVE-4) and the slow
-  pulse of the button of its session (LIVE-5) (the user, 2026-12-10).
-- Prefer a still hover. A design where a mark under the mouse changes only when the mouse moves
-  onto another target, not on each cell, and where a move of the mouse with no button redraws
-  little else, avoids states shorter than one slow cycle of perception, 200 ms (Card, Moran and
-  Newell 1983), and redraws for no gain.
-- Scroll a pane with the wheel as PANES-20 of [Panes](../../docs/zendo/panes/panes.md) says: when
-  scroll events come faster than one each 40 ms, one line for each event, and one frame for the
-  events that wait. In a terminal, the rules of
-  [Terminal mouse](../../docs/zendo/terminal/terminal-mouse.md) apply (TERM-43 to TERM-45); whether
-  PANES-20 applies to TERM-45 is open there.
+- Let the user stop motion. A pulse or an animation of more than 5 s next to other content stops
+  by an action of the user, such as a move of the focus (WCAG 2.2.2; EVID-43). The progress of an
+  external process needs no stop: for a working agent, its spinner, the times of its steps (LIVE-4)
+  and the pulse of its session button (LIVE-5) (the user, 2026-12-10).
+- Prefer a still hover. A mark under the mouse changes only when the mouse moves onto another
+  target, not on each cell, so that no state is shorter than 200 ms (Card, Moran and Newell 1983),
+  and a move of the mouse with no button redraws little else.
+- Scroll with the wheel as PANES-20 of [Panes](../../docs/zendo/panes/panes.md) and TERM-43 to
+  TERM-45 of [Terminal mouse](../../docs/zendo/terminal/terminal-mouse.md) say.
 - Keep the place of the reader as "A still view" of
-  [Transcript selection](../../docs/zendo/panes/transcript-selection.md) says: a view at the end
-  of the thread follows the new rows, unless the rows are frozen: then it stays and shows `↓`; a
-  view that the user scrolled up keeps its rows, also with no selection and without the keys.
-- Catch up with the end by a gradual scroll, not a jump (decision of the user, 2026-12-10, for
-  #153). When more than one new row comes while the view is at the end, the view drives to the end
-  like a car. It starts at one row each 200 ms, so that the first step is a move that the eye sees
-  (Card, Moran and Newell 1983). Its speed grows toward the speed that closes the gap in about 1 s
-  (Card, Robertson and Mackinlay 1991; Nielsen 1993), and an impedance keeps the speed from more
-  than doubling each 200 ms (a design choice, so that the speed grows gradually). It has no top
-  speed: in one frame it moves as many rows as its speed gives, so that it catches up also with a
-  long text. When one screen of rows is left, it brakes like a car that stops: with a constant
-  deceleration that stops it on the last row, and not slower than one row each 200 ms. When new rows
-  come during the brake, it computes the brake again, or speeds up again if more than one screen is
-  left. One new row still moves the view at once, as streaming text does today. A scroll of the user
-  stops the motion, and "A still view" applies. The requirement goes into Transcript selection with
-  the fix of #153.
+  [Transcript selection](../../docs/zendo/panes/transcript-selection.md) says.
+- Catch up with the end by a gradual scroll, not a jump (the user, 2026-12-10): the view speeds up
+  and brakes like a car, with the values above; issue #153 holds the decision. The motion is state
+  of the model: only `update` changes it, on a message that carries the time (ADR 0028).
 
 ## A/B candidates
 

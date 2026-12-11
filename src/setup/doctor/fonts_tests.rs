@@ -23,9 +23,11 @@ fn starts(d: &Path) -> Vec<String> {
 
 /// No variables over the environment of zendo.
 static NO_ENV: BTreeMap<String, String> = BTreeMap::new();
+/// No answers are remembered.
+static NO_ANSWERS: crate::setup::answers::Answers = crate::setup::answers::Answers::none();
 
 fn session<'a>(d: &'a Path, recipes: &'a Path) -> Session<'a> {
-    Session { program: "claude", recipes, terminal: "test-term", cwd: d, env: &NO_ENV }
+    Session { program: "claude", recipes, terminal: "test-term", cwd: d, env: &NO_ENV, answers: &NO_ANSWERS }
 }
 
 // ENV-1, PROFILE-7: the agent that writes the font recipe starts with the agent environment, so it
@@ -116,5 +118,77 @@ fn the_program_of_the_agent_is_on_the_path_of_the_agent_env() {
     let env = BTreeMap::from([("PATH".to_string(), d.display().to_string())]);
     assert_eq!(find_program(&env, "zendo-test-agent"), Some(d.join("zendo-test-agent")));
     assert_eq!(find_program(&NO_ENV, "zendo-test-agent"), None);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// CMD-32, FONT-22: after a no for a terminal, the question of the recipe comes again only for
+// another terminal.
+#[test]
+fn the_recipe_question_comes_again_only_for_another_terminal() {
+    let d = folder("again");
+    let recipes = d.join("terminal-fonts.toml");
+    let agent = mock(&d, &recipes, "[test-term]\nescape = \"x{font}\"");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let s = Session { answers: &answers, ..session(&d, &recipes) };
+    let found = |_: &str| Some(agent.clone());
+    let o = Out::new();
+    assert_eq!(recipe_step(&o, &mut "n\n".as_bytes(), true, &s, &found), Step::Declined);
+    assert_eq!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &found), Step::Declined, "the same terminal: no question");
+    assert!(starts(&d).is_empty());
+    let other = Session { terminal: "other-term", ..s };
+    assert_eq!(recipe_step(&o, &mut "y\n".as_bytes(), true, &other, &found), Step::Broken("no recipe for other-term in ".to_string() + &recipes.display().to_string()), "another terminal: the question comes, and the agent starts");
+    assert_eq!(starts(&d).len(), 1);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// CMD-32: a kept no for a terminal goes when its recipe works; when the recipe breaks again, the
+// question comes again. A yes is not kept: a broken recipe asks again.
+#[test]
+fn a_working_recipe_forgets_the_no() {
+    let d = folder("forget");
+    let recipes = d.join("terminal-fonts.toml");
+    let agent = mock(&d, &recipes, "[test-term]\nescape = \"x{font}\"");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let s = Session { answers: &answers, ..session(&d, &recipes) };
+    let found = |_: &str| Some(agent.clone());
+    let o = Out::new();
+    assert_eq!(recipe_step(&o, &mut "n\n".as_bytes(), true, &s, &found), Step::Declined);
+    std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
+    assert_eq!(recipe_step(&o, &mut "".as_bytes(), true, &s, &found), Step::Works);
+    std::fs::remove_file(&recipes).unwrap();
+    assert_eq!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &found), Step::Works, "the no went: the question came, and the agent ran");
+    std::fs::remove_file(&recipes).unwrap();
+    assert_eq!(recipe_step(&o, &mut "n\n".as_bytes(), true, &s, &found), Step::Declined, "a yes is not kept: the question came");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// CMD-33: a yes after which the recipe of the terminal does not work leaves a mark, so that zendo
+// asks again at its next start; a working recipe drops it.
+#[test]
+fn a_recipe_that_does_not_work_after_yes_leaves_a_mark() {
+    let d = folder("mark");
+    let recipes = d.join("terminal-fonts.toml");
+    let agent = mock(&d, &recipes, "[other-term]\nescape = \"x{font}\"");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let s = Session { answers: &answers, ..session(&d, &recipes) };
+    let o = Out::new();
+    assert_ne!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &|_| Some(agent.clone())), Step::Works);
+    assert_eq!(answers.retries(), [crate::setup::answers::recipe_mark("test-term")]);
+    std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
+    assert_eq!(recipe_step(&o, &mut "".as_bytes(), true, &s, &|_| None), Step::Works);
+    assert!(answers.retries().is_empty());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// CMD-33: a no to the question of the recipe is an answer to its mark: the mark goes.
+#[test]
+fn a_no_to_the_recipe_drops_the_mark() {
+    let d = folder("no-drops");
+    let recipes = d.join("terminal-fonts.toml");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    answers.mark_retry(&crate::setup::answers::recipe_mark("test-term")).unwrap();
+    let s = Session { answers: &answers, ..session(&d, &recipes) };
+    assert_eq!(recipe_step(&Out::new(), &mut "n\n".as_bytes(), true, &s, &|_| None), Step::Declined);
+    assert!(answers.retries().is_empty());
     let _ = std::fs::remove_dir_all(&d);
 }

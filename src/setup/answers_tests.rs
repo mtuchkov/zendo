@@ -1,0 +1,87 @@
+use super::*;
+
+fn dir(name: &str) -> PathBuf {
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-answers-{name}-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+// CMD-32: an answer counts only for the state that it was about.
+#[test]
+fn an_answer_counts_for_its_state_only() {
+    let d = dir("state");
+    let answers = Answers::at(d.join("answers.json"), d.join("locks"));
+    let state = fingerprint(&["profile work", "env: line 3"]);
+    assert_eq!(answers.get(CODEX_TRUST, &state), None);
+    answers.remember(CODEX_TRUST, &state, false).unwrap();
+    assert_eq!(answers.get(CODEX_TRUST, &state), Some(false));
+    assert_eq!(answers.get(CODEX_TRUST, &fingerprint(&["profile work", "env: line 4"])), None, "another state asks again");
+    assert_eq!(answers.get(FONT_RECIPE, &state), None, "another question");
+    answers.remember(FONT_RECIPE, &state, true).unwrap();
+    assert_eq!(Answers::at(d.join("answers.json"), d.join("locks")).get(FONT_RECIPE, &state), Some(true), "it stays");
+    assert_eq!(answers.get(CODEX_TRUST, &state), Some(false), "the other answer stays");
+}
+
+// CMD-32: without a file, or with a broken one, no answer is known; nothing remembers nothing.
+#[test]
+fn no_file_no_answer() {
+    let d = dir("none");
+    std::fs::write(d.join("answers.json"), "not json").unwrap();
+    assert_eq!(Answers::at(d.join("answers.json"), d.join("locks")).get(CODEX_TRUST, "x"), None);
+    let none = Answers::none();
+    none.remember(CODEX_TRUST, "x", true).unwrap();
+    assert_eq!(none.get(CODEX_TRUST, "x"), None);
+}
+
+// CMD-32: the fingerprint of a state is the same for the same parts, and differs for others.
+#[test]
+fn a_fingerprint_follows_its_parts() {
+    assert_eq!(fingerprint(&["a", "b"]), fingerprint(&["a", "b"]));
+    assert_ne!(fingerprint(&["a", "b"]), fingerprint(&["ab", ""]));
+}
+
+// CMD-31: the upgrade of the top bar leaves a mark for the start of the new zendo, which takes it
+// once.
+#[test]
+fn the_mark_of_the_upgrade_is_taken_once() {
+    let d = dir("mark");
+    assert!(!take_upgrade_mark(&d));
+    mark_upgrade(&d).unwrap();
+    assert!(take_upgrade_mark(&d));
+    assert!(!take_upgrade_mark(&d), "once");
+}
+
+// CMD-33: a yes that did not persist leaves a mark for its question, until the question is asked
+// again or its state is fine; a mark of one question leaves the others.
+#[test]
+fn a_yes_that_did_not_persist_leaves_a_mark() {
+    let d = dir("retry");
+    let answers = Answers::at(d.join("answers.json"), d.join("locks"));
+    assert!(answers.retries().is_empty());
+    answers.mark_retry(CODEX_TRUST).unwrap();
+    answers.remember(FONT_RECIPE, "t", false).unwrap();
+    assert_eq!(Answers::at(d.join("answers.json"), d.join("locks")).retries(), [CODEX_TRUST]);
+    assert!(answers.said_no(FONT_RECIPE, "t"), "the no stays");
+    answers.drop_retry(CODEX_TRUST).unwrap();
+    assert!(answers.retries().is_empty());
+    assert!(answers.said_no(FONT_RECIPE, "t"));
+}
+
+// CMD-32, CMD-33: two writers of the answers at the same time, as doctor and the app, or a check
+// and a recipe: each change of each one stays.
+#[test]
+fn two_writers_keep_both_changes() {
+    let d = dir("two-writers");
+    let path = d.join("answers.json");
+    let writer = |name: &'static str| {
+        let answers = Answers::at(path.clone(), d.join("locks"));
+        std::thread::spawn(move || (0..20).for_each(|i| answers.remember(&format!("{name}-{i}"), "s", false).unwrap()))
+    };
+    let (a, b) = (writer("a"), writer("b"));
+    a.join().unwrap();
+    b.join().unwrap();
+    let answers = Answers::at(path.clone(), d.join("locks"));
+    let lost: Vec<String> = ["a", "b"].iter().flat_map(|n| (0..20).map(move |i| format!("{n}-{i}"))).filter(|q| !answers.said_no(q, "s")).collect();
+    assert!(lost.is_empty(), "lost: {lost:?}");
+}

@@ -6,7 +6,7 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the snapshots, the test renderer, the workflow and the critic"
-note: "From issue #122 and the answers of the user on 2026-12-10. The user approved EVID-45 on 2026-12-11. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10)."
+note: "From issue #122 and the answers of the user on 2026-12-10. The user approved EVID-45 on 2026-12-11. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10). Revised on 2026-12-11 after the boyscout review, with no change of a requirement: the acceptance test of the fix prompt verifies the rule of AGENTS.md, not EVID-31, and the snapshot test runs its update in a child process."
 ---
 
 # Visual evidence
@@ -88,7 +88,8 @@ the change, replaced by the snapshots).
 **`a_changed_frame_fails_its_snapshot`** (unit test; verifies EVID-27, EVID-28)
 
 - Given a scenario and its snapshot, and a change of one cell of the frame.
-- When the test runs, and then runs with `ZENDO_UPDATE_SNAPSHOTS=1`.
+- When the test runs in a child process, and then in a child process with
+  `ZENDO_UPDATE_SNAPSHOTS=1` in its environment.
 - Then the first run fails and names the scenario; the second run passes and writes the snapshot.
 
 **`the_pull_request_shows_its_changed_snapshots`** (unit test; verifies EVID-29)
@@ -104,13 +105,6 @@ EVID-45)
 - Given `.github/workflows/evidence.yml`.
 - When the test reads it.
 - Then it draws and attaches the changed snapshots, and attaches none for a fork.
-
-**`the_fix_updates_the_snapshots_it_means_to_change`** (source check; verifies EVID-31)
-
-- Given `.github/workflows/investigate.yml`.
-- When the test reads it.
-- Then the prompt of the fix updates snapshots only where the change of the screen is its purpose,
-  and the investigation itself attaches no picture.
 
 **A critic on a real pull request** (review check; verifies EVID-31)
 

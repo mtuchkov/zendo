@@ -117,6 +117,9 @@ fn delta() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('d'));
+    // The delta starts on the base of the worktree; `b` takes the last visit, which this scenario
+    // keeps (WORK-6, WORK-14 of docs/zendo/work.md).
+    key(&mut a, KeyCode::Char('b'));
     snap("delta", root, &mut a, 120, 30);
 }
 

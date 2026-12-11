@@ -13,8 +13,9 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         app.tab_run.update(TabMsg::End);
     }
     // The top overlay takes the mouse: only its buttons count, also where they lie outside the
-    // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12). A click on
-    // its background, off its layer, is a click off it (MOUSE-5, PANES-47).
+    // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12, FILES-91,
+    // CODEXCLI-6, CMD-31). A click on its background, off its layer, is a click off it (MOUSE-5,
+    // PANES-47).
     let down = p.kind == MouseEventKind::Down(MouseButton::Left);
     if let Some(top) = app.overlays.top() {
         let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
@@ -34,12 +35,11 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
                 return match question {
                     Overlay::Tips => super::tips::click_tips(app, cmds, &p),
                     Overlay::KeyFloat => crate::core::app::rekey::click_key_float(app, cmds, &p),
-                    Overlay::MusicQuestion => {
-                        if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
-                            crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(keep));
-                        }
-                    }
+                    Overlay::MusicQuestion => crate::core::app::music::click_music(app, cmds, &p),
+                    Overlay::WatchLimit => super::watch_limit::click_watch_limit(app, cmds, &p),
+                    Overlay::BasePick => super::base_pick::click_window(app, cmds, &p),
                     Overlay::Conflict => super::conflict::click_conflict(app, cmds, &p),
+                    Overlay::CodexTrust | Overlay::RecipeQuestion => crate::core::app::cli::codex_keys::click(app, cmds, &p),
                     _ => crate::core::app::undo::click_external_question(app, cmds, &p),
                 };
             }
@@ -160,7 +160,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if app.picker.open() && p.on(&Target::FontButton) {
         return crate::core::app::fonts::open_font_list(app);
     }
-    if crate::core::app::rekey::click_key(app, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
+    if super::base_pick::click(app, cmds, p) || crate::core::app::rekey::click_key(app, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
         return;
     }
     focus_pane_at(app, cmds, p);

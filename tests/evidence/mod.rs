@@ -18,10 +18,14 @@ pub fn folder() -> PathBuf {
 /// Compare the frames of `scenario` with its snapshot in git, or write the snapshot when
 /// `ZENDO_UPDATE_SNAPSHOTS=1` asks for it (EVID-27, EVID-28). Fails the test on a difference.
 pub fn check(scenario: &str, frames: &[Frame]) {
-    let update = std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1");
-    if let Err(e) = check_in(&folder(), scenario, frames, update) {
+    if let Err(e) = check_in(&folder(), scenario, frames, updating()) {
         panic!("{e}");
     }
+}
+
+/// `ZENDO_UPDATE_SNAPSHOTS=1` asks to write the snapshots (EVID-28).
+pub fn updating() -> bool {
+    std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1")
 }
 
 /// `check` on the snapshots of `dir`.

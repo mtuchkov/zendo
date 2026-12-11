@@ -72,6 +72,34 @@ fn send_to_claude_code(app: &mut App, cmds: &mut Commands) {
         crate::core::app::cli::cli_blocks(app, cmds);
         return;
     }
+    // A fork has no forks: its `/clear` goes to its terminal as any input (FORK-20).
+    if is_clear(&typed) && crate::core::side_chats::fork_id(&crate::core::app::info::key(app)).is_none() {
+        return clear_in_cli(app, cmds);
+    }
+    remember_input(app, cmds);
+    crate::core::app::cli::send_to_cli(app, cmds);
+}
+
+/// The input is the command `/clear`.
+fn is_clear(typed: &str) -> bool {
+    typed.split_whitespace().next() == Some("/clear")
+}
+
+/// `/clear` for Claude Code: checked and asked for as a new thread; then the side chats and the
+/// forks of the thread close, and `/clear` goes to Claude Code (FORK-23, FORK-21, HISTORY-12).
+/// At the answer of the check, nothing goes when the input no longer holds `/clear` or Claude Code
+/// no longer runs.
+pub(crate) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
+    let typed = crate::core::app::info::composer(app).input().text().trim_start().to_string();
+    if !is_clear(&typed) || !app.agent.cli().running(crate::core::app::cli::active(app)) {
+        return;
+    }
+    let session = crate::core::app::side_info::side_session(app);
+    let then = crate::core::app::forks::io::Then::CliClear { session, key: crate::core::app::info::key(app) };
+    if !crate::core::app::forks::io::confirm_dirty(app, cmds, then) {
+        return;
+    }
+    crate::core::app::side_chat::close_children_of(app, cmds, session);
     remember_input(app, cmds);
     crate::core::app::cli::send_to_cli(app, cmds);
 }
@@ -85,9 +113,13 @@ fn stop_answer(app: &mut App, cmds: &mut Commands, key: String) {
 }
 
 pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
+    // Not while Claude Code runs in the session, as `/new` (HISTORY-11).
+    if crate::core::app::cli::cli_blocks(app, cmds) {
+        return;
+    }
     let session = crate::core::app::side_info::side_session(app);
     let then = crate::core::app::forks::io::Then::NewThread { session, key: key.clone() };
-    if !crate::core::app::forks::io::confirm_dirty(app, cmds, crate::core::app::forks::io::checkout_of(app, session), then) {
+    if !crate::core::app::forks::io::confirm_dirty(app, cmds, then) {
         return;
     }
     // The messages of the old thread go into the common history (HISTORY-2).

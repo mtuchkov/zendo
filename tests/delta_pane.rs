@@ -13,6 +13,11 @@ use zendo::docs::delta;
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-20-delta.md";
+
+/// WORK-6: the delta compares with the last visit, the base after the base of the worktree.
+fn since_last_visit(a: &mut App) {
+    a.step(zendo::core::app::modes::switch_base);
+}
 const W: u16 = 150;
 const H: u16 = 50;
 
@@ -44,6 +49,7 @@ fn opened(name: &str, before: &str, now: &str) -> (std::path::PathBuf, App) {
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
+    since_last_visit(&mut a);
     key(&mut a, KeyCode::Char('d'));
     draw(&mut a, W, H);
     (root, a)
@@ -238,6 +244,7 @@ fn the_text_of_git_head_asks_a_new_diff() {
     a.focus_on(Focus::Note);
     // The runtime of the test reads no git: the read of HEAD is kept, and answered below.
     let head = |c: &Cmd| matches!(c, Cmd::Read { why: zendo::core::app::Why::DeltaHead(..), .. });
+    since_last_visit(&mut a);
     let mut cmds = key_and_frame(&mut a, KeyCode::Char('d'));
     let why = cmds.iter().find_map(|c| if let Cmd::Read { why, .. } = c { head(c).then(|| why.clone()) } else { None }).expect("the read of git HEAD");
     cmds.retain(|c| !head(c));
@@ -245,7 +252,9 @@ fn the_text_of_git_head_asks_a_new_diff() {
     a.perform_now(cmds);
     let before = text(&cells(&a), pane(&a));
     assert!(before.iter().any(|row| row.contains("No changes vs git HEAD")), "{before:#?}");
-    a.send(Msg::WasRead { why, text: Some(base(40)) });
+    // The answer that the runtime sends for the read of the delta (WORK-17).
+    let zendo::core::app::Why::DeltaHead(rel, ticket) = why else { panic!("the read of the delta") };
+    a.send(Msg::BaseRead { rel, ticket, read: Box::new(zendo::docs::tree::base::AtBase { text: Some(base(40)), said: Default::default() }) });
     let frame = a.commands_of(Msg::Frame, zendo::runtime::clock::now());
     assert_eq!(diff_asks(&frame).len(), 1, "the text of HEAD asks for its diff");
     a.perform_now(frame);
@@ -302,6 +311,7 @@ fn a_switch_of_documents_shows_the_diff_of_each() {
     a.open_file(root.join(NOTE));
     a.tick();
     a.focus_on(Focus::Note);
+    since_last_visit(&mut a);
     key(&mut a, KeyCode::Char('d'));
     draw(&mut a, W, H);
     let first = text(&cells(&a), pane(&a));
@@ -351,6 +361,7 @@ fn notes_open(name: &str, notes: &[(&str, &str)]) -> (std::path::PathBuf, App) {
     a.open_file(root.join(notes[0].0));
     a.tick();
     a.focus_on(Focus::Note);
+    since_last_visit(&mut a);
     key(&mut a, KeyCode::Char('d'));
     draw(&mut a, W, H);
     (root, a)

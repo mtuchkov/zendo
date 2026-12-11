@@ -38,8 +38,14 @@ about = "The GitHub Actions workflows of the repository."
 
 [[entry]]
 path = ".skills"
-about = "Skills for coding agents and people: git-commit, the format of commit messages, with its linter."
+about = "Skills for coding agents and people: git-commit, the format of commit messages, with its linter; zendo-boyscout, the review of each pull request against the core and the runtime and the discipline of the requirements."
 claude = "Follow .skills/git-commit/SKILL.md for every commit message."
+
+[[entry]]
+path = ".boyscout"
+label = "Boyscout"
+about = "The evidence of the boyscout review of each pull request: .boyscout/pr-<number>.boyscout, written with the skill zendo-boyscout: the review of the change by an architect against the core and the runtime (part I, TEA), by a reviewer against the discipline of the requirements (part II), and the agreement of a critic with each part. In git; each pull request deletes the files that main already holds."
+claude = "Before a pull request leaves draft, run .skills/zendo-boyscout/SKILL.md and commit .boyscout/pr-<number>.boyscout. Run it again after a change of a Rust file or of a file of docs/. As the last step, delete each .boyscout file that main already holds."
 
 [[entry]]
 path = ".agents"

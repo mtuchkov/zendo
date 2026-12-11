@@ -189,7 +189,7 @@ pub async fn update_available() -> Option<String> {
 pub(super) const AFTER_UPGRADE: [&str; 2] = ["doctor", "--fix"];
 
 /// Built from your clone: pull it (fast-forward only) and build it again.
-pub(super) async fn upgrade_clone(src: &Path, force: bool, o: &mut Out) -> bool {
+pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &mut Out) -> bool {
     let exe = crate::setup::exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
     let env = git_env();
     let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(src).args(args).envs(&env).output();
@@ -229,12 +229,14 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, o: &mut Out) -> bool 
     let _ = std::fs::remove_file(config::data_dir().join("update.json"));
     let new = std::process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     o.ok("upgraded", new);
-    std::process::Command::new(&exe).args(AFTER_UPGRADE).status().is_ok_and(|s| s.success())
+    after_upgrade(&exe, terminal).status().is_ok_and(|s| s.success())
 }
 
 /// `zendo upgrade`: build the latest `main` from GitHub when it is newer, then run `zendo doctor --fix`.
-/// A development build (`dev`) does not upgrade (CMD-29).
-pub async fn upgrade(force: bool, dev: bool) -> bool {
+/// A development build (`dev`) does not upgrade (CMD-29). With `terminal`, `zendo doctor --fix` gets
+/// the terminal of the upgrade and asks there (CMD-30); else it gets no input and skips its
+/// questions, as after the upgrade of the top bar (CMD-31).
+pub async fn upgrade(force: bool, dev: bool, terminal: bool) -> bool {
     let mut o = Out::new();
     o.head("zendo upgrade");
     o.ok("installed", version_line());
@@ -244,7 +246,7 @@ pub async fn upgrade(force: bool, dev: bool) -> bool {
     }
     // Built from your clone: the clone pulls from its own origin.
     if let Some(src) = local_clone() {
-        return upgrade_clone(&src, force, &mut o).await;
+        return upgrade_clone(&src, force, terminal, &mut o).await;
     }
     let repos = repos();
     // Take the path now: after cargo replaces the file, Linux reports it as "… (deleted)".
@@ -293,5 +295,5 @@ pub async fn upgrade(force: bool, dev: bool) -> bool {
     let new = std::process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let _ = std::fs::remove_file(config::data_dir().join("update.json"));
     o.ok("upgraded", format!("zendo {} → {}", env!("CARGO_PKG_VERSION"), new.trim_start_matches("zendo ")));
-    std::process::Command::new(&exe).args(AFTER_UPGRADE).status().is_ok_and(|s| s.success())
+    after_upgrade(&exe, terminal).status().is_ok_and(|s| s.success())
 }

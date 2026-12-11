@@ -148,9 +148,16 @@ pub(crate) fn close_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     if crate::core::app::cli::fork_slot_running(app, id).is_some() {
         return crate::core::app::info::flash(app, "this fork runs in its terminal: end it there first");
     }
-    if !io::confirm_dirty(app, cmds, io::checkout_of(app, id), Then::CloseFork(key.to_string())) {
+    if !io::confirm_dirty(app, cmds, Then::CloseFork(key.to_string())) {
         return;
     }
+    end_fork(app, cmds, key);
+}
+
+/// The fork of the tab `key` ends now, with no question: its parent hears of it, its tab goes, and
+/// its worktree and branch stay (FORK-8, FORK-16, FORK-21).
+pub(crate) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
+    let Some(id) = fork_id(key) else { return };
     app.state.take_session(&app.cfg.threads_key(), key);
     crate::core::app::cmd::save_state(app, cmds);
     tell_parent(app, cmds, id, "closed; its worktree and its branch stay.");

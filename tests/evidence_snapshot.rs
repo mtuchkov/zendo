@@ -34,22 +34,53 @@ fn a_snapshot_reads_back_as_it_was_written() {
     assert!(text.contains("|  中文 x    |"), "a wide character hides the cell after it:\n{text}");
 }
 
+/// The check of the snapshot `menu` in the folder of `ZENDO_SNAPSHOT_TEST_DIR`, in a child process
+/// of `a_changed_frame_fails_its_snapshot`: it reads `ZENDO_UPDATE_SNAPSHOTS` as each scenario does,
+/// and a test may not set a variable of its own process.
+#[test]
+#[ignore = "a_changed_frame_fails_its_snapshot runs it in a child process"]
+fn the_snapshot_of_a_child() {
+    let dir = PathBuf::from(std::env::var("ZENDO_SNAPSHOT_TEST_DIR").expect("the folder of the parent test"));
+    let mut frame = sample();
+    if std::env::var("ZENDO_SNAPSHOT_TEST_CHANGED").is_ok() {
+        frame.buffer[(0, 2)].set_symbol("E");
+    }
+    if let Err(e) = evidence::check_in(&dir, "menu", &[frame], evidence::updating()) {
+        panic!("{e}");
+    }
+}
+
+/// Run `the_snapshot_of_a_child` on `dir`, with a changed cell and with the update when asked: its
+/// success and its output.
+fn child(dir: &std::path::Path, changed: bool, update: bool) -> (bool, String) {
+    let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+    c.args(["--ignored", "--exact", "the_snapshot_of_a_child", "--nocapture"]).env("ZENDO_SNAPSHOT_TEST_DIR", dir);
+    c.env_remove("ZENDO_UPDATE_SNAPSHOTS").env_remove("ZENDO_SNAPSHOT_TEST_CHANGED");
+    if changed {
+        c.env("ZENDO_SNAPSHOT_TEST_CHANGED", "1");
+    }
+    if update {
+        c.env("ZENDO_UPDATE_SNAPSHOTS", "1");
+    }
+    let out = c.output().unwrap();
+    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+}
+
 // EVID-27, EVID-28: the frames that the code makes are compared with the snapshot in git; a
-// difference fails and names the scenario, unless ZENDO_UPDATE_SNAPSHOTS=1 writes the snapshot.
+// difference fails and names the scenario, unless ZENDO_UPDATE_SNAPSHOTS=1 in the environment
+// writes the snapshot. Each run is a child process with its own environment.
 #[test]
 fn a_changed_frame_fails_its_snapshot() {
     let dir = folder("changed");
-    let err = evidence::check_in(&dir, "menu", &[sample()], false).unwrap_err();
-    assert!(err.contains("menu") && err.contains("no snapshot"), "{err}");
-    evidence::check_in(&dir, "menu", &[sample()], true).unwrap();
-    evidence::check_in(&dir, "menu", &[sample()], false).unwrap();
+    let (ok, out) = child(&dir, false, false);
+    assert!(!ok && out.contains("menu") && out.contains("no snapshot"), "{out}");
+    assert!(child(&dir, false, true).0 && dir.join("menu.frames").exists());
+    assert!(child(&dir, false, false).0);
 
-    let mut changed = sample();
-    changed.buffer[(0, 2)].set_symbol("E");
-    let err = evidence::check_in(&dir, "menu", &[changed.clone()], false).unwrap_err();
-    assert!(err.contains("the scenario menu") && err.contains("|End  "), "{err}");
-    evidence::check_in(&dir, "menu", &[changed.clone()], true).unwrap();
-    evidence::check_in(&dir, "menu", &[changed], false).unwrap();
+    let (ok, out) = child(&dir, true, false);
+    assert!(!ok && out.contains("the scenario menu") && out.contains("|End  "), "{out}");
+    assert!(child(&dir, true, true).0);
+    assert!(child(&dir, true, false).0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

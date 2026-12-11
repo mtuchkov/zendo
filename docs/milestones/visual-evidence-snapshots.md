@@ -33,6 +33,8 @@ In scope:
 - The step of the workflow of a pull request: EVID-29, EVID-32, EVID-33, EVID-34 and EVID-45. The workflow
   takes the snapshots at the merge base with git, and gives the test renderer two folders: before
   and after. It attaches the pictures with `.githooks/evidence-comment.sh`.
+- EVID-31: a critic checks that each changed snapshot follows from the change of the code, by the
+  rule Visual evidence of `AGENTS.md`.
 - The measurement of the time that the snapshot tests add to `cargo nextest run`.
 
 Out of scope, in the milestone of the perception tests: the GIF pictures and the perception tests,
