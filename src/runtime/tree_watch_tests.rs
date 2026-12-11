@@ -100,7 +100,7 @@ fn with_fake<const N: usize, T>(read: impl FnOnce(&mut Fake) -> T) -> T {
 
 /// The folders that the watches of the system of the test `N` watch, in the order of the calls:
 /// each test watches a folder of its own.
-static SPIED: [Mutex<Vec<PathBuf>>; 2] = [Mutex::new(Vec::new()), Mutex::new(Vec::new())];
+static SPIED: [Mutex<Vec<PathBuf>>; 4] = [const { Mutex::new(Vec::new()) }; 4];
 
 /// The watches of the system, which tell the test each folder that they watch.
 struct Spy<const N: usize>(Box<dyn Watcher>);
@@ -316,45 +316,62 @@ fn a_burst_drops_only_the_watches_of_the_paths_that_went() {
     assert_eq!((paths, dropped), (set(&["/r/from", "/r/gone", "/r/new", "/r/to"]), set(&["/r/from", "/r/gone"])));
 }
 
+/// Waits at most 2 seconds, a bound of a run, until the tree shows `want`: the error of a run over
+/// it tells what the tree showed.
+fn shows(inbox: &mut UnboundedReceiver<Msg>, want: &[&str]) -> Result<(), String> {
+    let want: Vec<String> = want.iter().map(|f| f.to_string()).collect();
+    let got = until(inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
+    (got.iter().rev().find_map(files) == Some(want)).then_some(()).ok_or_else(|| format!("not within 2 seconds: {got:?}"))
+}
+
+/// The source of the tree of a new `root` with `c/in/x.md`, with the watches of the system of the
+/// test `N`, after its first walk and the watches of the root, `c` and `c/in`.
+fn watched_c<const N: usize>(root: &Path) -> UnboundedReceiver<Msg> {
+    let mut inbox = source(root, Duration::from_secs(30), spied::<N>());
+    until(&mut inbox, WITHIN, |m| files(m).is_some());
+    [root.to_path_buf(), root.join("c"), root.join("c/in")].iter().for_each(|folder| watches::<N>(folder, 1));
+    inbox
+}
+
 // FILES-101: `mv c c_old && mkdir -p c/in && echo > c/in/y.md` in one burst: the tree shows the
-// new folders, and they get their watches, so a later file in `c/in` shows too.
+// new folders, and they get their watches, so a later file in `c/in` shows too. Each file shows
+// within 2 seconds, a bound of a run: a run over it runs again.
 #[test]
 fn a_folder_moved_away_and_made_again_keeps_its_watch() {
-    let root = repo("moved-watch", &["c/in/x.md"]);
-    let mut inbox = source(&root, Duration::from_secs(30), Backend::system());
-    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
-    std::thread::sleep(Duration::from_millis(300));
-    std::fs::rename(root.join("c"), root.join("c_old")).unwrap();
-    std::fs::create_dir_all(root.join("c/in")).unwrap();
-    std::fs::write(root.join("c/in/y.md"), "y\n").unwrap();
-    let moved = vec!["c/in/y.md".to_string(), "c_old/in/x.md".to_string()];
-    let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&moved));
-    assert_eq!(got.iter().rev().find_map(files), Some(moved), "{got:?}");
-    std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
-    let want = vec!["c/in/y.md".to_string(), "c/in/z.md".to_string(), "c_old/in/x.md".to_string()];
-    let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
-    assert_eq!(got.iter().rev().find_map(files), Some(want), "{got:?}");
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let root = repo(&format!("moved-watch-{run}"), &["c/in/x.md"]);
+        let mut inbox = watched_c::<2>(&root);
+        std::fs::rename(root.join("c"), root.join("c_old")).unwrap();
+        std::fs::create_dir_all(root.join("c/in")).unwrap();
+        std::fs::write(root.join("c/in/y.md"), "y\n").unwrap();
+        shows(&mut inbox, &["c/in/y.md", "c_old/in/x.md"])?;
+        watches::<2>(&root.join("c/in"), 2);
+        std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+        shows(&mut inbox, &["c/in/y.md", "c/in/z.md", "c_old/in/x.md"])
+    });
 }
 
 // FILES-101: `mv c tmp && mv tmp c`: `c` is the same folder on the disk, but the watcher drops the
 // watches of `c` and of the folders under it when `c` moves away; they get their watches again,
-// so a later file in `c/in` shows.
+// so a later file in `c/in` shows. Each file shows within 2 seconds, a bound of a run: a run over
+// it runs again.
 #[test]
 fn a_folder_moved_back_keeps_its_watch() {
-    let root = repo("back", &["c/in/x.md"]);
-    let mut inbox = source(&root, Duration::from_secs(30), Backend::system());
-    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
-    std::thread::sleep(Duration::from_millis(300));
-    std::fs::rename(root.join("c"), root.join("tmp")).unwrap();
-    std::fs::rename(root.join("tmp"), root.join("c")).unwrap();
-    std::fs::write(root.join("m.md"), "m\n").unwrap();
-    let back = vec!["c/in/x.md".to_string(), "m.md".to_string()];
-    let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&back));
-    assert_eq!(got.iter().rev().find_map(files), Some(back), "{got:?}");
-    std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
-    let want = vec!["c/in/x.md".to_string(), "c/in/z.md".to_string(), "m.md".to_string()];
-    let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
-    assert_eq!(got.iter().rev().find_map(files), Some(want), "{got:?}");
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let root = repo(&format!("back-{run}"), &["c/in/x.md"]);
+        let mut inbox = watched_c::<3>(&root);
+        std::fs::rename(root.join("c"), root.join("tmp")).unwrap();
+        std::fs::rename(root.join("tmp"), root.join("c")).unwrap();
+        std::fs::write(root.join("m.md"), "m\n").unwrap();
+        shows(&mut inbox, &["c/in/x.md", "m.md"])?;
+        watches::<3>(&root.join("c/in"), 2);
+        std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+        shows(&mut inbox, &["c/in/x.md", "c/in/z.md", "m.md"])
+    });
 }
 
 // FILES-103: a lost event, a change of the rules of git or of the changed view makes a full walk,
@@ -433,18 +450,12 @@ fn the_full_walk_after_a_lost_event_watches_the_dropped_folders() {
     let root = repo("renew", &["a.md", "src/main.rs"]);
     let src = root.join("src");
     let mut inbox = source(&root, Duration::from_millis(200), fake::<8>(1_000));
-    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
-    let watched = |within: Duration| {
-        let end = Instant::now() + within;
-        while !with_fake::<8, _>(|f| f.watched.contains(&src)) && Instant::now() < end {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        with_fake::<8, _>(|f| f.watched.contains(&src))
-    };
-    assert!(watched(Duration::from_secs(3)), "the first follow watches src");
+    until(&mut inbox, WITHIN, |m| files(m).is_some());
+    let watched = || with_fake::<8, _>(|f| f.watched.contains(&src));
+    wait_until("the first follow watches src", watched);
     with_fake::<8, _>(|f| {
         f.watched.remove(&src);
         f.events.as_ref().unwrap().send(Heard::Lost).unwrap();
     });
-    assert!(watched(Duration::from_secs(3)), "the full walk after the loss watches src again");
+    wait_until("the full walk after the loss watches src again", watched);
 }

@@ -20,8 +20,11 @@ pub enum Msg {
     Mode { back: bool },
     /// The next or the previous row.
     Move { down: bool },
-    /// The selection moves by this many rows, within the list: a page, the wheel, a click.
+    /// The selection moves by this many rows, within the list: the wheel, a click.
     Step(isize),
+    /// `PageUp` or `PageDown`: the selection moves by a page of the `rows` that the list shows
+    /// (FIND-80).
+    Page { down: bool, rows: usize },
     /// The symbols of the project that the server gave for the latest query (NAV-29).
     Symbols(Vec<crate::lsp::client::Symbol>),
     /// `[deps]`: the symbols of the dependencies on or off (NAV-37).
@@ -85,6 +88,7 @@ impl Find {
             }
             Msg::Move { down } => self.step(if down { 1 } else { -1 }),
             Msg::Step(by) => self.step(by),
+            Msg::Page { down, rows } => self.step(self.page(down, rows)),
             Msg::Symbols(rows) => {
                 self.tab(SymbolsMsg::Came(rows));
                 vec![Out::List]
@@ -161,6 +165,23 @@ impl Find {
     fn step(&mut self, by: isize) -> Vec<Out> {
         self.sel = self.sel.saturating_add_signed(by).min(self.items.len().saturating_sub(1));
         self.preview_next()
+    }
+
+    /// The step of a page of `rows`: the results from the selection on whose rows on the screen
+    /// fit in the page, at least one. A result takes a row and a row for each line of its snippet;
+    /// a symbol, one. So the result that comes to the edge of the list was at most a page away,
+    /// and the step skips no row that was visible (FIND-80, FIND-81).
+    fn page(&self, down: bool, rows: usize) -> isize {
+        let symbols = self.mode == FindMode::Symbols;
+        let rows_of = |i: usize| if symbols { 1 } else { 1 + self.items[i].snippets.len() };
+        let passed: Box<dyn Iterator<Item = usize>> = if down { Box::new(self.sel..self.items.len()) } else { Box::new((0..self.sel).rev()) };
+        let mut sum = 0;
+        let fit = passed.take_while(|i| {
+            sum += rows_of(*i);
+            sum <= rows
+        });
+        let n = fit.count().max(1) as isize;
+        if down { n } else { -n }
     }
 
     /// The preview has a new size on the screen: the preview of the selected row is asked for

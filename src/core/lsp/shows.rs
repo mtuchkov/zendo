@@ -49,7 +49,7 @@ impl Lsp {
     /// reads the code, else one that waits for its next start.
     pub fn shows(&self) -> Option<Shows> {
         let active = self.active.as_ref()?;
-        let name = |key: &Key| self.lang(&key.language).map(server_name).unwrap_or_else(|| key.language.clone());
+        let name = |key: &Key| self.name(key);
         let here = || self.servers.iter().filter(|(k, _)| &k.checkout == active);
         let reading = here().find_map(|(k, s)| match &s.state {
             State::Reading { percent, since, .. } => Some(Shows::Reading { name: name(k), percent: *percent, since: *since }),
@@ -63,13 +63,26 @@ impl Lsp {
         })
     }
 
+    /// The name of the server of the active checkout while it is in its first indexing (NAV-24,
+    /// NAV-35, NAV-40).
+    pub fn indexing(&self) -> Option<String> {
+        let active = self.active.as_ref()?;
+        self.servers.iter().find(|(k, s)| &k.checkout == active && s.first.holds()).map(|(k, _)| self.name(k))
+    }
+
+    /// The name of the server of `key`: the file name of its program.
+    pub(super) fn name(&self, key: &Key) -> String {
+        self.lang(&key.language).map(server_name).unwrap_or_else(|| key.language.clone())
+    }
+
     /// The tab row shows a server that reads the code: its animation moves (NAV-4, VIEW-9).
     pub fn animates(&self) -> bool {
         matches!(self.shows(), Some(Shows::Reading { .. }))
     }
 
     /// The time of the next timed change after `now`: a new start, the next second of the time of
-    /// a new start on the tab row, the end of the wait of a request, the idle stop.
+    /// a new start on the tab row, the end of the wait of a request, the idle stop, the end of the
+    /// first indexing.
     pub fn wake_at(&self, now: Instant) -> Option<Instant> {
         let shown = match self.shows() {
             Some(Shows::Waits { next, .. }) if next > now => Some(next - Duration::from_secs(seconds(next - now) - 1)),
@@ -83,7 +96,7 @@ impl Lsp {
             };
             let asks = s.silent_at();
             let idle = (other(k) && !self.enough_memory()).then_some(s.used + IDLE);
-            [next, asks, idle]
+            [next, asks, idle, s.first.ends_at()]
         });
         // While a server of another checkout runs, the model wakes for the next measure of the
         // memory, also while the memory is enough: a cheap step that tells when it gets short (Design).

@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
 parent: "files.md"
 prev: "files-code.md"
 next: "files-worktree.md"
 level: "comments with markdown in a code file: how read mode renders them, and what stays as in the source"
-note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs start at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-11) adds FILES-118: on 2026-12-11 the user decided in chat that a comment renders as the renderer of notes renders markdown, with the lines of a paragraph joined, as rustdoc and the editors do. Revision 2 is not reviewed by the user; the text of revision 1 is unchanged."
+note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs start at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-11) adds FILES-118: on 2026-12-11 the user decided in chat that a comment renders as the renderer of notes renders markdown, with the lines of a paragraph joined, as rustdoc and the editors do. The user approved revision 2 on 2026-12-11 in chat."
 ---
 
 # File tree: comments with markdown

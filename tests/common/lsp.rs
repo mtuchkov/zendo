@@ -53,15 +53,10 @@ impl Mock {
         text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
     }
 
-    /// Waits until the log of the mock has a line that `found` takes.
-    pub async fn logged(&self, found: impl Fn(&Value) -> bool) -> Value {
-        for _ in 0..1200 {
-            if let Some(line) = self.log().into_iter().find(&found) {
-                return line;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        panic!("the log never had the line: {:?}", self.log());
+    /// Waits until the log of the mock has a line that `found` takes, at most `WITHIN`; the failure
+    /// names `what` and shows the log.
+    pub async fn logged(&self, what: &str, found: impl Fn(&Value) -> bool) -> Value {
+        wait_for_async(&format!("the log of the mock has {what}"), || self.log().into_iter().find(&found).ok_or_else(|| format!("{:?}", self.log()))).await
     }
 
     /// The starts of the mock: one line with its pid each.
@@ -93,17 +88,6 @@ pub fn server(a: &App, checkout: &Path, language: &str) -> State {
 
 pub fn rust(a: &App, checkout: &Path) -> State {
     server(a, checkout, "rust")
-}
-
-/// Feed the events of the servers and ticks until `done` holds, at most 60 s: a mock server starts
-/// slowly on a loaded machine.
-pub async fn until_long(app: &mut App, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(60);
-    while !done(app) {
-        assert!(Instant::now() < end, "timeout");
-        app.tick();
-        app.next_message(Duration::from_millis(50)).await;
-    }
 }
 
 /// The row of tabs of a frame at `at`, 120 by 30.
@@ -170,7 +154,7 @@ pub fn mock(name: &str, answers: impl Fn(&Path) -> Vec<(&'static str, Value)>) -
 pub async fn ready(p: &Mock, extra: &str) -> App {
     let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n\n{extra}", p.command(), json!(p.root));
     let mut a = App::new(p.config_with(&lsp)).unwrap();
-    until_long(&mut a, |a| rust(a, &a.cfg.root) == State::Ready).await;
+    until(&mut a, "the server is ready", |a| rust(a, &a.cfg.root) == State::Ready).await;
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(zendo::core::app::Focus::Note);
     a.tick();
@@ -180,6 +164,6 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
 /// Wait until the note pane shows `doc`.
 pub async fn shows(a: &mut App, root: &Path, doc: &str) {
     let path = root.join(doc);
-    until_long(a, |a| a.docs.files().current() == Some(&path) && a.docs.files().opening().is_none()).await;
+    until(a, &format!("the note pane shows {doc}"), |a| a.docs.files().current() == Some(&path) && a.docs.files().opening().is_none()).await;
     draw(a, 120, 30);
 }

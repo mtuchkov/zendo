@@ -109,9 +109,16 @@ impl Lsp {
         self.key_of(path).and_then(|k| self.servers.get(&k)).is_some_and(synced)
     }
 
-    /// The server of the file `path` runs and reads no code: a hover asks it (NAV-15).
+    /// The server of the file `path` runs and its first indexing is not on: a hover asks it
+    /// (NAV-15, NAV-40).
     pub fn ready(&self, path: &Path) -> bool {
-        self.key_of(path).and_then(|k| self.servers.get(&k)).is_some_and(|s| s.state == State::Ready)
+        self.key_of(path).and_then(|k| self.servers.get(&k)).is_some_and(|s| synced(s) && !s.first.holds())
+    }
+
+    /// The name of the server of the file `path` while it is in its first indexing: a request on
+    /// the file waits for it (NAV-24).
+    pub fn indexing_of(&self, path: &Path) -> Option<String> {
+        self.key_of(path).filter(|k| self.servers.get(k).is_some_and(|s| s.first.holds())).map(|k| self.name(&k))
     }
 
     /// The request `ticket` is not wanted any more: its server forgets it.

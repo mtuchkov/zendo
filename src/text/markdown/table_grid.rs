@@ -1,5 +1,5 @@
-//! The grid tables of pandoc (NOTE-38): borders of `+`, `-` and `|`, a head that ends with a line
-//! of `=`, colons in that line or in the top line that align the columns (NOTE-39), and cells that
+//! The grid tables of pandoc (NOTE-47): borders of `+`, `-` and `|`, a head that ends with a line
+//! of `=`, colons in that line or in the top line that align the columns (NOTE-48), and cells that
 //! hold blocks and span columns or rows, as in pandoc 3.
 use super::table_find::{Cell, Model, Part, Source, colons, screen};
 use std::collections::{BTreeSet, HashMap};

@@ -167,3 +167,34 @@ fn the_places_that_code_found_ask_nothing() {
     assert!(!f.update(Msg::Run).iter().any(|o| matches!(o, Out::Symbols(_))));
     assert!(!f.update(Msg::Deps).iter().any(|o| matches!(o, Out::Symbols(_))));
 }
+
+/// The panel with the list `items`, each with `snippets` lines of its snippet.
+fn listed_with(n: usize, snippets: usize) -> Find {
+    let (mut f, _) = opened("parser");
+    let snippet = |line| grep::Snippet { line, text: String::new(), hits: Vec::new() };
+    let items = (0..n).map(|i| FindItem { path: format!("/r/{i}.md").into(), title: String::new(), at: None, snippets: (0..snippets).map(snippet).collect() }).collect();
+    f.update(Msg::Listed { counts: [n, 0, 0, 0], items, wanted: Vec::new() });
+    f
+}
+
+// FIND-80, FIND-81: a page step moves by the results whose rows fit in the rows of the list: a
+// result with two lines of its snippet takes three rows, so a page of 10 rows moves by three
+// results; a result of one row moves by ten; at least one result, and within the list.
+#[test]
+fn a_page_counts_the_rows_of_each_result() {
+    let mut f = listed_with(30, 2);
+    f.update(Msg::Page { down: true, rows: 10 });
+    assert_eq!(f.sel, 3, "three results of three rows");
+    f.update(Msg::Page { down: true, rows: 10 });
+    f.update(Msg::Page { down: false, rows: 10 });
+    assert_eq!(f.sel, 3, "up as down");
+    f.update(Msg::Page { down: true, rows: 2 });
+    assert_eq!(f.sel, 4, "a result taller than the page: one step");
+    let mut f = listed_with(30, 0);
+    f.update(Msg::Page { down: true, rows: 10 });
+    assert_eq!(f.sel, 10);
+    f.update(Msg::Page { down: true, rows: 100 });
+    assert_eq!(f.sel, 29, "within the list");
+    f.update(Msg::Page { down: false, rows: 100 });
+    assert_eq!(f.sel, 0);
+}

@@ -98,9 +98,22 @@ pub(crate) fn cancel(app: &mut App, cmds: &mut Commands, want: Want) {
     apply(app, cmds, outs);
 }
 
-/// The server of the document of the note pane is ready: it reads no code (NAV-15).
+/// The server of the document of the note pane is ready: it is not in its first indexing (NAV-15,
+/// NAV-40).
 pub(crate) fn ready(app: &App) -> bool {
     app.docs.files().current().is_some_and(|p| app.lsp.ready(p))
+}
+
+/// The name of the server of the active checkout while it is in its first indexing (NAV-24,
+/// NAV-35, NAV-40).
+pub fn indexing(app: &App) -> Option<String> {
+    app.lsp.indexing()
+}
+
+/// The name of the server of the file `path` while it is in its first indexing: a request on the
+/// file waits for it (NAV-24, NAV-35, NAV-40).
+pub fn indexing_of(app: &App, path: &Path) -> Option<String> {
+    app.lsp.indexing_of(path)
 }
 
 /// The latest answer of the kind `want` (TICKET-2).

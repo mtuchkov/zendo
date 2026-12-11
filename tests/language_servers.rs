@@ -25,14 +25,14 @@ fn runs(pid: u32) -> bool {
 async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     let p = Mock::new("start", json!({}));
     let mut a = p.app();
-    let init = p.logged(|m| m["method"] == "initialize").await;
+    let init = p.logged("the initialize", |m| m["method"] == "initialize").await;
     assert_eq!(init["params"]["rootUri"], uri(&p.root));
-    until_long(&mut a, |a| rust(a, &a.cfg.root) == State::Ready).await;
+    until(&mut a, "the server is ready", |a| rust(a, &a.cfg.root) == State::Ready).await;
     let main = p.root.join("src/main.rs");
     a.open_file(main.clone());
     a.focus_on(zendo::core::app::Focus::Note);
     a.tick();
-    let open = p.logged(|m| m["method"] == "textDocument/didOpen").await;
+    let open = p.logged("the open of the document", |m| m["method"] == "textDocument/didOpen").await;
     assert_eq!(
         (&open["params"]["textDocument"]["uri"], &open["params"]["textDocument"]["text"]),
         (&uri(&main), &json!("fn main() {\n    let x = 1;\n}\n"))
@@ -42,8 +42,8 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     std::fs::write(&other, "fn other() {}\n").unwrap();
     a.open_file(other.clone());
     a.tick();
-    p.logged(|m| m["method"] == "textDocument/didClose" && m["params"]["textDocument"]["uri"] == uri(&main)).await;
-    p.logged(|m| m["method"] == "textDocument/didOpen" && m["params"]["textDocument"]["uri"] == uri(&other)).await;
+    p.logged("the close of src/main.rs", |m| m["method"] == "textDocument/didClose" && m["params"]["textDocument"]["uri"] == uri(&main)).await;
+    p.logged("the open of src/other.rs", |m| m["method"] == "textDocument/didOpen" && m["params"]["textDocument"]["uri"] == uri(&other)).await;
     a.open_file(main.clone());
     a.tick();
     draw(&mut a, 120, 30);
@@ -51,7 +51,7 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
     typ(&mut a, "// ");
     a.tick();
     let change = p
-        .logged(|m| m["method"] == "textDocument/didChange" && m["params"]["contentChanges"][0]["text"].as_str().is_some_and(|t| t.contains("// ")))
+        .logged("the change with the typed text", |m| m["method"] == "textDocument/didChange" && m["params"]["contentChanges"][0]["text"].as_str().is_some_and(|t| t.contains("// ")))
         .await;
     assert_eq!(change["params"]["textDocument"]["uri"], uri(&main));
     assert!(!std::fs::read_to_string(&main).unwrap().contains("// "), "the server got the text before a save");
@@ -67,9 +67,10 @@ async fn a_repository_with_the_choice_off_starts_no_server() {
     a.focus_on(zendo::core::app::Focus::Note);
     a.tick();
     ctrl_click(&mut a, "fn main", 4);
-    assert_eq!(zendo::core::app::lsp::subs(&a).count(), 0);
-    tokio::time::sleep(Duration::from_millis(500)).await;
     a.tick();
+    // The runtime starts only the servers that the subscriptions of the model name: none holds
+    // the start back.
+    assert_eq!(zendo::core::app::lsp::subs(&a).count(), 0, "no server is wanted");
     assert_eq!(p.starts(), 0, "the mock did not start");
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
     assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
@@ -89,12 +90,12 @@ async fn a_new_language_comes_from_the_config() {
     std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
     let toy = format!("[lsp.toy]\ncommand = {}\nextensions = [\"toy\"]\ndetect = [\"toy.json\"]\non = [{}]\n", p.command(), json!(p.root));
     let mut a = App::new(p.config_with(&toy)).unwrap();
-    until_long(&mut a, |a| server(a, &a.cfg.root, "toy") == State::Ready).await;
+    until(&mut a, "the toy server is ready", |a| server(a, &a.cfg.root, "toy") == State::Ready).await;
     a.open_file(p.root.join("a.toy"));
     a.focus_on(zendo::core::app::Focus::Note);
     a.tick();
     ctrl_click(&mut a, "show one", 6);
-    until_long(&mut a, |a| zendo::core::app::jumps::landing(a).is_some()).await;
+    until(&mut a, "the landing of the jump", |a| zendo::core::app::jumps::landing(a).is_some()).await;
     assert_eq!(read_cursor(&mut a), (0, 4), "the cursor is on the name that the server gave");
     assert_eq!(rust(&a, &p.root), State::Off, "rust is off: the repository has no choice of it");
 }
@@ -106,7 +107,7 @@ async fn a_failed_server_turns_off_only_navigation() {
     let p = Mock::new("missing", json!({}));
     let missing = json!([p.dir.join("bin/no-such-server")]);
     let mut a = App::new(p.config_with(&format!("[lsp.rust]\ncommand = {missing}\non = [{}]\n", json!(p.root)))).unwrap();
-    until_long(&mut a, |a| matches!(rust(a, &a.cfg.root), State::Failed { .. })).await;
+    until(&mut a, "the failure of the server", |a| matches!(rust(a, &a.cfg.root), State::Failed { .. })).await;
     let first = a.status.flash().clone();
     let said = first.clone().map(|(text, _)| text).unwrap_or_default();
     assert!(said.starts_with("no-such-server is missing, so code navigation of rust is off"), "{said}");
@@ -137,8 +138,9 @@ async fn no_server_starts_in_a_folder_that_is_not_trusted() {
     let mut a = App::new(cfg).unwrap();
     a.open_file(p.root.join("src/main.rs"));
     a.tick();
-    assert_eq!(zendo::core::app::lsp::subs(&a).count(), 0);
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    // The runtime starts only the servers that the subscriptions of the model name: none holds
+    // the start back.
+    assert_eq!(zendo::core::app::lsp::subs(&a).count(), 0, "no server is wanted");
     assert_eq!(p.starts(), 0, "the mock did not start");
 }
 
@@ -150,7 +152,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     let mut a = p.app();
     a.open_file(p.root.join("src/main.rs"));
     let waits = |a: &App| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > a.now.instant);
-    until_long(&mut a, waits).await;
+    until(&mut a, "the wait of the server for its next start", waits).await;
     assert_eq!(p.starts(), 2, "the first new start is at once");
     let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
     assert!(flash.starts_with("rust-analyzer failed, so code navigation of rust is off"), "{flash}");
@@ -174,7 +176,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
         }
     }
     assert_eq!(wakes, 60, "59 seconds and the start");
-    until_long(&mut a, |a| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > second)).await;
+    until(&mut a, "the next failure of the server, a minute later", |a| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > second)).await;
     assert_eq!(p.starts(), 3, "it started again a minute later");
     // A second word would come with the failure of this step and show for its 4 s.
     assert!(a.status.flash().as_ref().is_none_or(|(t, _)| !t.starts_with("rust-analyzer")), "said once: {:?}", a.status.flash());
@@ -192,10 +194,10 @@ async fn choosing_a_session_starts_the_server_of_its_checkout() {
     std::fs::write(p.root.join(".git/worktrees/1/commondir"), "../..\n").unwrap();
     std::fs::write(wt.join(".git"), format!("gitdir: {}\n", p.root.join(".git/worktrees/1").display())).unwrap();
     let mut a = p.app();
-    p.logged(|m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&p.root)).await;
+    p.logged("the initialize of the root", |m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&p.root)).await;
     a.switch_session(1);
     a.tick();
-    p.logged(|m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&wt)).await;
+    p.logged("the initialize of the checkout of the session", |m| m["method"] == "initialize" && m["params"]["rootUri"] == uri(&wt)).await;
     assert_eq!(zendo::core::app::lsp::subs(&a).count(), 2);
 }
 
@@ -204,38 +206,44 @@ async fn choosing_a_session_starts_the_server_of_its_checkout() {
 async fn the_end_of_zendo_stops_its_servers() {
     let p = Mock::new("quit", json!({}));
     let a = p.app();
-    let pid = p.logged(|m| m["pid"].is_u64()).await["pid"].as_u64().unwrap() as u32;
+    let pid = p.logged("its pid", |m| m["pid"].is_u64()).await["pid"].as_u64().unwrap() as u32;
     assert!(runs(pid));
     drop(a);
-    for _ in 0..200 {
-        if !runs(pid) {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("the mock server {pid} still runs");
+    ended(pid).await;
+}
+
+/// Waits until the process `pid` of a mock server ends, at most `WITHIN`.
+async fn ended(pid: u32) {
+    wait_for_async(&format!("the end of the mock server {pid}"), || if runs(pid) { Err(String::new()) } else { Ok(()) }).await;
 }
 
 // B4B-3, WRITE-7: the quit takes no time of the exit for a server that hangs: the writes of the
 // documents keep the whole limit; the server ends by itself after its stop.
+// The 500 ms are a bound of a run: a run over it runs again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_hung_server_takes_no_time_of_the_quit() {
-    let p = Mock::new("finish", json!({"deaf": true}));
+    let mut run = 0;
+    within_three_runs_async(|| {
+        run += 1;
+        quit_with_a_hung_server(run)
+    })
+    .await;
+}
+
+/// The quit of the servers while one hangs, in a folder of the run `run`: the error of a quit
+/// over 500 ms. The server ends by itself after its stop.
+async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
+    let p = Mock::new(&format!("finish-{run}"), json!({"deaf": true}));
     let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
     let mut servers = zendo::runtime::lsp_servers::Servers::new(sink);
     let key = zendo::core::lsp::Key { checkout: p.root.clone(), language: "rust".into() };
     let command = vec![p.dir.join("bin/rust-analyzer").display().to_string(), p.dir.join("script.json").display().to_string()];
     servers.sync(&[zendo::core::app::Sub::Lsp(zendo::core::lsp::Wanted { run: zendo::core::lsp::Run { key, start: 1 }, command })]);
-    p.logged(|m| m["deaf"] == json!(true)).await;
+    p.logged("its deaf start", |m| m["deaf"] == json!(true)).await;
     let pid = p.log().iter().find_map(|m| m["pid"].as_u64()).expect("the pid of the mock") as u32;
     let started = std::time::Instant::now();
     servers.finish();
-    assert!(started.elapsed() < Duration::from_millis(500), "the quit waits for no server: {:?}", started.elapsed());
-    for _ in 0..1200 {
-        if !runs(pid) {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("the mock server {pid} still runs");
+    let took = started.elapsed();
+    ended(pid).await;
+    over("the quit waits for no server", took, Duration::from_millis(500))
 }

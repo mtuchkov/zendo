@@ -2,9 +2,10 @@
 //! upgrade starts the new zendo in place of this one, so no drop ends the process groups of the
 //! servers. A test binary of its own: `end_all` ends every server of its process.
 
+mod common;
+use common::{WITHIN, wait_for_async, wait_until};
 use serde_json::{Value, json};
 use std::path::Path;
-use std::time::Duration;
 use zendo::lsp::client::{self, Limits, Start};
 
 fn log(dir: &Path) -> Vec<Value> {
@@ -29,28 +30,18 @@ async fn end_all_ends_the_groups_of_the_servers() {
     std::fs::write(dir.join("script.json"), script.to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), dir.join("script.json").display().to_string()];
     let (server, _events) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits: Limits::default() });
-    let mut pids = Vec::new();
-    for _ in 0..1200 {
+    let pids = wait_for_async("the mock, deaf, and its program run", || {
         let lines = log(&dir);
         let pid = lines.iter().find_map(|m| m["pid"].as_u64());
-        if let (Some(pid), Some(child), true) = (pid, lines.iter().find_map(|m| m["child"].as_u64()), lines.iter().any(|m| m["deaf"] == json!(true)))
-        {
-            pids = vec![pid as u32, child as u32];
-            break;
+        let child = lines.iter().find_map(|m| m["child"].as_u64());
+        match (pid, child, lines.iter().any(|m| m["deaf"] == json!(true))) {
+            (Some(pid), Some(child), true) => Ok([pid as u32, child as u32]),
+            _ => Err(format!("{lines:?}")),
         }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    assert_eq!(pids.len(), 2, "the mock and its program run: {:?}", log(&dir));
+    })
+    .await;
     client::end_all();
-    let mut ended = false;
-    for _ in 0..200 {
-        if !pids.iter().any(|p| runs(*p)) {
-            ended = true;
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    assert!(ended, "the group of the server still runs: {pids:?}");
+    wait_until(&format!("the end of the group of the server: {pids:?}"), || !pids.iter().any(|p| runs(*p)));
     drop(server);
     a_server_that_starts_after_the_end_ends_at_once(&dir).await;
 }
@@ -64,7 +55,7 @@ async fn a_server_that_starts_after_the_end_ends_at_once(dir: &Path) {
     std::fs::write(late.join("script.json"), script.to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), late.join("script.json").display().to_string()];
     let (_server, mut events) = client::start(Start { language: "rust".into(), command, root: late.clone(), limits: Limits::default() });
-    let end = tokio::time::timeout(Duration::from_secs(60), async {
+    let end = tokio::time::timeout(WITHIN, async {
         while let Some(event) = events.recv().await {
             if matches!(event, client::Event::Ended { .. }) {
                 return true;
@@ -75,11 +66,5 @@ async fn a_server_that_starts_after_the_end_ends_at_once(dir: &Path) {
     assert_eq!(end.await, Ok(true), "a server that starts after the end ends at once");
     let lines = log(&late);
     let pids: Vec<u32> = lines.iter().filter_map(|m| m["pid"].as_u64().or_else(|| m["child"].as_u64())).map(|p| p as u32).collect();
-    for _ in 0..200 {
-        if !pids.iter().any(|p| runs(*p)) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    panic!("a program of the late server still runs: {pids:?}");
+    wait_until(&format!("the end of the programs of the late server: {pids:?}"), || !pids.iter().any(|p| runs(*p)));
 }

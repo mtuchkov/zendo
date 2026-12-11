@@ -25,7 +25,7 @@ pub(super) struct Change {
     pub(super) old_end: usize,
     pub(super) new_end: usize,
     /// The lines from `same` up to it are the same in both texts, but a multiline table over them
-    /// can hold them: no block of them comes back for its text alone (NOTE-38).
+    /// can hold them: no block of them comes back for its text alone (NOTE-47).
     pub(super) held: usize,
 }
 

@@ -14,6 +14,7 @@ impl Lsp {
     /// The end of a step: the servers follow what the parent sees and the time.
     pub(super) fn follow(&mut self, seen: Seen, out: &mut Vec<Out>) {
         let now = seen.now;
+        self.servers.values_mut().for_each(|s| s.first = s.first.at(now));
         // LSP-19: no look and no server outside the location that the user trusts.
         self.active = seen.active.filter(|a| seen.allowed && a.starts_with(&seen.root));
         if !seen.allowed {
@@ -61,7 +62,7 @@ impl Lsp {
     fn begin(&mut self, key: Key, now: Instant) {
         let count = self.counts.entry(key.clone()).or_default();
         count.starts += 1;
-        let server = Server { start: count.starts, state: State::Starting, used: now, opened: BTreeMap::new(), asks: BTreeMap::new(), heard: now };
+        let server = Server { start: count.starts, state: State::Starting, used: now, opened: BTreeMap::new(), asks: BTreeMap::new(), heard: now, first: First::Before(None) };
         self.servers.insert(key, server);
     }
 
@@ -155,7 +156,10 @@ impl Lsp {
             return;
         }
         match event {
-            client::Event::Ready { .. } => self.set_state(&run.key, |s| if matches!(s, State::Starting) { State::Ready } else { s }),
+            client::Event::Ready { .. } => {
+                self.set_state(&run.key, |s| if matches!(s, State::Starting) { State::Ready } else { s });
+                self.servers.get_mut(&run.key).into_iter().for_each(|s| s.first = s.first.ready(at));
+            }
             client::Event::Progress(p) => self.progress(&run.key, p, at),
             client::Event::Answer { ticket, answer } => self.answered(&run.key, ticket, answer, out),
             client::Event::Ended { reason: client::End::Stopped } => self.stop(&run.key, "zendo stopped it", out),
@@ -170,10 +174,14 @@ impl Lsp {
         }
     }
 
-    /// The server reads the code while a work is open, and is ready when none is (NAV-4).
+    /// The server reads the code while a work is open, and is ready when none is (NAV-4); the
+    /// works from its start are its first indexing (NAV-40).
     fn progress(&mut self, key: &Key, p: client::Progress, at: Instant) {
-        if let Some(server) = self.servers.get_mut(key).filter(|_| p.reading()) {
-            server.heard = at;
+        if let Some(server) = self.servers.get_mut(key) {
+            server.first = server.first.after(p.reading(), at);
+            if p.reading() {
+                server.heard = at;
+            }
         }
         self.set_state(key, |s| match (s, p.reading()) {
             (State::Reading { since, .. }, true) => State::Reading { title: p.title, percent: p.percent, since },
@@ -199,7 +207,8 @@ impl Lsp {
         };
         let asks = std::mem::take(&mut server.asks);
         server.opened.clear();
-        server.state = State::Failed { reason: reason.clone(), next };
+        // Its next start indexes again; meanwhile it reads no code (NAV-24, NAV-35).
+        (server.state, server.first) = (State::Failed { reason: reason.clone(), next }, First::Before(None));
         for ticket in asks.into_keys() {
             self.answered(key, ticket, Answer::Failed(reason.clone()), out);
         }

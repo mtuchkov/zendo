@@ -67,6 +67,11 @@ impl Symbols {
         self.deps
     }
 
+    /// The file of code that opened the tab: its server answers the searches.
+    pub fn from(&self) -> &std::path::Path {
+        &self.from
+    }
+
     /// The answer of the symbols of the project waits.
     pub fn waits(&self) -> bool {
         self.waits

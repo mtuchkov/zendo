@@ -227,7 +227,7 @@ impl Kept {
 
     /// The change `change` with its new lines `lines`, before it replaces the lines of the source,
     /// from the top of a multiline table above it that can hold its first line: the blocks of the
-    /// table, which can hold blank lines, come from there (DOC-15, DOC-16, NOTE-38).
+    /// table, which can hold blank lines, come from there (DOC-15, DOC-16, NOTE-47).
     pub(super) fn widened(&self, change: &Change, lines: &[(String, Mark)]) -> Change {
         let (same, after) = (change.same(), self.src.len() - change.old_end);
         let empty = same == change.old_end && same == change.new_end;

@@ -1,6 +1,6 @@
-//! Where a table of markdown starts and the lines that it holds (NOTE-38): the pipe table, also
+//! Where a table of markdown starts and the lines that it holds (NOTE-47): the pipe table, also
 //! without outer pipes, and the simple, multiline and grid tables of pandoc, each read into one
-//! model of cells that `table.rs` draws; a caption right before or after a table (NOTE-40).
+//! model of cells that `table.rs` draws; a caption right before or after a table (NOTE-49).
 use super::table_dash::dashed;
 use super::table_grid::grid;
 use super::*;
@@ -147,7 +147,7 @@ fn could_start<S: Source + ?Sized>(src: &S, i: usize) -> bool {
     caption(line).is_some() || line.contains('|') || t.starts_with('+') || dashes(line) || src.line(i + 1).is_some_and(dashes)
 }
 
-/// The text of a caption line: `Table: text` or `: text` (NOTE-40).
+/// The text of a caption line: `Table: text` or `: text` (NOTE-49).
 pub(super) fn caption(line: &str) -> Option<&str> {
     let t = line.trim();
     t.strip_prefix("Table:").or_else(|| t.strip_prefix("table:")).or_else(|| t.strip_prefix(": ")).map(str::trim).filter(|c| !c.is_empty())

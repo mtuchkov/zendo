@@ -1,4 +1,4 @@
-//! The drawing of each form of table (NOTE-37 to NOTE-42).
+//! The drawing of each form of table (NOTE-46 to NOTE-51).
 use super::*;
 use proptest::prelude::*;
 
@@ -27,7 +27,7 @@ fn table(r: &Inked) -> Vec<Row> {
     r.lines[top..=bottom].to_vec()
 }
 
-// NOTE-37, NOTE-38: a pipe table with no outer pipes, a simple table, a multiline table and a grid
+// NOTE-46, NOTE-47: a pipe table with no outer pipes, a simple table, a multiline table and a grid
 // table with a list in a cell and a cell that spans two columns, each with three columns, render 80
 // columns wide with solid borders, three columns and striped body rows; the list shows in its cell,
 // and the spanned cell takes the width of two columns.
@@ -55,7 +55,7 @@ fn each_pandoc_table_renders_with_borders() {
     assert_eq!(bars(spanned), [bars(head)[0], bars(head)[2], bars(head)[3]], "the cell takes two columns: {spanned}\n{head}");
 }
 
-// NOTE-39: the colons of a pipe table and the place of the head of a simple table align columns.
+// NOTE-48: the colons of a pipe table and the place of the head of a simple table align columns.
 #[test]
 fn the_columns_align_as_pandoc_aligns_them() {
     let all = text(&rows(SIMPLE, 80));
@@ -63,7 +63,7 @@ fn the_columns_align_as_pandoc_aligns_them() {
     assert_eq!(row, "│   123 │ 123  │  123   │", "right, left and center: {all:#?}");
 }
 
-// NOTE-40: a caption shows under the table in the dim color, before or after the table.
+// NOTE-49: a caption shows under the table in the dim color, before or after the table.
 #[test]
 fn a_caption_shows_under_the_table_dim() {
     for src in ["Table: The keys\n\n| a | b |\n|---|---|\n| 1 | 2 |", "| a | b |\n|---|---|\n| 1 | 2 |\n\n: The keys"] {
@@ -75,7 +75,7 @@ fn a_caption_shows_under_the_table_dim() {
     }
 }
 
-// NOTE-41: a heading underline, a rule and a simple table of one column stay what they are.
+// NOTE-50: a heading underline, a rule and a simple table of one column stay what they are.
 #[test]
 fn dashes_of_one_group_stay_what_they_are() {
     for src in ["Title\n-----\ntext", "text\n\n-----\n\nmore", "Head\n-----\nrow"] {
@@ -83,7 +83,7 @@ fn dashes_of_one_group_stay_what_they_are() {
     }
 }
 
-// NOTE-42, NOTE-30: in write mode the row of a grid table with the cursor shows all its source
+// NOTE-51, NOTE-30: in write mode the row of a grid table with the cursor shows all its source
 // lines; the rest of the table keeps its borders.
 #[test]
 fn write_mode_shows_the_whole_row_of_a_grid_as_source() {
@@ -96,7 +96,7 @@ fn write_mode_shows_the_whole_row_of_a_grid_as_source() {
     assert_eq!(r.starts[r.rows[4]], Some((4, 0)));
 }
 
-// NOTE-42: in a multiline table every line of the row with the cursor shows as source.
+// NOTE-51: in a multiline table every line of the row with the cursor shows as source.
 #[test]
 fn write_mode_shows_the_whole_row_of_a_multiline_table_as_source() {
     let r = inked_live(&plain(MULTILINE), 80, Some(3));
@@ -107,7 +107,7 @@ fn write_mode_shows_the_whole_row_of_a_multiline_table_as_source() {
     assert!(all.iter().any(|l| l.starts_with('│') && l.contains("g r")) && all.iter().any(|l| l.starts_with('└')), "{all:#?}");
 }
 
-// NOTE-38, DOC-15: a table is one block, also a multiline table with blank lines and a caption
+// NOTE-47, DOC-15: a table is one block, also a multiline table with blank lines and a caption
 // after a blank line; the blocks render as the whole note.
 #[test]
 fn a_table_is_one_block() {
@@ -118,7 +118,7 @@ fn a_table_is_one_block() {
     assert_eq!((text(&whole), whole.rows), (text(&parts), parts.rows));
 }
 
-// NOTE-37: a table in a cell of a grid table, and a table too narrow for the pane, render with no
+// NOTE-46: a table in a cell of a grid table, and a table too narrow for the pane, render with no
 // row wider than the pane.
 #[test]
 fn a_table_never_gets_wider_than_the_pane() {
@@ -138,14 +138,14 @@ fn edited(before: &str, text: &str, width: usize) -> (Vec<String>, Vec<String>) 
     (k.text(), fresh.text())
 }
 
-// NOTE-38 (finding 1): a head with its row of dashes and no body renders as a table with borders.
+// NOTE-47 (finding 1): a head with its row of dashes and no body renders as a table with borders.
 #[test]
 fn a_head_with_no_body_renders() {
     let all = text(&rows("Name  Size\n----  ----", 40));
     assert_eq!(all, ["┌──────┬──────┐", "│ Name │ Size │", "└──────┴──────┘"]);
 }
 
-// NOTE-38 (findings 2, 11): a fence over a row of dashes stays a fence: the note after it is no
+// NOTE-47 (findings 2, 11): a fence over a row of dashes stays a fence: the note after it is no
 // code, and the blocks render as the whole note.
 #[test]
 fn a_fence_over_dashes_stays_a_fence() {
@@ -157,7 +157,7 @@ fn a_fence_over_dashes_stays_a_fence() {
     assert_eq!(text(&inked(&head, 40, false)), text(&inked_blocks(&head, 40, false)));
 }
 
-// DOC-7, DOC-16, NOTE-40 (finding 3): a separator typed under a head below a caption and a blank
+// DOC-7, DOC-16, NOTE-49 (finding 3): a separator typed under a head below a caption and a blank
 // line renders the table with its caption, as the whole note does.
 #[test]
 fn a_table_completed_under_its_caption_renders_as_the_whole() {
@@ -166,7 +166,7 @@ fn a_table_completed_under_its_caption_renders_as_the_whole() {
     assert_eq!(k.last().map(String::as_str), Some("Keys"));
 }
 
-// DOC-7, DOC-16, NOTE-38 (finding 4): the row that closes a multiline table with blank lines in it
+// DOC-7, DOC-16, NOTE-47 (finding 4): the row that closes a multiline table with blank lines in it
 // renders the table, as the whole note does, though the open table held no lines.
 #[test]
 fn a_multiline_table_closed_later_renders_as_the_whole() {
@@ -201,7 +201,7 @@ fn a_stray_row_of_dashes_holds_no_section() {
     assert_eq!(blocks(&src), [0..2, 2..7, 7..9, 9..10]);
 }
 
-// NOTE-37 (finding 6): a cell of blocks narrower than ten columns keeps all its text.
+// NOTE-46 (finding 6): a cell of blocks narrower than ten columns keeps all its text.
 #[test]
 fn a_narrow_cell_of_blocks_keeps_its_text() {
     let grid = "+----+---------------------------------+\n| a  | - alpha beta gamma delta epsilon |\n|    | - zeta                           |\n+----+---------------------------------+";
@@ -210,7 +210,7 @@ fn a_narrow_cell_of_blocks_keeps_its_text() {
     assert_eq!(cell, "•alphabetagammadeltaepsilon•zeta", "{all:#?}");
 }
 
-// NOTE-30, NOTE-42 (finding 10): in write mode the borders around the row of a grid with the cursor
+// NOTE-30, NOTE-51 (finding 10): in write mode the borders around the row of a grid with the cursor
 // show as source too, so that the cursor reaches them; a caption before the table and the blank
 // line after it are rows with their start.
 #[test]
@@ -234,7 +234,7 @@ fn span_of(src: &[(String, Mark)], r: &Inked, pos: (usize, usize)) -> (Vec<(usiz
     (starts.iter().map(|s| s.1).collect(), spans[k].row)
 }
 
-// NOTE-30, NOTE-32, NOTE-40 (critic A): with a caption before the table, the starts of the rows go
+// NOTE-30, NOTE-32, NOTE-49 (critic A): with a caption before the table, the starts of the rows go
 // in the order of the source, and the cursor in a row of the table is on the row of that row, not
 // on the caption under the table; the caption line starts at the top border.
 #[test]
@@ -279,7 +279,7 @@ fn line() -> impl Strategy<Value = String> {
 proptest! {
     #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
 
-    // DOC-7, DOC-16, NOTE-38 (finding 14): an edit of any text through the blocks renders as the
+    // DOC-7, DOC-16, NOTE-47 (finding 14): an edit of any text through the blocks renders as the
     // whole new text.
     #[test]
     fn any_edit_renders_as_the_whole(old in proptest::collection::vec(line(), 0..14), new in proptest::collection::vec(line(), 0..6), at in 0usize..14, cut in 0usize..4, width in 10usize..50, limit in proptest::option::of(0usize..6)) {
@@ -304,7 +304,7 @@ proptest! {
 proptest! {
     #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
 
-    // NOTE-37, NOTE-38, DOC-15: any text reads with no panic, no row of a table is wider than the
+    // NOTE-46, NOTE-47, DOC-15: any text reads with no panic, no row of a table is wider than the
     // pane, and the blocks render as the whole text.
     #[test]
     fn any_text_renders_within_the_pane(lines in proptest::collection::vec(prop_oneof![line(), proptest::string::string_regex("[-+|=: ab`*]{0,24}").expect("a regex")], 0..14), width in 10usize..60) {
@@ -317,7 +317,7 @@ proptest! {
     }
 }
 
-// DOC-17, NOTE-37: the state after a table is the same at a width where the table fits and at one
+// DOC-17, NOTE-46: the state after a table is the same at a width where the table fits and at one
 // where it does not: a resize keeps each block current.
 #[test]
 fn the_state_after_a_table_does_not_depend_on_the_width() {

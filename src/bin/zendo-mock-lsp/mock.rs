@@ -82,6 +82,7 @@ impl Mock {
     fn notification(&mut self, method: &str, params: &Value) {
         match method {
             "initialized" => self.after_handshake(),
+            "textDocument/didChange" => self.works("check-", &self.script.on_change),
             "exit" if !self.script.no_exit => std::process::exit(0),
             "$/cancelRequest" => {
                 if let Some((answer, method)) = self.held.remove(&params["id"].to_string()) {
@@ -95,10 +96,23 @@ impl Mock {
 
     /// The progress steps and the requests of the script; then, for `deaf`, no more reads.
     fn after_handshake(&self) {
+        self.works("", &self.script.progress);
+        self.asks("ask", &self.script.ask);
+        if self.script.deaf {
+            self.log.line(json!({"deaf": true}));
+            loop {
+                std::thread::sleep(Duration::from_secs(3600));
+            }
+        }
+    }
+
+    /// The works of the progress `steps`, with the ids `create-<prefix><n>` and the tokens
+    /// `<prefix><n>`, or `work-<n>` with no prefix.
+    fn works(&self, prefix: &str, steps: &[crate::script::Step]) {
         let progress = |token: &Value, value: Value| json!({"jsonrpc": "2.0", "method": "$/progress", "params": {"token": token, "value": value}});
-        for (n, step) in self.script.progress.iter().enumerate() {
-            let token = step.token.clone().unwrap_or_else(|| json!(format!("work-{n}")));
-            self.out.send(json!({"jsonrpc": "2.0", "id": format!("create-{n}"), "method": "window/workDoneProgress/create", "params": {"token": token}}));
+        for (n, step) in steps.iter().enumerate() {
+            let token = step.token.clone().unwrap_or_else(|| json!(if prefix.is_empty() { format!("work-{n}") } else { format!("{prefix}{n}") }));
+            self.out.send(json!({"jsonrpc": "2.0", "id": format!("create-{prefix}{n}"), "method": "window/workDoneProgress/create", "params": {"token": token}}));
             let mut begin = json!({"kind": "begin", "title": step.title});
             if let Some(first) = step.percents.first() {
                 begin["percentage"] = json!(first);
@@ -107,13 +121,6 @@ impl Mock {
             step.percents.iter().skip(1).for_each(|p| self.out.send(progress(&token, json!({"kind": "report", "percentage": p}))));
             if step.end {
                 self.out.send(progress(&token, json!({"kind": "end"})));
-            }
-        }
-        self.asks("ask", &self.script.ask);
-        if self.script.deaf {
-            self.log.line(json!({"deaf": true}));
-            loop {
-                std::thread::sleep(Duration::from_secs(3600));
             }
         }
     }

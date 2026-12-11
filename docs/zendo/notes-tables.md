@@ -1,13 +1,13 @@
 ---
-status: "draft"
-approved: "2026-12-10"
+status: "approved"
+approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "notes.md"
 next: "notes-syntaxes.md"
 level: "the forms of a markdown table that zendo renders: the pipe table and the three tables of pandoc, and how write mode shows them"
-note: "From the request of the user on 2026-12-10 in chat: the markdown renderer supports the table format of pandoc, as issue #114 asks (pandoc tables with multiline cells, so that a table fits a narrow page); a subtask of code navigation, since comments with markdown and the hover render tables too. Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 adds NOTE-45, the bound of 256 lines on a multiline or headless table, and waits for the review of the user."
+note: "From the request of the user on 2026-12-10 in chat: the markdown renderer supports the table format of pandoc, as issue #114 asks (pandoc tables with multiline cells, so that a table fits a narrow page); a subtask of code navigation, since comments with markdown and the hover render tables too. Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 adds NOTE-45, the bound of 256 lines on a multiline or headless table; on 2026-12-11 the user approved it in chat, and decided to renumber NOTE-37 to NOTE-42 as NOTE-46 to NOTE-51, because main names NOTE-37 to NOTE-43 as the first proposal of SYNTAX-1 to SYNTAX-8."
 ---
 
 # Tables
@@ -18,11 +18,11 @@ NOTE-34). Next: [Syntaxes](notes-syntaxes.md).
 zendo renders a table wherever it renders markdown: a note, the transcript, a
 [comment with markdown](files/files-code-comments.md) in code and the
 [hover](panes/code-hover.md). Each form below looks the same on the screen: solid borders, a width
-that fits the pane, striped body rows, and the cells wrapped (NOTE-37).
+that fits the pane, striped body rows, and the cells wrapped (NOTE-46).
 
 ## The forms
 
-zendo reads the four forms of pandoc (NOTE-38):
+zendo reads the four forms of pandoc (NOTE-47):
 
 - **Pipe table**, as now, and also without the outer pipes, as pandoc allows:
 
@@ -59,32 +59,32 @@ zendo reads the four forms of pandoc (NOTE-38):
 
 **Alignment.** A colon in the separator line of a pipe table or a grid table, or the place of the
 head over its dashes in a simple or multiline table, aligns the column left, right or center, as
-pandoc does (NOTE-39).
+pandoc does (NOTE-48).
 
 **Caption.** A line `Table: text`, or `: text`, right before or after a table is its caption. It
-shows under the table in the dim color (NOTE-40).
+shows under the table in the dim color (NOTE-49).
 
 **Not a table.** A row of dashes with one group only, as the line under a heading or a rule, stays
-what it is. A simple table needs at least two columns (NOTE-41). A multiline or headless table
+what it is. A simple table needs at least two columns (NOTE-50). A multiline or headless table
 whose closing row is more than 256 lines below its top is no table (NOTE-45).
 
 ## In write mode
 
 Write mode shows only the row of the table with the cursor as source (NOTE-30). In a grid or a
 multiline table, a row of the table is all its lines of the source, so all of them show as source
-together, and the rest of the table keeps its borders (NOTE-42). The lines of each form keep their
+together, and the rest of the table keeps its borders (NOTE-51). The lines of each form keep their
 length: write mode does not break them (NOTE-29).
 
 ## Architecturally significant requirements
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| NOTE-37 | Ubiquitous | The system shall render each form of table in every place where it renders markdown, with solid borders, a width that fits the pane, striped body rows and wrapped cells. | User, 2026-12-10; NOTE-2 |
-| NOTE-38 | Ubiquitous | The system shall read the pipe table, also without outer pipes, the simple table, the multiline table and the grid table of pandoc, with the cells of a grid table that hold blocks or span columns or rows. | User, 2026-12-10 |
+| NOTE-46 | Ubiquitous | The system shall render each form of table in every place where it renders markdown, with solid borders, a width that fits the pane, striped body rows and wrapped cells. | User, 2026-12-10; NOTE-2 |
+| NOTE-47 | Ubiquitous | The system shall read the pipe table, also without outer pipes, the simple table, the multiline table and the grid table of pandoc, with the cells of a grid table that hold blocks or span columns or rows. | User, 2026-12-10 |
 
 ### Acceptance tests
 
-**`each_pandoc_table_renders_with_borders`** (unit test; verifies NOTE-37, NOTE-38)
+**`each_pandoc_table_renders_with_borders`** (unit test; verifies NOTE-46, NOTE-47)
 
 - Given a note with a pipe table without outer pipes, a simple table, a multiline table and a grid
   table with a list in a cell and a cell that spans two columns, each with three columns.
@@ -92,7 +92,7 @@ length: write mode does not break them (NOTE-29).
 - Then each table shows with solid borders, three columns and striped body rows; the list shows
   in its cell, and the spanned cell takes the width of two columns.
 
-**`a_table_renders_in_the_transcript_and_in_a_comment`** (mock agent; verifies NOTE-37)
+**`a_table_renders_in_the_transcript_and_in_a_comment`** (mock agent; verifies NOTE-46)
 
 - Given an answer of the agent with a grid table, and `src/a.rs` with a `///` comment with a
   simple table.
@@ -103,8 +103,8 @@ length: write mode does not break them (NOTE-29).
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| NOTE-39 | Ubiquitous | The system shall align each column as pandoc does: by the colons of the separator line, or by the place of the head over its dashes. | User, 2026-12-10 |
-| NOTE-40 | Ubiquitous | The system shall show a line `Table: text` or `: text` right before or after a table as its caption under the table, in the dim color. | User, 2026-12-10 |
-| NOTE-41 | Ubiquitous | The system shall not read a row of dashes with only one group as a table. | Design |
-| NOTE-42 | State      | While write mode is on and the cursor is in a row of a grid or a multiline table, the system shall show every line of the source of that row as source, and the rest of the table with its borders. | Design; NOTE-30 |
+| NOTE-48 | Ubiquitous | The system shall align each column as pandoc does: by the colons of the separator line, or by the place of the head over its dashes. | User, 2026-12-10 |
+| NOTE-49 | Ubiquitous | The system shall show a line `Table: text` or `: text` right before or after a table as its caption under the table, in the dim color. | User, 2026-12-10 |
+| NOTE-50 | Ubiquitous | The system shall not read a row of dashes with only one group as a table. | Design |
+| NOTE-51 | State      | While write mode is on and the cursor is in a row of a grid or a multiline table, the system shall show every line of the source of that row as source, and the rest of the table with its borders. | Design; NOTE-30 |
 | NOTE-45 | Unwanted   | If a multiline or headless table has no closing row within 256 lines of its top, then the system shall not read it as a table. | Design |

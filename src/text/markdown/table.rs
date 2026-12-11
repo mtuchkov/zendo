@@ -1,5 +1,5 @@
 //! Tables with solid borders that fit the width, the body rows striped (NOTE-2, NOTE-34): each form
-//! of table, read into one model (`table_find.rs`), is drawn here the same way (NOTE-37).
+//! of table, read into one model (`table_find.rs`), is drawn here the same way (NOTE-46).
 use super::table_find::{Model, Part, find};
 use super::*;
 use std::ops::Range;
@@ -18,7 +18,7 @@ pub(super) struct Table {
 }
 
 /// The table of the lines `src`, which hold one table from their first line, drawn at `width`;
-/// in write mode the line `raw` and the other lines of its row show as source (NOTE-30, NOTE-42).
+/// in write mode the line `raw` and the other lines of its row show as source (NOTE-30, NOTE-51).
 /// `every_line`: each source line gets a row at least, as a line of a comment needs (FILES-113).
 /// None when they hold no table, or when it does not fit even with narrow columns.
 pub(super) fn table_at(src: &[&str], fence: bool, width: usize, raw: Option<usize>, every_line: bool) -> Option<Table> {
@@ -68,7 +68,7 @@ pub(super) fn table_at(src: &[&str], fence: bool, width: usize, raw: Option<usiz
 
 /// The source lines that show as source in write mode with the cursor on the line `r`: its run,
 /// with the borders or the blank lines right around a row of cells, and the blank line between a
-/// caption and its table, so that the cursor reaches each line (NOTE-30, NOTE-42).
+/// caption and its table, so that the cursor reaches each line (NOTE-30, NOTE-51).
 fn raw_lines(units: &[(Range<usize>, Part)], r: usize) -> Range<usize> {
     let Some(k) = units.iter().position(|(range, _)| range.contains(&r)) else { return r..r + 1 };
     let (range, part) = &units[k];

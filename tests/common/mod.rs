@@ -180,6 +180,16 @@ pub async fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
     }
 }
 
+/// Feed the events until `done` holds, at most `WITHIN`; `done` may act on the app first, as a look
+/// at the disk, a tick or a draw. The failure names `what`.
+pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool) {
+    let end = Instant::now() + WITHIN;
+    while !done(app) {
+        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
+        app.next_message(Duration::from_millis(50)).await;
+    }
+}
+
 /// The read view of the note pane draws the rows `model` of the whole view: its window, the screen
 /// and a screen above and below it, has the rows of `model` there, and the view has their number.
 pub fn read_view_is(app: &App, model: &[String], when: &str) {

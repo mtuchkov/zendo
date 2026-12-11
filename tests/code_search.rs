@@ -85,7 +85,7 @@ async fn previews(a: &mut App) {
         let find = a.docs.files().find();
         find.preview().map(|n| n.path.clone()).zip(find.preview_rows().map(|(_, line)| line))
     };
-    until_long(a, |a| wanted(a).is_some() && shown(a) == wanted(a)).await;
+    until(a, "the preview of the selected result", |a| wanted(a).is_some() && shown(a) == wanted(a)).await;
 }
 
 /// The cell under the char `at` of the first row of a frame of 160 by 30 that shows `text`.
@@ -112,7 +112,7 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     let mut a = ready(&p, "").await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     g(&mut a, 'r');
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     assert_eq!(rows(&a), [("Store".into(), "main.rs".into(), 4), ("Store".into(), "store.rs".into(), 6), ("Store".into(), "store.rs".into(), 10)]);
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("uses of Store") && screen.contains("Symbols 3") && screen.contains("src/store.rs:11"), "{screen}");
@@ -126,7 +126,7 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     assert!(!a.overlays.has(Overlay::Find));
     click_on(&mut a, "fn open", 4, KeyModifiers::NONE);
     g(&mut a, 'c');
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     assert_eq!(rows(&a), [("main".into(), "main.rs".into(), 5), ("other".into(), "main.rs".into(), 11)]);
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("callers of open") && screen.contains("F  main  fn main()") && screen.contains("src/main.rs:6"), "{screen}");
@@ -137,7 +137,7 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     key(&mut a, KeyCode::Enter);
     a.tick();
     assert!(!a.overlays.has(Overlay::Find), "enter closed the panel");
-    until_long(&mut a, |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
+    until(&mut a, "the landing on the line 6", |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
     assert_eq!(read_cursor(&mut a), (5, 4), "the first call, in `main`");
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
     assert!(a.overlays.has(Overlay::Find) && a.docs.files().find().symbols().is_none());
@@ -163,12 +163,12 @@ async fn the_symbols_tab_finds_a_struct_and_the_dependencies_on_demand() {
     assert!(symbols_tab(&a), "the tab opens at once");
     assert!(draw(&mut a, 160, 30).join("\n").contains("[deps]"));
     typ(&mut a, "sto");
-    until_long(&mut a, |a| rows(a).len() == 1).await;
+    until(&mut a, "one row", |a| rows(a).len() == 1).await;
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("S  Store  a::store") && !screen.contains("std::string"), "{screen}");
     let deps = cell_of(&mut a, "[deps]", 1);
     click(&mut a, deps);
-    until_long(&mut a, |a| rows(a).len() == 2).await;
+    until(&mut a, "two rows", |a| rows(a).len() == 2).await;
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("S  Store") && screen.contains("S  String  std::string"), "{screen}");
     let asked = p.log().into_iter().filter(|m| m["method"] == "workspace/symbol" && m["params"]["query"] == "sto").map(|m| m["params"]["searchScope"].clone()).collect::<Vec<_>>();
@@ -184,14 +184,14 @@ async fn the_calls_go_one_level_at_a_time() {
     let mut a = ready(&p, "").await;
     click_on(&mut a, "fn open", 4, KeyModifiers::NONE);
     g(&mut a, 'c');
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     key(&mut a, KeyCode::Enter);
     a.tick();
-    until_long(&mut a, |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
+    until(&mut a, "the landing on the line 6", |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
     let prepared = |p: &Mock| p.log().iter().filter(|m| m["method"] == "textDocument/prepareCallHierarchy").count();
     assert_eq!(prepared(&p), 1);
     g(&mut a, 'c');
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     assert_eq!(rows(&a), [("start".into(), "main.rs".into(), 1), ("run".into(), "main.rs".into(), 2)], "the callers of `main`");
     assert!(draw(&mut a, 160, 30).join("\n").contains("callers of main"));
     assert_eq!(prepared(&p), 1, "the next level asks with the item of `main`");
@@ -208,10 +208,10 @@ async fn an_edit_ends_the_place_of_a_call() {
     let mut a = ready(&p, "").await;
     click_on(&mut a, "fn open", 4, KeyModifiers::NONE);
     g(&mut a, 'c');
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     key(&mut a, KeyCode::Enter);
     a.tick();
-    until_long(&mut a, |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
+    until(&mut a, "the landing on the line 6", |a| zendo::core::app::jumps::landing(a) == Some(6)).await;
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
     typ(&mut a, "z");
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
@@ -219,20 +219,20 @@ async fn an_edit_ends_the_place_of_a_call() {
     assert_eq!(read_cursor(&mut a).0, 5, "still on the line of the call");
     let prepared = |p: &Mock| p.log().iter().filter(|m| m["method"] == "textDocument/prepareCallHierarchy").count();
     g(&mut a, 'c');
-    until_long(&mut a, |_| prepared(&p) == 2).await;
+    until(&mut a, "the second prepare of the call hierarchy", |_| prepared(&p) == 2).await;
     assert!(!p.log().iter().any(|m| m["method"] == "callHierarchy/incomingCalls" && m["params"]["item"]["name"] == "main"), "no next level");
 }
 
-/// Wait until the read cursor is at `want`.
+/// Wait until the read cursor is at `want`, at most `WITHIN`.
 async fn cursor_comes(a: &mut App, want: (usize, usize)) {
-    for _ in 0..1200 {
-        if read_cursor(a) == want {
-            return;
+    until_mut(a, &format!("the read cursor at {want:?}"), |a| {
+        let there = read_cursor(a) == want;
+        if !there {
+            a.tick();
         }
-        a.tick();
-        a.next_message(Duration::from_millis(50)).await;
-    }
-    panic!("the cursor is at {:?}, not at {want:?}", read_cursor(a));
+        there
+    })
+    .await;
 }
 
 /// The screen of 120 by 30 as cells.
@@ -279,7 +279,7 @@ async fn the_occurrences_of_a_name_have_a_background() {
     let due = zendo::core::app::wake::timers(&a).into_iter().find(|(name, _)| *name == "occurrences").and_then(|(_, at)| at);
     assert_eq!(due, Some(a.now().instant + Duration::from_millis(300)), "the rest has a wake 300 ms after the move");
     a.pass(Duration::from_millis(300));
-    until_long(&mut a, |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
     let buf = frame(&mut a);
     let t = *zendo::core::app::info::theme(&a);
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
@@ -302,19 +302,21 @@ async fn while_the_server_reads_the_code_no_occurrence_shows_and_the_tab_says_so
     let p = occurrences("reading", json!({"progress": [{"title": "Indexing", "percents": [42], "end": false}]}));
     let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n", p.command(), json!(p.root));
     let mut a = App::new(p.config_with(&lsp)).unwrap();
-    until_long(&mut a, |a| matches!(rust(a, &a.cfg.root), zendo::core::lsp::State::Reading { .. })).await;
+    // The clock moves only by the test, from before the handshake: a stall of the machine between
+    // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
+    a.freeze();
+    until(&mut a, "the server reads", |a| matches!(rust(a, &a.cfg.root), zendo::core::lsp::State::Reading { .. })).await;
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(zendo::core::app::Focus::Note);
     a.tick();
-    a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     assert!(zendo::core::app::wake::timers(&a).into_iter().all(|(name, at)| name != "occurrences" || at.is_none()), "no wake while it reads");
-    a.pass(Duration::from_millis(400));
-    for _ in 0..10 {
-        a.tick();
-        a.next_message(Duration::from_millis(30)).await;
-    }
-    assert!(!p.log().iter().any(|m| m["method"] == "textDocument/documentHighlight"), "nothing is asked");
+    // The one step after the time of the rest asks nothing of the server.
+    let now = a.now();
+    let at = zendo::core::app::At { instant: now.instant + Duration::from_millis(400), local: now.local };
+    let asks = a.commands_of(zendo::core::app::Msg::Tick, at).into_iter().filter(|cmd| matches!(cmd, zendo::core::app::Cmd::Lsp(zendo::core::lsp::LspCmd::Send(_, zendo::lsp::client::Cmd::Ask { kind: zendo::lsp::client::Kind::Highlights, .. })))).count();
+    assert_eq!(asks, 0, "nothing is asked");
+    assert!(!p.log().iter().any(|m| m["method"] == "textDocument/documentHighlight"), "nothing went");
     assert!(zendo::core::app::code_nav::occurrences::shown(&a).is_empty());
     g(&mut a, 's');
     assert!(symbols_tab(&a));
@@ -330,7 +332,7 @@ async fn tab_leaves_the_symbols_tab_and_comes_back() {
     let mut a = ready(&p, "").await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     g(&mut a, 'r');
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     assert_eq!(a.docs.files().find().mode(), FindMode::All);
     press(&mut a, KeyCode::BackTab, KeyModifiers::SHIFT);
@@ -354,7 +356,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
     assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
     a.pass(Duration::from_millis(300));
-    until_long(&mut a, |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
     let buf = frame(&mut a);
     let t = *zendo::core::app::info::theme(&a);
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
@@ -379,7 +381,7 @@ async fn a_selection_keeps_its_color_over_an_occurrence() {
             press(&mut a, KeyCode::Left, KeyModifiers::SHIFT);
         }
         a.pass(Duration::from_millis(300));
-        until_long(&mut a, |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+        until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
         let buf = frame(&mut a);
         let t = *zendo::core::app::info::theme(&a);
         let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
@@ -396,7 +398,7 @@ async fn an_overlay_takes_the_occurrences_away() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     a.pass(Duration::from_millis(300));
-    until_long(&mut a, |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
     assert!(a.overlays.has(Overlay::Find));
     assert!(zendo::core::app::code_nav::occurrences::shown(&a).is_empty(), "the find panel stands over the code");
@@ -409,12 +411,73 @@ async fn closing_the_panel_cancels_the_symbols_that_wait() {
     let mut a = ready(&p, "").await;
     g(&mut a, 's');
     typ(&mut a, "sto");
-    let asked = p.logged(|m| m["method"] == "workspace/symbol" && m["params"]["query"] == "sto").await;
+    let asked = p.logged("the search of the symbols for sto", |m| m["method"] == "workspace/symbol" && m["params"]["query"] == "sto").await;
     let id = asked["id"].clone();
     let cancel_of = move |m: &Value| m["method"] == "$/cancelRequest" && m["params"]["id"] == id;
     assert!(!p.log().iter().any(&cancel_of), "the request of `sto` waits");
     key(&mut a, KeyCode::Esc);
     a.tick();
     assert!(!a.overlays.has(Overlay::Find));
-    until_long(&mut a, |_| p.log().iter().any(&cancel_of)).await;
+    until(&mut a, "the cancel of the search of the symbols", |_| p.log().iter().any(&cancel_of)).await;
+}
+
+/// A mock whose first indexing ends at once and whose check begins at each change of a document
+/// and does not end, with the definition of `Store`, its other occurrence on line 1, and a hover.
+fn checks(name: &str) -> Mock {
+    let range = |line: u32, from: u32| json!({"start": {"line": line, "character": from}, "end": {"line": line, "character": from + 5}});
+    let answers = move |root: &Path| {
+        vec![
+            json!({"method": "textDocument/definition", "file": "src/main.rs", "line": 4, "character": 14, "result": location(root, "src/store.rs", 6, 11)}),
+            json!({"method": "textDocument/documentHighlight", "file": "src/main.rs", "line": 4, "result": [{"range": range(4, 12), "kind": 2}, {"range": range(1, 11), "kind": 2}]}),
+        ]
+    };
+    let progress = json!([{"title": "Indexing", "percents": [42], "end": true}]);
+    searches(name, answers, json!({"progress": progress, "on_change": [{"title": "cargo check", "percents": [5]}], "hover": "```rust\npub struct Store\n```"}))
+}
+
+// NAV-40: after the first indexing, a check that the server runs after a change holds nothing
+// back: the occurrences and the hover are asked and show, the Symbols tab does not say that the
+// server reads the code, and `g d` opens the definition with no word of a wait in the flash line.
+// The tab row still shows the check (NAV-4).
+#[tokio::test]
+async fn a_check_after_the_first_indexing_holds_no_request_back() {
+    use zendo::core::lsp::State;
+    let p = checks("check");
+    let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n", p.command(), json!(p.root));
+    let mut a = App::new(p.config_with(&lsp)).unwrap();
+    // The clock moves only by the test: the end of the first indexing comes when the test says.
+    a.freeze();
+    a.open_file(p.root.join("src/main.rs"));
+    a.focus_on(zendo::core::app::Focus::Note);
+    let indexing = |a: &App| zendo::core::app::lsp::indexing(a);
+    until(&mut a, "the works of the first indexing end", |a| rust(a, &a.cfg.root) == State::Ready && indexing(a).is_some()).await;
+    a.pass(zendo::core::lsp::SETTLE);
+    a.tick();
+    assert_eq!(indexing(&a), None, "the first indexing is over");
+    draw(&mut a, 120, 30);
+    key(&mut a, KeyCode::Char('i'));
+    typ(&mut a, "// ");
+    key(&mut a, KeyCode::Esc);
+    let checking = |a: &App| matches!(rust(a, &a.cfg.root), State::Reading { title: Some(t), .. } if t == "cargo check");
+    until(&mut a, "the check of the server", checking).await;
+    assert!(matches!(zendo::core::app::lsp::shows(&a), Some(zendo::core::lsp::Shows::Reading { .. })) && indexing(&a).is_none(), "the tab row shows the check, which is no first indexing");
+    click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
+    a.pass(Duration::from_millis(300));
+    until(&mut a, "the occurrences during the check", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    let (x, y) = cell_of(&mut a, "Store::new", 2);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Moved, column: x, row: y, modifiers: KeyModifiers::NONE });
+    a.pass(Duration::from_millis(500));
+    until(&mut a, "the hover during the check", |a| zendo::core::app::code_nav::hover::shown(a).is_some()).await;
+    key(&mut a, KeyCode::Esc);
+    g(&mut a, 's');
+    assert!(symbols_tab(&a));
+    let screen = draw(&mut a, 160, 30).join("\n");
+    assert!(!screen.contains("reads the code"), "{screen}");
+    key(&mut a, KeyCode::Esc);
+    click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
+    g(&mut a, 'd');
+    let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
+    assert!(!flash.contains("reads the code"), "{flash}");
+    until(&mut a, "the definition during the check", |a| a.docs.files().current() == Some(&a.cfg.root.join("src/store.rs")) && a.docs.files().opening().is_none()).await;
+    assert!(checking(&a), "the check goes on");
 }

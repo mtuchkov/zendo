@@ -1,6 +1,6 @@
-//! The simple and the multiline tables of pandoc (NOTE-38): rows of dashes mark the columns; the
-//! place of the head over its dashes aligns each column (NOTE-39). A row of dashes with one group
-//! is no table (NOTE-41).
+//! The simple and the multiline tables of pandoc (NOTE-47): rows of dashes mark the columns; the
+//! place of the head over its dashes aligns each column (NOTE-48). A row of dashes with one group
+//! is no table (NOTE-50).
 use super::fence::is_fence;
 use super::table_find::{Cell, Model, Part, Source, screen};
 use unicode_width::UnicodeWidthStr;
@@ -18,7 +18,7 @@ pub(super) fn groups(line: &str) -> Option<Vec<(usize, usize)>> {
     out.iter().any(|(a, b)| b - a >= 2).then_some(out)
 }
 
-/// The groups of a row of dashes with two groups or more: the columns of a table (NOTE-41).
+/// The groups of a row of dashes with two groups or more: the columns of a table (NOTE-50).
 pub(super) fn columns(line: Option<&str>) -> Option<Vec<(usize, usize)>> {
     line.and_then(groups).filter(|g| g.len() >= 2)
 }
@@ -187,7 +187,7 @@ fn span(line: &str, cols: &[(usize, usize)], c: usize, dashes: bool) -> String {
 
 /// The alignment of a column as pandoc reads it from the head over its dashes of `len` cells: the
 /// shortest line of the head, flush with the dashes at the left only aligns left, at the right only
-/// right, at neither center (NOTE-39).
+/// right, at neither center (NOTE-48).
 fn align(head: &[String], len: usize) -> char {
     let lines: Vec<&str> = head.iter().map(|s| s.trim_end()).filter(|s| !s.is_empty()).collect();
     let Some(short) = lines.iter().min_by_key(|s| s.width()) else { return 'l' };

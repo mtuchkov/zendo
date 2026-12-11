@@ -67,7 +67,7 @@ async fn each_action_asks_the_server_for_its_place() {
     for (code, modifiers, doc, at) in cases {
         let before = zendo::core::app::jumps::landing(&a);
         press(&mut a, code, modifiers);
-        until_long(&mut a, |a| a.docs.files().current() == Some(&a.cfg.root.join(doc)) && a.docs.files().opening().is_none() && zendo::core::app::jumps::landing(a) != before).await;
+        until(&mut a, &format!("the jump to {doc}"), |a| a.docs.files().current() == Some(&a.cfg.root.join(doc)) && a.docs.files().opening().is_none() && zendo::core::app::jumps::landing(a) != before).await;
         assert_eq!(read_cursor(&mut a), at, "{code:?} {modifiers:?}");
         press(&mut a, KeyCode::Left, KeyModifiers::ALT);
         shows(&mut a, &p.root, "src/main.rs").await;
@@ -75,12 +75,12 @@ async fn each_action_asks_the_server_for_its_place() {
     }
     // `esc` closes the panel, and nothing opens.
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     key(&mut a, KeyCode::Esc);
     assert!(!symbols_tab(&a));
     assert_eq!(current(&a, &p.root), "src/main.rs");
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     let rows = draw(&mut a, 160, 30);
     assert!(rows.iter().any(|r| r.contains("uses of Store")), "{rows:#?}");
     assert!(rows.iter().any(|r| r.contains("src/main.rs:5") && r.contains("let _ = Store::new();")), "{rows:#?}");
@@ -100,15 +100,18 @@ async fn each_action_asks_the_server_for_its_place() {
 async fn the_progress_of_the_server_shows_in_the_tab_row() {
     let p = Mock::new("progress", json!({"progress": [{"title": "Indexing", "percents": [42], "end": false}], "silent": ["textDocument/definition"]}));
     let mut a = p.app();
+    // The clock moves only by the test, from before the handshake: a stall of the machine between
+    // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
+    a.freeze();
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(Focus::Note);
-    until_long(&mut a, |a| matches!(rust(a, &a.cfg.root), State::Reading { percent: Some(42), .. })).await;
+    until(&mut a, "the server reads at 42 %", |a| matches!(rust(a, &a.cfg.root), State::Reading { percent: Some(42), .. })).await;
     assert!(matches!(zendo::core::app::lsp::shows(&a), Some(Shows::Reading { .. })));
     ctrl_click(&mut a, "fn main", 4);
     // The flash line says it as the request goes: it shows for a few seconds only.
     let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
     assert!(flash.starts_with("rust-analyzer reads the code"), "{flash}");
-    until_long(&mut a, |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
+    until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     let now = a.now;
     let first = tab_row(&mut a, now);
     let later = zendo::core::app::At { instant: now.instant + Duration::from_millis(300), local: now.local };
@@ -121,7 +124,7 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
     assert!(narrow[1].contains("main.rs") && narrow[1].trim_end().ends_with("42%") && !narrow[1].contains("rust-analyzer"), "{narrow:#?}");
     assert_eq!(current(&a, &p.root), "src/main.rs", "no place opened");
     key(&mut a, KeyCode::Esc);
-    until_long(&mut a, |_| p.log().iter().any(|m| m["method"] == "$/cancelRequest")).await;
+    until(&mut a, "the cancel of the request", |_| p.log().iter().any(|m| m["method"] == "$/cancelRequest")).await;
     assert_eq!(current(&a, &p.root), "src/main.rs");
 }
 
@@ -166,7 +169,7 @@ async fn no_place_is_said_in_the_flash_line() {
     let mut a = ready(&p, "").await;
     ctrl_click(&mut a, "Store::new", 2);
     let said = |a: &App| a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
-    until_long(&mut a, |a| said(a).contains("knows no definition")).await;
+    until(&mut a, "the word that the server knows no definition", |a| said(a).contains("knows no definition")).await;
     assert_eq!(current(&a, &p.root), "src/main.rs");
     assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
 }
@@ -185,13 +188,13 @@ async fn a_change_of_the_tab_cancels_the_request_that_waits() {
     std::fs::write(p.root.join("src/other.rs"), "fn other() {}\n").unwrap();
     let mut a = ready(&p, "[keys.code]\ntype_definition = \"f11\"\n").await;
     ctrl_click(&mut a, "Store::new", 2);
-    until_long(&mut a, |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
+    until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     a.open_file(p.root.join("src/other.rs"));
-    until_long(&mut a, |_| p.log().iter().any(|m| m["method"] == "$/cancelRequest")).await;
-    until_long(&mut a, |_| p.log().iter().any(|m| m["sent"] == "textDocument/definition")).await;
+    until(&mut a, "the cancel of the request", |_| p.log().iter().any(|m| m["method"] == "$/cancelRequest")).await;
+    until(&mut a, "the answer of the mock to the definition", |_| p.log().iter().any(|m| m["sent"] == "textDocument/definition")).await;
     shows(&mut a, &p.root, "src/other.rs").await;
     press(&mut a, KeyCode::F(11), KeyModifiers::NONE);
-    until_long(&mut a, |a| zendo::core::app::jumps::landing(a).is_some()).await;
+    until(&mut a, "the landing of the jump", |a| zendo::core::app::jumps::landing(a).is_some()).await;
     assert_eq!(current(&a, &p.root), "src/other.rs", "the late answer opened nothing");
     assert_eq!(read_cursor(&mut a), (0, 3), "the later request opened its place");
 }
@@ -239,14 +242,14 @@ async fn holding(name: &str, write: bool) -> (Mock, App) {
 async fn waiting(name: &str) -> (Mock, App) {
     let (p, mut a) = holding(name, false).await;
     ctrl_click(&mut a, "Store::new", 2);
-    until_long(&mut a, |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
+    until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     (p, a)
 }
 
 /// The mock got a cancel and sent its held answer.
 async fn cancelled(p: &Mock, a: &mut App) {
-    until_long(a, |_| p.log().iter().any(|m| m["method"] == "$/cancelRequest")).await;
-    until_long(a, |_| p.log().iter().any(|m| m["sent"] == "textDocument/definition")).await;
+    until(a, "the cancel of the request", |_| p.log().iter().any(|m| m["method"] == "$/cancelRequest")).await;
+    until(a, "the answer of the mock to the definition", |_| p.log().iter().any(|m| m["sent"] == "textDocument/definition")).await;
 }
 
 /// The late answer was dropped: the server answers in order, so once the answer of a later request
@@ -299,7 +302,7 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
 async fn an_edit_cancels_the_request_of_write_mode() {
     let (p, mut a) = holding("edit", true).await;
     ctrl_click(&mut a, "Store::new", 2);
-    until_long(&mut a, |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
+    until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
     assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write, "write mode stays");
@@ -311,7 +314,7 @@ async fn an_edit_cancels_the_request_of_write_mode() {
 async fn esc_in_write_mode_cancels_the_request_that_waits() {
     let (p, mut a) = holding("esc-write", true).await;
     ctrl_click(&mut a, "Store::new", 2);
-    until_long(&mut a, |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
+    until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     key(&mut a, KeyCode::Esc);
     cancelled(&p, &mut a).await;
     assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write, "esc only cancelled");
@@ -330,7 +333,7 @@ async fn listed_with(name: &str, n: u32, keys: &str) -> (Mock, App) {
     let mut a = ready(&p, &format!("[keys.code]\nreferences = \"shift-f12\"\n{keys}")).await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     draw(&mut a, 120, 30);
     (p, a)
 }
@@ -352,8 +355,8 @@ fn cell_of(a: &mut App, text: &str) -> (u16, u16) {
     (rows[y][..rows[y].find(text).unwrap()].chars().count() as u16, y as u16)
 }
 
-// NAV-6: in the Symbols tab a page key moves the selection by the rows of the list, `end` and
-// `home` to the last and the first place, and a turn of the wheel by several places.
+// NAV-6, FIND-79, FIND-80: in the Symbols tab a page key moves the selection by the rows of the
+// list, `end` and `home` to the last and the first place, and a turn of the wheel by several places.
 #[tokio::test]
 async fn the_symbols_tab_moves_by_pages_and_the_wheel() {
     use ratatui::crossterm::event::MouseEventKind;
@@ -376,7 +379,8 @@ async fn the_symbols_tab_moves_by_pages_and_the_wheel() {
     assert!(selected(&a) > 1, "a turn moves several places: {}", selected(&a));
 }
 
-// NAV-6: a click on a row of the Symbols tab opens its place, a click off the panel closes it.
+// NAV-6, FIND-78: a click on a row of the Symbols tab opens its place, a click off the panel closes
+// it.
 #[tokio::test]
 async fn a_click_on_a_row_opens_its_place_and_a_click_off_the_panel_closes_it() {
     use ratatui::crossterm::event::{MouseButton, MouseEventKind};
@@ -387,7 +391,7 @@ async fn a_click_on_a_row_opens_its_place_and_a_click_off_the_panel_closes_it() 
     assert!(!symbols_tab(&a), "a click off the panel closes it");
     assert_eq!(current(&a, &p.root), "src/main.rs");
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, symbols_tab).await;
+    until(&mut a, "the Symbols tab", symbols_tab).await;
     let row = cell_of(&mut a, "src/store.rs:3");
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), row);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), row);
@@ -404,16 +408,13 @@ async fn write_mode_keeps_its_keys() {
     let asked = |p: &Mock| p.log().iter().filter(|m| m["method"] == "textDocument/references").count();
     key(&mut a, KeyCode::Char('i'));
     press(&mut a, KeyCode::Char('y'), KeyModifiers::CONTROL);
-    for _ in 0..10 {
-        a.tick();
-        a.next_message(Duration::from_millis(50)).await;
-    }
-    assert_eq!(asked(&p), 0, "ctrl-y is redo in write mode");
+    // A request goes in the step of its key: none waits, so none went.
+    assert_eq!(zendo::core::app::code_nav::waits(&a), None, "ctrl-y is redo in write mode");
     key(&mut a, KeyCode::Esc);
     a.tick();
     draw(&mut a, 120, 30);
     press(&mut a, KeyCode::Char('y'), KeyModifiers::CONTROL);
-    until_long(&mut a, |_| asked(&p) == 1).await;
+    until(&mut a, "the request of the definition", |_| asked(&p) == 1).await;
 }
 
 // NAV-1: a ctrl-click right of the end of a line asks nothing, in read mode and in write mode; a
@@ -422,20 +423,21 @@ async fn write_mode_keeps_its_keys() {
 async fn a_ctrl_click_past_the_end_of_a_line_asks_nothing() {
     let p = mock("past-end", |_| Vec::new());
     let mut a = ready(&p, "").await;
-    let asked = |p: &Mock| p.log().iter().filter(|m| m["method"] == "textDocument/definition").count();
+    let asked = |p: &Mock| p.log().into_iter().filter(|m| m["method"] == "textDocument/definition").map(|m| m["params"]["position"].clone()).collect::<Vec<_>>();
     for write in [false, true] {
         if write {
             key(&mut a, KeyCode::Char('i'));
             a.tick();
         }
         ctrl_click(&mut a, "Store::new();", 20);
-        for _ in 0..10 {
-            a.tick();
-            a.next_message(Duration::from_millis(50)).await;
-        }
-        assert_eq!(asked(&p), usize::from(write), "past the end, write mode {write}");
+        // A request goes in the step of its click: none waits, so none went.
+        assert_eq!(zendo::core::app::code_nav::waits(&a), None, "past the end asks nothing, write mode {write}");
         ctrl_click(&mut a, "Store::new();", 2);
-        until_long(&mut a, |_| asked(&p) == usize::from(write) + 1).await;
+        assert_eq!(zendo::core::app::code_nav::waits(&a), Some(zendo::lsp::client::Kind::Definition), "the click on the name asks, write mode {write}");
+        until(&mut a, "the request of the ctrl-click on the name", |_| asked(&p).len() > usize::from(write)).await;
+        let on_name = |at: &serde_json::Value| at["line"] == 4 && at["character"].as_u64().is_some_and(|c| (12..17).contains(&c));
+        let all = asked(&p);
+        assert!(all.len() == usize::from(write) + 1 && all.iter().all(on_name), "the request of the name, write mode {write}: {all:?}");
     }
 }
 

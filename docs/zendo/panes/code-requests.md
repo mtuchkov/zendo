@@ -58,5 +58,6 @@ back button works (NAV-23).
 | NAV-26 | Unwanted | If zendo does not know the place under the cursor yet, then the system shall say so in the flash line and ask nothing. | User, 2026-12-11 |
 | NAV-40 | State   | While a language server runs a check after its first indexing, as `cargo check` of rust-analyzer after a save, the system shall send the requests of code navigation, of the hover, of the occurrences and of the Symbols tab to it at once, and shall not wait for the check. | User, 2026-12-11 |
 
-Tests that verify detailed requirements are in `tests/code_navigation.rs` and
-`src/core/app/code_nav*_tests.rs`; each test names its requirements.
+Tests that verify detailed requirements are in `tests/code_navigation.rs`,
+`src/core/app/code_nav*_tests.rs` and, for NAV-40, `a_check_after_the_first_indexing_holds_no_request_back`
+and `only_the_first_indexing_holds_the_requests_back`; each test names its requirements.

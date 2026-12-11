@@ -51,15 +51,13 @@ fn rows_with(a: &mut App, text: &str) -> Vec<usize> {
 }
 
 /// The disk source looks, and the messages come, until `done` holds: the file changed on disk.
-async fn reloaded(a: &mut App, done: impl Fn(&mut App) -> bool) {
-    for _ in 0..1200 {
+/// The failure names `what`.
+async fn reloaded(a: &mut App, what: &str, done: impl Fn(&mut App) -> bool) {
+    until_mut(a, what, |a| {
         a.look();
-        if done(a) {
-            return;
-        }
-        a.next_message(Duration::from_millis(50)).await;
-    }
-    panic!("the file never reloaded");
+        done(a)
+    })
+    .await;
 }
 
 /// zendo with the server of the mock ready and `src/main.rs` in the note pane, with a clock that
@@ -99,7 +97,7 @@ async fn a_pause_on_a_name_shows_its_hover_and_a_move_hides_it() {
     let due = hover_timer(&a).expect("the pause has a wake");
     assert_eq!(due, a.now.instant + Duration::from_millis(500));
     a.pass(Duration::from_millis(500));
-    until_long(&mut a, |a| hover::shown(a).is_some()).await;
+    until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     let (signature, documentation) = (rows_with(&mut a, "pub struct Store"), rows_with(&mut a, "The store of the notes."));
     assert_eq!(signature, [y + 2], "the signature is in the first row of the hover, under its border under the name");
     assert!(documentation.first().is_some_and(|row| *row > y + 2), "{documentation:?}");
@@ -151,7 +149,7 @@ async fn k_shows_the_hover_of_the_cursor_and_the_wheel_scrolls_it() {
     let mut a = ready(&p, "").await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     a.on_key(KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT));
-    until_long(&mut a, |a| hover::shown(a).is_some()).await;
+    until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     draw(&mut a, 120, 30);
     let (_, area) = a.screen().regions().into_iter().find(|(r, _)| *r == Region::Hover).expect("the hover shows");
     let pane = a.screen().pane_rects().into_iter().find(|(p, _)| *p == zendo::core::app::Focus::Note).map(|(_, r)| r).unwrap();
@@ -174,10 +172,12 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
     let p = hover_mock("reading", HOVER, json!({"progress": [{"title": "Indexing", "percents": [42], "end": false}]}));
     std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
     let mut a = App::new(p.config("on")).unwrap();
+    // The clock moves only by the test, from before the handshake: a stall of the machine between
+    // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
+    a.freeze();
     a.open_file(p.root.join("src/main.rs"));
     a.focus_on(zendo::core::app::Focus::Note);
-    until_long(&mut a, |a| matches!(rust(a, &a.cfg.root), State::Reading { percent: Some(42), .. })).await;
-    a.freeze();
+    until(&mut a, "the server reads at 42 %", |a| matches!(rust(a, &a.cfg.root), State::Reading { percent: Some(42), .. })).await;
     let (x, y) = cell_of(&mut a, "Store::new", 2);
     let flash = |a: &App| a.status.flash().clone().map(|(text, _)| text);
     let before = flash(&a);
@@ -198,7 +198,7 @@ async fn the_pointer_moves_into_the_hover_and_selects_its_text() {
     let (x, y) = cell_of(&mut a, "Store::new", 2);
     point_at(&mut a, (x, y));
     a.pass(Duration::from_millis(500));
-    until_long(&mut a, |a| hover::shown(a).is_some()).await;
+    until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     let (from, row) = cell_of(&mut a, "pub struct Store", 0);
     point_at(&mut a, (x, y + 1));
     point_at(&mut a, (from + 2, row));
@@ -240,14 +240,14 @@ async fn a_reload_of_the_file_closes_the_hover_and_ends_the_pause() {
     let (x, y) = cell_of(&mut a, "Store::new", 2);
     point_at(&mut a, (x, y));
     a.pass(Duration::from_millis(500));
-    until_long(&mut a, |a| hover::shown(a).is_some()).await;
+    until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     std::fs::write(p.root.join("src/main.rs"), format!("// a new first line\n{MAIN}")).unwrap();
-    reloaded(&mut a, |a| hover::shown(a).is_none()).await;
+    reloaded(&mut a, "the reload closes the hover", |a| hover::shown(a).is_none()).await;
     // A pause that starts on the old text ends with the reload.
     let (x, y) = cell_of(&mut a, "Store::new", 2);
     point_at(&mut a, (x, y));
     std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
-    reloaded(&mut a, |a| draw(a, 120, 30).iter().all(|r| !r.contains("a new first line"))).await;
+    reloaded(&mut a, "the reload of the old text", |a| draw(a, 120, 30).iter().all(|r| !r.contains("a new first line"))).await;
     let pause = a.now().instant + Duration::from_millis(500);
     assert!(asked(&mut a, pause).is_none(), "the pause on the old text asks nothing");
 }
@@ -267,7 +267,7 @@ async fn a_pause_asks_nothing_while_another_version_shows() {
     std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
     let mut a = frozen(&p).await;
     key(&mut a, KeyCode::Char('m'));
-    until_long(&mut a, |a| a.docs.files().peek().note().is_some()).await;
+    until(&mut a, "the peek of the note", |a| a.docs.files().peek().note().is_some()).await;
     let (x, y) = cell_of(&mut a, "Other::new", 2);
     assert!(a.docs.files().peek().on().is_some(), "m shows the version of main");
     point_at(&mut a, (x, y));

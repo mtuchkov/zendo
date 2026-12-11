@@ -394,7 +394,8 @@ async fn a_slow_terminal_is_not_in_the_budget() {
     within_three_runs(|| async {
         let _ = std::fs::remove_dir_all(stats());
         let (mut app, mut start) = (two_notes(), Start::default());
-        let terminal = Odd(TestBackend::new(80, 24), Takes::Time(Duration::from_millis(50)), false, Flushes::default());
+        let flushes = Flushes::default();
+        let terminal = Odd(TestBackend::new(80, 24), Takes::Time(Duration::from_millis(50)), false, flushes.clone());
         let began = Instant::now();
         scripted(&mut app, &mut start, begin_measured, terminal, move |keys, flushes| {
             frame_after(flushes, began, "a frame with the cursor", |_, cursor| cursor.is_some());
@@ -414,8 +415,14 @@ async fn a_slow_terminal_is_not_in_the_budget() {
             assert!(view > 0 && record["micros"].as_u64() >= Some(view + updates), "{record}");
         }
         assert!(!of("slow_update").is_empty(), "each `update` is a record with a budget of zero");
+        // Each write in the digest is a write of the terminal, and its centroids hold each write once.
         let digests = of("frame_writes");
-        let means: Vec<f64> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| centroid[0].as_f64()).collect();
+        let centroids: Vec<(f64, u64)> = digests.iter().flat_map(|record| record["centroids"].as_array().cloned().unwrap_or_default()).filter_map(|centroid| Some((centroid[0].as_f64()?, centroid[1].as_u64()?))).collect();
+        let counted: u64 = digests.iter().filter_map(|record| record["count"].as_u64()).sum();
+        let terminal = flushes.lock().unwrap().len() as u64;
+        assert!((1..=terminal).contains(&counted), "{counted} writes in the digests, {terminal} on the terminal: {digests:?}");
+        assert_eq!(centroids.iter().map(|(_, count)| count).sum::<u64>(), counted, "the centroids hold each write: {digests:?}");
+        let means: Vec<f64> = centroids.iter().map(|(mean, _)| *mean).collect();
         assert!(!means.is_empty() && means.iter().all(|mean| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
         let fast = cycles.iter().all(|micros| *micros < 50_000) && means.iter().all(|mean| *mean < 150_000.0);
         fast.then_some(()).ok_or_else(|| format!("no cycle has the write: {cycles:?}; the writes take their time: {means:?}"))

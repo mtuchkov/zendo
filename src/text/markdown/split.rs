@@ -39,7 +39,7 @@ pub struct Splits<'a> {
     /// The cuts of the lines of the open fence in this block.
     fence: Option<Cuts>,
     front: bool,
-    /// The line where the table that the block holds ends: no block starts in it (NOTE-38).
+    /// The line where the table that the block holds ends: no block starts in it (NOTE-47).
     table_end: usize,
     finder: super::table_find::Finder,
 }
@@ -59,7 +59,7 @@ impl<'a> Splits<'a> {
     fn splits_at(&mut self, i: usize) -> bool {
         let (src, start) = (self.src, self.start);
         let (raw, t) = (&src[i].0, src[i].0.trim());
-        // A caption, and a blank line after it, go with the table under them (NOTE-40).
+        // A caption, and a blank line after it, go with the table under them (NOTE-49).
         let caption = |k: usize| k >= start && k >= self.table_end && super::table_find::caption(&src[k].0).is_some();
         let under = i > start && (caption(i - 1) || (i >= 2 && src[i - 1].0.trim().is_empty() && caption(i - 2)));
         let after_blank = i > start && src[i - 1].0.trim().is_empty() && !t.is_empty();

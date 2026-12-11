@@ -35,3 +35,9 @@ visible (FIND-81).
 | FIND-79 | Event      | When the user turns the mouse wheel over the list of the find panel, in any mode or in the Symbols tab, the system shall move the selection. | User, 2026-12-11 |
 | FIND-80 | Event      | When the user presses `PageUp` or `PageDown` in the find panel, in any mode or in the Symbols tab, the system shall move the selection by the rows that the list shows on the screen. | User, 2026-12-11 |
 | FIND-81 | Ubiquitous | The system shall count each result of the list by the rows that it takes on the screen, with the lines of its snippet, so that a page step skips no row that was visible before the step. | User, 2026-12-11 |
+
+Tests that verify detailed requirements: `the_mouse_works_in_every_mode` (FIND-78, FIND-79),
+`a_page_step_skips_no_visible_row` (FIND-80, FIND-81), `a_page_of_one_row_results_is_the_rows_of_the_list`
+(FIND-80), `a_page_counts_the_rows_of_each_result` (FIND-80, FIND-81), and in the Symbols tab
+`a_click_on_a_row_opens_its_place_and_a_click_off_the_panel_closes_it` (FIND-78) and
+`the_symbols_tab_moves_by_pages_and_the_wheel` (FIND-79, FIND-80).

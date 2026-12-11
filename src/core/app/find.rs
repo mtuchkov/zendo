@@ -62,8 +62,8 @@ pub(crate) fn key_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (_, Some(ListAct::PrevMode), _) => FindMsg::Mode { back: true },
         (_, Some(ListAct::Regex), _) => FindMsg::Regex,
         (_, Some(ListAct::Deps), _) => FindMsg::Deps,
-        (_, _, Some(ReadAct::PageDown)) => FindMsg::Step(page_rows(app)),
-        (_, _, Some(ReadAct::PageUp)) => FindMsg::Step(-page_rows(app)),
+        (_, _, Some(ReadAct::PageDown)) => FindMsg::Page { down: true, rows: page_rows(app) },
+        (_, _, Some(ReadAct::PageUp)) => FindMsg::Page { down: false, rows: page_rows(app) },
         // The query line of the places that code found takes no text: its line keys go to the
         // first and the last row.
         _ if found_by_code(app) => match app.keys.get::<crate::keys::FieldAct>(&k) {
@@ -90,8 +90,8 @@ pub(crate) fn pages(app: &App, k: &KeyEvent) -> bool {
 }
 
 /// The rows of the list of the panel on the screen: a page.
-fn page_rows(app: &App) -> isize {
-    crate::core::ui::find_list_rows(app, Pass::Front).max(1) as isize
+fn page_rows(app: &App) -> usize {
+    crate::core::ui::find_list_rows(app, Pass::Front).max(1)
 }
 
 /// The wheel over the list moves the selection by the rows of a turn, as in the other panes.

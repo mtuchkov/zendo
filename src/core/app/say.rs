@@ -7,6 +7,21 @@ use super::*;
 pub const SAY_HERE: &str = "Write here what fits between the paragraph above and the paragraph below.";
 pub const SAY_DIFFERENTLY: &str = "Write the selected text again, clearer and shorter.";
 
+/// The question of the chip sent alone in a code file.
+const SAY_HERE_CODE: &str = "Write here the code that fits between the code above and the code below.";
+const SAY_DIFFERENTLY_CODE: &str = "Write the selected code again, clearer and simpler.";
+
+/// The question of the chip sent alone: about text in a note, about code in a code file (NOTE-33,
+/// NOTE-44).
+fn default_question(rewrite: bool, code: bool) -> &'static str {
+    match (rewrite, code) {
+        (false, false) => SAY_HERE,
+        (true, false) => SAY_DIFFERENTLY,
+        (false, true) => SAY_HERE_CODE,
+        (true, true) => SAY_DIFFERENTLY_CODE,
+    }
+}
+
 /// The chip of say here: what the agent does, and the line of the mark, as `write here :386`.
 fn say_label(rewrite: bool, line: usize) -> String {
     format!("{} :{}", if rewrite { "rewrite this" } else { "write here" }, line + 1)
@@ -48,38 +63,74 @@ fn cursor_place(rel: &str, (line, col): (usize, usize)) -> String {
     format!("The cursor is at line {}, column {} of {rel}.", line + 1, col + 1)
 }
 
-/// What the agent gets with the idea: the place, the paragraphs around it, and the task.
-/// In a code file the agent gets the place and the quotes only: the task of a document, its style
-/// and its level of detail, means nothing for code (NOTE-44).
+/// The words of the context: of a document, or of a code file (NOTE-44).
+struct Words {
+    /// What a quote is: `paragraph` or `code`.
+    unit: &'static str,
+    /// What the user selects: `text` or `code`.
+    selected: &'static str,
+    /// The heads of the quotes around a selection.
+    around: [&'static str; 3],
+    /// The task at the mark and the task of a selection, for the file `rel`.
+    tasks: [fn(&str) -> String; 2],
+}
+
+const DOCUMENT: Words = Words {
+    unit: "paragraph",
+    selected: "text",
+    around: ["The paragraphs around it", "The paragraph before them", "The paragraph after them"],
+    tasks: [
+        |rel| format!("Turn the idea of the user into text for this place. Connect it with the paragraph above and the paragraph below, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that inserts the text at the mark. Change nothing else."),
+        |rel| format!("Write the selected text again so that it says what the user wants. Connect it with the text around it, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that replaces the selected text. Change nothing else."),
+    ],
+};
+
+const CODE: Words = Words {
+    unit: "code",
+    selected: "code",
+    around: ["The code around it", "The code before it", "The code after it"],
+    tasks: [
+        |rel| format!("Turn the idea of the user into code for this place. Fit it to the code above and below, and follow the conventions of the file. Propose it as one edit of {rel} that inserts the code at the mark. Change nothing else."),
+        |rel| format!("Write the selected code again so that it does what the user wants. Fit it to the code around it, and follow the conventions of the file. Propose it as one edit of {rel} that replaces the selected code. Change nothing else."),
+    ],
+};
+
+/// What the agent gets with the idea: the place, the paragraphs around it, and the task. In a code
+/// file the quotes are code, and the task asks for code that fits the code and the conventions of
+/// the file, in place of the task of a document (NOTE-44).
 fn say_context(rel: &str, lines: &[&str], (lo, hi): (usize, usize), selection: Option<&str>, code: bool) -> String {
-    let task = |text: String| if code { String::new() } else { text };
+    let w = if code { &CODE } else { &DOCUMENT };
     match selection {
         None => {
             let here = paragraph(lines, lo);
             let end = here.map_or(lo, |(_, e)| e);
             let above = here.or_else(|| paragraph_before(lines, lo));
-            format!(
-                "The paragraph above the mark:\n{}The paragraph below the mark:\n{}{}",
-                quote(lines, above),
-                quote(lines, paragraph_after(lines, end)),
-                task(format!("Turn the idea of the user into text for this place. Connect it with the paragraph above and the paragraph below, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that inserts the text at the mark. Change nothing else.")),
-            )
+            let unit = w.unit;
+            format!("The {unit} above the mark:\n{}The {unit} below the mark:\n{}{}", quote(lines, above), quote(lines, paragraph_after(lines, end)), (w.tasks[0])(rel))
         }
         Some(sel) => {
             let start = paragraph(lines, lo).map_or(lo, |(s, _)| s);
             let end = paragraph(lines, hi).map_or(hi, |(_, e)| e);
             let selected: String = sel.lines().map(|l| format!("> {l}\n")).collect();
+            let [around, before, after] = w.around;
             format!(
-                "The user selected this text in {rel}, about lines {}–{}:\n{selected}The paragraphs around it:\n{}The paragraph before them:\n{}The paragraph after them:\n{}{}",
+                "The user selected this {} in {rel}, about lines {}–{}:\n{selected}{around}:\n{}{before}:\n{}{after}:\n{}{}",
+                w.selected,
                 lo + 1,
                 hi + 1,
                 quote(lines, Some((start, end))),
                 quote(lines, paragraph_before(lines, start)),
                 quote(lines, paragraph_after(lines, end)),
-                task(format!("Write the selected text again so that it says what the user wants. Connect it with the text around it, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that replaces the selected text. Change nothing else.")),
+                (w.tasks[1])(rel),
             )
         }
     }
+}
+
+/// The context of the chip: the context of the place, and the line that names the question as the
+/// idea of the user.
+fn with_the_idea(ctx: &str) -> String {
+    format!("{}\nThe idea of the user is the question.", ctx.trim_end())
 }
 
 /// The mark (line, char), the first and last selected line, the selected text, and the source lines.
@@ -92,16 +143,17 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     let (mark, range, picked, lines) = if app.docs.writer().mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let rel = crate::core::app::info::rel(app, &path);
-    let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref(), crate::text::code::is_code(&path)));
+    let code = crate::text::code::is_code(&path);
+    let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref(), code));
     let rewrite = picked.is_some();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
     crate::core::app::chat::open_panel(app, cmds);
     let key = crate::core::app::info::key(app);
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
-    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Default { question: (if rewrite { SAY_DIFFERENTLY } else { SAY_HERE }).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Default { question: default_question(rewrite, code).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Input { session: crate::core::app::side_info::input_slot(app), msg: crate::core::app::ComposerMsg::Clear });
     // The chip brings the place and the task; the user writes the idea after it.
-    super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(format!("{ctx}\nThe idea of the user is the question.")), attach: None, at_end: false }));
+    super::chat::label_of(super::chat::input(app, cmds, crate::core::app::ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(with_the_idea(&ctx)), attach: None, at_end: false }));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
     if app.docs.writer().float().is_none() {
         app.focus = Focus::Claude;

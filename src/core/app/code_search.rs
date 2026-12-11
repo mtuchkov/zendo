@@ -5,7 +5,7 @@
 //! so a late answer shows nothing (TICKET-6, NAV-37). `enter` opens a place as a move of the
 //! history (NAV-36), and the place of a call keeps its function for the next level (NAV-33).
 use super::*;
-use crate::core::lsp::{Other, Shows, Want};
+use crate::core::lsp::{Other, Want};
 use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
 
 /// The places of an answer of the kind `kind` about the name `name` show in the Symbols tab of the
@@ -87,12 +87,13 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     }
 }
 
-/// While the server of the active checkout reads the code, its name: the list of the tab says so
-/// (NAV-35).
-pub fn reading(app: &App) -> Option<String> {
-    match crate::core::app::lsp::shows(app) {
-        Some(Shows::Reading { name, .. }) => Some(name),
-        _ => None,
+/// While the server of the file that opened the Symbols tab is in its first indexing, its name:
+/// the list of the tab says so (NAV-35); a later check of the server shows nothing (NAV-40).
+/// Without a tab, the server of the active checkout.
+pub fn indexing(app: &App) -> Option<String> {
+    match app.docs.files().find().symbols() {
+        Some(tab) => crate::core::app::lsp::indexing_of(app, tab.from()),
+        None => crate::core::app::lsp::indexing(app),
     }
 }
 

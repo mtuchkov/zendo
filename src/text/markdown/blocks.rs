@@ -9,7 +9,7 @@ pub(super) struct Logical {
     pub(super) n: usize,
     /// Front matter: shown as it is, dim.
     pub(super) verbatim: bool,
-    /// A line of a table, a logical line of its own (NOTE-38): its first line has the count of its
+    /// A line of a table, a logical line of its own (NOTE-47): its first line has the count of its
     /// lines, the others 0.
     pub(super) table: Option<usize>,
 }

@@ -27,11 +27,11 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -
     Some(r)
 }
 
-/// The rows of the tab, each with the index of its symbol: first, while the server reads the code,
-/// a line that says so (NAV-35).
+/// The rows of the tab, each with the index of its symbol: first, while the server is in its first
+/// indexing, a line that says so (NAV-35).
 pub(super) fn lines(app: &App, t: &Theme, w: u16) -> Vec<(Line<'static>, Option<usize>)> {
     let find = app.docs.files().find();
-    let reading = crate::core::app::code_nav::search::reading(app).map(|name| (Line::styled(format!("    {name} reads the code: the list can miss symbols"), Style::new().fg(t.dim)), None));
+    let reading = crate::core::app::code_nav::search::indexing(app).map(|name| (Line::styled(format!("    {name} reads the code: the list can miss symbols"), Style::new().fg(t.dim)), None));
     let rows = find.symbols().into_iter().flat_map(|tab| tab.rows().iter().enumerate());
     reading.into_iter().chain(rows.map(|(i, row)| (row_line(app, t, row, i == find.sel(), usize::from(w)), Some(i)))).collect()
 }

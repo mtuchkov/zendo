@@ -34,7 +34,7 @@ fn a_line_does_not_start_with_a_block_marker() {
     assert!(!e.lines[1].starts_with("- "), "{:?}", e.lines);
 }
 
-// NOTE-29, NOTE-38: a row of each form of table keeps its length, also a line of a row of a
+// NOTE-29, NOTE-47: a row of each form of table keeps its length, also a line of a row of a
 // multiline or a grid table that has no pipe at its start.
 #[test]
 fn the_rows_of_each_form_of_table_keep_their_length() {

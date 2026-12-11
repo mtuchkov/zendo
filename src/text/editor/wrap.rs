@@ -22,7 +22,7 @@ fn starts_block(rest: &[char]) -> bool {
 }
 
 /// Lines that keep their length: headings, the lines of each form of table, code, front matter,
-/// HTML (NOTE-29, NOTE-38).
+/// HTML (NOTE-29, NOTE-47).
 fn keeps_length(lines: &[String], row: usize) -> bool {
     let t = lines[row].trim_start();
     let fences = lines[..row].iter().filter(|l| l.trim_start().starts_with("```")).count();

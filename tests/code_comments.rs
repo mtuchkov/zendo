@@ -61,7 +61,7 @@ async fn rendered(p: &Mock) -> App {
     let mut a = ready(p, "").await;
     a.open_file(p.root.join("src/store.rs"));
     shows(&mut a, &p.root, "src/store.rs").await;
-    until_long(&mut a, |a| a.docs.writer().document().is_some_and(|d| !d.kept().comments().0.is_empty())).await;
+    until(&mut a, "the comments of the code document", |a| a.docs.writer().document().is_some_and(|d| !d.kept().comments().0.is_empty())).await;
     a.focus_on(Focus::Note);
     a
 }
@@ -157,7 +157,7 @@ async fn a_link_to_a_name_opens_its_definition() {
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("Note`]").unwrap() as u64;
-    let asked = p.logged(|m| m["method"] == "textDocument/definition").await;
+    let asked = p.logged("the request of the definition", |m| m["method"] == "textDocument/definition").await;
     assert_eq!((asked["params"]["position"]["line"].as_u64(), asked["params"]["position"]["character"].as_u64()), (Some(2), Some(name)));
     let _ = std::fs::remove_dir_all(&p.dir);
 }
@@ -191,7 +191,7 @@ async fn a_markdown_link_to_a_name_opens_its_definition() {
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     act(&mut a, Pane::Read, "open_link");
     let name = STORE.lines().nth(2).unwrap().find("crate::Note").unwrap() as u64;
-    let asked = p.logged(|m| m["method"] == "textDocument/definition").await;
+    let asked = p.logged("the request of the definition", |m| m["method"] == "textDocument/definition").await;
     assert_eq!((asked["params"]["position"]["line"].as_u64(), asked["params"]["position"]["character"].as_u64()), (Some(2), Some(name)));
     let _ = std::fs::remove_dir_all(&p.dir);
 }
@@ -218,7 +218,7 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
 /// An answer of the agent with a grid table.
 const GRID: &str = "The keys:\n\n+------+------+\n|Key   |Pane  |\n+======+======+\n|g d   |code  |\n+------+------+\n";
 
-// NOTE-37: an answer of the agent with a grid table shows with solid borders in the transcript.
+// NOTE-46: an answer of the agent with a grid table shows with solid borders in the transcript.
 // The part of the test for a table in a `///` comment comes with the render of comments as notes.
 #[tokio::test]
 async fn a_table_renders_in_the_transcript_and_in_a_comment() {

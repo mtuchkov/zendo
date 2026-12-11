@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-12-11"
 date: "2026-12-11"
-note: "On 2026-12-11 the user approved in chat that the core may hold the highlight of the code inside the comments with markdown in code and inside the hover, as an exception to DOC-3."
+note: "On 2026-12-11 the user approved in chat that the core may hold the highlight of the code inside the comments with markdown in code and inside the hover, as an exception to DOC-3, and then the same exception to VIEW-4 and ASYNC-4."
 sources:
   - "../../zendo/internals/document/document.md (DOC-3)"
   - "../../zendo/internals/view.md (VIEW-4)"

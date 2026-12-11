@@ -14,6 +14,7 @@
 //!                "character": 4, "result": {"uri": "file:///r/src/a.rs", "range": {}}}],
 //!   "hover": "```rust\npub struct Store\n```\nThe store.",
 //!   "progress": [{"title": "Indexing", "percents": [10, 42], "end": true}],
+//!   "on_change": [{"title": "cargo check", "percents": [5]}],
 //!   "tokens": [{"file": "src/store.rs", "data": [0, 0, 3, 5, 2]}],
 //!   "legend": {"tokenTypes": ["comment"], "tokenModifiers": ["documentation"]},
 //!   "ask": ["workspace/configuration"],
@@ -49,6 +50,9 @@
 //!   `create-<n>` and the token `work-<n>`, a `begin` with the title and the first percent, a
 //!   `report` for each next percent, and an `end` where `end` is true. A step may give its own
 //!   `token`, a text or a number.
+//! - `on_change`: at each `textDocument/didChange`, the steps of `progress` with the ids
+//!   `create-check-<n>` and the tokens `check-<n>`: a check that a server runs after a change, as
+//!   `cargo check` of rust-analyzer after a save.
 //! - `tokens`: the data of `textDocument/semanticTokens/full` for a file.
 //! - `legend`: the legend of the semantic tokens; by default the types `namespace`, `type`,
 //!   `struct`, `function`, `variable`, `comment` and `keyword`, and the modifiers `declaration`,
@@ -83,6 +87,7 @@ pub struct Script {
     pub answers: Vec<Fixed>,
     pub hover: Option<String>,
     pub progress: Vec<Step>,
+    pub on_change: Vec<Step>,
     pub tokens: Vec<FileTokens>,
     pub legend: Option<Value>,
     pub ask: Vec<String>,

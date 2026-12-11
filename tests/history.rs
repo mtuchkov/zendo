@@ -28,7 +28,7 @@ async fn ready_with_notes(p: &Mock) -> App {
     let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n", p.command(), json!(p.root));
     let cfg = zendo::core::app::Config { notes_dir: p.root.join("notes"), ..p.config_with(&lsp) };
     let mut a = App::new(cfg).unwrap();
-    until_long(&mut a, |a| rust(a, &a.cfg.root) == State::Ready).await;
+    until(&mut a, "the server is ready", |a| rust(a, &a.cfg.root) == State::Ready).await;
     a
 }
 
@@ -89,7 +89,7 @@ fn follow(a: &mut App, text: &str) -> (usize, usize) {
 
 /// The key of agent session `n`, `F6` to `F10`, after a pause, and the screen that follows it.
 fn session_key(a: &mut App, n: u8) {
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    after_a_pause(a, std::time::Duration::from_millis(300));
     key(a, KeyCode::F(6 + n));
     a.look();
     a.tick();

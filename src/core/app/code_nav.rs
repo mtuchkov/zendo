@@ -8,7 +8,7 @@
 //! or `alt`, or a function key, so that a key that types stays a key of the text (Design).
 use super::link_open::{NoLink, ask_link, reader_at};
 use super::*;
-use crate::core::lsp::{Other, Shows, Want};
+use crate::core::lsp::{Other, Want};
 use crate::keys::{CodeAct, Pane};
 use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
 
@@ -42,9 +42,15 @@ pub(crate) fn writes_code(app: &App) -> bool {
     app.docs.writer().mode() == Mode::Write && served(app)
 }
 
+/// The kind of the request that waits for its answer (NAV-7).
+pub fn waits(app: &App) -> Option<Kind> {
+    app.nav.waits()
+}
+
 /// Ask the server about the name at the char `column` of the line `line`, both from 0: the
-/// request that waits ends first (NAV-7). While the server reads the code, the flash line says
-/// that the place opens when it answers (NAV-4). False when no server runs for the file.
+/// request that waits ends first (NAV-7). While the server is in its first indexing, the flash
+/// line says that the place opens when it answers (NAV-24). False when no server runs for the
+/// file.
 pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
     cancel(app, cmds);
     let name = name_at(app, line, column);
@@ -59,12 +65,13 @@ fn ask_calls(app: &mut App, cmds: &mut Commands, kind: Kind, landed: Landed) -> 
     crate::core::app::lsp::other(app, cmds, path, other) && asked(app, kind, landed.name)
 }
 
-/// A request of the kind about `name` went: it waits here. While the server reads the code, the
-/// flash line says that the place opens when it answers (NAV-4).
+/// A request of the kind about `name` went: it waits here. While the server of the file is in its
+/// first indexing, the flash line says that the place opens when it answers (NAV-24); a later check of
+/// the server says nothing (NAV-40).
 fn asked(app: &mut App, kind: Kind, name: String) -> bool {
     let at = spot(app);
     app.nav.update(NavMsg::Ask(kind, at, name));
-    if let Some(Shows::Reading { name, .. }) = crate::core::app::lsp::shows(app) {
+    if let Some(name) = app.docs.files().current().and_then(|p| crate::core::app::lsp::indexing_of(app, p)) {
         crate::core::app::info::flash(app, format!("{name} reads the code: the place opens when it answers · esc cancels"));
     }
     true

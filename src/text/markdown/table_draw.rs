@@ -1,6 +1,6 @@
 //! The drawing of a table: the widths of its columns that fit the pane, its cells wrapped in them,
 //! its borders with the joints where cells span columns or rows, and its stripes (NOTE-2, NOTE-34,
-//! NOTE-37).
+//! NOTE-46).
 use super::table::block_rows;
 use super::table_find::{Cell, Model, Part};
 use super::*;
@@ -85,7 +85,7 @@ impl<'a> Canvas<'a> {
         c.row >= self.m.head && (c.row - self.m.head + 1).is_multiple_of(2)
     }
 
-    /// The caption wrapped to the width, in the dim color (NOTE-40).
+    /// The caption wrapped to the width, in the dim color (NOTE-49).
     pub(super) fn caption(&self) -> Vec<Row> {
         self.m.caption.as_ref().map(|c| wrap_rows(inline(c, Ink::of(Hue::Dim)), self.width, "", "")).unwrap_or_default()
     }

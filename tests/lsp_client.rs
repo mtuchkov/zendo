@@ -2,6 +2,8 @@
 //! handshake, the four requests of navigation, the hover, the progress, the text of zendo, the
 //! cancel, the failures and the stop. Each test has a folder of its own with its script.
 
+mod common;
+use common::{wait_for_async, wait_until};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -58,15 +60,10 @@ fn methods(dir: &Path) -> Vec<String> {
     log(dir).iter().filter_map(|m| m["method"].as_str().map(String::from)).collect()
 }
 
-/// Waits until the log of the mock server has a line that `found` takes.
-async fn logged(dir: &Path, found: impl Fn(&Value) -> bool) -> Value {
-    for _ in 0..400 {
-        if let Some(line) = log(dir).into_iter().find(&found) {
-            return line;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("the log never had the line: {:?}", log(dir));
+/// Waits until the log of the mock server has a line that `found` takes, at most `WITHIN`; the
+/// failure names `what` and shows the log.
+async fn logged(dir: &Path, what: &str, found: impl Fn(&Value) -> bool) -> Value {
+    wait_for_async(&format!("the log of the mock has {what}"), || log(dir).into_iter().find(&found).ok_or_else(|| format!("{:?}", log(dir)))).await
 }
 
 /// True while the process `pid` runs and is no zombie.
@@ -78,20 +75,14 @@ fn runs(pid: u32) -> bool {
     rustix::process::Pid::from_raw(pid as i32).is_some_and(|p| rustix::process::test_kill_process(p).is_ok())
 }
 
-/// Waits until the process `pid` ends.
+/// Waits until the process `pid` ends, at most `WITHIN`.
 fn ends(pid: u32) {
-    for _ in 0..400 {
-        if !runs(pid) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    panic!("the process {pid} still runs");
+    wait_until(&format!("the end of the process {pid}"), || !runs(pid));
 }
 
 /// The pid of the program that the mock server started, from its log.
 async fn child_of(dir: &Path) -> u32 {
-    let pid = logged(dir, |m| m["child"].is_u64()).await["child"].as_u64().unwrap() as u32;
+    let pid = logged(dir, "the pid of its program", |m| m["child"].is_u64()).await["child"].as_u64().unwrap() as u32;
     assert!(runs(pid), "the program of the server runs");
     pid
 }
@@ -126,11 +117,11 @@ async fn the_handshake_negotiates_the_encoding() {
         let dir = folder(&format!("handshake-{}", encoding.as_str().unwrap()));
         let (server, mut rx) = start(&dir, json!({"encoding": encoding, "noise": "a log line of the server\n"}));
         assert_eq!(ready(&mut rx).await, want, "{encoding}");
-        let init = logged(&dir, |m| m["method"] == "initialize").await;
+        let init = logged(&dir, "the initialize", |m| m["method"] == "initialize").await;
         assert_eq!(init["params"]["capabilities"]["general"]["positionEncodings"], json!(["utf-8", "utf-16"]));
         assert_eq!(init["params"]["rootUri"], json!(format!("file://{}", dir.display())));
-        logged(&dir, |m| m["method"] == "initialized").await;
-        assert_eq!(logged(&dir, |m| m["cwd"].is_string()).await["cwd"], json!(dir.display().to_string()), "the checkout is the folder of the server");
+        logged(&dir, "the initialized", |m| m["method"] == "initialized").await;
+        assert_eq!(logged(&dir, "the folder of the server", |m| m["cwd"].is_string()).await["cwd"], json!(dir.display().to_string()), "the checkout is the folder of the server");
         server.send(Cmd::Stop);
         assert_eq!(ended(&mut rx).await, End::Stopped);
     }
@@ -180,7 +171,7 @@ async fn each_kind_of_request_asks_the_server_for_its_place() {
         server.send(ask(ticket, kind, &main, 0, 7));
         assert_eq!(answer(&mut rx).await, (ticket, Answer::Places(want)), "{kind:?}");
     }
-    let references = logged(&dir, |m| m["method"] == "textDocument/references").await;
+    let references = logged(&dir, "the request of the references", |m| m["method"] == "textDocument/references").await;
     assert_eq!(references["params"]["context"]["includeDeclaration"], true);
     server.send(ask(20, Kind::Definition, &main, 0, 0));
     assert_eq!(answer(&mut rx).await, (20, Answer::Places(vec![])), "no place");
@@ -267,7 +258,7 @@ async fn the_symbols_of_the_project_come_with_the_dependencies_on_demand() {
     assert_eq!(names(answer(&mut rx).await.1), ["S Store a::store 0"]);
     server.send(Cmd::Symbols { ticket: 9, query: "sto".into(), deps: true });
     assert_eq!(names(answer(&mut rx).await.1), ["S Store a::store 0", "S String std::string 3"]);
-    let asked = logged(&dir, |m| m["method"] == "workspace/symbol" && m["params"]["searchScope"] == "workspaceAndDependencies").await;
+    let asked = logged(&dir, "the search of the symbols with the dependencies", |m| m["method"] == "workspace/symbol" && m["params"]["searchScope"] == "workspaceAndDependencies").await;
     assert_eq!(asked["params"]["searchKind"], "allSymbols");
 }
 
@@ -297,7 +288,7 @@ async fn the_progress_of_the_server_comes_as_events() {
     assert_eq!(next(&mut rx).await, state(1, Some("Indexing"), Some(10)));
     assert_eq!(next(&mut rx).await, state(1, Some("Indexing"), Some(42)));
     assert_eq!(next(&mut rx).await, state(0, None, None));
-    let created = logged(&dir, |m| m["answer"] == "create-0").await;
+    let created = logged(&dir, "the answer create-0", |m| m["answer"] == "create-0").await;
     assert_eq!(created["result"], json!(null), "zendo answers the create of a progress");
 }
 
@@ -320,7 +311,10 @@ async fn the_requests_of_the_server_get_answers() {
     let asks = ["workspace/configuration", "client/registerCapability", "window/showDocument", "workspace/workspaceFolders"];
     let (_server, mut rx) = start(&dir, json!({"ask": asks, "early": ["workspace/configuration"]}));
     ready(&mut rx).await;
-    let got = |id: &'static str| logged(&dir, move |m| m["answer"] == id);
+    let got = |id: &'static str| {
+        let dir = &dir;
+        async move { logged(dir, &format!("the answer {id}"), move |m| m["answer"] == id).await }
+    };
     assert_eq!(got("ask-0").await["result"], json!([null]));
     assert_eq!(got("ask-1").await["result"], json!(null));
     assert_eq!(got("ask-2").await["error"]["code"], json!(-32601));
@@ -339,7 +333,7 @@ async fn the_text_of_zendo_reaches_the_server() {
     server.send(Cmd::Open { path: main.clone(), text: "fn a() {}\n".into() });
     server.send(Cmd::Change { path: main.clone(), text: "fn b() {}\n".into() });
     server.send(Cmd::Close { path: main.clone() });
-    logged(&dir, |m| m["method"] == "textDocument/didClose").await;
+    logged(&dir, "the close of the document", |m| m["method"] == "textDocument/didClose").await;
     let lines = log(&dir);
     let find = |method: &str| lines.iter().find(|m| m["method"] == method).cloned().unwrap();
     let open = find("textDocument/didOpen")["params"]["textDocument"].clone();
@@ -359,9 +353,9 @@ async fn a_cancelled_request_drops_its_late_answer() {
     let (server, mut rx) = start(&dir, json!({"hover": "late", "hold": ["textDocument/hover"]}));
     ready(&mut rx).await;
     server.send(ask(1, Kind::Hover, &main, 0, 8));
-    logged(&dir, |m| m["method"] == "textDocument/hover").await;
+    logged(&dir, "the request of the hover", |m| m["method"] == "textDocument/hover").await;
     server.send(Cmd::Cancel { ticket: 1 });
-    logged(&dir, |m| m["sent"] == "textDocument/hover").await;
+    logged(&dir, "the answer of the mock to the hover", |m| m["sent"] == "textDocument/hover").await;
     server.send(ask(2, Kind::Definition, &main, 0, 8));
     assert_eq!(answer(&mut rx).await, (2, Answer::Places(vec![])), "the answer of the cancelled hover is dropped");
 }
@@ -395,7 +389,7 @@ async fn a_stop_while_initialize_waits_ends_the_server() {
     let dir = folder("stop-at-start");
     let limits = Limits { initialize: Duration::from_secs(600), stop: Duration::from_secs(5) };
     let (server, mut rx) = with_limits(&dir, json!({"silent": ["initialize"]}), limits);
-    logged(&dir, |m| m["method"] == "initialize").await;
+    logged(&dir, "the initialize", |m| m["method"] == "initialize").await;
     server.send(Cmd::Stop);
     assert_eq!(ended(&mut rx).await, End::Stopped);
 }
@@ -422,7 +416,7 @@ async fn a_stop_ends_the_server_and_its_process() {
     let dir = folder("stop");
     let (server, mut rx) = start(&dir, json!({}));
     ready(&mut rx).await;
-    let pid = logged(&dir, |m| m["pid"].is_u64()).await["pid"].as_u64().unwrap();
+    let pid = logged(&dir, "its pid", |m| m["pid"].is_u64()).await["pid"].as_u64().unwrap();
     server.send(Cmd::Stop);
     assert_eq!(ended(&mut rx).await, End::Stopped);
     let got = methods(&dir);
@@ -483,8 +477,8 @@ async fn a_server_that_reads_no_more_stops_within_the_limit() {
     let limits = Limits { initialize: Duration::from_secs(20), stop: Duration::from_millis(500) };
     let (server, mut rx) = with_limits(&dir, json!({"deaf": true}), limits);
     ready(&mut rx).await;
-    logged(&dir, |m| m["deaf"] == true).await;
-    let pid = logged(&dir, |m| m["pid"].is_u64()).await["pid"].as_u64().unwrap() as u32;
+    logged(&dir, "its deaf start", |m| m["deaf"] == true).await;
+    let pid = logged(&dir, "its pid", |m| m["pid"].is_u64()).await["pid"].as_u64().unwrap() as u32;
     server.send(Cmd::Open { path: main.clone(), text: "x".repeat(1 << 20) });
     server.send(Cmd::Change { path: main.clone(), text: "y".repeat(1 << 20) });
     server.send(ask(1, Kind::Hover, &main, 0, 0));
