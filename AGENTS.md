@@ -237,7 +237,7 @@ Rules:
   pictures. To attach pictures by hand, the agent uses
   `.githooks/evidence-comment.sh <folder> pr <number>`, which needs `gh` 2.99.0 or newer.
 - The timing values of the screen start from the
-  [timing blueprint](docs/guides/ui-timing-blueprint.md). WHEN the agent sets a practice value that
+  [timing skill](.skills/ui-timing/SKILL.md). WHEN the agent sets a practice value that
   differs from a value of research or derived from it, the agent shall show both as an A/B pair of
   GIFs in a comment of the draft pull request with `.githooks/evidence-comment.sh`, so that the
   user chooses.

@@ -1,15 +1,16 @@
 ---
-status: "draft"
-date: "2026-12-10"
-level: "the timing values of the screen of zendo, with the strength and the source of each"
-note: "Draft on the request of the user on 2026-12-10. Not reviewed by the user. A guide, not a specification: the requirements are in docs/zendo/visual-evidence-perception.md."
+name: ui-timing
+description: Use when designing or changing what the screen of zendo shows over time - a busy
+  mark, a message, a pulse, a blink, scrolling, the hover of the mouse, text that streams into the
+  transcript - and when setting a timing value of the screen.
 ---
 
-# Timing blueprint of the screen
+# Timing of the screen
 
-This guide gives the timing values that the design of a panel of zendo starts from. The Design
-sections of the specifications refer to it. The perception tests check the values that come from
-research ([Perception](../zendo/visual-evidence-perception.md), EVID-36, EVID-37, EVID-38 and
+This skill gives the timing values that the design of a panel of zendo starts from. The Design
+sections of the specifications refer to it. Its status is draft until the user reviews it. The
+perception tests check the values that come from research
+([Perception](../../docs/zendo/visual-evidence-perception.md), EVID-36, EVID-37, EVID-38 and
 EVID-41).
 
 Each value has a strength:
@@ -26,7 +27,7 @@ Each value has a strength:
 
 | Moment | Value | Strength | Source |
 | ------ | ----- | -------- | ------ |
-| The screen answers a key or a click | the next frame, at most 100 ms | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993; [Responsiveness](../zendo/responsiveness.md) |
+| The screen answers a key or a click | the next frame, at most 100 ms | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993; [Responsiveness](../../docs/zendo/responsiveness.md) |
 | A busy mark shows | when the action takes more than 1 s | Derived | Nielsen 1993: below 1 s no special feedback is needed |
 | A busy mark, once shown, stays | at least 200 ms | Derived | Card, Moran and Newell 1983 |
 | Progress shows as a percent or as steps | when the action takes more than 10 s | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993; Myers 1985 on percent-done marks |
@@ -52,6 +53,16 @@ Each value has a strength:
   and the user can keep it longer; a message that needs an answer stays until the answer.
 - Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
   has a setting that stops it.
+- Keep the hover still. A mark under the mouse changes only when the mouse moves onto another
+  target, not on each cell; a move of the mouse with no button redraws nothing else. A hover that
+  changes on each cell flashes more than 3 times a second (EVID-37) with states shorter than
+  200 ms (EVID-36).
+- Scroll with the wheel. One step of the wheel moves the view by the same number of lines, in the
+  next frame (at most 100 ms), with no jump and no redraw of other areas.
+- Keep the place of the reader. When new text comes into the transcript and the user has scrolled
+  up, the view stays, and a mark shows the number of new lines. When the user reads the end, the
+  view follows, but the first line of the new text stays on the screen: a jump past text that the
+  user has not read loses the place, because the slow reader needs 343 ms a word (EVID-38).
 
 ## A/B candidates
 
@@ -65,7 +76,8 @@ them shows both values as an A/B pair (EVID-42):
 
 ## Sources
 
-The research sources are in [Perception](../zendo/visual-evidence-perception.md). In addition:
+The research sources are in [Perception](../../docs/zendo/visual-evidence-perception.md).
+In addition:
 
 - Nielsen, Usability Engineering, Academic Press, 1993: the limits of 0.1 s, 1 s and 10 s.
 - Myers, The importance of percent-done progress indicators for computer-human interfaces, CHI 1985.

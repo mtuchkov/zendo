@@ -20,7 +20,7 @@ time that the user waits for the result of an action is in
 A perception test is a scenario whose snapshot keeps the time between its frames: an animation, a
 short state, a blink. Only a perception test makes a GIF, because a GIF is heavier (User,
 2026-12-10). It checks its times against the guidelines below. The design values of zendo are in
-the [timing blueprint](../guides/ui-timing-blueprint.md).
+the [timing skill](../../.skills/ui-timing/SKILL.md).
 
 ## Guidelines
 
@@ -49,7 +49,7 @@ last row is a fact of the format. A limit that a requirement takes from a guidel
 | EVID-38 | Unwanted | If a short message that a perception test names stays on the screen less than 200 ms plus 343 ms for each of its words, the slow end of silent reading, then the perception test shall fail. | Derived; Card, Moran and Newell 1983; Brysbaert 2019 |
 | EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, rounded half up to 10 ms and at least 20 ms, and shall mark a frame that is shorter than 20 ms in the snapshot. | Design; GIF89a |
 | EVID-41 | Unwanted | If a perception test names two changes to notice and the second change is gone from the screen less than 700 ms after the first change came, the end of the blink with a margin (500 ms) plus a slow cycle of perception (200 ms), then the perception test shall fail. | Derived; Raymond, Shapiro and Arnell 1992; Card, Moran and Newell 1983 |
-| EVID-42 | Event    | When the agent sets a value of the timing blueprint from practice that differs from a value of research or derived from it, the agent shall show both values as an A/B pair of GIFs in one comment of the draft pull request, so that the user chooses. | User, 2026-12-10 |
+| EVID-42 | Event    | When the agent sets a value of the timing skill from practice that differs from a value of research or derived from it, the agent shall show both values as an A/B pair of GIFs in one comment of the draft pull request, so that the user chooses. | User, 2026-12-10 |
 
 ### Tests
 
