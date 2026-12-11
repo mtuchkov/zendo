@@ -227,17 +227,16 @@ fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
     let word = format!("> {image}\n");
     for text in [link, word] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
+        // The time is the point of the test. The shortest of seven runs of each: a loaded machine
+        // makes a run longer, never shorter, and a render that is not linear is long in each run.
+        // The runs of the two alternate, so that a burst of load slows both, not one of them.
+        let once = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
         };
-        let (read, live) = (time(false), time(true));
+        let runs: Vec<(std::time::Duration, std::time::Duration)> = (0..7).map(|_| (once(false), once(true))).collect();
+        let (read, live) = (runs.iter().map(|r| r.0).min().unwrap_or_default(), runs.iter().map(|r| r.1).min().unwrap_or_default());
         assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
     }
 }
@@ -282,17 +281,16 @@ fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
     let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
     for text in [links, ends] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
+        // The time is the point of the test. The shortest of seven runs of each: a loaded machine
+        // makes a run longer, never shorter, and a render that is not linear is long in each run.
+        // The runs of the two alternate, so that a burst of load slows both, not one of them.
+        let once = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
         };
-        let (read, live) = (time(false), time(true));
+        let runs: Vec<(std::time::Duration, std::time::Duration)> = (0..7).map(|_| (once(false), once(true))).collect();
+        let (read, live) = (runs.iter().map(|r| r.0).min().unwrap_or_default(), runs.iter().map(|r| r.1).min().unwrap_or_default());
         assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
     }
 }
