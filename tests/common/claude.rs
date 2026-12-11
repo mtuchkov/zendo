@@ -1,5 +1,5 @@
 //! A mock `claude` CLI for the questions of zendo to the light model (NAMES-21): `auth status`
-//! reports a login; `-p` keeps its arguments and its input line, waits, and prints a result line.
+//! reports a login; `-p` keeps its arguments and its input line, and prints a result line.
 
 use std::path::{Path, PathBuf};
 use zendo::agent::api::{Api, api_model};
@@ -40,12 +40,24 @@ impl MockClaude {
 
 /// A mock `claude` in `dir` that answers `text` to each question.
 pub fn mock_claude(dir: &Path, text: &str) -> MockClaude {
-    mock_claude_with(dir, Ok(text), 0.0)
+    mock_claude_with(dir, Ok(text))
 }
 
-/// A mock `claude` in `dir` that answers `answer` after `secs` seconds: `Ok` a result, `Err` an
-/// error result with that text (NAMES-19, REKEY-13).
-pub fn mock_claude_with(dir: &Path, answer: Result<&str, &str>, secs: f32) -> MockClaude {
+/// A mock `claude` in `dir` that answers `answer` at once: `Ok` a result, `Err` an error result
+/// with that text (NAMES-19, REKEY-13).
+pub fn mock_claude_with(dir: &Path, answer: Result<&str, &str>) -> MockClaude {
+    mock_thinking_until(dir, answer, "")
+}
+
+/// A mock `claude` in `dir` that thinks while the test runs: it answers only when the test removed
+/// `dir` or ended, so that it outlives no test (REKEY-4).
+pub fn mock_claude_thinking(dir: &Path, text: &str) -> MockClaude {
+    let wait = format!("while [ -d '{}' ] && kill -0 $PPID 2>/dev/null; do sleep 0.1; done\n", dir.display());
+    mock_thinking_until(dir, Ok(text), &wait)
+}
+
+/// The mock `claude` in `dir` that answers `answer` after the shell lines `wait`.
+fn mock_thinking_until(dir: &Path, answer: Result<&str, &str>, wait: &str) -> MockClaude {
     std::fs::create_dir_all(dir).unwrap();
     let path = dir.join("mock-claude");
     for ext in ["args", "in"] {
@@ -58,7 +70,7 @@ pub fn mock_claude_with(dir: &Path, answer: Result<&str, &str>, secs: f32) -> Mo
     let line = serde_json::json!({"type": "result", "subtype": "success", "is_error": error, "result": text});
     let script = format!(
         "#!/bin/sh\n[ \"$1 $2\" = \"auth status\" ] && {{ echo '{{\"loggedIn\": true}}'; exit 0; }}\n\
-         printf '%s\\n' \"$*\" >> \"$0.args\"\nread -r line\nprintf '%s\\n' \"$line\" >> \"$0.in\"\nsleep {secs}\n\
+         printf '%s\\n' \"$*\" >> \"$0.args\"\nread -r line\nprintf '%s\\n' \"$line\" >> \"$0.in\"\n{wait}\
          cat <<'ZENDO_EOF'\n{line}\nZENDO_EOF\n"
     );
     std::fs::write(&path, script).unwrap();

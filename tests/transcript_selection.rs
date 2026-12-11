@@ -147,7 +147,7 @@ async fn new_output_waits_below_a_selection() {
     assert!(selected.starts_with("row 35") && selected.ends_with("row"), "{selected}");
     let frozen = a.agent.view().rows(a.agent.threads()).len();
     let k = zendo::core::app::info::key(&a);
-    until(&mut a, |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(&mut a, "the end of the turn with an answer", |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let after = shown(&draw(&mut a, 140, 30), b);
     let last = after.len() - 1;
     assert_eq!(after[..last], before[..last], "the rows in view stay");

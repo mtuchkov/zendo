@@ -1,0 +1,89 @@
+//! The waits of the integration tests (AGENTS.md, Tests): a poll for another thread or process
+//! with a deadline far above its normal time, whose failure names what it waited for, and the
+//! three runs of a test of a bound on the time of a run. `src/testing.rs` has the same for the
+//! unit tests, which these tests cannot use.
+use std::future::Future;
+use std::time::{Duration, Instant};
+use zendo::runtime::Driver as App;
+
+/// The deadline of a wait of a test for another thread or process: far above its time, also on a
+/// loaded machine.
+pub const WITHIN: Duration = Duration::from_secs(30);
+
+/// Tries `attempt` each 10 ms until it gives `Ok`, at most `WITHIN`; the failure names `what` and
+/// what the last try told.
+pub fn wait_for<T>(what: &str, mut attempt: impl FnMut() -> Result<T, String>) -> T {
+    let end = Instant::now() + WITHIN;
+    loop {
+        match attempt() {
+            Ok(done) => return done,
+            Err(told) => assert!(Instant::now() < end, "not within {WITHIN:?}: {what}\n{told}"),
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Waits until `done` holds, trying again each 10 ms, at most `WITHIN`; the failure names `what`.
+pub fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+    wait_for(what, || if done() { Ok(()) } else { Err(String::new()) });
+}
+
+/// Ticks `a` until `done` holds, at most `WITHIN`: the screens of the terminals, the find service
+/// and the board come with a tick. The failure names `what`.
+pub fn tick_until(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    tick_until_told(a, what, done, |_| String::new());
+}
+
+/// `tick_until`, whose failure also shows what `tell` tells of the app then.
+pub fn tick_until_told(a: &mut App, what: &str, done: impl Fn(&App) -> bool, tell: impl Fn(&App) -> String) {
+    wait_for(what, || {
+        if done(a) {
+            return Ok(());
+        }
+        let told = tell(a);
+        a.tick();
+        Err(told)
+    });
+}
+
+/// A bound on the time of a run is a performance requirement (AGENTS.md, Tests): `run` runs at
+/// most three times, one after the other, and the first run within its bound counts. Each run
+/// checks what does not hang on time itself, and returns what it found over the bound.
+pub fn within_three_runs(mut run: impl FnMut() -> Result<(), String>) {
+    let over: Vec<String> = (0..3).map_while(|_| run().err()).collect();
+    assert!(over.len() < 3, "no run within its bound: {over:#?}");
+}
+
+/// `within_three_runs` for a run that awaits.
+pub async fn within_three_runs_async<F: Future<Output = Result<(), String>>>(mut run: impl FnMut() -> F) {
+    let mut over = Vec::new();
+    for _ in 0..3 {
+        match run().await {
+            Ok(()) => return,
+            Err(found) => over.push(found),
+        }
+    }
+    panic!("no run within its bound: {over:#?}");
+}
+
+/// The error of a run over the bound `bound`, named `what`: none within it.
+pub fn over(what: &str, took: Duration, bound: Duration) -> Result<(), String> {
+    (took < bound).then_some(()).ok_or_else(|| format!("{what}: {took:?}, the bound {bound:?}"))
+}
+
+/// The thread of the terminal of slot `n`, a session of `root` with the hooks of zendo, looks
+/// again after now, and zendo has what it took: a hook reports *waits*, *idle*, *waits* and
+/// *idle*, and the test waits until zendo has each word. A look sends its word before its
+/// messages, and zendo can take the word alone; but the look of each word begins after the look
+/// of the word before has ended. The look of the second word took each message that the session
+/// wrote before this call, and sent it before the look of the third word sent that word: when
+/// zendo has the third word, it has those messages (ASYNC-1). The fourth word leaves the session
+/// reported idle.
+pub fn looked_again(a: &mut App, root: &std::path::Path, n: usize) {
+    use zendo::session::State::{Idle, Waits};
+    let state = root.join(".zendo/sessions").join(format!("{}.state", n + 1));
+    for (word, seen) in [("waits", Waits), ("idle", Idle), ("waits", Waits), ("idle", Idle)] {
+        std::fs::write(&state, word).unwrap();
+        tick_until(a, &format!("the hook word {word}"), |a| a.agent.cli().state(n) == Some(seen));
+    }
+}

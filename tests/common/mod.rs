@@ -3,6 +3,9 @@
 
 pub mod claude;
 pub mod rekey;
+pub mod waits;
+
+pub use waits::*;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -166,11 +169,11 @@ pub fn ask_slow(app: &mut App) {
     ask_slow_when(app, None);
 }
 
-/// Feed agent events and ticks until `done` holds.
-pub async fn until(app: &mut App, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
+/// Feed agent events and ticks until `done` holds, at most `WITHIN`; the failure names `what`.
+pub async fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    let end = Instant::now() + WITHIN;
     while !done(app) {
-        assert!(Instant::now() < end, "timeout");
+        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
         app.tick();
         app.next_message(Duration::from_millis(50)).await;
     }
@@ -190,6 +193,13 @@ pub fn read_view_is(app: &App, model: &[String], when: &str) {
 /// the test goes before an earlier one, however long the steps take under load (B4D-1).
 pub fn ahead(a: &App) -> Instant {
     a.now().instant + Duration::from_secs(60)
+}
+
+/// The next input event of the user comes `pause` after the last message, on the clock of the
+/// driver: a test of what a pause changes does not wait for the time of the machine.
+pub fn after_a_pause(a: &mut App, pause: Duration) {
+    let at = a.now().instant + pause;
+    a.input_at(at);
 }
 
 /// A click on the file `place` of a step, at its `line` (INTER-9): the read of the file and its

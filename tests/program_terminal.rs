@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
+mod common;
+
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 
 /// A folder of its own for the test, with a repository and the folders of the user; what an
@@ -114,9 +116,9 @@ fn read(program: &Program, on: bool) {
     program.reads.1.notify_all();
 }
 
-/// Wait at most 20 s until `done` holds; the timeout shows the screen.
+/// Wait at most `WITHIN` until `done` holds; the timeout shows the screen.
 fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + common::WITHIN;
     while !done() {
         assert!(Instant::now() < end, "timeout: {what}\n{}", screen.lock().unwrap().screen().contents());
         std::thread::sleep(Duration::from_millis(50));
@@ -171,21 +173,7 @@ fn the_program_saves_after_a_pause_with_no_key() {
 // runs at most three times, and the first run within the bound counts (AGENTS.md, Tests).
 #[test]
 fn keys_change_the_screen_while_a_terminal_floods() {
-    within_three_runs("the key waited behind the output", Duration::from_secs(3), key_while_a_terminal_floods);
-}
-
-/// A bound on the time of a run is a performance requirement (AGENTS.md, Tests): `run` runs at
-/// most three times, one after the other, and the first run within `bound` counts; each run
-/// returns its time and checks the rest itself.
-fn within_three_runs(what: &str, bound: Duration, mut run: impl FnMut() -> Duration) {
-    let mut runs = Vec::new();
-    while runs.len() < 3 {
-        runs.push(run());
-        if runs.last().is_some_and(|took| *took < bound) {
-            return;
-        }
-    }
-    panic!("{what}: {runs:?}");
+    common::within_three_runs(|| common::over("the key waited behind the output", key_while_a_terminal_floods(), Duration::from_secs(3)));
 }
 
 /// One run of `keys_change_the_screen_while_a_terminal_floods`: the time from the key that leaves
@@ -239,7 +227,7 @@ fn slow_claude(dir: &Path) -> String {
 // the program ends within 3 s.
 #[test]
 fn the_quit_does_not_wait_for_a_slow_command() {
-    within_three_runs("the quit took", Duration::from_secs(3), quit_while_a_command_runs);
+    common::within_three_runs(|| common::over("the quit took", quit_while_a_command_runs(), Duration::from_secs(3)));
 }
 
 /// One run of `the_quit_does_not_wait_for_a_slow_command`: the time from the quit to the end.

@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::core::app::Focus;
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
@@ -16,14 +16,9 @@ fn mouse(a: &mut App, kind: MouseEventKind, column: u16, row: u16) {
     a.on_mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE });
 }
 
-/// Tick until `done` holds, at most 20 s; the failure names `what`.
+/// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the F5 terminal.
 fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
-    while !done(a) {
-        assert!(Instant::now() < end, "timeout: {what}\n{}", a.terminal_text(shell(0)));
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    tick_until_told(a, what, done, |a| a.terminal_text(shell(0)));
 }
 
 /// The F5 terminal, in the chat pane or on the full screen (`full`).
@@ -62,19 +57,15 @@ fn program(name: &str, full: bool, modes: &str) -> (std::path::PathBuf, App, (u1
     (root, a, at)
 }
 
-/// What the program got: the text on its screen after `MARK`, when it has `want` in it within
-/// 10 s.
+/// What the program got: the text on its screen after `MARK`, once it has `want` in it, at most
+/// `WITHIN`.
 fn got(a: &mut App, want: &str) -> String {
-    let end = Instant::now() + Duration::from_secs(10);
-    let text = |a: &mut App| {
+    wait_for(&format!("the program gets {want}"), || {
         // The screen of the terminal comes to the model as a message of the runtime.
         a.poll_terminals();
-        a.terminal_text(shell(0)).replace('\n', "")
-    };
-    while !text(a).contains(want) && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    text(a)
+        let text = a.terminal_text(shell(0)).replace('\n', "");
+        if text.contains(want) { Ok(text) } else { Err(text) }
+    })
 }
 
 fn done(root: std::path::PathBuf, mut a: App) {

@@ -33,8 +33,8 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
     assert_eq!(zendo::core::app::info::composer(&a).input().text(), "", "the input is free for the next one");
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("queued") && screen.contains("second"), "the queue shows:\n{screen}");
-    until(&mut a, |a| users(a) == 2).await;
-    until(&mut a, |a| a.agent.threads()[CHAT_KEY].busy.is_none()).await;
+    until(&mut a, "the second question in the chat", |a| users(a) == 2).await;
+    until(&mut a, "the end of the turn", |a| a.agent.threads()[CHAT_KEY].busy.is_none()).await;
     assert!(a.agent.threads()[CHAT_KEY].queue.is_empty());
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -50,7 +50,7 @@ async fn esc_stops_and_puts_the_queue_back_in_the_input() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(zendo::core::app::info::composer(&a).input().text(), "second", "the queued question is back in the input");
     assert!(a.agent.threads()[CHAT_KEY].queue.is_empty());
-    until(&mut a, |a| a.agent.threads()[CHAT_KEY].busy.is_none()).await;
+    until(&mut a, "the end of the turn", |a| a.agent.threads()[CHAT_KEY].busy.is_none()).await;
     assert_eq!(users(&a), 1, "nothing more went");
     let _ = std::fs::remove_dir_all(&root);
 }
