@@ -171,7 +171,6 @@ impl Walked {
         sorted(&mut self.folders);
         self.folders != before
     }
-
 }
 
 fn sorted(paths: &mut Vec<PathBuf>) {

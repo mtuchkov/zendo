@@ -15,7 +15,7 @@ fn text_scan(root: &Path) -> Scan {
 }
 
 /// A change of the disk, as another program makes it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 enum Op {
     /// A file in a folder: the folder of a list, a name, an extension.
     AddFile(usize, String, &'static str),
@@ -79,33 +79,53 @@ fn everything(dir: &Path, dirs: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
     }
 }
 
+/// Makes the changes `ops` one by one, and after each one walks again only the folders that hold
+/// the changed paths, as the watch of the tree does: the walk and a walk of all, or none when they
+/// agree after each change.
+fn walks_apart(name: &str, ops: &[Op]) -> Option<(Op, Walked, Walked)> {
+    let root = folder(name);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join("docs/notes/a.md"), "a\n").unwrap();
+    std::fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
+    let walk = Walk::of(&text_scan(&root)).unwrap();
+    let mut walked = walk.all();
+    for op in ops {
+        let paths = apply(&root, op);
+        let touched: BTreeSet<PathBuf> = paths.iter().filter_map(|p| p.strip_prefix(&root).ok()).map(Path::to_path_buf).collect();
+        for path in &paths {
+            let Some(parent) = path.parent().and_then(|p| p.strip_prefix(&root).ok()) else { continue };
+            let known = walked.known_but(&touched);
+            if known.contains(parent) {
+                walked.patch(walk.folder(parent, &known));
+            }
+        }
+        let all = walk.all();
+        if walked != all {
+            return Some((op.clone(), walked, all));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    None
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
 
-    // FILES-103: after each change, the walk of the folders that hold the changed paths alone
-    // gives what a walk of the whole folder gives: new folders with their files, folders that
+    // FILES-101, FILES-103: after each change, the walk of the folders that hold the changed paths
+    // alone gives what a walk of the whole folder gives: new folders with their files, folders that
     // went, renamed folders, and folders that git ignores or that are hidden stay out.
     #[test]
     fn a_walk_of_the_changed_folders_is_a_walk_of_all(ops in prop::collection::vec(op(), 1..8)) {
-        let root = folder("patch");
-        std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-        std::fs::write(root.join("docs/notes/a.md"), "a\n").unwrap();
-        std::fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
-        let walk = Walk::of(&text_scan(&root)).unwrap();
-        let mut walked = walk.all();
-        for op in &ops {
-            let paths = apply(&root, op);
-            let touched: BTreeSet<PathBuf> = paths.iter().filter_map(|p| p.strip_prefix(&root).ok()).map(Path::to_path_buf).collect();
-            for path in &paths {
-                let Some(parent) = path.parent().and_then(|p| p.strip_prefix(&root).ok()) else { continue };
-                let known = walked.known_but(&touched);
-                if known.contains(parent) {
-                    walked.patch(walk.folder(parent, &known));
-                }
-            }
-            prop_assert_eq!(&walked, &walk.all(), "after {:?}", op);
-        }
+        prop_assert_eq!(walks_apart("patch", &ops), None);
     }
+}
+
+// FILES-101, FILES-103: the case that the property found on main: a folder renamed onto an empty
+// folder of the same name, which a walk of its parent did not walk again.
+#[test]
+fn the_case_of_a_rename_onto_an_empty_folder_agrees() {
+    let ops = [Op::RemoveDir(1), Op::RenameDir(0, "build".into()), Op::AddDir(0, "build".into()), Op::RenameDir(3, "build".into())];
+    assert_eq!(walks_apart("found", &ops), None);
 }
 
 // FILES-1, FILES-17, FILES-26: each view walks its folder with its files: markdown for the docs
@@ -132,8 +152,9 @@ fn each_view_walks_its_files() {
     assert!(Walk::of(&scan(Want::Worktree { worktree: None })).is_none());
 }
 
-// FILES-103: a folder that another takes the place of, by a rename onto an empty folder or by a
-// delete and a new folder of the same name, is walked whole: its new files show, its old ones go.
+// FILES-101, FILES-103: a folder that another takes the place of, by a rename onto an empty folder
+// or by a delete and a new folder of the same name, is walked whole: its new files show, its old
+// ones go.
 #[test]
 fn a_folder_in_the_place_of_another_is_walked_whole() {
     let root = folder("replaced");
