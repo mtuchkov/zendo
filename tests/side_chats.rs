@@ -10,7 +10,6 @@ use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
 use zendo::runtime::Driver as App;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::agent::{self, AgentHandle, Cmd, Event};
 use zendo::core::app::session_key;
@@ -24,7 +23,7 @@ fn tmpdir(name: &str) -> PathBuf {
 }
 
 async fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-    tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("timeout").expect("closed")
+    tokio::time::timeout(WITHIN, rx.recv()).await.expect("not within WITHIN: the next event of the agent").expect("closed")
 }
 
 /// The events up to the first that `done` takes, that one last.
@@ -217,7 +216,7 @@ fn answered(a: &App, key: &str) -> bool {
 /// Ask `q` in the thread of session 0 and wait for the answer.
 async fn ask_thread(a: &mut App, q: &str) {
     send(a, q);
-    common::until(a, |a| answered(a, CHAT_KEY)).await;
+    common::until(a, "the answer of the chat", |a| answered(a, CHAT_KEY)).await;
 }
 
 fn alt(a: &mut App, c: char) {
@@ -244,7 +243,7 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
     send(&mut a, "/side what does the parser do?");
     let side = info::key(&a);
     assert_ne!(side, CHAT_KEY, "the side chat shows");
-    common::until(&mut a, |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
     let forks = record(&root, "mock-forks.json");
     assert_eq!(forks[0]["parent"], parent.as_str(), "{forks:?}");
     let prompts = record(&root, "mock-prompts.json");
@@ -269,7 +268,7 @@ async fn a_side_chat_answers_no_to_each_permission() {
     let text = std::fs::read_to_string(root.join(NOTE)).unwrap();
     send(&mut a, "/side add a line");
     let side = info::key(&a);
-    common::until(&mut a, |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Blocked(_))))).await;
+    common::until(&mut a, "the blocked step and the end of the turn", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Blocked(_))))).await;
     assert_eq!(std::fs::read_to_string(root.join(NOTE)).unwrap(), text, "the file does not change");
     let prompts = record(&root, "mock-prompts.json");
     assert_eq!(prompts.last().unwrap()["mode"], "read-only", "{prompts:?}");
@@ -288,7 +287,7 @@ async fn a_side_question_goes_without_the_document_that_is_not_selected() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/btw what is it?");
     let side = info::key(&a);
-    common::until(&mut a, |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
     let prompts = record(&root, "mock-prompts.json");
     let text = prompts.last().and_then(|p| p["text"].as_str()).unwrap_or_default().to_string();
     assert!(text.contains("what is it?") && !text.contains("Note file:"), "{prompts:?}");
@@ -303,11 +302,11 @@ async fn closing_a_side_chat_ends_its_session() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/btw why?");
     let side = info::key(&a);
-    common::until(&mut a, |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
     alt(&mut a, 'k');
     assert_eq!(info::key(&a), CHAT_KEY);
     assert!(a.agent.sides().of(0).is_empty());
-    common::until(&mut a, |_| record(&root, "mock-forks.json").first().is_some_and(|f| f["closed"] == true)).await;
+    common::until(&mut a, "the closed fork in the record of the mock", |_| record(&root, "mock-forks.json").first().is_some_and(|f| f["closed"] == true)).await;
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -358,7 +357,7 @@ async fn an_agent_without_a_copy_gets_no_side_chat() {
     a.open_panel();
     ask_thread(&mut a, "first").await;
     send(&mut a, "/btw why?");
-    common::until(&mut a, |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Error(e) if e.contains("no side chats"))))).await;
+    common::until(&mut a, "the error of no side chats", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Error(e) if e.contains("no side chats"))))).await;
     assert!(a.agent.sides().of(0).is_empty());
     assert_eq!(info::key(&a), CHAT_KEY);
     let _ = std::fs::remove_dir_all(&root);
@@ -372,7 +371,7 @@ async fn a_question_in_a_side_chat_marks_its_tab_and_session() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side ask me");
     let side = info::key(&a);
-    common::until(&mut a, |a| a.agent.threads().get(&side).is_some_and(|t| t.asking().is_some())).await;
+    common::until(&mut a, "a question of the side chat", |a| a.agent.threads().get(&side).is_some_and(|t| t.asking().is_some())).await;
     let screen = draw(&mut a, 200, 40);
     let row = screen.iter().find(|r| r.contains("side 1")).unwrap_or_else(|| panic!("{screen:#?}"));
     assert!(row.contains("side 1 ask me!"), "{row}");
@@ -389,13 +388,13 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side why");
     let side = info::key(&a);
-    common::until(&mut a, |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
     let old = a.agent.threads().get(&side).unwrap().session.clone().unwrap();
     a.on_agent(zendo::agent::Event::Exited { text: "agent stopped".into() });
     assert_eq!(a.agent.sides().of(0).len(), 1, "the side chat stays");
     assert_eq!(info::key(&a), side);
     send(&mut a, "and now");
-    common::until(&mut a, |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.session.as_ref().is_some_and(|s| *s != old))).await;
+    common::until(&mut a, "the new session of the side chat", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.session.as_ref().is_some_and(|s| *s != old))).await;
     let forks = record(&root, "mock-forks.json");
     assert_eq!(forks.last().unwrap()["parent"], old.as_str(), "the side chat forks its own session: {forks:?}");
     let prompts = record(&root, "mock-prompts.json");
@@ -424,7 +423,7 @@ async fn a_failed_fork_keeps_the_question() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/side why");
     let side = info::key(&a);
-    common::until(&mut a, |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Error(_))))).await;
+    common::until(&mut a, "the error and the end of the turn", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Error(_))))).await;
     assert_eq!(info::key(&a), side, "the side chat stays");
     assert_eq!(info::composer(&a).input().text(), "why");
     let _ = std::fs::remove_dir_all(&root);
@@ -473,7 +472,7 @@ async fn other_errors_while_the_fork_is_made() {
     send(&mut a, "/side why now");
     let side = info::key(&a);
     a.on_agent(zendo::agent::Event::Error { key: None, text: "something else".into() });
-    common::until(&mut a, |a| answered(a, &side)).await;
+    common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
     let prompts = record(&root, "mock-prompts.json");
     let to_side: Vec<&Value> = prompts.iter().filter(|p| p["text"].as_str().is_some_and(|t| t.contains("why now"))).collect();
     assert_eq!(to_side.len(), 1, "{prompts:?}");

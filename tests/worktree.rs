@@ -3,7 +3,7 @@
 //! checkout (SESSIONS-23).
 
 mod common;
-use common::{app, ask_slow_in, draw, key, select_open_document, until};
+use common::{app, ask_slow_in, draw, key, select_open_document, tick_until, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -58,14 +58,9 @@ fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
     a
 }
 
-/// Tick until the worktree changed view has the answer of git (ADR 0009).
+/// Tick until the worktree changed view has the answer of git (ADR 0009), at most `WITHIN`.
 fn settle(a: &mut App) {
-    let end = Instant::now() + Duration::from_secs(20);
-    while a.docs.files().tree().scanning() {
-        assert!(Instant::now() < end, "timeout");
-        std::thread::sleep(Duration::from_millis(10));
-        a.tick();
-    }
+    tick_until(a, "the answer of git in the worktree changed view", |a| !a.docs.files().tree().scanning());
 }
 
 fn files(a: &App) -> Vec<String> {
@@ -264,11 +259,11 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     a.step(zendo::core::app::chat::ensure_agent);
-    until(&mut a, |a| a.agent.link().ready()).await;
+    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
     let recap = |a: &App| a.state.files.get(".worktrees/1").and_then(|f| f.recap.as_ref()).map(|r| (r.text.clone(), r.of_hash.clone()));
 
     // The first recap.
-    until(&mut a, |a| recap(a).is_some()).await;
+    until(&mut a, "the recap", |a| recap(a).is_some()).await;
     let (text, first) = recap(&a).unwrap();
     assert!(text.contains("1 file"), "{text}");
     let screen = draw(&mut a, 120, 30).join("\n");
@@ -285,7 +280,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     tick(&mut a, next - Duration::from_secs(5 * 60));
     assert!(a.agent.jobs().free(), "no recap at 5 minutes");
     tick(&mut a, next);
-    until(&mut a, |a| recap(a).is_some_and(|(_, h)| h != first)).await;
+    until(&mut a, "a new recap", |a| recap(a).is_some_and(|(_, h)| h != first)).await;
     assert!(recap(&a).unwrap().0.contains("2 files"), "{:?}", recap(&a));
 
     // No change: no recap.
@@ -340,7 +335,7 @@ async fn ask(a: &mut App) {
     }
     key(a, KeyCode::Enter);
     let k = zendo::core::app::info::key(a);
-    until(a, |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(_))))).await;
+    until(a, "the end of the turn with an answer", |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(_))))).await;
 }
 
 // FILES-38
@@ -422,7 +417,7 @@ async fn the_choice_of_the_document_stays_when_the_session_gets_a_checkout() {
     git(&root, &["worktree", "add", "-q", ".worktrees/3", "-b", "agent3"]);
     a.look();
     let moved = root.join(".worktrees/3/a.md");
-    until(&mut a, |a| a.docs.files().current() == Some(&moved)).await;
+    until(&mut a, "the moved document shows", |a| a.docs.files().current() == Some(&moved)).await;
     a.open_panel();
     assert!(draw(&mut a, 160, 40).iter().any(|r| r.contains("[x] open document")), "the choice stays");
     let _ = std::fs::remove_dir_all(&root);

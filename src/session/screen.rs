@@ -31,3 +31,26 @@ impl Shared {
         self.parser.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
+
+/// The text that the program printed and the terminal still holds: the rows of its scrollback
+/// (`SCROLLBACK` of `pty`), then the rows of its screen, each wrapped row joined to the next one.
+/// A line that scrolled off the screen is in it; the view of the user stays where it was.
+pub(super) fn printed(screen: &mut vt100::Screen) -> String {
+    let (kept, (height, width)) = (screen.scrollback(), screen.size());
+    let mut rows: Vec<(String, bool)> = (1..=screen.scrollback_len())
+        .rev()
+        .map(|offset| {
+            screen.set_scrollback(offset);
+            (screen.rows(0, width.get()).next().unwrap_or_default(), screen.row_wrapped(0))
+        })
+        .collect();
+    screen.set_scrollback(0);
+    rows.extend(screen.rows(0, width.get()).zip(0..height.get()).map(|(row, r)| (row, screen.row_wrapped(r))));
+    screen.set_scrollback(kept);
+    let text: String = rows.into_iter().map(|(row, wrapped)| if wrapped { row } else { format!("{}\n", row.trim_end()) }).collect();
+    text.trim_end().to_string()
+}
+
+#[cfg(test)]
+#[path = "screen_tests.rs"]
+mod tests;

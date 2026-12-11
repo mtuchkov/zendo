@@ -63,8 +63,19 @@ impl Watch {
             if self.timeout.is_some_and(|t| start.elapsed() >= t) {
                 return end(out, "timeout", 1);
             }
-            std::thread::sleep(self.poll);
+            self.pause();
         }
+    }
+
+    /// The pause between two looks at the journal; in a test, a step of the test can take its place.
+    fn pause(&self) {
+        #[cfg(test)]
+        {
+            if crate::testing::waits::paused_by_test() {
+                return;
+            }
+        }
+        std::thread::sleep(self.poll);
     }
 
     /// The messages that wait for the session, the new posts and the closed channels.

@@ -130,7 +130,7 @@ async fn v_shows_the_hint_for_2_5_seconds() {
     click(&mut a, r.x + 3, r.y);
     assert_eq!(a.docs.files().tree().view, View::Text, "a click on a name");
     assert!(rows(&screen(&mut a)).join("\n").contains("S structure"), "a click does not close the hint");
-    std::thread::sleep(Duration::from_millis(2600));
+    a.pass(Duration::from_millis(2600));
     assert!(!rows(&screen(&mut a)).join("\n").contains("S structure"), "the hint closes after 2.5 s");
     let _ = std::fs::remove_dir_all(&root);
 }

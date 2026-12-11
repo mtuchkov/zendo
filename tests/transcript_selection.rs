@@ -3,9 +3,10 @@
 
 mod common;
 use common::*;
-use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
-use zendo::core::app::{Focus, Item};
+use std::time::Duration;
+use zendo::core::app::{At, Focus, Item};
 use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
 
@@ -15,6 +16,14 @@ fn mouse(a: &mut App, kind: MouseEventKind, x: u16, y: u16) {
 
 fn body(a: &App) -> Rect {
     a.screen().regions().iter().find(|(r, _)| *r == Region::Panel).map(|(_, r)| *r).expect("the transcript is on the screen")
+}
+
+/// The screen of 140 x 30 cells at `at` on the clock of the model.
+fn draw_at(a: &mut App, at: At) -> Vec<String> {
+    let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(140, 30)).unwrap();
+    term.draw(|f| a.draw_at(f, at)).unwrap();
+    let buf = term.backend().buffer();
+    (0..30).map(|y| (0..140).map(|x| buf[(x, y)].symbol()).collect::<String>()).collect()
 }
 
 /// The rows of the transcript on the screen.
@@ -148,7 +157,7 @@ async fn new_output_waits_below_a_selection() {
     assert!(selected.starts_with("row 35") && selected.ends_with("row"), "{selected}");
     let frozen = a.agent.view().rows(a.agent.threads()).len();
     let k = zendo::core::app::info::key(&a);
-    until(&mut a, |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
+    until(&mut a, "the end of the turn with an answer", |a| a.agent.threads().get(&k).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))).await;
     let after = shown(&draw(&mut a, 140, 30), b);
     let last = after.len() - 1;
     assert_eq!(after[..last], before[..last], "the rows in view stay");
@@ -164,9 +173,9 @@ async fn new_output_waits_below_a_selection() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// PANES-14, PANES-46, PANES-59: while the transcript has the keys, the wheel scrolls one long
-// message of the agent, taller than several screens, from its end up to its first row: the cursor
-// goes along with the view, as in read mode, and the view does not stop at the cursor.
+// PANES-14, PANES-20, PANES-46, PANES-59: while the transcript has the keys, the wheel scrolls one
+// long message of the agent, taller than several screens, from its end up to its first row: the
+// cursor goes along with the view, as in read mode, and the view does not stop at the cursor.
 #[test]
 fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys() {
     let root = repo("transcript-wheel-long", &[("docs/notes/n.md", "# N\n")]);
@@ -183,15 +192,31 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x + 2, y);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), x + 2, y);
     assert!(a.agent.view().transcript().on(), "the click gives the transcript the keys");
-    let first = |a: &mut App| shown(&draw(a, 140, 30), b).into_iter().find(|r| r.contains("line ")).unwrap_or_default();
-    let mut tops = vec![first(&mut a)];
-    // Each turn of the wheel moves the view by one row or more: 600 rows reach the top.
-    for _ in 0..700 {
-        mouse(&mut a, MouseEventKind::ScrollUp, b.x + 2, b.y + 5);
-        tops.push(first(&mut a));
+    // The turns of the wheel are a fast run, 1 ms apart on the clock of the model, also on a
+    // busy machine: each after the first moves the view by one row (PANES-20), so the view passes
+    // each row, and 600 rows reach the top.
+    let start = a.now();
+    let tick = |i: u32| At { instant: start.instant + Duration::from_millis(u64::from(i)), ..start };
+    // The first row of the message on the screen, and the row of the message at the top of the
+    // view: line N is its row 2N.
+    let first = |a: &mut App, at: At| {
+        let rows = shown(&draw_at(a, at), b);
+        let (k, row) = rows.iter().enumerate().find(|(_, r)| r.contains("line ")).map(|(k, r)| (k, r.clone())).unwrap_or_default();
+        let n: usize = row.split_whitespace().nth(1).and_then(|n| n.parse().ok()).unwrap_or_default();
+        (row, 2 * n as isize - k as isize)
+    };
+    let mut tops = vec![first(&mut a, tick(0))];
+    for i in 1..=700 {
+        let wheel = MouseEvent { kind: MouseEventKind::ScrollUp, column: b.x + 2, row: b.y + 5, modifiers: KeyModifiers::NONE };
+        a.input(Event::Mouse(wheel), tick(i).instant);
+        tops.push(first(&mut a, tick(i)));
     }
-    assert!(tops.iter().any(|t| t.contains("line 150 of")), "the wheel passes the middle: {:?}", &tops[..5]);
-    assert!(tops.last().is_some_and(|t| t.contains("line 0 of")), "the wheel reaches the top: {:?}", &tops[tops.len() - 5..]);
+    assert!(tops.iter().any(|t| t.0.contains("line 150 of")), "the wheel passes the middle: {:?}", &tops[..5]);
+    assert!(tops.last().is_some_and(|t| t.0.contains("line 0 of")), "the wheel reaches the top: {:?}", &tops[tops.len() - 5..]);
+    // After the first turn, each turn of the fast run moves the view by one row, until the top.
+    let steps: Vec<isize> = tops.windows(2).skip(1).map(|w| w[0].1 - w[1].1).collect();
+    let (moved, rest) = steps.split_at(steps.iter().position(|s| *s == 0).unwrap_or(steps.len()));
+    assert!(moved.iter().all(|s| *s == 1) && rest.iter().all(|s| *s == 0), "one row for each turn: {steps:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

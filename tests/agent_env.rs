@@ -5,7 +5,7 @@
 mod common;
 use common::*;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::agent::api::Api;
 use zendo::core::app::{Config, Focus, session_key};
 use zendo::runtime::Driver as App;
@@ -36,14 +36,6 @@ fn probe(path: &Path) -> PathBuf {
     std::os::unix::fs::PermissionsExt::set_mode(&mut p, 0o755);
     std::fs::set_permissions(path, p).unwrap();
     path.with_extension("env")
-}
-
-fn wait_for(secs: u64, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(secs);
-    while !done() {
-        assert!(Instant::now() < end, "timeout");
-        std::thread::sleep(Duration::from_millis(20));
-    }
 }
 
 /// The app of the worktree `wt`, with the agent environment `env`, as `main` makes it: the test
@@ -83,20 +75,17 @@ async fn agent_env_reaches_every_agent() {
     assert!(env_of(None).vars.get("CLAUDE_CONFIG_DIR").is_some_and(|v| v == "A"), "without a profile, .envrc");
     let env = env_of(Some("work"));
 
-    // A Claude Code session in a terminal of zendo, in the worktree.
-    let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; sleep 5".to_string();
+    // A Claude Code session in a terminal of zendo, in the worktree: it prints the probe line and
+    // runs until its terminal closes.
+    let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; read -r _".to_string();
     let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false, codex: None });
     let mut a = app_with(&wt, env.clone(), zendo::core::app::Programs { handoff, ..Default::default() });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    let end = Instant::now() + Duration::from_secs(10);
-    while !a.terminal_text(0).contains(&want("B")) {
-        assert!(Instant::now() < end, "the session got no variables: {}", a.terminal_text(0));
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    tick_until_told(&mut a, "the variables of the profile in the session", |a| a.terminal_text(0).contains(&want("B")), |a| a.terminal_text(0));
+    a.stop_all();
 
     // The light model: its login check and a question (`claude -p`).
     let light = probe(&base.join("claude"));
@@ -109,7 +98,7 @@ async fn agent_env_reaches_every_agent() {
     // The agent of the chat (ACP): the program starts with the variables, then stops.
     let acp = probe(&base.join("acp"));
     let (_h, _rx) = zendo::agent::spawn(base.join("acp").display().to_string(), env.vars.clone(), wt.clone(), None);
-    wait_for(10, || std::fs::read_to_string(&acp).is_ok_and(|t| t.contains(&want("B"))));
+    wait_until("the variables of the profile in the agent of the chat", || std::fs::read_to_string(&acp).is_ok_and(|t| t.contains(&want("B"))));
 }
 
 fn write(path: &Path, text: &str) -> PathBuf {
@@ -166,12 +155,7 @@ async fn a_terminal_shell_gets_the_agent_env() {
     a.term_write(n, b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r");
     a.settle();
     let want = format!("got=1:{}:{}:--trace=", std::env::var("ZDOTDIR").unwrap_or_default(), std::env::var("BASH_ENV").unwrap_or_default());
-    let end = Instant::now() + Duration::from_secs(10);
-    while !a.terminal_text(n).contains(&want) {
-        assert!(Instant::now() < end, "the shell got other variables than {want}: {}", a.terminal_text(n));
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    tick_until_told(&mut a, &format!("the variables {want} in the shell"), |a| a.terminal_text(n).contains(&want), |a| a.terminal_text(n));
 }
 
 // PROFILE-8: the name of the profile stands at the left end of the top line, before the path, as a

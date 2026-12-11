@@ -76,7 +76,16 @@ fn two_writers_keep_both_changes() {
     let path = d.join("answers.json");
     let writer = |name: &'static str| {
         let answers = Answers::at(path.clone(), d.join("locks"));
-        std::thread::spawn(move || (0..20).for_each(|i| answers.remember(&format!("{name}-{i}"), "s", false).unwrap()))
+        // Under load the other writer can hold the lock past the tries of one change: the change
+        // goes again, so the test counts lost changes, not the time of a lock (AGENTS.md, Tests).
+        let remember = move |i: usize| {
+            crate::testing::waits::wait_until("a change of the answers takes the lock", || match answers.remember(&format!("{name}-{i}"), "s", false) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
+                Err(e) => panic!("{name}-{i}: {e}"),
+            })
+        };
+        std::thread::spawn(move || (0..20).for_each(remember))
     };
     let (a, b) = (writer("a"), writer("b"));
     a.join().unwrap();

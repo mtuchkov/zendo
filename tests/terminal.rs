@@ -4,7 +4,7 @@
 mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::core::app::{Focus, Item, SESSIONS, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
@@ -49,18 +49,13 @@ fn alt_q(a: &mut App) {
 fn stty_size(a: &mut App, n: usize) -> String {
     a.term_write(n, b"echo size=$(stty size)=\r");
     let tag = |a: &App| a.terminal_text(n).rsplit("size=").next().and_then(|t| t.split_once('=')).map(|(v, _)| v.to_string());
-    wait(a, 10, |a| a.terminal_text(n).matches("size=").count() >= 2 && tag(a).is_some_and(|v| !v.contains('$')));
+    wait(a, "the size of the shell", |a| a.terminal_text(n).matches("size=").count() >= 2 && tag(a).is_some_and(|v| !v.contains('$')));
     tag(a).unwrap()
 }
 
-/// Tick until `done` holds, at most `secs` seconds.
-fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(secs);
-    while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", (0..10).map(|n| a.terminal_text(n)).collect::<String>());
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+/// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the terminals.
+fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    tick_until_told(a, what, done, |a| (0..10).map(|n| a.terminal_text(n)).collect::<String>());
 }
 
 fn done(root: &std::path::Path, a: &mut App) {
@@ -69,24 +64,26 @@ fn done(root: &std::path::Path, a: &mut App) {
 }
 
 // TERM-1, TERM-2, TERM-5, TERM-12: F5 puts the block into the shell of the F5 terminal and does not
-// run it; enter runs it. zendo itself runs the shell.
+// run it; enter runs it. zendo itself runs the shell. The block is still on the line of the shell
+// when the user types more on it: enter runs the block with what the user typed.
 #[tokio::test(flavor = "multi_thread")]
 async fn f5_puts_the_block_into_the_shell_and_does_not_run_it() {
     let (root, mut a) = app_with_shell("term-f5");
-    answer(&mut a, "touch ran");
+    answer(&mut a, "echo ran >> ran");
     f5(&mut a, false);
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal shows in the chat pane");
-    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains("touch ran"));
-    std::thread::sleep(Duration::from_millis(300));
-    assert!(!root.join("ran").exists(), "F5 does not run the command");
+    wait(&mut a, "the block shows in the shell", |a| a.terminal_text(shell(0)).contains("echo ran >> ran"));
     #[cfg(target_os = "linux")]
     {
         let stat = std::fs::read_to_string(format!("/proc/{}/stat", a.agent.cli().pid(shell(0)).unwrap())).unwrap();
         let ppid: u32 = stat.rsplit(')').next().unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
         assert_eq!(ppid, std::process::id(), "zendo itself runs the shell, no multiplexer");
     }
+    a.term_write(shell(0), b" typed");
     key(&mut a, KeyCode::Enter);
-    wait(&mut a, 10, |_| root.join("ran").exists());
+    let ran = || std::fs::read_to_string(root.join("ran")).unwrap_or_default();
+    wait(&mut a, "enter runs the line of the shell", |_| ran().ends_with('\n'));
+    assert_eq!(ran(), "ran typed\n", "F5 does not run the command: the block was on the line when the user typed");
     done(&root, &mut a);
 }
 
@@ -96,22 +93,20 @@ async fn alt_f5_runs_the_block() {
     let (root, mut a) = app_with_shell("term-alt-f5");
     answer(&mut a, "echo zendo-$((40+2))");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains("zendo-42"));
+    wait(&mut a, "the block runs", |a| a.terminal_text(shell(0)).contains("zendo-42"));
     done(&root, &mut a);
 }
 
-// TERM-2: a shell block does not run by itself.
+// TERM-2: a shell block does not run by itself: ten timer messages, each 20 ms after the one
+// before on the clock of the model, start no terminal, and nothing can run the block.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_shell_block_does_not_run_by_itself() {
     let (root, mut a) = app_with_shell("term-no-run");
     answer(&mut a, "touch ran");
     key(&mut a, KeyCode::Tab);
-    for _ in 0..10 {
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(!root.join("ran").exists());
+    (0..10).for_each(|_| a.pass(Duration::from_millis(20)));
     assert!(!a.agent.cli().running(shell(0)), "no terminal started");
+    assert!(!root.join("ran").exists());
     done(&root, &mut a);
 }
 
@@ -120,16 +115,17 @@ async fn a_shell_block_does_not_run_by_itself() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_busy_f5_terminal_opens_a_new_one() {
     let (root, mut a) = app_with_shell("term-busy");
-    answer(&mut a, "sleep 30");
+    // A command that runs until its input ends: the stop at the end of the test.
+    answer(&mut a, "cat >/dev/null");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.agent.cli().busy(0));
+    wait(&mut a, "the command runs in the F5 terminal", |a| a.agent.cli().busy(0));
     alt_q(&mut a);
     assert_eq!((a.agent.cli().view(), a.agent.cli().pane()), (None, None), "alt-q goes back to zendo");
     answer(&mut a, "echo two-$((1+1))");
     f5(&mut a, true);
     assert_eq!(a.agent.cli().pane(), Some(shell(1)), "a [>] terminal");
-    wait(&mut a, 10, |a| a.terminal_text(shell(1)).contains("two-2"));
-    assert!(a.agent.cli().busy(0), "sleep still runs");
+    wait(&mut a, "the block runs in the [>] terminal", |a| a.terminal_text(shell(1)).contains("two-2"));
+    assert!(a.agent.cli().busy(0), "the command still runs");
     done(&root, &mut a);
 }
 
@@ -137,18 +133,23 @@ async fn a_busy_f5_terminal_opens_a_new_one() {
 #[tokio::test(flavor = "multi_thread")]
 async fn five_busy_terminals_take_nothing() {
     let (root, mut a) = app_with_shell("term-five");
-    answer(&mut a, "sleep 30");
+    // A command that runs until its input ends: the stop at the end of the test.
+    answer(&mut a, "cat >/dev/null");
     for i in 0..5 {
         f5(&mut a, true);
         assert_eq!(a.agent.cli().pane(), Some(shell(i)));
-        wait(&mut a, 10, |a| a.agent.cli().busy(i));
+        wait(&mut a, &format!("the command runs in terminal {i}"), |a| a.agent.cli().busy(i));
         alt_q(&mut a);
     }
     answer(&mut a, "touch ran");
     f5(&mut a, true);
     assert_eq!(a.agent.cli().pane(), None, "no new terminal");
     assert!(a.status.flash().as_ref().is_some_and(|(s, _)| s.contains("terminals run")), "{:?}", a.status.flash());
-    std::thread::sleep(Duration::from_millis(300));
+    // Each busy terminal shows what it got before a mark that the test types after the F5: the
+    // block is in none of them.
+    (0..5).for_each(|i| a.term_write(shell(i), b"mark"));
+    wait(&mut a, "each terminal shows the mark", |a| (0..5).all(|i| a.terminal_text(shell(i)).contains("mark")));
+    assert!((0..5).all(|i| !a.terminal_text(shell(i)).contains("touch ran")), "a terminal got the block");
     assert!(!root.join("ran").exists());
     ctrl(&mut a, 'q');
     assert!(!a.settle_quit(), "quit asks while terminals run commands");
@@ -173,8 +174,9 @@ async fn play_button_and_terminal_buttons() {
     a.agent_msg(zendo::core::agent::Msg::View(zendo::core::app::ViewMsg::Focus(false)));
     f5(&mut a, false);
     assert_eq!(a.agent.cli().pane(), Some(SESSIONS), "F5 elsewhere shows the F5 terminal");
-    a.term_put(0, "sleep 30", true);
-    wait(&mut a, 10, |a| a.agent.cli().busy(0));
+    // A command that runs until its input ends: the stop at the end of the test.
+    a.term_put(0, "cat >/dev/null", true);
+    wait(&mut a, "the command runs in the F5 terminal", |a| a.agent.cli().busy(0));
     alt_q(&mut a);
     let screen = draw(&mut a, 120, 40).join("\n");
     assert!(screen.contains("F5") && !screen.contains("F5•"), "the button has no dot:\n{screen}");
@@ -227,9 +229,10 @@ async fn ctrl_o_makes_the_terminal_full_screen() {
 #[tokio::test(flavor = "multi_thread")]
 async fn alt_bracket_goes_through_the_terminals() {
     let (root, mut a) = app_with_shell("term-alt-bracket");
-    answer(&mut a, "sleep 30");
+    // A command that runs until its input ends: the stop at the end of the test.
+    answer(&mut a, "cat >/dev/null");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.agent.cli().busy(0));
+    wait(&mut a, "the command runs in the F5 terminal", |a| a.agent.cli().busy(0));
     alt_q(&mut a);
     answer(&mut a, "true");
     f5(&mut a, false);
@@ -296,11 +299,11 @@ async fn slash_goes_to_a_full_screen_session() {
     ctrl(&mut a, 'o');
     assert_eq!(a.agent.cli().view(), Some(shell(0)));
     // Keys typed before the prompt echo in front of it ("e$ cho a/b"): wait for the prompt first.
-    wait(&mut a, 10, |a| a.terminal_text(shell(0)).contains('$'));
+    wait(&mut a, "the prompt of the shell", |a| a.terminal_text(shell(0)).contains('$'));
     typ(&mut a, "echo a/b");
     key(&mut a, KeyCode::Enter);
     assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "the panel does not open");
-    wait(&mut a, 10, |a| a.terminal_text(shell(0)).lines().any(|l| l.trim_end() == "a/b"));
+    wait(&mut a, "the shell prints a/b", |a| a.terminal_text(shell(0)).lines().any(|l| l.trim_end() == "a/b"));
     done(&root, &mut a);
 }
 
@@ -309,9 +312,10 @@ async fn slash_goes_to_a_full_screen_session() {
 #[tokio::test(flavor = "multi_thread")]
 async fn alt_bracket_keeps_the_full_screen() {
     let (root, mut a) = app_with_shell("term-full-ring");
-    answer(&mut a, "sleep 30");
+    // A command that runs until its input ends: the stop at the end of the test.
+    answer(&mut a, "cat >/dev/null");
     f5(&mut a, true);
-    wait(&mut a, 10, |a| a.agent.cli().busy(0));
+    wait(&mut a, "the command runs in the F5 terminal", |a| a.agent.cli().busy(0));
     alt_q(&mut a);
     answer(&mut a, "true");
     f5(&mut a, false);

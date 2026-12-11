@@ -153,13 +153,16 @@ async fn the_recent_files_stay_after_a_restart() {
 #[tokio::test]
 async fn the_row_shows_title_path_and_time() {
     let (root, mut a) = find_app("find-row");
+    // The minute can change between the open and the draw: the row shows one of the two.
+    let minute = || chrono::Local::now().format("%H:%M").to_string();
+    let before = minute();
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     alt(&mut a, '/');
     let screen = draw(&mut a, 140, 40);
-    let now = chrono::Local::now().format("%H:%M").to_string();
+    let after = minute();
     let row = screen.iter().find(|l| l.contains("Alpha")).unwrap_or_else(|| panic!("{}", screen.join("\n")));
-    assert!(row.contains(A) && row.contains(&now), "{row}");
+    assert!(row.contains(A) && (row.contains(&before) || row.contains(&after)), "{row}, opened between {before} and {after}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

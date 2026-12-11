@@ -153,10 +153,13 @@ fn a_deep_list_is_read_fast() {
     // Whole lines in brackets deep in a list, after a comma: each is read as values of the list.
     let checked = format!("a = {}\n{}", "[".repeat(64), "[1]\n,\n".repeat(2500));
     for text in [deep, lines, many, checked] {
-        let start = std::time::Instant::now();
-        let _ = heads(&text);
-        // The code that read a line once for each depth took seconds here.
-        assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+        // The code that read a line once for each depth took seconds here. A bound on the time of
+        // a run: the first of at most three runs within it counts (AGENTS.md, Tests).
+        crate::testing::within_three_runs_now(|| {
+            let start = std::time::Instant::now();
+            let _ = heads(&text);
+            crate::testing::over("the scan", start.elapsed(), std::time::Duration::from_secs(2))
+        });
     }
 }
 
@@ -186,9 +189,12 @@ fn two_texts_that_do_not_close_do_not_pair_up() {
     assert_eq!(heads("a = [\"\"\"\nx\n\"\"\", 1]\nb = \"\"\"\n[y]\n\"\"\" # c\n[notes]"), [7]);
     // Many such lines take no noticeable time.
     let many = format!("{}[notes]\n", "k = \\\"\"\"y\n".repeat(5000));
-    let start = std::time::Instant::now();
-    assert_eq!(heads(&many).last(), Some(&5001));
-    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    // A bound on the time of a run: the first of at most three runs within it counts.
+    crate::testing::within_three_runs_now(|| {
+        let start = std::time::Instant::now();
+        assert_eq!(heads(&many).last(), Some(&5001));
+        crate::testing::over("the scan of many texts", start.elapsed(), std::time::Duration::from_secs(2))
+    });
 }
 
 // CMD-17: a valid list as deep as the TOML reader reads, 80, is read as a list.

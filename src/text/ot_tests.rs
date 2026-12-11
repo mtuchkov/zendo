@@ -103,13 +103,15 @@ fn the_diff_of_a_large_text_is_a_scan() {
     let a: String = (0..100_000).map(|n| format!("    let value_{n} = compute({n}) + other_{n};\n")).collect();
     // Two changes far apart: the scan finds the first from the start and the last from the end.
     let b = a.replacen("value_500 ", "value_50X ", 1).replacen("value_99000 ", "value_9900X ", 1);
-    let start = std::time::Instant::now();
-    let op = Op::diff(&a, &b);
-    let took = start.elapsed();
-    assert_eq!(op.apply(&a).as_deref(), Some(b.as_str()));
-    // About 6 ms in a debug build, and about 450 ms with the chars of both texts: a wide margin
-    // for a loaded machine.
-    assert!(took < std::time::Duration::from_millis(150), "{took:?}");
+    // About 6 ms in a debug build, and about 450 ms with the chars of both texts. A bound on the
+    // time of a run: the first of at most three runs within it counts (AGENTS.md, Tests).
+    crate::testing::within_three_runs_now(|| {
+        let start = std::time::Instant::now();
+        let op = Op::diff(&a, &b);
+        let took = start.elapsed();
+        assert_eq!(op.apply(&a).as_deref(), Some(b.as_str()));
+        crate::testing::over("the diff", took, std::time::Duration::from_millis(150))
+    });
 }
 
 // UNDO-2 (C31): a change next to the edge of a block of the scan, in a text of chars of two

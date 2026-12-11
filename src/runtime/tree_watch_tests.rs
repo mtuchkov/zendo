@@ -2,6 +2,8 @@ use super::*;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::tree_watching::Watching;
 use std::sync::mpsc::Sender;
+use crate::testing::waits::{WITHIN, wait_until};
+use crate::testing::within_three_runs_now;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -26,7 +28,8 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
     inbox
 }
 
-/// The messages of the source until `done` says so, at most `most`.
+/// The messages of the source until `done` says so, at most `most`: a poll that names no failure,
+/// for a bound of a requirement, or `WITHIN`.
 fn until(inbox: &mut UnboundedReceiver<Msg>, most: Duration, mut done: impl FnMut(&Msg) -> bool) -> Vec<Msg> {
     let (end, mut got) = (Instant::now() + most, Vec::new());
     while Instant::now() < end {
@@ -94,21 +97,59 @@ fn with_fake<const N: usize, T>(read: impl FnOnce(&mut Fake) -> T) -> T {
     read(FAKES[N].lock().unwrap().as_mut().unwrap())
 }
 
+/// The folders that the watches of the system of the test `N` watch, in the order of the calls:
+/// each test watches a folder of its own.
+static SPIED: [Mutex<Vec<PathBuf>>; 2] = [Mutex::new(Vec::new()), Mutex::new(Vec::new())];
+
+/// The watches of the system, which tell the test each folder that they watch.
+struct Spy<const N: usize>(Box<dyn Watcher>);
+
+impl<const N: usize> Watcher for Spy<N> {
+    fn watch(&mut self, folder: &Path) -> Result<(), Refused> {
+        let watched = self.0.watch(folder);
+        if watched.is_ok() {
+            SPIED[N].lock().unwrap().push(folder.to_path_buf());
+        }
+        watched
+    }
+
+    fn unwatch(&mut self, folder: &Path) {
+        self.0.unwatch(folder);
+    }
+}
+
+fn spied<const N: usize>() -> Backend {
+    let start = || {
+        let (watcher, heard) = (Backend::system().start)()?;
+        Ok((Box::new(Spy::<N>(watcher)) as Box<dyn Watcher>, heard))
+    };
+    Backend { start, limit: Backend::system().limit }
+}
+
+/// Waits until the watch of the system of the test `N` watches `folder` for the `times`th time.
+fn watches<const N: usize>(folder: &Path, times: usize) {
+    wait_until(&format!("the watch of {} number {times}", folder.display()), || SPIED[N].lock().unwrap().iter().filter(|f| *f == folder).count() >= times);
+}
+
 // FILES-101, FILES-103: a file that another program adds or removes shows within 2 seconds, from
 // the watch of its folder: the walk without a watch comes only after 30 seconds here, and the full
-// walk after a minute.
+// walk after a minute. The 2 seconds are a bound of a run: a run over it runs again.
 #[test]
 fn a_change_from_outside_shows_in_the_tree() {
-    let root = repo("change", &["a.md", "src/main.rs"]);
-    let mut inbox = source(&root, Duration::from_secs(30), Backend::system());
-    let first = until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
-    assert_eq!(first.iter().find_map(files), Some(vec!["a.md".to_string(), "src/main.rs".to_string()]));
-    std::thread::sleep(Duration::from_millis(300));
-    std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
-    std::fs::remove_file(root.join("a.md")).unwrap();
-    let want = vec!["src/main.rs".to_string(), "src/new.rs".to_string()];
-    let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
-    assert_eq!(got.iter().rev().find_map(files), Some(want), "within 2 seconds: {got:?}");
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let root = repo(&format!("change-{run}"), &["a.md", "src/main.rs"]);
+        let mut inbox = source(&root, Duration::from_secs(30), spied::<0>());
+        let first = until(&mut inbox, WITHIN, |m| files(m).is_some());
+        assert_eq!(first.iter().find_map(files), Some(vec!["a.md".to_string(), "src/main.rs".to_string()]));
+        [root.clone(), root.join("src")].iter().for_each(|folder| watches::<0>(folder, 1));
+        std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
+        std::fs::remove_file(root.join("a.md")).unwrap();
+        let want = vec!["src/main.rs".to_string(), "src/new.rs".to_string()];
+        let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
+        (got.iter().rev().find_map(files) == Some(want)).then_some(()).ok_or_else(|| format!("not within 2 seconds: {got:?}"))
+    });
 }
 
 // FILES-102: the folders that git ignores and the hidden folders get no watch.
@@ -116,8 +157,9 @@ fn a_change_from_outside_shows_in_the_tree() {
 fn ignored_and_hidden_folders_get_no_watch() {
     let root = repo("ignored", &["src/main.rs", "docs/a.md", "build/out.rs", ".cache/x.md"]);
     let mut inbox = source(&root, Duration::from_secs(30), fake::<0>(1_000));
-    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
-    std::thread::sleep(Duration::from_millis(200));
+    until(&mut inbox, WITHIN, |m| files(m).is_some());
+    // The watch takes the folders in their order: `src` is the last one.
+    wait_until("the watch of src", || with_fake::<0, _>(|f| f.watched.contains(&root.join("src"))));
     let watched: BTreeSet<PathBuf> = with_fake::<0, _>(|f| f.watched.iter().filter(|p| p.starts_with(&root)).cloned().collect());
     assert_eq!(watched, BTreeSet::from([root.clone(), root.join("docs"), root.join("src")]));
 }
@@ -128,10 +170,10 @@ fn ignored_and_hidden_folders_get_no_watch() {
 fn the_limit_walks_and_asks_once() {
     let root = repo("limit", &["a.md", "src/main.rs", "docs/b.md"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<1>(2));
-    let first = until(&mut inbox, Duration::from_secs(10), |m| matches!(m, Msg::TreeWatchLimit { .. }));
+    let first = until(&mut inbox, WITHIN, |m| matches!(m, Msg::TreeWatchLimit { .. }));
     assert!(matches!(first.last(), Some(Msg::TreeWatchLimit { folders, limit: Some(2) }) if *folders >= 3), "{first:?}");
     std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
-    let got = until(&mut inbox, Duration::from_secs(3), |m| files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string())));
+    let got = until(&mut inbox, WITHIN, |m| files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string())));
     assert!(got.iter().filter_map(files).any(|f| f.contains(&"src/new.rs".to_string())), "the walk shows the file: {got:?}");
     assert!(!got.iter().any(|m| matches!(m, Msg::TreeWatchLimit { .. })), "one question: {got:?}");
     assert_eq!(with_fake::<1, _>(|f| f.starts), 1, "no new watch while the limit stays");
@@ -142,30 +184,33 @@ fn the_limit_walks_and_asks_once() {
 fn a_higher_limit_starts_the_watch_again() {
     let root = repo("higher", &["a.md", "src/main.rs"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<3>(1));
-    until(&mut inbox, Duration::from_secs(10), |m| matches!(m, Msg::TreeWatchLimit { .. }));
+    until(&mut inbox, WITHIN, |m| matches!(m, Msg::TreeWatchLimit { .. }));
     with_fake::<3, _>(|f| f.limit = 100);
-    let end = Instant::now() + Duration::from_secs(3);
-    while with_fake::<3, _>(|f| f.starts) < 2 && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    wait_until("a higher limit starts the watch again", || with_fake::<3, _>(|f| f.starts) >= 2 && with_fake::<3, _>(|f| f.watched.contains(&root.join("src"))));
     assert_eq!(with_fake::<3, _>(|f| (f.starts, f.watched.contains(&root.join("src")))), (2, true), "a higher limit starts the watch again");
 }
 
 // FILES-101: a folder that goes and comes again in one burst, as a checkout makes, keeps a watch.
+// The file shows within 2 seconds, a bound of a run: a run over it runs again.
 #[test]
 fn a_folder_made_again_keeps_its_watch() {
-    let root = repo("again", &["src/gen/a.rs"]);
-    let mut inbox = source(&root, Duration::from_secs(30), Backend::system());
-    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
-    std::thread::sleep(Duration::from_millis(300));
-    std::fs::remove_dir_all(root.join("src/gen")).unwrap();
-    std::fs::create_dir_all(root.join("src/gen")).unwrap();
-    until(&mut inbox, Duration::from_secs(3), |m| files(m).is_some_and(|f| f.is_empty()));
-    std::thread::sleep(Duration::from_millis(300));
-    std::fs::write(root.join("src/gen/b.rs"), "fn b() {}\n").unwrap();
-    let want = vec!["src/gen/b.rs".to_string()];
-    let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
-    assert_eq!(got.iter().rev().find_map(files), Some(want), "{got:?}");
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let root = repo(&format!("again-{run}"), &["src/gen/a.rs"]);
+        let mut inbox = source(&root, Duration::from_secs(30), spied::<1>());
+        until(&mut inbox, WITHIN, |m| files(m).is_some());
+        watches::<1>(&root.join("src/gen"), 1);
+        std::fs::remove_dir_all(root.join("src/gen")).unwrap();
+        std::fs::create_dir_all(root.join("src/gen")).unwrap();
+        let empty = until(&mut inbox, WITHIN, |m| files(m).is_some_and(|f| f.is_empty()));
+        assert!(empty.iter().filter_map(files).any(|f| f.is_empty()), "the walk after the burst: {empty:?}");
+        watches::<1>(&root.join("src/gen"), 2);
+        std::fs::write(root.join("src/gen/b.rs"), "fn b() {}\n").unwrap();
+        let want = vec!["src/gen/b.rs".to_string()];
+        let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
+        (got.iter().rev().find_map(files) == Some(want)).then_some(()).ok_or_else(|| format!("not within 2 seconds: {got:?}"))
+    });
 }
 
 /// What a source of the tree of `root` knows after its full walk, and its queue.
@@ -186,7 +231,7 @@ fn a_change_walks_only_its_folders() {
     std::fs::remove_file(root.join("a.md")).unwrap();
     let k = k.change(&told, &sink, &BTreeSet::from([root.join("src/new.rs"), root.join("a.md")]), (Duration::from_secs(5), &mut 1));
     assert_eq!(k.last_walk, [PathBuf::new(), PathBuf::from("src")]);
-    let got = until(&mut inbox, Duration::from_secs(1), |m| files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string())));
+    let got = until(&mut inbox, WITHIN, |m| files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string())));
     assert_eq!(got.iter().rev().find_map(files), Some(vec!["docs/b.md".to_string(), "src/main.rs".to_string(), "src/new.rs".to_string()]));
 }
 
@@ -211,10 +256,10 @@ fn a_full_walk_waits_for_its_interval() {
 fn a_lost_event_walks_all() {
     let root = repo("lost", &["a.md"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<2>(1_000));
-    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
+    until(&mut inbox, WITHIN, |m| files(m).is_some());
     std::fs::write(root.join("b.md"), "b\n").unwrap();
     with_fake::<2, _>(|f| f.events.as_ref().map(|tell| tell.send(Heard::Lost)));
-    let got = until(&mut inbox, Duration::from_secs(3), |m| files(m).is_some_and(|f| f.len() == 2));
+    let got = until(&mut inbox, WITHIN, |m| files(m).is_some_and(|f| f.len() == 2));
     assert_eq!(got.iter().rev().find_map(files), Some(vec!["a.md".to_string(), "b.md".to_string()]));
 }
 

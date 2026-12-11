@@ -435,18 +435,9 @@ impl zendo::runtime::sources::Ptys for NoScreens {
     fn stop(&mut self, _: usize) {}
 }
 
-/// The next message of `inbox` within `wait`.
-fn next_in(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, wait: Duration) -> Option<Msg> {
-    let end = std::time::Instant::now() + wait;
-    loop {
-        if let Ok(msg) = inbox.try_recv() {
-            return Some(msg);
-        }
-        if std::time::Instant::now() > end {
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+/// The next message of `inbox`, at most `WITHIN`; the failure names `what`.
+fn next_in(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>, what: &str) -> Msg {
+    wait_for(what, || inbox.try_recv().map_err(|e| e.to_string()))
 }
 
 // SUB-3, TICKET-1: the core asks for a look of its own when a new path comes on the screen, and
@@ -464,7 +455,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
     let mut sources = zendo::runtime::sources::Sources::new(sink);
     sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
-    let first = next_in(&mut inbox, Duration::from_secs(5)).expect("the first look of the source");
+    let first = next_in(&mut inbox, "the first look of the source");
     zendo::core::app::step::update(&mut core, first, clock::now());
     sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
     // A note comes, and a path that no look has told about comes on the screen.
@@ -485,12 +476,11 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core saw the new note: {commands:?}");
     // The note goes before the next look of the source.
     std::fs::remove_file(root.join("docs/notes/2026-11-20-b.md")).unwrap();
-    let told = std::iter::from_fn(|| next_in(&mut inbox, Duration::from_millis(2500))).find_map(|msg| match msg {
-        Msg::DiskSeen(seen) if seen.notes.0 == 1 => Some(seen),
-        _ => None,
+    let told = wait_for("the source tells the disk with one note", || match next_in(&mut inbox, "a look of the source") {
+        Msg::DiskSeen(seen) if seen.notes.0 == 1 => Ok(seen),
+        _ => Err("another message".into()),
     });
     let _ = std::fs::remove_dir_all(&root);
-    let told = told.expect("the source tells the disk with one note");
     let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(told), clock::now());
     let commands = loads_after(&mut core, commands);
     assert!(commands.iter().any(|c| matches!(c, Cmd::LoadNotes { .. })), "the core loads the notes again: {commands:?}");

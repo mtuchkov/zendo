@@ -16,11 +16,11 @@ fn took(it: &Item) -> Option<Duration> {
 // not at the end of the turn.
 #[test]
 fn the_time_of_a_tool_run_stops_when_the_next_item_comes() {
-    let mut t = Thread::default();
-    t.push(tools(Instant::now() - Duration::from_secs(5)), Instant::now());
-    t.push(Item::Agent("next".into()), Instant::now());
+    let (mut t, now) = (Thread::default(), Instant::now());
+    t.push(tools(now - Duration::from_secs(5)), now - Duration::from_secs(5));
+    t.push(Item::Agent("next".into()), now);
     let frozen = took(&t.items[0]).expect("the time of the tool run stops");
-    assert!(frozen >= Duration::from_secs(5) && frozen < Duration::from_secs(6), "{frozen:?}");
+    assert_eq!(frozen, Duration::from_secs(5));
 }
 
 // CLAUDE-33: an earlier, stopped time does not change.

@@ -266,13 +266,13 @@ impl Driver {
         self.services.poll().into_iter().for_each(|msg| self.send(msg));
     }
 
-    /// Wait until the walk and the search of the find panel end, at most ten seconds.
+    /// Wait until the walk and the search of the find panel end, at most 30 s, far above their
+    /// time; a test that waits longer fails, and says what it waited for.
     pub fn settle_find(&mut self) {
         self.settle();
-        for _ in 0..200 {
-            if !crate::core::app::find::find_list::finding(&self.app) {
-                break;
-            }
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while crate::core::app::find::find_list::finding(&self.app) {
+            assert!(std::time::Instant::now() < end, "not within 30 s: the end of the walk and the search of the find panel");
             if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
                 self.send(msg);
             }

@@ -248,7 +248,7 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)>
     let off: Vec<String> = app.cfg.agent_env.off.values().cloned().chain(zendo::setup::config::held_notices()).collect();
     zendo::core::app::info::flash_red(&mut app, off);
     zendo::core::app::info::flash_each(&mut app, said);
-    Ok((app, zendo::runtime::terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None }))
+    Ok((app, zendo::runtime::terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, given_up: None, music: zendo::music::Output::System }))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent

@@ -4,10 +4,9 @@
 
 mod common;
 use common::rekey::{click, find, frame, screen};
-use common::{app, key, typ};
+use common::{app, key, tick_until_told, typ, wait_for};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 use zendo::core::app::{Base, Focus};
 use zendo::docs::tree::View;
 use zendo::runtime::Driver as App;
@@ -68,14 +67,10 @@ fn pick(a: &App) -> &zendo::core::base_pick::BasePick {
     zendo::core::app::info::base_pick(a)
 }
 
-/// Tick until `done`.
+/// Tick until `done` holds and the tree scans no more, at most `WITHIN`.
 fn settle(a: &mut App, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
-    while !done(a) || a.docs.files().tree().scanning() {
-        assert!(Instant::now() < end, "timeout: {:?} {:?}", pick(a).window().map(|w| w.stage().clone()), files(a));
-        std::thread::sleep(Duration::from_millis(10));
-        a.tick();
-    }
+    let tell = |a: &App| format!("{:?} {:?}", pick(a).window().map(|w| w.stage().clone()), files(a));
+    tick_until_told(a, "the tree view with the answer of git", |a| done(a) && !a.docs.files().tree().scanning(), tell);
 }
 
 fn files(a: &App) -> Vec<String> {
@@ -171,18 +166,16 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     let _ = std::fs::remove_dir_all(root.parent().unwrap());
 }
 
-/// Tick until the delta has a text of its base.
+/// Tick until the delta has a text of its base, at most `WITHIN`.
 fn delta_text(a: &mut App) -> (String, String) {
-    let end = Instant::now() + Duration::from_secs(20);
-    loop {
+    wait_for("the text of the base of the delta", || {
         let (label, text, _) = zendo::core::work::delta_base_of(a);
-        if let Some(text) = text {
-            return (label, text.to_string());
-        }
-        assert!(Instant::now() < end, "timeout: {label}");
-        std::thread::sleep(Duration::from_millis(10));
-        a.tick();
-    }
+        let found = text.map(|text| (label.clone(), text.to_string()));
+        found.ok_or_else(|| {
+            a.tick();
+            label
+        })
+    })
 }
 
 // WORK-14, WORK-15: the delta starts at the base of the worktree and names it at its top.
