@@ -190,6 +190,14 @@ impl Laid {
         }
     }
 
+    /// The row after the item of `row`, and a guess of the rows of the items after it by their
+    /// texts alone, the same whatever was counted; none when that item is the last one (PANES-65).
+    pub fn ahead(&self, row: usize, items: &crate::core::shared::Items) -> Option<(usize, usize)> {
+        let next = self.item_of(row)? + 1;
+        let guess = (next..items.len()).filter_map(|i| items.get(i)).map(|it| follow::guessed(it, self.width)).sum();
+        (next < items.len()).then(|| (self.first(next), guess))
+    }
+
     /// The place of row `row`.
     pub fn place_of(&self, row: usize) -> RowPlace {
         let (i, first) = self.item_of(row).map_or((self.entries.len(), self.rows()), |i| (i, self.first(i)));
