@@ -39,11 +39,14 @@ const CLOCK: [&str; 7] = ["Instant::now", "Local::now", "SystemTime::now", "Utc:
 /// Types that hold a channel, a thread, a process or shared memory of another thread (MODEL-2).
 const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex", "RwLock", "AtomicBool", "AtomicU", "Notify", "mpsc", "oneshot", "Child"];
 
-/// What a unit test of the core does not name (CORE-4): the waits of a test for another thread or
-/// process, `testing::waits`, also behind a `use` of the module, a sleep, a thread and a channel.
-/// The clock stays allowed: a test reads it for the time of its messages, and times a pure
-/// function with `testing::within_three_runs_now` and `testing::over`.
-const TEST_WAITS: [&str; 6] = ["testing::waits", "waits::", "thread::sleep", "thread::spawn", "recv_timeout", "mpsc"];
+/// What the code of the core, its unit tests and `#[cfg(test)]` helpers too, does not name
+/// (CORE-4): the waits of a test for another thread or process, `testing::waits`, also behind a
+/// `use` of the module or a new name for it (the forms of a `use`, so that a text such as "waits
+/// as it is" is no mark), a sleep, a thread, a channel and the asynchronous
+/// runtime. The clock stays allowed: a test reads it for the time of its messages, and times a
+/// pure function with `testing::within_three_runs_now` and `testing::over`. A bare `thread::` is
+/// no mark: the core has modules named `thread`.
+const TEST_WAITS: [&str; 11] = ["testing::waits", "waits::", "::waits as", "{waits as", ", waits as", "thread::sleep", "thread::spawn", "std::thread", "recv_timeout", "mpsc", "tokio"];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     files(dir, false, out);
@@ -139,13 +142,14 @@ fn the_model_holds_no_handle() {
     none("holds a handle", &HANDLES);
 }
 
-// CORE-4: the core is tested with values only: a unit test of the core gives a model and messages
-// with their times, and waits for no thread, no process and no channel.
+// CORE-4: the core is tested with values only: a unit test of the core, and each test helper of
+// the core, gives a model and messages with their times, and waits for no thread, no process and
+// no channel.
 #[test]
 fn the_tests_of_the_core_wait_for_nothing() {
-    let tests: Vec<(PathBuf, String)> = code_of(&CORE, true).into_iter().filter(|(path, _)| path.to_string_lossy().ends_with("_tests.rs")).collect();
-    assert!(!tests.is_empty(), "the unit tests of the core");
-    let found = lines_with(&tests, &TEST_WAITS);
+    let code = code_of(&CORE, true);
+    assert!(code.iter().any(|(path, _)| path.to_string_lossy().ends_with("_tests.rs")), "the unit tests of the core");
+    let found = lines_with(&code, &TEST_WAITS);
     let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
     assert!(found.is_empty(), "a unit test of the core waits for a thread, a process or a channel:\n{}", list.join("\n"));
 }

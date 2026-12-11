@@ -46,9 +46,9 @@ pub fn tick_until_told(a: &mut App, what: &str, done: impl Fn(&App) -> bool, tel
     });
 }
 
-/// A bound on the time of a run is a performance requirement (AGENTS.md, Tests): `run` runs at
-/// most three times, one after the other, and the first run within its bound counts. Each run
-/// checks what does not hang on time itself, and returns what it found over the bound.
+/// WHERE a test checks a bound on the time of a run, it runs the timed work at most three times
+/// (AGENTS.md, Tests): `run` runs one after the other, and the first run within its bound counts.
+/// Each run checks what does not hang on time itself, and returns what it found over the bound.
 pub fn within_three_runs(mut run: impl FnMut() -> Result<(), String>) {
     let over: Vec<String> = (0..3).map_while(|_| run().err()).collect();
     assert!(over.len() < 3, "no run within its bound: {over:#?}");
