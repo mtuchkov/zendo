@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-12-11"
-revision: "1"
+revision: "2"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "find-code.md"
 next: "find-pages.md"
 level: "the two orders of the list of the find panel, the button that changes them, and the limits of rank"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. The pages of dir are in find-pages.md."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. The pages of dir are in find-pages.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): the settings come from the layers of repo-config.md; the key of list.sort is alt-s (the user, 2026-12-11)."
 ---
 
 # Find: sort
@@ -31,8 +31,10 @@ The list of the panel has two orders. A button after `[.*]` shows the order and 
 - **dir**: one row for each file, in the order of the paths ([Find: pages](find-pages.md)).
 
 A click on the button or the action `list.sort` changes the order, runs the search again and selects
-the first row. Design: the key of `list.sort` is `alt-o`, the `o` of order. Each open of the panel
-takes the order from `sort` in `[find]` of `~/.zendo/config.toml`, `rank` without it. The order
+the first row. The key of `list.sort` is `alt-s` (User, 2026-12-11): while the find panel has the focus, `alt-s`
+changes the order, and elsewhere it keeps its other actions. Each open of the panel
+takes the order from `sort` in `[find]` of the settings ([Settings of a repository](repo-config.md)),
+`rank` without it. The order
 stays until the panel closes, also when the query or the mode changes. Design: the filter of the
 file tree has no order button, and `list.sort` does nothing there.
 
@@ -56,7 +58,7 @@ only its own setting (CMD-17, FIND-73).
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
 | FIND-59 | Event      | When the user clicks the order button after `[.*]` or runs the action `list.sort` in the find panel, the system shall switch the order between rank and dir, run the search again, and select the first row. | User, 2026-12-10 |
-| FIND-60 | Event      | When the find panel opens, the system shall take the order from `sort` in `[find]` of the config, rank without it, and keep the order of the button until the panel closes, also when the query or the mode changes. | User, 2026-12-10 |
+| FIND-60 | Event      | When the find panel opens, the system shall take the order from `sort` in `[find]` of the settings (REPO-1), rank without it, and keep the order of the button until the panel closes, also when the query or the mode changes. | User, 2026-12-10 |
 | FIND-61 | State      | While the order is rank, the system shall sort each mode with the matches by path first, the recent files first, then by path; then the matches in the text of the other files, the whole ID first (FIND-32), the most hits first, then by path; then show at most `rank_by_path` matches by path and `rank_by_text` matches in the text, and count the rows that it shows. | User, 2026-12-10 |
 | FIND-63 | State      | While a limit of rank leaves out matches of a mode, the system shall show `+` after the count of that mode and of All, and, while that mode or All is in view, the last row `<key> to search more in directory order`. | User, 2026-12-10 |
 | FIND-64 | Event      | When the user opens the row `<key> to search more in directory order`, the system shall switch to dir, run the search again, and select the first row. | User, 2026-12-10 |

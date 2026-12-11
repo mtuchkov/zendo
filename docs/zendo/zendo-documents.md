@@ -27,9 +27,9 @@ part of zendo.
 | [Find: tags and IDs](find-ids.md)            | `#`: tags and requirement IDs in docs and code                |
 | [Find: background](find-background.md)       | search off the UI thread with the ripgrep crates; All merge   |
 | [Find: regex](find-regex.md)                 | `[.*]` and `alt-r` in the find panel and the tree filter      |
-| [Find: code](find-code.md)                   | the text of code, the rules of `[find]`, a file in many modes |
-| [Find: sort](find-sort.md)                   | `[rank]` and `[dir]`, `alt-o`, the limits of rank             |
-| [Find: pages](find-pages.md)                 | the order of the paths, its pages, the walk with no limit     |
+| [Find: code](find-code.md)                   | the text of code, the rules of `[find]`                       |
+| [Find: sort](find-sort.md)                   | rank and dir, `alt-s`                                         |
+| [Find: pages](find-pages.md)                 | the pages of dir                                              |
 | [Notes repo](notes-repo.md)                  | Notes in a private git repo, in sync between machines         |
 | [Length](length.md)                          | The word limit, the red area, the split with Claude            |
 | [File tree](files/files.md)                  | The files of the repository and their views                   |
@@ -40,6 +40,8 @@ part of zendo.
 | [Agent profiles](agent-profiles.md)          | `--profile`, `[profile_dirs]`, the profile of a thread         |
 | [The file of a profile](profile-files.md) | `~/.zendo/profiles/<name>.toml` over the config; strict and other settings |
 | [Errors of the settings of a profile](profile-errors.md) | Which settings fall back on an error, which are strict, the red message and doctor |
+| [Repository settings](repo-config.md)        | `zendo.toml`, overrides                                       |
+| [Repository consent](repo-consent.md)        | the question before a team file counts                        |
 | [Trusted folders](trust.md)                  | The question before zendo uses a repository, `trusted_dirs`     |
 | [Records of the trust](trust-records.md)     | Whose trust a record is, and what zendo says when it finds one  |
 | [Questions of the agent](questions.md)       | Which tool calls zendo allows, the quick action in the chat, a command in a terminal |

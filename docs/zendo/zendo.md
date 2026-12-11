@@ -28,6 +28,8 @@ children:
   - "agent-profiles.md"
   - "profile-files.md"
   - "profile-errors.md"
+  - "repo-config.md"
+  - "repo-consent.md"
   - "trust.md"
   - "trust-records.md"
   - "questions.md"

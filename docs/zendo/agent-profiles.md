@@ -1,20 +1,20 @@
 ---
-status: "implemented"
-approved: "2026-11-20"
-revision: "5"
-date: "2026-11-20"
+status: "approved"
+approved: "2026-12-11"
+revision: "6"
+date: "2026-12-11"
 parent: "zendo.md"
 prev: "envrc.md"
 next: "profile-files.md"
 level: "the profiles of the agent environment: their tables, their selection by flag or by folder, and the threads that they own"
-note: "Draft from the decisions of the user on 2026-11-19 in chat. Approved by the user on 2026-11-20. Revision 2: each profile keeps threads of its own in place of the refusal of PROFILE-4 (the user, 2026-11-20). Revision 3: PROFILE-8, the name of the profile in the top line (the user, 2026-11-20). Revision 4, after the code review of 2026-11-20: the commands that check the machine go on without a profile that is not there (PROFILE-3; the user, 2026-11-20); PROFILE-9 and PROFILE-10 are fixes of the agent. The user approved revision 4 on 2026-11-20 in chat. Revision 5, approved by the user on 2026-11-30 in chat: a profile is a file over the config, and its variables are its `[env]` (PROFILE-1, PROFILE-3, PROFILE-5, PROFILE-9 changed; profile-files.md, profile-errors.md)."
+note: "Draft from the decisions of the user on 2026-11-19 in chat. Approved by the user on 2026-11-20. Revision 2: each profile keeps threads of its own in place of the refusal of PROFILE-4 (the user, 2026-11-20). Revision 3: PROFILE-8, the name of the profile in the top line (the user, 2026-11-20). Revision 4, after the code review of 2026-11-20: the commands that check the machine go on without a profile that is not there (PROFILE-3; the user, 2026-11-20); PROFILE-9 and PROFILE-10 are fixes of the agent. The user approved revision 4 on 2026-11-20 in chat. Revision 5, approved by the user on 2026-11-30 in chat: a profile is a file over the config, and its variables are its `[env]` (PROFILE-1, PROFILE-3, PROFILE-5, PROFILE-9 changed; profile-files.md, profile-errors.md). Revision 6 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): PROFILE-5 names the variables of the repository file and of the overrides files (REPO-7)."
 ---
 
 # Agent profiles
 
 A profile is a named set of environment variables for the agents, for example the config folders
-of a work account. The selected profile is the highest source of the
-[agent environment](agent-env.md).
+of a work account. The selected profile is a source of the
+[agent environment](agent-env.md), under the repository file and the overrides files.
 
 ## Profiles and their selection
 
@@ -38,7 +38,8 @@ nearest folder that contains the root of the main checkout. Without a match, no 
 The main checkout decides, so a worktree outside the repository gets the profile of its
 repository.
 
-The variables for the agents are only in `[env]` of a profile file. A variable is a text, a number,
+The variables for the agents are only in `[env]` of a profile file, of the repository file and of
+the overrides files (REPO-7). A variable is a text, a number,
 `true` or `false`. `--agent` selects the kind of the agent (Claude or Codex); the profile selects the
 variables, and the two are independent. A profile is a file that can set any setting of the config: see
 [The file of a profile](profile-files.md).
@@ -88,7 +89,7 @@ reach its thread in every profile.
 
 | ID        | Pattern    | Requirement | Source |
 | --------- | ---------- | ----------- | ------ |
-| PROFILE-5 | Ubiquitous | The environment variables for the agents shall be only in the table `[env]` of a profile file. | User, 2026-11-19; User, 2026-11-30 |
+| PROFILE-5 | Ubiquitous | The environment variables for the agents shall be only in the table `[env]` of a profile file, of the repository file and of the overrides files (REPO-7). | User, 2026-11-19; User, 2026-11-30; User, 2026-12-11 |
 | PROFILE-6 | Ubiquitous | A thread that zendo recorded without a profile shall count as a thread without a profile. | PROFILE-4 |
 | PROFILE-7 | Event      | When the user runs `zendo doctor` or `zendo setup` with `--profile <name>`, the command shall check the agents with that profile. | ENV-1 |
 | PROFILE-8 | State      | While a profile is selected, the system shall show its name at the left end of the top line, before the branch, as a badge in the blue of the theme. | User, 2026-11-20 |

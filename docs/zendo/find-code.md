@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-12-11"
-revision: "1"
+revision: "2"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "find-regex.md"
 next: "find-sort.md"
 level: "which files each mode of the find panel shows, the search in the text of code, and the rules of the config"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Replaces FIND-29 of find-modes.md."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Replaces FIND-29 of find-modes.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): the settings come from the layers of repo-config.md."
 ---
 
 # Find: code and the rules of the modes
@@ -29,7 +29,7 @@ by path. Design: an ID (FIND-32) is found in the text of both.
 
 ## The rules of the config
 
-The table `[find]` in `~/.zendo/config.toml` adds rules. Each rule has a list of extensions `ext`,
+The table `[find]` of the settings ([Settings of a repository](repo-config.md)) adds rules. Each rule has a list of extensions `ext`,
 without the dot, and a list of globs `glob`.
 Design: a glob matches the whole path from the root of the repository, `*` within one folder and
 `**` across folders (FIND-56).
@@ -62,8 +62,8 @@ Docs and in Code. An include of Notes does not make a note: `?`, the
 | ------- | ---------- | ----------- | ------ |
 | FIND-49 | State      | While the panel is in Code mode, the system shall, by default (FIND-55), search the code files by path and by text, the other text files that are not markdown by path and for an ID only, and list the recent ones for an empty query. | User, 2026-12-10; Design |
 | FIND-50 | Ubiquitous | The system shall count as code each file, other than a markdown file, whose whole name or the longest end of whose name after a `.` is an extension of a syntax that zendo knows, with the plugins, other than Markdown and Plain Text. | User, 2026-12-10 |
-| FIND-51 | Optional   | Where `[find.<mode>]` of the config has `include` or `exclude`, the system shall search by path and by text in that mode each file that `include` matches, unless an exclude wins (FIND-55), and keep out of the mode each file that `exclude` matches. | User, 2026-12-10 |
-| FIND-52 | Optional   | Where `[find]` of the config has `exclude`, the system shall show a file that it matches in no mode and not in the recent files. | User, 2026-12-10; Design |
+| FIND-51 | Optional   | Where `[find.<mode>]` of the settings has `include` or `exclude`, the system shall search by path and by text in that mode each file that `include` matches, unless an exclude wins (FIND-55), and keep out of the mode each file that `exclude` matches. | User, 2026-12-10 |
+| FIND-52 | Optional   | Where `[find]` of the settings has `exclude`, the system shall show a file that it matches in no mode and not in the recent files. | User, 2026-12-10; Design |
 | FIND-53 | Ubiquitous | The system shall show a file in each mode whose rules take it, and search its text in each of them that takes its text. | User, 2026-12-10 |
 | FIND-54 | Ubiquitous | The system shall show each file at most one time in All mode, whatever modes the file is in. | User, 2026-12-10 |
 
@@ -106,15 +106,10 @@ FIND-54)
 | ------- | ---------- | ----------- | ------ |
 | FIND-55 | Ubiquitous | The system shall apply the rules to the files of the walk (FIND-16) in this order, the first that matches wins: `[find] exclude`, `[find.<mode>] exclude`, `[find.<mode>] include`, the default of the mode. | User, 2026-12-10 |
 | FIND-56 | Ubiquitous | The system shall match an `ext` of a rule as FIND-50 matches the extensions of a syntax, and a glob against the whole path from the root, a note of the notes repo as `notes/…`. | Design |
-| FIND-57 | Event      | When the find panel opens, the system shall read the syntaxes and the rules of `[find]` again, off the UI thread. | Design |
+| FIND-57 | Event      | When the find panel opens, the system shall read the syntaxes and `[find]` of each layer of the settings again (REPO-1, REPO-6), off the UI thread. | Design |
 | FIND-58 | Ubiquitous | The system shall not count a file that an include puts in Notes mode as a note for `?`, the note to spec, and the notes by age. | Design |
 
 Tests that verify detailed requirements: `the_first_rule_wins` (FIND-55),
 `a_rule_matches_a_long_extension_and_a_note` (FIND-56), `a_new_plugin_counts_at_the_next_open`
 (FIND-57), `an_included_file_is_not_a_note` (FIND-58).
 
-## Open points
-
-| Open question | Affects | Answered by |
-| ------------- | ------- | ----------- |
-| Does a repository need its own rules, in `project-structure.toml`, beside the rules of the user? | FIND-51, FIND-52 | User |

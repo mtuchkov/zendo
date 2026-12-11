@@ -1,13 +1,13 @@
 ---
 status: "approved"
-approved: "2026-12-01"
-revision: "2"
-date: "2026-11-30"
+approved: "2026-12-11"
+revision: "3"
+date: "2026-12-11"
 parent: "zendo.md"
 prev: "profile-files.md"
-next: "trust.md"
+next: "repo-config.md"
 level: "an error in a setting of the config or of a profile file: which settings fall back, which are strict, what zendo and zendo doctor show"
-note: "From the requests of the user on 2026-11-30 in chat: a setting falls back on an error only when it changes the state of zendo itself, and any other fallback needs a requirement that gives its reason; a strict error shows in red and in zendo doctor; doctor may start an agent without the variables of a broken profile after a question. Approved by the user on 2026-11-30 in chat. Revision 2, after the review of the code on 2026-11-30: a line with an error in a strict setting is an error of the setting; `hint_models` is strict; `[env]` in the config is a notice (PROFILE-24). The user approved revision 2 on 2026-12-01 in chat."
+note: "From the requests of the user on 2026-11-30 in chat: a setting falls back on an error only when it changes the state of zendo itself, and any other fallback needs a requirement that gives its reason; a strict error shows in red and in zendo doctor; doctor may start an agent without the variables of a broken profile after a question. Approved by the user on 2026-11-30 in chat. Revision 2, after the review of the code on 2026-11-30: a line with an error in a strict setting is an error of the setting; `hint_models` is strict; `[env]` in the config is a notice (PROFILE-24). The user approved revision 2 on 2026-12-01 in chat. Revision 3 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): PROFILE-20 checks every layer (REPO-1). PROFILE-21 leaves out the variables of each layer with the error."
 ---
 
 # Errors of the settings of a profile
@@ -35,12 +35,13 @@ in the config is no error of a setting: the config holds no variables of the age
 names the table and uses it nowhere.
 
 **The message.** At its start zendo shows each such error in red: the setting, its file and line,
-and the feature that is off. `zendo doctor` checks the config and the profile file of the run, by
-`--profile` or by `[profile_dirs]`, and explains each error with its fix.
+and the feature that is off. `zendo doctor` checks the config, the profile file of the run, by
+`--profile` or by `[profile_dirs]`, and the other layers (REPO-1), and explains each error with its fix.
 
 A strict setting falls back only where a requirement of its own allows it and gives the reason.
 One does: the checks of `zendo doctor` need an agent, so with an error in `env` doctor asks in the
-terminal whether to start the agent without the variables of the profile, and says that it did.
+terminal whether to start the agent without the variables of the layers with the error, and says
+that it did.
 
 Only a setting that is not there passes the choice on to the config, then to the default.
 
@@ -52,8 +53,8 @@ Only a setting that is not there passes the choice on to the config, then to the
 | PROFILE-15 | Unwanted   | If a setting of zendo itself, which changes only the screen, the sounds, the keys or the own files of zendo, has an error in a profile file, then the system shall use the setting of the config, else the default, and shall name the error. | User, 2026-11-30 |
 | PROFILE-16 | State      | While the `notes` of a run has an error, the system shall show the error in the float of a new note in place of the note, and shall save no note. | User, 2026-11-30 |
 | PROFILE-19 | Event      | When zendo starts with a strict setting that has an error, the system shall show the error in red, with the setting, its file and line, and the feature that is off. | User, 2026-11-30 |
-| PROFILE-20 | Event      | When the user runs `zendo doctor`, the system shall check the config and the profile file of the run, and shall explain each error of a strict setting: the setting, its file and line, the feature that is off, and the fix. | User, 2026-11-30 |
-| PROFILE-21 | Event      | When `zendo doctor` would start an agent while the `env` of the run has an error, the system shall ask in the terminal whether to start it without the variables of the profile, start it so only after the answer `y`, and say so in its output; without a terminal or with another answer, it shall start no agent. | User, 2026-11-30 |
+| PROFILE-20 | Event      | When the user runs `zendo doctor`, the system shall check the config, the profile file of the run and the other layers (REPO-1), and shall explain each error of a strict setting: the setting, its file and line, the feature that is off, and the fix. | User, 2026-11-30 |
+| PROFILE-21 | Event      | When `zendo doctor` would start an agent while the `env` of the run has an error, the system shall ask in the terminal whether to start it without the variables of the layers with the error, start it so only after the answer `y`, and say so in its output; without a terminal or with another answer, it shall start no agent. | User, 2026-11-30 |
 | PROFILE-24 | Unwanted   | If the config holds a table `[env]`, then the system shall name it with the problems of the config, use it nowhere, and run every feature as without it. | PROFILE-5 |
 
 Property tests check PROFILE-14 and PROFILE-15 on generated configs and profile files, each

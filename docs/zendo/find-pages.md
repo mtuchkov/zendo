@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-12-11"
-revision: "1"
+revision: "2"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "find-sort.md"
 next: "notes-repo.md"
 level: "the order dir of the find panel: the order of the paths, its pages, and the walk with no limit"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): the settings come from the layers of repo-config.md."
 ---
 
 # Find: pages
@@ -35,7 +35,7 @@ Opening it goes on with the search, adds the next page below the list and select
 When the search reaches the end, `+` and the last row go. If the end comes with no new file, the
 selection stays on the last file.
 
-`page` is a setting of `[find]` in `~/.zendo/config.toml`. A value below 1 costs only its own
+`page` is a setting of `[find]` ([Settings of a repository](repo-config.md)). A value below 1 costs only its own
 setting (FIND-73).
 
 ## No limit on the files
