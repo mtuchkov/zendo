@@ -27,7 +27,7 @@ pub fn setup_fonts(env: &config::AgentEnv) -> bool {
     }
     use std::io::IsTerminal;
     // PROFILE-14: no agent writes a font recipe while `env` or `agent` has an error.
-    match super::agents_off(env, false, None) {
+    match super::agents_off(env, false, None, &Default::default()) {
         Some(why) => o.warn("agent", format!("{why}: no agent writes a font recipe")),
         None => drop(with_session(&env.vars, |s| recipe_step(&o, &mut std::io::stdin().lock(), std::io::stdin().is_terminal(), s, &|name| find_program(&env.vars, name)))),
     }
@@ -69,6 +69,8 @@ pub struct Session<'a> {
     pub cwd: &'a Path,
     /// The agent environment: the agent of the recipe uses the account of the profile (ENV-1).
     pub env: &'a BTreeMap<String, String>,
+    /// The answers of the user, with the terminal that each was about (CMD-32).
+    pub answers: &'a crate::setup::answers::Answers,
 }
 
 /// What the recipe step of `zendo setup fonts` did.
@@ -135,6 +137,8 @@ impl Session<'_> {
 /// yes start the session of the agent (FONT-22); no question without a terminal (FONT-26).
 pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, s: &Session, find: &dyn Fn(&str) -> Option<PathBuf>) -> Step {
     if s.check() == Ok(true) {
+        // A working recipe is the memory of a yes; a no from before no longer counts (CMD-32).
+        let _ = s.answers.forget(crate::setup::answers::FONT_RECIPE);
         o.ok("recipe", format!("works for {}", s.terminal));
         return Step::Works;
     }
@@ -142,11 +146,21 @@ pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, 
         o.hint("To teach zendo the font of your terminal, run `zendo setup fonts` in the terminal.");
         return Step::NotTerminal;
     }
-    print!("  May zendo start {} to find how {} sets its font? [y/N] ", s.program, s.terminal);
-    let _ = std::io::Write::flush(&mut std::io::stdout());
-    let mut answer = String::new();
-    let _ = input.read_line(&mut answer);
-    if !matches!(answer.trim(), "y" | "Y" | "yes") {
+    // A no for this terminal counts in place of the question (CMD-32).
+    let state = crate::setup::answers::fingerprint(&[s.terminal]);
+    let yes = !s.answers.said_no(crate::setup::answers::FONT_RECIPE, &state) && {
+        print!("  May zendo start {} to find how {} sets its font? [y/N] ", s.program, s.terminal);
+        let _ = std::io::Write::flush(&mut std::io::stdout());
+        let mut answer = String::new();
+        let _ = input.read_line(&mut answer);
+        let yes = matches!(answer.trim(), "y" | "Y" | "yes");
+        if !yes {
+            let _ = s.answers.remember(crate::setup::answers::FONT_RECIPE, &state, false);
+        }
+        yes
+    };
+    if !yes {
+        o.hint(format!("You said no for {}: zendo asks again in another terminal.", s.terminal));
         return Step::Declined;
     }
     s.start(o, find).map_or_else(|step| step, |()| s.result(o))
@@ -176,7 +190,8 @@ pub(super) fn with_session<T>(env: &BTreeMap<String, String>, f: impl FnOnce(&Se
     let kind = config::kind_of(&config::resolve_agent(None, &UserConfig::load()).0);
     let (recipes, terminal, cwd) = (recipe::path(), recipe::current_terminal(), config::config_dir());
     let _ = std::fs::create_dir_all(&cwd);
-    f(&Session { program: agent_program(kind), recipes: &recipes, terminal: &terminal, cwd: &cwd, env })
+    let answers = crate::setup::answers::Answers::of_machine();
+    f(&Session { program: agent_program(kind), recipes: &recipes, terminal: &terminal, cwd: &cwd, env, answers: &answers })
 }
 
 /// A program on the `PATH` of the agent environment `env` (ENV-1).

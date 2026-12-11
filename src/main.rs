@@ -74,9 +74,9 @@ fn parse() -> Result<Run> {
         let dir = config::data_dir();
         std::fs::create_dir_all(&dir).and_then(|()| std::env::set_current_dir(&dir)).map_err(|e| anyhow::anyhow!("cannot work in {}: {e}", dir.display()))?;
     }
-    let agents_off = matches!(a.sub, "doctor" | "setup" | "notes").then(|| doctor::agents_off_here(&env, a.sub == "doctor")).flatten();
+    let agents_off = matches!(a.sub, "doctor" | "setup" | "notes").then(|| doctor::agents_off_here(&env, a.sub == "doctor", &zendo::setup::answers::Answers::of_machine())).flatten();
     let settings = config::layers::settings_file(&config::config_path(), a.profile.as_deref());
-    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings, locks: zendo::atomic::user_locks() };
+    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings, locks: zendo::atomic::user_locks(), answers: zendo::setup::answers::Answers::of_machine() };
     Ok(match a.sub {
         "setup" if a.fonts => Run::Fonts(env),
         "setup" => Run::Setup(paths, a.agent, a.notes_repo),
@@ -168,7 +168,7 @@ async fn main() -> Result<()> {
         Run::Notes(paths, agent, action) => std::process::exit(if doctor::notes(&paths, agent, &action).await { 0 } else { 1 }),
         Run::Init(paths, agent) => std::process::exit(if doctor::init(&paths, agent) { 0 } else { 1 }),
         Run::Doctor(paths, agent, flags) => std::process::exit(if doctor::doctor(&paths, agent, flags).await { 0 } else { 1 }),
-        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force, zendo::setup::exe::dev_build()).await { 0 } else { 1 }),
+        Run::Upgrade(force) => std::process::exit(if doctor::upgrade(force, zendo::setup::exe::dev_build(), true).await { 0 } else { 1 }),
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = zendo::setup::exe::exe();
@@ -261,10 +261,12 @@ fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
 
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.
 async fn upgrade_and_restart(exe: Option<PathBuf>) {
-    if !doctor::upgrade(false, zendo::setup::exe::dev_build()).await {
+    if !doctor::upgrade(false, zendo::setup::exe::dev_build(), false).await {
         std::process::exit(1);
     }
     if let Some(exe) = exe {
+        // The new zendo asks in popups the questions that the upgrade skipped (CMD-31).
+        let _ = zendo::setup::answers::mark_upgrade(&zendo::setup::config::data_dir());
         println!();
         #[cfg(unix)]
         {
@@ -280,7 +282,9 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
 /// locks of its writes, where its start reads the keymap (WRITE-17, A3R-92).
 fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> zendo::core::app::Machine {
     let codex = Some(zendo::setup::codex_trust::home(&std::env::vars().collect(), &PathBuf::from(std::env::var_os("HOME").unwrap_or_default())));
-    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), codex, ..zendo::runtime::machine() }
+    let data = zendo::setup::config::data_dir();
+    let (answers, after_upgrade) = (Some(data.join("answers.json")), zendo::setup::answers::take_upgrade_mark(&data));
+    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), codex, answers, zendo: zendo::setup::exe::exe(), after_upgrade, ..zendo::runtime::machine() }
 }
 
 #[cfg(test)]

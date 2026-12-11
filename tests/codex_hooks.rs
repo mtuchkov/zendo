@@ -21,19 +21,32 @@ fn codex_mock() -> Command {
 fn codex_app(name: &str, config: Option<&str>) -> (PathBuf, PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-12-10-a.md", "# A\n")]);
     let home = root.join("codex-home");
-    std::fs::create_dir_all(root.join("locks")).unwrap();
     std::fs::create_dir_all(&home).unwrap();
     if let Some(text) = config {
         std::fs::write(home.join("config.toml"), text).unwrap();
     }
-    let cfg = zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(codex_mock()), shell: Some("/bin/sh".into()), ..Default::default() }, ..config_of(&root) };
-    let machine = zendo::core::app::Machine { codex: Some(home.clone()), locks: root.join("locks"), ..zendo::runtime::machine() };
-    let mut a = App::on_machine(cfg, machine).unwrap();
+    let a = app_on(&root, |m| m);
+    (root, home.join("config.toml"), a)
+}
+
+/// The app of the repository `root`, with its Codex home, its file of answers, and the mock command
+/// line as `zendo` too; `machine` changes the rest of the machine.
+fn app_on(root: &Path, machine: impl FnOnce(zendo::core::app::Machine) -> zendo::core::app::Machine) -> App {
+    std::fs::create_dir_all(root.join("locks")).unwrap();
+    let cfg = zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(codex_mock()), shell: Some("/bin/sh".into()), ..Default::default() }, ..config_of(root) };
+    let base = zendo::core::app::Machine {
+        codex: Some(root.join("codex-home")),
+        locks: root.join("locks"),
+        answers: Some(root.join("answers.json")),
+        zendo: Some(env!("CARGO_BIN_EXE_zendo-mock-cli").into()),
+        ..zendo::runtime::machine()
+    };
+    let mut a = App::on_machine(cfg, machine(base)).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.open_panel();
     a.switch_session(0);
     a.focus_on(Focus::Claude);
-    (root, home.join("config.toml"), a)
+    a
 }
 
 fn config_of(root: &Path) -> zendo::core::app::Config {
@@ -97,10 +110,10 @@ async fn a_popup_asks_to_trust_the_hooks_of_zendo() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// CODEXCLI-6: *not now* starts Codex without the hooks, and the config stays.
+// CODEXCLI-6: *no* starts Codex without the hooks, and the config stays.
 #[tokio::test(flavor = "multi_thread")]
-async fn not_now_starts_codex_without_the_hooks() {
-    let (root, config, mut a) = codex_app("codex-hooks-not-now", Some(USER));
+async fn no_starts_codex_without_the_hooks() {
+    let (root, config, mut a) = codex_app("codex-hooks-no", Some(USER));
     ctrl(&mut a, 'o');
     wait(&mut a, popup);
     typ(&mut a, "n");
@@ -143,6 +156,127 @@ async fn trust_in_codex_opens_its_review_in_f5() {
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, |a| a.terminal_text(f5).contains("mock cli: -c hooks."));
     wait(&mut a, |a| a.terminal_text(0).contains("resume s1"));
+    a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CMD-32, CODEXCLI-6: after *no*, the popup does not come again until the hooks of zendo or the
+// records of trust in the Codex config change.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_is_kept_until_the_trust_changes() {
+    let (root, config, mut a) = codex_app("codex-hooks-no-kept", Some(USER));
+    ctrl(&mut a, 'o');
+    wait(&mut a, popup);
+    typ(&mut a, "n");
+    wait(&mut a, |a| a.terminal_text(0).contains("resume s1"));
+    a.stop_all();
+    drop(a);
+    let mut b = app_on(&root, |m| m);
+    ctrl(&mut b, 'o');
+    wait(&mut b, |b| b.terminal_text(0).contains("resume s1"));
+    assert!(!popup(&b), "the same state: no popup");
+    assert!(!b.terminal_text(0).contains("hooks."), "{}", b.terminal_text(0));
+    b.stop_all();
+    drop(b);
+    std::fs::write(&config, format!("{USER}\n[hooks.state.\"/<session-flags>/config.toml:stop:0:0\"]\ntrusted_hash = \"sha256:1\"\n")).unwrap();
+    let mut c = app_on(&root, |m| m);
+    ctrl(&mut c, 'o');
+    wait(&mut c, popup);
+    c.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The popup of the font recipe is open.
+fn recipe_popup(a: &App) -> bool {
+    a.overlays.has(Overlay::RecipeQuestion)
+}
+
+// CMD-31: after the upgrade of the top bar, zendo asks in popups the questions that the upgrade
+// skipped: the trust of the hooks of zendo, where yes records it, and the font recipe, where yes
+// runs `zendo setup fonts` in the `F5` terminal.
+#[tokio::test(flavor = "multi_thread")]
+async fn after_the_upgrade_of_the_top_bar_zendo_asks_what_it_skipped() {
+    let (root, config, a) = codex_app("codex-hooks-after-upgrade", Some(USER));
+    assert!(!popup(&a) && !recipe_popup(&a), "no question at a start that follows no upgrade");
+    drop(a);
+    let recipes = root.join("terminal-fonts.toml");
+    let mut b = app_on(&root, |m| zendo::core::app::Machine { after_upgrade: true, fonts: (Vec::new(), recipes.clone(), "test-term".into()), ..m });
+    wait(&mut b, |b| popup(b) && recipe_popup(b));
+    while popup(&b) || recipe_popup(&b) {
+        typ(&mut b, "y");
+        b.tick();
+    }
+    wait(&mut b, |_| trusted(&config));
+    let f5 = zendo::session::shell(0);
+    wait(&mut b, |b| b.terminal_text(f5).contains("mock cli: setup fonts"));
+    // The F5 shell has a terminal of its own: `zendo setup fonts` gets the one of the popup.
+    wait(&mut b, |b| b.terminal_text(f5).contains("zendo terminal: test-term"));
+    b.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Start the app of `root` again, as a new zendo.
+fn again(root: &Path) -> App {
+    app_on(root, |m| m)
+}
+
+// CMD-32: a yes is not kept: when the record of trust goes, the popup comes again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_trust_brings_the_popup_again() {
+    let (root, config, mut a) = codex_app("codex-hooks-removed", Some(USER));
+    ctrl(&mut a, 'o');
+    wait(&mut a, popup);
+    typ(&mut a, "y");
+    wait(&mut a, |_| trusted(&config));
+    a.stop_all();
+    drop(a);
+    std::fs::write(&config, USER).unwrap();
+    let mut b = again(&root);
+    ctrl(&mut b, 'o');
+    wait(&mut b, popup);
+    b.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CMD-32: a kept no goes when a check finds the hooks trusted, as after a trust in Codex; when the
+// trust goes again, the popup comes again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_no_goes_when_codex_trusts_the_hooks() {
+    let (root, config, mut a) = codex_app("codex-hooks-no-then-trust", Some(USER));
+    ctrl(&mut a, 'o');
+    wait(&mut a, popup);
+    typ(&mut a, "n");
+    wait(&mut a, |a| a.terminal_text(0).contains("resume s1"));
+    a.stop_all();
+    drop(a);
+    zendo::setup::codex_trust::record(&root.join("locks"), &config).unwrap();
+    let mut b = again(&root);
+    ctrl(&mut b, 'o');
+    wait(&mut b, |b| b.terminal_text(0).contains("hooks.SessionStart="));
+    b.stop_all();
+    drop(b);
+    std::fs::write(&config, USER).unwrap();
+    let mut c = again(&root);
+    ctrl(&mut c, 'o');
+    wait(&mut c, popup);
+    c.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CMD-31: without a Codex home, the start after the upgrade asks nothing about Codex and makes no
+// Codex config.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_codex_no_question_after_the_upgrade() {
+    let root = repo("codex-hooks-upgrade-no-codex", &[("docs/notes/2026-12-10-a.md", "# A\n")]);
+    let recipes = root.join("terminal-fonts.toml");
+    let mut a = app_on(&root, |m| zendo::core::app::Machine { after_upgrade: true, fonts: (Vec::new(), recipes.clone(), "test-term".into()), ..m });
+    wait(&mut a, recipe_popup);
+    for _ in 0..20 {
+        a.tick();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!popup(&a), "no question about Codex");
+    assert!(!root.join("codex-home").exists());
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

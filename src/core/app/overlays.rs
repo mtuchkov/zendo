@@ -31,6 +31,8 @@ pub enum Overlay {
     FilePrompt,
     /// The question whether Codex may trust the hooks of zendo (CODEXCLI-6).
     CodexTrust,
+    /// The question of the font recipe after the upgrade of the top bar (CMD-31).
+    RecipeQuestion,
 }
 
 /// The panel that has the keys (ACTIVE-1): the top overlay, else the pane in focus.
@@ -112,7 +114,7 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 10] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 11] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
@@ -124,6 +126,7 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 10] {
         (Overlay::ExternalQuestion, app.docs.writer().asks_external()),
         (Overlay::Conflict, app.docs.conflicts().shown().is_some()),
         (Overlay::CodexTrust, app.machine.codex.asking()),
+        (Overlay::RecipeQuestion, app.machine.codex.asking_recipe()),
     ]
 }
 

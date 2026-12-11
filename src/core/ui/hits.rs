@@ -67,6 +67,7 @@ impl Frame<'_> {
         out.extend(self.conflict_explain.map(|button| (button, Target::ConflictExplain)));
         out.extend(self.music_answers.into_iter().flat_map(|(keep, off)| [(keep, Target::MusicAnswer(true)), (off, Target::MusicAnswer(false))]));
         out.extend(self.codex_answers.iter().map(|(area, answer)| (*area, Target::CodexAnswer(*answer))));
+        out.extend(self.recipe_answers.into_iter().flat_map(|(yes, no)| [(yes, Target::RecipeAnswer(true)), (no, Target::RecipeAnswer(false))]));
         out
     }
 }

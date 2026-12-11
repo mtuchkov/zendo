@@ -235,6 +235,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", &music_question(app), answers(app, "keep on", "turn off")),
             Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
             Overlay::CodexTrust => fr.codex_answers = super::codex_trust::draw(f, app, &theme, r),
+            Overlay::RecipeQuestion => fr.recipe_answers = question(f, &theme, r, " font ", &recipe_question(app), answers(app, "yes", "no")),
             Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
             // The question about the text of the float has the colors of the float.
             Overlay::ExternalQuestion => {
@@ -252,6 +253,11 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
 pub(super) fn music_question(app: &App) -> String {
     let stops = app.keys.key(crate::keys::Pane::Global, "music").map_or("The [music] button stops and starts".to_string(), |key| format!("The [music] button and {key} stop and start"));
     format!("zendo plays calm lofi music that it makes itself. Keep it on at each start? {stops} it any time.")
+}
+
+/// The question of the font recipe after the upgrade of the top bar (CMD-31).
+pub(super) fn recipe_question(_app: &App) -> String {
+    "zendo cannot set the font of this terminal yet. Run `zendo setup fonts` in F5, where an agent finds how?".to_string()
 }
 
 /// The two answers of a question, each with its key of the keymap (KEYMAP-11).

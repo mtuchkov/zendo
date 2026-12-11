@@ -2,6 +2,7 @@
 //! CODEXCLI-11): doctor reports it; `--fix` asks in a terminal and records it, and skips it when no
 //! one can answer, as in an upgrade or a piped installer.
 use super::*;
+use crate::setup::answers::{Answers, CODEX_TRUST};
 
 /// What `--fix` may do: nothing (no `--fix`), ask the user with `Ask`, or nothing as no one can
 /// answer.
@@ -12,8 +13,9 @@ pub enum Fix<'a> {
 }
 
 /// Report the trust of the hooks of zendo in the Codex config of the agents `env`, and repair it
-/// with `fix`. Without a Codex home there is no line.
-pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, fix: Fix, o: &mut Out) {
+/// with `fix`. An answer in `answers` for the same state counts in place of a question (CMD-32).
+/// Without a Codex home there is no line.
+pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers: &Answers, fix: Fix, o: &mut Out) {
     let process = PathBuf::from(agent_var(env, "HOME").unwrap_or_default());
     let codex = agent_var(env, "CODEX_HOME").map_or_else(|| process.join(".codex"), PathBuf::from);
     if !codex.is_dir() {
@@ -21,14 +23,19 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, fix: Fix
     }
     let config = codex.join("config.toml");
     if crate::setup::codex_trust::is_trusted(&config) {
+        // The record of trust is the memory of a yes; a no from before no longer counts (CMD-32).
+        let _ = answers.forget(CODEX_TRUST);
         return o.ok("Codex hooks", "Codex trusts the hooks of zendo");
     }
+    let state = crate::setup::codex_trust::state(&std::fs::read_to_string(&config).unwrap_or_default());
     let agreed = match fix {
         Fix::No => return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: `zendo doctor --fix` in a terminal records the trust"),
+        _ if answers.said_no(CODEX_TRUST, &state) => return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: you said no; zendo asks again when its hooks or the trust in the Codex config change"),
         Fix::NoTerminal => return o.warn("Codex hooks", "Codex does not trust the hooks of zendo; no one can answer here, so run `zendo doctor --fix` in a terminal"),
         Fix::Ask(ask) => ask(),
     };
     if !agreed {
+        let _ = answers.remember(CODEX_TRUST, &state, false);
         return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: not recorded");
     }
     match crate::setup::codex_trust::record(locks, &config) {

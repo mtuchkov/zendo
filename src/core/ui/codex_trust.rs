@@ -7,7 +7,7 @@ use crate::core::codex_trust::Answer;
 const TEXT: &str = "Codex runs the hooks of zendo only when its config trusts them. With them, zendo sees the state of Codex and closes the forks when Codex starts a new conversation. Trust them?";
 
 /// The answers, with the action of the keymap of each.
-const ANSWERS: [(&str, &str, Answer); 3] = [("trust", "yes", Answer::Trust), ("trust in Codex", "other", Answer::InCodex), ("not now", "no", Answer::NotNow)];
+const ANSWERS: [(&str, &str, Answer); 3] = [("trust", "yes", Answer::Trust), ("trust in Codex", "other", Answer::InCodex), ("no", "no", Answer::No)];
 
 /// The label of each answer: `[ trust · y ]`.
 fn labels(app: &App) -> Vec<(String, Answer)> {

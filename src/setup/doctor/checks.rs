@@ -31,7 +31,7 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
         (true, true) => Fix::Ask(&mut ask),
         (true, false) => Fix::NoTerminal,
     };
-    codex_hooks::codex_hooks(&env, &paths.locks, fix, &mut o);
+    codex_hooks::codex_hooks(&env, &paths.locks, &paths.answers, fix, &mut o);
     let pending: Vec<Change> = user_changes(&user_files(&paths.env.vars)).into_iter().chain(project_changes(&paths.root, &agent)).collect();
     for c in &pending {
         o.warn(c.label, format!("not up to date: {}", c.what));

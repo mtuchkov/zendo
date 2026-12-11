@@ -47,26 +47,32 @@ pub(super) fn check_profile_file(env: &config::AgentEnv, config: &Path, o: &Out)
 /// Why no agent starts in this run, or None (PROFILE-14). With an error in `env`, `zendo doctor`
 /// asks in `terminal` whether to start the agents of its checks without the variables of the
 /// profile, and they start only after `y` (PROFILE-21); with an error in `agent`, nothing starts.
-pub fn agents_off(env: &config::AgentEnv, doctor: bool, terminal: Option<Terminal>) -> Option<String> {
+/// An answer in `answers` for the same profile and error counts in place of the question (CMD-32).
+pub fn agents_off(env: &config::AgentEnv, doctor: bool, terminal: Option<Terminal>, answers: &crate::setup::answers::Answers) -> Option<String> {
     let (k, said) = env.agents_error()?;
     if k == "agent" {
         return Some(said.clone());
     }
     let Some(t) = terminal.filter(|_| doctor) else { return Some(said.clone()) };
     let profile = env.profile.as_deref().unwrap_or("");
+    let state = crate::setup::answers::fingerprint(&[profile, said]);
+    if let Some(yes) = answers.get(crate::setup::answers::PROFILE_ENV, &state) {
+        return (!yes).then(|| said.clone());
+    }
     let _ = write!(t.out, "zendo: {said}\n  Start the agents of the checks without the variables of the profile {profile}? [y/N] ");
     let _ = t.out.flush();
     let mut answer = String::new();
     let yes = t.input.read_line(&mut answer).is_ok() && matches!(answer.trim().to_lowercase().as_str(), "y" | "yes");
+    let _ = answers.remember(crate::setup::answers::PROFILE_ENV, &state, yes);
     (!yes).then(|| said.clone())
 }
 
 /// `agents_off` with the terminal of zendo, when it has one: stdin and stderr.
-pub fn agents_off_here(env: &config::AgentEnv, doctor: bool) -> Option<String> {
+pub fn agents_off_here(env: &config::AgentEnv, doctor: bool, answers: &crate::setup::answers::Answers) -> Option<String> {
     let (stdin, mut err) = (std::io::stdin(), std::io::stderr());
     let mut input = stdin.lock();
     let terminal = (stdin.is_terminal() && err.is_terminal()).then_some(Terminal { input: &mut input, out: &mut err });
-    agents_off(env, doctor, terminal)
+    agents_off(env, doctor, terminal, answers)
 }
 
 /// What doctor says about the agents of its checks: none start, or they start without the

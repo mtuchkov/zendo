@@ -86,3 +86,16 @@ fn a_config_that_is_not_utf8_stays() {
     assert!(record(&d.join("locks"), &config).is_err());
     assert_eq!(std::fs::read(&config).unwrap(), bytes);
 }
+
+// CMD-32: the state of the trust is the hashes of the hooks of zendo and the records of trust in the
+// config: it changes when a record comes, goes or changes, and when a hook of zendo changes.
+#[test]
+fn the_state_of_the_trust_follows_the_hooks_and_the_records() {
+    let none = state(USER);
+    assert_eq!(state(USER), none);
+    let trusted = with_trust(USER).unwrap();
+    assert_ne!(state(&trusted), none, "a record came");
+    assert_ne!(state(&trusted.replacen("sha256:", "sha256:0", 1)), state(&trusted), "a record changed");
+    let other_hooks = [("/<session-flags>/config.toml:stop:0:0".to_string(), "sha256:1".to_string())];
+    assert_ne!(state_with(&other_hooks, USER), none, "the hooks of zendo changed");
+}

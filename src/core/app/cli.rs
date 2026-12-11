@@ -249,6 +249,8 @@ fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
 
 #[path = "codex_hooks.rs"]
 pub(crate) mod codex_hooks;
+#[path = "codex_keys.rs"]
+pub(crate) mod codex_keys;
 #[path = "cli_forks.rs"]
 mod forks;
 pub(crate) use forks::*;

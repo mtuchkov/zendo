@@ -177,12 +177,18 @@ const KNOWN: [(&str, &str); 6] = [
 pub fn terminal(var: &dyn Fn(&str) -> Option<String>) -> String {
     let get = |k: &str| var(k).filter(|v| !v.is_empty());
     let known = || KNOWN.iter().find(|(k, _)| get(k).is_some()).map(|(_, n)| n.to_string());
-    get("TERM_PROGRAM").map(|p| p.to_lowercase()).or_else(known).or_else(|| get("TERM")).unwrap_or_else(|| "unknown".into())
+    // A shell of zendo has a terminal of its own; zendo names the one of the user (CMD-31).
+    get("ZENDO_TERMINAL").or_else(|| get("TERM_PROGRAM").map(|p| p.to_lowercase())).or_else(known).or_else(|| get("TERM")).unwrap_or_else(|| "unknown".into())
 }
 
 /// The terminal of this process.
 pub fn current_terminal() -> String {
     terminal(&|k| std::env::var(k).ok())
+}
+
+/// The recipe of `terminal` in the file `recipes` is there and works.
+pub fn works(recipes: &Path, terminal: &str) -> bool {
+    Recipes::load(recipes).ok().and_then(|all| all.get(terminal).map(|r| r.check(&on_path).is_ok())).unwrap_or(false)
 }
 
 /// The program is on the `PATH`.

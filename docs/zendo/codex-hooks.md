@@ -23,19 +23,20 @@ the session (*works*, *waits*, *idle*) and the start of a new conversation (FORK
 **Trust.** Codex runs a hook only when its config, `$CODEX_HOME/config.toml` (by default
 `~/.codex/config.toml`), holds the hash of that hook in the table `hooks.state`. Before zendo starts
 Codex, it computes the hashes of its hooks as Codex does and looks for them there. When one is
-missing, a popup asks the user: trust the hooks of zendo, trust them in Codex, or not now.
+missing, a popup asks the user: trust the hooks of zendo, trust them in Codex, or no.
 
 - *Trust*: zendo adds its entries to `hooks.state` and keeps the rest of the file, its comments
   and its order as they are. Codex writes the same entries when the user trusts a hook in its own
   review.
 - *Trust in Codex*, or a record that fails: zendo opens Codex with its hooks in the `F5` terminal.
   Codex shows its review of the hooks, and zendo tells the user to choose to trust them there.
-- *Not now*: Codex starts without the hooks of zendo, as before.
+- *No*: Codex starts without the hooks of zendo, as before. The popup comes again only when the
+  hooks of zendo or the records of trust change (CMD-32).
 
 **Doctor.** `zendo doctor` reports whether Codex trusts the hooks of zendo. `zendo doctor --fix`
-asks the user in a terminal and records the trust when the user agrees. The upgrade and the
-installer run `zendo doctor --fix` with no one to answer: then it skips this repair and shows the
-command that does it.
+asks the user in a terminal and records the trust when the user agrees. Without a terminal, as in
+the installer and the upgrade of the top bar, it skips this repair and shows the command that does
+it ([Upgrade](cli/upgrade.md)).
 
 **Deviations (ZENDO-10).** Codex runs the hook of a new conversation only at its first question,
 so after `/clear` or `/new` in Codex the forks close at that question. The prompts and the answers

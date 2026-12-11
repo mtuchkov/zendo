@@ -78,6 +78,9 @@ fn main() {
     let _ = terminal::enable_raw_mode();
     let args: Vec<String> = std::env::args().skip(1).collect();
     print!("mock cli: {}\r\n", args.join(" "));
+    if let Ok(terminal) = std::env::var("ZENDO_TERMINAL") {
+        print!("zendo terminal: {terminal}\r\n");
+    }
     let codex = args.iter().any(|a| a == "-c");
     if let Some(id) = args.iter().skip_while(|a| *a != "--resume" && *a != "resume").nth(1) {
         session_start(id, "resume");

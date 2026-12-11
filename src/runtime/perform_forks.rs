@@ -22,13 +22,36 @@ pub fn perform(ask: ForkAsk, root: &Path) -> Vec<Msg> {
     vec![Msg::Forks(told)]
 }
 
-/// The answer to a question about the Codex config, from the disk (CODEXCLI-6, CODEXCLI-7).
+/// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,
+/// CMD-32). A trust or a working recipe that a check finds is the memory of a yes: a no from before
+/// goes.
 pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
     use crate::core::codex_trust::{Ask, Told};
-    use crate::setup::codex_trust::{is_trusted, record};
+    use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
+    let answers = |path: Option<PathBuf>| path.map_or_else(Answers::none, Answers::at);
     let told = match ask {
-        Ask::Check { config, start } => Told::Checked { trusted: is_trusted(&config), start },
-        Ask::Record { config, start } => Told::Recorded { error: record(locks, &config).err().map(|e| e.to_string()), start },
+        Ask::Check { config, needs_home: true, .. } if !config.parent().is_some_and(Path::is_dir) => Told::NoCodex,
+        Ask::Check { config, answers: path, .. } => {
+            let text = std::fs::read_to_string(&config).unwrap_or_default();
+            let (trusted, state, kept) = (crate::setup::codex_trust::trusts(&text), crate::setup::codex_trust::state(&text), answers(path));
+            if trusted {
+                let _ = kept.forget(CODEX_TRUST);
+            }
+            Told::Checked { trusted, said_no: kept.said_no(CODEX_TRUST, &state), state }
+        }
+        Ask::Record { config } => Told::Recorded { error: crate::setup::codex_trust::record(locks, &config).err().map(|e| e.to_string()) },
+        Ask::Remember { answers: path, question, state, yes } => {
+            let _ = Answers::at(path).remember(question, &state, yes);
+            return Vec::new();
+        }
+        Ask::Recipe { answers: path, recipes, terminal } => {
+            let (state, kept) = (fingerprint(&[&terminal]), answers(path));
+            let works = crate::setup::fonts::recipe::works(&recipes, &terminal);
+            if works {
+                let _ = kept.forget(FONT_RECIPE);
+            }
+            Told::Recipe { works, said_no: kept.said_no(FONT_RECIPE, &state), state, terminal }
+        }
     };
     vec![Msg::Codex(told)]
 }

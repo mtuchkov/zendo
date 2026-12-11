@@ -9,14 +9,14 @@ fn env_off(keys: &[&str]) -> config::AgentEnv {
 /// The paths of a doctor run with `env`, whose agents are off for `agents_off`.
 fn paths(env: config::AgentEnv, agents_off: Option<String>) -> Paths {
     let p = std::path::PathBuf::from("/r");
-    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml"), locks: p.join("locks") }
+    Paths { root: p.clone(), notes_dir: p.join("docs/notes"), repo_notes: p.join("docs/notes"), env, agents_off, settings: p.join("config.toml"), locks: p.join("locks"), answers: Default::default() }
 }
 
 /// The decision about the agents for `env`, with `answer` typed in a terminal, or no terminal.
 fn decide(env: &config::AgentEnv, answer: Option<&str>) -> (Option<String>, String) {
     let (mut input, mut out) = (answer.unwrap_or("").as_bytes(), Vec::new());
     let terminal = answer.is_some().then_some(Terminal { input: &mut input, out: &mut out });
-    let off = agents_off(env, true, terminal);
+    let off = agents_off(env, true, terminal, &crate::setup::answers::Answers::none());
     (off, String::from_utf8(out).unwrap())
 }
 
@@ -37,7 +37,7 @@ fn doctor_asks_before_an_agent_runs_without_the_env_of_the_profile() {
     assert_eq!(decide(&env_off(&["notes"]), None).0, None, "other settings do not stop the agents");
     // A command that is no doctor asks nothing.
     let (mut input, mut out) = ("y\n".as_bytes(), Vec::new());
-    assert!(agents_off(&env, false, Some(Terminal { input: &mut input, out: &mut out })).is_some() && out.is_empty());
+    assert!(agents_off(&env, false, Some(Terminal { input: &mut input, out: &mut out }), &crate::setup::answers::Answers::none()).is_some() && out.is_empty());
 }
 
 // PROFILE-20: doctor names each strict setting with an error, with its file, line, the feature that
@@ -85,4 +85,26 @@ fn doctor_names_the_problems_of_the_profile_file() {
     let text = o.text();
     assert!(text.contains("profiles/work.toml line 1") && text.contains("width"), "{text}");
     assert!(!text.contains("agent") && !text.contains("line 4"), "the strict ones are named as off only: {text}");
+}
+
+// CMD-32, PROFILE-21: doctor keeps the answer for the profile and its error, and asks again only
+// when one of them changes.
+#[test]
+fn doctor_asks_about_the_profile_again_only_when_its_error_changes() {
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-off-answers-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&d);
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"));
+    let ask = |env: &config::AgentEnv, typed: &str| {
+        let (mut input, mut out) = (typed.as_bytes(), Vec::new());
+        let off = agents_off(env, true, Some(Terminal { input: &mut input, out: &mut out }), &answers);
+        (off.is_none(), String::from_utf8(out).unwrap())
+    };
+    let env = env_off(&["env"]);
+    assert!(ask(&env, "y\n").0);
+    let (starts, asked) = ask(&env, "n\n");
+    assert!(starts && asked.is_empty(), "the same state: the yes counts, no question: {asked}");
+    let mut other = env_off(&["env"]);
+    other.off.insert("env".into(), "/h/.zendo/profiles/work.toml line 5: env: bad: no agent starts".into());
+    let (starts, asked) = ask(&other, "n\n");
+    assert!(!starts && asked.contains("[y/N]"), "another error: the question comes again: {asked}");
 }

@@ -43,6 +43,20 @@ fn table_in<'a>(parent: &'a mut toml_edit::Table, key: &str) -> Result<&'a mut t
     item.as_table_mut().ok_or_else(|| format!("`{key}` of the Codex config is no table"))
 }
 
+/// The state that the question of the trust is about (CMD-32): the key and the hash of each hook of
+/// zendo, and the record of trust under each key in the Codex config `text`.
+pub fn state(text: &str) -> String {
+    state_with(&crate::session::codex_hooks::entries(), text)
+}
+
+/// `state` for the hooks `entries`.
+pub fn state_with(entries: &[(String, String)], text: &str) -> String {
+    let doc = text.parse::<toml_edit::DocumentMut>().ok();
+    let record = |key: &str| doc.as_ref().and_then(|d| d.get("hooks")?.get("state")?.get(key)?.get("trusted_hash")?.as_str().map(str::to_string)).unwrap_or_default();
+    let parts: Vec<String> = entries.iter().flat_map(|(key, hash)| [key.clone(), hash.clone(), record(key)]).collect();
+    crate::setup::answers::fingerprint(&parts.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
 /// The Codex config at `config` trusts the hooks of zendo; a config that is not there does not.
 pub fn is_trusted(config: &Path) -> bool {
     std::fs::read_to_string(config).is_ok_and(|text| trusts(&text))
