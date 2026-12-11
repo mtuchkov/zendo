@@ -46,10 +46,12 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
         Some('?') => format!("? asks {} in Notes", crate::core::app::info::names(app).agent),
         Some(_) => String::new(),
     };
-    // The hint ends before `[.*]` at the end of the line.
-    super::field::draw_query(f, t, Rect { width: boxr.width.saturating_sub(6), ..boxr }, &q, Span::styled(hint, Style::new().fg(t.dim)));
+    // The hint ends before `[.*]` and the order button at the end of the line.
+    let (regex, order) = buttons_fit(boxr.width);
+    let room = if order { REGEX + ORDER } else if regex { REGEX } else { 0 };
+    super::field::draw_query(f, t, Rect { width: boxr.width.saturating_sub(room), ..boxr }, &q, Span::styled(hint, Style::new().fg(t.dim)));
     let row = Rect { y: boxr.y + 1, height: 1, ..boxr };
-    fr.find_regex = Some(draw_regex_button(f, app.docs.files().find().regex(), app.docs.files().find().bad_regex(), t, row));
+    draw_buttons(f, app, fr, t, row);
     let body = Rect { y: col.y + 5, height: col.height.saturating_sub(5), ..col };
     let (list, preview) = if w >= SIDE_BY_SIDE {
         let lw = list_width(w);
@@ -68,13 +70,45 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
 pub(crate) fn draw_regex_button(f: &mut Frame, on: bool, bad: bool, t: &Theme, row: Rect) -> Rect {
     let fg = if bad { t.del } else if on { t.acc } else { t.dim };
     let style = Style::new().fg(fg).add_modifier(if on { Modifier::BOLD } else { Modifier::empty() });
-    let r = Rect { x: row.right().saturating_sub(6), width: 4, ..row };
+    let r = Rect { x: row.right().saturating_sub(6), width: 4, ..row }.intersection(row);
     f.render_widget(Paragraph::new(Line::styled("[.*]", style)), r);
     r
 }
 
+/// The columns of the order button and the space before it.
+const ORDER: u16 = 7;
+
+/// The columns of the prompt `  / ` at the start of the query line, and of `[.*]` at its end.
+const PROMPT: u16 = 4;
+const REGEX: u16 = 6;
+
+/// Whether a query line of `width` columns has room for `[.*]`, and for the order button too, after
+/// the prompt (FIND-13).
+fn buttons_fit(width: u16) -> (bool, bool) {
+    (width >= PROMPT + REGEX, width >= PROMPT + REGEX + ORDER)
+}
+
+/// `[.*]` and the order button at the end of the query line `row`, after the prompt: a line without
+/// room for both has no order button, and one without room for `[.*]` has none (FIND-13, FIND-59).
+fn draw_buttons(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
+    let find = app.docs.files().find();
+    let (regex, order) = buttons_fit(row.width);
+    let before = Rect { width: row.width.saturating_sub(if order { ORDER } else { 0 }), ..row };
+    fr.find_regex = regex.then(|| draw_regex_button(f, find.regex(), find.bad_regex(), t, before));
+    fr.find_order = order.then(|| draw_order_button(f, find.order(), t, row));
+}
+
+/// The order button after `[.*]`: `[rank]` or `[dir]` (FIND-59). Returns its area, for the mouse.
+fn draw_order_button(f: &mut Frame, order: crate::docs::find_rules::Order, t: &Theme, row: Rect) -> Rect {
+    let label = format!("[{}]", order.name());
+    let r = Rect { x: row.right().saturating_sub(ORDER + 1), width: label.width() as u16, ..row }.intersection(row);
+    f.render_widget(Paragraph::new(Line::styled(label, Style::new().fg(t.acc2).add_modifier(Modifier::BOLD))), r);
+    r
+}
+
 /// The modes after the key hint `tab`, in the colors of the session buttons; the number of results
-/// of each mode, or `…` while the search runs (FIND-25, FIND-26, FIND-43).
+/// of each mode, or `…` while the search runs, with `+` when a limit left out matches (FIND-25,
+/// FIND-26, FIND-43, FIND-63).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     let find = app.docs.files().find();
     let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(crate::keys::Pane::List, "next_mode")), Style::new().fg(t.dim))];
@@ -84,7 +118,7 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
         } else if find.running() {
             " …".into()
         } else {
-            format!(" {}", find.counts()[i])
+            format!(" {}{}", find.counts()[i], if find.cut()[i] { "+" } else { "" })
         };
         let bg = if *m == find.mode() { t.acc } else { t.acc2 };
         spans.push(Span::styled(format!(" {}{tail} ", m.name()), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
@@ -93,16 +127,25 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     f.render_widget(Paragraph::new(Line::from(spans)), row);
 }
 
-/// The rows of the list: each file, and under a match in the text its lines; the row of the
-/// selection.
+/// The rows of the list: each file, and under a match in the text its lines; the last row that
+/// searches more (FIND-63, FIND-65); the row of the selection.
 fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, bool)> {
+    let find = app.docs.files().find();
     let mut lines = Vec::new();
-    for (i, item) in app.docs.files().find().items().iter().enumerate() {
-        let sel = i == app.docs.files().find().sel();
+    for (i, item) in find.items().iter().enumerate() {
+        let sel = i == find.sel();
         lines.push((item_row(app, t, item, sel, w as usize, now), sel));
         for s in &item.snippets {
             lines.push((snippet_line(s, t), false));
         }
+    }
+    if find.more() {
+        let sel = find.on_more();
+        // In rank the row switches to dir (FIND-63); in dir it adds the next page (FIND-65).
+        let rank = find.order() == crate::docs::find_rules::Order::Rank;
+        let text = format!("{} to search more{}", app.keys.first(crate::keys::Pane::List, "open"), if rank { " in directory order" } else { "" });
+        let line = Line::from(vec![Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)), Span::styled(text, Style::new().fg(t.dim))]);
+        lines.push((if sel { line.style(Style::new().bg(t.sel)) } else { line }, sel));
     }
     lines
 }
@@ -124,19 +167,41 @@ fn snippet_line(s: &crate::docs::grep::Snippet, t: &Theme) -> Line<'static> {
     Line::from(spans)
 }
 
-/// A row: the title, the path, and when the user opened the file (FIND-5).
+/// A row: the title, the path with its match marked in dir, and when the user opened the file
+/// (FIND-5, FIND-68).
 fn item_row(app: &App, t: &Theme, item: &FindItem, sel: bool, w: usize, now: crate::core::app::At) -> Line<'static> {
     let path = crate::core::app::info::rel(app, &item.path);
     let when = item.at.map(|at| when_label(at, now.today())).unwrap_or_default();
     let pad = w.saturating_sub(item.title.width() + path.width() + when.width() + 8);
-    let line = Line::from(vec![
+    let mut line = vec![
         Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)),
         Span::styled(item.title.clone(), Style::new().fg(t.fg).add_modifier(Modifier::BOLD)),
-        Span::styled(format!("  {path}"), Style::new().fg(t.dim)),
+        Span::raw("  "),
+    ];
+    line.extend(path_spans(&path, &item.path_hits, t));
+    line.extend([
         Span::raw(" ".repeat(pad)),
         Span::styled(when, Style::new().fg(t.dim)),
     ]);
+    let line = Line::from(line);
     if sel { line.style(Style::new().bg(t.sel)) } else { line }
+}
+
+/// The path, dim, with the byte ranges `hits` in the accent color (FIND-68).
+fn path_spans(path: &str, hits: &[(usize, usize)], t: &Theme) -> Vec<Span<'static>> {
+    let (dim, mark) = (Style::new().fg(t.dim), Style::new().fg(t.acc).add_modifier(Modifier::BOLD));
+    let mut spans = Vec::new();
+    let mut at = 0;
+    for &(a, b) in hits.iter().filter(|(a, b)| a < b && *b <= path.len() && path.is_char_boundary(*a) && path.is_char_boundary(*b)) {
+        if a < at {
+            continue;
+        }
+        spans.push(Span::styled(path[at..a].to_string(), dim));
+        spans.push(Span::styled(path[a..b].to_string(), mark));
+        at = b;
+    }
+    spans.push(Span::styled(path[at..].to_string(), dim));
+    spans
 }
 
 /// The time today, the day this week, the date before.

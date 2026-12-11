@@ -6,6 +6,10 @@ use crate::docs::grep::{self, Hit};
 
 #[path = "find_msg.rs"]
 pub(crate) mod find_msg;
+#[path = "find_pages.rs"]
+mod find_pages;
+#[path = "find_rank.rs"]
+mod find_rank;
 
 /// The most recent files that zendo keeps for a repository.
 pub(crate) const RECENT: usize = 50;
@@ -19,6 +23,8 @@ pub struct FindItem {
     pub at: Option<chrono::DateTime<Local>>,
     /// The lines with a match in the text: the first one is where `enter` opens the file.
     pub snippets: Vec<grep::Snippet>,
+    /// The byte ranges of the match in the path that the row shows, in dir (FIND-68).
+    pub path_hits: Vec<(usize, usize)>,
 }
 
 #[derive(Default)]
@@ -47,10 +53,42 @@ pub struct Find {
     running: bool,
     /// The number of rows of each mode, in the order of `FindMode::ALL`.
     counts: [usize; 4],
+    /// A limit of rank left out matches of each mode, in the order of `FindMode::ALL` (FIND-63).
+    cut: [bool; 4],
+    /// The order of the list: of the settings at each open, until the user switches it (FIND-60).
+    order: crate::docs::find_rules::Order,
+    /// The user switched the order in this open: the rules of its walk keep it.
+    switched: bool,
+    /// The files whose path matches in the pages of dir that came (FIND-74).
+    dir_paths: Vec<PathBuf>,
+    /// The search of dir reached the end of the files; None before its first page (FIND-65).
+    end: Option<bool>,
+    /// The place in the order of dir where the last page that came ended: the next page starts
+    /// there (FIND-74).
+    place: usize,
+    /// The page that the user asked for, after the last row of the list then (none: no row): its
+    /// first row is selected when it comes (FIND-66, FIND-76).
+    page_after: Option<Option<PathBuf>>,
+    /// The number of the last `more` of dir: a mode change stops the older ones (FIND-75).
+    fill: u64,
+    /// The file of the last row of the mode in view, also of a row that waits for its title.
+    last: Option<PathBuf>,
     /// The marks of a match in a line, for the preview.
     mark: Option<regex::Regex>,
     /// The files of the repository, walked when the panel opened (FIND-39); None until they come.
     files: Option<Vec<PathBuf>>,
+    /// The roots of the walk of this open and the notes folders (FIND-18, FIND-56).
+    roots: (Vec<PathBuf>, Vec<PathBuf>),
+    /// The query that the list shows: the last valid one (FIND-46).
+    searched: find_rank::Searched,
+    /// The matches of rank of that query (FIND-61).
+    ranked: find_rank::Ranked,
+    /// The rules of `[find]`: of the start, then of the walk of the last open (FIND-51 to FIND-57).
+    rules: crate::docs::find_rules::FindRules,
+    /// The number of this open of the panel: the answers of the walk of another open do not count.
+    opened: u64,
+    /// Which files are code, as the walk read the syntaxes (FIND-50).
+    code: crate::text::code_kinds::CodeKinds,
     /// The matches in the text of the query.
     hits: Vec<Hit>,
     /// The number of the query; the worker drops older ones (FIND-40).
@@ -97,9 +135,24 @@ impl Find {
         self.counts
     }
 
+    /// The order of the list (FIND-59).
+    pub fn order(&self) -> crate::docs::find_rules::Order {
+        self.order
+    }
+
     /// The files of the repository, when the walk told them (FIND-39).
     pub fn files(&self) -> Option<&[PathBuf]> {
         self.files.as_deref()
+    }
+
+    /// Which files are code, as the last walk read the syntaxes.
+    pub fn code(&self) -> &crate::text::code_kinds::CodeKinds {
+        &self.code
+    }
+
+    /// The rules of `[find]`: of the start, then of the walk of the last open.
+    pub fn rules(&self) -> &crate::docs::find_rules::FindRules {
+        &self.rules
     }
 
     /// The files with matches in the text that the search told.
@@ -110,6 +163,11 @@ impl Find {
     /// The title of the file `path` and whether it is text, when the runtime read them.
     pub fn meta_of(&self, path: &Path) -> Option<&(String, bool)> {
         self.meta.get(path)
+    }
+
+    /// The files whose title the model asked the runtime for while the panel is open.
+    pub fn asked(&self) -> &std::collections::BTreeSet<PathBuf> {
+        &self.asked
     }
 
     pub fn mark(&self) -> Option<&regex::Regex> {

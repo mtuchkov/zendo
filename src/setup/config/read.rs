@@ -245,6 +245,7 @@ pub fn read_text(text: &str) -> (UserConfig, Vec<Problem>) {
 
 /// The settings of a file as TOML reads them block by block, before the check of each setting:
 /// the settings, the problems so far, and the first line of each setting.
+#[derive(Clone)]
 pub(super) struct Raw {
     pub all: toml::Table,
     pub problems: Vec<Problem>,

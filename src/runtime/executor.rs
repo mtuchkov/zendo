@@ -71,7 +71,7 @@ impl Executor {
                 send(&out, super::abort::unless_aborted(&lane_aborts, other, |command| does(command)));
             }
         });
-        let services = std::cell::RefCell::new(Services::new(results.clone()));
+        let services = std::cell::RefCell::new(Services::new(results.clone(), context.locks.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
         #[cfg(test)]
         let senders = results.strong_count();
@@ -208,7 +208,7 @@ impl Executor {
 
     /// The look at the disk and the walk of the find panel of a test: slow services.
     #[cfg(test)]
-    pub(crate) fn slow_services(&self, look: fn(&crate::docs::disk::Look) -> crate::docs::disk::Seen, walk: crate::docs::grep::Walk) {
+    pub(crate) fn slow_services(&self, look: fn(&crate::docs::disk::Look) -> crate::docs::disk::Seen, walk: super::find::Walk) {
         self.sources.borrow_mut().set_look(look);
         self.services.borrow_mut().walk = walk;
     }

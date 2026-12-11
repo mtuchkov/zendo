@@ -315,8 +315,8 @@ async fn measure_large_document() {
     let user_config = root.join("zendo-config.toml");
     let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
     let locks = Context::new(root.clone()).locks;
-    let user = crate::setup::config::layers::load_in(&locks, &config.user_config, None).cfg;
-    crate::runtime::syntax_load::init(user.highlight.as_ref(), &crate::runtime::syntax_load::plugin_dir());
+    let user = crate::setup::config::layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
+    crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
     let (mut app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks, ..crate::runtime::machine() }, clock::now(), crate::runtime::app_identity(), false);
     let sized = crate::core::app::step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
     let rss_before = rss_mb();

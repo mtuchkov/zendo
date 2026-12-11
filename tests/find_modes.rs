@@ -41,7 +41,7 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     query(&mut a, "find");
     assert_eq!(listed(&a, &root), vec!["docs/find.md", "docs/other.md"], "Docs: by path, then by text; no note, no code");
     key(&mut a, KeyCode::Tab);
-    assert_eq!((a.docs.files().find().mode(), listed(&a, &root)), (FindMode::Code, vec!["src/find.rs".to_string()]), "Code: by path only");
+    assert_eq!((a.docs.files().find().mode(), listed(&a, &root)), (FindMode::Code, vec!["src/find.rs".to_string()]), "Code: by path and by text");
     key(&mut a, KeyCode::Tab);
     let all = listed(&a, &root);
     assert_eq!(a.docs.files().find().mode(), FindMode::All);
@@ -169,11 +169,11 @@ async fn docs_mode_has_no_notes_and_no_code() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FIND-29: Code mode lists text files that are not markdown, by path only; with an empty query the
-// recent ones.
+// FIND-49 (FIND-29 retired): Code mode lists the code files by path and by text, a text file that
+// is not code by path only; with an empty query the recent ones.
 #[tokio::test]
-async fn code_mode_finds_by_path_only() {
-    let root = repo("find-modes-code", &[("src/main.rs", "// find\n"), ("src/find.rs", "\n"), ("docs/a.md", "# A\n")]);
+async fn code_mode_finds_code_by_path_and_text() {
+    let root = repo("find-modes-code", &[("src/main.rs", "// find\n"), ("src/find.rs", "\n"), ("src/notes.txt", "find\n"), ("docs/a.md", "# A\n")]);
     let mut a = app(&root);
     a.open_file(root.join("src/main.rs"));
     a.tick();
@@ -183,7 +183,7 @@ async fn code_mode_finds_by_path_only() {
     key(&mut a, KeyCode::Tab);
     assert_eq!(listed(&a, &root), vec!["src/main.rs"], "the recent code");
     query(&mut a, "find");
-    assert_eq!(listed(&a, &root), vec!["src/find.rs"], "not the text of main.rs");
+    assert_eq!(listed(&a, &root), vec!["src/find.rs", "src/main.rs"], "the path first, then the text of main.rs, not of notes.txt");
     let _ = std::fs::remove_dir_all(&root);
 }
 

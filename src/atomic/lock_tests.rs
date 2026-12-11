@@ -191,7 +191,7 @@ fn a_read_that_a_write_overtook_reads_again() {
     let (d, locks) = dirs("read-again");
     let file = d.join("note.md");
     fs::write(&file, "old").unwrap();
-    let bytes = read_with(&locks, &file, &|step| if step == ReadStep::NoLockFile { in_place(&locks, &file, "new").unwrap() }).unwrap();
+    let bytes = read_with(&locks, &file, &|step| if step == ReadStep::NoLockFile { in_place(&locks, &file, "new").unwrap() }, u64::MAX).unwrap();
     assert_eq!(bytes, b"new");
 }
 
@@ -218,7 +218,7 @@ fn a_linked_folder_and_its_target_have_one_lock() {
 fn read_past_the_tries(d: &Path, locks: &Path, between: impl Fn(&Path)) -> io::Result<Vec<u8>> {
     let file = d.join("note.md");
     let held = lock(locks, &file).unwrap();
-    let result = read_with(locks, &file, &|step| if step == ReadStep::Unlocked { between(d) });
+    let result = read_with(locks, &file, &|step| if step == ReadStep::Unlocked { between(d) }, u64::MAX);
     drop(held);
     result
 }
@@ -375,4 +375,17 @@ fn read_lets_the_lock_go(name: &str, read: fn(&Path, &Path) -> io::Result<Vec<u8
 fn the_end_of_a_read_lets_the_lock_go_while_a_program_holds_a_copy() {
     read_lets_the_lock_go("read-copy", read);
     read_lets_the_lock_go("read-within-copy", |locks, path| read_within(locks, path, LOCK_TRIES).0);
+}
+
+// FAIL-1: a bounded read stops after the bytes that it may take: a source that gives more, also
+// one that never ends, as a file of the system whose size says 0, is no text and fails, and a
+// source within the bound gives all its bytes.
+#[test]
+fn a_bounded_read_stops_at_its_bound() {
+    use std::io::Read;
+    let large = up_to(io::repeat(b'a').take(30), 10);
+    assert_eq!(large.map_err(|e| e.kind()), Err(io::ErrorKind::FileTooLarge), "a source larger than the bound");
+    let endless = up_to(io::repeat(b'a'), 10);
+    assert_eq!(endless.map_err(|e| e.kind()), Err(io::ErrorKind::FileTooLarge), "a source without an end");
+    assert_eq!(up_to(&b"0123456789"[..], 10).unwrap(), b"0123456789", "a source of the size of the bound");
 }

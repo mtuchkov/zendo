@@ -139,10 +139,10 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         step_read: Default::default(),
         write_failed: Vec::new(),
     };
-    // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     app.music.config.clone_from(&app.cfg.user_config);
     app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
-    crate::core::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
+    crate::core::app::find::start_rules(&mut app, cmds, user);
+    start_recaps(&mut app, cmds, user, at);
     log_trust(&app, cmds);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
@@ -223,6 +223,16 @@ pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, 
 /// in the strict setting `key` (`name_models`, `hint_models`) that light model is off.
 fn light_off(cfg: &Config, key: &str) -> bool {
     cfg.agent_env.agents_error().is_some() || cfg.agent_env.off.contains_key(key)
+}
+
+/// The recaps wait for an idle user from the start; `auto_recap = false`, or an error of it in a
+/// file of the run, turns the automatic ones off (WORK-18, WORK-19, PROFILE-14).
+fn start_recaps(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
+    let send = |app: &mut App, cmds: &mut Commands, msg| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(msg)));
+    send(app, cmds, crate::core::recaps::Msg::Input(at.instant));
+    if user.auto_recap == Some(false) || app.cfg.agent_env.off.contains_key("auto_recap") {
+        send(app, cmds, crate::core::recaps::Msg::AutoOff);
+    }
 }
 
 /// One thing of the start came. With the documents and the look: the document on the screen

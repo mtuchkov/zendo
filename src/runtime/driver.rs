@@ -59,12 +59,12 @@ impl Driver {
     /// gets them from the system. The settings are read under the locks of the context (A3R-82).
     pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
-        let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, config.agent_env.profile.as_deref()).cfg;
+        let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
         crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { app, context, services: super::services::Services::new(sink.clone()), inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None };
+        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)

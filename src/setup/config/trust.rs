@@ -2,6 +2,7 @@
 //! an agent in it only after the user trusts its folder.
 
 use super::agent_env::{checkout, expand, with_profile};
+use super::repo_file::{RepoFile, Sources, Use};
 use super::{AgentEnv, UserConfig, select_profile};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Write};
@@ -76,7 +77,7 @@ pub struct Command {
 
 /// The agent environment of a run of the command `cmd` that the user starts in the folder `dir`
 /// (ENV-2), after the question about the trust (TRUST-2).
-pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd: Command, terminal: Option<Terminal>) -> Result<AgentEnv, String> {
+pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd: Command, mut terminal: Option<Terminal>) -> Result<AgentEnv, String> {
     // The location: the main checkout of the repository, and a worktree outside it; outside a
     // repository, the folder where zendo starts (TRUST-7).
     let dir = real(dir);
@@ -90,9 +91,9 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     let who = Owner { home: home.as_deref(), user: who.user.filter(|_| known), ..who };
     let home = home.clone().unwrap_or_else(|| dir.clone());
     let home = home.as_path();
-    let (folders, at) = match checkout(&dir) {
-        Some((root, main)) => (repo_folders(&root, &main), main),
-        None => (vec![dir.clone()], dir),
+    let (folders, at, repo) = match checkout(&dir) {
+        Some((root, main)) => (repo_folders(&root, &main), main.clone(), Some(main)),
+        None => (vec![dir.clone()], dir, None),
     };
     // PROFILE-3: a command that checks the machine goes on without a profile that is not there.
     let (profile, unknown) = match select_profile(cfg, flag, &at, home, who.config) {
@@ -101,26 +102,52 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
         Err(e) => return Err(e),
     };
     let missing = untrusted(cfg, &folders, home, who.user);
-    let refused = match terminal {
+    let refused = match terminal.as_mut() {
         _ if missing.is_empty() => None,
         Some(t) => settle(who, &missing, t, cmd.saves).map(|()| None)?,
         None if cmd.checks => Some(held_first(&who, how_to_trust(&missing))),
         None => return Err(held_first(&who, how_to_trust(&missing))),
     };
-    // The settings of the run: the profile file over the config (PROFILE-11, PROFILE-12).
-    let run = super::layers::load(who.config, profile.as_deref());
-    let mut env = with_profile(&run.cfg, profile, run.env.as_ref(), refused.is_none().then_some(at.as_path()), home, &|k| std::env::var_os(k).map(|v| v.into_string().unwrap_or_else(|_| super::envrc::LOST.to_string())));
+    // The settings of the run: the profile file, the repository file of a trusted location and
+    // the overrides files over the config (PROFILE-11, PROFILE-12, REPO-1, REPO-6).
+    let repo = repo.filter(|_| refused.is_none()).map(|root| RepoFile { root, home: home.to_path_buf(), user: who.user.map(str::to_string), allowed: Vec::new() });
+    let mut sources = Sources { profile, repo };
+    let mut run = super::layers::load_in(who.locks, who.config, &sources);
+    // The notes repo of the run has no repository file (REPO-1): its `notes` comes from no
+    // repository file (REPO-8), so the run read without it has the same one.
+    if sources.repo.as_ref().is_some_and(|r| is_notes_repo(&run.cfg, &r.root, home)) {
+        sources.repo = None;
+        run = super::layers::load_in(who.locks, who.config, &sources);
+    }
+    // REPO-5: a repository file whose content has no answer of the user: the question, then the
+    // settings with the answer.
+    let unanswered = matches!(run.repo, Some((_, Use::Unknown(_))));
+    let asked = sources.repo.as_mut().filter(|_| unanswered).map(|r| super::consent_ask::settle(&who, r, terminal.as_mut(), cmd.saves));
+    if asked.is_some() {
+        run = super::layers::load_in(who.locks, who.config, &sources);
+    }
+    let mut env = with_profile(&run.cfg, sources.profile.clone(), run.env.as_ref(), refused.is_none().then_some(at.as_path()), home, &|k| std::env::var_os(k).map(|v| v.into_string().unwrap_or_else(|_| super::envrc::LOST.to_string())));
     env.off = super::layers::off_messages(&run, who.config);
-    env.problems.extend(unknown);
+    env.problems.extend(unknown.into_iter().chain(asked.flatten()));
+    // FAIL-1: a repository file that zendo does not read is named at the start, one time.
+    if let Some((_, Use::Unread)) = &run.repo {
+        env.problems.extend(run.problems.iter().filter(|(o, _)| *o == super::parts::Origin::Repo).map(|(_, p)| p.error.clone()));
+    }
     env.problems.extend(cfg.trusted_dirs.iter().filter_map(|r| odd(r, home)));
+    env.problems.extend(cfg.repo_consents.iter().filter_map(super::repo_file::odd));
     // TRUST-10: the records that zendo found for the folders of the location.
     let trusted = folders.iter().filter_map(|f| found(cfg, f, home, who.user)).collect();
-    Ok(AgentEnv { untrusted: refused, trusted, ..env })
+    Ok(AgentEnv { untrusted: refused, trusted, repo: sources.repo, ..env })
+}
+
+/// The notes repo of the settings `cfg` is the checkout at `root`.
+fn is_notes_repo(cfg: &UserConfig, root: &Path, home: &Path) -> bool {
+    cfg.notes_repo().is_some_and(|n| real(&expand(&n.path.to_string_lossy(), home)) == real(root))
 }
 
 /// `p` as it is on the disk, through its links. For a path that is not there: its nearest folder
 /// that is, as it is on the disk, with the rest of the path.
-fn real(p: &Path) -> PathBuf {
+pub(super) fn real(p: &Path) -> PathBuf {
     let rest = |a: &Path| p.strip_prefix(a).ok().filter(|r| !r.as_os_str().is_empty());
     let on_disk = |a: &Path| std::fs::canonicalize(a).ok().map(|r| rest(a).map_or(r.clone(), |rest| r.join(rest)));
     p.ancestors().find_map(on_disk).unwrap_or_else(|| p.to_path_buf())
@@ -163,7 +190,7 @@ fn found(cfg: &UserConfig, folder: &Path, home: &Path, user: Option<&str>) -> Op
 /// does not save the answer of a command that does not
 /// save (CMD-14), and not for the home folder or a folder above it, which hold the other folders
 /// of the user (TRUST-5); then the answer counts for this run (TRUST-8).
-fn settle(who: Owner, missing: &[PathBuf], t: Terminal, saves: bool) -> Result<(), String> {
+fn settle(who: Owner, missing: &[PathBuf], t: &mut Terminal, saves: bool) -> Result<(), String> {
     // A config that a second zendo holds: its trust records are not known, so it is named first (A3R-32).
     if let Some(line) = super::settings_read::tell_held(who.locks, who.config) {
         let _ = writeln!(t.out, "zendo: {line}");

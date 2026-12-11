@@ -33,7 +33,7 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
     let (mut r, t0) = (Recaps::default(), Instant::now());
     r.update(Msg::Input(t0));
     assert_eq!(r.update(Msg::Next(t0)), [], "the user is active");
-    assert_eq!(r.auto_at(t0), t0 + IDLE);
+    assert_eq!(r.auto_at(t0), Some(t0 + IDLE));
     let later = t0 + IDLE;
     assert_eq!(r.update(Msg::Next(later)), [Out::Auto]);
     assert_eq!(r.update(Msg::Auto(vec![])), [], "no file");
@@ -47,7 +47,7 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
         r.update(Msg::Read { auto: true, input: Some(input("a.md")), free: true, now: later });
     }
     assert_eq!(r.update(Msg::Next(later)), [], "the hour is full");
-    assert_eq!(r.auto_at(later), later + Duration::from_secs(3600));
+    assert_eq!(r.auto_at(later), Some(later + Duration::from_secs(3600)));
 }
 
 // COMP-4, WORK-2, WORK-9: the answer is the recap; an empty one tells the error of the turn.
@@ -58,4 +58,17 @@ fn the_answer_is_the_recap() {
     assert_eq!(r.update(done(" - one\n", None)), [Out::Keep { rel: "a.md".into(), text: "- one".into(), of_hash: "h".into(), of_text: "t".into(), auto: true }]);
     assert_eq!(r.update(done("", Some("down\nmore"))), [Out::Flash("recap failed: down".into())]);
     assert_eq!(r.update(done("", None)), []);
+}
+
+// WORK-18, WORK-2, WORK-9: with the automatic recaps off, an idle user gets no recap and no time
+// for one, and a recap on request still starts.
+#[test]
+fn auto_recaps_off_keep_the_recap_on_request() {
+    let (mut r, t0) = (Recaps::default(), Instant::now());
+    assert_eq!(r.update(Msg::AutoOff), []);
+    assert_eq!(r.update(Msg::Next(t0 + IDLE)), [], "idle, but off");
+    assert_eq!(r.auto_at(t0), None);
+    assert_eq!(r.update(Msg::Ask { rel: "a.md".into(), in_work: false, offline: false }), [Out::Asked]);
+    assert_eq!(r.update(Msg::Next(t0)), [Out::Read { candidates: vec![("a.md".into(), None)], auto: false }]);
+    assert_eq!(r.update(Msg::Read { auto: false, input: Some(input("a.md")), free: true, now: t0 }), [Out::Start { input: input("a.md"), auto: false }]);
 }

@@ -3,6 +3,7 @@
 //! no other popup shows, so that a key meant for the chat or the note does not answer it
 //! (SYNTAX-13).
 
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// The pause of the input after which the question shows.
@@ -14,7 +15,8 @@ pub enum SyntaxMsg {
     /// The start asked for the search (SYNTAX-1).
     Asked,
     /// The search found these extensions; it counts only while the start waits for it (TICKET-1).
-    Found(Vec<String>),
+    /// `file` is the settings file that a change of `[highlight]` goes to (REPO-3).
+    Found { exts: Vec<String>, file: PathBuf },
     /// The user typed, pasted or clicked at this time.
     Heard(Instant),
     /// A step ended at `now`; `free`: no other popup shows.
@@ -42,6 +44,8 @@ pub struct SyntaxAsk {
     asking: Option<Vec<String>>,
     /// The time of the last key, paste or click.
     input_at: Option<Instant>,
+    /// The settings file that a change of `[highlight]` goes to, from the search (REPO-3).
+    file: PathBuf,
 }
 
 impl SyntaxAsk {
@@ -49,8 +53,8 @@ impl SyntaxAsk {
         match msg {
             SyntaxMsg::Asked => self.searching = true,
             // An empty list asks nothing (SYNTAX-2).
-            SyntaxMsg::Found(exts) if std::mem::take(&mut self.searching) && !exts.is_empty() => self.waiting = Some(exts),
-            SyntaxMsg::Found(_) => {}
+            SyntaxMsg::Found { exts, file } if std::mem::take(&mut self.searching) && !exts.is_empty() => (self.waiting, self.file) = (Some(exts), file),
+            SyntaxMsg::Found { .. } => {}
             SyntaxMsg::Heard(at) => self.input_at = Some(at),
             SyntaxMsg::Settle { now, free } => self.settle(now, free),
             SyntaxMsg::Answer(yes) => return self.asking.take().and_then(|exts| yes.map(|yes| if yes { SyntaxOut::AskAgent(exts) } else { SyntaxOut::Decline(exts) })),
@@ -70,6 +74,11 @@ impl SyntaxAsk {
     /// closes that popup shows it.
     pub fn due(&self, now: Instant, free: bool) -> Option<Instant> {
         self.waiting.as_ref().and(self.input_at).map(|at| at + QUIET).filter(|at| free && *at > now)
+    }
+
+    /// The settings file that a change of `[highlight]` goes to; none before the search.
+    pub fn file(&self) -> Option<&Path> {
+        Some(self.file.as_path()).filter(|f| !f.as_os_str().is_empty())
     }
 
     /// The extensions that the popup asks about, while it shows.

@@ -50,6 +50,8 @@ pub enum Target {
     Upgrade,
     /// `[.*]` of the find panel or of the filter of the tree (FIND-44, FILES-67).
     FindRegex,
+    /// The order button of the find panel (FIND-59).
+    FindOrder,
     FontButton,
     FontItem(usize),
     /// The answers of the music question: keep on (true), turn off.

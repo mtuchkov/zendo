@@ -7,6 +7,7 @@ pub mod shared;
 pub mod ot;
 pub mod merge3;
 pub mod code;
+pub mod code_kinds;
 pub mod decor;
 pub mod highlight;
 pub mod syntax_refs;
