@@ -1,4 +1,4 @@
-//! The lines of a comment of documentation in read mode (FILES-111, FILES-113).
+//! A comment of documentation in read mode (FILES-111, FILES-113, FILES-118).
 use super::*;
 use crate::text::highlight::Kind;
 
@@ -6,18 +6,18 @@ fn src(lines: &[&str]) -> Vec<(String, Mark)> {
     lines.iter().map(|l| (l.to_string(), Mark::None)).collect()
 }
 
-/// The rows of the lines `lines` of one comment with the indent `indent`, each line from the state
-/// after the one before, as the blocks of a code file render them.
-fn comment(lines: &[&str], indent: usize) -> Vec<Inked> {
-    let mut at = Parse::doc_start(&format!("{}{}", " ".repeat(indent), lines[0].trim_start()), "rs");
-    lines
-        .iter()
-        .map(|l| {
-            let (r, end) = render(&src(&[l]), 60, at.clone());
-            at = end;
-            r
-        })
-        .collect()
+/// The render of the lines `lines` of one comment at `width`, as one block of a code file renders
+/// them, from the state of its first line.
+fn comment_at(lines: &[&str], width: usize) -> (Inked, Parse) {
+    render(&src(lines), width, Parse::doc_start(lines[0], "rs"))
+}
+
+fn comment(lines: &[&str]) -> Inked {
+    comment_at(lines, 60).0
+}
+
+fn texts(r: &Inked) -> Vec<String> {
+    r.lines.iter().map(|l| l.text.trim_end().to_string()).collect()
 }
 
 /// The ink of the char `at` of the row `row`.
@@ -50,24 +50,22 @@ fn each_comment_form_loses_its_marks() {
     }
 }
 
-// FILES-111, D16-8: a skim of the lines of a comment, with no render, opens and closes its fence as
-// the render does.
+// FILES-111, DOC-16: a comment is a block of its own: the state after it is the state of code, as
+// its render and the skim of its lines give it, whatever its example leaves open.
 #[test]
-fn a_skim_opens_and_closes_the_fence() {
-    let at = Parse::doc_start("/// ```", "rs");
-    let open = skimmed(&src(&["/// ```", "/// let x = 1;"]), &at);
-    assert!(open.fence.is_some() && open.goes_on());
-    assert_eq!(open.fence, render(&src(&["/// ```", "/// let x = 1;"]), 60, at.clone()).1.fence, "the highlight goes on as in the render");
-    assert!(skimmed(&src(&["/// ```"]), &open).fence.is_none());
-    assert_eq!(skimmed(&src(&["let x = 1;"]), &Parse::code_file()), Parse::code_file());
+fn the_state_after_a_comment_is_the_state_of_code() {
+    let lines = ["/// ```", "/// let x = 1;"];
+    let at = Parse::doc_start(lines[0], "rs");
+    assert_eq!(comment_at(&lines, 60).1, Parse::code_file());
+    assert_eq!(super::super::split::skim_from(&src(&lines), 60, &at, None), (0, Parse::code_file()));
 }
 
 // FILES-111: a line renders as a line of a note: no `///`, bold in bold, at the indent of the
 // comment with a bar in the dim color.
 #[test]
 fn a_line_renders_as_markdown_at_the_indent_with_a_bar() {
-    let rows = comment(&["    /// Each note is a **file**."], 4);
-    let row = &rows[0].lines[0];
+    let r = comment(&["    /// Each note is a **file**."]);
+    let row = &r.lines[0];
     assert_eq!(row.text.trim_end(), "    │ Each note is a file.");
     let file = row.text.find("file").map(|b| row.text[..b].chars().count()).expect("the word");
     assert!(ink_at(row, file).bold, "{row:?}");
@@ -75,32 +73,68 @@ fn a_line_renders_as_markdown_at_the_indent_with_a_bar() {
     assert!(!ink_at(row, 7).bold, "the text before the bold word");
 }
 
-// FILES-113: each source line of a comment starts a row of its own; a long line wraps under the
-// bar.
+// FILES-118, FILES-113: the lines of a paragraph join and wrap at the width of the pane less the
+// indent and the bar; the paragraph starts its first line, and a row that goes on with it starts
+// no line.
 #[test]
-fn each_line_starts_a_row_and_a_long_line_wraps_under_the_bar() {
-    let long = format!("/// {}", "word ".repeat(30));
-    let r = &comment(&[&long], 0)[0];
-    assert!(r.lines.len() > 1);
-    assert_eq!(r.rows, [0]);
-    assert!(r.lines.iter().all(|row| row.text.starts_with("│ ")), "{:?}", r.lines);
-    assert_eq!(r.starts[0], Some((0, 0)));
-    let two = render(&src(&["/// one", "/// two"]), 60, Parse::doc_start("", "rs")).0;
-    assert_eq!(two.rows, [0, 1]);
-    assert!(two.words.iter().all(|w| *w == 0), "a code file has no words");
+fn the_lines_of_a_paragraph_join_and_wrap() {
+    let r = comment_at(&["  /// The store", "  /// of the notes.", "  ///", "  /// Each note"], 60).0;
+    assert_eq!(texts(&r), ["  │ The store of the notes.", "  │", "  │ Each note"]);
+    assert_eq!(r.rows, [0, 0, 1, 2]);
+    let long: Vec<String> = (0..6).map(|i| format!("/// word{i} word word word word")).collect();
+    let refs: Vec<&str> = long.iter().map(String::as_str).collect();
+    let r = comment_at(&refs, 24).0;
+    assert!(r.lines.len() > 6 && r.lines.iter().all(|row| row.text.starts_with("│ ") && row.width() <= 24), "{:#?}", texts(&r));
+    assert!(r.rows.iter().all(|row| *row == 0), "one paragraph");
+    assert_eq!(r.starts[0], Some((0, 4)), "the first row starts at the text of its line");
+    assert!(r.starts[1..].iter().all(|s| s.is_some_and(|(l, c)| c > 4 || l > 0)), "{:?}", r.starts);
+    assert!(r.words.iter().all(|w| *w == 0), "a code file has no words");
 }
 
-// FILES-111: a fence that names no language holds code in the colors of the language of the file;
-// the fence carries from line to line, and ends at its closing line.
+// FILES-118, FILES-111: a fence keeps its lines, which take the colors of the language of the file
+// when it names none; the paragraph after it is prose again.
 #[test]
-fn a_fence_takes_the_colors_of_the_language_of_the_file() {
-    let rows = comment(&["/// ```", "/// let s = Store::open();", "/// ```", "/// After."], 0);
-    let code = &rows[1];
-    assert!(code.code[0], "a row of code");
-    assert!(code.lines[0].kinds.iter().any(|(_, _, k)| *k == Kind::Keyword), "{:?}", code.lines[0]);
-    assert!(rows[3].code.iter().all(|c| !c), "the fence ended");
-    let (_, end) = render(&src(&["/// ```", "/// let x = 1;", "/// ```"]), 60, Parse::doc_start("", "rs"));
-    assert!(end.fence.is_none() && end.goes_on());
+fn a_fence_keeps_its_lines_in_the_colors_of_the_file() {
+    let r = comment(&["/// ```", "/// let s = Store::open();", "/// let t = 2;", "/// ```", "/// After."]);
+    assert_eq!(r.rows, [0, 1, 2, 3, 4]);
+    assert!(r.code[1] && r.code[2] && !r.code[4], "{:?}", r.code);
+    assert!(r.lines[1].kinds.iter().any(|(_, _, k)| *k == Kind::Keyword), "{:?}", r.lines[1]);
+    assert!(r.lines[1].text.starts_with("│   let s"), "{:?}", r.lines[1].text);
+    assert_eq!(r.starts[1], Some((1, 4)), "a row of code starts at its line");
+}
+
+// FILES-118: a block of code indented by four spaces keeps its lines, as code in the colors of the
+// file; an indented line in a paragraph or after an item of a list is text.
+#[test]
+fn an_indented_block_of_code_keeps_its_lines() {
+    let r = comment(&["/// Before:", "///", "///     let a = 1;", "///     let b = 2;", "///", "/// After."]);
+    assert_eq!(texts(&r), ["│ Before:", "│", "│   let a = 1;", "│   let b = 2;", "│", "│ After."]);
+    assert_eq!(r.rows, [0, 1, 2, 3, 4, 5]);
+    assert!(r.code[2] && r.code[3] && !r.code[5], "{:?}", r.code);
+    assert!(r.lines[2].kinds.iter().any(|(_, _, k)| *k == Kind::Keyword), "{:?}", r.lines[2]);
+    assert_eq!(r.starts[2], Some((2, 8)), "the row starts at the code, after the marks and the indent");
+    let text = comment(&["/// One", "///     two", "///", "/// - item", "///", "///     more"]);
+    assert!(text.code.iter().all(|c| !c), "{:?}", texts(&text));
+    assert_eq!(text.lines[0].text.trim_end(), "│ One two");
+}
+
+// FILES-118: a list renders as in a note: an item a row of its own, with its bullet.
+#[test]
+fn a_list_renders_as_in_a_note() {
+    let r = comment(&["/// The parts:", "/// - one", "///   more", "/// - two"]);
+    assert_eq!(texts(&r), ["│ The parts:", "│ • one more", "│ • two"]);
+    assert_eq!(r.rows, [0, 1, 1, 2]);
+}
+
+// NOTE-46, FILES-118: a table in a comment renders with solid borders under the bar; each line of
+// the table has a row.
+#[test]
+fn a_table_in_a_comment_renders_with_borders() {
+    let r = comment(&["/// | Key | Pane |", "/// |-----|------|", "/// | g d | code |"]);
+    let text = texts(&r);
+    assert!(text.iter().all(|t| t.starts_with("│ ")), "{text:#?}");
+    assert!(text[0].starts_with("│ ┌─────┬──────┐") && text.iter().any(|t| t.contains("│ g d │ code │")) && text.last().is_some_and(|t| t.starts_with("│ └")), "{text:#?}");
+    assert_eq!(r.rows.len(), 3);
 }
 
 // FILES-111: a fence of rustdoc with attributes holds code of the file; one that names a language
@@ -113,11 +147,11 @@ fn a_fence_of_rustdoc_attributes_is_in_the_language_of_the_file() {
     assert_eq!(labeled("```toml", "rs"), "```toml file");
 }
 
-// FILES-111: a run of lines that starts inside a block comment, cut by a line with no token, keeps
-// reading its `*` as a mark.
+// FILES-111: a block comment reads its lone `*` as a mark; an empty comment has a row with its bar.
 #[test]
-fn a_run_inside_a_block_comment_reads_its_stars_as_marks() {
-    let rows = comment(&[" * b", " * - item", " */"], 1);
-    assert_eq!(rows[0].lines[0].text.trim_end(), " │ b");
-    assert!(rows[1].lines[0].text.starts_with(" │ • item"), "{:?}", rows[1].lines[0]);
+fn a_block_comment_reads_its_stars_as_marks() {
+    let r = comment(&[" /**", " * b", " * - item", " */"]);
+    assert_eq!(texts(&r)[1..3], [" │ b", " │ • item"]);
+    let empty = comment(&["///"]);
+    assert_eq!((texts(&empty), empty.rows), (vec!["│".to_string()], vec![0]));
 }

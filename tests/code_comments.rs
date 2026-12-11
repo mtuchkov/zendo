@@ -218,8 +218,12 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
 /// An answer of the agent with a grid table.
 const GRID: &str = "The keys:\n\n+------+------+\n|Key   |Pane  |\n+======+======+\n|g d   |code  |\n+------+------+\n";
 
-// NOTE-46: an answer of the agent with a grid table shows with solid borders in the transcript.
-// The part of the test for a table in a `///` comment comes with the render of comments as notes.
+/// A code file with a simple table in a comment of documentation.
+const TABLE: &str = "/// The keys:\n///\n/// Key   Pane\n/// ----- ------\n/// g d   code\n///\npub struct Keys;\n";
+
+// NOTE-46, FILES-118: an answer of the agent with a grid table shows with solid borders in the
+// transcript, and a simple table in a `///` comment of `src/a.rs` shows with solid borders in read
+// mode.
 #[tokio::test]
 async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     let p = Mock::new("comments-table", json!({}));
@@ -235,5 +239,19 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     let (rows, _) = frame(&mut a);
     let top = rows.iter().position(|r| r.contains("┌─────┬──────┐")).unwrap_or_else(|| panic!("the grid table in the transcript: {rows:#?}"));
     assert!(rows[top + 1].contains("│ Key │ Pane │") && rows[top + 3].contains("│ g d │ code │") && rows[top + 4].contains("└─────┴──────┘"), "{rows:#?}");
+    drop(a);
+    let lines: Vec<&str> = TABLE.lines().collect();
+    let doc: Vec<u32> = (0..6).flat_map(|i| [u32::from(i > 0), 0, lines[i].len() as u32, 5, 2]).collect();
+    let script = json!({"tokens": [{"file": "src/a.rs", "data": doc}], "log": p.dir.join("log")});
+    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    std::fs::write(p.root.join("src/a.rs"), TABLE).unwrap();
+    let mut a = ready(&p, "").await;
+    a.open_file(p.root.join("src/a.rs"));
+    shows(&mut a, &p.root, "src/a.rs").await;
+    until(&mut a, "the comments of src/a.rs", |a| a.docs.writer().document().is_some_and(|d| !d.kept().comments().0.is_empty())).await;
+    let (rows, _) = frame(&mut a);
+    let top = rows.iter().position(|r| r.contains("│ ┌")).unwrap_or_else(|| panic!("the table in the comment: {rows:#?}"));
+    assert!(rows[top..].iter().any(|r| r.contains("│ g d") && r.contains("│ code")) && rows[top..].iter().any(|r| r.contains("│ └")), "{rows:#?}");
+    assert!(rows.iter().all(|r| !r.contains("/// -----")), "{rows:#?}");
     let _ = std::fs::remove_dir_all(&p.dir);
 }

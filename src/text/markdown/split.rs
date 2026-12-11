@@ -209,7 +209,7 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, at: Parse, raw_l
 /// a block that is not current, under a new state.
 pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (usize, Parse) {
     if at.code {
-        return (0, at.clone());
+        return (0, at.after_code());
     }
     let logicals = join(src, at.front, at.fence.is_some());
     let (r, end, open) = render_logicals(&logicals, src, width.max(10), at, (None, false), HashMap::new());
@@ -229,7 +229,7 @@ pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
 /// end when a count under the same state gave them. The model highlights no code (DOC-3).
 pub(super) fn skim_from(src: &[(String, Mark)], width: usize, at: &Parse, known: Option<(usize, Parse)>) -> (usize, Parse) {
     if at.code {
-        return (0, super::doc_comment::skimmed(src, at));
+        return (0, at.after_code());
     }
     known.unwrap_or_else(|| words_from(src, width, &at.light()))
 }

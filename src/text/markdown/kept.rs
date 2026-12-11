@@ -2,8 +2,8 @@
 //! again from the block that it changed, and stops at the first block that is the same as before
 //! (DOC-15, DOC-16, DOC-18), or at the end of the screen and the margin, after which the blocks
 //! are not current (DOC-10, DOC-17); a resize wraps each block again, up to the limit. In a code
-//! file a block is a line (DOC-8). No block holds a highlight of code: the view takes it from its
-//! cache (DOC-3).
+//! file a block is a line, or a comment of documentation (DOC-8, FILES-118). No block holds a
+//! highlight of code but such a comment: the view takes it from its cache (DOC-3, ADR 0039).
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
@@ -102,8 +102,8 @@ impl Block {
     /// Whether the state at the start of the block is the one at the end of `before`: both are
     /// rendered, at any width, since the state does not depend on the width (DOC-17).
     fn follows(&self, before: &Block) -> bool {
-        // A line of a code file has the state of its kind, but a line of a comment that goes on.
-        let carried = !self.at.is_code() || self.at.goes_on();
+        // A block of a code file has the state of its kind (DOC-8).
+        let carried = !self.at.is_code();
         self.known() && before.known() && (!carried || self.at == before.end) && self.fenced == before.fenced_end
     }
 
@@ -140,8 +140,8 @@ impl Spared for Block {
 /// The blocks of a document at a width.
 #[derive(Clone, Debug)]
 pub struct Kept {
-    /// The state of the parse at the start of the document. In a code file, each line is a block,
-    /// wrapped with no markup (DOC-8).
+    /// The state of the parse at the start of the document. In a code file, each line of code is a
+    /// block, wrapped with no markup (DOC-8).
     first: Parse,
     /// The language of a code file and the text of its lines in chunks, with the hash of each,
     /// made again for the chunks that a change touched, and the identity of the document, for the
@@ -267,6 +267,7 @@ impl Kept {
     /// The walk from the block `from` of `out`, and the first block that is not current after it.
     fn resume(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, from: usize, limit: Option<usize>) -> Option<usize> {
         let stale = self.stale;
+        let from = self.comment_head(out, from);
         self.changed = self.changed.min(from);
         let first = self.walk_from(from);
         let (k, old) = match self.walk(src, change, out, from, limit) {

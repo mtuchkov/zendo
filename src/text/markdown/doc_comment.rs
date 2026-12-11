@@ -1,11 +1,12 @@
-//! The comments of documentation of a code file in read mode (FILES-111): each line of such a
-//! comment renders as a line of a note, with no comment marks, at the indent of the comment, with a
-//! bar in the dim color at its left; a code fence in the comment takes the colors of the language
-//! of the file. A line is a block of the code file (DOC-8): the state of the parse at its start
-//! carries the code fence that is open in its comment (DOC-16). Each line keeps rows of its own, so
-//! each source line starts a row, which shows its number (FILES-113).
-use super::fence::{Fence, is_fence};
-use super::split::{Parse, render_from};
+//! The comments of documentation of a code file in read mode (FILES-111, FILES-118): a comment is
+//! one block of the code file (DOC-8). Its lines lose their comment marks, and the text renders as
+//! the markdown of a note at the indent of the comment, with a bar in the dim color at its left:
+//! the lines of a paragraph join and wrap, and a block of code, fenced or indented by four spaces,
+//! keeps its lines in the colors of the language of the file (ADR 0039). The row of each source
+//! line is the first row of what it renders in, so a line that starts a row shows its number
+//! (FILES-113).
+use super::fence::is_fence;
+use super::split::{Parse, render_logicals};
 use super::*;
 use std::sync::Arc;
 
@@ -16,37 +17,35 @@ pub const BAR: &str = "│ ";
 /// of the file.
 const NO_LANGUAGE: [&str; 7] = ["rust", "ignore", "no_run", "should_panic", "compile_fail", "test_harness", "standalone_crate"];
 
-/// The state of a line of a comment of documentation at its start: the indent of its comment in
-/// chars, the language of the file, whether the comment is a block comment (`/** */`), and whether
-/// it is the first line of its comment, whose state does not come from the line before.
+/// The state at the start of a comment of documentation: the indent of its first line in chars,
+/// the language of the file, and whether the comment is a block comment (`/** */`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DocAt {
     pub(super) indent: usize,
     pub(super) lang: String,
     pub(super) block: bool,
-    pub(super) first: bool,
 }
 
 impl Parse {
-    /// The state at the start of the first line `head` of a comment of documentation, in a file of
-    /// the language `lang`.
+    /// The state at the start of the comment of documentation whose first line is `head`, in a
+    /// file of the language `lang`.
     pub(super) fn doc_start(head: &str, lang: &str) -> Parse {
         let indent = head.chars().take_while(|c| c.is_whitespace()).count();
         // A run of lines that starts inside a block comment, as one that a line with no token cut,
         // starts with its `*`.
         let block = head.trim_start().starts_with("/*") || head.trim_start().starts_with('*');
-        Parse { doc: Some(Arc::new(DocAt { indent, lang: lang.to_string(), block, first: true })), ..Parse::code_file() }
+        Parse { doc: Some(Arc::new(DocAt { indent, lang: lang.to_string(), block })), ..Parse::code_file() }
     }
 
-    /// The state is of a line of a comment of documentation.
+    /// The state is of a comment of documentation.
     pub fn is_doc(&self) -> bool {
         self.doc.is_some()
     }
 
-    /// The state is of a line of a comment that goes on from the line before: it comes from the
-    /// state at the end of that line (DOC-16).
-    pub(super) fn goes_on(&self) -> bool {
-        self.doc.as_ref().is_some_and(|d| !d.first)
+    /// The state after a block of a code file from this state: a line of code keeps it, and a
+    /// comment ends in the state of code, as each line of code starts (DOC-16).
+    pub(super) fn after_code(&self) -> Parse {
+        if self.is_doc() { Parse::code_file() } else { self.clone() }
     }
 }
 
@@ -63,65 +62,109 @@ pub fn strip(line: &str, block: bool) -> &str {
     body.strip_prefix(' ').unwrap_or(body)
 }
 
-/// The state after the lines `src` of a code file from the state `at`, with no render: each line
-/// of a comment opens, carries or closes its fence as its render does (D16-8, DOC-16).
-pub(super) fn skimmed(src: &[(String, Mark)], at: &Parse) -> Parse {
-    let Some(doc) = at.doc.clone() else { return at.clone() };
-    let goes_on = Some(Arc::new(DocAt { first: false, ..(*doc).clone() }));
-    src.iter().fold(at.clone(), |at, (line, _)| Parse { fence: fence_after(strip(line, doc.block), &at, &doc.lang), doc: goes_on.clone(), ..at })
+/// A line of the markdown of a comment: its text, the line of the comment that it comes from (none
+/// for a fence around an indented block of code), and the chars of that line before the text.
+struct Md {
+    text: String,
+    line: Option<usize>,
+    skip: usize,
 }
 
-/// The fence that is open after the text `text` of a line of a comment from the state `at`: a fence
-/// line opens one, in the colors of the language that it names, else of the language of the file
-/// `lang`, or closes the open one; a line of code carries the state of the highlight of the open
-/// one on, as the render of the line does.
-fn fence_after(text: &str, at: &Parse, lang: &str) -> Option<Arc<Fence>> {
-    match (&at.fence, is_fence(text)) {
-        (None, true) => Some(Arc::new(Fence::opened(&labeled(text, lang)))),
-        (Some(_), true) | (None, false) => None,
-        (Some(open), false) => Some(Arc::new(open.go_on(&[text.to_string()]).1)),
+/// Where the scan of the markdown of a comment is: in a fence, in an indented block of code, after
+/// a blank line, in a list.
+struct Scan {
+    fence: bool,
+    code: bool,
+    blank: bool,
+    list: bool,
+}
+
+impl Scan {
+    /// Whether the line `text` is a line of a block of code that four spaces indent, as CommonMark
+    /// and rustdoc read it: after a blank line or another such line, out of a fence and out of a
+    /// list, whose indented lines go on with its item. The scan takes the line in.
+    fn indented(&mut self, text: &str) -> bool {
+        let blank = text.trim().is_empty();
+        let deep = !blank && (text.starts_with("    ") || text.starts_with('\t'));
+        let code = !self.fence && deep && (self.code || (self.blank && !self.list));
+        let prose = !code && !blank && !self.fence;
+        if prose && bullet(text.trim_start()).is_some() {
+            self.list = true;
+        } else if prose && self.blank && !text.starts_with([' ', '\t']) {
+            self.list = false;
+        }
+        if !code && is_fence(text) {
+            self.fence = !self.fence;
+        }
+        (self.code, self.blank) = (code, blank);
+        code
     }
 }
 
-/// The rows of the lines `src` of a comment of documentation at `width` from the state `at`, and
-/// the state after them. Each line has its own rows; a row of code in a fence is code (NOTE-28).
-pub(super) fn render(src: &[(String, Mark)], width: usize, at: Parse) -> (Inked, Parse) {
-    let mut out = Inked { lines: Vec::new(), rows: Vec::new(), words: Vec::new(), starts: Vec::new(), code: Vec::new() };
-    let mut at = at;
+/// The markdown of the lines `src` of a comment: each line with no comment marks, and each block of
+/// code that four spaces indent in a fence, with no indent (FILES-118).
+fn markdown(src: &[(String, Mark)], block: bool) -> Vec<Md> {
+    let fence = || Md { text: "```".to_string(), line: None, skip: 0 };
+    let mut scan = Scan { fence: false, code: false, blank: true, list: false };
+    let mut out = Vec::with_capacity(src.len());
     for (i, (line, _)) in src.iter().enumerate() {
-        let (rows, code, end) = line_rows(line, width, &at);
-        out.rows.push(out.lines.len());
-        out.starts.extend((0..rows.len()).map(|k| (k == 0).then_some((i, 0))));
-        out.code.extend(code);
-        out.lines.extend(rows);
-        at = end;
+        let text = strip(line, block);
+        // The text is a part of the line.
+        let skip = line[..text.as_ptr() as usize - line.as_ptr() as usize].chars().count();
+        let was = scan.code;
+        let code = scan.indented(text);
+        if code != was {
+            out.push(fence());
+        }
+        let deep = text.strip_prefix("    ").or_else(|| text.strip_prefix('\t')).filter(|_| code);
+        let body = deep.unwrap_or(text);
+        out.push(Md { text: body.to_string(), line: Some(i), skip: skip + text.chars().count() - body.chars().count() });
     }
-    // A code file has no words (DOC-8).
-    out.words = vec![0; out.lines.len()];
-    (out, at)
+    if scan.code {
+        out.push(fence());
+    }
+    out
 }
 
-/// The rows of one line of a comment, whether each is code, and the state after it: the text of
-/// the line rendered as a line of a note, at the width that the indent and the bar leave, each row
-/// after them.
-fn line_rows(line: &str, width: usize, at: &Parse) -> (Vec<Row>, Vec<bool>, Parse) {
-    let doc = at.doc.clone().expect("a line of a comment of documentation");
+/// The rows of the lines `src` of a comment of documentation at `width` from the state `at` of its
+/// start, and the state after it, of code: its text renders as a note, at the width that the
+/// indent and the bar leave, each row after them; a row of code in a fence is code (NOTE-28).
+pub(super) fn render(src: &[(String, Mark)], width: usize, at: Parse) -> (Inked, Parse) {
+    let doc = at.doc.clone().expect("a comment of documentation");
+    let md = markdown(src, doc.block);
+    let text: Vec<(String, Mark)> = md.iter().map(|l| (l.text.clone(), Mark::None)).collect();
     let indent = doc.indent.min(width / 2);
-    let text = strip(line, doc.block);
-    let md = Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: at.fence.clone(), code: false, colors: true, doc: None };
-    let inner = width.saturating_sub(indent + BAR.chars().count());
-    let (r, _) = render_from(&[(text.to_string(), Mark::None)], inner, md, None, false);
+    let inner = width.saturating_sub(indent + BAR.chars().count()).max(10);
+    let logicals = join(&text, false, false);
     // A fence that names no language holds code in the language of the file, in its colors.
-    let fence = fence_after(text, at, &doc.lang);
+    let heads: Vec<Logical> = logicals.iter().map(|l| Logical { text: if !l.verbatim && is_fence(&l.text) { labeled(&l.text, &doc.lang) } else { l.text.clone() }, ..*l }).collect();
+    let (code, _) = code_pieces(&heads, None);
+    let note = Parse { front: false, skip_title: false, title_skipped: true, skip_blank: false, fence: None, code: false, colors: true, doc: None };
+    let (r, _, _) = render_logicals(&logicals, &text, inner, &note, (None, true), code);
+    (framed(r, &md, indent), Parse::code_file())
+}
+
+/// The render `r` of the markdown `md` of a comment as the rows of the comment: with no row of a
+/// fence around an indented block of code, each row after the indent `indent` and the bar, the
+/// row and the start of each row of the lines of the comment, and no words (DOC-8).
+fn framed(r: Inked, md: &[Md], indent: usize) -> Inked {
+    // The rows of the fences that no line of the comment has, in order.
+    let gone: Vec<usize> = md.iter().zip(&r.rows).filter(|(l, _)| l.line.is_none()).map(|(_, row)| *row).collect();
+    let kept = |i: &usize| gone.binary_search(i).is_err();
+    let rows = md.iter().zip(&r.rows).filter(|(l, _)| l.line.is_some()).map(|(_, row)| row - gone.partition_point(|g| g < row)).collect();
+    let start = |s: Option<(usize, usize)>| s.and_then(|(t, ch)| Some((md.get(t)?.line?, ch + md[t].skip)));
+    let starts: Vec<Option<(usize, usize)>> = r.starts.iter().enumerate().filter(|(i, _)| kept(i)).map(|(_, s)| start(*s)).collect();
+    let code: Vec<bool> = r.code.iter().enumerate().filter(|(i, _)| kept(i)).map(|(_, c)| *c).collect();
     let lead = piece(format!("{}{BAR}", " ".repeat(indent)), Ink::of(Hue::Dim).bg(Hue::Bg));
-    let mut rows: Vec<Row> = r.lines.into_iter().map(|row| Row::of(std::iter::once(lead.clone()).chain(row.pieces()).collect()).filled(row.fill)).collect();
-    let mut code = r.code;
-    if rows.is_empty() {
-        rows.push(Row::of(vec![lead]));
-        code.push(false);
-    }
-    let goes_on = DocAt { first: false, ..(*doc).clone() };
-    (rows, code, Parse { fence, doc: Some(Arc::new(goes_on)), ..at.clone() })
+    let framed = |row: Row| Row::of(std::iter::once(lead.clone()).chain(row.pieces()).collect()).filled(row.fill);
+    let mut lines: Vec<Row> = r.lines.into_iter().enumerate().filter(|(i, _)| kept(i)).map(|(_, row)| framed(row)).collect();
+    let (starts, code) = if lines.is_empty() {
+        lines.push(Row::of(vec![lead]));
+        (vec![Some((0, 0))], vec![false])
+    } else {
+        (starts, code)
+    };
+    Inked { words: vec![0; lines.len()], lines, rows, starts, code }
 }
 
 /// The head of the fence `text` with the language that its code is in, as the fence of a whole

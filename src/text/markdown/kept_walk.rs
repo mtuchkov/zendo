@@ -241,7 +241,7 @@ impl Kept {
     /// The source lines of the block that starts at `line`, and whether a fence is open after it.
     pub(super) fn part(&self, src: &[(String, Mark)], line: usize, fenced: bool) -> (Range<usize>, bool) {
         if self.is_code() {
-            return (line..line + 1, false);
+            return (line..self.code_part_end(line), false);
         }
         let mut splits = Splits::new(src, line, fenced);
         let range = splits.next().expect("a line is left");

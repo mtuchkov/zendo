@@ -1,6 +1,7 @@
 //! The comments of documentation in the blocks of a code file (FILES-111, FILES-112, FILES-113,
 //! FILES-23).
 use super::*;
+use proptest::prelude::*;
 
 const STORE: [&str; 10] = [
     "/// The store of the notes.",
@@ -228,4 +229,77 @@ fn a_switch_of_mode_keeps_the_code_past_the_window() {
     k.show_comments(false, Some(0..60));
     assert!(code.len() > 2000 && code.iter().all(|i| !raw(&k, *i)), "the code keeps its rows");
     assert!(docs.iter().all(|i| raw(&k, *i)), "the comments wait for a render");
+}
+
+// FILES-118, FILES-113: the lines of a paragraph of a comment join on the rows of the paragraph:
+// its first line starts its first row, and the row of each source line is the row of its paragraph.
+#[test]
+fn a_paragraph_of_a_comment_joins_its_lines() {
+    let lines = ["/// The store", "/// of the notes.", "///", "/// More.", "fn a() {}"];
+    let k = commented(&lines, one(0..4));
+    let text: Vec<String> = k.text().iter().map(|r| r.trim_end().to_string()).collect();
+    assert_eq!(text, ["│ The store of the notes.", "│", "│ More.", "fn a() {}"]);
+    assert_eq!(k.rows(), [0, 0, 1, 2, 3]);
+    assert_eq!((k.row_of_line(3), k.row_of_line(4)), (2, 3), "the row of a line in a comment");
+}
+
+// DOC-16, FILES-118: an edit inside a comment renders the whole comment again, as a render of the
+// new text with the places of the comments after the edit does.
+#[test]
+fn an_edit_inside_a_comment_renders_as_the_whole() {
+    let mut lines = vec!["fn a() {}", "/// The store", "/// of the notes.", "/// More", "/// words.", "fn b() {}"];
+    let mut k = commented(&lines, one(1..5));
+    lines[4] = "/// lines.";
+    k.update(&src(&lines), 100, None);
+    let fresh = commented(&lines, k.comments().0.to_vec());
+    assert_eq!((k.text(), k.rows()), (fresh.text(), fresh.rows()));
+    k.comment(one(1..5), Some(2), None);
+    assert_eq!(k.text()[1].trim_end(), "│ The store of the notes. More lines.");
+    assert_eq!(k.text(), commented(&lines, one(1..5)).text());
+}
+
+/// The comments of documentation of `lines` as the server marks them: each run of lines that
+/// start with `///`.
+fn runs(lines: &[String]) -> Vec<Range<usize>> {
+    let doc = |i: &usize| lines[*i].trim_start().starts_with("///");
+    let starts = (0..lines.len()).filter(|i| doc(i) && (*i == 0 || !doc(&(i - 1))));
+    starts.map(|s| s..(s..lines.len()).find(|i| !doc(i)).unwrap_or(lines.len())).collect()
+}
+
+fn doc_line() -> impl Strategy<Value = String> {
+    let pieces = ["/// The store of", "/// the notes, each a **file**.", "///", "/// ```", "/// let x = 1;", "/// - an item", "///     let y = 2;", "/// | a | b |", "/// |---|---|", "    /// Indented.", "fn a() {}", "let x = 1;", ""];
+    proptest::sample::select(pieces.to_vec()).prop_map(str::to_string)
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig { failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+
+    // DOC-7, DOC-16, FILES-111, FILES-118: an edit of a code file with comments, and the places
+    // that the server gives after it, render as the whole new text with the same places.
+    #[test]
+    fn any_edit_of_comments_renders_as_the_whole(old in proptest::collection::vec(doc_line(), 0..14), new in proptest::collection::vec(doc_line(), 0..6), at in 0usize..14, cut in 0usize..4, width in 10usize..50, limit in proptest::option::of(0usize..6)) {
+        let at = at.min(old.len());
+        let mut text = old.clone();
+        text.splice(at..(at + cut).min(old.len()), new);
+        let (before, after): (Vec<&str>, Vec<&str>) = (old.iter().map(String::as_str).collect(), text.iter().map(String::as_str).collect());
+        let mut k = Kept::code("rs");
+        k.update(&src(&before), width, None);
+        k.comment(runs(&old), Some(1), None);
+        k.update(&src(&after), width, limit);
+        let fresh = |places: Vec<Range<usize>>| {
+            let mut f = Kept::code("rs");
+            f.update(&src(&after), width, None);
+            f.comment(places, Some(1), None);
+            f
+        };
+        let shifted = fresh(k.comments().0.to_vec());
+        let current = k.stale().unwrap_or(k.text().len()).min(shifted.text().len());
+        proptest::prop_assert_eq!(&k.text()[..current], &shifted.text()[..current]);
+        k.update(&src(&after), width, None);
+        proptest::prop_assert_eq!((k.text(), k.rows()), (shifted.text(), shifted.rows()));
+        k.comment(runs(&text), Some(2), limit.map(|l| 0..l));
+        k.update(&src(&after), width, None);
+        let given = fresh(runs(&text));
+        proptest::prop_assert_eq!((k.text(), k.rows(), k.code_rows()), (given.text(), given.rows(), given.code_rows()));
+    }
 }

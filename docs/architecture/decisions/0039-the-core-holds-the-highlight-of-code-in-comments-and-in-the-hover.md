@@ -27,9 +27,8 @@ the code from its cache (VIEW-4), and a command computes them (ASYNC-4).
 Two features of code navigation show code inside markdown:
 
 - **The comments with markdown in code** (FILES-111). Read mode renders a comment of documentation
-  as a note, inside a code file. A code fence in the comment shows in the colors of its language. A
-  line of the comment is a block of the code file (DOC-8), and the state of the parse at its start
-  carries the fence that is open in the comment (DOC-16).
+  as a note, inside a code file. A code fence in the comment shows in the colors of its language. The
+  whole comment is one block of the code file (DOC-8), rendered as a note (FILES-118).
 - **The hover** (NAV-11, NAV-17). The signature of a name shows in the colors of its language, and
   the documentation as a note in read mode, with its fences in colors.
 
@@ -67,6 +66,6 @@ highlight of a code file and of the fences of a note stays in the cache of the v
 ## Verification
 
 - `src/text/markdown/doc_comment_tests.rs`: a fence in a comment takes the colors of the language
-  of the file, and the fence carries from line to line (FILES-111).
+  of the file (FILES-111, FILES-118).
 - `src/core/app/code_hover_lay_tests.rs`: the signature of a hover has the colors of its language,
   and plain text has none (NAV-11, NAV-17, NAV-49).
