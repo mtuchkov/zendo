@@ -94,9 +94,9 @@ fn a_stopped_search_gives_nothing() {
 fn the_worker_answers_the_last_query_only() {
     let root = dir("worker", &[("docs/a.md", "# A\n\nalpha\n"), ("docs/b.md", "# B\n\nbeta\n")]);
     let w = Worker::start(Default::default(), walk);
-    w.walk((vec![root.clone()], root.join("no-plugins"), 1), None);
-    w.search(1, Ask::Text { query: "alpha".into(), regex: false });
-    w.search(2, Ask::Text { query: "beta".into(), regex: false });
+    w.walk((vec![root.clone()], Vec::new(), root.join("no-plugins"), 1), None);
+    w.search(1, Ask::Text { query: "alpha".into(), regex: false }, None);
+    w.search(2, Ask::Text { query: "beta".into(), regex: false }, None);
     let mut got = Vec::new();
     while let Some(out) = w.wait(Duration::from_secs(5)) {
         let done = matches!(out, Out::Hits { seq: 2, .. });
@@ -185,3 +185,65 @@ fn the_walk_names_a_note_of_the_notes_repo_as_notes() {
     assert_eq!(worker::shown_of(&roots, Path::new("/r/notes/x/2026-a.md")), "notes/x/2026-a.md");
 }
 
+
+/// The next page that the worker sends: its number, the files by path and by text, and the end.
+fn next_page(w: &Worker, root: &Path) -> (u64, Vec<String>, Vec<String>, bool) {
+    let rel = |p: &PathBuf| p.strip_prefix(root).unwrap().display().to_string();
+    loop {
+        match w.wait(Duration::from_secs(5)) {
+            Some(Out::Page { seq, paths, hits, end }) => return (seq, paths.iter().map(rel).collect(), hits.iter().map(|h| rel(&h.path)).collect(), end),
+            Some(_) => {}
+            None => panic!("no page"),
+        }
+    }
+}
+
+// FIND-62, FIND-66, FIND-74, FIND-40: the search of dir goes through the files in the order of the
+// paths and stops at a full page of the mode in view; `more` goes on from the stop to the end; a
+// newer query drops the pages of the older one.
+#[test]
+fn the_worker_searches_dir_by_pages() {
+    let root = dir("pages", &[("a/b.md", "# B\n\nzebra\n"), ("a-c.md", "# C\n\nzebra\n"), ("b-zebra.md", "# Z\n"), ("d.md", "# D\n\nzebra\n")]);
+    let w = Worker::start(Default::default(), walk);
+    w.walk((vec![root.clone()], Vec::new(), root.join("no-plugins"), 1), None);
+    let ask = || Ask::Text { query: "zebra".into(), regex: false };
+    let docs = |want| DirAsk { view: 1, want };
+    w.search(1, ask(), Some(docs(2)));
+    assert_eq!(next_page(&w, &root), (1, vec![], vec!["a/b.md".into(), "a-c.md".into()], false), "a page of Docs in the order of the paths");
+    w.more(1, 1, 2);
+    assert_eq!(next_page(&w, &root), (1, vec!["b-zebra.md".into()], vec!["d.md".into()], true), "the next page, to the end");
+    w.search(2, ask(), Some(docs(1)));
+    w.search(3, ask(), Some(docs(1)));
+    w.more(2, 1, 1);
+    assert_eq!(next_page(&w, &root).0, 3, "only the last query");
+    w.search(4, ask(), Some(docs(1)));
+    assert_eq!(next_page(&w, &root).0, 4, "the old query sent no page before the next one");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FIND-65, FIND-76: a page that the worker cannot serve for the query of now, as after a search of
+// rank, is the end, so the panel does not wait for it.
+#[test]
+fn a_page_without_its_search_is_the_end() {
+    let root = dir("pages-none", &[("a.md", "# A\n\nzebra\n")]);
+    let w = Worker::start(Default::default(), walk);
+    w.walk((vec![root.clone()], Vec::new(), root.join("no-plugins"), 1), None);
+    w.search(1, Ask::Text { query: "zebra".into(), regex: false }, None);
+    while !matches!(w.wait(Duration::from_secs(5)).expect("the hits of rank"), Out::Hits { seq: 1, .. }) {}
+    w.more(1, 1, 2);
+    assert_eq!(next_page(&w, &root), (1, vec![], vec![], true), "the end, at once");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FIND-20, FIND-49, FIND-62: the query of the path and whether a mode must take the text of a file
+// come from the ask, for the core and the worker alike; a query across lines that starts with `#`
+// is text.
+#[test]
+fn the_ask_gives_the_path_query_and_the_text() {
+    let lines = Ask::Lines(format!("#zebra{}x", crate::docs::search::NEW_LINE));
+    assert!(lines.text() && lines.path_query().is_some());
+    let id = Ask::Id { word: "FIND-1".into(), patterns: Vec::new() };
+    assert!(!id.text() && id.path_query().is_none() && !Ask::Tag("t".into()).text());
+    let re = Ask::Text { query: "a.c".into(), regex: true }.path_query().expect("a query of the path");
+    assert!(re.matches("docs/abc.md") && !re.matches("docs/a-b.md"));
+}

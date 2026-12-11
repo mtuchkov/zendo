@@ -1,7 +1,8 @@
 //! The lists of the find panel: the modes, the recent files, the matches by path and in the text,
 //! and All as the merge of the other three (FIND-2, FIND-9, FIND-28 to FIND-31, FIND-42).
 use super::*;
-use crate::docs::find_rules::{Order, Verdict};
+use crate::docs::find_member::{self, PathQuery, is_md};
+use crate::docs::find_rules::Order;
 use std::cmp::Reverse;
 use std::collections::HashSet;
 
@@ -99,31 +100,16 @@ pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
 /// The files whose title the list lacks while it is made: the model asks for them.
 type Wanted = std::cell::RefCell<std::collections::BTreeSet<PathBuf>>;
 
-/// Notes, Docs or Code: the kind of a file. A note is a markdown file of a notes folder, so a file
-/// of code there is code (FIND-28 to FIND-30, FIND-49).
-fn find_kind(app: &App, p: &Path) -> FindMode {
-    if !is_md(p) {
-        return FindMode::Code;
-    }
-    let mut notes = std::iter::once(app.cfg.notes_dir.clone()).chain(crate::core::app::info::repo_notes_outside(app));
-    if notes.any(|d| p.starts_with(&d)) { FindMode::Notes } else { FindMode::Docs }
-}
-
-fn is_md(p: &Path) -> bool {
-    p.extension().is_some_and(|e| e == "md")
+/// The notes folders: of the notes, and of the notes repo outside the repository (FIND-18, FIND-30).
+pub(crate) fn notes_dirs(app: &App) -> Vec<PathBuf> {
+    std::iter::once(app.cfg.notes_dir.clone()).chain(crate::core::app::info::repo_notes_outside(app)).collect()
 }
 
 /// The modes Notes, Docs and Code that take the file `p`, with the path `shown`, each with
-/// whether it takes its text too: the rules of `[find]`, else the kind of the file; Code takes the
-/// text of a code file only (FIND-49, FIND-51 to FIND-53).
+/// whether it takes its text too (FIND-49, FIND-51 to FIND-53).
 fn modes_of(app: &App, p: &Path, shown: &str) -> [Option<bool>; 3] {
-    let (kind, find) = (find_kind(app, p) as usize, app.docs.files().find());
-    let verdicts = find.rules().verdicts(shown);
-    std::array::from_fn(|m| match verdicts[m] {
-        Verdict::Out => None,
-        Verdict::In => Some(true),
-        Verdict::Default => (m == kind).then(|| m != 2 || is_md(p) || find.code().is_code(p)),
-    })
+    let find = app.docs.files().find();
+    find_member::modes_of(find.rules(), find.code(), &notes_dirs(app), p, shown)
 }
 
 /// The modes of `modes` that take the file, split into those that still have room under the limit
@@ -178,10 +164,8 @@ fn recent_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
 /// with the path that the query matches (FIND-9, FIND-45).
 fn path_matches<'a>(app: &'a App, q: &str) -> Vec<(&'a PathBuf, String)> {
     let Some(files) = app.docs.files().find().files() else { return Vec::new() };
-    let re = app.docs.files().find().regex().then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
-    let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
-    let hit = |p: &str| re.as_ref().map_or_else(|| words.iter().all(|w| p.to_lowercase().contains(w.as_str())), |r| r.is_match(p));
-    files.iter().map(|p| (p, shown_path(app, p))).filter(|(_, s)| hit(s)).collect()
+    let query = PathQuery::new(q, app.docs.files().find().regex());
+    files.iter().map(|p| (p, shown_path(app, p))).filter(|(_, s)| query.matches(s)).collect()
 }
 
 /// The matches by path: recent files first, then by path; the limit `limit` of each mode cuts after

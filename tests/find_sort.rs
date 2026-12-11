@@ -230,8 +230,8 @@ async fn a_file_of_no_known_text_past_the_limit_is_no_cut() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FIND-62: until the pages come, dir lists the files up to a page of the mode in view, and asks for
-// the titles of those files only.
+// FIND-62, FIND-75: dir lists the files up to a page of the mode in view, and asks for the titles of
+// those files only; Code, with no file in that page, fills its page on the way to All.
 #[tokio::test]
 async fn dir_lists_one_page_of_the_mode_in_view() {
     let files = [("a/b.md", "# B\n\nzebra\n"), ("a-c.md", "# C\n\nzebra\n"), ("d.md", "# D\n\nzebra\n"), ("e-zebra.txt", "zebra\n")];
@@ -242,9 +242,12 @@ async fn dir_lists_one_page_of_the_mode_in_view() {
     assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md"], "a page of Docs");
     let asked: Vec<String> = a.docs.files().find().asked().iter().map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect();
     assert!(!asked.iter().any(|p| p == "d.md" || p == "e-zebra.txt"), "{asked:?}");
+    to_mode(&mut a, FindMode::Code);
+    a.settle_find();
+    assert_eq!(listed(&a, &root), vec!["e-zebra.txt"], "Code fills its page up to the end");
     to_mode(&mut a, FindMode::All);
     a.settle_find();
-    assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md"], "a page of All");
+    assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md", "d.md", "e-zebra.txt"], "All shows every file up to the stop");
     let _ = std::fs::remove_dir_all(&root);
 }
 

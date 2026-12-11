@@ -83,6 +83,5 @@ Tests that verify detailed requirements: `a_dir_row_marks_the_path_and_shows_the
 
 ## Open points
 
-| Open question | Affects | Answered by |
-| ------------- | ------- | ----------- |
-| The decision record of the search in the order of the paths, by pages, which supersedes parts of ADR 0017. | FIND-62, FIND-66, FIND-67 | Implementation |
+None. The mechanism of the search in the order of the paths, by pages, is in
+[ADR 0038](../architecture/decisions/0038-the-search-of-dir-goes-by-pages-in-the-order-of-the-paths.md).

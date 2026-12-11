@@ -1,0 +1,64 @@
+//! The modes of the find panel that take a file, and the match of a query in a path: one source for
+//! the lists of the core and for the search of dir on the worker (FIND-9, FIND-28 to FIND-30,
+//! FIND-45, FIND-49, FIND-53, FIND-55).
+use super::find_rules::{FindRules, Verdict};
+use crate::text::code_kinds::CodeKinds;
+use std::path::{Path, PathBuf};
+
+/// The index of All after Notes, Docs and Code.
+pub const ALL: usize = 3;
+
+pub fn is_md(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e == "md")
+}
+
+/// Notes (0), Docs (1) or Code (2): the kind of a file. A note is a markdown file of a notes folder
+/// of `notes`, so a file of code there is code (FIND-28 to FIND-30, FIND-49).
+pub fn kind(notes: &[PathBuf], p: &Path) -> usize {
+    match is_md(p) {
+        false => 2,
+        true if notes.iter().any(|d| p.starts_with(d)) => 0,
+        true => 1,
+    }
+}
+
+/// The modes Notes, Docs and Code that take the file `p`, with the path `shown`, each with whether
+/// it takes its text too: the rules of `[find]`, else the kind of the file; Code takes the text of a
+/// code file only (FIND-49, FIND-51 to FIND-53, FIND-55).
+pub fn modes_of(rules: &FindRules, code: &CodeKinds, notes: &[PathBuf], p: &Path, shown: &str) -> [Option<bool>; 3] {
+    let kind = kind(notes, p);
+    let verdicts = rules.verdicts(shown);
+    std::array::from_fn(|m| match verdicts[m] {
+        Verdict::Out => None,
+        Verdict::In => Some(true),
+        Verdict::Default => (m == kind).then(|| m != 2 || is_md(p) || code.is_code(p)),
+    })
+}
+
+/// The modes of `taken` whose list has a file of dir: by its path each mode that takes it, by its
+/// text each mode that takes its text, or each that takes it for an ID or a tag (`!text`)
+/// (FIND-32, FIND-53, FIND-62).
+pub fn row_modes(taken: [Option<bool>; 3], by_path: bool, by_text: bool, text: bool) -> Vec<usize> {
+    (0..3).filter(|&m| taken[m].is_some_and(|t| by_path || (by_text && (t || !text)))).collect()
+}
+
+/// A query of the path: every word, without regard to letter case, or the expression of `[.*]`;
+/// an expression that does not compile matches as words (FIND-9, FIND-45).
+#[derive(Clone, Debug)]
+pub struct PathQuery {
+    words: Vec<String>,
+    re: Option<regex::Regex>,
+}
+
+impl PathQuery {
+    pub fn new(q: &str, regex: bool) -> Self {
+        let re = regex.then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
+        Self { words: q.to_lowercase().split_whitespace().map(str::to_string).collect(), re }
+    }
+
+    /// The path `shown`, from the root of the repository, matches.
+    pub fn matches(&self, shown: &str) -> bool {
+        let low = || shown.to_lowercase();
+        self.re.as_ref().map_or_else(|| self.words.iter().all(|w| low().contains(w.as_str())), |r| r.is_match(shown))
+    }
+}

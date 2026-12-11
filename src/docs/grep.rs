@@ -5,9 +5,12 @@ use crate::text::code_kinds::CodeKinds;
 
 #[path = "grep_file.rs"]
 mod file;
+#[path = "grep_pages.rs"]
+mod pages;
 #[path = "grep_worker.rs"]
 mod worker;
-pub use worker::{Out, Settings, Walk, Worker};
+pub use pages::DirAsk;
+pub use worker::{Out, Settings, Walk, Where, Worker};
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::{BinaryDetection, SearcherBuilder};
 use std::path::{Path, PathBuf};
@@ -71,6 +74,22 @@ impl Ask {
     pub fn mark(&self) -> Option<regex::Regex> {
         let source = self.source();
         (!source.is_empty()).then(|| regex::RegexBuilder::new(&source).case_insensitive(true).build().ok()).flatten()
+    }
+
+    /// The query of the path of the files: the text of the query, none for an ID or a tag
+    /// (FIND-9, FIND-45, FIND-62).
+    pub fn path_query(&self) -> Option<crate::docs::find_member::PathQuery> {
+        match self {
+            Ask::Text { query, regex } => Some(crate::docs::find_member::PathQuery::new(query, *regex)),
+            Ask::Lines(q) => Some(crate::docs::find_member::PathQuery::new(q, false)),
+            Ask::Id { .. } | Ask::Tag(_) => None,
+        }
+    }
+
+    /// A mode must take the text of a file to list it by its text; an ID or a tag counts in each
+    /// mode that has the file (FIND-32, FIND-49, FIND-53).
+    pub fn text(&self) -> bool {
+        !matches!(self, Ask::Id { .. } | Ask::Tag(_))
     }
 
     /// Whether the search reads the file `p`: an ID every file, a tag the markdown files only (a

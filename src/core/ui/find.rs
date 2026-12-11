@@ -128,7 +128,7 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
 }
 
 /// The rows of the list: each file, and under a match in the text its lines; the last row that
-/// searches more (FIND-63); the row of the selection.
+/// searches more (FIND-63, FIND-65); the row of the selection.
 fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, bool)> {
     let find = app.docs.files().find();
     let mut lines = Vec::new();
@@ -141,7 +141,9 @@ fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(L
     }
     if find.more() {
         let sel = find.on_more();
-        let text = format!("{} to search more in directory order", app.keys.first(crate::keys::Pane::List, "open"));
+        // In rank the row switches to dir (FIND-63); in dir it adds the next page (FIND-65).
+        let rank = find.order() == crate::docs::find_rules::Order::Rank;
+        let text = format!("{} to search more{}", app.keys.first(crate::keys::Pane::List, "open"), if rank { " in directory order" } else { "" });
         let line = Line::from(vec![Span::styled(if sel { "  › " } else { "    " }, Style::new().fg(t.acc)), Span::styled(text, Style::new().fg(t.dim))]);
         lines.push((if sel { line.style(Style::new().bg(t.sel)) } else { line }, sel));
     }

@@ -3,7 +3,7 @@ use super::*;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
-    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()], plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
     (f, out)
 }
 
@@ -91,7 +91,7 @@ fn the_find_panel_takes_answers_only_while_open() {
     f.update(Msg::Listed { counts: [1, 0, 0, 0], cut: [false; 4], items: vec![item.clone()], wanted: vec!["/r/a.md".into()] });
     f.update(Msg::Close);
     let (mut f2, _) = (f, ());
-    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![], plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec![], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
     let again = f2.update(Msg::Listed { counts: [1, 0, 0, 0], cut: [false; 4], items: vec![item], wanted: vec!["/r/a.md".into()] });
     assert!(again.iter().any(|o| matches!(o, Out::Titles(_))), "asked again after the close: {again:?}");
 }
@@ -101,7 +101,7 @@ fn the_find_panel_takes_answers_only_while_open() {
 fn an_older_walk_does_not_count() {
     let (mut f, _) = opened("");
     f.update(Msg::Close);
-    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec!["/r".into()], plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
     let old = f.update(Msg::Found { out: grep::Out::Files { open: 1, files: vec!["/r/old.md".into()] }, open: true });
     assert!(old.is_empty() && f.files().is_none(), "the files of the first open");
     f.update(Msg::Found { out: grep::Out::Files { open: 2, files: vec!["/r/new.md".into()] }, open: true });
@@ -127,7 +127,7 @@ fn the_order_comes_with_the_rules_of_the_open() {
     f.update(Msg::Found { out: grep::Out::Rules { open: f.opened, rules: dir() }, open: true });
     assert_eq!(f.order(), Order::Rank, "the switch of the user stays in this open");
     f.update(Msg::Close);
-    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec!["/r".into()], plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
     assert_eq!(f.order(), Order::Dir, "the next open");
 }
 
@@ -174,4 +174,96 @@ fn the_more_row_stays_selected_when_the_list_grows() {
     assert!(f.on_more());
     f.update(Msg::Listed { counts: [0, 2, 0, 2], cut, items: vec![item("/r/a.md"), item("/r/b.md")], wanted: vec![] });
     assert!(f.on_more() && f.sel == 2, "the more row, not b.md");
+}
+
+// FIND-62, FIND-65, FIND-66, FIND-75: in dir the search asks for a page of the mode in view; a page
+// that is not the end gives `+` and the row that searches more, which asks for the next page; a mode
+// with less than a page asks for the rest of its page.
+#[test]
+fn dir_asks_the_worker_for_pages() {
+    use crate::docs::find_rules::FindRules;
+    let (mut f, _) = opened("");
+    f.update(Msg::Found { out: grep::Out::Rules { open: f.opened, rules: Box::new(FindRules::of(&toml::from_str("sort = \"dir\"\npage = 2").unwrap())) }, open: true });
+    f.query.set("zebra");
+    let out = f.update(Msg::Run);
+    assert!(matches!(&out[..], [Out::Cmd(FindCmd::Search { dir: Some(d), .. }), Out::List] if d.view == 1 && d.want == 2), "{out:?}");
+    let page = grep::Out::Page { seq: f.seq, paths: vec![], hits: vec![], end: false };
+    assert!(matches!(&f.update(Msg::Found { out: page, open: true })[..], [Out::List]));
+    assert_eq!(f.cut(), [true; 4], "+ after every count");
+    let item = |p: &str| FindItem { path: p.into(), title: String::new(), at: None, snippets: vec![], path_hits: vec![] };
+    f.update(Msg::Listed { counts: [0, 2, 0, 2], cut: [false; 4], items: vec![item("/r/a.md"), item("/r/b.md")], wanted: vec![] });
+    f.update(Msg::Move { down: true });
+    f.update(Msg::Move { down: true });
+    assert!(f.on_more());
+    let out = f.update(Msg::More);
+    assert!(matches!(&out[..], [Out::Cmd(FindCmd::More { view: 1, want: 2, .. })]), "{out:?}");
+    assert!(f.update(Msg::More).is_empty(), "one page at a time");
+    let page = grep::Out::Page { seq: f.seq, paths: vec![], hits: vec![], end: false };
+    f.update(Msg::Found { out: page, open: true });
+    f.update(Msg::Listed { counts: [0, 3, 0, 3], cut: [false; 4], items: vec![item("/r/a.md"), item("/r/b.md"), item("/r/c.md")], wanted: vec![] });
+    assert_eq!(f.sel, 2, "the first row of the new page");
+    assert!(matches!(&f.update(Msg::Mode { back: false })[..], [Out::List]));
+    let out = f.update(Msg::Listed { counts: [0, 3, 0, 3], cut: [false; 4], items: vec![], wanted: vec![] });
+    assert!(matches!(&out[..], [Out::Cmd(FindCmd::More { view: 2, want: 2, .. })]), "Code has no file: {out:?}");
+}
+
+/// A panel in dir with pages of 2 and the query `zebra`, whose first page came and was listed with
+/// two rows of Docs, not at the end.
+fn paged() -> Find {
+    use crate::docs::find_rules::FindRules;
+    let (mut f, _) = opened("");
+    f.update(Msg::Found { out: grep::Out::Rules { open: f.opened, rules: Box::new(FindRules::of(&toml::from_str("sort = \"dir\"\npage = 2").unwrap())) }, open: true });
+    f.query.set("zebra");
+    f.update(Msg::Run);
+    f.update(Msg::Found { out: grep::Out::Page { seq: f.seq, paths: vec![], hits: vec![], end: false }, open: true });
+    f.update(Msg::Listed { counts: [0, 2, 0, 2], cut: [false; 4], items: vec![item("/r/a.md"), item("/r/b.md")], wanted: vec![] });
+    f
+}
+
+fn item(p: &str) -> FindItem {
+    FindItem { path: p.into(), title: String::new(), at: None, snippets: vec![], path_hits: vec![] }
+}
+
+// FIND-75, FIND-66: a mode change while a page comes fills the page of the new mode when the page
+// is listed, and the selection of the new mode does not take the place of the asked page.
+#[test]
+fn a_mode_change_while_a_page_comes_fills_the_new_mode() {
+    let mut f = paged();
+    f.sel = 2;
+    assert!(matches!(&f.update(Msg::More)[..], [Out::Cmd(FindCmd::More { .. })]));
+    assert!(matches!(&f.update(Msg::Mode { back: false })[..], [Out::List]), "the page still comes");
+    f.update(Msg::Found { out: grep::Out::Page { seq: f.seq, paths: vec![], hits: vec![], end: false }, open: true });
+    let out = f.update(Msg::Listed { counts: [0, 4, 0, 4], cut: [false; 4], items: vec![], wanted: vec![] });
+    assert!(matches!(&out[..], [Out::Cmd(FindCmd::More { view: 2, want: 2, .. })]), "{out:?}");
+    f.update(Msg::Found { out: grep::Out::Page { seq: f.seq, paths: vec![], hits: vec![], end: false }, open: true });
+    f.update(Msg::Listed { counts: [0, 4, 3, 7], cut: [false; 4], items: vec![item("/r/x.rs"), item("/r/y.rs"), item("/r/z.rs")], wanted: vec![] });
+    assert_eq!(f.sel, 0, "the first row of the new mode");
+}
+
+// FIND-62: rules of this open with another `page` search again with that page, also in the same
+// order.
+#[test]
+fn a_new_page_size_searches_again() {
+    use crate::docs::find_rules::FindRules;
+    let mut f = paged();
+    let rules = Box::new(FindRules::of(&toml::from_str("sort = \"dir\"\npage = 5").unwrap()));
+    let out = f.update(Msg::Found { out: grep::Out::Rules { open: f.opened, rules }, open: true });
+    assert!(matches!(&out[..], [Out::Cmd(FindCmd::Search { dir: Some(d), .. }), Out::List] if d.want == 5), "{out:?}");
+}
+
+// FIND-65, FIND-46: the close forgets the pages, so the next open shows no `+` before its own
+// pages; a switch of the order while the expression does not compile forgets them too.
+#[test]
+fn the_close_and_a_bad_regex_forget_the_pages() {
+    let mut f = paged();
+    assert!(f.more());
+    f.update(Msg::Close);
+    assert!(!f.more() && f.cut() == [false; 4], "no stale +");
+    let mut f = paged();
+    f.query.set("zeb(");
+    f.update(Msg::Regex);
+    assert!(f.bad_regex);
+    f.update(Msg::Sort);
+    f.update(Msg::Sort);
+    assert!(!f.more() && f.dir_paths().is_empty(), "no stale pages");
 }

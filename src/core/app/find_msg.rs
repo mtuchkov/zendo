@@ -10,10 +10,11 @@ use std::path::PathBuf;
 /// A message of the find panel.
 #[derive(Debug)]
 pub enum Msg {
-    /// The panel opens with the query `seed`, the ID forms `patterns`, the folders `roots` to walk,
+    /// The panel opens with the query `seed`, the ID forms `patterns`, the folders `roots` to walk
+    /// with the notes folders,
     /// the folder of the syntax plugins `plugins`, and the config file and the profile of the
     /// settings (FIND-1, FIND-34, FIND-39, FIND-57).
-    Open { seed: String, patterns: Vec<regex::Regex>, roots: Vec<PathBuf>, plugins: PathBuf, settings: (PathBuf, Option<String>) },
+    Open { seed: String, patterns: Vec<regex::Regex>, roots: (Vec<PathBuf>, Vec<PathBuf>), plugins: PathBuf, settings: (PathBuf, Option<String>) },
     /// `esc`: the panel closes.
     Close,
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
@@ -75,13 +76,14 @@ pub enum Out {
 impl Find {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Open { seed, patterns, roots, plugins, settings: (config, profile) } => {
+            Msg::Open { seed, patterns, roots: (roots, notes), plugins, settings: (config, profile) } => {
                 self.query.set(&seed);
                 (self.mode, self.files, self.hits, self.id_patterns) = (FindMode::Docs, None, Vec::new(), patterns);
                 (self.order, self.switched) = (self.rules.order(), false);
+                self.forget_pages();
                 self.opened += 1;
                 self.forget_meta();
-                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, plugins, config, profile, open: self.opened })];
+                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, notes, plugins, config, profile, open: self.opened })];
                 out.extend(self.run());
                 out
             }
@@ -89,12 +91,15 @@ impl Find {
                 self.seq += 1;
                 (self.files, self.hits, self.items, self.running) = (None, Vec::new(), Vec::new(), false);
                 self.forget_meta();
+                self.forget_pages();
                 let mut out = vec![Out::Back, Out::Cmd(FindCmd::Stop { seq: self.seq })];
                 out.extend(self.preview_next());
                 out
             }
             Msg::Mode { back } => {
-                (self.mode, self.sel) = (self.mode.step(back), 0);
+                // The list of the new mode fills its page in dir (`listed`, FIND-75); a page that
+                // the old mode asked for selects nothing in the new one.
+                (self.mode, self.sel, self.page_from) = (self.mode.step(back), 0, None);
                 vec![Out::List]
             }
             Msg::Move { down } => {
@@ -107,7 +112,7 @@ impl Find {
                 self.run()
             }
             Msg::Sort => self.sort(self.order.other()),
-            Msg::More if self.on_more() => self.sort(crate::docs::find_rules::Order::Dir),
+            Msg::More if self.on_more() => self.open_more(),
             Msg::More => Vec::new(),
             Msg::Run => self.run(),
             Msg::Seen(path) if self.seen.as_ref() != Some(&path) => {
@@ -144,11 +149,16 @@ impl Find {
     /// again from the first row (FIND-59, FIND-60, FIND-64). While the expression of `[.*]` does
     /// not compile the list is not made again, so the results of the last valid query stay; the
     /// next valid expression searches in the new order (FIND-46).
-    fn sort(&mut self, order: crate::docs::find_rules::Order) -> Vec<Out> {
+    pub(in crate::core::app::find) fn sort(&mut self, order: crate::docs::find_rules::Order) -> Vec<Out> {
         (self.order, self.switched) = (order, true);
         if self.bad_regex {
-            // The first row is selected: its preview comes with it.
+            // The first row is selected: its preview comes with it. No page of dir and no match
+            // of rank shows in the other order without its search.
             self.sel = 0;
+            self.forget_pages();
+            if order == crate::docs::find_rules::Order::Dir {
+                self.hits.clear();
+            }
             return self.preview_next();
         }
         self.run()
@@ -165,14 +175,16 @@ impl Find {
 
     /// The rows of the mode; the titles that they lack are read, and the list is made again.
     fn listed(&mut self, (counts, cut): ([usize; 4], [bool; 4]), items: Vec<FindItem>, wanted: Vec<PathBuf>) -> Vec<Out> {
-        // The row that searches more stays selected when the list grows (FIND-70).
-        let on_more = self.on_more();
+        // The row that searches more stays selected when the list grows (FIND-70); below no row it
+        // is the first row, and the first file takes its place.
+        let on_more = self.on_more() && !self.items.is_empty();
         (self.counts, self.cut, self.items) = (counts, cut, items);
         let last = (self.items.len() + usize::from(self.more())).saturating_sub(1);
         self.sel = if on_more { last } else { self.sel.min(last) };
+        self.select_page(!wanted.is_empty());
         let wanted: Vec<PathBuf> = wanted.into_iter().filter(|path| self.asked.insert(path.clone())).collect();
         let titles = (!wanted.is_empty()).then_some(Out::Titles(wanted));
-        titles.into_iter().chain(self.preview_next()).collect()
+        titles.into_iter().chain(self.preview_next()).chain(self.fill_mode()).collect()
     }
 
     /// The preview follows the selected row: the file is read, and the last preview shows until
@@ -210,8 +222,9 @@ impl Find {
         self.mark = ask.as_ref().and_then(Ask::mark);
         (self.running, self.sel) = (ask.is_some(), 0);
         let seq = self.seq;
+        let dir = self.first_page();
         let cmd = match ask {
-            Some(ask) => FindCmd::Search { seq, ask },
+            Some(ask) => FindCmd::Search { seq, ask, dir },
             None => FindCmd::Stop { seq },
         };
         vec![Out::Cmd(cmd), Out::List]
@@ -223,14 +236,19 @@ impl Find {
         match out {
             grep::Out::Rules { open: n, rules } if open && n == self.opened => {
                 // The order of the settings of this open, unless the user switched it (FIND-60).
-                if !self.switched && self.order != rules.order() {
-                    (self.order, self.sel) = (rules.order(), 0);
+                let order = if self.switched { self.order } else { rules.order() };
+                let page = order == crate::docs::find_rules::Order::Dir && rules.page() != self.rules.page();
+                let again = order != self.order || page;
+                (self.order, self.rules) = (order, *rules);
+                // The search runs again in the new order or with the new page, from the first row.
+                if again {
+                    return self.run();
                 }
-                self.rules = *rules;
             }
             grep::Out::Files { open: n, files } if open && n == self.opened => self.files = Some(files),
             grep::Out::Code { open: n, code } if open && n == self.opened => self.code = code,
             grep::Out::Hits { seq, hits } if seq == self.seq => (self.hits, self.running) = (hits, false),
+            grep::Out::Page { seq, paths, hits, end } if seq == self.seq => self.page_came(paths, hits, end),
             _ => return Vec::new(),
         }
         vec![Out::List]
@@ -238,7 +256,7 @@ impl Find {
 
     /// What the worker looks for: nothing for an empty query and for `?` (FIND-41). A query
     /// across lines is text, also when it starts with `#` or `?` (FIND-20).
-    fn ask(&self) -> Option<Ask> {
+    pub(crate) fn ask(&self) -> Option<Ask> {
         let q = self.query.trim();
         if q.contains(crate::docs::search::NEW_LINE) {
             return Some(Ask::Lines(q.to_string()));

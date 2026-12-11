@@ -35,7 +35,7 @@ pub fn open_find(app: &mut App, cmds: &mut Commands) {
     let plugins = app.cfg.user_config.parent().filter(|d| !d.as_os_str().is_empty()).map_or_else(crate::text::highlight::plugin_dir, |d| d.join("syntaxes"));
     app.overlays.update(overlays::Msg::Open(Overlay::Find));
     app.find_back = Some((app.focus, view));
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots, plugins, settings: (app.cfg.user_config.clone(), app.cfg.agent_env.profile.clone()) }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(FindMsg::Open { seed, patterns, roots: (roots, find_list::notes_dirs(app)), plugins, settings: (app.cfg.user_config.clone(), app.cfg.agent_env.profile.clone()) }));
 }
 
 /// The first open of the find panel has the rules of `[find]` of the start; each walk reads them

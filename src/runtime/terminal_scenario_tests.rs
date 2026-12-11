@@ -289,7 +289,7 @@ async fn the_runtime_does_only_what_the_core_asks() {
         if let Some(look) = call.strip_prefix("look ") {
             assert!(subs.iter().any(|sub| **sub == format!("Disk({look})")) || asked.iter().any(|cmd| **cmd == format!("LookAtDisk({look})")), "a look that no subscription asked for: {look}");
         } else if let Some(roots) = call.strip_prefix("walk ") {
-            assert!(asked.iter().any(|cmd| cmd.starts_with(&format!("Find(Walk {{ roots: {roots}, plugins: "))), "a walk that no command asked for: {roots}");
+            assert!(asked.iter().any(|cmd| cmd.starts_with(&format!("Find(Walk {{ roots: {roots}, "))), "a walk that no command asked for: {roots}");
         } else {
             let i = left.iter().position(|cmd| *cmd == call).unwrap_or_else(|| panic!("a call that no command asked for: {call}\n{asked:#?}"));
             left.remove(i);

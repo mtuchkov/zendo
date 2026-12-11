@@ -6,6 +6,8 @@ use crate::docs::grep::{self, Hit};
 
 #[path = "find_msg.rs"]
 pub(crate) mod find_msg;
+#[path = "find_pages.rs"]
+mod find_pages;
 
 /// The most recent files that zendo keeps for a repository.
 pub(crate) const RECENT: usize = 50;
@@ -55,6 +57,13 @@ pub struct Find {
     order: crate::docs::find_rules::Order,
     /// The user switched the order in this open: the rules of its walk keep it.
     switched: bool,
+    /// The files whose path matches in the pages of dir that came (FIND-74).
+    dir_paths: Vec<PathBuf>,
+    /// The search of dir reached the end of the files; None before its first page (FIND-65).
+    end: Option<bool>,
+    /// The number of rows before the page that the user asked for: its first row is selected when
+    /// it comes (FIND-66, FIND-76).
+    page_from: Option<usize>,
     /// The marks of a match in a line, for the preview.
     mark: Option<regex::Regex>,
     /// The files of the repository, walked when the panel opened (FIND-39); None until they come.
@@ -111,25 +120,9 @@ impl Find {
         self.counts
     }
 
-    /// A limit of rank left out matches of each mode: its count shows `+` (FIND-63).
-    pub fn cut(&self) -> [bool; 4] {
-        self.cut
-    }
-
     /// The order of the list (FIND-59).
     pub fn order(&self) -> crate::docs::find_rules::Order {
         self.order
-    }
-
-    /// The list ends with the row that searches more: a limit left out matches of the mode in view
-    /// (FIND-63).
-    pub fn more(&self) -> bool {
-        FindMode::ALL.iter().position(|m| *m == self.mode).is_some_and(|i| self.cut[i])
-    }
-
-    /// The row that searches more is selected.
-    pub fn on_more(&self) -> bool {
-        self.more() && self.sel == self.items.len()
     }
 
     /// The files of the repository, when the walk told them (FIND-39).
