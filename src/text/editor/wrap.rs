@@ -21,12 +21,13 @@ fn starts_block(rest: &[char]) -> bool {
     ["- ", "* ", "+ ", "#", ">", "|", "```"].iter().any(|m| s.starts_with(m)) || (digits > 0 && s[digits..].starts_with(". "))
 }
 
-/// Lines that keep their length: headings, tables, code, front matter, HTML.
+/// Lines that keep their length: headings, the lines of each form of table, code, front matter,
+/// HTML (NOTE-29, NOTE-38).
 fn keeps_length(lines: &[String], row: usize) -> bool {
     let t = lines[row].trim_start();
     let fences = lines[..row].iter().filter(|l| l.trim_start().starts_with("```")).count();
     let front = lines.first().is_some_and(|l| l.trim() == "---") && !lines[1..row.max(1)].iter().any(|l| l.trim() == "---");
-    t.starts_with('#') || t.starts_with('|') || t.starts_with("```") || t.starts_with('<') || fences % 2 == 1 || (front && row > 0)
+    t.starts_with('#') || t.starts_with('|') || t.starts_with("```") || t.starts_with('<') || fences % 2 == 1 || (front && row > 0) || crate::text::markdown::table_line(lines, row)
 }
 
 /// The char where the line breaks: the last space that keeps the line within the width.

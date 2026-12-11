@@ -33,3 +33,28 @@ fn a_line_does_not_start_with_a_block_marker() {
     let e = typed("see the list - item", 15);
     assert!(!e.lines[1].starts_with("- "), "{:?}", e.lines);
 }
+
+// NOTE-29, NOTE-38: a row of each form of table keeps its length, also a line of a row of a
+// multiline or a grid table that has no pipe at its start.
+#[test]
+fn the_rows_of_each_form_of_table_keep_their_length() {
+    let simple = "Name    Size\n------- -----\na long row of words  12";
+    assert_eq!(typed(simple, 12).lines.len(), 3, "a simple table");
+    let multi = "-------- --------\n one     two\n         a long line of words";
+    assert_eq!(typed(multi, 12).lines.len(), 3, "a multiline table that is not closed yet");
+    let pipe = "a | b\n--|--\none two three | four five six";
+    assert_eq!(typed(pipe, 12).lines.len(), 3, "a pipe table with no outer pipes");
+    assert!(typed("text\n\nthe end of a long paragraph of words", 12).lines.len() > 3, "prose still breaks");
+}
+
+// NOTE-29 (findings 4, 8, critic D): a row of dashes of two groups keeps its length before its table
+// is whole, and so do the head lines under a top rule, which have columns; prose under a rule, under
+// front matter or under a stray row of dashes breaks.
+#[test]
+fn a_row_of_dashes_and_the_head_under_a_rule_keep_their_length() {
+    assert_eq!(typed("------- ------- -------", 10).lines.len(), 1, "a row of dashes");
+    assert_eq!(typed("-----------\n Key     a long head line of words", 12).lines.len(), 2, "a head under a top rule");
+    assert!(typed("text\n\n---\nthe end of a long paragraph of words", 12).lines.len() > 5, "prose under a rule breaks");
+    assert!(typed("---\ntitle: x\n---\nthe end of a long paragraph of words", 12).lines.len() > 4, "prose under front matter breaks");
+    assert!(typed("--- ---\n\nthe end of a long paragraph of words", 12).lines.len() > 3, "prose after a blank line breaks");
+}

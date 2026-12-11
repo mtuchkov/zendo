@@ -9,6 +9,9 @@ pub(super) struct Logical {
     pub(super) n: usize,
     /// Front matter: shown as it is, dim.
     pub(super) verbatim: bool,
+    /// A line of a table, a logical line of its own (NOTE-38): its first line has the count of its
+    /// lines, the others 0.
+    pub(super) table: Option<usize>,
 }
 
 pub(super) fn is_rule(t: &str) -> bool {
@@ -35,14 +38,23 @@ pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Ve
     let mut out: Vec<Logical> = Vec::new();
     let mut fence = in_fence;
     let mut front = at_start && src.first().is_some_and(|l| l.0.trim() == "---");
+    // The lines of a table that are still to come: each is a logical line of its own.
+    let mut held = 0;
+    let mut finder = super::table_find::Finder::default();
     for (i, (raw, mark)) in src.iter().enumerate() {
         let t = raw.trim_start();
-        let new = |verbatim| Logical { text: raw.clone(), mark: *mark, n: 1, verbatim };
+        let new = |verbatim| Logical { text: raw.clone(), mark: *mark, n: 1, verbatim, table: None };
         if front {
             out.push(new(true));
             if i > 0 && t.trim() == "---" {
                 front = false;
             }
+            continue;
+        }
+        let table = (held == 0).then(|| finder.find(src, i, fence)).flatten().map(|m| m.parts.len());
+        if held > 0 || table.is_some() {
+            held = table.unwrap_or(held) - 1;
+            out.push(Logical { table: Some(table.unwrap_or(0)), ..new(false) });
             continue;
         }
         if t.starts_with("```") {
@@ -57,7 +69,7 @@ pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Ve
         let quote_more = t.starts_with('>');
         let joins = out.last().is_some_and(|l| {
             let lt = l.text.trim_start();
-            let open = !lt.is_empty() && !l.verbatim && l.mark == *mark && heading(lt).is_none() && !lt.starts_with("```") && !lt.starts_with('|') && !lt.starts_with('<') && !is_rule(lt);
+            let open = !lt.is_empty() && !l.verbatim && l.table.is_none() && l.mark == *mark && heading(lt).is_none() && !lt.starts_with("```") && !lt.starts_with('|') && !lt.starts_with('<') && !is_rule(lt);
             let hard_break = l.text.ends_with("  ") || l.text.ends_with('\\');
             let quote = lt.starts_with('>');
             open && !hard_break && if quote { quote_more } else { !starts_block(t) }

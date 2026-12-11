@@ -24,6 +24,9 @@ pub(super) struct Change {
     same: usize,
     pub(super) old_end: usize,
     pub(super) new_end: usize,
+    /// The lines from `same` up to it are the same in both texts, but a multiline table over them
+    /// can hold them: no block of them comes back for its text alone (NOTE-38).
+    pub(super) held: usize,
 }
 
 impl Change {
@@ -42,7 +45,7 @@ impl Change {
     pub(super) fn known(old: usize, new: usize, same: usize, after: usize) -> Change {
         let same = same.min(old).min(new);
         let after = after.min(old.min(new) - same);
-        Change { same, old_end: old - after, new_end: new - after }
+        Change { same, old_end: old - after, new_end: new - after, held: same }
     }
 
     /// The change with no line at its start or at its end that has the same text, but for the
@@ -52,12 +55,12 @@ impl Change {
     pub(super) fn narrowed(&self, old: &[(String, Mark)], new: &[(String, Mark)]) -> Change {
         let inner = Change::of(&old[self.same..self.old_end], new, |(a, _), (b, _)| a.trim() == b.trim());
         let at = |line: usize| self.same + line;
-        Change { same: at(inner.same), old_end: at(inner.old_end), new_end: at(inner.new_end) }
+        Change { same: at(inner.same), old_end: at(inner.old_end), new_end: at(inner.new_end), held: at(inner.same) }
     }
 
     /// No change: each line is the old line.
     pub(super) fn none() -> Change {
-        Change { same: 0, old_end: 0, new_end: 0 }
+        Change { same: 0, old_end: 0, new_end: 0, held: 0 }
     }
 
     /// The lines that stay the same at the start.

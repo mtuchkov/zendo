@@ -1,13 +1,12 @@
 ---
-status: "approved"
-approved: "2026-12-10"
-revision: "1"
-date: "2026-12-10"
+status: "draft"
+revision: "2"
+date: "2026-12-11"
 parent: "files.md"
 prev: "files-code.md"
 next: "files-worktree.md"
 level: "comments with markdown in a code file: how read mode renders them, and what stays as in the source"
-note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs start at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Approved by the user on 2026-12-10 in chat."
+note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs start at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-11) adds FILES-118: on 2026-12-11 the user decided in chat that a comment renders as the renderer of notes renders markdown, with the lines of a paragraph joined, as rustdoc and the editors do. Revision 2 is not reviewed by the user; the text of revision 1 is unchanged."
 ---
 
 # File tree: comments with markdown
@@ -32,19 +31,21 @@ pub struct Store {
 ```
 
 shows as a block at the indent of the comment, with no `///`, with *The store of the notes.* as a
-paragraph, **file** in bold, the code example in the colors of the language of the file, and a
+paragraph, **file** in bold, the code example in the colors of the language of the file (the core holds them,
+[ADR 0039](../../architecture/decisions/0039-the-core-holds-the-highlight-of-code-in-comments-and-in-the-hover.md)), and a
 thin bar in the dim color at its left, so that the block reads as a comment. The code around the
 block does not change.
 
+**Lines.** As in a note and in rustdoc, the lines of a paragraph join and wrap at the width of
+the pane; a block of code keeps its lines, so a drawing in ASCII belongs in a fence (FILES-118).
+
 **What counts.** The language server says where the comments of documentation are; zendo does
-not guess them from the text. So any language whose server is on gets them, with no table of
-comment forms in zendo. An ordinary `//` comment stays as it is: it often holds text that markdown
+not guess them from the text. An ordinary `//` comment stays as it is: it often holds text that markdown
 would break, as `a * b * c`. Where the server is off or missing, every comment stays as it is
 (FILES-112).
 
 **While the server reads the code.** Until the server gives the places of the comments, they show
-as they are in the source. When the places come, the blocks render, and the screen holds to the
-text of its top row, so the code on the screen does not jump away (FILES-116).
+as in the source. Then the blocks render, and the text of the top row stays at the top (FILES-116).
 
 **Line numbers.** Each row of the block that starts a line of the source shows its number, so a
 line reference as `src/store.rs:3` still lands on the right row (FILES-113).
@@ -93,3 +94,4 @@ paste into code stays valid (FILES-115).
 | FILES-114 | Event   | When the user opens a link to a name in a rendered comment, the system shall open the definition of the name through the language server where the server of the language is on, and open nothing where it is off. | Design; NAV-1 |
 | FILES-115 | Event   | When the user copies a selection in a rendered comment, the system shall copy the text of the source with its comment marks. | Design |
 | FILES-116 | Event   | When the server gives the places of the comments after the file shows, the system shall render the blocks and keep the text of the top row of the screen at the top. | Design; DOC-2 |
+| FILES-118 | Ubiquitous | The system shall render the markdown of a comment of documentation as it renders the markdown of a note: the lines of a paragraph join and wrap at the width of the pane, and a fenced or indented block of code keeps its lines. | User, 2026-12-11 |

@@ -230,7 +230,8 @@ impl Kept {
         if self.rekeyed(&change, width, limit) {
             return;
         }
-        let owned = self.own_changed(&change);
+        let walked = self.widened(&change, &lines);
+        let owned = self.own_changed(&walked);
         self.shift_notes(&change, &lines);
         self.shift_docs(&change);
         self.refence(&change, &lines);
@@ -240,9 +241,9 @@ impl Kept {
         let mut out = std::mem::take(&mut self.blocks);
         self.begin(out.len(), width != self.width);
         self.pass.owned = owned;
-        self.skim_before(&change);
+        self.skim_before(&walked);
         (self.width, self.changed) = (width, 0);
-        self.walk_change(&src, &change, &mut out, limit);
+        self.walk_change(&src, &walked, &mut out, limit);
         if limit.is_none() {
             self.rewrap(&src, &mut out, 0, usize::MAX);
         }

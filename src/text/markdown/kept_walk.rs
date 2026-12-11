@@ -149,7 +149,8 @@ impl Kept {
             // A block out of the change is at its shifted place; one in it keeps a copy of its lines.
             let next = change.shifted(from + len).unwrap_or(0);
             let after = out.get(old.next).and_then(|n| n.lines(src, next).first());
-            let same = |p: usize| change.unchanged(from, len + 1) || (src.get(p..p + len) == Some(b.lines(src, p)) && src.get(p + len) == after);
+            let held = from < change.held && from + len >= change.same();
+            let same = |p: usize| !held && (change.unchanged(from, len + 1) || (src.get(p..p + len) == Some(b.lines(src, p)) && src.get(p + len) == after));
             let place = change.shifted(from).filter(|&p| p >= line && same(p));
             let Some(p) = place else {
                 self.note_tags(&b);
@@ -224,6 +225,19 @@ impl Kept {
         }
     }
 
+    /// The change `change` with its new lines `lines`, before it replaces the lines of the source,
+    /// from the top of a multiline table above it that can hold its first line: the blocks of the
+    /// table, which can hold blank lines, come from there (DOC-15, DOC-16, NOTE-38).
+    pub(super) fn widened(&self, change: &Change, lines: &[(String, Mark)]) -> Change {
+        let (same, after) = (change.same(), self.src.len() - change.old_end);
+        let empty = same == change.old_end && same == change.new_end;
+        let new = Spliced { old: &self.src, same, lines, old_end: change.old_end };
+        let top = (!self.is_code() && !empty).then(|| super::table_dash::opener_above(&new, same)).flatten();
+        let mut walked = Change::known(self.src.len(), change.new_end + after, top.unwrap_or(same), after);
+        walked.held = same;
+        walked
+    }
+
     /// The source lines of the block that starts at `line`, and whether a fence is open after it.
     pub(super) fn part(&self, src: &[(String, Mark)], line: usize, fenced: bool) -> (Range<usize>, bool) {
         if self.is_code() {
@@ -232,5 +246,22 @@ impl Kept {
         let mut splits = Splits::new(src, line, fenced);
         let range = splits.next().expect("a line is left");
         (range, splits.fenced())
+    }
+}
+
+/// The text after a change, read through the old lines and the new lines of the change, with no
+/// copy of the text.
+struct Spliced<'a> {
+    old: &'a [(String, Mark)],
+    same: usize,
+    lines: &'a [(String, Mark)],
+    old_end: usize,
+}
+
+impl super::table_find::Source for Spliced<'_> {
+    fn line(&self, i: usize) -> Option<&str> {
+        let n = self.lines.len();
+        let l = if i < self.same { self.old.get(i) } else if i < self.same + n { self.lines.get(i - self.same) } else { self.old.get(i - self.same - n + self.old_end) };
+        l.map(|l| l.0.as_str())
     }
 }

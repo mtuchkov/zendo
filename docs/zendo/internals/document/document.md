@@ -10,7 +10,7 @@ children:
   - "annotations.md"
   - "large-documents.md"
 level: "the layers of a document and the part that owns each layer: the text and the geometry in the model, the decoration in the cache of the view"
-note: "From the chapter The document of the zendo book, the target architecture (User, 2026-11-20)."
+note: "From the chapter The document of the zendo book, the target architecture (User, 2026-11-20). On 2026-12-11 a link to ADR 0039 names the one exception to DOC-3 that the user approved in chat; no requirement changed."
 ---
 
 # The document
@@ -52,6 +52,10 @@ So the layers have two owners:
 The decoration does not change the geometry, as an animation does not ([VIEW-5](../view.md)). The
 highlight only gives colors to symbols that are already in their positions. When it comes, nothing
 jumps: not the rows, not the cursor, not the hit map.
+
+One exception: the core holds the highlight of the code inside the comments with markdown of a code
+file and inside the hover
+([ADR 0039](../../../architecture/decisions/0039-the-core-holds-the-highlight-of-code-in-comments-and-in-the-hover.md)).
 
 The cursor is a position in the text, not a row. When the width changes, the wrap changes, and the
 cursor stays on the same symbol.

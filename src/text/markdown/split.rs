@@ -2,6 +2,7 @@
 //! again only the blocks that it changed (DOC-7).
 use super::*;
 use std::ops::Range;
+use std::sync::Arc;
 
 #[cfg(test)]
 thread_local! {
@@ -10,8 +11,7 @@ thread_local! {
     static RENDERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The renders of markdown, of code and of diffs on this thread so far, for a test (VIEW-4,
-/// S81-83).
+/// The renders of markdown, of code and of diffs on this thread so far, for a test (S81-83).
 #[cfg(test)]
 pub(crate) fn renders() -> usize {
     RENDERS.with(std::cell::Cell::get)
@@ -22,7 +22,6 @@ pub(crate) fn renders() -> usize {
 pub(crate) fn rendered() {
     RENDERS.with(|n| n.set(n.get() + 1));
 }
-use std::sync::Arc;
 
 /// The blocks of `src`, as ranges of its source lines. A block starts after a blank line, and at an
 /// item or a heading, which never joins the line before it; outside the front matter. In a code
@@ -40,12 +39,15 @@ pub struct Splits<'a> {
     /// The cuts of the lines of the open fence in this block.
     fence: Option<Cuts>,
     front: bool,
+    /// The line where the table that the block holds ends: no block starts in it (NOTE-38).
+    table_end: usize,
+    finder: super::table_find::Finder,
 }
 
 impl<'a> Splits<'a> {
     pub fn new(src: &'a [(String, Mark)], start: usize, fenced: bool) -> Self {
         let front = start == 0 && src.first().is_some_and(|l| l.0.trim() == "---");
-        Splits { src, start, fence: fenced.then(Cuts::default), front }
+        Splits { src, start, fence: fenced.then(Cuts::default), front, table_end: 0, finder: Default::default() }
     }
 
     /// Whether a code fence is open at the start of the next block.
@@ -57,12 +59,15 @@ impl<'a> Splits<'a> {
     fn splits_at(&mut self, i: usize) -> bool {
         let (src, start) = (self.src, self.start);
         let (raw, t) = (&src[i].0, src[i].0.trim());
+        // A caption, and a blank line after it, go with the table under them (NOTE-40).
+        let caption = |k: usize| k >= start && k >= self.table_end && super::table_find::caption(&src[k].0).is_some();
+        let under = i > start && (caption(i - 1) || (i >= 2 && src[i - 1].0.trim().is_empty() && caption(i - 2)));
         let after_blank = i > start && src[i - 1].0.trim().is_empty() && !t.is_empty();
         match &mut self.fence {
             Some(cuts) => cuts.cut(raw),
             None => {
                 let alone = i > start && !t.is_empty() && (bullet(raw.trim_start()).is_some() || heading(raw.trim_start()).is_some());
-                (after_blank || alone) && !self.front
+                (after_blank || alone) && !under && !self.front && i >= self.table_end
             }
         }
     }
@@ -86,7 +91,9 @@ impl Iterator for Splits<'_> {
                 let raw = &self.src[i].0;
                 if self.front {
                     self.front = i == 0 || raw.trim() != "---";
-                } else if raw.trim_start().starts_with("```") {
+                } else if self.fence.is_none() && i >= self.table_end && let Some(m) = self.finder.find(self.src, i, false) {
+                    self.table_end = i + m.parts.len();
+                } else if raw.trim_start().starts_with("```") && i >= self.table_end {
                     self.fence = if self.fence.is_some() { None } else { Some(Cuts::default()) };
                 }
             }
@@ -189,11 +196,11 @@ pub(super) fn render_from(src: &[(String, Mark)], width: usize, at: Parse, raw_l
     if !at.colors {
         // The front matter wraps by its words as the whole render does, and takes the kinds of its
         // highlight from the cache of the view, as code does (DOC-3, ASYNC-4).
-        let (r, end, open) = render_logicals(&logicals, src, width, &at, (raw_line, live), HashMap::new());
+        let (r, end, open) = render_logicals(&logicals, src, width.max(10), &at, (raw_line, live), HashMap::new());
         return (r, Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end });
     }
     let (code, fence) = code_pieces(&logicals, at.fence.as_deref());
-    let (r, end, _) = render_logicals(&logicals, src, width, &at, (raw_line, live), code);
+    let (r, end, _) = render_logicals(&logicals, src, width.max(10), &at, (raw_line, live), code);
     (r, Parse { fence, ..end })
 }
 
@@ -205,7 +212,7 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
         return (0, at.clone());
     }
     let logicals = join(src, at.front, at.fence.is_some());
-    let (r, end, open) = render_logicals(&logicals, src, width, at, (None, false), HashMap::new());
+    let (r, end, open) = render_logicals(&logicals, src, width.max(10), at, (None, false), HashMap::new());
     (r.words.iter().sum(), Parse { fence: open.then(|| Arc::new(Fence::plain())), ..end })
 }
 
@@ -214,7 +221,7 @@ pub(super) fn words_from(src: &[(String, Mark)], width: usize, at: &Parse) -> (u
 /// first `---` is a rule, as `inked_light` lays it.
 pub fn count_rows(src: &[(String, Mark)], width: usize) -> usize {
     let at = Parse { front: false, ..Parse::start(false) };
-    render_logicals(&join(src, false, false), src, width, &at, (None, false), HashMap::new()).0.lines.len()
+    render_logicals(&join(src, false, false), src, width.max(10), &at, (None, false), HashMap::new()).0.lines.len()
 }
 
 /// The words of `src` from the state `at` of the model, as `render_from` counts them, and the state
@@ -227,25 +234,22 @@ pub(super) fn skim_from(src: &[(String, Mark)], width: usize, at: &Parse, known:
     known.unwrap_or_else(|| words_from(src, width, &at.light()))
 }
 
-/// The rows of the logical lines `logicals` of `src` from the state `at`, with the colors `code` of
-/// their code; the state at their end with no fence, and whether a fence is open there.
-fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Inked, Parse, bool) {
+/// The rows of the logical lines `logicals` of `src` at `width`, which the callers keep at 10 at
+/// least but the cells of a table, from the state `at`, with the colors `code` of their code; the
+/// state at their end with no fence, and whether a fence is open there.
+pub(super) fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Inked, Parse, bool) {
     let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(std::mem::replace(n, *n + l.n))).collect();
     let mut starts = Vec::new();
     // The cursor line in write mode, as an index of the logical lines.
-    let raw_line = raw_line.and_then(|r| {
-        let mut seen = 0;
-        logicals.iter().position(|l| {
-            seen += l.n;
-            seen > r
-        })
-    });
-    let mut r = Renderer { width: width.max(10), skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new(), front_rows: Vec::new() };
+    let raw_line = raw_line.and_then(|r| logicals.iter().scan(0, |seen, l| Some(std::mem::replace(seen, *seen + l.n) + l.n)).position(|seen| seen > r));
+    let mut r = Renderer { width, skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new(), front_rows: Vec::new() };
     let mut rows = Vec::with_capacity(src.len());
     let mut skip_until = 0;
     // The rows of the logical line before: prose or not.
     let mut prose: Vec<bool> = Vec::new();
     let mut open: Option<bool> = None;
+    // The words of the lines of a table, counted in their source: the same at each width (DOC-17).
+    let mut table_words = Vec::new();
     for (i, logical) in logicals.iter().enumerate() {
         if let Some(p) = open.take() {
             prose.resize(r.out.len(), p);
@@ -255,17 +259,16 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, a
         }
         let raw = &logical.text;
         open = Some(!logical.verbatim && !r.fence && !raw.trim_start().starts_with("```") && !is_rule(raw.trim()));
-        if let Some((end, table)) = table_at(logicals, i, r.width, raw_line) {
-            for (k, start) in table.rows.into_iter().enumerate() {
-                starts.resize(r.out.len() + start, None);
-                starts.push(Some((firsts[i + k], 0)));
-                for _ in 0..logicals[i + k].n {
-                    rows.push(r.out.len() + start);
-                }
-            }
-            r.out.extend(table.lines);
-            skip_until = end;
+        if let Some(table) = logical.table.filter(|n| *n > 0).and_then(|n| table_at(&lines_of(logicals, i..i + n), r.fence, r.width, raw_line.and_then(|l| l.checked_sub(i)), false)) {
+            (skip_until, open) = (i + table.put(&mut r.out, (&mut rows, &mut starts, &mut table_words), &logicals[i..], &firsts[i..]), Some(false));
+            // The state after a table is the one after its lines as text, at any width (DOC-17).
+            (r.title_skipped, r.skip_blank) = (true, false);
             continue;
+        }
+        // A table that does not fit shows its lines as text, their words on its first row.
+        if let Some(n) = logical.table {
+            let first = if n > 0 { r.out.len() } else { table_words.last().map_or(r.out.len(), |w: &(usize, usize)| w.0) };
+            (open, _) = (Some(false), table_words.push((first, count_words(raw))));
         }
         for _ in 0..logical.n {
             rows.push(r.out.len());
@@ -283,7 +286,8 @@ fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, a
     }
     let out = r.out;
     prose.resize(out.len(), false);
-    let words = out.iter().zip(&prose).map(|(l, p)| if *p { count_words(&l.text) } else { 0 }).collect();
+    let mut words: Vec<usize> = out.iter().zip(&prose).map(|(l, p)| if *p { count_words(&l.text) } else { 0 }).collect();
+    table_words.into_iter().for_each(|(row, n): (usize, usize)| words.iter_mut().take(row + 1).last().into_iter().for_each(|w| *w += n));
     starts.resize(out.len(), None);
     let mut code = vec![false; out.len()];
     r.code_rows.iter().for_each(|(row, _)| code[*row] = true);

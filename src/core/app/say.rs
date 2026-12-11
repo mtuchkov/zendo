@@ -49,18 +49,20 @@ fn cursor_place(rel: &str, (line, col): (usize, usize)) -> String {
 }
 
 /// What the agent gets with the idea: the place, the paragraphs around it, and the task.
-fn say_context(rel: &str, lines: &[&str], (lo, hi): (usize, usize), selection: Option<&str>) -> String {
+/// In a code file the agent gets the place and the quotes only: the task of a document, its style
+/// and its level of detail, means nothing for code (NOTE-44).
+fn say_context(rel: &str, lines: &[&str], (lo, hi): (usize, usize), selection: Option<&str>, code: bool) -> String {
+    let task = |text: String| if code { String::new() } else { text };
     match selection {
         None => {
             let here = paragraph(lines, lo);
             let end = here.map_or(lo, |(_, e)| e);
             let above = here.or_else(|| paragraph_before(lines, lo));
             format!(
-                "The user marks a place in {rel}, after line {}.\nThe paragraph above the mark:\n{}The paragraph below the mark:\n{}\
-                 Turn the idea of the user into text for this place. Connect it with the paragraph above and the paragraph below, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that inserts the text at the mark. Change nothing else.",
-                end + 1,
+                "The paragraph above the mark:\n{}The paragraph below the mark:\n{}{}",
                 quote(lines, above),
                 quote(lines, paragraph_after(lines, end)),
+                task(format!("Turn the idea of the user into text for this place. Connect it with the paragraph above and the paragraph below, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that inserts the text at the mark. Change nothing else.")),
             )
         }
         Some(sel) => {
@@ -68,13 +70,13 @@ fn say_context(rel: &str, lines: &[&str], (lo, hi): (usize, usize), selection: O
             let end = paragraph(lines, hi).map_or(hi, |(_, e)| e);
             let selected: String = sel.lines().map(|l| format!("> {l}\n")).collect();
             format!(
-                "The user selected this text in {rel}, about lines {}–{}:\n{selected}The paragraphs around it:\n{}The paragraph before them:\n{}The paragraph after them:\n{}\
-                 Write the selected text again so that it says what the user wants. Connect it with the text around it, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that replaces the selected text. Change nothing else.",
+                "The user selected this text in {rel}, about lines {}–{}:\n{selected}The paragraphs around it:\n{}The paragraph before them:\n{}The paragraph after them:\n{}{}",
                 lo + 1,
                 hi + 1,
                 quote(lines, Some((start, end))),
                 quote(lines, paragraph_before(lines, start)),
                 quote(lines, paragraph_after(lines, end)),
+                task(format!("Write the selected text again so that it says what the user wants. Connect it with the text around it, and keep the style and the level of detail of the document. Propose it as one edit of {rel} that replaces the selected text. Change nothing else.")),
             )
         }
     }
@@ -90,7 +92,7 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     let (mark, range, picked, lines) = if app.docs.writer().mode() == Mode::Write { say_in_editor(app) } else { say_in_read(app) };
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let rel = crate::core::app::info::rel(app, &path);
-    let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref()));
+    let ctx = format!("{}\n{}", cursor_place(&rel, mark), say_context(&rel, &refs, range, picked.as_deref(), crate::text::code::is_code(&path)));
     let rewrite = picked.is_some();
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Unselect));
     crate::core::app::chat::open_panel(app, cmds);

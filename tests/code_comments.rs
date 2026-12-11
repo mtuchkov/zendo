@@ -214,3 +214,26 @@ async fn a_mouse_selection_copies_the_source_to_the_char_under_the_pointer() {
     assert_eq!(a.pointer.last_copy(), Some(format!("{}\n{}\npub st", lines[5], lines[6])));
     let _ = std::fs::remove_dir_all(&p.dir);
 }
+
+/// An answer of the agent with a grid table.
+const GRID: &str = "The keys:\n\n+------+------+\n|Key   |Pane  |\n+======+======+\n|g d   |code  |\n+------+------+\n";
+
+// NOTE-37: an answer of the agent with a grid table shows with solid borders in the transcript.
+// The part of the test for a table in a `///` comment comes with the render of comments as notes.
+#[tokio::test]
+async fn a_table_renders_in_the_transcript_and_in_a_comment() {
+    let p = Mock::new("comments-table", json!({}));
+    let mut cfg = p.config_with("");
+    cfg.agent_env.vars.insert("ZENDO_MOCK_REPLY".into(), GRID.into());
+    let mut a = App::new(cfg).unwrap();
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    typ(&mut a, "the keys");
+    key(&mut a, KeyCode::Enter);
+    let key = zendo::core::app::CHAT_KEY;
+    until(&mut a, |a| a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, zendo::core::app::Item::Agent(s) if s.contains("+==="))))).await;
+    let (rows, _) = frame(&mut a);
+    let top = rows.iter().position(|r| r.contains("┌─────┬──────┐")).unwrap_or_else(|| panic!("the grid table in the transcript: {rows:#?}"));
+    assert!(rows[top + 1].contains("│ Key │ Pane │") && rows[top + 3].contains("│ g d │ code │") && rows[top + 4].contains("└─────┴──────┘"), "{rows:#?}");
+    let _ = std::fs::remove_dir_all(&p.dir);
+}

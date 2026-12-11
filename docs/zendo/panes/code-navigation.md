@@ -1,13 +1,13 @@
 ---
 status: "approved"
-approved: "2026-12-10"
-revision: "3"
-date: "2026-12-10"
+approved: "2026-12-11"
+revision: "4"
+date: "2026-12-11"
 parent: "panes.md"
 prev: "history.md"
 next: "code-requests.md"
 level: "code navigation in the note pane: a ctrl-click or a key on a name opens its definition, its type, its implementations or its uses, the way back, the progress of the server"
-note: "From the request of the user on 2026-12-10 in chat: navigation by a click in code to a struct, a trait, a variable and more, as in VS Code, through rust-analyzer; the progress of the server shows with a live animation; a file outside the checkout opens as any other file, and its tab has its color (TABS-6, TABS-22). On 2026-12-10 the user added: a name keeps its colors and format and gets no extra char, as a markdown link has, also in write mode; read mode of a code file needs keys of its own, as in vim (code-keys.md). Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): what ends a request and what the flash line says move to code-requests.md, with NAV-7 and NAV-8 and the new NAV-22 to NAV-26. Revision 3 (2026-12-11): the way back goes through the navigation history (NAV-3, HIST-3), and `code.definition` has `g d` and `F12` (NAV-9). The user approved this text on 2026-12-11 in chat."
+note: "From the request of the user on 2026-12-10 in chat: navigation by a click in code to a struct, a trait, a variable and more, as in VS Code, through rust-analyzer; the progress of the server shows with a live animation; a file outside the checkout opens as any other file, and its tab has its color (TABS-6, TABS-22). On 2026-12-10 the user added: a name keeps its colors and format and gets no extra char, as a markdown link has, also in write mode; read mode of a code file needs keys of its own, as in vim (code-keys.md). Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): what ends a request and what the flash line says move to code-requests.md, with NAV-7 and NAV-8 and the new NAV-22 to NAV-26. Revision 3 (2026-12-11): the way back goes through the navigation history (NAV-3, HIST-3), and `code.definition` has `g d` and `F12` (NAV-9). The user approved this text on 2026-12-11 in chat. Revision 4: on 2026-12-11 the user decided in chat that only the first indexing of a server, after it starts or starts again, holds navigation and the hover back, and the checks that the server runs after a save do not (NAV-40)."
 ---
 
 # Code navigation
@@ -47,10 +47,11 @@ tab of the find panel, with the preview of each ([Searches of code](code-search.
 into another tab: from a definition that opened a tab, it makes the tab of the name active again, at
 its place (NAV-3).
 
-**While the server reads the code.** A server reads the whole code first, a minute or more in a
-large repository. Meanwhile the right end of the tab row shows the server with a live animation and
-its progress, such as `⠹ rust-analyzer 42%` (NAV-4). A request waits and opens its place when the
-answer comes; what ends a request that waits, and what the flash line says, is in
+**The first indexing.** A server reads the whole code when it starts or starts again: its *first
+indexing*, a minute or more in a large repository. Meanwhile the right end of the tab row shows the
+server with a live animation and its progress, such as `⠹ rust-analyzer 42%` (NAV-4). Only the first
+indexing holds a request back; a check that the server runs after a save, as `cargo check` of
+rust-analyzer, does not (NAV-40). A request waits and opens its place when the answer comes; what ends a request that waits, and what the flash line says, is in
 [Requests of code navigation](code-requests.md). Where the server is off or missing, a ctrl-click
 on a name does what it did before (LSP-3, LSP-4).
 

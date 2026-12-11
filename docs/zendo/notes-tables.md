@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-10"
-revision: "1"
-date: "2026-12-10"
+revision: "2"
+date: "2026-12-11"
 parent: "zendo.md"
 prev: "notes.md"
 next: "write.md"
 level: "the forms of a markdown table that zendo renders: the pipe table and the three tables of pandoc, and how write mode shows them"
-note: "From the request of the user on 2026-12-10 in chat: the markdown renderer supports the table format of pandoc, as issue #114 asks (pandoc tables with multiline cells, so that a table fits a narrow page); a subtask of code navigation, since comments with markdown and the hover render tables too. Approved by the user on 2026-12-10 in chat."
+note: "From the request of the user on 2026-12-10 in chat: the markdown renderer supports the table format of pandoc, as issue #114 asks (pandoc tables with multiline cells, so that a table fits a narrow page); a subtask of code navigation, since comments with markdown and the hover render tables too. Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 adds NOTE-45, the bound of 256 lines on a multiline or headless table, and waits for the review of the user."
 ---
 
 # Tables
@@ -65,7 +65,8 @@ pandoc does (NOTE-39).
 shows under the table in the dim color (NOTE-40).
 
 **Not a table.** A row of dashes with one group only, as the line under a heading or a rule, stays
-what it is. A simple table needs at least two columns (NOTE-41).
+what it is. A simple table needs at least two columns (NOTE-41). A multiline or headless table
+whose closing row is more than 256 lines below its top is no table (NOTE-45).
 
 ## In write mode
 
@@ -106,3 +107,4 @@ length: write mode does not break them (NOTE-29).
 | NOTE-40 | Ubiquitous | The system shall show a line `Table: text` or `: text` right before or after a table as its caption under the table, in the dim color. | User, 2026-12-10 |
 | NOTE-41 | Ubiquitous | The system shall not read a row of dashes with only one group as a table. | Design |
 | NOTE-42 | State      | While write mode is on and the cursor is in a row of a grid or a multiline table, the system shall show every line of the source of that row as source, and the rest of the table with its borders. | Design; NOTE-30 |
+| NOTE-45 | Unwanted   | If a multiline or headless table has no closing row within 256 lines of its top, then the system shall not read it as a table. | Design |

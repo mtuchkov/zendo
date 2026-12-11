@@ -24,6 +24,7 @@ part of zendo.
 | [New note in a float](float.md)              | `alt-n`: a new note in a float over the open file, without distraction |
 | [Title of a new note](float-title.md)        | The name model writes the title of the note in the float      |
 | [Find](find.md)                              | `alt-/`: recent files, search by path and text, the preview   |
+| [Find: mouse and pages](find-list.md)        | Click, wheel and `PageUp`/`PageDown` in the list              |
 | [Find: modes](find-modes.md)                 | Notes, Docs, Code and All modes; `tab`; the `/` key           |
 | [Find: tags and IDs](find-ids.md)            | `#`: tags and requirement IDs in docs and code                |
 | [Find: background](find-background.md)       | search off the UI thread with the ripgrep crates; All merge   |
