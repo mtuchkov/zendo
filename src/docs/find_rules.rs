@@ -21,6 +21,53 @@ pub struct FindConfig {
     pub docs: ModeRules,
     #[serde(default, deserialize_with = "lenient", skip_serializing_if = "ModeRules::is_empty")]
     pub code: ModeRules,
+    /// The order of the list at each open of the panel (FIND-60).
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    pub sort: Option<Order>,
+    /// The most matches by path and in the text of a mode in rank (FIND-61).
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    pub rank_by_path: Option<i64>,
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    pub rank_by_text: Option<i64>,
+    /// The files of a page of dir (find-pages.md).
+    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    pub page: Option<i64>,
+}
+
+/// The order of the list of the find panel (FIND-59).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Order {
+    /// The matches by path, then in the text, each with a limit (FIND-61).
+    #[default]
+    Rank,
+    /// One row for each file, in the order of the paths (FIND-62).
+    Dir,
+}
+
+impl Order {
+    /// The other order: the button switches to it.
+    pub fn other(self) -> Self {
+        match self {
+            Order::Rank => Order::Dir,
+            Order::Dir => Order::Rank,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Order::Rank => "rank",
+            Order::Dir => "dir",
+        }
+    }
+}
+
+/// The defaults of `rank_by_path`, `rank_by_text` and `page` (FIND-73).
+const LIMITS: (usize, usize, usize) = (50, 200, 100);
+
+/// A number of the settings that is at least 1, or the default (FIND-73).
+fn positive(n: Option<i64>, default: usize) -> usize {
+    n.and_then(|n| usize::try_from(n).ok()).filter(|n| *n >= 1).unwrap_or(default)
 }
 
 /// The rules of one mode (FIND-51).
@@ -102,18 +149,49 @@ pub enum Verdict {
     Default,
 }
 
-/// The rules of `[find]`, ready to match.
-#[derive(Clone, Debug, Default)]
+/// The rules of `[find]`, ready to match, with the order and the limits of the list.
+#[derive(Clone, Debug)]
 pub struct FindRules {
     exclude: Matcher,
     /// The include and the exclude of Notes, Docs and Code, in this order.
     modes: [(Matcher, Matcher); 3],
+    order: Order,
+    /// `rank_by_path`, `rank_by_text` and `page`, each at least 1.
+    limits: (usize, usize, usize),
+}
+
+impl Default for FindRules {
+    fn default() -> Self {
+        Self::of(&FindConfig::default())
+    }
 }
 
 impl FindRules {
+    /// A setting that is not valid takes its default (FIND-73).
     pub fn of(cfg: &FindConfig) -> Self {
         let mode = |m: &ModeRules| (Matcher::of(&m.include), Matcher::of(&m.exclude));
-        Self { exclude: Matcher::of(&cfg.exclude), modes: [mode(&cfg.notes), mode(&cfg.docs), mode(&cfg.code)] }
+        let limits = (positive(cfg.rank_by_path, LIMITS.0), positive(cfg.rank_by_text, LIMITS.1), positive(cfg.page, LIMITS.2));
+        Self { exclude: Matcher::of(&cfg.exclude), modes: [mode(&cfg.notes), mode(&cfg.docs), mode(&cfg.code)], order: cfg.sort.unwrap_or_default(), limits }
+    }
+
+    /// The order of each open of the panel (FIND-60).
+    pub fn order(&self) -> Order {
+        self.order
+    }
+
+    /// The most matches by path of a mode in rank (FIND-61).
+    pub fn rank_by_path(&self) -> usize {
+        self.limits.0
+    }
+
+    /// The most matches in the text of a mode in rank (FIND-61).
+    pub fn rank_by_text(&self) -> usize {
+        self.limits.1
+    }
+
+    /// The files of a page of dir (FIND-62).
+    pub fn page(&self) -> usize {
+        self.limits.2
     }
 
     /// `[find] exclude` names the file `shown`, its path from the root (FIND-52).
@@ -152,6 +230,11 @@ pub fn problems(v: &toml::Value) -> Vec<String> {
     let Some(table) = v.as_table() else { return vec!["find is a table, [find]".into()] };
     let mut out: Vec<String> = table.keys().filter(|k| !KEYS.contains(&k.as_str())).map(|k| format!("find.{k} is no setting of the find panel: zendo does not use it")).collect();
     out.extend(table.get("exclude").map(|r| rule_problems("find.exclude", r)).unwrap_or_default());
+    out.extend(table.get("sort").filter(|v| !matches!(v.as_str(), Some("rank" | "dir"))).map(|_| "find.sort is \"rank\" or \"dir\", so zendo sorts by rank".to_string()));
+    for key in ["rank_by_path", "rank_by_text", "page"] {
+        let bad = table.get(key).filter(|v| v.as_integer().is_none_or(|n| n < 1));
+        out.extend(bad.map(|_| format!("find.{key} is a number of 1 or more, so zendo takes its default")));
+    }
     for mode in ["notes", "docs", "code"] {
         let Some(m) = table.get(mode) else { continue };
         let Some(m) = m.as_table() else {

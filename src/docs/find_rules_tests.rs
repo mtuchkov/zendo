@@ -52,3 +52,25 @@ fn the_errors_of_find_are_named() {
     assert!(problems(&good).is_empty());
 }
 
+
+// FIND-73, CMD-17: a bad `sort`, `rank_by_path`, `rank_by_text` or `page`, a number below 1 too,
+// costs only its own setting: it takes its default, the other settings and rules stay, and the
+// problems name it.
+#[test]
+fn a_bad_order_setting_falls_back() {
+    let r = rules("sort = \"up\"\nrank_by_path = 0\nrank_by_text = \"many\"\npage = -3\nexclude = { glob = [\"gen/**\"] }\n");
+    assert_eq!((r.order(), r.rank_by_path(), r.rank_by_text(), r.page()), (Order::Rank, 50, 200, 100), "the defaults");
+    assert_eq!(r.verdicts("gen/g.rs")[2], Verdict::Out, "the rules stay");
+    let r = rules("sort = \"dir\"\nrank_by_path = 2\nrank_by_text = 1\npage = 7\n");
+    assert_eq!((r.order(), r.rank_by_path(), r.rank_by_text(), r.page()), (Order::Dir, 2, 1, 7), "good values");
+    let r = rules("sort = 3\nrank_by_path = 2.5\n");
+    assert_eq!((r.order(), r.rank_by_path()), (Order::Rank, 50), "a value of another type");
+    let v: toml::Value = toml::from_str("sort = \"up\"\nrank_by_path = 0\nrank_by_text = \"many\"\npage = -3\n").unwrap();
+    let p = problems(&v);
+    assert_eq!(p.len(), 4, "{p:#?}");
+    for key in ["find.sort", "find.rank_by_path", "find.rank_by_text", "find.page"] {
+        assert!(p.iter().any(|e| e.starts_with(key)), "{key}: {p:#?}");
+    }
+    let good: toml::Value = toml::from_str("sort = \"rank\"\nrank_by_path = 1\nrank_by_text = 300\npage = 20\n").unwrap();
+    assert!(problems(&good).is_empty(), "{:#?}", problems(&good));
+}

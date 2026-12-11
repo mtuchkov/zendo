@@ -22,6 +22,10 @@ pub enum Msg {
     Move { down: bool },
     /// `[.*]`: the regular expression on or off (FIND-44).
     Regex,
+    /// The order button or `list.sort`: the other order (FIND-59).
+    Sort,
+    /// The row that searches more is opened: the order of the paths (FIND-64).
+    More,
     /// The query changed: the search runs again (FIND-37).
     Run,
     /// The note pane shows `path` now (FIND-6); at the start, the open document counts as seen.
@@ -34,9 +38,9 @@ pub enum Msg {
     Found { out: grep::Out, open: bool },
     /// The titles and the text test of files came.
     Titles { metas: Vec<(PathBuf, String, bool)>, open: bool },
-    /// The lists of the query, made by the parent: the counts of every mode, the rows of this one,
-    /// and the files whose titles the rows lack.
-    Listed { counts: [usize; 4], items: Vec<FindItem>, wanted: Vec<PathBuf> },
+    /// The lists of the query, made by the parent: the counts of every mode, the modes that a limit
+    /// cut, the rows of this one, and the files whose titles the rows lack.
+    Listed { counts: [usize; 4], cut: [bool; 4], items: Vec<FindItem>, wanted: Vec<PathBuf> },
     /// The file of a preview came, with the blocks of its body.
     PreviewRead { ticket: Ticket, note: Option<Note>, kept: Option<Box<crate::text::markdown::Kept>> },
     /// The preview has this width and height on the screen: a preview of another width, or of
@@ -74,6 +78,7 @@ impl Find {
             Msg::Open { seed, patterns, roots, plugins, settings: (config, profile) } => {
                 self.query.set(&seed);
                 (self.mode, self.files, self.hits, self.id_patterns) = (FindMode::Docs, None, Vec::new(), patterns);
+                (self.order, self.switched) = (self.rules.order(), false);
                 self.opened += 1;
                 self.forget_meta();
                 let mut out = vec![Out::Cmd(FindCmd::Walk { roots, plugins, config, profile, open: self.opened })];
@@ -93,7 +98,7 @@ impl Find {
                 vec![Out::List]
             }
             Msg::Move { down } => {
-                let last = self.items.len().saturating_sub(1);
+                let last = (self.items.len() + usize::from(self.more())).saturating_sub(1);
                 self.sel = if down { (self.sel + 1).min(last) } else { self.sel.saturating_sub(1) };
                 self.preview_next()
             }
@@ -101,6 +106,9 @@ impl Find {
                 self.regex = !self.regex;
                 self.run()
             }
+            Msg::Sort => self.sort(self.order.other()),
+            Msg::More if self.on_more() => self.sort(crate::docs::find_rules::Order::Dir),
+            Msg::More => Vec::new(),
             Msg::Run => self.run(),
             Msg::Seen(path) if self.seen.as_ref() != Some(&path) => {
                 self.seen = Some(path.clone());
@@ -120,7 +128,7 @@ impl Find {
                 self.meta.extend(metas.into_iter().map(|(path, title, text)| (path, (title, text))));
                 open.then_some(Out::List).into_iter().collect()
             }
-            Msg::Listed { counts, items, wanted } => self.listed(counts, items, wanted),
+            Msg::Listed { counts, cut, items, wanted } => self.listed((counts, cut), items, wanted),
             Msg::PreviewRead { ticket, note, kept } => {
                 if self.preview.resolve(ticket, note) {
                     self.rows = kept;
@@ -130,6 +138,20 @@ impl Find {
             Msg::Fit { width, height } => self.fit(width, height),
             Msg::Field(what) => vec![Out::Typed(crate::core::app::files_field::type_in(&mut self.query, what))],
         }
+    }
+
+    /// The user chose the order `order`: it stays until the panel closes, and the search runs
+    /// again from the first row (FIND-59, FIND-60, FIND-64). While the expression of `[.*]` does
+    /// not compile the list is not made again, so the results of the last valid query stay; the
+    /// next valid expression searches in the new order (FIND-46).
+    fn sort(&mut self, order: crate::docs::find_rules::Order) -> Vec<Out> {
+        (self.order, self.switched) = (order, true);
+        if self.bad_regex {
+            // The first row is selected: its preview comes with it.
+            self.sel = 0;
+            return self.preview_next();
+        }
+        self.run()
     }
 
     /// The preview has a new size on the screen: the preview of the selected row is asked for
@@ -142,9 +164,12 @@ impl Find {
     }
 
     /// The rows of the mode; the titles that they lack are read, and the list is made again.
-    fn listed(&mut self, counts: [usize; 4], items: Vec<FindItem>, wanted: Vec<PathBuf>) -> Vec<Out> {
-        (self.counts, self.items) = (counts, items);
-        self.sel = self.sel.min(self.items.len().saturating_sub(1));
+    fn listed(&mut self, (counts, cut): ([usize; 4], [bool; 4]), items: Vec<FindItem>, wanted: Vec<PathBuf>) -> Vec<Out> {
+        // The row that searches more stays selected when the list grows (FIND-70).
+        let on_more = self.on_more();
+        (self.counts, self.cut, self.items) = (counts, cut, items);
+        let last = (self.items.len() + usize::from(self.more())).saturating_sub(1);
+        self.sel = if on_more { last } else { self.sel.min(last) };
         let wanted: Vec<PathBuf> = wanted.into_iter().filter(|path| self.asked.insert(path.clone())).collect();
         let titles = (!wanted.is_empty()).then_some(Out::Titles(wanted));
         titles.into_iter().chain(self.preview_next()).collect()
@@ -196,7 +221,13 @@ impl Find {
     /// of the last query; the list follows.
     fn found(&mut self, out: grep::Out, open: bool) -> Vec<Out> {
         match out {
-            grep::Out::Rules { open: n, rules } if open && n == self.opened => self.rules = *rules,
+            grep::Out::Rules { open: n, rules } if open && n == self.opened => {
+                // The order of the settings of this open, unless the user switched it (FIND-60).
+                if !self.switched && self.order != rules.order() {
+                    (self.order, self.sel) = (rules.order(), 0);
+                }
+                self.rules = *rules;
+            }
             grep::Out::Files { open: n, files } if open && n == self.opened => self.files = Some(files),
             grep::Out::Code { open: n, code } if open && n == self.opened => self.code = code,
             grep::Out::Hits { seq, hits } if seq == self.seq => (self.hits, self.running) = (hits, false),

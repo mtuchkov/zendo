@@ -19,6 +19,8 @@ pub struct FindItem {
     pub at: Option<chrono::DateTime<Local>>,
     /// The lines with a match in the text: the first one is where `enter` opens the file.
     pub snippets: Vec<grep::Snippet>,
+    /// The byte ranges of the match in the path that the row shows, in dir (FIND-68).
+    pub path_hits: Vec<(usize, usize)>,
 }
 
 #[derive(Default)]
@@ -47,6 +49,12 @@ pub struct Find {
     running: bool,
     /// The number of rows of each mode, in the order of `FindMode::ALL`.
     counts: [usize; 4],
+    /// A limit of rank left out matches of each mode, in the order of `FindMode::ALL` (FIND-63).
+    cut: [bool; 4],
+    /// The order of the list: of the settings at each open, until the user switches it (FIND-60).
+    order: crate::docs::find_rules::Order,
+    /// The user switched the order in this open: the rules of its walk keep it.
+    switched: bool,
     /// The marks of a match in a line, for the preview.
     mark: Option<regex::Regex>,
     /// The files of the repository, walked when the panel opened (FIND-39); None until they come.
@@ -101,6 +109,27 @@ impl Find {
 
     pub fn counts(&self) -> [usize; 4] {
         self.counts
+    }
+
+    /// A limit of rank left out matches of each mode: its count shows `+` (FIND-63).
+    pub fn cut(&self) -> [bool; 4] {
+        self.cut
+    }
+
+    /// The order of the list (FIND-59).
+    pub fn order(&self) -> crate::docs::find_rules::Order {
+        self.order
+    }
+
+    /// The list ends with the row that searches more: a limit left out matches of the mode in view
+    /// (FIND-63).
+    pub fn more(&self) -> bool {
+        FindMode::ALL.iter().position(|m| *m == self.mode).is_some_and(|i| self.cut[i])
+    }
+
+    /// The row that searches more is selected.
+    pub fn on_more(&self) -> bool {
+        self.more() && self.sel == self.items.len()
     }
 
     /// The files of the repository, when the walk told them (FIND-39).
