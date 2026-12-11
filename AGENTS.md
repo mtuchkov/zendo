@@ -263,16 +263,27 @@ zendo is built as a core that decides and a runtime that does
 
 ## Defects that the agent finds
 
+Terms:
+
+- A defect is a test that fails or passes only by chance, a check of CI that fails because of the
+  files of zendo, or code or a document that breaks a rule of this file. A gap that a baseline of a
+  check counts, such as `tests/core-baseline.toml`, is not a defect in this sense: the rules of that
+  check apply to it.
+- The change of the task is the set of files that the task changes.
+
+Rules:
+
 - WHEN the agent finds a defect, the agent shall fix it, also when its task did not cause the
-  defect or touch its code. A defect is a test that fails or passes only by chance, a check of CI
-  that fails, or code or a document that breaks a rule of this file.
-- A test that fails and passes on a new run is a defect. The agent shall not take the new run as
-  the fix.
-- IF the defect is outside the change of the task, THEN the agent shall fix it in a pull request of
-  its own.
-- IF the fix needs a decision of the user, such as a change of a requirement or of the project
-  structure, THEN the agent shall ask the user. WHEN the user defers the fix, the agent shall
-  create an issue for the defect.
+  defect.
+- IF a test fails and passes on a new run, THEN the agent shall treat the test as a defect and shall
+  not take the new run as the fix.
+- IF the defect is outside the change of the task, THEN the agent shall fix it on a branch of its
+  own and in a pull request of its own, in the worktree that the rules of its zendo session give.
+- IF the fix needs a decision or an approval of the user that a rule of this file or of the zendo
+  session names, THEN the agent shall ask the user before it makes the fix.
+- IF the user defers the fix, or the agent cannot find the cause of the defect, THEN the agent shall
+  create an issue of the type `Bug` for the defect (section Issues) and shall tell the user.
+- The user may decide that a defect needs no change.
 
 ## Issues
 
