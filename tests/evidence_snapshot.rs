@@ -26,6 +26,8 @@ fn sample() -> Frame {
     Frame { buffer, cursor: Some((4, 2)) }
 }
 
+// EVID-27, EVID-28: the text of a snapshot reads back as the frames that it holds, with wide
+// characters, styles and the cursor, so a picture of it shows the frame.
 #[test]
 fn a_snapshot_reads_back_as_it_was_written() {
     let frames = vec![sample(), Frame { cursor: None, ..sample() }];

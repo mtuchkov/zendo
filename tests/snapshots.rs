@@ -64,6 +64,7 @@ fn snap(scenario: &str, root: std::path::PathBuf, app: &mut App, w: u16, h: u16)
 /// The scenarios of EVID-30, by the name of their snapshot.
 const SCENARIOS: [&str; 11] = ["note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small"];
 
+// EVID-27, EVID-28, EVID-30: the note.
 #[test]
 fn note() {
     let (root, mut a) = scene("note", &[(NOTE, TEXT)], 100, 30);
@@ -71,6 +72,7 @@ fn note() {
     snap("note", root, &mut a, 100, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the file tree.
 #[test]
 fn tree() {
     let files = [(NOTE, TEXT), ("docs/b.md", "# B\n"), ("src/main.rs", "fn main() {}\n"), ("README.md", "# R\n")];
@@ -80,6 +82,7 @@ fn tree() {
     snap("tree", root, &mut a, 100, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the chat.
 #[tokio::test]
 async fn chat() {
     let (root, mut a) = scene("chat", &[(NOTE, TEXT)], 120, 30);
@@ -102,6 +105,7 @@ async fn chat() {
     snap("chat", root, &mut a, 120, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the delta.
 #[test]
 fn delta() {
     let before = "# A note\n\nThe first paragraph.\n\nA line that goes.\n";
@@ -123,6 +127,7 @@ fn delta() {
     snap("delta", root, &mut a, 120, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the top bar and the status bar in write mode.
 #[test]
 fn bars() {
     let (root, mut a) = scene("bars", &[(NOTE, TEXT)], 100, 12);
@@ -132,6 +137,7 @@ fn bars() {
     snap("bars", root, &mut a, 100, 12);
 }
 
+// EVID-27, EVID-28, EVID-30: the find panel.
 #[test]
 fn find() {
     let (root, mut a) = scene("find", &[(NOTE, TEXT), ("docs/b.md", "# B\n\nthe other file\n")], 100, 30);
@@ -140,6 +146,7 @@ fn find() {
     snap("find", root, &mut a, 100, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the help.
 #[test]
 fn help() {
     let (root, mut a) = scene("help", &[(NOTE, TEXT)], 100, 30);
@@ -149,6 +156,7 @@ fn help() {
     snap("help", root, &mut a, 100, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the theme picker.
 #[test]
 fn themes() {
     let (root, mut a) = scene("themes", &[(NOTE, TEXT)], 120, 30);
@@ -158,12 +166,14 @@ fn themes() {
     snap("themes", root, &mut a, 120, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the edge case of an empty repository.
 #[test]
 fn empty() {
     let (root, mut a) = scene("empty", &[], 100, 30);
     snap("empty", root, &mut a, 100, 30);
 }
 
+// EVID-27, EVID-28, EVID-30: the edge case of a line longer than its pane.
 #[test]
 fn long_line() {
     let long = format!("# Long\n\n{}\n\n```\n{}\n```\n", "word ".repeat(80), "x".repeat(200));
@@ -172,6 +182,7 @@ fn long_line() {
     snap("long-line", root, &mut a, 80, 24);
 }
 
+// EVID-27, EVID-28, EVID-30: the edge case of a terminal of 40 × 12 cells.
 #[test]
 fn small() {
     let (root, mut a) = scene("small", &[(NOTE, TEXT)], 40, 12);
