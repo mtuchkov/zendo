@@ -3,6 +3,8 @@
 
 mod agent_checks;
 mod checks;
+mod codex_hooks;
+pub use codex_hooks::Fix;
 mod fix;
 mod fonts;
 mod notes;
@@ -46,6 +48,25 @@ pub struct Paths {
     /// The folder of the lock files of the writes of user data (WRITE-17): `atomic::user_locks`,
     /// the folder of the runtime too.
     pub locks: PathBuf,
+    /// The answers of the user to the questions of doctor, with their states (CMD-32).
+    pub answers: crate::setup::answers::Answers,
+}
+
+/// `c` with no input: the program that it runs finds no terminal and asks nothing, as
+/// `zendo doctor --fix` after the upgrade of the top bar (CODEXCLI-11, CMD-31).
+pub(super) fn without_input(c: &mut std::process::Command) -> &mut std::process::Command {
+    c.stdin(std::process::Stdio::null())
+}
+
+/// `zendo doctor --fix` of the new program `exe`: with the terminal of the upgrade, `terminal`, or
+/// with no input (CMD-30, CMD-31).
+pub(super) fn after_upgrade(exe: &Path, terminal: bool) -> std::process::Command {
+    let mut c = std::process::Command::new(exe);
+    c.args(AFTER_UPGRADE);
+    if !terminal {
+        without_input(&mut c);
+    }
+    c
 }
 
 /// The variable `name` of the agents: from the agent environment `env`, else from zendo (ENV-2).

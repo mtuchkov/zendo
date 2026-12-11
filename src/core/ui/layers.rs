@@ -31,6 +31,8 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlays::music_question(app)),
         Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &crate::core::app::external_question(app)),
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
+        Overlay::CodexTrust => super::codex_trust::rect(&t, screen),
+        Overlay::RecipeQuestion => super::overlays::question_rect(&t, screen, &super::overlays::recipe_question(app)),
         Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
         Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
         Overlay::BasePick => super::base_pick::base_pick_rect(app, screen),

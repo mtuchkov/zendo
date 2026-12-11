@@ -178,7 +178,7 @@ acts!(
 acts!(
     /// The actions of the pane `question`.
     QuestionAct {
-        Complete = "complete", Ok = "ok", Yes = "yes", No = "no", Toggle = "toggle",
+        Complete = "complete", Ok = "ok", Yes = "yes", No = "no", Other = "other", Toggle = "toggle",
     }
 );
 

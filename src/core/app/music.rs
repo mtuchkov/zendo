@@ -39,4 +39,9 @@ pub(super) fn key_music(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
     }
 }
 
-
+/// A click on an answer of the music question (LOFI-12).
+pub(super) fn click_music(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+    if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
+        music_msg(app, cmds, MusicMsg::Answer(keep));
+    }
+}

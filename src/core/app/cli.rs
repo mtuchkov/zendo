@@ -40,11 +40,25 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
         return;
     }
     let Some(cmd) = crate::core::app::info::handoff_cli(app) else { return };
-    let key = key_of_slot(app, n);
-    let id = app.agent.threads().get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key));
-    let Some(id) = id else {
+    if thread_of(app, n).is_none() {
         return crate::core::app::info::flash(app, "no thread yet: ask something first");
-    };
+    }
+    // Codex starts when zendo knows whether its config trusts the hooks of zendo (CODEXCLI-6).
+    if cmd.codex == Some(false) && codex_hooks::waits(app, cmds, n, prompt) {
+        return;
+    }
+    open_now(app, cmds, n, prompt, cmd);
+}
+
+/// The session ID of the thread of slot `n`.
+fn thread_of(app: &App, n: usize) -> Option<String> {
+    let key = key_of_slot(app, n);
+    app.agent.threads().get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key))
+}
+
+/// Start `cmd` in slot `n` on its thread, and show it.
+pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>, cmd: crate::session::Command) {
+    let Some(id) = thread_of(app, n) else { return };
     // The model counts the session as running at once; a start that fails comes back as a
     // message (`term_failed`).
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Open { n, command: cmd, id, prompt: prompt.map(str::to_string), root: app.cfg.root.clone() }));
@@ -198,7 +212,14 @@ pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
 pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, out: crate::core::terms_io::Out) {
     use crate::core::terms_io::Out;
     match out {
-        Out::Message(n, crate::session::Message::Session { id, clear }) if n < SESSIONS => crate::core::work::names::claude_session_started(app, cmds, n, id, clear),
+        Out::Message(n, crate::session::Message::Session { id, clear }) if n < SESSIONS => {
+            // `/clear` typed in Claude Code: the thread ends, and its side chats and forks with it
+            // (FORK-22, ASIDE-24).
+            if clear {
+                crate::core::app::side_chat::close_children_of(app, cmds, n);
+            }
+            crate::core::work::names::claude_session_started(app, cmds, n, id, clear);
+        }
         Out::Message(n, crate::session::Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
         Out::Message(n, message) => {
             let msg = crate::core::transcript::Msg::Cli { key: key_of_slot(app, n), message, now: app.now.instant };
@@ -226,6 +247,10 @@ fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
     true
 }
 
+#[path = "codex_hooks.rs"]
+pub(crate) mod codex_hooks;
+#[path = "codex_keys.rs"]
+pub(crate) mod codex_keys;
 #[path = "cli_forks.rs"]
 mod forks;
 pub(crate) use forks::*;

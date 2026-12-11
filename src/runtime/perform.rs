@@ -122,10 +122,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],
-        Cmd::ListFolders { root, parent } => {
-            let names = disk::folders_in(&root, &parent);
-            vec![Msg::FoldersListed { parent, names }]
-        }
+        Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
+        Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
         Cmd::FindLink { ticket, or, ask } => vec![Msg::LinkFound { ticket, or, opening: files::find_link(&ask) }],
         Cmd::OpenOutside(target) => {
             let failure = (context.opener)(Path::new(&target)).err().map(|error| error.to_string());

@@ -159,6 +159,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::Forks(told) => crate::core::app::forks::told(app, cmds, told),
         Msg::Base(answer) => crate::core::app::base_pick::answer(app, cmds, answer),
+        Msg::Codex(told) => crate::core::app::cli::codex_hooks::told(app, cmds, told),
         Msg::FoldersListed { parent, names } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Folders { parent, names })),
         Msg::ChipOpened { session, ticket, label, opened } => crate::core::app::chip_keys::chip_msg(app, cmds, session, crate::core::chat_input::window::Msg::Opened { ticket, label, opened }),
         Msg::RecapInput { auto, input } => crate::core::work::recap_input(app, cmds, auto, input.map(|input| *input)),
