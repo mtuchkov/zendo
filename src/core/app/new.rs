@@ -86,6 +86,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         attention: Attention::from_config(user).with_config(config_file.clone()),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
+        watch_limit: Default::default(),
         agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
         machine: Facts { version, dates, plain_past: None },

@@ -9,6 +9,8 @@ use super::App;
 pub enum Overlay {
     /// The question about the music at the first start (LOFI-12).
     MusicQuestion,
+    /// The question of the limit of the watches of the tree (FILES-94, FILES-95).
+    WatchLimit,
     /// The tip menu (TIPS-3).
     Tips,
     /// The window of the change of a key (REKEY-2).
@@ -110,13 +112,14 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 9] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 10] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
         (Overlay::FilePrompt, app.docs.files().prompt().is_some()),
         (Overlay::Float, app.docs.writer().float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
+        (Overlay::WatchLimit, app.watch_limit.asking().is_some()),
         (Overlay::Tips, app.tips.open()),
         (Overlay::KeyFloat, app.rekey.float().is_some()),
         (Overlay::ExternalQuestion, app.docs.writer().asks_external()),

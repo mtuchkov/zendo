@@ -5,6 +5,7 @@ pub mod agent;
 pub mod shared;
 pub mod app;
 pub mod attention;
+pub mod watch_limit;
 pub mod help;
 pub mod hold;
 pub mod images;

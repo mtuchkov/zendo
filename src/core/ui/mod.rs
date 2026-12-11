@@ -37,6 +37,7 @@ mod status;
 mod tab_row;
 mod back_button;
 mod tips;
+mod watch_limit;
 mod thread;
 mod thread_chips;
 mod thread_ink;

@@ -50,6 +50,8 @@ pub enum Target {
     FontItem(usize),
     /// The answers of the music question: keep on (true), turn off.
     MusicAnswer(bool),
+    /// The answers of the question of the limit of the watches of the tree (FILES-95).
+    WatchLimitAnswer(crate::core::watch_limit::Answer),
     /// The answers of the question of a backup that waits: keep `name~~` (true), keep the file
     /// (WRITE-29, S74-12).
     ConflictAnswer(bool),

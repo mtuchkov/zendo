@@ -29,6 +29,7 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::Tips => super::tips::tips_rect(app, &t, screen),
         Overlay::KeyFloat => super::rekey::key_float_rect(app, &t, screen),
         Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlays::music_question(app)),
+        Overlay::WatchLimit => super::watch_limit::watch_limit_rect(app, &t, screen),
         Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &crate::core::app::external_question(app)),
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
         Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
