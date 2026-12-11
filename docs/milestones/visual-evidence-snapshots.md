@@ -1,5 +1,6 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 date: "2026-12-11"
 parent: "visual-evidence.md"
 version: "0.150.7"

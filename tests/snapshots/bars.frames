@@ -1,0 +1,56 @@
+zendo snapshot 1
+frame 100 12 cursor 12 2
+|  main · docs/notes/2026-11-20-a.md                                               [music]  [sound]  |
+| 2026-11-20-a.md                                                                                    |
+|            # A note                                                                                |
+|            Fri 20 Nov · 10:30                                                [ → spec ]            |
+|                                                                                                    |
+|            The first paragraph of the note, with a link and some bold text.                        |
+|                                                                                                    |
+|            • one item                                                                              |
+|            • another item                                                                          |
+|                                                                                                    |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   WRITE   alt-? keys   esc read   ^g chat              no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 16 #16171A #E2B15B BOLD Reset
+s 1 17 99 #D6D3CB #16171A - Reset
+s 2 0 11 #D6D3CB #16171A - Reset
+s 2 12 87 #D6D3CB #353536 - Reset
+s 2 88 99 #D6D3CB #16171A - Reset
+s 3 0 11 #D6D3CB #16171A - Reset
+s 3 12 29 #8B8D94 #16171A - Reset
+s 3 30 77 #D6D3CB #16171A - Reset
+s 3 78 79 #8B8D94 #16171A - Reset
+s 3 80 85 #E2B15B #16171A - Reset
+s 3 86 87 #8B8D94 #16171A - Reset
+s 3 88 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 51 #D6D3CB #16171A - Reset
+s 5 52 55 #7FB4CA #16171A UNDERLINED Reset
+s 5 56 65 #D6D3CB #16171A - Reset
+s 5 66 69 #D6D3CB #16171A BOLD Reset
+s 5 70 99 #D6D3CB #16171A - Reset
+s 6 0 99 #D6D3CB #16171A - Reset
+s 7 0 11 #D6D3CB #16171A - Reset
+s 7 12 13 #8B8D94 #16171A - Reset
+s 7 14 99 #D6D3CB #16171A - Reset
+s 8 0 11 #D6D3CB #16171A - Reset
+s 8 12 13 #8B8D94 #16171A - Reset
+s 8 14 99 #D6D3CB #16171A - Reset
+s 9 0 99 #D6D3CB #16171A - Reset
+s 10 0 99 #2A2D33 #16171A - Reset
+s 11 0 1 #D6D3CB #16171A - Reset
+s 11 2 8 #16171A #7FB4CA BOLD Reset
+s 11 9 15 #D6D3CB #16171A - Reset
+s 11 16 23 #8B8D94 #16171A - Reset
+s 11 24 26 #D6D3CB #16171A - Reset
+s 11 27 34 #8B8D94 #16171A - Reset
+s 11 35 36 #D6D3CB #16171A - Reset
+s 11 37 44 #8B8D94 #16171A - Reset
+s 11 45 55 #D6D3CB #16171A - Reset
+s 11 56 97 #8B8D94 #16171A - Reset
+s 11 98 99 #D6D3CB #16171A - Reset
+end
