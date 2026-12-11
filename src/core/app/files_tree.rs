@@ -103,12 +103,12 @@ impl Files {
         changed
     }
 
-    /// The base of the worktree changed view of the checkout `dir` (FILES-93): the scan of its
-    /// changes against it, at once.
-    pub(super) fn set_base(&mut self, dir: PathBuf, name: String) -> Option<Cmd> {
+    /// The base of the worktree changed view of the checkout `dir` (FILES-93): whether it changed,
+    /// and the scan of the changes against it, at once, when the view shows that checkout.
+    pub(super) fn set_base(&mut self, dir: PathBuf, name: String) -> (bool, Option<Cmd>) {
         let root = self.tree.root.clone();
-        let shows = self.tree.set_base(dir, name) && !root.as_os_str().is_empty();
-        shows.then(|| self.tree.scan(&root)).flatten().map(Cmd::ScanTree)
+        let Some(shows) = self.tree.set_base(dir, name) else { return (false, None) };
+        (true, (shows && !root.as_os_str().is_empty()).then(|| self.tree.scan(&root)).flatten().map(Cmd::ScanTree))
     }
 
     /// The next tick fills the tree again.

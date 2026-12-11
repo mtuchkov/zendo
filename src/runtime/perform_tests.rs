@@ -429,7 +429,7 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");
 }
 
-// FILES-93: the diff of the recap of a worktree comes back with the name of the base that it was
+// FILES-100: the diff of the recap of a worktree comes back with the name of the base that it was
 // asked against, for the prompt of the recap.
 #[test]
 fn the_recap_diff_keeps_the_name_of_its_base() {

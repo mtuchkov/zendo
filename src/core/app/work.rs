@@ -203,6 +203,11 @@ impl Work {
         (self.diff_asked, self.diff_failed) = (None, Some(key));
     }
 
+    /// The choices of the base of a worktree so far (WORK-16).
+    pub fn base_moves(&self) -> u64 {
+        self.base_moves
+    }
+
     pub fn base(&self) -> Base {
         self.delta_base
     }

@@ -74,21 +74,61 @@ pub fn at_base(root: &Path, rel: &str, rev: &Rev) -> AtBase {
 /// read, with why; only a commit that is there without the file gives no text, a new file. With no
 /// merge base to find, the text of git HEAD, and why (WORK-15, WORK-17).
 pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
-    let at = |commit: &str| crate::docs::disk::show(dir, &format!("{commit}:{rel}"));
     let said = |name: &str, missing: Option<String>| BaseSaid { base: Some(short(name).to_string()), missing, unread: None };
+    // A commit that is there: its file, none for a new file, or why git could not read it.
+    let at = |commit: &str, name: &str| match file_at(dir, commit, rel, &[]) {
+        Ok(text) => AtBase { text, said: said(name, None) },
+        Err(e) => AtBase { text: None, said: BaseSaid { unread: Some(reason(&e)), ..said(name, None) } },
+    };
+    let unread = |name: &str, why: String| AtBase { text: None, said: BaseSaid { unread: Some(why), ..said(name, None) } };
     match rev {
         Rev::Branch(name) => match check(dir, name) {
-            Found::Commit(full) => AtBase { text: at(&full), said: said(name, None) },
-            _ => AtBase { text: None, said: BaseSaid { unread: Some(format!("no branch {name}")), ..said(name, None) } },
+            Found::Commit(full) => at(&full, name),
+            Found::Error(e) => unread(name, reason(&e)),
+            Found::Missing | Found::Invalid => unread(name, format!("no branch {name}")),
         },
         Rev::MergeBase(to) => {
             let name = to.clone().unwrap_or_else(|| super::worktree::default_base(dir).to_string());
             match super::worktree::base(dir, Some(&name)) {
-                Ok(commit) => AtBase { text: at(&commit), said: said(&name, None) },
-                Err(e) => AtBase { text: at("HEAD"), said: said(&name, Some(reason(&e))) },
+                Ok(commit) => at(&commit, &name),
+                // WORK-17: git HEAD in place of the base; a HEAD with no commit yet has no file.
+                Err(e) => {
+                    let missing = Some(reason(&e));
+                    // A folder in no repository has no commit at HEAD, as a repository with none yet.
+                    let head = match crate::repo::root(dir) {
+                        Some(_) => asks(dir, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]),
+                        None => Ok(false),
+                    };
+                    match head {
+                        Ok(true) => {
+                            let head = at("HEAD", &name);
+                            AtBase { text: head.text, said: BaseSaid { missing, ..head.said } }
+                        }
+                        Ok(false) => AtBase { text: None, said: said(&name, missing) },
+                        Err(e) => AtBase { text: None, said: BaseSaid { missing, unread: Some(reason(&e)), ..said(&name, None) } },
+                    }
+                }
             }
         }
     }
+}
+
+/// The text of the file `rel` of the checkout `dir` in `commit`: none when the commit has no such
+/// file; the error of git else. Git lists the path of the commit and reads its blob: no message of
+/// git, which git translates, tells the cases apart (WORK-17). `env`: for git, as its language.
+pub(crate) fn file_at(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::ffi::OsStr)]) -> Result<Option<String>, String> {
+    if commit.starts_with('-') {
+        return Err(format!("{commit} is no commit"));
+    }
+    let listed = crate::setup::sync::with_env(dir, &["ls-tree", "-z", commit, "--", rel], None, env, LIMIT)?;
+    let listed = String::from_utf8_lossy(&listed);
+    // `<mode> <type> <id>\t<path>`: only a blob is a file.
+    let entry = listed.split('\0').next().and_then(|e| e.split('\t').next()).unwrap_or_default();
+    let mut parts = entry.split(' ');
+    let (kind, id) = (parts.nth(1), parts.next());
+    let Some(id) = id.filter(|_| kind == Some("blob")) else { return Ok(None) };
+    let bytes = crate::setup::sync::with_env(dir, &["cat-file", "blob", id], None, env, LIMIT)?;
+    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
 }
 
 /// The last line of an error of git, without `fatal: `, at most 60 chars.
@@ -144,10 +184,24 @@ pub fn branches(dir: &Path) -> Result<Vec<String>, String> {
 
 /// A valid name of a branch, as git checks the name of a ref, with no expansion such as `@{-1}`:
 /// none that git takes for an option, `HEAD`, or a full commit id (FILES-99).
-fn valid(dir: &Path, name: &str) -> bool {
+/// The error of git when git itself fails (FILES-95).
+fn valid(dir: &Path, name: &str) -> Result<bool, String> {
     let id = name.len() == 40 && name.chars().all(|c| c.is_ascii_hexdigit());
     let ruled_out = name.is_empty() || name.starts_with('-') || name == "HEAD" || id;
-    !ruled_out && git(dir, &["check-ref-format", &format!("refs/heads/{name}")], LIMIT).is_ok()
+    if ruled_out {
+        return Ok(false);
+    }
+    asks(dir, &["check-ref-format", &format!("refs/heads/{name}")])
+}
+
+/// A question to git that it answers with its exit code: yes, no (exit code 1 and no message), or
+/// the error of git when it fails otherwise, as when it is not a repository or takes too long.
+fn asks(dir: &Path, args: &[&str]) -> Result<bool, String> {
+    match git(dir, args, LIMIT) {
+        Ok(_) => Ok(true),
+        Err(e) if e.ends_with("ended with exit status: 1") => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 /// The message for a name that is no branch (FILES-99).
@@ -158,22 +212,27 @@ pub fn no_branch(name: &str) -> String {
 /// What `name` names in the repository of `dir`: only a ref counts, no rev expression (FILES-93,
 /// FILES-94, FILES-99).
 pub fn check(dir: &Path, name: &str) -> Found {
-    if !valid(dir, name) {
-        return Found::Invalid;
+    match valid(dir, name) {
+        Err(e) => return Found::Error(e),
+        Ok(false) => return Found::Invalid,
+        Ok(true) => {}
     }
-    let names = |kind: &&str| {
+    for kind in KINDS {
         let full = format!("{kind}{name}");
-        let commit = format!("{full}^{{commit}}");
-        git(dir, &["rev-parse", "--verify", "-q", &commit], LIMIT).is_ok_and(|id| !id.is_empty()).then_some(full)
-    };
-    KINDS.iter().find_map(names).map_or(Found::Missing, Found::Commit)
+        match asks(dir, &["rev-parse", "--verify", "-q", &format!("{full}^{{commit}}")]) {
+            Ok(true) => return Found::Commit(full),
+            Ok(false) => {}
+            Err(e) => return Found::Error(e),
+        }
+    }
+    Found::Missing
 }
 
 /// Fetch the branch `name` of `origin` into the local branch of the same name (FILES-94); the
 /// error of git when it fails (FILES-95). No file of the checkout, no other ref, no tag and no
 /// `FETCH_HEAD` changes (FILES-98).
 pub fn fetch(dir: &Path, name: &str) -> Result<(), String> {
-    if !valid(dir, name) {
+    if !valid(dir, name)? {
         return Err(no_branch(name));
     }
     let spec = format!("refs/heads/{name}:refs/heads/{name}");
@@ -186,24 +245,24 @@ impl Tree {
         self.git.bases.get(dir).map(String::as_str)
     }
 
-    /// The user chose the base `name` for the checkout `dir`. When the view shows that checkout, it
-    /// lists its changes again from no rows, and the answer is true: the caller asks for the scan
-    /// (FILES-93).
-    pub fn set_base(&mut self, dir: PathBuf, name: String) -> bool {
+    /// The user chose the base `name` for the checkout `dir`: none when it was the base already,
+    /// else whether the view shows that checkout. Then the view lists its changes again from no
+    /// rows, and the caller asks for the scan (FILES-93).
+    pub fn set_base(&mut self, dir: PathBuf, name: String) -> Option<bool> {
         let shows = self.changes_dir().as_ref() == Some(&dir);
         if self.base_of(&dir) == Some(name.as_str()) {
-            return false;
+            return None;
         }
         self.git.bases.insert(dir, name);
         if !shows {
-            return false;
+            return Some(false);
         }
         self.files.clear();
         self.deleted.clear();
         self.drop_changes();
         self.pending = None;
         self.scanned = None;
-        true
+        Some(true)
     }
 
     /// The name of the base of the checkout `dir`: the chosen one, else the one that git counted

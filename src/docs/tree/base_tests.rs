@@ -139,7 +139,7 @@ fn the_changes_count_from_the_chosen_branch() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// FILES-93: the recap of the worktree diffs against the chosen base too.
+// FILES-100: the recap of the worktree diffs against the chosen base too.
 #[test]
 fn the_recap_diff_counts_from_the_chosen_branch() {
     let d = repo("recap");
@@ -209,9 +209,77 @@ fn the_tree_keeps_a_base_for_each_checkout() {
 #[test]
 fn a_new_base_of_another_checkout_keeps_the_rows() {
     let mut t = Tree { view: crate::docs::tree::View::WorktreeChanged, worktree: Some(".worktrees/1".into()), files: vec![".worktrees/1/a.md".into()], ..Tree::default() };
-    assert!(!t.set_base(".worktrees/2".into(), "refs/heads/topic".into()), "not the checkout that shows");
+    assert_eq!(t.set_base(".worktrees/2".into(), "refs/heads/topic".into()), Some(false), "not the checkout that shows");
     assert_eq!(t.files, [PathBuf::from(".worktrees/1/a.md")]);
     assert_eq!(t.base_of(Path::new(".worktrees/2")), Some("refs/heads/topic"));
-    assert!(t.set_base(".worktrees/1".into(), "refs/heads/topic".into()));
+    assert_eq!(t.set_base(".worktrees/1".into(), "refs/heads/topic".into()), Some(true));
     assert!(t.files.is_empty(), "the rows of the old base go");
+    assert_eq!(t.set_base(".worktrees/1".into(), "refs/heads/topic".into()), None, "the base already");
+}
+
+/// The language of git for one command: German, whose messages differ from English.
+fn german() -> [(&'static str, &'static std::ffi::OsStr); 3] {
+    [("LC_ALL", std::ffi::OsStr::new("de_DE.UTF-8")), ("LANG", std::ffi::OsStr::new("de_DE.UTF-8")), ("LANGUAGE", std::ffi::OsStr::new("de"))]
+}
+
+// WORK-17: after the check of the commit, only a path that the commit does not have is a new file;
+// a broken object of git is not read, with the error of git, in any language of git.
+#[test]
+fn a_broken_object_is_not_read() {
+    let d = repo("broken");
+    let blob = out(&d, &["rev-parse", "main:a.md"]).trim().to_string();
+    let object = d.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
+    let _ = std::fs::remove_file(&object);
+    std::fs::write(&object, "not an object").unwrap();
+    let read = read_at(&d, "a.md", &Rev::Branch("main".into()));
+    assert_eq!(read.text, None);
+    assert!(read.said.unread.is_some(), "a broken object is no new file: {read:?}");
+    assert!(file_at(&d, "refs/heads/main", "a.md", &german()).is_err(), "in German too");
+    let new = read_at(&d, "nowhere.md", &Rev::Branch("main".into()));
+    assert_eq!((new.text, new.said.unread), (None, None), "a path that main does not have is a new file");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// WORK-17: a file that the commit does not have is a new file also when git speaks another
+// language; a file that it has gives its text.
+#[test]
+fn a_new_file_is_new_in_any_language_of_git() {
+    let d = repo("language");
+    assert_eq!(file_at(&d, "refs/heads/main", "nowhere.md", &german()), Ok(None));
+    assert_eq!(file_at(&d, "refs/heads/main", "a.md", &german()), Ok(Some("# a\n".into())));
+    assert!(file_at(&d, "refs/heads/elsewhere", "a.md", &german()).is_err(), "no such commit");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// WORK-17: in place of a missing base, a broken object at git HEAD is not read; only a HEAD with no
+// commit or without the file gives a new file.
+#[test]
+fn the_head_in_place_of_the_base_is_read_with_care() {
+    let d = repo("head-broken");
+    git(&d, &["branch", "-m", "main", "trunk"]);
+    let none = read_at(&d, "nowhere.md", &Rev::MergeBase(None));
+    assert_eq!((none.text, none.said.unread), (None, None), "not at HEAD: a new file");
+    let blob = out(&d, &["rev-parse", "HEAD:a.md"]).trim().to_string();
+    let object = d.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
+    let _ = std::fs::remove_file(&object);
+    std::fs::write(&object, "not an object").unwrap();
+    let read = read_at(&d, "a.md", &Rev::MergeBase(None));
+    assert!(read.text.is_none() && read.said.unread.is_some(), "{read:?}");
+    let empty = folder("head-empty");
+    git(&empty, &["init", "-q", "-b", "main"]);
+    let unborn = read_at(&empty, "a.md", &Rev::MergeBase(None));
+    assert_eq!((unborn.text, unborn.said.unread), (None, None), "no commit yet: a new file");
+    let _ = std::fs::remove_dir_all(&d);
+    let _ = std::fs::remove_dir_all(&empty);
+}
+
+// FILES-95, FILES-99: when git itself fails, the check says so, not that the name is no branch or
+// that origin may have it. A folder that is not there fails wherever the temporary folder is.
+#[test]
+fn a_failure_of_git_is_an_error_of_the_check() {
+    let d = folder("no-folder").join("not-there");
+    assert!(matches!(check(&d, "main"), Found::Error(_)), "{:?}", check(&d, "main"));
+    let read = read_at(&d, "a.md", &Rev::Branch("main".into()));
+    assert!(read.text.is_none() && read.said.unread.as_deref().is_some_and(|e| !e.contains("no branch")), "{read:?}");
+    let _ = std::fs::remove_dir_all(d.parent().unwrap());
 }

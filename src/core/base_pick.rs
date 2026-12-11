@@ -26,8 +26,8 @@ pub struct BasePick {
     /// The name that the first click made a button (FILES-91).
     armed: Option<Label>,
     window: Option<Window>,
-    /// The fetches that run, the oldest first: the checkout, the branch, and the choice of the user
-    /// that started it. The success of the last choice sets the base also when the window closed
+    /// The fetches that run, one for each checkout and branch: the checkout, the branch, and the last
+    /// choice of the user that asked for it. The success of the last choice sets the base also when the window closed
     /// meanwhile; an older one only fetches (FILES-94).
     fetching: Vec<(PathBuf, String, u64)>,
     /// The last choice of the user for each checkout: a base, or a fetch (FILES-93, FILES-94).
@@ -123,6 +123,11 @@ impl BasePick {
                 let (name, dir) = (name.clone(), w.label.dir.clone());
                 let out = w.fetch(name.clone());
                 let choice = self.choose(&dir);
+                // A fetch of the same branch that runs is the last choice now: no second git.
+                if let Some(running) = self.fetching.iter_mut().find(|(d, n, _)| *d == dir && *n == name) {
+                    running.2 = choice;
+                    return Vec::new();
+                }
                 self.fetching.push((dir, name, choice));
                 return vec![out];
             }
@@ -170,7 +175,7 @@ impl BasePick {
         *n
     }
 
-    /// The oldest fetch of `name` in `dir` ended. The last choice of the user for `dir` sets its
+    /// The fetch of `name` in `dir` ended. The last choice of the user for `dir` sets its
     /// branch as the base, also when the window closed meanwhile; an older one only fetched. A
     /// failure of the last choice shows in the window that waits for it, else in the status bar
     /// (FILES-94, FILES-95).

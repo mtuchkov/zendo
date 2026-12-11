@@ -17,7 +17,7 @@ Parent: [File tree](files.md). The views that show the recap are in
 
 **The recap.** In both views, the bottom of the tree shows a recap of the changes of the worktree,
 in place of the `about` and the rules (FILES-8). It is one recap of the whole diff of the worktree,
-against the same merge base as the worktree changed view (FILES-27), not a recap of the selected
+against the same merge base as the worktree changed view (FILES-27, FILES-100), not a recap of the selected
 file. The recap says what the changes of the worktree do. zendo looks every 10 minutes and writes the recap again only when the changes differ from
 those of the last recap. A recap after each turn of the agent would cost too much (User,
 2026-11-14). As for every recap, Claude writes it in a

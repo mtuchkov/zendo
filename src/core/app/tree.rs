@@ -141,7 +141,7 @@ pub(crate) fn tree_said(app: &mut App, cmds: &mut Commands, out: &TreeOut) {
         }
         TreeOut::Changed => crate::core::work::mark_tree(app, cmds),
         // The caller reads them (`tree`).
-        TreeOut::Picked(_) | TreeOut::Unused | TreeOut::Filter(_) => {}
+        TreeOut::Picked(_) | TreeOut::Unused | TreeOut::Filter(_) | TreeOut::BaseSet => {}
         // The docs group gives a scan as a command (`Out::Cmd`).
         TreeOut::Ask(_) => {}
     }

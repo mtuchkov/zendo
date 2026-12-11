@@ -70,11 +70,28 @@ fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Field });
             }
             Out::SetBase { dir, name } => {
-                super::tree::tree(app, cmds, TreeMsg::SetBase { dir, name: name.clone() });
-                crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(WorkMsg::BaseMoved));
                 crate::core::app::info::flash(app, format!("worktree Δ vs {}", crate::docs::tree::base::short(&name)));
+                set_base(app, cmds, dir, name);
             }
             Out::Flash(text) => crate::core::app::info::flash(app, text),
         }
     }
 }
+
+/// The base of the checkout `dir` is `name`: the tree lists its changes again; when the base
+/// changed, the delta reads its base again (WORK-16), and the recap of the worktree of the session
+/// is made again at the next check (FILES-100).
+fn set_base(app: &mut App, cmds: &mut Commands, dir: PathBuf, name: String) {
+    let outs = super::tree::tree(app, cmds, TreeMsg::SetBase { dir: dir.clone(), name });
+    if !outs.iter().any(|o| matches!(o, TreeOut::BaseSet)) {
+        return;
+    }
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(WorkMsg::BaseMoved));
+    if app.docs.files().tree().worktree.as_ref() == Some(&dir) {
+        crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(FilesMsg::RecapAgain));
+    }
+}
+
+#[cfg(test)]
+#[path = "base_pick_tests.rs"]
+mod tests;

@@ -37,10 +37,9 @@ the fetch fails, the base stays as it was and the popup shows the error of git.
 
 **One base for each checkout.** Each worktree and the main checkout keep their own base while zendo
 runs. Without a choice of the user, the base is `main` for a worktree and `origin/main` (or `main`)
-for the main checkout, as before. The chosen base takes the place of `main` in FILES-27, FILES-28 and FILES-81, so the worktree
-recap describes the changes against the same base.
-The delta of a file uses the same base by default (WORK-14 in
-[Work, delta and recaps](../work.md)).
+for the main checkout, as before. A chosen base takes the place of the base of FILES-27 and
+FILES-81 for that checkout, also in the worktree recap (FILES-28). The delta of a file uses the same
+base by default (WORK-14 in [Work, delta and recaps](../work.md)).
 
 ## Architecturally significant requirements
 
@@ -83,11 +82,13 @@ FILES-94, FILES-95)
 | FILES-97 | State      | While the user has not chosen a base for a checkout, the system shall use `main` as the base of a worktree, and the base of FILES-81 for the main checkout. | Design |
 | FILES-98 | Ubiquitous | The system shall fetch only the chosen branch into a local branch of the same name, and shall not change a file of the worktree, the index, or another branch. | Design |
 | FILES-99 | Unwanted   | If the typed name is not a valid name of a branch, or is a revision that is not a branch or a tag, then the system shall show that in the base window and shall not run the fetch. | Design |
+| FILES-100 | Ubiquitous | The system shall use the chosen base of a checkout in place of the base of FILES-27 and FILES-81, in the worktree changed view and in the worktree recap of FILES-28. | Design |
 
 Tests that verify detailed requirements, in `src/docs/tree/base_tests.rs`:
 `a_branch_of_origin_is_fetched_into_a_local_branch` (FILES-95, FILES-98),
 `no_choice_counts_from_main_or_origin_main` (FILES-97),
-`the_tree_keeps_a_base_for_each_checkout` (FILES-96, FILES-97), and
-`a_rev_expression_or_an_invalid_name_is_no_branch` (FILES-99); in `src/core/base_pick_tests.rs`:
+`the_tree_keeps_a_base_for_each_checkout` (FILES-96, FILES-97),
+`a_rev_expression_or_an_invalid_name_is_no_branch` (FILES-99), and
+`the_recap_diff_counts_from_the_chosen_branch` (FILES-100); in `src/core/base_pick_tests.rs`:
 `typing_filters_the_branches` (FILES-92) and `an_invalid_name_says_so_and_fetches_nothing`
 (FILES-99).

@@ -64,6 +64,8 @@ pub enum Msg {
 pub enum Out {
     /// The scan changed the tree: it is drawn again.
     Changed,
+    /// A base of the worktree changed view changed (FILES-93).
+    BaseSet,
     /// The view is `name` now: the state keeps it.
     View(&'static str),
     /// What enter on a row gives.
@@ -97,7 +99,10 @@ impl Files {
                 self.set_own_moves(moves);
                 None
             }
-            Msg::SetBase { dir, name } => self.set_base(dir, name).map(Out::Ask),
+            Msg::SetBase { dir, name } => {
+                let (changed, scan) = self.set_base(dir, name);
+                return changed.then_some(Out::BaseSet).into_iter().chain(scan.map(Out::Ask)).collect();
+            }
             Msg::Scanned { answer, now } => self.tree_scanned(*answer, now).then_some(Out::Changed),
             Msg::ApplyView { saved, all } => {
                 self.apply_tree_view(&saved, all);

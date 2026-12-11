@@ -15,7 +15,7 @@ note: "From the request of the user on 2026-12-01 (moves in the worktree delta, 
 Parent: [File tree](files.md). Sibling: [Worktree views](files-worktree.md).
 
 The worktree changed view (`worktree Δ`) lists the files of a worktree that differ from the merge
-base of its branch and `main` (FILES-27). Today a new file and a changed file look the same, and a
+base of its branch and `main` (FILES-27), or another base that the user chose (FILES-100). Today a new file and a changed file look the same, and a
 moved file shows as two rows that do not know each other: its old place, struck, and its new place.
 
 **The kinds of change.** A column left of each file name tells the kind of its change, with the

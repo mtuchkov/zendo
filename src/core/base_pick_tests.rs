@@ -309,8 +309,7 @@ fn the_last_choice_wins_over_an_older_fetch() {
     assert!(fetched(&mut p, "far", Ok(())).is_empty(), "the pick stays");
 }
 
-// FILES-94: each fetch that runs gets its own answer: an older fetch that fails tells it; two
-// fetches of one name both end, and only the last one sets the base.
+// FILES-94: each fetch that runs gets its own answer: an older fetch that fails tells it.
 #[test]
 fn each_fetch_gets_its_own_answer() {
     let mut p = open();
@@ -322,14 +321,20 @@ fn each_fetch_gets_its_own_answer() {
     assert_eq!(p.window().unwrap().stage(), &Stage::Wait { name: "near".into(), fetch: true });
     assert_eq!(fetched(&mut p, "near", Ok(())), set("near"));
     assert!(fetched(&mut p, "near", Ok(())).is_empty(), "no fetch runs any more");
+}
 
+// FILES-94: a second fetch of a branch whose fetch runs starts no second git: the window waits for
+// the fetch that runs, which is the last choice now and sets the base.
+#[test]
+fn a_fetch_that_runs_is_not_started_twice() {
     let mut p = open();
     fetch_and_close(&mut p, "far");
     asks_fetch(&mut p, "far");
-    p.update(key(KeyCode::Char('y')));
-    assert!(fetched(&mut p, "far", Ok(())).is_empty(), "the older fetch only fetches");
-    assert_eq!(p.window().unwrap().stage(), &Stage::Wait { name: "far".into(), fetch: true }, "the window waits for the last fetch");
+    assert!(p.update(key(KeyCode::Char('y'))).is_empty(), "no second fetch");
+    assert_eq!(p.window().unwrap().stage(), &Stage::Wait { name: "far".into(), fetch: true }, "the window waits for the fetch that runs");
     assert_eq!(fetched(&mut p, "far", Ok(())), set("far"));
+    assert!(p.window().is_none());
+    assert!(fetched(&mut p, "far", Ok(())).is_empty(), "one fetch, one answer");
 }
 
 // FILES-93: a typed name that matches no row stays the choice after down.
