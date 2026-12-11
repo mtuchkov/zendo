@@ -2,7 +2,7 @@
 status: "draft"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.145.20"
+version: "0.145.21"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
 note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review. Revised on 2026-12-10: snapshots replace the evidence tests."
@@ -21,7 +21,7 @@ of the fix of an investigation; the rule Visual evidence of `AGENTS.md`.
 
 Out of scope: the snapshot tests, the test renderer, the step of the workflow of a pull request and
 the perception tests: EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-27 to EVID-30 and EVID-32 to
-EVID-42, in the milestone after the review of the specification.
+EVID-43, in the milestone after the review of the specification.
 
 ## Temporary behavior
 
@@ -36,6 +36,8 @@ Until the snapshot tests are in the code, a change of the screen has no picture.
 The milestone is accepted when these tests pass: `the_evidence_comments_hold_at_most_four_pictures`,
 `a_second_run_posts_no_picture_again`, `a_new_picture_after_is_posted_again`,
 `a_new_picture_alone_is_the_only_post`, `a_picture_back_to_an_earlier_content_is_posted_again`,
+`a_quoted_mark_does_not_count`, `a_stage_word_inside_a_name_does_not_pair`,
+`a_name_that_ends_a_comment_is_skipped`,
 `a_scenario_gets_one_comment_before_and_after`,
 `no_picture_posts_no_comment`, `an_old_gh_posts_nothing_and_names_the_version` (EVID-5, EVID-21),
 and `the_fix_updates_the_snapshots_it_means_to_change` (EVID-31, and the request for words of

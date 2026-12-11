@@ -76,6 +76,7 @@ children:
   - "visual-evidence-pictures.md"
   - "visual-evidence-snapshots.md"
   - "visual-evidence-perception.md"
+  - "visual-evidence-guidelines.md"
   - "telemetry.md"
   - "internals/internals.md"
 level: "what zendo is, its parts, and the qualities that hold for all parts"

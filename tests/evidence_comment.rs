@@ -205,3 +205,45 @@ fn a_picture_back_to_an_earlier_content_is_posted_again() {
     assert_eq!(calls.len(), 3, "the revert is posted");
     assert_eq!(attached(&calls[2]), ["a.png"]);
 }
+
+#[test]
+fn a_quoted_mark_does_not_count() {
+    // EVID-5: a reply that quotes an old comment holds its mark behind "> "; the newest picture
+    // is still the one that the script posted, so nothing is posted again.
+    let dir = zendo::test_folder::temp("evidence-quote");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let old = std::fs::read_to_string(dir.join("calls")).unwrap();
+    let mark = old.lines().find(|l| l.starts_with("<!-- evidence:")).unwrap().to_string();
+    std::fs::write(folder.join("a.png"), b"y").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let mut calls_file = std::fs::OpenOptions::new().append(true).open(dir.join("calls")).unwrap();
+    std::io::Write::write_all(&mut calls_file, format!("> {mark}\n").as_bytes()).unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    assert_eq!(calls(&dir).len(), 2, "the quote posts nothing");
+}
+
+#[test]
+fn a_stage_word_inside_a_name_does_not_pair() {
+    // EVID-21: only "-before" or "-after" right before the extension names a stage.
+    let dir = zendo::test_folder::temp("evidence-inner");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["x-before.y-after.png", "x-after.png", "m-before.PNG", "m-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-before.PNG", "m-after.png"], vec!["x-after.png"], vec!["x-before.y-after.png"]]);
+}
+
+#[test]
+fn a_name_that_ends_a_comment_is_skipped() {
+    // EVID-5: a name with "-->" would end the hidden mark; the script skips it and says so.
+    let dir = zendo::test_folder::temp("evidence-arrow");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a-->b.png", "c.png"]);
+    let out = run(&dir, &bin, &folder, "pr", "5");
+    ok(&out);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("a-->b.png"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["c.png"]]);
+}

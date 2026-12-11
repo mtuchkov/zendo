@@ -47,7 +47,7 @@ Each value has a strength:
 - Prefer no motion. A terminal draws in cells, and a move of a few cells reads as a jump, not as a
   motion. A change of color or of weight shows a change of state better.
 - Prefer to merge changes. When two states would follow each other within 700 ms, a design that
-  shows the end state only is easier to notice (EVID-41).
+  shows the end state only is easier to notice (Raymond, Shapiro and Arnell 1992).
 - Keep the busy mark quiet. A spinner is one cell or a few cells; it changes its glyph, not the
   brightness of an area, so it is no flash in the sense of WCAG.
 - Give time to read. A message that leaves by itself stays at least its reading time (EVID-38),
@@ -56,7 +56,8 @@ Each value has a strength:
   has a setting that stops it.
 - Prefer a still hover. A design where a mark under the mouse changes only when the mouse moves
   onto another target, not on each cell, and where a move of the mouse with no button redraws
-  little else, avoids states shorter than 200 ms (EVID-36) and redraws for no gain.
+  little else, avoids states shorter than one slow cycle of perception, 200 ms (Card, Moran and
+  Newell 1983), and redraws for no gain.
 - Scroll a pane with the wheel as PANES-20 of [Panes](../../docs/zendo/panes/panes.md) says: when
   scroll events come faster than one each 40 ms, one line for each event, and one frame for the
   events that wait. In a terminal, the rules of
@@ -65,7 +66,7 @@ Each value has a strength:
 - Keep the place of the reader as "A still view" of
   [Transcript selection](../../docs/zendo/panes/transcript-selection.md) says: a view at the end
   of the thread follows the new rows, unless the rows are frozen: then it stays and shows `↓`; a
-  view that the user scrolled up keeps its rows.
+  view that the user scrolled up keeps its rows, also with no selection and without the keys.
 - Open for the user (reported on 2026-12-10): when a long piece of text comes, a view at the end
   jumps past rows that the user has not read; the slow reader needs 343 ms a word (EVID-38). A
   proposal, for a change of Transcript selection: the view follows, but the first new row stays on
@@ -83,7 +84,7 @@ them shows both values as an A/B pair (EVID-42):
 
 ## Sources
 
-The research sources are in [Perception](../../docs/zendo/visual-evidence-perception.md).
+The research sources are in [The guidelines](../../docs/zendo/visual-evidence-guidelines.md).
 In addition:
 
 - Nielsen, Usability Engineering, Academic Press, 1993: the limits of 0.1 s, 1 s and 10 s.

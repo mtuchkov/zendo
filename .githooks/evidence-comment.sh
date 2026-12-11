@@ -6,7 +6,8 @@
 #   .githooks/evidence-comment.sh <folder> pr <number or branch>
 #
 # <scenario>-before.png and <scenario>-after.png of one scenario go into one comment, the picture
-# before first; so do the two .gif pictures. A picture before or after with no pair comes alone.
+# before first, the extension in any case; so do the two .gif pictures. A name with "-->" is
+# skipped, because it would end its hidden mark. A picture before or after with no pair comes alone.
 # Each other picture goes into comments of at most 4 pictures. Each comment holds a hidden mark of
 # each picture, its name and checksum: a run again posts a picture only when its content differs
 # from the newest comment with it, and posts a pair again when one of its pictures changed.
@@ -44,9 +45,10 @@ text='**Visual evidence**: pictures of the screen from test data, before and aft
 # The hidden mark of a picture: its name and the checksum of its content.
 mark() { printf '<!-- evidence: %s %s -->' "${1##*/}" "$(cksum <"$1" | cut -d ' ' -f 1)"; }
 
-# Whether the newest comment with this picture holds its current content.
+# Whether the newest comment with this picture holds its current content. A line that quotes a
+# mark ("> <!-- ...") is no mark.
 seen() {
-	newest=$(printf '%s\n' "$posted" | grep -F -- "<!-- evidence: ${1##*/} " | tail -n 1)
+	newest=$(printf '%s\n' "$posted" | grep -F -- "<!-- evidence: ${1##*/} " | grep '^<!-- evidence: ' | tail -n 1)
 	case $newest in *"$(mark "$1")"*) return 0 ;; *) return 1 ;; esac
 }
 
@@ -60,20 +62,36 @@ $(mark "$a")"
 	gh "$kind" comment "$target" --body "$body" "$@" </dev/null
 }
 
+lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
+
+# The picture "<stem>-<stage>.<ext>" with the extension in any case, or nothing.
+partner() {
+	for g in "$1-$2".*; do
+		e=${g##*.}
+		[ -f "$g" ] && [ "$g" = "$1-$2.$e" ] && [ "$(lower "$e")" = "$(lower "$3")" ] &&
+			{ printf '%s' "$g"; return 0; }
+	done
+	return 0
+}
+
 n=0
 for f in "$dir"/*; do
 	picture "$f" || continue
+	ext=${f##*.}
 	case ${f##*/} in
-	*-before.*)
-		after="${f%-before.*}-after.${f##*.}"
-		if [ -f "$after" ]; then
+	*'-->'*)
+		printf 'evidence-comment: skip %s: "-->" would end its mark\n' "${f##*/}" >&2
+		;;
+	*-before.[pP][nN][gG] | *-before.[gG][iI][fF])
+		after=$(partner "${f%-before.*}" after "$ext")
+		if [ -n "$after" ]; then
 			{ seen "$f" && seen "$after"; } || post --attach "$f" --attach "$after"
 		else
 			seen "$f" || post --attach "$f"
 		fi
 		;;
-	*-after.*)
-		[ -f "${f%-after.*}-before.${f##*.}" ] || seen "$f" || post --attach "$f"
+	*-after.[pP][nN][gG] | *-after.[gG][iI][fF])
+		[ -n "$(partner "${f%-after.*}" before "$ext")" ] || seen "$f" || post --attach "$f"
 		;;
 	*)
 		seen "$f" && continue

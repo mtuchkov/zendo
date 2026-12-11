@@ -36,7 +36,8 @@ on each run and on each machine.
 The step of the workflow of a pull request lists the snapshots that differ between the merge base
 with `main` and the pull request, draws each one before and after, and attaches the pictures with
 `.githooks/evidence-comment.sh`. A run after a new push posts a picture again only when its content
-differs from the newest comment with it, so a snapshot that changes again shows again.
+differs from the newest comment with it, so a snapshot that changes again shows again. A quote of
+an old comment is no mark, and a name with `-->` is skipped.
 
 ## Detailed requirements
 
@@ -78,6 +79,15 @@ differs from the newest comment with it, so a snapshot that changes again shows 
 - When `.githooks/evidence-comment.sh` runs.
 - Then one comment holds `menu-before.png` and then `menu-after.png`, and each other picture comes
   alone.
+
+**`a_quoted_mark_does_not_count`**, **`a_stage_word_inside_a_name_does_not_pair`** and
+**`a_name_that_ends_a_comment_is_skipped`** (unit tests; verify EVID-5, EVID-21)
+
+- Given a reply that quotes a mark, a name with `-before.` inside, a pair with `.PNG` and `.png`,
+  and a name with `-->`.
+- When the script runs.
+- Then the quote posts nothing, the inner word pairs nothing, the pair comes in one comment, and
+  the name with `-->` is skipped with a message.
 
 **`twenty_snapshots_at_most`** (unit test; verifies EVID-32)
 
