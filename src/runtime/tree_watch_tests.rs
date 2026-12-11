@@ -58,7 +58,7 @@ struct Fake {
     events: Option<Sender<Heard>>,
 }
 
-static FAKES: [Mutex<Option<Fake>>; 7] = [const { Mutex::new(None) }; 7];
+static FAKES: [Mutex<Option<Fake>>; 9] = [const { Mutex::new(None) }; 9];
 
 struct FakeWatcher<const N: usize>;
 
@@ -66,7 +66,8 @@ impl<const N: usize> Watcher for FakeWatcher<N> {
     fn watch(&mut self, folder: &Path) -> Result<(), Refused> {
         let mut fake = FAKES[N].lock().unwrap();
         let fake = fake.as_mut().unwrap();
-        if fake.watched.len() as u64 >= fake.limit {
+        // As inotify: a folder watched already keeps its one watch, which the limit counts once.
+        if !fake.watched.contains(folder) && fake.watched.len() as u64 >= fake.limit {
             return Err(Refused::Limit);
         }
         fake.watched.insert(folder.to_path_buf());
@@ -248,9 +249,9 @@ fn a_touched_folder_keeps_its_watches() {
 fn the_folders_under_a_folder_made_again_get_a_new_watch() {
     let mut watching = Watching::new(fake::<5>(100));
     let folders: BTreeSet<PathBuf> = ["/r", "/r/a", "/r/a/b", "/r/ab", "/r/c"].into_iter().map(PathBuf::from).collect();
-    watching.follow(&folders);
+    watching.follow(&folders, false);
     watching.forget(&[PathBuf::from("/r/a")]);
-    let (_, added) = watching.follow(&folders);
+    let (_, added) = watching.follow(&folders, false);
     assert_eq!(added, [PathBuf::from("/r/a"), PathBuf::from("/r/a/b")]);
 }
 
@@ -259,7 +260,7 @@ fn the_folders_under_a_folder_made_again_get_a_new_watch() {
 #[test]
 fn a_burst_drops_only_the_watches_of_the_paths_that_went() {
     let mut watching = Watching::new(fake::<6>(100));
-    watching.follow(&BTreeSet::from([PathBuf::from("/r")]));
+    watching.follow(&BTreeSet::from([PathBuf::from("/r")]), false);
     let heard = [(vec!["/r/gone"], true), (vec!["/r/new"], false), (vec!["/r/from"], true), (vec!["/r/to"], false)];
     with_fake::<6, _>(|f| {
         let tell = f.events.as_ref().unwrap();
@@ -355,4 +356,50 @@ fn the_changed_view_asks_git_at_each_interval() {
 fn no_count_of_the_folders_without_a_limit() {
     let watching = Watching::new(fake::<4>(10));
     assert!(!watching.may_start_again(|| panic!("counted without a limit")));
+}
+
+// FILES-117, FILES-104: lost events hide the removals and the moves away for which the watcher
+// dropped watches, and `Watching` still lists those folders. The full walk after the loss watches
+// each of its folders again, once for each loss; a folder that kept its watch keeps one watch, so
+// the limit does not stop the watch.
+#[test]
+fn a_lost_event_watches_again_the_folders_whose_watch_went() {
+    let mut watching = Watching::new(fake::<7>(3));
+    let folders: BTreeSet<PathBuf> = ["/r", "/r/a", "/r/b"].into_iter().map(PathBuf::from).collect();
+    watching.follow(&folders, false);
+    with_fake::<7, _>(|f| {
+        f.watched.remove(Path::new("/r/a"));
+        f.events.as_ref().unwrap().send(Heard::Lost).unwrap();
+    });
+    assert!(matches!(watching.wait(Duration::from_secs(1)), Woke::Lost));
+    let (_, added) = watching.follow(&folders, false);
+    assert!(added.is_empty(), "only the folders of a full walk get their watches again: {added:?}");
+    let (msg, added) = watching.follow(&folders, true);
+    assert!(msg.is_none(), "{msg:?}");
+    assert_eq!((added.len(), with_fake::<7, _>(|f| f.watched.clone())), (3, folders.clone()));
+    let (_, again) = watching.follow(&folders, true);
+    assert!(again.is_empty(), "once for each loss: {again:?}");
+}
+
+// FILES-117: after a lost event the full walk gives the watch again to a folder whose watch the
+// watcher dropped while the source still listed it.
+#[test]
+fn the_full_walk_after_a_lost_event_watches_the_dropped_folders() {
+    let root = repo("renew", &["a.md", "src/main.rs"]);
+    let src = root.join("src");
+    let mut inbox = source(&root, Duration::from_millis(200), fake::<8>(1_000));
+    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
+    let watched = |within: Duration| {
+        let end = Instant::now() + within;
+        while !with_fake::<8, _>(|f| f.watched.contains(&src)) && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        with_fake::<8, _>(|f| f.watched.contains(&src))
+    };
+    assert!(watched(Duration::from_secs(3)), "the first follow watches src");
+    with_fake::<8, _>(|f| {
+        f.watched.remove(&src);
+        f.events.as_ref().unwrap().send(Heard::Lost).unwrap();
+    });
+    assert!(watched(Duration::from_secs(3)), "the full walk after the loss watches src again");
 }

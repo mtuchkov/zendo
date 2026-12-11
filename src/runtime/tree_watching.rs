@@ -1,6 +1,7 @@
 //! The watches of the folders of the tree for its source (ADR 0036): which folders have a watch,
 //! the stop at the limit of the watches and the start again when the limit grew (FILES-104,
-//! FILES-109), and the wait for a burst of changes (FILES-101).
+//! FILES-109), the watches again after lost events (FILES-117), and the wait for a burst of changes
+//! (FILES-101).
 use std::collections::BTreeSet;
 use std::ops::Bound;
 use std::path::{Path, PathBuf};
@@ -36,11 +37,14 @@ pub(super) struct Watching {
     limited: Option<Option<u64>>,
     /// A failure other than the limit was told (FAIL-1).
     told: bool,
+    /// Events were lost since the last full walk: among them may be removals and moves away for
+    /// which the watcher dropped watches that `watched` still lists (FILES-117).
+    lost: bool,
 }
 
 impl Watching {
     pub fn new(backend: Backend) -> Self {
-        Self { backend, on: None, watched: BTreeSet::new(), followed: None, limited: None, told: false }
+        Self { backend, on: None, watched: BTreeSet::new(), followed: None, limited: None, told: false, lost: false }
     }
 
     /// The watch works.
@@ -59,7 +63,11 @@ impl Watching {
 
     /// Watch `folders` from now on: the fact for the core when the watch stops, and the folders
     /// that got a watch now. After the limit, the watch starts again only when the limit grew.
-    pub fn follow(&mut self, folders: &BTreeSet<PathBuf>) -> (Option<Msg>, Vec<PathBuf>) {
+    /// When `whole`, `folders` come from a full walk: after lost events each of them gets its watch
+    /// again (FILES-117), after the watches of the folders that went end, so that a watch that
+    /// holds the inode of a folder moved to another path ends first. A folder that kept its watch
+    /// keeps one watch: inotify adds the mask to the watch of the inode, which the limit counted.
+    pub fn follow(&mut self, folders: &BTreeSet<PathBuf>, whole: bool) -> (Option<Msg>, Vec<PathBuf>) {
         if self.limited.is_some() && !self.may_start_again(|| folders.len()) {
             return (None, Vec::new());
         }
@@ -73,8 +81,10 @@ impl Watching {
         let Some((watcher, _)) = self.on.as_mut() else { return (None, Vec::new()) };
         self.watched.difference(folders).for_each(|gone| watcher.unwatch(gone));
         self.watched.retain(|f| folders.contains(f));
+        let renew = whole && std::mem::take(&mut self.lost);
+        let todo: Vec<PathBuf> = if renew { folders.iter().cloned().collect() } else { folders.difference(&self.watched).cloned().collect() };
         let (mut added, mut failure) = (Vec::new(), None);
-        for folder in folders.difference(&self.watched).cloned().collect::<Vec<_>>() {
+        for folder in todo {
             match watcher.watch(&folder) {
                 Ok(()) => added.push(folder),
                 Err(Refused::Limit) => return (self.stop(folders.len()), Vec::new()),
@@ -134,7 +144,10 @@ impl Watching {
         let (mut paths, mut dropped) = (BTreeSet::new(), BTreeSet::new());
         for heard in all {
             match heard {
-                Heard::Lost => return Woke::Lost,
+                Heard::Lost => {
+                    self.lost = true;
+                    return Woke::Lost;
+                }
                 Heard::Paths { paths: more, dropped: drops } => {
                     dropped.extend(more.iter().filter(|_| drops).cloned());
                     paths.extend(more);

@@ -7,7 +7,9 @@
 //! that went or moved away and of the folders under it, also when the same folder comes back:
 //! they get their watches again too. A full walk comes at a change of the scan and once a minute;
 //! after a lost event, a change of the rules of git or a change in the changed view, at most once
-//! an interval; without a watch, at each interval (FILES-104, FILES-109).
+//! an interval; without a watch, at each interval (FILES-104, FILES-109). After a lost event each
+//! folder of the full walk gets its watch again: the lost events may have dropped watches
+//! (FILES-117).
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -56,12 +58,12 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sink: Unbounded
     loop {
         let Some(scan) = watched(&wanted).filter(|_| !sink.is_closed()) else { return };
         let interval = interval(watching.on(), &scan.want, every);
-        let mut now = match known.take() {
-            Some(k) if k.scan == scan && !k.due(interval) => k,
-            _ => full(told, &sink, scan, next(&mut revs)),
+        let (mut now, whole) = match known.take() {
+            Some(k) if k.scan == scan && !k.due(interval) => (k, false),
+            _ => (full(told, &sink, scan, next(&mut revs)), true),
         };
         if watching.followed != Some(now.rev) || watching.may_start_again(|| now.folders().len()) {
-            let (msg, added) = watching.follow(&now.folders());
+            let (msg, added) = watching.follow(&now.folders(), whole);
             watching.followed = Some(now.rev);
             msg.into_iter().for_each(|msg| drop(sink.send(msg)));
             // A file made in a new folder before its watch: a walk after the watch sees it.

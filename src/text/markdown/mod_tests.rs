@@ -227,18 +227,7 @@ fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
     let word = format!("> {image}\n");
     for text in [link, word] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
-        };
-        let (read, live) = (time(false), time(true));
-        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+        live_near_read(&src);
     }
 }
 
@@ -282,18 +271,7 @@ fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
     let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
     for text in [links, ends] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
-        };
-        let (read, live) = (time(false), time(true));
-        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+        live_near_read(&src);
     }
 }
 
@@ -330,11 +308,28 @@ fn the_rows_of_a_code_line_start_at_their_chars() {
 fn a_long_code_block_renders_its_starts_near_the_read_time() {
     let text = format!("```\n{}```\n", (0..16000).map(|n| format!("let x{n} = {n};\n")).collect::<String>());
     let src = plain(&text);
-    let time = |live: bool| {
-        let started = std::time::Instant::now();
-        let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-        started.elapsed()
-    };
-    let (read, live) = (time(false), time(true));
-    assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+    live_near_read(&src);
+}
+
+/// The time of `f` on the CPU: the time of the wall less the wait of the thread for a CPU, so that
+/// other programs of a loaded machine do not count (as `runtime::budget::without_stalls` does).
+fn on_cpu(f: impl FnOnce()) -> std::time::Duration {
+    let (stalled, started) = (crate::runtime::budget::stalled(), std::time::Instant::now());
+    f();
+    started.elapsed().saturating_sub(crate::runtime::budget::stalled().saturating_sub(stalled))
+}
+
+/// BUDGET-1: the render of write mode (live) of `src` takes at most four times the render of read
+/// mode and 20 ms. The time is the point of the test: each run is counted on the CPU, and of seven
+/// pairs of a read and a live run, one after the other under the same load, one pair must keep the
+/// bound; a live render that is not near linear breaks it in every pair.
+fn live_near_read(src: &[(String, Mark)]) {
+    let pairs: Vec<_> = (0..7)
+        .map(|_| {
+            let read = on_cpu(|| drop(render(src, 80, &THEMES[0], true)));
+            let live = on_cpu(|| drop(render_live(src, 80, &THEMES[0], None)));
+            (read, live)
+        })
+        .collect();
+    assert!(pairs.iter().any(|(read, live)| *live < *read * 4 + std::time::Duration::from_millis(20)), "read and live of each pair: {pairs:?}");
 }
