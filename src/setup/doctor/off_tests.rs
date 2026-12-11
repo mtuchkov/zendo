@@ -109,10 +109,12 @@ fn doctor_asks_about_the_profile_again_only_when_its_error_changes() {
     assert!(!starts && asked.contains("[y/N]"), "another error: the question comes again: {asked}");
 }
 
-// LSP-2, PROFILE-20: an error in `[lsp]` names the keys that an entry needs.
+// LSP-2, LSP-23, PROFILE-20: an error in `[lsp]` names the keys that an entry needs, and the
+// lists that it may have: on, off and checks.
 #[test]
 fn doctor_explains_an_error_of_lsp() {
     let mut o = Out::new();
     check_off(&paths(env_off(&["lsp"]), None), &mut o);
     assert!(o.failed && o.text().contains("[lsp.<lang>] has command, extensions and detect"), "{}", o.text());
+    assert!(o.text().contains("checks is a list of texts"), "{}", o.text());
 }

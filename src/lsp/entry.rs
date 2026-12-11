@@ -1,6 +1,7 @@
 //! The entries of `[lsp]` (docs/zendo/language-servers.md, LSP-2): the program of the server of a
 //! language, the extensions of its files, the files that show that a repository has it, the command
-//! that installs the server, and the choice of the repositories. zendo has the entry `rust` built
+//! that installs the server, the choice of the repositories, and the works of the server that are
+//! checks (LSP-23). zendo has the entry `rust` built
 //! in; a table of the user changes it key by key, and a new table adds a language.
 
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,9 @@ pub struct Entry {
     /// The main checkouts where the user said no (LSP-8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off: Option<Vec<String>>,
+    /// The starts of the titles of the works of the server that are checks, not indexing (LSP-23).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checks: Option<Vec<String>>,
 }
 
 /// A language: its entry with the keys of the user over the built-in keys.
@@ -43,6 +47,7 @@ pub struct Language {
     pub install: Vec<String>,
     pub on: Vec<String>,
     pub off: Vec<String>,
+    pub checks: Vec<String>,
 }
 
 /// The name of the built-in entry of Rust.
@@ -56,6 +61,9 @@ fn built_in() -> BTreeMap<String, Entry> {
         extensions: list(&["rs"]),
         detect: list(&["Cargo.toml"]),
         install: list(&["rustup", "component", "add", "rust-analyzer"]),
+        // rust-analyzer titles the work of its check after a save with the command of the check:
+        // `cargo check`, or `cargo clippy` where the user set it (LSP-23).
+        checks: list(&["cargo check", "cargo clippy"]),
         ..Default::default()
     };
     BTreeMap::from([(RUST.to_string(), rust)])
@@ -71,6 +79,7 @@ fn over(base: Entry, user: &Entry) -> Entry {
         install: pick(&user.install, base.install),
         on: pick(&user.on, base.on),
         off: pick(&user.off, base.off),
+        checks: pick(&user.checks, base.checks),
     }
 }
 
@@ -103,6 +112,7 @@ pub fn languages(user: &BTreeMap<String, Entry>) -> Vec<Language> {
             install: e.install.unwrap_or_default(),
             on: e.on.unwrap_or_default(),
             off: e.off.unwrap_or_default(),
+            checks: e.checks.unwrap_or_default(),
         })
     };
     entries(user).into_iter().filter_map(whole).collect()

@@ -37,9 +37,9 @@ pub const NO_ANSWER: Duration = Duration::from_secs(30);
 pub const MOST_WAIT: Duration = Duration::from_secs(5 * 60);
 /// After the first failure, a server starts again this long after each failure (LSP-16).
 pub const AGAIN_AFTER: Duration = Duration::from_secs(60);
-/// The first indexing of a server is over when no work of its progress was open for this long
-/// (NAV-40, Design): the phases of the start of a server, as the fetch, the scan and the index of
-/// rust-analyzer, follow each other within it.
+/// The first indexing of a server is over when no work of its progress but a check was open for
+/// this long (NAV-40, NAV-50): the phases of the start of a server, as the fetch, the scan and the
+/// index of rust-analyzer, follow each other within it.
 pub const SETTLE: Duration = Duration::from_secs(3);
 
 /// The server of a language in a checkout.
@@ -133,16 +133,17 @@ struct Server {
     first: First,
 }
 
-/// The first indexing of a server since its start (NAV-40): only it holds the requests back, not
-/// a later work, as a check after a save.
+/// The first indexing of a server since its start (NAV-40, NAV-50): only it holds the requests
+/// back, not a check (LSP-23). It begins with the first work that is not a check, and it is over
+/// `SETTLE` after the last such work closed; a server that runs only checks has none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum First {
-    /// No work of its progress was open yet; since its handshake, when it came. A server with no
-    /// work for `SETTLE` after its handshake has no first indexing.
-    Before(Option<Instant>),
-    /// A work is open.
+    /// No work but a check was open yet: nothing holds, and the wait for it has no end, so a
+    /// first indexing that starts late, as at the first document, holds then.
+    Before,
+    /// A work that is not a check is open.
     Open,
-    /// No work is open since this time: the first indexing is over `SETTLE` after it.
+    /// No work but a check is open since this time: the first indexing is over `SETTLE` after it.
     Quiet(Instant),
     Over,
 }
@@ -153,9 +154,9 @@ impl First {
         matches!(self, First::Open | First::Quiet(_))
     }
 
-    /// After a progress at `at`: a work is open while `reading`.
-    fn after(self, reading: bool, at: Instant) -> First {
-        match (self, reading) {
+    /// After a progress at `at`: a work that is not a check is open while `indexing`.
+    fn after(self, indexing: bool, at: Instant) -> First {
+        match (self, indexing) {
             (First::Over, _) => First::Over,
             (_, true) => First::Open,
             (First::Open, false) => First::Quiet(at),
@@ -163,24 +164,15 @@ impl First {
         }
     }
 
-    /// After the handshake at `at`.
-    fn ready(self, at: Instant) -> First {
-        match self {
-            First::Before(None) => First::Before(Some(at)),
-            first => first,
-        }
-    }
-
-    /// The time at which the first indexing is over, or the wait for its first work.
+    /// The time at which the first indexing is over.
     fn ends_at(self) -> Option<Instant> {
         match self {
-            First::Before(Some(since)) | First::Quiet(since) => Some(since + SETTLE),
+            First::Quiet(since) => Some(since + SETTLE),
             _ => None,
         }
     }
 
-    /// At `now`: the first indexing is over `SETTLE` after its last work, or after the handshake
-    /// where no work came.
+    /// At `now`: the first indexing is over `SETTLE` after its last work.
     fn at(self, now: Instant) -> First {
         match self.ends_at() {
             Some(end) if now >= end => First::Over,

@@ -483,6 +483,17 @@ fn a_profile_sets_the_entries_of_lsp_key_by_key() {
     assert_eq!((l.cfg.lsp["go"].command.clone(), l.cfg.lsp["go"].off.clone()), (Some(vec!["gopls".to_string()]), Some(vec!["/d".to_string()])));
 }
 
+// LSP-23, PROFILE-11: the key `checks` of `[lsp.<lang>]` is known, and a profile sets it over the
+// config as the other keys.
+#[test]
+fn a_profile_sets_the_checks_of_a_language() {
+    let l = layer("[lsp.rust]\nchecks = [\"cargo check\"]\n", Some("[lsp.rust]\nchecks = [\"cargo clippy\"]\n"));
+    assert!(l.off.is_empty() && l.problems.is_empty(), "{:?}", l.problems);
+    assert_eq!(l.cfg.lsp["rust"].checks, Some(vec!["cargo clippy".to_string()]));
+    let l = layer("[lsp.rust]\nchecks = [\"cargo check\"]\n", None);
+    assert_eq!(l.cfg.lsp["rust"].checks, Some(vec!["cargo check".to_string()]));
+}
+
 // LSP-2, PROFILE-14, PROFILE-19, CMD-17: a new language without command, extensions or detect is a
 // problem of the file with its line; `[lsp]` is then off, and zendo says that no language server
 // starts.

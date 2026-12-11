@@ -38,17 +38,14 @@ fn the_tab_row_counts_down_to_the_next_start() {
     assert!(!l.animates());
 }
 
-// LSP-15, LSP-16, NAV-40: the model wakes at the end of the wait for a first work, at the end of
-// the wait of a request, for the next measure of the memory, and at the idle stop of a server of
-// another checkout.
+// LSP-15, LSP-16: the model wakes at the end of the wait of a request, for the next measure of the
+// memory, and at the idle stop of a server of another checkout.
 #[test]
 fn the_model_wakes_for_a_request_and_for_an_idle_server() {
     let mut l = lsp();
     active(&mut l, 0, 0, &["rust"]);
     assert_eq!(l.wake_at(at(0)), None, "nothing waits");
     ready(&mut l, &key(0, "rust"));
-    assert_eq!(l.wake_at(at(1)), Some(at(0) + SETTLE), "the end of the wait for a first work (NAV-40)");
-    follow(&mut l, 5, 0);
     l.update(Msg::Ask { kind: Kind::Hover, path: checkout(0).join("a.rs"), line: 0, column: 0, at: at(5) });
     assert_eq!(l.wake_at(at(6)), Some(at(35)));
     active(&mut l, 6, 1, &[]);

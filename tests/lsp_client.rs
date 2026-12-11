@@ -274,8 +274,8 @@ async fn a_hover_comes_as_markdown() {
     assert_eq!(answer(&mut rx).await, (3, Answer::Hover(Some("```rust\npub struct Store\n```\nThe store of the notes.".into()))));
 }
 
-fn state(open: usize, title: Option<&str>, percent: Option<u32>) -> Event {
-    Event::Progress(Progress { open, title: title.map(String::from), percent })
+fn state(titles: &[&str], percent: Option<u32>) -> Event {
+    Event::Progress(Progress { titles: titles.iter().map(|t| t.to_string()).collect(), percent })
 }
 
 // Part of NAV-4: the server reads the code while a work of its progress is open.
@@ -285,9 +285,9 @@ async fn the_progress_of_the_server_comes_as_events() {
     let progress = json!([{"title": "Indexing", "percents": [10, 42], "end": true}]);
     let (_server, mut rx) = start(&dir, json!({"progress": progress}));
     ready(&mut rx).await;
-    assert_eq!(next(&mut rx).await, state(1, Some("Indexing"), Some(10)));
-    assert_eq!(next(&mut rx).await, state(1, Some("Indexing"), Some(42)));
-    assert_eq!(next(&mut rx).await, state(0, None, None));
+    assert_eq!(next(&mut rx).await, state(&["Indexing"], Some(10)));
+    assert_eq!(next(&mut rx).await, state(&["Indexing"], Some(42)));
+    assert_eq!(next(&mut rx).await, state(&[], None));
     let created = logged(&dir, "the answer create-0", |m| m["answer"] == "create-0").await;
     assert_eq!(created["result"], json!(null), "zendo answers the create of a progress");
 }
@@ -299,8 +299,8 @@ async fn tokens_of_text_and_of_numbers_are_two_works() {
     let progress = json!([{"title": "A", "token": "1", "percents": [5]}, {"title": "B", "token": 1}]);
     let (_server, mut rx) = start(&dir, json!({"progress": progress}));
     ready(&mut rx).await;
-    assert_eq!(next(&mut rx).await, state(1, Some("A"), Some(5)));
-    assert_eq!(next(&mut rx).await, state(2, Some("B"), None));
+    assert_eq!(next(&mut rx).await, state(&["A"], Some(5)));
+    assert_eq!(next(&mut rx).await, state(&["A", "B"], None));
 }
 
 // Part of LSP-1 (the requests that a server makes of its client): the requests of the server get

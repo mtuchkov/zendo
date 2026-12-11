@@ -62,7 +62,7 @@ impl Lsp {
     fn begin(&mut self, key: Key, now: Instant) {
         let count = self.counts.entry(key.clone()).or_default();
         count.starts += 1;
-        let server = Server { start: count.starts, state: State::Starting, used: now, opened: BTreeMap::new(), asks: BTreeMap::new(), heard: now, first: First::Before(None) };
+        let server = Server { start: count.starts, state: State::Starting, used: now, opened: BTreeMap::new(), asks: BTreeMap::new(), heard: now, first: First::Before };
         self.servers.insert(key, server);
     }
 
@@ -156,10 +156,7 @@ impl Lsp {
             return;
         }
         match event {
-            client::Event::Ready { .. } => {
-                self.set_state(&run.key, |s| if matches!(s, State::Starting) { State::Ready } else { s });
-                self.servers.get_mut(&run.key).into_iter().for_each(|s| s.first = s.first.ready(at));
-            }
+            client::Event::Ready { .. } => self.set_state(&run.key, |s| if matches!(s, State::Starting) { State::Ready } else { s }),
             client::Event::Progress(p) => self.progress(&run.key, p, at),
             client::Event::Answer { ticket, answer } => self.answered(&run.key, ticket, answer, out),
             client::Event::Ended { reason: client::End::Stopped } => self.stop(&run.key, "zendo stopped it", out),
@@ -175,17 +172,19 @@ impl Lsp {
     }
 
     /// The server reads the code while a work is open, and is ready when none is (NAV-4); the
-    /// works from its start are its first indexing (NAV-40).
+    /// works from its start that are no check are its first indexing (NAV-40, LSP-23).
     fn progress(&mut self, key: &Key, p: client::Progress, at: Instant) {
+        let checks = self.lang(&key.language).map(|l| l.checks.as_slice()).unwrap_or_default();
+        let indexing = p.titles.iter().any(|title| !checks.iter().any(|check| title.starts_with(check.as_str())));
         if let Some(server) = self.servers.get_mut(key) {
-            server.first = server.first.after(p.reading(), at);
+            server.first = server.first.after(indexing, at);
             if p.reading() {
                 server.heard = at;
             }
         }
         self.set_state(key, |s| match (s, p.reading()) {
-            (State::Reading { since, .. }, true) => State::Reading { title: p.title, percent: p.percent, since },
-            (_, true) => State::Reading { title: p.title, percent: p.percent, since: at },
+            (State::Reading { since, .. }, true) => State::Reading { title: p.title().cloned(), percent: p.percent, since },
+            (_, true) => State::Reading { title: p.title().cloned(), percent: p.percent, since: at },
             (State::Reading { .. }, false) => State::Ready,
             (s, false) => s,
         });
@@ -208,7 +207,7 @@ impl Lsp {
         let asks = std::mem::take(&mut server.asks);
         server.opened.clear();
         // Its next start indexes again; meanwhile it reads no code (NAV-24, NAV-35).
-        (server.state, server.first) = (State::Failed { reason: reason.clone(), next }, First::Before(None));
+        (server.state, server.first) = (State::Failed { reason: reason.clone(), next }, First::Before);
         for ticket in asks.into_keys() {
             self.answered(key, ticket, Answer::Failed(reason.clone()), out);
         }

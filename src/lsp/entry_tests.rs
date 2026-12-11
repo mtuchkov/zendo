@@ -67,3 +67,17 @@ fn the_language_of_a_file_is_by_its_extension() {
     assert_eq!(of("README.md"), None);
     assert_eq!(of("Makefile"), None);
 }
+
+// LSP-23: the built-in entry of Rust names the checks of rust-analyzer; a table of the user
+// replaces the list as a whole, and a new language has none unless it names them.
+#[test]
+fn the_checks_of_a_language_come_from_its_entry() {
+    let rust = |text: &str| languages(&user(text)).into_iter().find(|l| l.name == "rust").unwrap().checks;
+    assert_eq!(rust(""), ["cargo check", "cargo clippy"]);
+    assert_eq!(rust("[lsp.rust]\nchecks = [\"cargo test\"]\n"), ["cargo test"]);
+    assert_eq!(rust("[lsp.rust]\nchecks = []\n"), Vec::<String>::new());
+    let go = languages(&user("[lsp.go]\ncommand = [\"gopls\"]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\nchecks = [\"go vet\"]\n"));
+    assert_eq!(go[0].checks, ["go vet"]);
+    let plain = languages(&user("[lsp.go]\ncommand = [\"gopls\"]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\n"));
+    assert!(plain[0].checks.is_empty());
+}

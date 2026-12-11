@@ -15,7 +15,8 @@ pub fn at(secs: u64) -> Instant {
 
 pub fn lang(name: &str, ext: &str) -> Language {
     let list = |l: &[&str]| l.iter().map(|s| s.to_string()).collect();
-    Language { name: name.into(), command: list(&["/usr/bin/rust-analyzer", "--log"]), extensions: list(&[ext]), detect: list(&["Cargo.toml"]), ..Default::default() }
+    let (command, extensions, detect, checks) = (list(&["/usr/bin/rust-analyzer", "--log"]), list(&[ext]), list(&["Cargo.toml"]), list(&["cargo check", "cargo clippy"]));
+    Language { name: name.into(), command, extensions, detect, checks, ..Default::default() }
 }
 
 /// The servers of `rust` (`.rs`) and `toy` (`.toy`).
@@ -69,7 +70,12 @@ pub fn ready(l: &mut Lsp, key: &Key) {
 }
 
 pub fn reading(percent: u32) -> Event {
-    Event::Progress(Progress { open: 1, title: Some("Indexing".into()), percent: Some(percent) })
+    Event::Progress(Progress { titles: vec!["Indexing".into()], percent: Some(percent) })
+}
+
+/// The progress with the works `titles` open, the last one changed last.
+pub fn works(titles: &[&str]) -> Event {
+    Event::Progress(Progress { titles: titles.iter().map(|t| t.to_string()).collect(), percent: None })
 }
 
 pub fn failed() -> Event {
