@@ -20,10 +20,10 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    # One run at a time for a commit; a skipped job joins no group. The check of the newest commit
-    # orders the commits of one pull request, and the marks of the comments drop a second post.
+    # One run at a time for a branch, in the order of the runs; a skipped job joins no group, and a
+    # fork has none. A run of an older commit then never posts after the run of a newer one.
     concurrency:
-      group: evidence-attach-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_sha }}
+      group: evidence-attach-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
       cancel-in-progress: false
     permissions:
       actions: read
@@ -46,7 +46,8 @@ jobs:
         OUT: ${{ runner.temp }}/pictures
       run: |
         case $PR in '' | *[!0-9]*) echo "the run has no pull request of the repository"; exit 0 ;; esac
-        if [ "$(gh pr view "$PR" --json headRefOid -q .headRefOid)" != "$HEAD_SHA" ]; then
+        head=$(gh pr view "$PR" --json headRefOid -q .headRefOid)
+        if [ "$head" != "$HEAD_SHA" ]; then
           echo "the pull request has a newer commit: its own run attaches its pictures"
           exit 0
         fi
@@ -68,9 +69,12 @@ jobs:
           fi
           ok=yes
           case $name in *[!a-z0-9_.-]*) ok=no ;; *-before.png | *-after.png) ;; *) ok=no ;; esac
-          if [ "$ok" = no ] || [ "${#name}" -gt 75 ] || [ -L "$f" ] || [ ! -f "$f" ] || [ "$(wc -c < "$f")" -gt 307200 ] ||
-            [ "$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')" != "$png" ]; then
-            echo "::warning::skipped a file that is no picture of a snapshot"
+          if [ "$ok" = no ] || [ "${#name}" -gt 75 ]; then
+            echo "::warning::skipped a file with a name that no picture of a snapshot has"
+            continue
+          fi
+          if [ -L "$f" ] || [ ! -f "$f" ] || [ "$(wc -c < "$f")" -gt 307200 ] || [ "$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')" != "$png" ]; then
+            echo "::warning::skipped $name: no PNG file of at most 300 KB"
             continue
           fi
           cp "$f" "$OUT/$name"

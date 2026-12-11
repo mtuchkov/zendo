@@ -150,6 +150,10 @@ fn the_workflow_draws_and_attaches_the_changed_snapshots() {
         "gh run download \"$RUN\" -n evidence-pictures",
         "-gt 307200",
         "[ -L \"$f\" ]",
+        "case $name in *[!a-z0-9_.-]*) ok=no ;; *-before.png | *-after.png) ;; *) ok=no ;; esac",
+        "png=89504e470d0a1a0a",
+        "if [ \"$n\" -ge 40 ]; then",
+        "if: steps.take.outputs.pr != ''",
         "sh .githooks/evidence-comment.sh \"$OUT\" pr \"$PR\"",
         "others.txt",
     ] {
