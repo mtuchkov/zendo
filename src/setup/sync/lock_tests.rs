@@ -28,15 +28,19 @@ fn take_within_waits_a_bounded_time() {
     let base = fresh("within");
     let path = base.join("notes-sync.lock");
     let first = SyncLock::try_take(&path, "a").unwrap();
-    let start = Instant::now();
-    assert!(SyncLock::take_within(&path, "b", Duration::from_millis(200)).is_none());
-    assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
-    let t = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(100));
-        drop(first);
+    crate::testing::within_three_runs_now(|| {
+        let start = Instant::now();
+        assert!(SyncLock::take_within(&path, "b", Duration::from_millis(200)).is_none());
+        crate::testing::over("a wait of 200 ms for a busy lock", start.elapsed(), Duration::from_secs(2))
     });
-    assert!(SyncLock::take_within(&path, "b", Duration::from_secs(5)).is_some());
-    t.join().unwrap();
+    // The second taker stops at its first pause between two tries until the test ends the steps.
+    let second = crate::testing::stepped({
+        let path = path.clone();
+        move || SyncLock::take_within(&path, "b", crate::testing::WITHIN)
+    });
+    second.paused("the second taker did not wait for the lock");
+    drop(first);
+    assert!(second.end().is_some(), "a lock that frees up in the wait is taken");
     let _ = std::fs::remove_dir_all(&base);
 }
 

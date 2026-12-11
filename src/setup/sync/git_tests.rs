@@ -21,6 +21,29 @@ fn notes_repo(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     (base, repo, locks)
 }
 
+/// A hook `pre-commit` of the notes repo, in the folder `hooks` of `base`, that tells that it runs
+/// and waits while its gate, a file, is there: it ends when the test removes the gate, and it
+/// never ends within a time limit of the test. A hook that the test never frees ends by itself
+/// after twice `WITHIN`. Gives the file that tells that it runs, and the gate.
+fn waiting_hook(base: &Path, repo: &Path) -> (PathBuf, PathBuf) {
+    let hooks = base.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    let (runs, gate) = (base.join("hook-runs"), base.join("hook-gate"));
+    std::fs::write(&gate, "").unwrap();
+    let looks = 2 * crate::testing::WITHIN.as_millis() / 50;
+    let wait = format!("n=0; while [ -e '{}' ] && [ $n -lt {looks} ]; do sleep 0.05; n=$((n+1)); done", gate.display());
+    std::fs::write(hooks.join("pre-commit"), format!("#!/bin/sh\n: > '{}'\n{wait}\n", runs.display())).unwrap();
+    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    git(repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    (runs, gate)
+}
+
+/// Each hook that waits at the gate goes on, and ends: one that started early, late, or that
+/// a git that zendo ended left behind.
+fn end_hook((_, gate): &(PathBuf, PathBuf)) {
+    let _ = std::fs::remove_file(gate);
+}
+
 /// The text of `path` in the last commit.
 fn committed(repo: &Path, path: &str) -> String {
     let shown = Command::new("git").arg("-C").arg(repo).args(["show", &format!("HEAD:{path}")]).output().unwrap();
@@ -29,7 +52,7 @@ fn committed(repo: &Path, path: &str) -> String {
 
 // NOTESREP-2, WRITE-17, FAIL-1 (B4B-1): a write in place has truncated the note and writes its
 // new text when the sync commits. The commit waits for the write and takes the whole new text,
-// never the empty note.
+// never the empty note. The write goes on when the commit waits for its lock.
 #[test]
 fn the_sync_commits_no_note_that_a_write_holds_halfway() {
     let (base, repo, locks) = notes_repo("halfway");
@@ -38,6 +61,7 @@ fn the_sync_commits_no_note_that_a_write_holds_halfway() {
     assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
     let new = "# new\n".repeat(2000);
     let (truncated, heard) = std::sync::mpsc::channel();
+    let (go, gate) = std::sync::mpsc::channel::<()>();
     let writer = {
         let (locks, note, new) = (locks.clone(), note.clone(), new.clone());
         std::thread::spawn(move || {
@@ -47,7 +71,7 @@ fn the_sync_commits_no_note_that_a_write_holds_halfway() {
                 Step::Put(path, content) => {
                     let mut file = std::fs::OpenOptions::new().write(true).truncate(true).open(path)?;
                     truncated.send(()).unwrap();
-                    std::thread::sleep(Duration::from_millis(300));
+                    let _ = gate.recv();
                     file.write_all(content).and_then(|()| file.sync_all())
                 }
                 other => disk(other),
@@ -56,8 +80,14 @@ fn the_sync_commits_no_note_that_a_write_holds_halfway() {
         })
     };
     heard.recv().unwrap();
-    let made = commit_in(&repo, &repo.join("a"), "notes", &locks);
+    let commit = {
+        let (repo, locks) = (repo.clone(), locks.clone());
+        crate::testing::stepped(move || commit_in(&repo, &repo.join("a"), "notes", &locks))
+    };
+    commit.paused("the commit waits for the lock of the write");
+    drop(go);
     writer.join().unwrap().unwrap();
+    let made = commit.end();
     assert_eq!(made, Ok(true));
     let got = committed(&repo, "a/~/idea.md");
     assert!(got == new, "the commit has {} bytes of the {} of the new text", got.len(), new.len());
@@ -113,8 +143,10 @@ fn blob(repo: &Path, id: &str, path: &str) -> Vec<u8> {
 }
 
 // NOTESREP-2, NOTESREP-16, WRITE-17, FAIL-1 (B4B-1): a write in place rewrites a note of 1 MB
-// again and again, 10 ms after the last write, while the sync commits in a loop. No git dies by a signal or meets the write
-// halfway, each commit holds one whole text of the note, and no `.git/index.lock` stays.
+// again and again, 10 ms after the last write, while the sync commits in a loop until it made 25
+// commits, about the rounds of the five seconds that the loop ran before. No git dies by a signal
+// or meets the write halfway, each commit holds one whole text of the note, and no
+// `.git/index.lock` stays.
 #[test]
 fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
     let (base, repo, locks) = notes_repo("in-place-loop");
@@ -123,49 +155,56 @@ fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
     std::fs::write(&note, &texts[0]).unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     let stop = Arc::new(AtomicBool::new(false));
+    let written = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let writer = {
-        let (locks, note, texts, stop) = (locks.clone(), note.clone(), texts.clone(), stop.clone());
+        let (locks, note, texts, stop, written) = (locks.clone(), note.clone(), texts.clone(), stop.clone(), written.clone());
         let write = move |n: usize| {
             std::thread::sleep(Duration::from_millis(10));
-            crate::atomic::in_place(&locks, &note, &texts[(n + 1) % 2])
+            let done = crate::atomic::in_place(&locks, &note, &texts[(n + 1) % 2]);
+            written.fetch_add(1, Ordering::Relaxed);
+            done
         };
         std::thread::spawn(move || (0..).take_while(|_| !stop.load(Ordering::Relaxed)).map(write).filter(Result::is_err).count())
     };
-    let end = Instant::now() + Duration::from_secs(5);
-    let runs: Vec<Result<bool, String>> = std::iter::from_fn(|| (Instant::now() < end).then(|| commit_in(&repo, &dir, "notes", &locks))).collect();
+    // Each run starts after a new write of the note, so a run commits nothing only when the note
+    // came back to the text of the last commit; at most 100 runs.
+    let mut runs: Vec<Result<bool, String>> = Vec::new();
+    let mut seen = written.load(Ordering::Relaxed);
+    while runs.iter().filter(|run| **run == Ok(true)).count() < 25 {
+        assert!(runs.len() < 100, "25 commits of the sync beside the writes: {} runs, the last {:?}", runs.len(), runs.last());
+        crate::testing::wait_until("a new write of the note", || written.load(Ordering::Relaxed) > seen);
+        seen = written.load(Ordering::Relaxed);
+        runs.push(commit_in(&repo, &dir, "notes", &locks));
+    }
     stop.store(true, Ordering::Relaxed);
     assert_eq!(writer.join().unwrap(), 0, "each write works");
     let failed: Vec<&String> = runs.iter().filter_map(|r| r.as_ref().err()).collect();
     assert!(failed.is_empty(), "{} of {} runs failed: {failed:?}", failed.len(), runs.len());
     assert!(!repo.join(".git/index.lock").exists(), "no index.lock stays");
     let ids = commits(&repo);
-    assert!(ids.len() > 2, "the sync commits beside the writes: {} commits", ids.len());
+    assert!(ids.len() > 25, "the sync commits beside the writes: {} commits", ids.len());
     let whole = ids.iter().filter(|id| texts.iter().any(|t| *t == blob(&repo, id, "a/~/big.md"))).count();
     assert_eq!(whole, ids.len(), "each commit holds a whole text");
     let _ = std::fs::remove_dir_all(&base);
 }
 
-// WRITE-17, NOTESREP-2, FAIL-6 (B4B-10): the hook of the commit of the user takes 2 s, and a save
-// of the changed note comes 400 ms into the sync. The save works: the sync holds no lock while
-// git commits.
+// WRITE-17, NOTESREP-2, FAIL-6 (B4B-10): the hook of the commit of the user waits, and a save of
+// the changed note comes while it waits. The save works: the sync holds no lock while git commits.
 #[test]
 fn a_slow_hook_of_the_commit_does_not_stop_a_save() {
     let (base, repo, locks) = notes_repo("slow-hook");
     let (dir, note) = (repo.join("a"), repo.join("a/~/idea.md"));
     std::fs::write(&note, "# old\n").unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
-    let hooks = base.join("hooks");
-    std::fs::create_dir_all(&hooks).unwrap();
-    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 2\n").unwrap();
-    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    let hook = waiting_hook(&base, &repo);
     std::fs::write(&note, "# changed\n").unwrap();
     let sync = {
         let (repo, dir, locks) = (repo.clone(), dir.clone(), locks.clone());
         std::thread::spawn(move || commit_in(&repo, &dir, "notes", &locks))
     };
-    std::thread::sleep(Duration::from_millis(400));
+    crate::testing::wait_until("the hook of the commit runs", || hook.0.exists());
     let saved = crate::atomic::in_place(&locks, &note, "# saved\n");
+    end_hook(&hook);
     assert_eq!(sync.join().unwrap(), Ok(true));
     assert!(saved.is_ok(), "the save works: {saved:?}");
     assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved\n");
@@ -184,12 +223,13 @@ fn a_new_note_that_goes_away_during_the_sync_does_not_fail_it() {
     std::fs::write(&new, "# new\n").unwrap();
     std::fs::write(&busy, "# busy\n").unwrap();
     let held = crate::atomic::lock(&locks, &busy).unwrap();
-    let remover = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(300));
-        std::fs::remove_file(new).unwrap();
-    });
-    let made = commit_in(&repo, &dir, "notes", &locks);
-    remover.join().unwrap();
+    let sync = {
+        let (repo, dir, locks) = (repo.clone(), dir.clone(), locks.clone());
+        crate::testing::stepped(move || commit_in(&repo, &dir, "notes", &locks))
+    };
+    sync.paused("the sync waits for the note that the write holds");
+    std::fs::remove_file(new).unwrap();
+    let made = sync.end();
     drop(held);
     assert!(made.is_ok(), "{made:?}");
     let files = git(&repo, &["ls-files"], Duration::from_secs(5)).unwrap();
@@ -236,14 +276,11 @@ fn the_lock_of_a_git_that_zendo_ends_goes_at_the_next_interval() {
     let dir = repo.join("a");
     std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
-    let hooks = base.join("hooks");
-    std::fs::create_dir_all(&hooks).unwrap();
-    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
-    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    let hook = waiting_hook(&base, &repo);
     std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
     // `commit -a` holds the lock of the index while its hook runs.
     let ended = run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700));
+    end_hook(&hook);
     assert!(ended.as_ref().is_err_and(|e| e.contains("took more than")), "{ended:?}");
     assert!(repo.join(".git/index.lock").exists(), "the git that zendo ended left its lock");
     git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
@@ -278,17 +315,21 @@ fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     git(&base, &["init", "-q", "--bare", "remote.git"], Duration::from_secs(5)).unwrap();
     git(&repo, &["remote", "add", "origin", &base.join("remote.git").to_string_lossy()], Duration::from_secs(5)).unwrap();
-    git(&repo, &["config", "remote.origin.uploadpack", "sleep 4; git-upload-pack"], Duration::from_secs(5)).unwrap();
+    // The remote answers no fetch: it tells that it runs and reads until the fetch ends.
+    let (fetches, edits) = (base.join("fetch-runs"), base.join("editor-runs"));
+    git(&repo, &["config", "remote.origin.uploadpack", &format!(": > '{}'; read x; git-upload-pack", fetches.display())], Duration::from_secs(5)).unwrap();
+    // The editor of the user tells that it runs and waits for its input, which the test ends.
     let editor = base.join("editor.sh");
-    std::fs::write(&editor, "#!/bin/sh\nsleep 4\necho by the user > \"$1\"\n").unwrap();
+    std::fs::write(&editor, format!("#!/bin/sh\n: > '{}'\nread x\necho by the user > \"$1\"\n", edits.display())).unwrap();
     std::fs::set_permissions(&editor, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let fetch = {
         let repo = repo.clone();
         std::thread::spawn(move || run(&repo, &["fetch", "-q", "origin"], Duration::from_millis(1500)))
     };
-    std::thread::sleep(Duration::from_millis(300));
+    crate::testing::wait_until("the fetch of zendo runs", || fetches.exists());
     std::fs::write(repo.join("a/~/n.md"), "# n by the user\n").unwrap();
-    let user = Command::new("git").arg("-C").arg(&repo).args(["commit", "-q", "-a"]).env("GIT_EDITOR", &editor).spawn().unwrap();
+    let user = Command::new("git").arg("-C").arg(&repo).args(["commit", "-q", "-a"]).env("GIT_EDITOR", &editor).stdin(Stdio::piped()).spawn().unwrap();
+    crate::testing::wait_until("the commit of the user waits for its editor", || edits.exists());
     let fetched = fetch.join().unwrap();
     let made = commit_in(&repo, &dir, "notes", &locks);
     let stays = repo.join(".git/index.lock").exists();
@@ -311,17 +352,15 @@ fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
     let dir = repo.join("a");
     std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
-    let hooks = base.join("hooks");
-    std::fs::create_dir_all(&hooks).unwrap();
-    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
-    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    let hook = waiting_hook(&base, &repo);
     std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
     assert!(run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700)).is_err());
+    end_hook(&hook);
     git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
     let lock = repo.join(".git/index.lock");
     let mut holder = Command::new("sh").args(["-c", "exec 3<\"$1\"; sleep 30", "sh"]).arg(&lock).spawn().unwrap();
-    std::thread::sleep(Duration::from_millis(200));
+    let fds = PathBuf::from(format!("/proc/{}/fd", holder.id()));
+    crate::testing::wait_until("the holder has the lock open", || std::fs::read_dir(&fds).into_iter().flatten().flatten().any(|fd| std::fs::read_link(fd.path()).is_ok_and(|to| to == lock)));
     let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), lock.exists());
     // The holder ends before any check, so that a failed check leaves no process.
     holder.kill().unwrap();
@@ -359,13 +398,10 @@ fn a_lock_that_zendo_left(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let (base, repo, locks) = notes_repo(name);
     std::fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
     assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
-    let hooks = base.join("hooks");
-    std::fs::create_dir_all(&hooks).unwrap();
-    std::fs::write(hooks.join("pre-commit"), "#!/bin/sh\nsleep 3\n").unwrap();
-    std::fs::set_permissions(hooks.join("pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    git(&repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], Duration::from_secs(5)).unwrap();
+    let hook = waiting_hook(&base, &repo);
     std::fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
     assert!(run(&repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700)).is_err());
+    end_hook(&hook);
     git(&repo, &["config", "--unset", "core.hooksPath"], Duration::from_secs(5)).unwrap();
     assert!(repo.join(".git/index.lock").exists() && repo.join(".git/zendo/killed-lock").exists());
     (base, repo, locks)
@@ -399,7 +435,8 @@ fn a_lock_stays_while_a_git_of_the_user_runs_in_the_repo() {
     std::os::unix::fs::symlink("/bin/sh", bin.join("git")).unwrap();
     // It waits on its input with no child, so that its end ends it whole.
     let mut user = Command::new(bin.join("git")).args(["-c", "read x"]).current_dir(&repo).stdin(std::process::Stdio::piped()).spawn().unwrap();
-    std::thread::sleep(Duration::from_millis(200));
+    let comm = format!("/proc/{}/comm", user.id());
+    crate::testing::wait_until("the program of the user runs as git", || std::fs::read_to_string(&comm).is_ok_and(|c| c.trim() == "git"));
     let dir = repo.join("a");
     let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), repo.join(".git/index.lock").exists());
     // The git of the user ends before any check, so that a failed check leaves no process.

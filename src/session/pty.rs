@@ -56,6 +56,9 @@ pub struct Cli {
     wants: Arc<std::sync::atomic::AtomicBool>,
     /// The model watches the screen: only then does output wake the loop (SUB-2).
     watched: Arc<std::sync::atomic::AtomicBool>,
+    /// The looks of the thread of the looks that ended: a test counts them.
+    #[cfg(test)]
+    looks: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 fn pty_size((rows, cols): (u16, u16)) -> PtySize {
@@ -123,8 +126,10 @@ impl Cli {
         let (last_output, watched, wants) = (Arc::new(Mutex::new(started)), Arc::default(), Arc::default());
         let state_file = hooks.as_ref().map(|hooks| hooks.state.clone());
         let teller = Teller::new((state_file.is_none(), started), tell, hooks, pid, Arc::clone(&wants));
+        #[cfg(test)]
+        let looks = teller.looks();
         let threads = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)), (child, teller))?;
-        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched })
+        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched, #[cfg(test)] looks })
     }
 
     /// The terminal among the ones that ran.
@@ -228,6 +233,12 @@ impl Cli {
     #[cfg(test)]
     pub(super) fn threads(&self) -> std::sync::Weak<std::sync::atomic::AtomicBool> {
         Arc::downgrade(&self.threads.alive)
+    }
+
+    /// The looks at the terminal that ended so far, with their changes sent.
+    #[cfg(test)]
+    pub(super) fn looks(&self) -> usize {
+        self.looks.load(std::sync::atomic::Ordering::SeqCst)
     }
 }
 

@@ -121,12 +121,12 @@ fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
     for (n, read) in reads.into_iter().enumerate() {
         let held = crate::atomic::lock(&locks, &file).unwrap();
         std::fs::write(&file, "half").unwrap();
-        let reader = std::thread::spawn(read);
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        assert!(!reader.is_finished(), "the read {n} did not wait for the write");
+        // The read stops at its first pause between two tries of the lock until the test ends it.
+        let reader = crate::testing::stepped(read);
+        reader.paused(&format!("the read {n} did not wait for the write"));
         std::fs::write(&file, "# a\n\nthe new text\n").unwrap();
         drop(held);
-        let text = reader.join().unwrap();
+        let text = reader.end();
         assert!(text.contains("the new text") || text == "1", "the read {n}: {text}");
     }
 }

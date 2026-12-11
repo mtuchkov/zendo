@@ -227,18 +227,23 @@ fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
     let word = format!("> {image}\n");
     for text in [link, word] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
+        // The time is the point of the test. The shortest of five runs of each mode, one mode
+        // after the other, so that a burst of load meets both: a loaded machine makes a run
+        // longer, never shorter, and a render that is not linear is long in each run. A bound on
+        // time counts the first of at most three tries (AGENTS.md, Tests).
+        let once = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
         };
-        let (read, live) = (time(false), time(true));
-        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+        crate::testing::within_three_runs_now(|| {
+            let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
+            for _ in 0..5 {
+                read = read.min(once(false));
+                live = live.min(once(true));
+            }
+            if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
+        });
     }
 }
 
@@ -282,18 +287,23 @@ fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
     let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
     for text in [links, ends] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
+        // The time is the point of the test. The shortest of five runs of each mode, one mode
+        // after the other, so that a burst of load meets both: a loaded machine makes a run
+        // longer, never shorter, and a render that is not linear is long in each run. A bound on
+        // time counts the first of at most three tries (AGENTS.md, Tests).
+        let once = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
         };
-        let (read, live) = (time(false), time(true));
-        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+        crate::testing::within_three_runs_now(|| {
+            let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
+            for _ in 0..5 {
+                read = read.min(once(false));
+                live = live.min(once(true));
+            }
+            if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
+        });
     }
 }
 

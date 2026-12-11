@@ -58,9 +58,20 @@ impl SyncLock {
             if Instant::now() >= end {
                 return None;
             }
-            std::thread::sleep(Duration::from_millis(50));
+            pause();
         }
     }
+}
+
+/// The pause between two tries of `take_within`; in a test, a step of the test can take its place.
+fn pause() {
+    #[cfg(test)]
+    {
+        if crate::testing::paused_by_test() {
+            return;
+        }
+    }
+    std::thread::sleep(Duration::from_millis(50));
 }
 
 fn open(path: &Path) -> Option<File> {

@@ -105,3 +105,76 @@ impl Signal {
         *self.changed.wait_timeout_while(self.lock(), limit, |set| !*set).unwrap_or_else(std::sync::PoisonError::into_inner).0
     }
 }
+
+thread_local! {
+    /// What each pause of this thread in a wait does in place of its time, while it returns true.
+    static PAUSE: std::cell::RefCell<Option<Box<dyn FnMut() -> bool>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Each pause of this thread in a wait that asks `paused_by_test` (a poll, or a wait for a lock)
+/// runs `step` in place of its time, while `step` returns true; then the pauses take their time.
+pub(crate) fn on_pause(step: impl FnMut() -> bool + 'static) {
+    PAUSE.with(|p| *p.borrow_mut() = Some(Box::new(step)));
+}
+
+/// The pause of a wait asks it first: true when the step of the test ran in its place.
+pub(crate) fn paused_by_test() -> bool {
+    PAUSE.with(|p| {
+        let mut p = p.borrow_mut();
+        let ran = p.as_mut().is_some_and(|step| step());
+        if !ran {
+            *p = None;
+        }
+        ran
+    })
+}
+
+/// A job on a thread of a test that stops at each pause of its waits (`paused_by_test`) until
+/// the test lets it go one step on: the test acts while the job waits at a known point.
+pub(crate) struct Stepped<T> {
+    thread: std::thread::JoinHandle<T>,
+    met: std::sync::mpsc::Receiver<()>,
+    gate: std::sync::mpsc::Sender<()>,
+}
+
+/// Runs `job` on a thread that stops at each pause of its waits.
+pub(crate) fn stepped<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Stepped<T> {
+    let (tell, met) = std::sync::mpsc::channel();
+    let (gate, opened) = std::sync::mpsc::channel::<()>();
+    let thread = std::thread::spawn(move || {
+        on_pause(move || tell.send(()).is_ok() && opened.recv().is_ok());
+        job()
+    });
+    Stepped { thread, met, gate }
+}
+
+impl<T> Stepped<T> {
+    /// Waits until the job stops at its next pause, at most `WITHIN`; a job that ends with no
+    /// pause, or does not pause in time, fails the test with `what`.
+    pub(crate) fn paused(&self, what: &str) {
+        match self.met.recv_timeout(WITHIN) {
+            Ok(()) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => panic!("it ended with no pause: {what}"),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("not within {WITHIN:?}: {what}"),
+        }
+    }
+
+    /// Lets the job go on from its pause to the next one.
+    pub(crate) fn step(&self) {
+        let _ = self.gate.send(());
+    }
+
+    /// Lets the job go on with no more stops: its pauses take their time again. Gives its result.
+    pub(crate) fn end(self) -> T {
+        let Self { thread, met, gate } = self;
+        drop((gate, met));
+        thread.join().unwrap()
+    }
+}
+
+/// True when the process `pid` ignores the hang-up now: the bit of SIGHUP in `SigIgn` of its
+/// status.
+pub(crate) fn ignores_hang_up(pid: u32) -> bool {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+    status.lines().find_map(|line| line.strip_prefix("SigIgn:")).and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok()).is_some_and(|mask| mask & 1 == 1)
+}

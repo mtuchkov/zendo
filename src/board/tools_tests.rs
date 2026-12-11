@@ -133,18 +133,18 @@ fn bad_targets_are_refused() {
 // BOARD-10, BOARD-12: `assign` without a target waits for the choice of the user; `esc` cancels.
 #[test]
 fn assign_without_a_target_waits_for_the_choice() {
-    let c3 = fresh("choice", 3);
+    // The tool waits for the choice far longer than the chooser takes, also on a loaded machine.
+    let c3 = Ctx { choose_for: crate::testing::WITHIN, ..fresh("choice", 3) };
     let chooser = |to: Option<usize>| {
         let j = c3.journal.clone();
         std::thread::spawn(move || {
-            for _ in 0..50 {
-                std::thread::sleep(std::time::Duration::from_millis(20));
+            let mut waiting = None;
+            crate::testing::wait_until("a task without a target waits for the choice", || {
                 let st = j.state();
-                if let Some(m) = st.msgs.iter().map(|(_, m)| m).rfind(|m| m.to.is_none() && st.choice(&m.id).is_none()) {
-                    j.append(&[Event::Choice { msg: m.id.clone(), to }]).unwrap();
-                    return;
-                }
-            }
+                waiting = st.msgs.iter().map(|(_, m)| m).rfind(|m| m.to.is_none() && st.choice(&m.id).is_none()).map(|m| m.id.clone());
+                waiting.is_some()
+            });
+            j.append(&[Event::Choice { msg: waiting.unwrap(), to }]).unwrap();
         })
     };
     let h = chooser(Some(4));
