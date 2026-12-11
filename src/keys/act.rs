@@ -56,10 +56,11 @@ acts!(
     ReadAct {
         Down = "down", Up = "up", Left = "left", Right = "right", PageDown = "page_down",
         PageUp = "page_up", Top = "top", Bottom = "bottom", NextNote = "next_note",
-        PrevNote = "prev_note", Select = "select", SelectDown = "select_down",
+        PrevNote = "prev_note", JumpBack = "jump_back", JumpForward = "jump_forward",
+        FollowLink = "follow_link", Select = "select", SelectDown = "select_down",
         SelectUp = "select_up", SelectLeft = "select_left", SelectRight = "select_right",
         SelectWordLeft = "select_word_left", SelectWordRight = "select_word_right", Copy = "copy",
-        Write = "write", OpenLink = "open_link", JumpBack = "jump_back", New = "new", Ask = "ask", AddToChat = "add_to_chat", Say = "say",
+        Write = "write", OpenLink = "open_link", New = "new", Ask = "ask", AddToChat = "add_to_chat", Say = "say",
         Split = "split", ToSpec = "to_spec", Recap = "recap", RecapToggle = "recap_toggle",
         Review = "review", PeekMain = "peek_main", PeekDisk = "peek_disk", Chat = "chat",
         Delta = "delta", Tree = "tree", Notes = "notes", Theme = "theme",

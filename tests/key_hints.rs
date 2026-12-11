@@ -6,11 +6,11 @@ use common::claude::{mock_claude, mock_claude_with};
 use common::rekey::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use std::time::{Duration, Instant};
-use zendo::keys::{Key, Pane};
+use zendo::keys::{KeySeq, Pane};
 
 /// The light model of the key hints at the mock: `haiku` with low effort (REKEY-6).
-fn key(s: &str) -> Key {
-    Key::parse(s).unwrap()
+fn key(s: &str) -> KeySeq {
+    KeySeq::parse(s).unwrap()
 }
 
 /// REKEY-6, REKEY-10, REKEY-11: a clash asks `haiku` with low effort and the keymap in effect; its

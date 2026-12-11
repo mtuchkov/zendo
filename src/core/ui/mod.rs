@@ -37,6 +37,7 @@ mod rekey;
 mod screen;
 mod side_tabs;
 mod status;
+mod status_seq;
 mod tab_row;
 mod back_button;
 mod tips;

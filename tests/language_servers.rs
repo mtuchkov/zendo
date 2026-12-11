@@ -94,7 +94,7 @@ async fn a_new_language_comes_from_the_config() {
     a.focus_on(zendo::core::app::Focus::Note);
     a.tick();
     ctrl_click(&mut a, "show one", 6);
-    until_long(&mut a, |a| zendo::core::app::jumps::last_jump(a).is_some()).await;
+    until_long(&mut a, |a| zendo::core::app::jumps::landing(a).is_some()).await;
     assert_eq!(read_cursor(&mut a), (0, 4), "the cursor is on the name that the server gave");
     assert_eq!(rust(&a, &p.root), State::Off, "rust is off: the repository has no choice of it");
 }

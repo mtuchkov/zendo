@@ -1,7 +1,7 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::*;
-use crate::keys::Key;
+use crate::keys::KeySeq;
 use crate::setup::config::UserConfig;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
@@ -147,7 +147,7 @@ pub enum Cmd {
     /// (PROFILE-23).
     SetConfig { config: PathBuf, profile: Option<String>, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
-    WriteKeys { config: PathBuf, profile: Option<String>, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+    WriteKeys { config: PathBuf, profile: Option<String>, target: rekey::KeyTarget, keys: Vec<KeySeq>, word: String },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
     Lsp(crate::core::lsp::LspCmd),
 }

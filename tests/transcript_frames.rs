@@ -85,7 +85,7 @@ fn a_click_in_a_long_thread_takes_the_row_under_the_pointer() {
         }
         a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
         // Back to the input, so that the rows are not frozen for the next round.
-        let key = *a.keys.keys_of(Pane::Transcript, "input").first().unwrap();
+        let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
         a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -126,7 +126,7 @@ fn a_click_after_a_new_width_takes_the_row_under_the_pointer() {
         }
         a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column: b.x + 2, row: b.y + k as u16, modifiers: KeyModifiers::NONE });
         // Back to the input, so that the rows are not frozen for the next round.
-        let key = *a.keys.keys_of(Pane::Transcript, "input").first().unwrap();
+        let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
         a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -180,7 +180,7 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
         if selected.as_ref() != Some(&want) || copied.len() != 3 || copied[0] != want[0] || copied[2] != first_words(&want[2]) {
             wrong.push(format!("round {round}: dragged over {want:?}, selected {selected:?}, copied {copied:?}"));
         }
-        let key = *a.keys.keys_of(Pane::Transcript, "input").first().unwrap();
+        let key = a.keys.keys_of(Pane::Transcript, "input").first().unwrap().first;
         a.on_key(KeyEvent::new(key.code, rekey::mods(key)));
     }
     let _ = std::fs::remove_dir_all(&root);
@@ -191,7 +191,7 @@ fn a_drag_after_an_event_of_the_agent_selects_the_rows_that_show() {
 // and the key of the file tree takes the focus away and leaves the transcript on. While the
 // counts of the rows of the thread arrive, the cursor and the selection keep their text.
 fn act(a: &mut App, pane: Pane, name: &str) {
-    let k = *a.keys.keys_of(pane, name).first().unwrap();
+    let k = a.keys.keys_of(pane, name).first().unwrap().first;
     a.on_key(KeyEvent::new(k.code, rekey::mods(k)));
 }
 

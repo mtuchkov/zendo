@@ -69,3 +69,22 @@ fn a_file_of_the_root_is_found_before_the_bound() {
     let root = repo("root-ignored", &[(".gitignore", "/Cargo.toml\n"), ("Cargo.toml", "")]);
     assert!(detected_within(&root, &langs, Bound { depth: 8, entries: 5 }).is_empty());
 }
+
+/// A language of the config with the names `detect`.
+fn language(name: &str, detect: &[&str]) -> Language {
+    Language { name: name.into(), command: vec!["x".into()], extensions: vec!["x".into()], detect: detect.iter().map(|d| d.to_string()).collect(), install: Vec::new(), on: Vec::new(), off: Vec::new() }
+}
+
+// LSP-22: a name of `detect` is a glob of a file name: `*.proto` finds a file of protobuf deep in
+// the tree, and one that git ignores counts for nothing.
+#[test]
+fn a_glob_of_detect_finds_the_language() {
+    let langs = [language("proto", &["*.proto"])];
+    let root = repo("glob", &[("api/v1/store.proto", ""), ("README.md", "")]);
+    assert_eq!(detected(&root, &langs).len(), 1);
+    let ignored = repo("glob-ignored", &[(".gitignore", "/gen\n"), ("gen/store.proto", ""), ("proto.txt", "")]);
+    assert!(detected(&ignored, &langs).is_empty(), "a glob matches the whole name, and git ignores gen/");
+    // A plain name stays a plain name, also one with a char that a glob reads, as `[`.
+    let langs = [language("odd", &["a[1.txt"])];
+    assert_eq!(detected(&repo("glob-literal", &[("a[1.txt", "")]), &langs).len(), 1);
+}

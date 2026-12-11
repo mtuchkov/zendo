@@ -2,7 +2,7 @@
 //! bar or of the help makes it a button, a click on the button opens the key float, and the next
 //! key replaces the key, joins the keys of the action, or a click removes it.
 use super::*;
-use crate::keys::{Clash, Key};
+use crate::keys::{Clash, Key, KeySeq};
 
 #[path = "rekey_model.rs"]
 mod model;
@@ -39,12 +39,19 @@ pub(super) fn click_key_float(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 }
 
 /// A key while the float is open: `esc` closes it, any other key is the new key (REKEY-2,
-/// REKEY-3, REKEY-14).
+/// REKEY-3, REKEY-14). A key that starts a sequence where the action works waits for the second
+/// key, and `esc` drops it (NAV-19).
 pub(super) fn key_key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    if k.code == KeyCode::Esc {
-        return app.rekey.update(Msg::Close);
+    let Some((first, t)) = app.rekey.float().map(|f| (f.first(), f.target())) else { return };
+    app.rekey.update(Msg::First(None));
+    let key = Key::from_event(&k);
+    match first {
+        _ if k.code == KeyCode::Esc && first.is_some() => {}
+        _ if k.code == KeyCode::Esc => app.rekey.update(Msg::Close),
+        Some(first) => take_key(app, cmds, KeySeq { first, then: Some(key) }),
+        None if crate::keys::begins(&app.keys, t.pane, key) => app.rekey.update(Msg::First(Some(key))),
+        None => take_key(app, cmds, key.into()),
     }
-    take_key(app, cmds, Key::from_event(&k));
 }
 
 /// The keys are in their file: the keymap that the runtime read again applies at once, so
@@ -65,7 +72,7 @@ pub(crate) fn keys_written(app: &mut App, word: String, result: Result<Box<KeysN
 
 /// The new key: a free one goes to the keymap, one that clashes stays out, with the reason and
 /// suggestions.
-fn take_key(app: &mut App, cmds: &mut Commands, key: Key) {
+fn take_key(app: &mut App, cmds: &mut Commands, key: KeySeq) {
     let Some(f) = app.rekey.float() else { return };
     let (t, choice) = (f.target(), f.choice());
     if choice == Choice::Replace && key == t.key {
@@ -74,8 +81,9 @@ fn take_key(app: &mut App, cmds: &mut Commands, key: Key) {
     if let Some(c) = crate::keys::clash(&app.keys, t.pane, t.action, key) {
         return clash(app, cmds, key, c);
     }
-    // The new key once; it takes the place of the old key, or comes first (REKEY-9, REKEY-25).
-    let mut keys: Vec<Key> = app.keys.keys_of(t.pane, t.action).into_iter().filter(|k| *k != key).collect();
+    // The new key once; it takes the place of the old key, or comes first (REKEY-9, REKEY-25). A
+    // key of the action that it collides with goes: `g` and `g g` cannot both work (NAV-19).
+    let mut keys: Vec<KeySeq> = app.keys.keys_of(t.pane, t.action).into_iter().filter(|k| !k.collides(&key) || *k == t.key).collect();
     match keys.iter().position(|k| *k == t.key).filter(|_| choice == Choice::Replace) {
         Some(i) => keys[i] = key,
         None => keys.insert(0, key),
@@ -87,7 +95,7 @@ fn take_key(app: &mut App, cmds: &mut Commands, key: Key) {
     save_keys(app, cmds, t, &keys, &word);
 }
 
-fn clash(app: &mut App, cmds: &mut Commands, key: Key, c: Clash) {
+fn clash(app: &mut App, cmds: &mut Commands, key: KeySeq, c: Clash) {
     let Some(t) = app.rekey.float().map(KeyFloat::target) else { return };
     let suggestions = (c != Clash::Esc).then(|| crate::keys::suggest(&app.keys, t.pane, t.action, &[t.key, key], 3));
     let asks = suggestions.is_some();
@@ -111,6 +119,6 @@ fn remove_key(app: &mut App, cmds: &mut Commands) {
 
 /// Write the keys, apply the keymap at once and say what changed; a failed write keeps the
 /// float open with the error (REKEY-2, REKEY-16, REKEY-27).
-fn save_keys(app: &mut App, cmds: &mut Commands, t: KeyTarget, keys: &[Key], word: &str) {
+fn save_keys(app: &mut App, cmds: &mut Commands, t: KeyTarget, keys: &[KeySeq], word: &str) {
     cmds.push(Cmd::WriteKeys { config: app.rekey.config().to_path_buf(), profile: app.cfg.agent_env.profile.clone(), target: t, keys: keys.to_vec(), word: word.to_string() });
 }

@@ -148,6 +148,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         write_failed: Vec::new(),
         lsp: crate::core::app::lsp::of_config(user),
         nav: Default::default(),
+        key_seq: None,
     };
     settings_file(&mut app, cmds, at);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });

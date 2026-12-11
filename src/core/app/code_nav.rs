@@ -118,15 +118,20 @@ pub(crate) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
     }
     let (line, column) = (place.line, place.column);
     if crate::core::app::jumps::shows(app, &place.path) {
-        return crate::core::app::jumps::jump_to(app, cmds, Place::Name { line, column }, line as u32 + 1);
+        return crate::core::app::jumps::jump_to(app, cmds, Place::Name { line, column }, line as u32 + 1, column);
     }
     crate::core::app::jumps::open_name(app, cmds, place.path, line, column);
+}
+
+/// The layer `code` stands over the keys of `pane` now (NAV-18).
+pub(crate) fn layer(app: &App, pane: Pane) -> bool {
+    matches!(pane, Pane::Read | Pane::Write) && served(app)
 }
 
 /// A key for the pane `code`, before the keys of `pane`: `esc` cancels the request that waits
 /// (NAV-7), an action asks the server (NAV-2). True when the key did something.
 pub(crate) fn code_key(app: &mut App, cmds: &mut Commands, pane: Pane, k: &KeyEvent) -> bool {
-    if !matches!(pane, Pane::Read | Pane::Write) || !served(app) {
+    if !layer(app, pane) {
         return false;
     }
     if k.code == KeyCode::Esc && k.modifiers.is_empty() && cancel(app, cmds) {
@@ -134,6 +139,13 @@ pub(crate) fn code_key(app: &mut App, cmds: &mut Commands, pane: Pane, k: &KeyEv
         return true;
     }
     let Some(act) = app.keys.get::<CodeAct>(k).filter(|_| layer_takes(app, pane, k)) else { return false };
+    run(app, cmds, pane, act);
+    true
+}
+
+/// An action of the pane `code` in `pane`, read mode or write mode: it asks the server about the
+/// name under the cursor (NAV-2), from a key or the end of a sequence (NAV-19).
+pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) {
     crate::core::app::count::did(app, cmds, Pane::Code, act.name());
     let kind = match act {
         CodeAct::Definition => Kind::Definition,
@@ -146,13 +158,12 @@ pub(crate) fn code_key(app: &mut App, cmds: &mut Commands, pane: Pane, k: &KeyEv
         Some((line, column)) => drop(ask(app, cmds, kind, line, column)),
         None => crate::core::app::info::flash(app, "code navigation: the place under the cursor is not known yet; try again"),
     }
-    true
 }
 
 /// The layer `code` takes the key `k` over the keys of `pane`: in read mode each key (NAV-18); in
 /// write mode only a key with `ctrl` or `alt`, or a function key, that no action of `write`, of
 /// `selection` or of `global` has: write mode keeps its keys, and typing stays (Design).
-fn layer_takes(app: &App, pane: Pane, k: &KeyEvent) -> bool {
+pub(crate) fn layer_takes(app: &App, pane: Pane, k: &KeyEvent) -> bool {
     let own = [Pane::Write, Pane::Selected, Pane::Global].iter().any(|p| app.keys.act(*p, k).is_some());
     pane == Pane::Read || !crate::keys::may_type(k) && !own
 }

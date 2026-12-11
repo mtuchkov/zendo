@@ -33,12 +33,15 @@ pub(crate) fn next_pane(app: &mut App) {
 /// A key, before the commit of the changes of the editors (`undo.rs`). The active panel takes
 /// it: the top overlay, else the screen of the panes (ACTIVE-1, OVERLAY-2, KEYMAP-2).
 pub(super) fn key_in(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+    // The sequence that waits goes on only with a key of the pane where it waits; any other key
+    // drops it (NAV-19).
+    let waiting = app.key_seq.take();
     if key_comes(app, cmds, &k) {
         return;
     }
     match overlays::active(app) {
         overlays::Panel::Overlay(top) => overlay_keys::key_overlay(app, cmds, top, k),
-        overlays::Panel::Pane(_) => key_screen(app, cmds, k),
+        overlays::Panel::Pane(_) => key_screen(app, cmds, k, waiting),
     }
 }
 
@@ -100,7 +103,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
 
 /// A key with no overlay open: a global key that opens a view, the waiting view, a session on
 /// the full screen or a terminal in the chat pane, the help, the theme picker, and the panes.
-fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent, waiting: Option<key_seq::Waiting>) {
     use crate::keys::Pane;
     // The float and find open over every pane and view, also a session on the full screen
     // (FLOAT-14, FIND-15).
@@ -144,6 +147,13 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         return crate::core::app::tree::key_tree_find(app, cmds, k);
     }
     let pane = key_pane(app);
+    // A sequence of two keys comes before the keys alone of the pane (NAV-19).
+    match key_seq::take(app, pane, &k, waiting) {
+        key_seq::Seq::None => {}
+        key_seq::Seq::Act(Pane::Code, name) => return crate::keys::CodeAct::of(name).into_iter().for_each(|act| super::code_nav::run(app, cmds, pane, act)),
+        key_seq::Seq::Act(_, name) => return dispatch(app, cmds, pane, k, Some(name)),
+        key_seq::Seq::Waits | key_seq::Seq::Dropped => return,
+    }
     if crate::core::app::date_keys::date_key(app, cmds, pane, &k) || crate::core::app::selection::selection_key(app, cmds, pane, &k) || super::code_nav::code_key(app, cmds, pane, &k) {
         return;
     }
@@ -155,16 +165,21 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     {
         return;
     }
-    crate::core::app::count::did_some(app, cmds, pane, local.map(crate::keys::Act::name));
-    let keys = &app.keys;
+    dispatch(app, cmds, pane, k, local.map(crate::keys::Act::name));
+}
+
+/// The key `k` goes to the panel `pane` with the action of the name `name` of the pane, or none.
+fn dispatch(app: &mut App, cmds: &mut Commands, pane: crate::keys::Pane, k: KeyEvent, name: Option<&'static str>) {
+    use crate::keys::Pane;
+    crate::core::app::count::did_some(app, cmds, pane, name);
     match pane {
-        Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, keys.get(&k)),
-        Pane::Tools => crate::core::app::chip_keys::tools::key_tools(app, cmds, keys.get(&k)),
-        Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, keys.get(&k)),
-        Pane::Delta => crate::core::app::modes::key_delta(app, cmds, keys.get(&k)),
-        Pane::Tree => crate::core::app::tree::key_tree(app, cmds, keys.get(&k)),
-        Pane::Write => crate::core::app::write::key_write(app, cmds, k, keys.get(&k)),
-        _ => crate::core::app::read::key_read(app, cmds, keys.get(&k)),
+        Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, name.and_then(crate::keys::ChatAct::of)),
+        Pane::Tools => crate::core::app::chip_keys::tools::key_tools(app, cmds, name.and_then(crate::keys::ToolsAct::of)),
+        Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, name.and_then(crate::keys::TranscriptAct::of)),
+        Pane::Delta => crate::core::app::modes::key_delta(app, cmds, name.and_then(crate::keys::DeltaAct::of)),
+        Pane::Tree => crate::core::app::tree::key_tree(app, cmds, name.and_then(crate::keys::TreeAct::of)),
+        Pane::Write => crate::core::app::write::key_write(app, cmds, k, name.and_then(crate::keys::WriteAct::of)),
+        _ => crate::core::app::read::key_read(app, cmds, name.and_then(crate::keys::ReadAct::of)),
     }
 }
 
@@ -224,3 +239,5 @@ pub(super) fn help_pane_now(app: &App) -> crate::keys::Pane {
 
 #[path = "overlay_keys.rs"]
 mod overlay_keys;
+#[path = "key_seq.rs"]
+pub mod key_seq;

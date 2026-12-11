@@ -1,13 +1,13 @@
 ---
 status: "implemented"
 approved: "2026-12-03"
-revision: "1"
+revision: "2"
 date: "2026-12-03"
 parent: "panes.md"
 prev: "links.md"
 next: "history.md"
 level: "jumps inside the open document: a link to a place of it, the back button, the way back"
-note: "From the request of the user on 2026-12-03 in chat: a link to a place inside the document that is open moves there, and a clickable button at the left side of the read view leads back. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
+note: "From the request of the user on 2026-12-03 in chat: a link to a place inside the document that is open moves there, and a clickable button at the left side of the read view leads back. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2 (2026-12-11, from the navigation history that the user approved on 2026-12-11): the jumps are moves of the history of the agent session; JUMP-2, JUMP-4, JUMP-5 and JUMP-6 changed. The user approved this text on 2026-12-11 in chat."
 ---
 
 # Jumps inside a document
@@ -25,23 +25,23 @@ is `-`, and only letters, digits, `-` and `_` stay. `## The plan: step 2` has th
 that heading ([Tabs](tabs.md)). A second heading of the same name has `-1`. Only a markdown file has
 headings, and a `#` line in a code block or in the front matter is none.
 
-**Back button.** After a jump, read mode shows a back button `↩`, on the add color, in the margin
-of the note pane left of the line where the jump landed. It never stands on the rule of the pane. In
-a code file it stands on the number of that line. The button keeps its line: an edit above it moves
-the text, not the button. A click on it, or `alt-left` (the action
-`read.jump_back`), moves the cursor back to the place where the user opened the link, with the same
-first row on the screen. The button then goes away.
+**Back button.** After a jump, or another move of the [navigation history](history.md), read mode
+shows a back button `↩`, on the add color, in the margin of the note pane left of the line where
+the move landed, while that place is the current one of the history. It never stands on the rule
+of the pane. In a code file it stands on the number of that line. The button keeps its line: an
+edit above it moves the text, not the button. A click on it, or `alt-left` or `ctrl-o` (the action
+`read.jump_back`), goes back one place of the history, with the same first row on the screen.
 
-**Many jumps.** Each jump inside a document adds a way back. Each back goes one jump back, and the
-button shows at the line of the last jump that is left. The jumps belong to the document of their
-tab, and they do not stay after zendo quits.
+**Many jumps.** Each jump is a move of the history of the agent session, which goes through every
+document and stays after zendo quits ([Navigation history](history.md)). Each back goes one place
+back, and the button shows at the line where the move to the current place landed.
 
 ## Architecturally significant requirements
 
 | ID     | Pattern | Requirement | Source |
 | ------ | ------- | ----------- | ------ |
 | JUMP-1 | Event   | When the user opens a link to a place in the document that the note pane shows, the system shall move the cursor to that place in the same tab and show a back button left of the line of that place. | User, 2026-12-03 |
-| JUMP-2 | Event   | When the user clicks the back button or runs the action `read.jump_back`, the system shall move the cursor and the first row on the screen back to where they were before the last jump. | User, 2026-12-03 |
+| JUMP-2 | Event   | When the user clicks the back button or runs the action `read.jump_back`, the system shall go back one place of the navigation history of the agent session (HIST-3), with the cursor and the first row on the screen where they were. | User, 2026-12-03; User, 2026-12-11 |
 
 ### Acceptance tests
 
@@ -61,16 +61,16 @@ JUMP-2)
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
 | JUMP-3 | Ubiquitous | The system shall read `#heading` in a markdown link as the heading of the same document with that slug, and `path#heading` as the heading of that document, with the slug of GitHub. | User, 2026-12-03 |
-| JUMP-4 | Event      | When the user goes back after many jumps inside a document, the system shall go back one jump at a time and show the button at the line of the last jump that is left. | Design |
-| JUMP-5 | Ubiquitous | The system shall keep the jumps of each document of a tab until zendo quits. | Design |
-| JUMP-6 | Ubiquitous | The system shall give the action `read.jump_back` the default key `alt-left`. | User, 2026-12-03 |
+| JUMP-4 | Event      | When the user goes back after many moves, the system shall go back one place of the history at a time and show the button at the line where the move to the current place landed. | Design; HIST-3 |
+| JUMP-5 | Ubiquitous | The system shall keep the jumps in the navigation history of the agent session, which stays after zendo quits (HIST-6). | User, 2026-12-11 |
+| JUMP-6 | Ubiquitous | The system shall give the action `read.jump_back` the default keys `alt-left` and `ctrl-o`. | User, 2026-12-03; User, 2026-12-11 |
 | JUMP-7 | Ubiquitous | The system shall show the back button inside the note pane, never over another pane. | Design |
 
 Tests that verify detailed requirements: `a_heading_of_another_document_opens_at_the_heading` (JUMP-3)
 and `jumps_go_back_one_at_a_time` (JUMP-4, JUMP-6) in `tests/jumps.rs`; `a_heading_has_the_slug_of_github`
 and `a_link_to_a_heading_names_the_heading` in `src/text/link_ref_tests.rs`, and
 `a_heading_link_gives_the_line_of_the_heading` in `src/docs/link_find_tests.rs` (JUMP-3);
-`jumps_go_back_one_at_a_time_and_do_not_stay` and `a_rename_keeps_the_jumps` in
+`the_history_goes_back_one_step_at_a_time_and_stays` and `a_rename_changes_the_places_of_the_history` in
 `src/core/tabs_tests.rs` (JUMP-4, JUMP-5); `the_button_stays_in_the_note_pane` and `the_button_works_beside_the_tree_and_the_chat` (JUMP-7),
 `a_jump_from_write_mode_finds_the_heading_of_the_new_text`, `a_jump_past_the_end_has_its_button_at_the_last_line`
 and `the_float_has_no_jumps` (JUMP-1) in `tests/jumps.rs`; `a_heading_is_found_as_github_finds_it` (JUMP-3).

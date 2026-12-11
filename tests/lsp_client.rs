@@ -421,7 +421,7 @@ async fn a_server_gets_the_end_of_its_input() {
     assert!(log(&dir).iter().any(|m| m["eof"] == true), "the server saw the end of its input: {:?}", log(&dir));
 }
 
-// Part of FILES-102: the server says where the comments of documentation are.
+// Part of FILES-112: the server says where the comments of documentation are.
 #[tokio::test]
 async fn the_documentation_comments_come_from_the_semantic_tokens() {
     let dir = folder("tokens");

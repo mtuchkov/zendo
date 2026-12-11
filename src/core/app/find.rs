@@ -148,11 +148,15 @@ fn find_enter(app: &mut App, cmds: &mut Commands) {
     let Some(item) = app.docs.files().find().items().get(app.docs.files().find().sel()).cloned() else { return };
     close_find(app, cmds);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::View(None)));
-    crate::core::app::files::open_file(app, cmds, item.path);
+    // An open from find is a move of the history (HIST-2).
+    let from = crate::core::app::jumps::here(app);
+    crate::core::app::files::open_file(app, cmds, item.path.clone());
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Mode(Mode::Read)));
     app.focus = Focus::Note;
-    if let Some(line) = item.snippets.first().map(|s| s.line) {
+    let line = item.snippets.first().map(|s| s.line);
+    if let Some(line) = line {
         crate::core::app::files::when_open(app, cmds, Place::Line(line));
     }
+    crate::core::app::jumps::opened(app, cmds, from, &item.path, line);
     track_recent(app, cmds);
 }

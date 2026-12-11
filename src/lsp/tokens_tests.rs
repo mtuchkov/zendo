@@ -1,5 +1,5 @@
 //! The semantic tokens of a server, decoded with its legend, and the lines of the comments of
-//! documentation (part of FILES-101, FILES-102: the server says where they are).
+//! documentation (part of FILES-111, FILES-112: the server says where they are).
 
 use super::*;
 use serde_json::json;

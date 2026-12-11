@@ -1,7 +1,7 @@
 //! The model of the change of a key in place (docs/zendo/panes/key-change.md): the root follows
 //! the clicks and writes the keys with it (`rekey.rs`).
 use crate::core::app::*;
-use crate::keys::{Key, Pane};
+use crate::keys::{Key, KeySeq, Pane};
 use std::path::PathBuf;
 
 /// A key of an action on the screen: what a click on it changes.
@@ -9,7 +9,7 @@ use std::path::PathBuf;
 pub struct KeyTarget {
     pub pane: Pane,
     pub action: &'static str,
-    pub key: Key,
+    pub key: KeySeq,
 }
 
 /// What the next key does in the float: it replaces the key, or joins the keys of the action
@@ -26,7 +26,7 @@ pub enum Choice {
 pub enum FloatButton {
     Choice(Choice),
     Remove,
-    Suggestion(Key),
+    Suggestion(KeySeq),
 }
 
 /// The open key float.
@@ -34,10 +34,12 @@ pub struct KeyFloat {
     target: KeyTarget,
     choice: Choice,
     message: Option<String>,
-    suggestions: Vec<Key>,
+    suggestions: Vec<KeySeq>,
     /// The suggestions came from the model (REKEY-11).
     from_model: bool,
     opened: Instant,
+    /// The first key of a sequence: the float waits for the second key (NAV-19).
+    first: Option<Key>,
 }
 
 impl KeyFloat {
@@ -64,8 +66,13 @@ impl KeyFloat {
     }
 
     /// The suggested keys: of the rules first, then of the model (REKEY-11).
-    pub fn suggestions(&self) -> &[Key] {
+    pub fn suggestions(&self) -> &[KeySeq] {
         &self.suggestions
+    }
+
+    /// The first key of a sequence, while the float waits for the second key (NAV-19).
+    pub fn first(&self) -> Option<Key> {
+        self.first
     }
 }
 
@@ -106,10 +113,12 @@ pub enum Msg {
     Choice(Choice),
     /// The clash or the error of the last key; with the suggestions of the rules, when a
     /// question to the model follows.
-    Message { text: String, suggestions: Option<Vec<Key>> },
+    Message { text: String, suggestions: Option<Vec<KeySeq>> },
+    /// The first key of a sequence came, or none: the float waits for the second key (NAV-19).
+    First(Option<Key>),
     /// The checked keys of the model for the question `generation`; they take the place of the
     /// keys of the rules.
-    Suggested { generation: u64, keys: Vec<Key> },
+    Suggested { generation: u64, keys: Vec<KeySeq> },
 }
 
 impl Rekey {
@@ -121,7 +130,7 @@ impl Rekey {
             Msg::Follow(active) => self.button = self.button.filter(|(_, then)| *then == active),
             Msg::Open { target, at, keymap } => {
                 self.generation += 1;
-                self.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: at });
+                self.float = Some(KeyFloat { target, choice: Choice::Replace, message: None, suggestions: Vec::new(), from_model: false, opened: at, first: None });
                 self.keymap_text = keymap;
             }
             Msg::Close => {
@@ -130,6 +139,7 @@ impl Rekey {
             }
             Msg::Choice(choice) => self.float.iter_mut().for_each(|f| f.choice = choice),
             Msg::Message { text, suggestions } => self.message(text, suggestions),
+            Msg::First(first) => self.float.iter_mut().for_each(|f| f.first = first),
             Msg::Suggested { generation, keys } if generation == self.generation && !keys.is_empty() => {
                 self.float.iter_mut().for_each(|f| (f.suggestions, f.from_model) = (keys.clone(), true));
             }
@@ -138,7 +148,7 @@ impl Rekey {
     }
 
     /// The float shows the message; suggestions of the rules start a new question to the model.
-    fn message(&mut self, text: String, suggestions: Option<Vec<Key>>) {
+    fn message(&mut self, text: String, suggestions: Option<Vec<KeySeq>>) {
         let Some(f) = self.float.as_mut() else { return };
         f.message = Some(text);
         if let Some(keys) = suggestions {

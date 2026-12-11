@@ -51,8 +51,9 @@ fn answer(a: &mut zendo::runtime::Driver, of: &[(usize, &str, u64)]) {
 /// The author row of each method.
 const AUTHORS: [(usize, &str, u64); 3] = [(1, "Ann, 2 days ago", 1), (4, "Bob, a week ago", 2), (7, "Cy, today", 3)];
 
-/// The read cursor to the row `row` with keys: `g`, then `j`.
+/// The read cursor to the row `row` with keys: `g g`, then `j`.
 fn cursor_to(a: &mut zendo::runtime::Driver, row: usize) {
+    key(a, KeyCode::Char('g'));
     key(a, KeyCode::Char('g'));
     while a.docs.writer().view().row() < row {
         key(a, KeyCode::Char('j'));
@@ -148,6 +149,7 @@ async fn the_cursor_goes_over_an_annotation() {
     answer(&mut a, &AUTHORS);
     let g = shown(&a);
     let mut seen = Vec::new();
+    key(&mut a, KeyCode::Char('g'));
     key(&mut a, KeyCode::Char('g'));
     for _ in 0..g.text.len() {
         seen.push(a.docs.writer().view().row());

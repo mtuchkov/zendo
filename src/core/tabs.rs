@@ -1,10 +1,15 @@
 //! The tabs of the note pane of one agent session as a component (COMP-1, MODEL-3;
 //! docs/zendo/panes/tabs.md, ADR 0031): the documents with their places, the active one, and the
-//! jumps inside each document. The active tab is the last document of the session (FILES-50):
-//! each step writes the open document into it. The saved form is `setup::doc_tabs::Tabs`.
+//! navigation history of the session (docs/zendo/panes/history.md). The active tab is the last
+//! document of the session (FILES-50): each step writes the open document into it. The saved form
+//! is `setup::doc_tabs::Tabs`.
 use crate::setup::doc_tabs::Tabs as Saved;
 use crate::setup::state::LastDoc;
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+
+#[path = "tabs_history.rs"]
+pub mod history;
+use history::{History, Went};
 
 /// The most tabs of a session (TABS-17).
 pub const MAX_TABS: usize = 12;
@@ -16,17 +21,8 @@ pub struct Tabs {
     /// For each tab, the time it was last made active, on the clock of `clock` (TABS-17).
     used: Vec<u64>,
     clock: u64,
-    /// The jumps inside each document, the last at the end; they do not stay after zendo quits
-    /// (JUMP-4, JUMP-5).
-    jumps: BTreeMap<String, Vec<Jump>>,
-}
-
-/// A jump inside a document: the place to go back to, with its place in the text (DOC-4), and
-/// the line, from 1, where it landed (JUMP-1, JUMP-2).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Jump {
-    pub back: LastDoc,
-    pub line: u32,
+    /// The navigation history of the session; it stays with the tabs (HIST-1, HIST-6).
+    history: History,
 }
 
 /// A message of the tabs.
@@ -45,13 +41,11 @@ pub enum Msg {
     /// The active tab closes; the tab of this index closes (TABS-9, TABS-20).
     Close,
     CloseAt(usize),
-    /// A jump inside the document `back.path` (JUMP-1).
-    Jump(Jump),
-    /// A definition in the document `doc`, from the place `jump.back` of another document: the
-    /// way back of `doc` leads to that tab (NAV-3).
-    JumpTo { doc: String, jump: Jump },
-    /// Back from the last jump inside the document (JUMP-2, JUMP-4).
-    Back(String),
+    /// A move of the history from the place `from` that the user leaves to the place `to`, with
+    /// the back button at the line `landed` (HIST-2, JUMP-1).
+    Move { from: Option<LastDoc>, to: LastDoc, landed: Option<u32> },
+    /// Back, or forward, from the place `here`, past the documents of `gone` (HIST-3, HIST-7).
+    Go { forward: bool, here: Option<LastDoc>, gone: BTreeSet<String> },
     /// A rename or a move in zendo (TABS-14).
     Rename { old: String, new: String },
 }
@@ -63,13 +57,13 @@ pub enum Out {
     Same,
     /// A tab opened, closed or became active.
     Changed,
-    /// The jump that the way back takes.
-    Back(Jump),
+    /// Where back or forward goes, and the documents that are gone (HIST-3, HIST-7).
+    Went(Went),
 }
 
 impl From<&Saved> for Tabs {
     fn from(saved: &Saved) -> Tabs {
-        Tabs { docs: saved.docs.clone(), active: saved.active, used: saved.used.clone(), clock: saved.clock, jumps: BTreeMap::new() }
+        Tabs { docs: saved.docs.clone(), active: saved.active, used: saved.used.clone(), clock: saved.clock, history: History::from(&saved.history) }
     }
 }
 
@@ -85,15 +79,11 @@ impl Tabs {
             Msg::Step(by) => self.docs.len() > 1 && self.step(by),
             Msg::Close => self.close(),
             Msg::CloseAt(i) => self.close_at(i),
-            Msg::Jump(jump) => {
-                self.push_jump(jump.back.path.clone(), jump);
+            Msg::Move { from, to, landed } => {
+                self.history.moved(from, to, landed);
                 false
             }
-            Msg::JumpTo { doc, jump } => {
-                self.push_jump(doc, jump);
-                false
-            }
-            Msg::Back(path) => return self.pop_jump(&path).map_or(Out::Same, Out::Back),
+            Msg::Go { forward, here, gone } => return Out::Went(self.history.step(forward, here.as_ref(), |p| gone.contains(p))),
             Msg::Rename { old, new } => {
                 self.rename(&old, &new);
                 false
@@ -102,9 +92,14 @@ impl Tabs {
         if changed { Out::Changed } else { Out::Same }
     }
 
-    /// The tabs as the state file keeps them (TABS-13): the jumps do not stay (JUMP-5).
+    /// The tabs as the state file keeps them, with the history (TABS-13, HIST-6).
     pub fn saved(&self) -> Saved {
-        Saved { docs: self.docs.clone(), active: self.active, used: self.used.clone(), clock: self.clock }
+        Saved { docs: self.docs.clone(), active: self.active, used: self.used.clone(), clock: self.clock, history: self.history.saved() }
+    }
+
+    /// The navigation history of the session (HIST-1).
+    pub fn history(&self) -> &History {
+        &self.history
     }
 
     /// The documents of the tabs, with their places.
@@ -251,30 +246,11 @@ impl Tabs {
         true
     }
 
-    /// A jump inside the document `doc`, or into it from another one (JUMP-1, NAV-3).
-    fn push_jump(&mut self, doc: String, jump: Jump) {
-        self.jumps.entry(doc).or_default().push(jump);
-    }
-
-    /// The last jump inside `path`: its back button shows (JUMP-1).
-    pub fn last_jump(&self, path: &str) -> Option<&Jump> {
-        self.jumps.get(path)?.last()
-    }
-
-    /// Back from the last jump inside `path` (JUMP-2, JUMP-4).
-    fn pop_jump(&mut self, path: &str) -> Option<Jump> {
-        self.jumps.get_mut(path)?.pop()
-    }
-
     /// A rename or a move in zendo, of a file or of a folder that holds it (TABS-14, B4B-223).
     fn rename(&mut self, old: &str, new: &str) {
         self.docs.iter_mut().for_each(|d| d.path = renamed(&d.path, old, new));
-        // The way back of a jump from another document follows its rename too (NAV-3).
-        let jumps = std::mem::take(&mut self.jumps).into_iter().map(|(path, mut js)| {
-            js.iter_mut().for_each(|j| j.back.path = renamed(&j.back.path, old, new));
-            (renamed(&path, old, new), js)
-        });
-        self.jumps = jumps.collect();
+        // The places of the history follow the rename too (HIST-8).
+        self.history.rename(old, new);
     }
 }
 

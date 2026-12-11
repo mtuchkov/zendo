@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "1"
 date: "2026-12-11"
 parent: "panes.md"
 prev: "code-keys.md"
 next: "code-occurrences.md"
 level: "the Symbols tab of the find panel: the uses, the implementations and the calls of a name, and the symbols of the project, from the language server"
-note: "From the request of the user on 2026-12-11 in chat: the other searches of a language server, beyond the definition, the type, the implementations and the uses, are needed too. On 2026-12-11 the user decided: the places of a search of code show in the find panel, in a tab Symbols that only code opens, and a button adds the symbols of the dependencies, off by default. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "From the request of the user on 2026-12-11 in chat: the other searches of a language server, beyond the definition, the type, the implementations and the uses, are needed too. On 2026-12-11 the user decided: the places of a search of code show in the find panel, in a tab Symbols that only code opens, and a button adds the symbols of the dependencies, off by default. Approved by the user on 2026-12-11 in chat."
 ---
 
 # Searches of code

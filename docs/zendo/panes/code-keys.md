@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-12-10"
-revision: "2"
+revision: "3"
 date: "2026-12-10"
 parent: "panes.md"
 prev: "code-hover.md"
 next: "code-search.md"
 level: "the keys of read mode in a code file whose language server is on: the keymap pane `code`, its keys as in vim, the sequences of keys"
-note: "From the request of the user on 2026-12-10 in chat: the actions of code navigation may need keys as in vim for read mode, other than the keys of read mode, where the language server of the file is on. Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): the rule of the keys of `code` in write mode (NAV-27)."
+note: "From the request of the user on 2026-12-10 in chat: the actions of code navigation may need keys as in vim for read mode, other than the keys of read mode, where the language server of the file is on. Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): the rule of the keys of `code` in write mode (NAV-27). Revision 3 (2026-12-11, from the navigation history that the user approved): `ctrl-o` and `g g` are keys of `read` that `code` lets through, and `g` starts a sequence in read mode of every document. The user approved this text on 2026-12-11 in chat. Also approved by the user on 2026-12-11 in chat: where a sequence works (NAV-38), and a key alone of the user over the default sequences (NAV-39)."
 ---
 
 # Keys of code
@@ -31,7 +31,12 @@ works in write mode too.
 **Sequences.** A key of the keymap can be a sequence of two keys, written with a space, as
 `"g d"`. After the first key, the status bar shows it and the keys that can follow, until the
 second key comes. `esc`, or a key that ends no sequence, drops the sequence and does nothing else
-(NAV-19). There is no time limit, so a slow hand loses nothing.
+(NAV-19). There is no time limit, so a slow hand loses nothing. A sequence works in `read`,
+`write`, `chat`, `transcript`, `tree`, `delta`, `tools` and `code`; in `write` and `chat` its first
+key has `ctrl` or `alt`, or is a function key; a sequence anywhere else is a problem of the keymap (NAV-38). A key alone of
+the user in `read`, as `g` of an older keymap file, wins over the default sequences of `code`
+that start with it, also in a code file; two keys of the user that clash are a problem of the
+keymap (NAV-39).
 
 **Default keys.** As in vim with a language client:
 
@@ -42,7 +47,7 @@ second key comes. `esc`, or a key that ends no sequence, drops the sequence and 
 | `g i`    | `code.implementations`   | the implementations of a trait or a method |
 | `g r`    | `code.references`        | the list of the places that use the name |
 | `K`      | `code.hover`             | the type and the documentation of the name |
-| `ctrl-o` | `read.jump_back`         | one step back; `alt-left` too |
+| `ctrl-o` | `read.jump_back`         | one place back in the [history](history.md); a key of `read` that `code` lets through |
 | `g g`    | `read.top`               | the top of the file |
 
 In `code`, `g` starts a sequence, so the top of the file is `g g`, as in vim, and `K` shows the
@@ -66,9 +71,10 @@ The tests are in `tests/code_keys.rs` and use the mock language server of
 - Given a repository with `Cargo.toml`, `src/main.rs`, `src/store.rs` and `notes/a.md`, the choice
   of `rust` on, and a mock server that gives line 7 of `src/store.rs` for `Store`.
 - When the user puts the cursor on `Store` in `src/main.rs` in read mode and presses `g`, then `d`;
-  then opens `notes/a.md` and presses `g`.
+  then opens `notes/a.md` and presses `g`, then `g`.
 - Then after `g` the status bar shows `g` and the keys that can follow; after `d` a tab of
-  `src/store.rs` is active on line 7; in `notes/a.md`, `g` moves the cursor to the top.
+  `src/store.rs` is active on line 7; in `notes/a.md`, `g g` moves the cursor to the top, as `g`
+  starts a sequence in read mode of every document (HIST-5).
 
 **`a_key_that_ends_no_sequence_does_nothing`** (unit test; verifies NAV-19)
 
@@ -80,6 +86,8 @@ The tests are in `tests/code_keys.rs` and use the mock language server of
 
 | ID     | Pattern | Requirement | Source |
 | ------ | ------- | ----------- | ------ |
-| NAV-20 | Ubiquitous | The system shall give the pane `code` the default keys `g d`, `g y`, `g i` and `g r` for the four actions of code navigation, `K` for `code.hover`, `ctrl-o` for `read.jump_back` and `g g` for `read.top`. | User, 2026-12-10; Design |
+| NAV-20 | Ubiquitous | The system shall give the pane `code` the default keys `g d`, `g y`, `g i` and `g r` for the four actions of code navigation, `K` for `code.hover`, and the keys of `read` `ctrl-o` for `read.jump_back` and `g g` for `read.top`, which `code` lets through. | User, 2026-12-10; Design |
 | NAV-27 | State | While the note pane shows a code file in write mode and the server of its language is on, the system shall take a key of the keymap pane `code` only when the key types nothing and no action of write mode, of the selection or of `global` has it. | User, 2026-12-11 |
+| NAV-38 | Ubiquitous | The system shall run a sequence of two keys in the panes `read`, `write`, `chat`, `transcript`, `tree`, `delta`, `tools` and `code`, with a first key that has `ctrl` or `alt`, or is a function key, in `write` and `chat`, and report a sequence anywhere else as a problem of the keymap. | User, 2026-12-11 |
+| NAV-39 | Ubiquitous | The system shall let a key alone of the user in `read` win over the default sequences of `code` that start with it, and report two keys of the user that clash as a problem of the keymap. | User, 2026-12-11 |
 | NAV-21 | Ubiquitous | The system shall show the keys of the pane `code` in the help while the pane applies, above the keys of `read` that stay. | Design |

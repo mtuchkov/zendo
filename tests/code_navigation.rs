@@ -6,48 +6,10 @@ use common::lsp::*;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
-use std::path::Path;
 use std::time::Duration;
 use zendo::core::app::Focus;
 use zendo::core::lsp::{Shows, State};
 use zendo::runtime::Driver as App;
-
-const MAIN: &str = "mod store;\nuse store::Store;\n\nfn main() {\n    let _ = Store::new();\n}\n";
-const STORE: &str = "//! The store.\n\n/// The notes.\n///\n/// One store.\n#[derive(Default)]\npub struct Store;\n\nimpl Store {\n    pub fn new() -> Store {\n        Store\n    }\n}\n";
-
-/// The line 4 of `src/main.rs`, from 0, holds the name `Store` from the char 12.
-const NAME: (u32, u32) = (4, 12);
-
-/// A repository with `src/main.rs` and `src/store.rs`, and a mock server with the answers that
-/// `answers` gives for the repository, each at the name `Store` of `src/main.rs`.
-fn mock(name: &str, answers: impl Fn(&Path) -> Vec<(&'static str, Value)>) -> Mock {
-    let p = Mock::new(name, json!({}));
-    let fixed: Vec<Value> = answers(&p.root).into_iter().map(|(method, result)| json!({"method": method, "file": "src/main.rs", "line": NAME.0, "character": NAME.1 + 2, "result": result})).collect();
-    let script = json!({"answers": fixed, "log": p.dir.join("log")});
-    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
-    std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
-    std::fs::write(p.root.join("src/store.rs"), STORE).unwrap();
-    p
-}
-
-/// zendo with the config `extra` after `[lsp.rust]`, its server ready, and `src/main.rs` in the
-/// note pane in read mode.
-async fn ready(p: &Mock, extra: &str) -> App {
-    let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n\n{extra}", p.command(), json!(p.root));
-    let mut a = App::new(p.config_with(&lsp)).unwrap();
-    until_long(&mut a, |a| rust(a, &a.cfg.root) == State::Ready).await;
-    a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(Focus::Note);
-    a.tick();
-    a
-}
-
-/// Wait until the note pane shows `doc`.
-async fn shows(a: &mut App, root: &Path, doc: &str) {
-    let path = root.join(doc);
-    until_long(a, |a| a.docs.files().current() == Some(&path) && a.docs.files().opening().is_none()).await;
-    draw(a, 120, 30);
-}
 
 fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     a.on_key(KeyEvent::new(code, modifiers));
@@ -97,9 +59,9 @@ async fn each_action_asks_the_server_for_its_place() {
         (KeyCode::F(11), KeyModifiers::SHIFT, "src/main.rs", (1, 11)),
     ];
     for (code, modifiers, doc, at) in cases {
-        let before = zendo::core::app::jumps::last_jump(&a).map(|j| j.line);
+        let before = zendo::core::app::jumps::landing(&a);
         press(&mut a, code, modifiers);
-        until_long(&mut a, |a| a.docs.files().current() == Some(&a.cfg.root.join(doc)) && a.docs.files().opening().is_none() && zendo::core::app::jumps::last_jump(a).map(|j| j.line) != before).await;
+        until_long(&mut a, |a| a.docs.files().current() == Some(&a.cfg.root.join(doc)) && a.docs.files().opening().is_none() && zendo::core::app::jumps::landing(a) != before).await;
         assert_eq!(read_cursor(&mut a), at, "{code:?} {modifiers:?}");
         press(&mut a, KeyCode::Left, KeyModifiers::ALT);
         shows(&mut a, &p.root, "src/main.rs").await;
@@ -222,7 +184,7 @@ async fn a_change_of_the_tab_cancels_the_request_that_waits() {
     until_long(&mut a, |_| p.log().iter().any(|m| m["sent"] == "textDocument/definition")).await;
     shows(&mut a, &p.root, "src/other.rs").await;
     press(&mut a, KeyCode::F(11), KeyModifiers::NONE);
-    until_long(&mut a, |a| zendo::core::app::jumps::last_jump(a).is_some()).await;
+    until_long(&mut a, |a| zendo::core::app::jumps::landing(a).is_some()).await;
     assert_eq!(current(&a, &p.root), "src/other.rs", "the late answer opened nothing");
     assert_eq!(read_cursor(&mut a), (0, 3), "the later request opened its place");
 }
@@ -238,7 +200,7 @@ async fn the_help_shows_the_keys_of_code_while_they_apply() {
     press(&mut a, KeyCode::F(1), KeyModifiers::NONE);
     let rows = draw(&mut a, 120, 40).join("\n");
     let (code, read) = (rows.find("CODE").expect("the keys of code"), rows.find("READ").expect("the keys of read"));
-    assert!(code < read && rows.contains("f12             the definition of the"), "{rows}");
+    assert!(code < read && rows.contains("g d · f12       the definition of the"), "{rows}");
     key(&mut a, KeyCode::Esc);
     a.open_file(p.root.join("a.md"));
     shows(&mut a, &p.root, "a.md").await;

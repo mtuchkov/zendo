@@ -146,3 +146,40 @@ pub fn read_cursor(a: &mut App) -> (usize, usize) {
     let shown = zendo::core::app::fit::shown(a, pass);
     zendo::core::app::cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], a.docs.writer().view().cursor())
 }
+
+pub const MAIN: &str = "mod store;\nuse store::Store;\n\nfn main() {\n    let _ = Store::new();\n}\n";
+pub const STORE: &str = "//! The store.\n\n/// The notes.\n///\n/// One store.\n#[derive(Default)]\npub struct Store;\n\nimpl Store {\n    pub fn new() -> Store {\n        Store\n    }\n}\n";
+
+/// The line 4 of `src/main.rs`, from 0, holds the name `Store` from the char 12.
+pub const NAME: (u32, u32) = (4, 12);
+
+/// A repository with `src/main.rs` and `src/store.rs`, and a mock server with the answers that
+/// `answers` gives for the repository, each at the name `Store` of `src/main.rs`.
+pub fn mock(name: &str, answers: impl Fn(&Path) -> Vec<(&'static str, Value)>) -> Mock {
+    let p = Mock::new(name, json!({}));
+    let fixed: Vec<Value> = answers(&p.root).into_iter().map(|(method, result)| json!({"method": method, "file": "src/main.rs", "line": NAME.0, "character": NAME.1 + 2, "result": result})).collect();
+    let script = json!({"answers": fixed, "log": p.dir.join("log")});
+    std::fs::write(p.dir.join("script.json"), script.to_string()).unwrap();
+    std::fs::write(p.root.join("src/main.rs"), MAIN).unwrap();
+    std::fs::write(p.root.join("src/store.rs"), STORE).unwrap();
+    p
+}
+
+/// zendo with the config `extra` after `[lsp.rust]`, its server ready, and `src/main.rs` in the
+/// note pane in read mode.
+pub async fn ready(p: &Mock, extra: &str) -> App {
+    let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n\n{extra}", p.command(), json!(p.root));
+    let mut a = App::new(p.config_with(&lsp)).unwrap();
+    until_long(&mut a, |a| rust(a, &a.cfg.root) == State::Ready).await;
+    a.open_file(p.root.join("src/main.rs"));
+    a.focus_on(zendo::core::app::Focus::Note);
+    a.tick();
+    a
+}
+
+/// Wait until the note pane shows `doc`.
+pub async fn shows(a: &mut App, root: &Path, doc: &str) {
+    let path = root.join(doc);
+    until_long(a, |a| a.docs.files().current() == Some(&path) && a.docs.files().opening().is_none()).await;
+    draw(a, 120, 30);
+}

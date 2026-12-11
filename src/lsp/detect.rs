@@ -1,5 +1,5 @@
-//! The languages of a checkout (docs/zendo/language-servers.md, LSP-2): a file named in `detect`
-//! that git does not ignore.
+//! The languages of a checkout (docs/zendo/language-servers.md, LSP-2, LSP-22): a file whose name
+//! a name or a glob of `detect` matches, and that git does not ignore.
 
 use super::entry::Language;
 use std::path::Path;
@@ -57,13 +57,35 @@ fn look<'a>(root: &Path, bound: Bound, left: &mut Vec<&'a Language>, found: &mut
         .filter_entry(move |e| !skipped(e))
         .build();
     let files = walk.take(bound.entries).flatten().filter(|e| e.file_type().is_some_and(|t| t.is_file()));
+    let names: Vec<(&str, Name)> = left.iter().flat_map(|l| l.detect.iter().map(|d| (l.name.as_str(), Name::of(d)))).collect();
     for e in files {
         let name = e.file_name().to_string_lossy();
-        let (here, rest): (Vec<&Language>, Vec<&Language>) = std::mem::take(left).into_iter().partition(|l| l.detect.iter().any(|d| *d == name));
+        let hit = |l: &&Language| names.iter().any(|(lang, n)| *lang == l.name && n.matches(&name));
+        let (here, rest): (Vec<&Language>, Vec<&Language>) = std::mem::take(left).into_iter().partition(hit);
         found.extend(here);
         *left = rest;
         if left.is_empty() {
             break;
+        }
+    }
+}
+
+/// A name of `detect`: a glob of a file name, as `*.proto`, or the name itself where it is no glob
+/// that compiles (LSP-22).
+enum Name {
+    Glob(globset::GlobMatcher),
+    Plain(String),
+}
+
+impl Name {
+    fn of(text: &str) -> Name {
+        globset::Glob::new(text).map_or_else(|_| Name::Plain(text.to_string()), |g| Name::Glob(g.compile_matcher()))
+    }
+
+    fn matches(&self, file: &str) -> bool {
+        match self {
+            Name::Glob(g) => g.is_match(file),
+            Name::Plain(p) => p == file,
         }
     }
 }

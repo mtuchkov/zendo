@@ -1,6 +1,14 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
 use super::*;
 
+/// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and
+/// the sequence of keys that waits drops (NAV-19).
+fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
+    app.key_seq = None;
+    crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
+    app.tab_run.update(TabMsg::End);
+}
+
 /// Mouse: drag selects inside one panel, release copies, the wheel scrolls the panel under it.
 /// A program in a terminal that takes the mouse gets it first (TERM-43, TERM-44). The event
 /// names the elements under the pointer; the core gets no place of the screen (MOUSE-7).
@@ -9,8 +17,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         return;
     }
     if !matches!(p.kind, MouseEventKind::Moved) {
-        crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
-        app.tab_run.update(TabMsg::End);
+        input_of_mouse(app, cmds);
     }
     // The top overlay takes the mouse: only its buttons count, also where they lie outside the
     // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12, FILES-91,

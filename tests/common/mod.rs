@@ -145,7 +145,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     app.focus_on(zendo::core::app::Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
-    let send = app.keys.keys_of(zendo::keys::Pane::Chat, "send").first().copied().expect("a send key");
+    let send = app.keys.keys_of(zendo::keys::Pane::Chat, "send").first().copied().expect("a send key").first;
     let modifiers = [(send.ctrl, KeyModifiers::CONTROL), (send.alt, KeyModifiers::ALT), (send.shift, KeyModifiers::SHIFT)].into_iter().filter(|(on, _)| *on).fold(KeyModifiers::NONE, |all, (_, m)| all | m);
     let asked = asked.unwrap_or_else(|| app.now().instant);
     app.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(send.code, modifiers)), asked);

@@ -121,6 +121,9 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, claude: bool) -> (&'static str,
     if app.overlays.has(crate::core::app::overlays::Overlay::Find) {
         return ("FIND", t.acc, list_keys(app, "open"));
     }
+    if let Some(waits) = super::status_seq::sequence(app, t) {
+        return waits;
+    }
     if tree {
         return ("FILES", t.acc, with_next(hints(Pane::Tree, &[("down", "move"), ("open", "open"), ("view", "view"), ("search", "name"), ("add_to_chat", "to chat"), ("rename", "rename"), ("move", "move to"), ("delete", "delete"), ("close", "close")])));
     }

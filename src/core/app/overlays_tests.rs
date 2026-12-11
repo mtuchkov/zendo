@@ -33,7 +33,7 @@ fn key_float(tips: bool) -> (App, At) {
     app.tips.update(crate::core::tips::Msg::Loaded(tips));
     app.tips.update(crate::core::tips::Msg::MusicWaits(false));
     crate::core::app::step::update(&mut app, Msg::Tick, at);
-    let key = crate::keys::Key::parse("j").expect("a key");
+    let key = crate::keys::KeySeq::parse("j").expect("a key");
     crate::core::app::rekey::open_key_float(&mut app, crate::core::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     (app, at)

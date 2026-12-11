@@ -1,11 +1,12 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "1"
 date: "2026-12-11"
 parent: "panes.md"
 prev: "code-search.md"
 level: "the occurrences of the name under the cursor in its file: when they show, and how"
-note: "Split from code-search.md to keep each document within two pages. From the request of the user on 2026-12-11 in chat: the other searches of a language server are needed too. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document."
+note: "Split from code-search.md to keep each document within two pages. From the request of the user on 2026-12-11 in chat: the other searches of a language server are needed too. Approved by the user on 2026-12-11 in chat."
 ---
 
 # Occurrences in code

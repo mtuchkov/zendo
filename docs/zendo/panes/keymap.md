@@ -6,7 +6,7 @@ parent: "panes.md"
 prev: "transcript-selection.md"
 next: "text-input/text-input.md"
 level: "where the keys of zendo come from, and how the status bar and the help show them"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. On 2026-11-17 the user changed PANES-18: a key for each frequently used action, not for every action; on 2026-11-18, frequent by the usage counts from real use, and every key in the keymap except `esc` (PANES-48); the user approved PANES-18 and PANES-48 on 2026-11-18; PANES-49 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line in the root layout, not reviewed. The other requirements are not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-16 and 32 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft, split from panes.md on 2026-11-14; no requirement changed. On 2026-11-17 the user changed PANES-18: a key for each frequently used action, not for every action; on 2026-11-18, frequent by the usage counts from real use, and every key in the keymap except `esc` (PANES-48); the user approved PANES-18 and PANES-48 on 2026-11-18; PANES-49 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line in the root layout, not reviewed. The other requirements are not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-16 and 32 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-11 a paragraph names the sequences of two keys of NAV-19 (a reference to code-keys.md)."
 ---
 
 # Keys, hints and help
@@ -19,6 +19,9 @@ panes.
 from the keymap file that the config names, then from `[keys.<pane>]` in the config. `zendo keymap`
 prints the default file, so that the user can start a keymap of their own from it. zendo tells the
 user what it does not understand in a keymap, and keeps the default keys.
+
+**Sequences.** A key can be a sequence of two keys, as `"g d"`: see [Keys of code](code-keys.md)
+(NAV-19, NAV-38, NAV-39).
 
 **Hints.** The status bar shows the key of the help first, then the key hints of the pane or mode,
 and its right side whole. The status bar is one line of the root layout: its height is the same in

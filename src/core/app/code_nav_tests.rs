@@ -5,7 +5,7 @@ fn ev(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
     KeyEvent::new(code, modifiers)
 }
 
-// NAV-18, NAV-9: in read mode the layer `code` takes each of its keys; in write mode only a key
+// NAV-18, NAV-27, NAV-9: in read mode the layer `code` takes each of its keys; in write mode only a key
 // with ctrl or alt, or a function key such as `F12`, so that a letter types, and only a key that
 // no action of `write`, `selection` or `global` has, so that write mode keeps its keys.
 #[test]

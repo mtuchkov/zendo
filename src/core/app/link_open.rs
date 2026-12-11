@@ -77,7 +77,7 @@ pub(crate) fn link_found(app: &mut App, cmds: &mut Commands, ticket: Ticket, or:
         Some(Opening::File(p, Some(line))) if crate::core::app::jumps::shows(app, &p) => crate::core::app::note_tabs::leave_and_change(app, cmds, TabChange::Jump(line)),
         // The open document itself: it shows already; the keys go to it.
         Some(Opening::File(p, None)) if crate::core::app::jumps::shows(app, &p) => app.focus = Focus::Note,
-        Some(Opening::File(p, line)) => crate::core::app::note_tabs::open_in_tab(app, cmds, p, line),
+        Some(Opening::File(p, line)) => crate::core::app::jumps::open_link(app, cmds, p, line),
         Some(Opening::Url(url)) => cmds.push(Cmd::OpenOutside(url)),
         Some(Opening::Missing(target)) => crate::core::app::info::flash(app, format!("{target} is not found")),
         None => no_link(app, cmds, or),

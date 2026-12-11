@@ -1,5 +1,4 @@
 //! Application state and key handling. Drawing is in `ui`.
-
 pub(crate) mod after;
 mod at_keys;
 pub mod attention;
@@ -226,7 +225,6 @@ pub struct App {
     /// The theme picker and the theme that shows (PANES-15).
     pub picker: crate::core::picker::ThemePicker,
     pub state: State,
-
     /// The check for a newer zendo, and the upgrade at the quit.
     pub update: Update,
     /// The help of the keys: its pane, the keymap file, the problems of the keymap.
@@ -241,6 +239,8 @@ pub struct App {
     pub keys: crate::keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).
     pub tab_run: TabRun,
+    /// The first key of a sequence of two keys, while it waits for the second (NAV-19).
+    key_seq: Option<input::key_seq::Waiting>,
     /// The width of the text column from the config, when the repository sets none.
     width_default: u16,
     /// The message of the status bar, and the ones that wait for it (ENV-7).

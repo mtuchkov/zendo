@@ -139,7 +139,7 @@ fn msg_of(a: &App, what: &Do, key: &str) -> Option<Msg> {
         Do::Tool(id, state) => Msg::Agent(Event::Tool { key: key.into(), id: (*id).into(), title: format!("run {id}"), kind: "execute".into(), state: *state, info: Default::default() }),
         Do::TurnEnd => Msg::Agent(Event::TurnEnd { key: key.into(), stop: "end_turn".into() }),
         Do::Act(pane, name) => {
-            let k = *a.keys.keys_of(*pane, name).first().unwrap_or_else(|| panic!("no key for {name}"));
+            let k = a.keys.keys_of(*pane, name).first().unwrap_or_else(|| panic!("no key for {name}")).first;
             Msg::Key(KeyEvent::new(k.code, rekey::mods(k)))
         }
         Do::Char(c) => Msg::Key(KeyEvent::new(KeyCode::Char(*c), ratatui::crossterm::event::KeyModifiers::NONE)),

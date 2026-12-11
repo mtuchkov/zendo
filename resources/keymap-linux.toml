@@ -7,7 +7,9 @@
 #
 # A key: `j`, `J`, `+`, `ctrl-b`, `alt-i`, `shift-down`, `ctrl-shift-h`, `alt-shift-left`, `enter`,
 # `esc`, `tab`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`,
-# `pageup`, `pagedown`, `f1`…`f12`. The keys of a pane come first, then the global keys.
+# `pageup`, `pagedown`, `f1`…`f12`; or a sequence of two keys with a space, as `g d`: after its first
+# key the status bar shows the keys that can follow, and `esc` drops it. A key alone cannot be the
+# first key of a sequence of the same pane. The keys of a pane come first, then the global keys.
 # `[selection]` holds the keys while text is selected where you write (the note in write mode, the
 # chat input): they come before the keys of the pane, so there a letter key does not type.
 # `zendo doctor` reports unknown panes, actions and keys, and a key of two actions in one pane.
@@ -59,10 +61,13 @@ left = ["h", "left"]  # cursor left
 right = ["l", "right"]  # cursor right
 page_down = ["space", "pagedown"]  # page down
 page_up = ["b", "pageup"]  # page up
-top = ["g", "home"]  # top
+top = ["g g", "home"]  # top
 bottom = ["G", "end"]  # bottom
 next_note = ["]"]  # next note
 prev_note = ["["]  # previous note
+jump_back = ["alt-left", "ctrl-o"]  # back to the place before: through documents, notes and code
+jump_forward = ["alt-right"]  # forward to the place after a step back
+follow_link = ["g d"]  # open the link under the cursor
 
 # text selection
 select = ["v"]  # start / stop a selection
@@ -77,7 +82,6 @@ copy = ["y", "ctrl-c"]  # copy the selection
 # editing
 write = ["i"]  # write here
 open_link = ["enter"]  # open the link under the cursor; elsewhere write here
-jump_back = ["alt-left"]  # back to the place before the last jump in the document
 new = ["n"]  # new note
 
 # features
@@ -428,10 +432,11 @@ back = ["esc"]  # back to the input
 
 [code]
 # Code navigation in a code file whose language server runs: these keys come before the keys of
-# read mode; in write mode only a key with ctrl or alt, or a function key, so that typing stays.
+# read mode, so `g d` there is the definition, not the link; in write mode only a key with ctrl or
+# alt, or a function key, so that typing stays. read.jump_back (ctrl-o, alt-left) leads back.
 
 # navigation
-definition = ["f12"]  # the definition of the name under the cursor
-type_definition = []  # the definition of the type of the name under the cursor
-implementations = []  # the implementations of the trait or the method under the cursor
-references = []  # the places that use the name under the cursor
+definition = ["g d", "f12"]  # the definition of the name under the cursor
+type_definition = ["g y"]  # the definition of the type of the name under the cursor
+implementations = ["g i"]  # the implementations of the trait or the method under the cursor
+references = ["g r"]  # the places that use the name under the cursor

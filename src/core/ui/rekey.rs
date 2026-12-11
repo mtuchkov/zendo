@@ -2,7 +2,7 @@
 //! the help (docs/zendo/panes/key-change.md, REKEY-1, REKEY-26).
 use super::*;
 use crate::core::app::rekey::{Choice, FloatButton, KeyTarget};
-use crate::keys::{Key, Pane};
+use crate::keys::{KeySeq, Pane};
 use ratatui::crossterm::event::KeyCode;
 use std::time::Duration;
 
@@ -11,8 +11,8 @@ use std::time::Duration;
 const NO_KEY: Duration = Duration::from_secs(5);
 
 /// A target for a key of an action, but not for `esc` (REKEY-28).
-fn target(pane: Pane, action: &'static str, key: Option<Key>, rect: Rect) -> Option<(Rect, KeyTarget)> {
-    key.filter(|k| k.code != KeyCode::Esc).map(|key| (rect, KeyTarget { pane, action, key }))
+fn target(pane: Pane, action: &'static str, key: Option<KeySeq>, rect: Rect) -> Option<(Rect, KeyTarget)> {
+    key.filter(|k| k.first.code != KeyCode::Esc).map(|key| (rect, KeyTarget { pane, action, key }))
 }
 
 /// The targets of a hint of the status bar at column `x`: the first key of its action, or one key
@@ -34,20 +34,25 @@ pub(super) fn hint_targets(app: &App, label: &str, acts: &[(Pane, &'static str)]
         .collect()
 }
 
-/// The keys of an action in a row of the help, from column `x`, as `alt-b ^⇧b`; the key that a
-/// click made a button shows as one.
+/// The keys of an action in a row of the help, from column `x`, as `alt-b · ^⇧b`: a space stands
+/// only inside a sequence, as `g g · home` (NAV-19); the key that a click made a button shows as
+/// one.
 pub(super) fn help_keys(app: &App, t: &Theme, pane: Pane, action: &'static str, x: u16, y: u16, targets: &mut Vec<(Rect, KeyTarget)>) -> Vec<Span<'static>> {
     let mut cx = x;
     let mut spans = Vec::new();
-    for k in app.keys.keys_of(pane, action) {
+    for (i, k) in app.keys.keys_of(pane, action).into_iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::styled(crate::keys::KEYS_APART, Style::new().fg(t.dim)));
+            cx += crate::keys::KEYS_APART.width() as u16;
+        }
         let label = k.label();
         let rect = Rect { x: cx, y, width: label.width() as u16, height: 1 };
         targets.extend(target(pane, action, Some(k), rect));
         let on = app.rekey.button() == Some(KeyTarget { pane, action, key: k });
         spans.push(Span::styled(label.clone(), if on { Style::new().fg(t.bg).bg(t.acc2) } else { Style::new().fg(t.fg) }));
-        spans.push(Span::raw(" "));
-        cx += label.width() as u16 + 1;
+        cx += label.width() as u16;
     }
+    spans.push(Span::raw(" "));
     spans
 }
 
@@ -68,13 +73,15 @@ fn key_float_lines(app: &App, t: &Theme, kf: &crate::core::app::rekey::KeyFloat,
     let dim = Style::new().fg(t.dim);
     let help = crate::core::app::info::names(app).fill(crate::keys::ACTIONS.iter().find(|a| a.pane == tg.pane && a.name == tg.action).map_or("", |a| a.help));
     let mut keys = vec![Span::raw("  keys: ")];
-    for k in app.keys.keys_of(tg.pane, tg.action) {
+    for (i, k) in app.keys.keys_of(tg.pane, tg.action).into_iter().enumerate() {
         let style = if k == tg.key { Style::new().fg(t.bg).bg(t.acc2) } else { Style::new().fg(t.fg) };
-        keys.extend([Span::styled(k.label(), style), Span::raw("  ")]);
+        let apart = Span::styled(if i > 0 { crate::keys::KEYS_APART } else { "" }, dim);
+        keys.extend([apart, Span::styled(k.label(), style)]);
     }
-    let ask = match kf.choice() {
-        Choice::Replace => format!("press the new key for {}", tg.key.label()),
-        Choice::Add => "press the key to add".to_string(),
+    let ask = match (kf.first(), kf.choice()) {
+        (Some(first), _) => format!("{} … press the second key of the sequence; esc drops it", first.label()),
+        (None, Choice::Replace) => format!("press the new key for {}", tg.key.label()),
+        (None, Choice::Add) => "press the key to add".to_string(),
     };
     let (choice_line, choice_buttons) = buttons(t, "  ", choices(kf.choice()));
     let mut lines = vec![

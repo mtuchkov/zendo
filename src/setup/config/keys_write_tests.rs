@@ -9,8 +9,8 @@ fn dir(name: &str) -> PathBuf {
     d
 }
 
-fn keys(list: &[&str]) -> Vec<Key> {
-    list.iter().map(|s| Key::parse(s).expect("a key")).collect()
+fn keys(list: &[&str]) -> Vec<KeySeq> {
+    list.iter().map(|s| KeySeq::parse(s).expect("a key")).collect()
 }
 
 /// REKEY-16: the keymap file that the config names gets the keys; its comments stay.

@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "jumps.md"
 next: "code-navigation.md"
 level: "the navigation history of an agent session: which moves it keeps, how back and forward walk it through documents, notes and code"
-note: "From the request of the user on 2026-12-11 in chat: the keys of navigation work in documents and notes too, with one history of navigation back and forth through the documents, one for each zendo session. On 2026-12-11 the user decided that the history stays after zendo quits, as the tabs do. Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user decided that an open from the file tree, find or the notes list goes into the history, and back to a place whose tab is closed opens it again."
+note: "From the request of the user on 2026-12-11 in chat: the keys of navigation work in documents and notes too, with one history of navigation back and forth through the documents, one for each zendo session. On 2026-12-11 the user decided that the history stays after zendo quits, as the tabs do. Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user decided that an open from the file tree, find or the notes list goes into the history, and back to a place whose tab is closed opens it again. The actions are `read.jump_back`, `read.jump_forward` and `read.follow_link`: `read.back` is the action of `esc`, and `read.jump_back` keeps the keymap files of the users (2026-12-11). The user approved this text on 2026-12-11 in chat."
 ---
 
 # Navigation history
@@ -36,25 +36,25 @@ are open and the moves of the cursor are no moves (Design).
 
 ## Back and forward
 
-**Back** (`read.back`) goes to the place before the current one: it makes the tab of that document
+**Back** (`read.jump_back`) goes to the place before the current one: it makes the tab of that document
 active, opens it in a new tab when no tab of the session shows it, and puts the cursor and the
-first row where they were. **Forward** (`read.forward`) goes the other way (HIST-3). A new move
+first row where they were. **Forward** (`read.jump_forward`) goes the other way (HIST-3). A new move
 after a step back drops the places ahead of it, as a browser does (HIST-4).
 
 The keys, in read mode of every document:
 
 | Key | Action |
 | --- | ------ |
-| `alt-left`, `ctrl-o` | `read.back`: the place before |
-| `alt-right` | `read.forward`: the place after |
-| `g d` | the link under the cursor in a document or a note; the definition of the name in a code file ([Keys of code](code-keys.md)) |
+| `alt-left`, `ctrl-o` | `read.jump_back`: the place before |
+| `alt-right` | `read.jump_forward`: the place after |
+| `g d` | `read.follow_link`: the link under the cursor in a document or a note; the definition of the name in a code file ([Keys of code](code-keys.md)) |
 
 Forward is not `ctrl-i` as in vim: most terminals send it as `tab`, the key of the next pane. `g d` needs the sequences of two keys of
 [Keys of code](code-keys.md): in read mode of every document, `g` starts a sequence and the top of
 the document is `g g` (HIST-5).
 
 The back button `↩` of [Jumps](jumps.md) stays: it shows at the line where the last move landed,
-while that place is the current one of the history, and a click on it is `read.back`.
+while that place is the current one of the history, and a click on it is `read.jump_back`.
 
 ## Limits
 
@@ -73,7 +73,7 @@ document), JUMP-4, JUMP-5 and NAV-3 of [Jumps](jumps.md) and
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
 | HIST-1 | Ubiquitous | The system shall keep one navigation history for each agent session, through every document, note and code file, and a move in one session shall not change the history of another. | User, 2026-12-11 |
-| HIST-3 | Event      | When the user runs `read.back` or `read.forward`, the system shall make the tab of the place before or after the current one active, or open it in a new tab, and put the cursor and the first row where they were. | User, 2026-12-11 |
+| HIST-3 | Event      | When the user runs `read.jump_back` or `read.jump_forward`, the system shall make the tab of the place before or after the current one active, or open it in a new tab, and put the cursor and the first row where they were. | User, 2026-12-11 |
 
 ### Acceptance tests
 
@@ -102,7 +102,7 @@ verifies HIST-1, HIST-3)
 | ------ | ---------- | ----------- | ------ |
 | HIST-2 | Event      | When the user follows a link, makes a jump, opens a place of code navigation, or opens a document from the file tree, find or the notes list, the system shall add the place that the user leaves and the place where the user lands to the history of the session; a change between open tabs and a move of the cursor shall add nothing. | User, 2026-12-11; Design |
 | HIST-4 | Event      | When the user makes a move after a step back, the system shall drop the places after the current one. | Design |
-| HIST-5 | Ubiquitous | The system shall give `read.back` the keys `alt-left` and `ctrl-o`, `read.forward` the key `alt-right`, and the opening of the link under the cursor the sequence `g d`, in read mode of every document, with `g g` for the top. | User, 2026-12-11; Design |
+| HIST-5 | Ubiquitous | The system shall give `read.jump_back` the keys `alt-left` and `ctrl-o`, `read.jump_forward` the key `alt-right`, and `read.follow_link`, the opening of the link under the cursor, the sequence `g d`, in read mode of every document, with `g g` for the top. | User, 2026-12-11; Design |
 | HIST-6 | Ubiquitous | The system shall keep at most 100 places in the history of a session, in the local state of the repository, so that the history stays after zendo quits. | User, 2026-12-11; Design |
 | HIST-7 | Unwanted   | If the document of a place of the history is gone, then the system shall skip the place and say so once in the flash line. | Design |
 | HIST-8 | Event      | When the user renames or moves a file in zendo, the system shall change the places of the file in every history. | Design |

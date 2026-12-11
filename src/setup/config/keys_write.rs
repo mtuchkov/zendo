@@ -4,18 +4,18 @@
 //! the action, else to the keymap file that the config names, else to a new `keymap.toml` beside
 //! the config.
 use super::UserConfig;
-use crate::keys::{Key, KeySpec, Pane};
+use crate::keys::{KeySeq, KeySpec, Pane};
 use std::path::{Path, PathBuf};
 
 /// Write `keys` as the keys of `action` of `pane`; an empty list is no key. Only the line of the
 /// action changes. `profile`: the profile file of the run; `locks`: the folder of the lock files of
 /// the writes (WRITE-17). Returns the file that changed.
-pub fn write_keys(locks: &Path, cfg: &Path, profile: Option<&Path>, pane: Pane, action: &str, keys: &[Key]) -> Result<PathBuf, String> {
+pub fn write_keys(locks: &Path, cfg: &Path, profile: Option<&Path>, pane: Pane, action: &str, keys: &[KeySeq]) -> Result<PathBuf, String> {
     // Without a config file, no keymap file beside it in the current folder.
     if cfg.as_os_str().is_empty() {
         return Err("no config file".into());
     }
-    let specs: Vec<String> = keys.iter().map(Key::spec).collect();
+    let specs: Vec<String> = keys.iter().map(KeySeq::spec).collect();
     // `[keys]` goes over a keymap file, and the profile over the config: the file that gives the
     // action its keys now gets the new ones.
     let sets = |u: &UserConfig| u.keys.get(pane.name()).is_some_and(|m| m.contains_key(action));

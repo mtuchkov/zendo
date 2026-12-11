@@ -915,9 +915,9 @@ fn the_follow_of_a_typed_path_is_one_undo_step() {
     let mut app = question_then_move(crate::core::app::TreeAct::New { folder: false }, (Some("docs/notes/f/n"), 0), ("docs/notes/f", "docs/notes/g"));
     app.keys = crate::keys::Keymap::defaults();
     let key = app.keys.keys_of(crate::keys::Pane::Field, "undo").first().cloned().expect("the undo key");
-    let mods = if key.ctrl { KeyModifiers::CONTROL } else { KeyModifiers::NONE };
+    let mods = if key.first.ctrl { KeyModifiers::CONTROL } else { KeyModifiers::NONE };
     let mut cmds = crate::core::app::Commands::default();
-    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::new(key.code, mods));
+    super::key_file_prompt(&mut app, &mut cmds, KeyEvent::new(key.first.code, mods));
     assert_eq!(field_of(&app).map(|(text, _)| text).as_deref(), Some("docs/notes/f/n"), "undo takes back the follow");
 }
 
