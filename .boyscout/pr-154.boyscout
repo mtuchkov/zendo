@@ -1,0 +1,103 @@
+pr = 154
+reviewed = "65381288d03419b4dfc3bb6a6f213d400a1a7124"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "tea"
+severity = "low"
+rule = "CORE-2, COMP-5"
+where = "docs/zendo/visual-evidence-snapshots.md:21"
+summary = "A scenario gave raw input to the view; input reaches the core as messages."
+fix = "The scenario gives keys and events to the core as messages and keeps the frames that the view draws; the same in AGENTS.md."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "tea"
+severity = "low"
+rule = "VIEW-11, MODEL-3"
+where = ".skills/ui-timing/SKILL.md:76"
+summary = "The catch-up scroll did not say where its state lives."
+fix = "The motion is state of the model; only update changes it, on a message that carries the time."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "medium"
+rule = "Tests: tests name the requirements that they verify"
+where = "tests/evidence_comment.rs:130"
+summary = "the_fix_updates_the_snapshots_it_means_to_change claimed EVID-31, but checks the rule of the fix prompt."
+fix = "The test names the rule Visual evidence of AGENTS.md and EVID-20; the spec no longer lists it under EVID-31; EVID-31 moves out of the milestone scope."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "Tests: no change of the environment of the process"
+where = "docs/zendo/visual-evidence.md:90"
+summary = "The acceptance test read as setting ZENDO_UPDATE_SNAPSHOTS in the test process."
+fix = "The update runs in a child process with the variable in its environment."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "Documentation: the milestone version"
+where = "docs/milestones/visual-evidence.md:6"
+summary = "The milestone named version 0.145.25."
+fix = "The milestone names 0.150.9, the version that ships it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "Documentation: about 1,000 words"
+where = ".skills/ui-timing/SKILL.md"
+summary = "The timing skill had about 1,312 words."
+fix = "Pointers in place of restated rules; the scroll decision points to issue #153; 1,017 words."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "medium"
+rule = "Documentation: a milestone names its acceptance tests"
+where = "docs/milestones/visual-evidence.md:21"
+summary = "The scope named EVID-31 with no acceptance test for it."
+fix = "EVID-31 moves out of scope, to the milestone of the snapshots."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "Documentation: status and approval"
+where = "docs/zendo/visual-evidence.md:9"
+summary = "Approved documents changed with no note of the revision, and the skill lost a clause of the still hover."
+fix = "The notes record the revision of 2026-12-11 with no requirement change; the clause is back."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "low"
+rule = "Documentation: line width"
+where = "docs/milestones/visual-evidence.md:50"
+summary = "Prose lines over 100 characters after the fixes."
+fix = "Rewrap the paragraphs."
+outcome = "fixed"
