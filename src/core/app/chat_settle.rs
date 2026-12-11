@@ -137,21 +137,8 @@ impl ChatView {
         }
         vec![]
     }
-
-    /// The message, with each round of its rows laid in `threads`, as the parent lays them: for
-    /// the tests of the view.
-    #[cfg(test)]
-    pub(crate) fn run(&mut self, msg: super::Msg, threads: &mut Threads) -> Vec<Out> {
-        let (mut outs, mut done) = (self.update(msg, threads), Vec::new());
-        while let Some(o) = outs.pop() {
-            match o {
-                Out::Settle { key, rows } => {
-                    crate::core::transcript::update(threads, crate::core::transcript::Msg::Settle { key, rows });
-                    outs.extend(self.update(super::Msg::Settled, threads));
-                }
-                o => done.push(o),
-            }
-        }
-        done
-    }
 }
+
+#[cfg(test)]
+#[path = "chat_settle_tests.rs"]
+pub(in crate::core::app::chat_view) mod parent;

@@ -1,4 +1,5 @@
 //! The scroll of the view of the chat transcript to the end (PANES-60 to PANES-67).
+use super::super::settle::parent::send;
 use super::super::*;
 use super::Follow;
 use crate::text::ink::{Ink, Row, piece};
@@ -14,13 +15,13 @@ fn fit_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
     }
     crate::core::transcript::update(th, crate::core::transcript::Msg::Fit { key: "a".into(), width: 80 });
     let rows = (0..n).map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())])).collect();
-    t.run(Msg::After { rows, names: Vec::new() }, th);
-    t.run(Msg::Fit { key: "a".into(), width: 80, height: H, hold: false, now: crate::testing::at(at) }, th);
+    send(t, Msg::After { rows, names: Vec::new() }, th);
+    send(t, Msg::Fit { key: "a".into(), width: 80, height: H, hold: false, now: crate::testing::at(at) }, th);
 }
 
 /// A timer message at `at`, as the program sends it: the scroll moves, then the fit.
 fn tick_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
-    t.run(Msg::Follow { height: H, now: at }, th);
+    send(t, Msg::Follow { height: H, now: at }, th);
     fit_at(t, th, n, at);
 }
 
@@ -89,18 +90,18 @@ fn a_scroll_of_the_user_stops_the_scroll_to_the_end() {
     (0..=100).for_each(|k| tick_at(&mut t, &mut th, 160, t0 + ms(10 * k)));
     let stopped = start(&t, &th);
     assert!(stopped > first && stopped < end(&t, &th), "the view is on its way: {stopped}");
-    t.run(Msg::Scroll { up: true, n: 3 }, &mut th);
+    send(&mut t, Msg::Scroll { up: true, n: 3 }, &mut th);
     for k in 1..=300 {
         tick_at(&mut t, &mut th, 160, t0 + ms(1000 + 10 * k));
     }
     assert_eq!(start(&t, &th), stopped - 3, "the view keeps its rows");
-    t.run(Msg::ToEnd, &mut th);
+    send(&mut t, Msg::ToEnd, &mut th);
     fit_at(&mut t, &mut th, 160, t0 + ms(5000));
     assert_eq!(start(&t, &th), end(&t, &th), "the end at once");
     // The keys of the transcript stop it too.
     fit_at(&mut t, &mut th, 220, t0 + ms(5000));
     (0..=100).for_each(|k| tick_at(&mut t, &mut th, 220, t0 + ms(5000 + 10 * k)));
-    t.run(Msg::Focus(true), &mut th);
+    send(&mut t, Msg::Focus(true), &mut th);
     let held = start(&t, &th);
     (0..300).for_each(|k| tick_at(&mut t, &mut th, 220, t0 + ms(6010 + 10 * k)));
     assert_eq!(start(&t, &th), held, "the keys stop the scroll");
@@ -113,9 +114,9 @@ fn the_scroll_to_the_end_asks_for_a_timer() {
     fit_at(&mut t, &mut th, 100, t0);
     assert!(t.follow_at(&t.rows(&th), t0).is_none(), "a view at the end waits for no time");
     let rows = (0..160).map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())])).collect();
-    t.run(Msg::After { rows, names: Vec::new() }, &mut th);
+    send(&mut t, Msg::After { rows, names: Vec::new() }, &mut th);
     assert_eq!(t.follow_at(&t.rows(&th), t0), Some(t0), "rows came before a fit: a timer now");
-    t.run(Msg::Fit { key: "a".into(), width: 80, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
+    send(&mut t, Msg::Fit { key: "a".into(), width: 80, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
     assert_eq!(t.follow_at(&t.rows(&th), t0), Some(t0), "the fit keeps the rows, and the scroll waits for its first timer");
     tick_at(&mut t, &mut th, 160, t0);
     let at = t.follow_at(&t.rows(&th), t0).expect("the next row");
@@ -176,7 +177,7 @@ fn the_scroll_to_the_end_brakes_on_the_last_screen() {
 /// The rows `n` after the item, with no fit: an event of the agent that changes no layout.
 fn event(t: &mut ChatView, th: &mut Threads, n: usize) {
     let rows = (0..n).map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())])).collect();
-    t.run(Msg::After { rows, names: Vec::new() }, th);
+    send(t, Msg::After { rows, names: Vec::new() }, th);
 }
 
 // PANES-60, LAYOUT-3 (review R-1): rows that come one by one with no fit between them, and the
@@ -188,7 +189,7 @@ fn single_rows_between_fits_keep_the_view() {
     fit_at(&mut t, &mut th, 100, t0);
     let first = end(&t, &th);
     for n in 101..=110 {
-        t.run(Msg::Keep, &mut th);
+        send(&mut t, Msg::Keep, &mut th);
         event(&mut t, &mut th, n);
         assert_eq!(start(&t, &th), first, "the draw keeps the rows ({n})");
     }
@@ -214,7 +215,7 @@ fn a_replay_or_the_end_action_shows_the_end_at_once() {
         fit_at(&mut t, &mut th, 100, t0);
         for (k, rows) in [160, 220, 280].into_iter().enumerate() {
             if k == 0 || n == 1 {
-                t.run(jump.clone(), &mut th);
+                send(&mut t, jump.clone(), &mut th);
             }
             event(&mut t, &mut th, rows);
             assert_eq!(start(&t, &th), end(&t, &th), "{jump:?}: the draw shows the end ({rows})");
@@ -235,13 +236,13 @@ fn a_replay_of_another_thread_leaves_the_scroll() {
     let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
     fit_at(&mut t, &mut th, 100, t0);
     let first = end(&t, &th);
-    t.run(Msg::Replayed("b".into()), &mut th);
+    send(&mut t, Msg::Replayed("b".into()), &mut th);
     event(&mut t, &mut th, 160);
     assert_eq!(start(&t, &th), first, "the draw keeps the rows");
     fit_at(&mut t, &mut th, 160, t0);
     assert_eq!(start(&t, &th), first, "and so does the fit");
     assert!(t.follow_at(&t.rows(&th), t0).is_some(), "the scroll to the end runs");
-    t.run(Msg::Replayed("b".into()), &mut th);
+    send(&mut t, Msg::Replayed("b".into()), &mut th);
     fit_at(&mut t, &mut th, 160, t0);
     assert_eq!(start(&t, &th), first, "a replay of another thread during the scroll keeps the rows");
     assert!(t.follow_at(&t.rows(&th), t0).is_some(), "and the scroll goes on");
@@ -254,7 +255,7 @@ fn another_thread_ends_the_scroll_to_the_end() {
     fit_at(&mut t, &mut th, 100, t0);
     fit_at(&mut t, &mut th, 160, t0);
     tick_at(&mut t, &mut th, 160, t0);
-    t.run(Msg::Fit { key: "a".into(), width: 60, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
+    send(&mut t, Msg::Fit { key: "a".into(), width: 60, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
     assert!(t.follow_at(&t.rows(&th), t0).is_none(), "another width: no scroll");
     assert_eq!(start(&t, &th), end(&t, &th), "the end at the other width");
 }
@@ -268,7 +269,7 @@ fn another_thread_ends_the_scroll_to_the_end_of_the_old() {
     tick_at(&mut t, &mut th, 160, t0);
     th.entry_in_test("b").push(crate::core::app::Item::Info("other".into()), t0);
     crate::core::transcript::update(&mut th, crate::core::transcript::Msg::Fit { key: "b".into(), width: 80 });
-    t.run(Msg::Fit { key: "b".into(), width: 80, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
+    send(&mut t, Msg::Fit { key: "b".into(), width: 80, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
     assert!(t.follow_at(&t.rows(&th), t0).is_none(), "no scroll");
     assert_eq!(t.start_rows(&t.rows(&th), H, false), t.rows(&th).len().saturating_sub(H), "the end of the other thread");
 }
@@ -285,7 +286,7 @@ fn a_click_or_a_closed_pane_stops_the_scroll_to_the_end() {
         assert!(t.follow_at(&t.rows(&th), t0).is_some(), "the scroll runs");
         tick_at(&mut t, &mut th, 160, t0 + ms(500));
         let name = format!("{stop:?}");
-        t.run(stop, &mut th);
+        send(&mut t, stop, &mut th);
         assert!(t.follow_at(&t.rows(&th), t0).is_none(), "{name} stops it");
         let kept = start(&t, &th);
         (1..=200).for_each(|k| tick_at(&mut t, &mut th, 160, t0 + ms(500 + 10 * k)));
@@ -303,7 +304,7 @@ fn a_pane_away_during_the_scroll_shows_the_end_after() {
         fit_at(&mut t, &mut th, 160, t0);
         tick_at(&mut t, &mut th, 160, t0);
         let name = format!("{jump:?}");
-        t.run(jump, &mut th);
+        send(&mut t, jump, &mut th);
         event(&mut t, &mut th, 220);
         fit_at(&mut t, &mut th, 220, t0 + ms(10_000));
         assert_eq!(start(&t, &th), end(&t, &th), "{name}: the end at once");
@@ -317,7 +318,7 @@ fn a_pane_of_no_rows_ends_the_scroll() {
     let (mut t, mut th, t0) = (ChatView::default(), Threads::default(), Instant::now());
     fit_at(&mut t, &mut th, 100, t0);
     fit_at(&mut t, &mut th, 160, t0);
-    t.run(Msg::Follow { height: 0, now: t0 }, &mut th);
+    send(&mut t, Msg::Follow { height: 0, now: t0 }, &mut th);
     assert!(t.follow_at(&t.rows(&th), t0).is_none(), "no timer");
 }
 
@@ -346,10 +347,10 @@ fn the_scroll_does_not_depend_on_the_counts_of_the_fits() {
             }
         };
         cycle(&mut th);
-        t.run(Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
+        send(&mut t, Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
         (0..40).for_each(|i| th.entry_in_test("a").push(crate::core::app::Item::Agent(paragraph(i)), t0));
         cycle(&mut th);
-        t.run(Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
+        send(&mut t, Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: crate::testing::at(t0) }, &mut th);
         (t, th, cycle)
     };
     let ((mut a, mut ta, ca), (mut b, mut tb, cb)) = (copy(true), copy(false));
@@ -360,9 +361,9 @@ fn the_scroll_does_not_depend_on_the_counts_of_the_fits() {
         let at = t0 + if k <= 100 { ms(10 * k) } else { ms(1000 + 300 * (k - 100)) };
         let before = start(&a, &ta);
         for (t, th, cycle) in [(&mut a, &mut ta, &ca), (&mut b, &mut tb, &cb)] {
-            t.run(Msg::Follow { height: H, now: at }, th);
+            send(t, Msg::Follow { height: H, now: at }, th);
             cycle(th);
-            t.run(Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: crate::testing::at(at) }, th);
+            send(t, Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: crate::testing::at(at) }, th);
         }
         late = if k > 100 { late.max(start(&a, &ta) - before) } else { late };
         let (sa, sb) = (a.rows(&ta).text(start(&a, &ta)), b.rows(&tb).text(start(&b, &tb)));

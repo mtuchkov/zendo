@@ -179,7 +179,7 @@ fn the_rows_are_those_of_the_whole_render_once_they_are_counted() {
     assert_eq!(shown, want[start..], "the screen is the end of the rows");
 }
 
-// PANES-58, VIEW-4, BUDGET-1: a view at the end of the thread stays at the end while the counts of
+// VIEW-4, BUDGET-1: a view at the end of the thread stays at the end while the counts of
 // the items above it arrive: each cycle shows the same rows, the end of the whole render.
 #[test]
 fn the_end_stays_while_the_counts_arrive() {
@@ -334,7 +334,7 @@ fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
     assert_eq!(shown, want[want.len() - shown.len()..], "the end of the whole render");
 }
 
-// PANES-58, VIEW-4: a view at the end stays at the end when the items of its own window get their
+// VIEW-4: a view at the end stays at the end when the items of its own window get their
 // counts: the first fit of a thread of short messages, whose counts are all guesses, shows the end
 // of the whole render.
 #[test]

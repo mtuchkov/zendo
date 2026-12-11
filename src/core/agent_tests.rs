@@ -94,3 +94,20 @@ fn a_job_that_ended_forgets_its_session() {
     assert!(matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)), "{out:?}");
     assert!(matches!(&agent_commands(out)[..], [crate::agent::Cmd::Forget { key }] if key == "(recap) a.md"));
 }
+
+// COMP-3, COMP-7, MODEL-7: the group lays in the transcript the rows that the view asks for, and
+// tells the root nothing of it.
+#[test]
+fn the_group_lays_the_rows_that_the_view_asks_for() {
+    let (mut g, now) = (Agent::default(), Instant::now());
+    let text = "words that wrap over the rows of a narrow pane again and again, ".repeat(20);
+    (0..30).for_each(|_| g.threads_mut().entry_in_test("a").push(crate::core::app::Item::Agent(text.clone()), now));
+    g.update(Msg::Transcript(transcript::Msg::Budget { key: "a".into(), bytes: 0 }), now);
+    g.update(Msg::Transcript(transcript::Msg::Fit { key: "a".into(), width: 40 }), now);
+    let moves = |g: &Agent| g.threads().get("a").map(|t| t.laid().moves());
+    let before = moves(&g);
+    let fit = crate::core::app::ViewMsg::Fit { key: "a".into(), width: 40, height: 20, hold: false, now: crate::testing::now() };
+    let out = g.update(Msg::View(fit), now);
+    assert!(out.is_empty(), "{out:?}");
+    assert_ne!(moves(&g), before, "the rows of the view are laid");
+}

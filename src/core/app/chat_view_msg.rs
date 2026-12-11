@@ -82,6 +82,10 @@ impl ChatView {
     /// The message changes the view; the rows of the transcript are the laid rows of the thread in
     /// `threads`, whose items in its window a fit asks its parent to lay (MODEL-7, COMP-3).
     pub fn update(&mut self, msg: Msg, threads: &Threads) -> Vec<Out> {
+        // A round of laid rows waits only for the `Settled` that answers it (COMP-3, TICKET-1).
+        if !matches!(msg, Msg::Settled) {
+            self.asked = None;
+        }
         // A scroll of the user, or the keys, stop the scroll to the end (PANES-61).
         if matches!(msg, Msg::ToEnd | Msg::Scroll { .. } | Msg::Wheel { .. } | Msg::Click { .. } | Msg::Drag { .. } | Msg::EdgeScroll(_) | Msg::Focus(true) | Msg::Key { .. } | Msg::Hide) {
             self.follow = None;

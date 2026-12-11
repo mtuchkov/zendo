@@ -46,7 +46,7 @@ that closes stop the scroll; the view keeps its rows (PANES-61, PANES-58). Froze
 | ID       | Pattern | Requirement | Source |
 | -------- | ------- | ----------- | ------ |
 | PANES-60 | Event   | When rows come below a view at the end of the thread whose rows are not frozen, the system shall keep the rows of the view in that frame; then it shall move the view by one row at the next frame for one row, and scroll the view to the end over more than one frame for more rows. | User, 2026-12-10, 2026-12-11 |
-| PANES-61 | Event   | When the user scrolls the transcript, clicks or drags in it, or gives it the keys, or the chat pane closes, during the scroll of PANES-60, the system shall stop that scroll, and the view shall keep its rows. | User, 2026-12-10 |
+| PANES-61 | Event   | When the user scrolls the transcript, clicks or drags in it, or gives it the keys, or the chat pane closes, during the scroll of PANES-60, the system shall stop that scroll and keep the rows of the view. | User, 2026-12-10 |
 | PANES-66 | Event   | When the user sends a question, the chat pane shows the transcript again, or a replay of the history of the thread comes, while the view is at the end or in the scroll of PANES-60, the system shall show the end of the thread at once, with no scroll. | Design |
 
 ### Acceptance tests
@@ -93,5 +93,5 @@ that closes stop the scroll; the view keeps its rows (PANES-61, PANES-58). Froze
 | PANES-62 | Ubiquitous | The system shall start the scroll of PANES-60 at one row each 200 ms, and shall at most double its speed in each 200 ms. | User, 2026-12-10; Card, Moran and Newell 1983 |
 | PANES-63 | State      | While the scroll of PANES-60 is more than one screen from the end, the system shall move the view toward the speed that closes the gap in 1 s, with no top speed. | User, 2026-12-10; Card, Robertson and Mackinlay 1991; Nielsen 1993 |
 | PANES-64 | State      | While the scroll of PANES-60 is one screen or less from the end, the system shall slow the view with a constant deceleration that stops it on the last row, and never slower than one row each 200 ms. | User, 2026-12-10 |
-| PANES-65 | Ubiquitous | The system shall draw the same rows in each frame of the scroll of PANES-60, whatever the times at which the rows of the thread are counted, and shall draw each row of the scroll at its time. | VIEW-9, VIEW-11, LAYOUT-3 |
+| PANES-65 | Ubiquitous | The system shall draw the same rows in each frame of the scroll of PANES-60, whatever the times at which the rows of the thread are counted, and shall draw each step of the scroll when its row is due, with no other event. | VIEW-9, VIEW-11, LAYOUT-3 |
 | PANES-67 | Event      | When the chat pane shows another thread or width, or has no rows, during the scroll of PANES-60, the system shall end that scroll and show the end of the thread. | Design |
