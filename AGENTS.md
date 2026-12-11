@@ -265,10 +265,11 @@ zendo is built as a core that decides and a runtime that does
 
 Terms:
 
-- A defect is a test that fails or passes only by chance, or a check of CI that fails, because of
-  the files of zendo; or code or a document that breaks a rule of this file. A gap that a baseline
-  of a check counts, such as `tests/core-baseline.toml`, is not a defect in this sense: the rules of
-  that check apply to it.
+- A defect is a test that fails or passes only by chance, a check of CI that fails, or code or a
+  document that breaks a rule of this file. A failure is not a defect when the agent shows its
+  cause outside the files of zendo, such as an outage of a service or a fault of the machine. A
+  gap that a baseline of a check counts, such as `tests/core-baseline.toml`, is not a defect in
+  this sense: the rules of that check apply to it.
 - The change of the task is the set of files that the task changes.
 
 Rules:
