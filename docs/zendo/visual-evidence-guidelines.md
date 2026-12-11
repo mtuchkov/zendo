@@ -11,7 +11,8 @@ note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not revi
 # Visual evidence: the guidelines of perception
 
 Parent: [zendo](zendo.md). Siblings: [Perception](visual-evidence-perception.md), the requirements
-that rest on these guidelines, and [Visual evidence](visual-evidence.md).
+that rest on these guidelines; [Visual evidence](visual-evidence.md);
+[The pictures](visual-evidence-pictures.md); and [The snapshots](visual-evidence-snapshots.md).
 
 ## Guidelines
 
@@ -28,7 +29,7 @@ last row is a fact of the format. A limit that a requirement takes from a guidel
 | General flash: a pair of opposite changes of relative luminance by 0.1 or more of the maximum, the darker state below 0.80; red flash: a pair of opposite changes that involves a saturated red | at most 3 in any second | Standard from research on photosensitive seizures | WCAG 2.2, 2.3.1 and 2.3.2 |
 | Motion that starts by itself, lasts more than 5 s and runs with other content | a way to pause, stop or hide it | Standard | WCAG 2.2, 2.2.2 |
 | Content that leaves after a time | a way to keep it longer | Standard | WCAG 2.2, 2.2.1 |
-| The delay of a GIF frame | steps of 10 ms; Firefox shows a delay up to 10 ms, WebKit up to 50 ms, as 100 ms | Format; behavior of browsers | GIF89a; Mozilla bug 232822; WebKit bug 26455 |
+| The delay of a GIF frame | steps of 10 ms; Firefox and WebKit show a delay of 10 ms or less as 100 ms | Format; behavior of browsers | GIF89a; Mozilla bug 232822; WebKit bug 26455 |
 
 ## Sources
 
@@ -49,4 +50,5 @@ last row is a fact of the format. A limit that a requirement takes from a guidel
   [Understanding SC 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable).
 - CompuServe, Graphics Interchange Format, Version 89a, 1990;
   [Mozilla bug 232822](https://bugzilla.mozilla.org/show_bug.cgi?id=232822) and
-  [WebKit bug 26455](https://bugs.webkit.org/show_bug.cgi?id=26455) on the shortest delay.
+  [WebKit bug 26455](https://bugs.webkit.org/show_bug.cgi?id=26455) (fixed in 2010) on the shortest
+  delay.

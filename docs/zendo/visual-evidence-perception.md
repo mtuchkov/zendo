@@ -32,7 +32,7 @@ design values of zendo are in the [timing skill](../../.skills/ui-timing/SKILL.m
 | EVID-36 | Unwanted | If a state that a perception test names as one to notice stays on the screen less than 200 ms, the slow end of one cycle of the perceptual processor, then the perception test shall fail. | Derived; Card, Moran and Newell 1983 |
 | EVID-37 | Unwanted | If an area of the screen shows more than 3 general flashes, or more than 3 red flashes, in any second, as WCAG 2.2 defines them, then the perception test shall fail. | Design; WCAG 2.3.1 and 2.3.2 |
 | EVID-38 | Unwanted | If a short message that a perception test names stays on the screen less than 200 ms plus 343 ms for each of its words, the slow end of silent reading, then the perception test shall fail. | Derived; Card, Moran and Newell 1983; Brysbaert 2019 |
-| EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, rounded half up to 10 ms and at least 60 ms, and shall mark a frame that is shorter than 60 ms in the snapshot. | Design; GIF89a; WebKit bug 26455 |
+| EVID-39 | Ubiquitous | The GIF of a perception test shall show each frame for its time in the snapshot, rounded half up to 10 ms and at least 20 ms, and shall mark a frame that is shorter than 20 ms in the snapshot. | Design; GIF89a; Mozilla bug 232822; WebKit bug 26455 |
 | EVID-41 | Unwanted | If a perception test names two changes to notice and the second change is gone from the screen less than 700 ms after the first change came, the end of the blink with a margin (500 ms) plus a slow cycle of perception (200 ms), then the perception test shall fail. | Derived; Raymond, Shapiro and Arnell 1992; Card, Moran and Newell 1983 |
 | EVID-42 | Event    | When the agent sets a value of the timing skill from practice that differs from a value of research or derived from it, the agent shall show both values as an A/B pair of GIFs in one comment of the draft pull request, so that the user chooses. | User, 2026-12-10 |
 | EVID-43 | Unwanted | If a motion that starts by itself runs longer than 5 s beside other content and no setting can pause, stop or hide it, then the perception test shall fail. | Design; WCAG 2.2.2 |
@@ -63,7 +63,7 @@ design values of zendo are in the [timing skill](../../.skills/ui-timing/SKILL.m
 
 - Given a snapshot with frames of 10 ms, 120 ms, 600 ms and 125 ms.
 - When the renderer draws the GIF.
-- Then the frames show for 60 ms (marked), 120 ms, 600 ms and 130 ms.
+- Then the frames show for 20 ms (marked), 120 ms, 600 ms and 130 ms.
 
 **`a_long_motion_needs_a_stop`** (unit test; verifies EVID-43)
 

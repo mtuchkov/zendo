@@ -2,7 +2,7 @@
 status: "draft"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.145.21"
+version: "0.145.22"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
 note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review. Revised on 2026-12-10: snapshots replace the evidence tests."
@@ -51,3 +51,4 @@ EVID-20). That test names EVID-20 in words only: `tests/traceability.rs` reads t
 | How much time do the snapshot tests add to `cargo nextest run`? Default: if the full set adds more than 20 %, a pull request runs the snapshots of the panels that it changes, and a job runs all of them each night. | EVID-27 | The milestone of the snapshot tests |
 | Is the cost of GIF snapshots small enough to use them for more than perception tests? | EVID-35 | A measurement on the first perception tests |
 | The runner of GitHub has `gh` 2.99.0 or newer. | EVID-5 | The first pull request with pictures |
+| Has zendo a setting that stops its spinners and pulses? Without it, a spinner of more than 5 s beside text fails EVID-43. | EVID-43 | The milestone of the perception tests |

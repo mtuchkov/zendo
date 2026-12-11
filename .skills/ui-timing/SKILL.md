@@ -50,10 +50,10 @@ Each value has a strength:
   shows the end state only is easier to notice (Raymond, Shapiro and Arnell 1992).
 - Keep the busy mark quiet. A spinner is one cell or a few cells; it changes its glyph, not the
   brightness of an area, so it is no flash in the sense of WCAG.
-- Give time to read. A message that leaves by itself stays at least its reading time (EVID-38),
-  and the user can keep it longer; a message that needs an answer stays until the answer.
-- Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
-  has a setting that stops it.
+- Give time to read. A message that leaves by itself stays at least its reading time (Brysbaert
+  2019), and the user can keep it longer; a message that needs an answer stays until the answer.
+- Let the user stop motion. A pulse, a spinner or an animation that runs longer than 5 s next to
+  other content has a setting that stops it (WCAG 2.2.2; EVID-43 tests it).
 - Prefer a still hover. A design where a mark under the mouse changes only when the mouse moves
   onto another target, not on each cell, and where a move of the mouse with no button redraws
   little else, avoids states shorter than one slow cycle of perception, 200 ms (Card, Moran and
@@ -68,9 +68,9 @@ Each value has a strength:
   of the thread follows the new rows, unless the rows are frozen: then it stays and shows `↓`; a
   view that the user scrolled up keeps its rows, also with no selection and without the keys.
 - Open for the user (reported on 2026-12-10): when a long piece of text comes, a view at the end
-  jumps past rows that the user has not read; the slow reader needs 343 ms a word (EVID-38). A
-  proposal, for a change of Transcript selection: the view follows, but the first new row stays on
-  the screen. Until the user decides, this skill sets no rule for it.
+  jumps past rows that the user has not read; the slow reader needs 343 ms a word (Brysbaert
+  2019). A proposal, for a change of Transcript selection: the view follows, but the first new row
+  stays on the screen. Until the user decides, this skill sets no rule for it.
 
 ## A/B candidates
 

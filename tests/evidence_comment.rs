@@ -247,3 +247,27 @@ fn a_name_that_ends_a_comment_is_skipped() {
     let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
     assert_eq!(comments, [vec!["c.png"]]);
 }
+
+#[test]
+fn a_second_picture_after_of_another_case_comes_alone() {
+    // EVID-21: of `m-after.png` and `m-after.PNG`, one pairs with `m-before.png`, and the other
+    // still comes, alone.
+    let dir = zendo::test_folder::temp("evidence-two-cases");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-before.png", "m-after.png", "m-after.PNG"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let mut all: Vec<String> = calls(&dir).iter().flat_map(|c| attached(c)).collect();
+    all.sort();
+    assert_eq!(all, ["m-after.PNG", "m-after.png", "m-before.png"]);
+}
+
+#[test]
+fn a_folder_of_skipped_names_needs_no_gh() {
+    // EVID-5: a folder whose only picture has "-->" in its name posts nothing, also with an old gh.
+    let dir = zendo::test_folder::temp("evidence-only-arrow");
+    let bin = fake_gh(&dir, "  --body text   The comment body");
+    let folder = pictures(&dir, &["a-->b.png"]);
+    let out = run(&dir, &bin, &folder, "pr", "5");
+    ok(&out);
+    assert!(calls(&dir).is_empty());
+}

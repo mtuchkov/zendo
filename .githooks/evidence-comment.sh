@@ -27,7 +27,11 @@ case $kind in issue | pr) ;; *) die "the kind is issue or pr, not '$kind'" ;; es
 shift 3
 
 picture() {
-	case $1 in *.[pP][nN][gG] | *.[gG][iI][fF]) [ -f "$1" ] ;; *) return 1 ;; esac
+	case ${1##*/} in
+	*'-->'*) return 1 ;;
+	*.[pP][nN][gG] | *.[gG][iI][fF]) [ -f "$1" ] ;;
+	*) return 1 ;;
+	esac
 }
 
 found=0
@@ -76,12 +80,14 @@ partner() {
 
 n=0
 for f in "$dir"/*; do
+	case ${f##*/} in *'-->'*)
+		printf 'evidence-comment: skip %s: "-->" would end its mark\n' "${f##*/}" >&2
+		continue
+		;;
+	esac
 	picture "$f" || continue
 	ext=${f##*.}
 	case ${f##*/} in
-	*'-->'*)
-		printf 'evidence-comment: skip %s: "-->" would end its mark\n' "${f##*/}" >&2
-		;;
 	*-before.[pP][nN][gG] | *-before.[gG][iI][fF])
 		after=$(partner "${f%-before.*}" after "$ext")
 		if [ -n "$after" ]; then
@@ -91,7 +97,10 @@ for f in "$dir"/*; do
 		fi
 		;;
 	*-after.[pP][nN][gG] | *-after.[gG][iI][fF])
-		[ -n "$(partner "${f%-after.*}" before "$ext")" ] || seen "$f" || post --attach "$f"
+		# Skip only the picture after that its picture before takes into a pair.
+		before=$(partner "${f%-after.*}" before "$ext")
+		{ [ -n "$before" ] && [ "$(partner "${f%-after.*}" after "${before##*.}")" = "$f" ]; } ||
+			seen "$f" || post --attach "$f"
 		;;
 	*)
 		seen "$f" && continue

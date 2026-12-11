@@ -12,8 +12,8 @@ note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not revi
 # Visual evidence: the snapshots
 
 Parent: [zendo](zendo.md). Siblings: [Visual evidence](visual-evidence.md), what the reviewer sees
-and the architecturally significant requirements; [The pictures](visual-evidence-pictures.md); and
-[Perception](visual-evidence-perception.md).
+and the architecturally significant requirements; [The pictures](visual-evidence-pictures.md);
+[Perception](visual-evidence-perception.md); and [The guidelines](visual-evidence-guidelines.md).
 
 ## The scenarios
 

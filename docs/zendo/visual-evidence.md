@@ -11,8 +11,9 @@ note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not revi
 # Visual evidence
 
 Parent: [zendo](zendo.md). Siblings: [The pictures](visual-evidence-pictures.md), what one picture
-holds; [The snapshots](visual-evidence-snapshots.md), the scenarios and their files; and
-[Perception](visual-evidence-perception.md), the tests of what the user can notice in time.
+holds; [The snapshots](visual-evidence-snapshots.md), the scenarios and their files;
+[Perception](visual-evidence-perception.md), the tests of what the user can notice in time; and
+[The guidelines](visual-evidence-guidelines.md), their research.
 
 ## What the reviewer sees
 
