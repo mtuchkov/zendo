@@ -43,8 +43,15 @@ pub struct Scanned {
     pub made: Made,
 }
 
-/// Does a scan: it reads the disk and can run git, so it runs away from the UI loop.
+/// Does a scan, with what the view makes of its files: it reads the disk and can run git, so it
+/// runs away from the UI loop.
 pub fn perform(scan: Scan) -> Scanned {
+    answer(scan).with_made()
+}
+
+/// Does a scan, without what the view makes of its files: what a source compares with its last
+/// answer.
+pub fn answer(scan: Scan) -> Scanned {
     let notes_files = scan.notes.as_deref().map(notes_in).unwrap_or_default();
     let (mut files, mut dirs, mut changed) = (Vec::new(), Vec::new(), None);
     match &scan.want {
@@ -55,12 +62,22 @@ pub fn perform(scan: Scan) -> Scanned {
         Want::Changes { worktree } => changed = Some(changes(&scan.root.join(worktree))),
     }
     let named_files = scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect();
-    let made = match &scan.want {
-        Want::Text { .. } => Made::text(&files, &dirs),
-        Want::Worktree { .. } => Made::worktree(&files),
-        Want::Under { .. } | Want::Changes { .. } => Made::default(),
-    };
-    Scanned { scan, files, dirs, notes_files, named_files, changes: changed, made }
+    Scanned { scan, files, dirs, notes_files, named_files, changes: changed, made: Made::default() }
+}
+
+impl Scanned {
+    /// The answer with what its view makes of the files as the scan found them: the text view the
+    /// tree of the files and the folders, a worktree view the tree of the files; both the
+    /// lower-case paths (BUDGET-1). The docs view filters the files first, and the changed view
+    /// has a few: the tree makes them.
+    pub fn with_made(mut self) -> Scanned {
+        self.made = match &self.scan.want {
+            Want::Text { worktree: None } => Made::text(&self.files, &self.dirs),
+            Want::Text { worktree: Some(_) } | Want::Worktree { .. } => Made::worktree(&self.files),
+            Want::Under { .. } | Want::Changes { .. } => Made::default(),
+        };
+        self
+    }
 }
 
 /// The markdown files under `under`, and with `text` the other text files and the folders.
@@ -128,7 +145,7 @@ impl Tree {
         self.ask(root, Want::Under { under: under.to_path_buf(), text: self.view == View::Text })
     }
 
-    fn want(&self, root: &Path) -> Want {
+    pub(super) fn want(&self, root: &Path) -> Want {
         // FILES-79: the text views open each file to see that it is text.
         if self.view == View::Text || self.view == View::Worktree && self.worktree.is_some() {
             return Want::Text { worktree: self.worktree.clone().filter(|_| self.view == View::Worktree) };

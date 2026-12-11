@@ -426,7 +426,7 @@ type Change = (&'static str, fn(&mut Tree));
 fn each_change_shows_in_the_rows() {
     let mut t = Tree { view: View::Text, ..Default::default() };
     let same = |t: &Tree, what: &str| assert_eq!(*t.rows(), *t.make_rows(), "after a change of {what}");
-    let changes: [Change; 14] = [
+    let changes: [Change; 17] = [
         ("the files", |t| t.listing.set(vec!["docs/a.md".into(), "wt/x.md".into(), "b.rs".into()], vec!["docs".into(), "wt".into()])),
         ("the open folders", |t| _ = t.opened.insert("docs".into())),
         ("the filter", |t| t.find = Some("b".into())),
@@ -438,9 +438,12 @@ fn each_change_shows_in_the_rows() {
         ("the notes folder", |t| t.notes = Some("/n".into())),
         ("the open notes folder", |t| _ = t.opened.insert("/n".into())),
         ("the notes files", |t| t.notes_files = vec!["x.md".into()]),
-        ("the worktree", |t| (t.view, t.worktree) = (View::Worktree, Some("wt".into()))),
-        ("the main checkout", |t| (t.view, t.worktree, t.main_checkout) = (View::WorktreeChanged, None, true)),
-        ("the notes view", |t| (t.view, t.notes_view) = (View::Notes, vec![Row { rel: "n.md".into(), name: "n".into(), depth: 0, kind: Kind::File, section: false }])),
+        ("the worktree view", |t| t.view = View::Worktree),
+        ("the worktree", |t| t.worktree = Some("wt".into())),
+        ("the changed view", |t| (t.view, t.worktree) = (View::WorktreeChanged, None)),
+        ("the main checkout", |t| t.main_checkout = true),
+        ("the notes view", |t| t.view = View::Notes),
+        ("the rows of the notes view", |t| t.notes_view = vec![Row { rel: "n.md".into(), name: "n".into(), depth: 0, kind: Kind::File, section: false }]),
     ];
     for (what, change) in changes {
         t.settle();
@@ -449,4 +452,32 @@ fn each_change_shows_in_the_rows() {
         t.settle();
         same(&t, what);
     }
+}
+
+// BUDGET-1: the scan makes what the text and the worktree views need of the files, so that the
+// tree makes nothing of them on the UI thread; the answer that a source compares holds none of it.
+#[test]
+fn the_scan_makes_what_the_view_needs() {
+    let root = repo("made");
+    for (view, worktree) in [(View::Text, None), (View::Worktree, Some(PathBuf::from("svc")))] {
+        let mut t = Tree { view, worktree, ..Default::default() };
+        t.scan_wait(&root);
+        assert!(!t.listing.files().is_empty(), "{view:?}");
+        let made = t.listing.made().clone();
+        assert_ne!(made, Made::default(), "{view:?}");
+        t.listing.make(t.need());
+        assert_eq!(*t.listing.made(), made, "{view:?}: the scan made all that the view needs");
+        let scan = Scan { root: root.clone(), want: t.want(&root), notes: None, named: Vec::new() };
+        assert_eq!(answer(scan).made, Made::default(), "{view:?}: no made in the answer");
+    }
+}
+
+// BUDGET-1: the structure view without main materials shows the docs tree: it needs the tree of
+// the files and the folders.
+#[test]
+fn a_structure_without_main_materials_needs_the_full_tree() {
+    let t = Tree { view: View::Structure, structure: Some(toml::from_str("[[entry]]\npath = \"docs\"\n").unwrap()), ..Default::default() };
+    assert!(t.need().full && !t.need().bare);
+    let t = Tree { view: View::Structure, structure: Some(toml::from_str("[[entry]]\npath = \"docs\"\nmain = true\n").unwrap()), ..Default::default() };
+    assert!(t.need().bare && !t.need().full);
 }

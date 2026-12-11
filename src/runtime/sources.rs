@@ -183,13 +183,14 @@ fn watch_tree(every: Duration, scan: Watched<Scan>, sink: UnboundedSender<Msg>, 
 }
 
 /// One scan: its fact goes to the core when `always`, else when it is new. The scan runs under
-/// the lock, so the order of the facts in the queue is the order of the scans.
+/// the lock, so the order of the facts in the queue is the order of the scans. The source keeps
+/// the answer without what the view makes of it, and makes that only for a fact that goes.
 fn tell_tree(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, always: bool) {
     let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
-    let found = crate::docs::tree::perform(scan);
+    let found = crate::docs::tree::answer(scan);
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());
-        let _ = sink.send(Msg::TreeScanned(Box::new(found)));
+        let _ = sink.send(Msg::TreeScanned(Box::new(found.with_made())));
     }
 }
 

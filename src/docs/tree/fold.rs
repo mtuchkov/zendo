@@ -43,6 +43,50 @@ impl Tree {
     }
 }
 
+/// The folders and main materials that are open, and the number of their changes: the rows of
+/// the tree compare the number, not the folders (BUDGET-1). Its methods are the only ways to
+/// change them.
+#[derive(Debug, Default)]
+pub struct Opened {
+    set: BTreeSet<PathBuf>,
+    rev: u64,
+}
+
+impl std::ops::Deref for Opened {
+    type Target = BTreeSet<PathBuf>;
+
+    fn deref(&self) -> &BTreeSet<PathBuf> {
+        &self.set
+    }
+}
+
+impl Opened {
+    pub fn insert(&mut self, folder: PathBuf) -> bool {
+        self.rev += 1;
+        self.set.insert(folder)
+    }
+
+    pub fn remove(&mut self, folder: &Path) -> bool {
+        self.rev += 1;
+        self.set.remove(folder)
+    }
+
+    pub fn extend(&mut self, folders: impl IntoIterator<Item = PathBuf>) {
+        self.rev += 1;
+        self.set.extend(folders);
+    }
+
+    pub fn clear(&mut self) {
+        self.rev += 1;
+        self.set.clear();
+    }
+
+    /// The number of changes.
+    pub fn rev(&self) -> u64 {
+        self.rev
+    }
+}
+
 /// The folders that hold `rel`, from its parent up; without the root.
 fn folders_above(rel: &Path) -> impl Iterator<Item = PathBuf> + '_ {
     rel.ancestors().skip(1).filter(|d| !d.as_os_str().is_empty()).map(Path::to_path_buf)

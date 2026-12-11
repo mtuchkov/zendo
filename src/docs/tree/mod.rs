@@ -101,7 +101,7 @@ pub struct Tree {
     /// The repo root of the last scan.
     pub root: PathBuf,
     /// The folders and main materials that are open; each one starts closed (FILES-56).
-    pub opened: BTreeSet<PathBuf>,
+    opened: fold::Opened,
     pub sel: usize,
     pub scroll: usize,
     pub scanned: Option<Instant>,
@@ -146,7 +146,7 @@ impl Default for Tree {
             listing: Listing::default(),
             shown: None,
             root: PathBuf::new(),
-            opened: BTreeSet::new(),
+            opened: fold::Opened::default(),
             sel: 0,
             scroll: 0,
             scanned: None,
@@ -181,7 +181,7 @@ pub mod worktree;
 pub use worktree::ChangeKind;
 pub use listing::Made;
 use listing::{Listing, Node};
-pub use scan::{Scan, Scanned, Want, is_text, perform};
+pub use scan::{Scan, Scanned, Want, answer, is_text, perform};
 pub use sections::section_id;
 
 impl Tree {

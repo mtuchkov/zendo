@@ -15,7 +15,8 @@ pub(super) struct Inputs<'a> {
     view: View,
     find: Option<Cow<'a, str>>,
     find_regex: bool,
-    opened: Cow<'a, BTreeSet<PathBuf>>,
+    /// The number of changes of the open folders.
+    opened: u64,
     worktree: Cow<'a, Option<PathBuf>>,
     main_checkout: bool,
     structure: Cow<'a, Option<Structure>>,
@@ -33,7 +34,7 @@ impl Inputs<'_> {
             view,
             find: find.map(|f| Cow::Owned(f.into_owned())),
             find_regex,
-            opened: Cow::Owned(opened.into_owned()),
+            opened,
             worktree: Cow::Owned(worktree.into_owned()),
             main_checkout,
             structure: Cow::Owned(structure.into_owned()),
@@ -69,9 +70,10 @@ impl Tree {
 
     /// What the view needs of the files: the tree of the folders and the files, the tree of the
     /// files, and while the filter is on, the lower-case paths.
-    fn need(&self) -> Need {
-        let full = matches!(self.view, View::Docs | View::Text);
-        Need { full, bare: !full && self.view != View::Notes, lower: self.find.is_some() }
+    pub(super) fn need(&self) -> Need {
+        let (sections, notes) = (self.structured().is_some(), self.view == View::Notes);
+        let bare = self.view.is_worktree() || sections;
+        Need { full: !bare && !notes, bare, lower: self.find.is_some() }
     }
 
     pub(super) fn inputs(&self) -> Inputs<'_> {
@@ -80,7 +82,7 @@ impl Tree {
             view: self.view,
             find: self.find.as_deref().map(Cow::Borrowed),
             find_regex: self.find_regex,
-            opened: Cow::Borrowed(&self.opened),
+            opened: self.opened.rev(),
             worktree: Cow::Borrowed(&self.worktree),
             main_checkout: self.main_checkout,
             structure: Cow::Borrowed(&self.structure),
