@@ -39,6 +39,8 @@ fn app_on(root: &Path, machine: impl FnOnce(zendo::core::app::Machine) -> zendo:
         locks: root.join("locks"),
         answers: Some(root.join("answers.json")),
         zendo: Some(env!("CARGO_BIN_EXE_zendo-mock-cli").into()),
+        // As the start of zendo: the questions whose yes did not persist (CMD-33).
+        ask_again: zendo::setup::answers::Answers::at(root.join("answers.json"), root.join("locks")).retries(),
         ..zendo::runtime::machine()
     };
     let mut a = App::on_machine(cfg, machine(base)).unwrap();
@@ -278,5 +280,49 @@ async fn no_codex_no_question_after_the_upgrade() {
     assert!(!popup(&a), "no question about Codex");
     assert!(!root.join("codex-home").exists());
     a.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CMD-33: a yes whose record failed leaves a mark: the next start asks again, with no start of
+// Codex.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_record_asks_again_at_the_next_start() {
+    let (root, _config, mut a) = codex_app("codex-hooks-retry", Some("model = [\n"));
+    ctrl(&mut a, 'o');
+    wait(&mut a, popup);
+    typ(&mut a, "y");
+    wait(&mut a, |a| a.terminal_text(0).contains("resume s1"));
+    a.stop_all();
+    drop(a);
+    let mut b = again(&root);
+    wait(&mut b, popup);
+    b.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CMD-33: a mark whose state is fine now, a recorded trust and a working recipe, asks nothing and
+// goes; a mark of the recipe whose recipe does not work asks in a popup.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mark_asks_only_while_its_state_is_not_fine() {
+    let (root, config, a) = codex_app("codex-hooks-retry-fine", Some(USER));
+    drop(a);
+    zendo::setup::codex_trust::record(&root.join("locks"), &config).unwrap();
+    let recipes = root.join("terminal-fonts.toml");
+    std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
+    let answers = zendo::setup::answers::Answers::at(root.join("answers.json"), root.join("locks"));
+    answers.mark_retry(zendo::setup::answers::CODEX_TRUST).unwrap();
+    answers.mark_retry(zendo::setup::answers::FONT_RECIPE).unwrap();
+    let with_fonts = |m: zendo::core::app::Machine| zendo::core::app::Machine { fonts: (Vec::new(), root.join("terminal-fonts.toml"), "test-term".into()), ..m };
+    let mut b = app_on(&root, with_fonts);
+    wait(&mut b, |_| answers.retries().is_empty());
+    assert!(!popup(&b) && !recipe_popup(&b));
+    b.stop_all();
+    drop(b);
+    std::fs::remove_file(&recipes).unwrap();
+    answers.mark_retry(zendo::setup::answers::FONT_RECIPE).unwrap();
+    let mut c = app_on(&root, with_fonts);
+    wait(&mut c, recipe_popup);
+    assert!(!popup(&c), "the trust is fine");
+    c.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

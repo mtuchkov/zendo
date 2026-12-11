@@ -128,7 +128,7 @@ fn the_recipe_question_comes_again_only_for_another_terminal() {
     let d = folder("again");
     let recipes = d.join("terminal-fonts.toml");
     let agent = mock(&d, &recipes, "[test-term]\nescape = \"x{font}\"");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"));
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
     let s = Session { answers: &answers, ..session(&d, &recipes) };
     let found = |_: &str| Some(agent.clone());
     let o = Out::new();
@@ -148,7 +148,7 @@ fn a_working_recipe_forgets_the_no() {
     let d = folder("forget");
     let recipes = d.join("terminal-fonts.toml");
     let agent = mock(&d, &recipes, "[test-term]\nescape = \"x{font}\"");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"));
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
     let s = Session { answers: &answers, ..session(&d, &recipes) };
     let found = |_: &str| Some(agent.clone());
     let o = Out::new();
@@ -159,5 +159,23 @@ fn a_working_recipe_forgets_the_no() {
     assert_eq!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &found), Step::Works, "the no went: the question came, and the agent ran");
     std::fs::remove_file(&recipes).unwrap();
     assert_eq!(recipe_step(&o, &mut "n\n".as_bytes(), true, &s, &found), Step::Declined, "a yes is not kept: the question came");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// CMD-33: a yes after which the recipe of the terminal does not work leaves a mark, so that zendo
+// asks again at its next start; a working recipe drops it.
+#[test]
+fn a_recipe_that_does_not_work_after_yes_leaves_a_mark() {
+    let d = folder("mark");
+    let recipes = d.join("terminal-fonts.toml");
+    let agent = mock(&d, &recipes, "[other-term]\nescape = \"x{font}\"");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let s = Session { answers: &answers, ..session(&d, &recipes) };
+    let o = Out::new();
+    assert_ne!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &|_| Some(agent.clone())), Step::Works);
+    assert_eq!(answers.retries(), [crate::setup::answers::FONT_RECIPE]);
+    std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
+    assert_eq!(recipe_step(&o, &mut "".as_bytes(), true, &s, &|_| None), Step::Works);
+    assert!(answers.retries().is_empty());
     let _ = std::fs::remove_dir_all(&d);
 }

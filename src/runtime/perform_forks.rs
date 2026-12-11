@@ -28,7 +28,7 @@ pub fn perform(ask: ForkAsk, root: &Path) -> Vec<Msg> {
 pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
     use crate::core::codex_trust::{Ask, Told};
     use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
-    let answers = |path: Option<PathBuf>| path.map_or_else(Answers::none, Answers::at);
+    let answers = |path: Option<PathBuf>| path.map_or_else(Answers::none, |p| Answers::at(p, locks.to_path_buf()));
     let told = match ask {
         Ask::Check { config, needs_home: true, .. } if !config.parent().is_some_and(Path::is_dir) => Told::NoCodex,
         Ask::Check { config, answers: path, .. } => {
@@ -36,12 +36,22 @@ pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
             let (trusted, state, kept) = (crate::setup::codex_trust::trusts(&text), crate::setup::codex_trust::state(&text), answers(path));
             if trusted {
                 let _ = kept.forget(CODEX_TRUST);
+                let _ = kept.drop_retry(CODEX_TRUST);
             }
             Told::Checked { trusted, said_no: kept.said_no(CODEX_TRUST, &state), state }
         }
-        Ask::Record { config } => Told::Recorded { error: crate::setup::codex_trust::record(locks, &config).err().map(|e| e.to_string()) },
-        Ask::Remember { answers: path, question, state, yes } => {
-            let _ = Answers::at(path).remember(question, &state, yes);
+        Ask::Record { config, answers: path } => {
+            let error = crate::setup::codex_trust::record(locks, &config).err().map(|e| e.to_string());
+            // A yes that did not persist comes again at the next start (CMD-33).
+            let _ = if error.is_some() { answers(path).mark_retry(CODEX_TRUST) } else { answers(path).drop_retry(CODEX_TRUST) };
+            Told::Recorded { error }
+        }
+        Ask::Answered { answers: path, question, state, no } => {
+            let kept = Answers::at(path, locks.to_path_buf());
+            if no {
+                let _ = kept.remember(question, &state, false);
+            }
+            let _ = kept.drop_retry(question);
             return Vec::new();
         }
         Ask::Recipe { answers: path, recipes, terminal } => {
@@ -49,6 +59,7 @@ pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
             let works = crate::setup::fonts::recipe::works(&recipes, &terminal);
             if works {
                 let _ = kept.forget(FONT_RECIPE);
+                let _ = kept.drop_retry(FONT_RECIPE);
             }
             Told::Recipe { works, said_no: kept.said_no(FONT_RECIPE, &state), state, terminal }
         }

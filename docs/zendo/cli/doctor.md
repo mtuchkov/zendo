@@ -55,14 +55,14 @@ question is about, and asks again only when that state changes (CMD-32): for the
 hooks of zendo, the hooks, their hashes and the records of trust in the config of the agent; for
 the variables of a profile, the profile and its error; for the font recipe, the terminal. A yes
 persists as its result, the record of the trust or the font recipe; a recipe that does not work
-counts as not persisted, and its question comes again (CMD-33).
+counts as not persisted, and its question comes again in a popup when zendo starts next (CMD-33).
 
 ## Detailed requirements
 
 | ID     | Pattern | Requirement                                                                                                                                                                                  | Source           |
 | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | CMD-32 | Event   | When the user answers a question of doctor or of the trust of the hooks of zendo, the system shall not ask it again until the state that it asks about changes. | User, 2026-12-10 |
-| CMD-33 | Unwanted | If the system cannot persist an answer of the user, then the system shall ask the question again the next time that it would ask it, not at once. | User, 2026-12-10 |
+| CMD-33 | Unwanted | If the system cannot persist an answer of the user, then the system shall ask the question again when zendo starts next. | User, 2026-12-10 |
 | CMD-7  | Event   | When the user runs `zendo doctor --live`, the system shall send one short prompt to Claude and show the answer.                                                                              | Design           |
 | CMD-15 | Event   | When the user runs `zendo doctor --fix`, the system shall do each repair that needs no agent and no answer of the user, on the machine and in the repository, and report each file that it changes; the record of the trust of the hooks of zendo in the Codex config asks the user (CODEXCLI-10, CODEXCLI-11). | User, 2026-11-14; User, 2026-12-10 |
 

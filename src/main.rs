@@ -284,7 +284,8 @@ fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, Strin
     let codex = Some(zendo::setup::codex_trust::home(&std::env::vars().collect(), &PathBuf::from(std::env::var_os("HOME").unwrap_or_default())));
     let data = zendo::setup::config::data_dir();
     let (answers, after_upgrade) = (Some(data.join("answers.json")), zendo::setup::answers::take_upgrade_mark(&data));
-    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), codex, answers, zendo: zendo::setup::exe::exe(), after_upgrade, ..zendo::runtime::machine() }
+    let ask_again = zendo::setup::answers::Answers::of_machine().retries();
+    zendo::core::app::Machine { fonts, board, measured, locks: zendo::atomic::user_locks(), dev: zendo::setup::exe::dev_build(), codex, answers, zendo: zendo::setup::exe::exe(), after_upgrade, ask_again, ..zendo::runtime::machine() }
 }
 
 #[cfg(test)]

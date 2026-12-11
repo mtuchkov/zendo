@@ -26,11 +26,16 @@ fn check(app: &mut App, cmds: &mut Commands, needs_home: bool) {
     cmds.push(Cmd::Codex(Ask::Check { config, answers: app.machine.codex.answers.clone(), needs_home }));
 }
 
-/// A start after the upgrade of the top bar: look at the trust of the hooks of zendo and at the
-/// font recipe of the terminal, whose questions the upgrade skipped (CMD-31).
-pub(crate) fn after_upgrade(app: &mut App, cmds: &mut Commands, recipes: PathBuf, terminal: String) {
-    check(app, cmds, true);
-    cmds.push(Cmd::Codex(Ask::Recipe { answers: app.machine.codex.answers.clone(), recipes, terminal }));
+/// The questions of a start: after the upgrade of the top bar, the ones that it skipped (CMD-31),
+/// and the ones whose yes did not persist (CMD-33). `trust` looks at the trust of the hooks of
+/// zendo, only on a machine with a Codex home; `recipe` at the font recipe of the terminal.
+pub(crate) fn ask_at_start(app: &mut App, cmds: &mut Commands, (trust, recipe): (bool, bool), recipes: PathBuf, terminal: String) {
+    if trust {
+        check(app, cmds, true);
+    }
+    if recipe {
+        cmds.push(Cmd::Codex(Ask::Recipe { answers: app.machine.codex.answers.clone(), recipes, terminal }));
+    }
 }
 
 /// What the runtime found on the machine, or did to it.
@@ -51,11 +56,11 @@ pub(crate) fn told(app: &mut App, cmds: &mut Commands, told: Told) {
     }
 }
 
-/// Keep a no to `question` for `state`, when zendo keeps answers. A yes leaves its own mark: a
-/// record of trust, or a working recipe (CMD-32).
-fn remember_no(app: &App, cmds: &mut Commands, question: &'static str, state: String) {
+/// The user answered `question` about `state`: a no is kept (CMD-32); a yes leaves its own mark,
+/// a record of trust or a working recipe, or a new mark when it does not persist (CMD-33).
+fn answered(app: &App, cmds: &mut Commands, question: &'static str, state: String, no: bool) {
     if let Some(answers) = app.machine.codex.answers.clone() {
-        cmds.push(Cmd::Codex(Ask::Remember { answers, question, state, yes: false }));
+        cmds.push(Cmd::Codex(Ask::Answered { answers, question, state, no }));
     }
 }
 
@@ -63,16 +68,18 @@ fn remember_no(app: &App, cmds: &mut Commands, question: &'static str, state: St
 pub(crate) fn answer(app: &mut App, cmds: &mut Commands, answer: Answer) {
     let Some(state) = app.machine.codex.answer() else { return };
     match (answer, app.machine.codex.config().cloned()) {
+        // The record drops the mark of the question, or sets it when it fails (CMD-33).
         (Answer::Trust, Some(config)) => {
             app.machine.codex.set_busy(true);
-            cmds.push(Cmd::Codex(Ask::Record { config }));
+            cmds.push(Cmd::Codex(Ask::Record { config, answers: app.machine.codex.answers.clone() }));
         }
         (Answer::InCodex, _) => {
+            answered(app, cmds, CODEX_TRUST, state, false);
             review_in_codex(app, cmds, "");
             start_waiting(app, cmds, false);
         }
         _ => {
-            remember_no(app, cmds, CODEX_TRUST, state);
+            answered(app, cmds, CODEX_TRUST, state, true);
             start_waiting(app, cmds, false);
         }
     }
@@ -83,8 +90,9 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, answer: Answer) {
 /// for the terminal (CMD-32).
 pub(crate) fn answer_recipe(app: &mut App, cmds: &mut Commands, yes: bool) {
     let Some((state, terminal)) = app.machine.codex.answer_recipe() else { return };
+    answered(app, cmds, FONT_RECIPE, state, !yes);
     if !yes {
-        return remember_no(app, cmds, FONT_RECIPE, state);
+        return;
     }
     let line = format!("ZENDO_TERMINAL={} {} setup fonts", quote(&terminal), quote(&app.machine.codex.zendo.display().to_string()));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Put { command: line, run: true }));

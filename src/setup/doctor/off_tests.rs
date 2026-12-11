@@ -93,7 +93,7 @@ fn doctor_names_the_problems_of_the_profile_file() {
 fn doctor_asks_about_the_profile_again_only_when_its_error_changes() {
     let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-off-answers-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&d);
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"));
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
     let ask = |env: &config::AgentEnv, typed: &str| {
         let (mut input, mut out) = (typed.as_bytes(), Vec::new());
         let off = agents_off(env, true, Some(Terminal { input: &mut input, out: &mut out }), &answers);

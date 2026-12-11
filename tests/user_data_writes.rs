@@ -111,7 +111,7 @@ const RENAMES: [(&str, &str); 11] = [
     ("src/runtime/perform_files.rs", "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name"),
     ("src/runtime/perform.rs", "the files of zendo itself in .zendo: the state and the index of the logs"),
     ("src/setup/logs.rs", "the index of the logs of zendo"),
-    ("src/setup/answers.rs", "the answers of the user to the questions of zendo and the mark of the upgrade of the top bar, files of zendo itself in its data folder (CMD-31, CMD-32)"),
+    ("src/setup/answers.rs", "the mark of the upgrade of the top bar, a file of zendo itself in its data folder (CMD-31); the answers go through atomic::update"),
     ("src/setup/fonts/install.rs", "the font files that zendo installs, with a temporary file and a rename"),
     ("src/board/beats.rs", "the heartbeats of the sessions on the message board"),
     ("src/board/journal.rs", "the compaction of the journal of the message board (ADR 0021)"),

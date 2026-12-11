@@ -25,6 +25,7 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
     if crate::setup::codex_trust::is_trusted(&config) {
         // The record of trust is the memory of a yes; a no from before no longer counts (CMD-32).
         let _ = answers.forget(CODEX_TRUST);
+        let _ = answers.drop_retry(CODEX_TRUST);
         return o.ok("Codex hooks", "Codex trusts the hooks of zendo");
     }
     let state = crate::setup::codex_trust::state(&std::fs::read_to_string(&config).unwrap_or_default());
@@ -39,8 +40,15 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
         return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: not recorded");
     }
     match crate::setup::codex_trust::record(locks, &config) {
-        Ok(()) => o.ok("Codex hooks", format!("recorded the trust of the hooks of zendo in {}", config.display())),
-        Err(e) => o.fail("Codex hooks", format!("could not record the trust of the hooks of zendo in {}: {e}", config.display())),
+        Ok(()) => {
+            let _ = answers.drop_retry(CODEX_TRUST);
+            o.ok("Codex hooks", format!("recorded the trust of the hooks of zendo in {}", config.display()));
+        }
+        Err(e) => {
+            // The yes did not persist: zendo asks again at its next start (CMD-33).
+            let _ = answers.mark_retry(CODEX_TRUST);
+            o.fail("Codex hooks", format!("could not record the trust of the hooks of zendo in {}: {e}", config.display()));
+        }
     }
 }
 

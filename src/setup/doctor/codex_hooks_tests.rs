@@ -66,7 +66,7 @@ fn no_codex_no_line() {
 #[test]
 fn fix_asks_again_only_when_the_state_changes() {
     let (d, env) = home("again");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"));
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
     let config = d.join("codex/config.toml");
     std::fs::write(&config, "model = \"gpt\"\n").unwrap();
     let mut asked = 0;
@@ -86,7 +86,7 @@ fn fix_asks_again_only_when_the_state_changes() {
 #[test]
 fn a_removed_trust_is_asked_for_again() {
     let (d, env) = home("removed");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"));
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
     let config = d.join("codex/config.toml");
     std::fs::write(&config, "model = \"gpt\"\n").unwrap();
     let mut o = Out::new();
@@ -105,7 +105,7 @@ fn a_removed_trust_is_asked_for_again() {
 #[test]
 fn a_kept_no_goes_when_the_hooks_are_trusted() {
     let (d, env) = home("no-then-trust");
-    let answers = crate::setup::answers::Answers::at(d.join("answers.json"));
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
     let config = d.join("codex/config.toml");
     std::fs::write(&config, "model = \"gpt\"\n").unwrap();
     let mut o = Out::new();
@@ -116,4 +116,21 @@ fn a_kept_no_goes_when_the_hooks_are_trusted() {
     let mut asked = 0;
     codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || { asked += 1; false }), &mut o);
     assert_eq!(asked, 1, "the trust went: the question comes again");
+}
+
+// CMD-33: a yes whose record fails leaves a mark, so that zendo asks again at its next start; a
+// check that finds the trust drops it.
+#[test]
+fn a_failed_record_leaves_a_mark() {
+    let (d, env) = home("failed");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    let config = d.join("codex/config.toml");
+    std::fs::write(&config, "model = [\n").unwrap();
+    let mut o = Out::new();
+    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || true), &mut o);
+    assert_eq!(answers.retries(), [crate::setup::answers::CODEX_TRUST]);
+    std::fs::write(&config, "").unwrap();
+    crate::setup::codex_trust::record(&d.join("locks"), &config).unwrap();
+    codex_hooks(&env, &d.join("locks"), &answers, Fix::No, &mut o);
+    assert!(answers.retries().is_empty());
 }

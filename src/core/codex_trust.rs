@@ -17,10 +17,12 @@ pub enum Ask {
     /// Does the Codex config trust the hooks of zendo, and did the user say no for its state? With
     /// `needs_home`, as after an upgrade, a machine without a Codex home has no question (CMD-31).
     Check { config: PathBuf, answers: Option<PathBuf>, needs_home: bool },
-    /// Record the trust of the hooks of zendo in the Codex config (CODEXCLI-7).
-    Record { config: PathBuf },
-    /// Keep the answer `yes` to `question` for the state `state` in the file `answers` (CMD-32).
-    Remember { answers: PathBuf, question: &'static str, state: String, yes: bool },
+    /// Record the trust of the hooks of zendo in the Codex config (CODEXCLI-7); a record that fails
+    /// leaves a mark in the file `answers`, so that the next start asks again (CMD-33).
+    Record { config: PathBuf, answers: Option<PathBuf> },
+    /// The user answered `question` about `state`: keep a `no` (CMD-32), and drop the mark of the
+    /// question in the file `answers` (CMD-33).
+    Answered { answers: PathBuf, question: &'static str, state: String, no: bool },
     /// Does the font recipe of `terminal` in `recipes` work, and did the user say no for it?
     Recipe { answers: Option<PathBuf>, recipes: PathBuf, terminal: String },
 }

@@ -68,6 +68,8 @@ pub struct Machine {
     pub zendo: Option<PathBuf>,
     /// This start follows the upgrade of the top bar: the questions that it skipped come (CMD-31).
     pub after_upgrade: bool,
+    /// The questions whose yes did not persist: they come again at this start (CMD-33).
+    pub ask_again: Vec<String>,
 }
 
 /// The first model, and the commands that bring the rest: the saved state, the documents,
@@ -82,7 +84,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
-    let Machine { version, dates, fonts, board, measured, dev, codex, answers, zendo, after_upgrade, .. } = machine;
+    let Machine { version, dates, fonts, board, measured, dev, codex, answers, zendo, after_upgrade, ask_again, .. } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
@@ -141,17 +143,19 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     if connect {
         crate::core::app::chat::ensure_agent(&mut app, cmds);
     }
-    place(&mut app, cmds, fonts, board, after_upgrade);
+    place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
     let first = crate::core::app::step::finish(&mut app, std::mem::take(cmds));
     (app, first)
 }
 
 /// The fonts of the machine go to the font list, and the message board between the sessions
 /// opens (ADR 0021), with nothing to send.
-fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, after_upgrade: bool) {
-    if after_upgrade {
-        crate::core::app::cli::codex_hooks::after_upgrade(app, cmds, recipes.clone(), terminal.clone());
-    }
+fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, (after_upgrade, again): (bool, &[String])) {
+    // After the upgrade of the top bar, the questions that it skipped (CMD-31); else the ones whose
+    // yes did not persist (CMD-33).
+    let asks = |question: &str| after_upgrade || again.iter().any(|q| q == question);
+    let (trust, recipe) = (asks(crate::setup::answers::CODEX_TRUST), asks(crate::setup::answers::FONT_RECIPE));
+    crate::core::app::cli::codex_hooks::ask_at_start(app, cmds, (trust, recipe), recipes.clone(), terminal.clone());
     app.font_tip.update(fonts::Msg::Place { dirs, recipes, terminal });
     if let Some((dir, repo)) = board {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Open { dir, repo }));

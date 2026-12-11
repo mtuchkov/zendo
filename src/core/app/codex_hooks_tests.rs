@@ -36,3 +36,18 @@ fn every_start_waits_for_the_answer() {
     answer(&mut app, &mut cmds, Answer::No);
     assert!((0..3).all(|n| app.agent.cli().running(n)), "each start goes after the answer");
 }
+
+// CMD-33: the answer *trust* goes to the runtime as the record alone: the record drops the mark of
+// the question or sets it, and no other write of the answers can come after it and undo it.
+#[test]
+fn trust_sends_the_record_alone() {
+    let mut app = app();
+    app.machine.codex = CodexTrust::of(Some(PathBuf::from("/codex/config.toml")), Some(PathBuf::from("/data/answers.json")), PathBuf::from("zendo"));
+    let mut cmds = Commands::default();
+    assert!(waits(&mut app, &mut cmds, 0, None));
+    told(&mut app, &mut cmds, Told::Checked { trusted: false, state: "s".into(), said_no: false });
+    let mut cmds = Commands::default();
+    answer(&mut app, &mut cmds, Answer::Trust);
+    let codex: Vec<&Cmd> = cmds.root.iter().filter(|c| matches!(c, Cmd::Codex(_))).collect();
+    assert!(matches!(codex[..], [Cmd::Codex(Ask::Record { .. })]), "{codex:?}");
+}
