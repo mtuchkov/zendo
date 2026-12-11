@@ -48,7 +48,7 @@ fn the_keyboard_protocol_comes_as_a_message() {
     assert!(app.keys.legacy);
 }
 
-// WORK-18, PROFILE-14: `auto_recap = false` turns the automatic recaps off, and so does an error of
+// WORK-18, WORK-19, PROFILE-14: `auto_recap = false` turns the automatic recaps off, and so does an error of
 // `auto_recap` in any file of the run, over a `true` of an earlier file; by default they are on.
 #[test]
 fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {

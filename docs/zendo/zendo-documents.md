@@ -22,12 +22,14 @@ part of zendo.
 | [Note to spec](note-to-spec.md)              | `[ → spec ]` or `s`: the agent turns a note into specifications |
 | [New note in a float](float.md)              | `alt-n`: a new note in a float over the open file, without distraction |
 | [Title of a new note](float-title.md)        | The name model writes the title of the note in the float      |
-| [Find](find.md)                              | `alt-/`: recent files, search by path and text, the preview   |
+| [Find](find.md)                              | `alt-/`: recent files, search                                 |
+| [Find: preview](find-preview.md)             | preview, keys                                                 |
+| [Find: selection](find-selection.md)         | selection as query                                            |
 | [Find: modes](find-modes.md)                 | Notes, Docs, Code and All modes; `tab`; the `/` key           |
 | [Find: tags and IDs](find-ids.md)            | `#`: tags and requirement IDs in docs and code                |
 | [Find: background](find-background.md)       | search off the UI thread with the ripgrep crates; All merge   |
 | [Find: regex](find-regex.md)                 | `[.*]` and `alt-r` in the find panel and the tree filter      |
-| [Find: code](find-code.md)                   | code text and `[find]` rules                                  |
+| [Find: code](find-code.md)                   | code text, `[find]` rules                                     |
 | [Find: sort](find-sort.md)                   | rank and dir, `alt-s`                                         |
 | [Find: pages](find-pages.md)                 | pages of dir                                                  |
 | [Notes repo](notes-repo.md)                  | Notes in a private git repo, in sync between machines         |
@@ -41,7 +43,7 @@ part of zendo.
 | [The file of a profile](profile-files.md) | `~/.zendo/profiles/<name>.toml` over the config; strict and other settings |
 | [Errors of the settings of a profile](profile-errors.md) | Which settings fall back on an error, which are strict, the red message and doctor |
 | [Repository settings](repo-config.md)        | `zendo.toml`, overrides                                       |
-| [Repository consent](repo-consent.md)        | asking before a team file counts                              |
+| [Repository consent](repo-consent.md)        | consent to team files                                         |
 | [Trusted folders](trust.md)                  | The question before zendo uses a repository, `trusted_dirs`     |
 | [Records of the trust](trust-records.md)     | Whose trust a record is, and what zendo says when it finds one  |
 | [Questions of the agent](questions.md)       | Which tool calls zendo allows, the quick action in the chat, a command in a terminal |

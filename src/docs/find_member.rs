@@ -58,7 +58,15 @@ impl PathQuery {
 
     /// The path `shown`, from the root of the repository, matches.
     pub fn matches(&self, shown: &str) -> bool {
-        let low = || shown.to_lowercase();
-        self.re.as_ref().map_or_else(|| self.words.iter().all(|w| low().contains(w.as_str())), |r| r.is_match(shown))
+        match &self.re {
+            Some(r) => r.is_match(shown),
+            None => self.matches_lower(&shown.to_lowercase()),
+        }
+    }
+
+    /// The path `low`, in lower case, matches: the search by path of each key makes no new string
+    /// for each file (FIND-36). The expression of `[.*]` matches without regard to letter case.
+    pub fn matches_lower(&self, low: &str) -> bool {
+        self.re.as_ref().map_or_else(|| self.words.iter().all(|w| low.contains(w.as_str())), |r| r.is_match(low))
     }
 }

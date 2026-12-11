@@ -22,6 +22,20 @@ impl Setting {
         }
     }
 
+    /// The setting as it goes into its file, over the settings of the run that `run` reads: a list
+    /// goes into a file as a whole, so a decline keeps the extensions that the run declines
+    /// already, also those that another file declines (SYNTAX-4, REPO-3).
+    pub fn over_run(&self, run: impl FnOnce() -> UserConfig) -> Setting {
+        match self {
+            Setting::Declined(exts) => {
+                let mut all = run().highlight.and_then(|h| h.declined).unwrap_or_default();
+                all.extend(exts.iter().cloned());
+                Setting::Declined(all)
+            }
+            other => other.clone(),
+        }
+    }
+
     /// The key of the setting in the config file.
     pub fn key(&self) -> &'static str {
         match self {

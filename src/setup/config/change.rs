@@ -68,12 +68,15 @@ pub fn left_backup(path: &Path) -> Option<String> {
 }
 
 /// The messages of the backups that writes of zendo left beside the config `config`, the keymap
-/// file that it names, the profile files, the recipes of the fonts and the files that the recipes
-/// write (WRITE-23, FAIL-7, A3R-12): for the start and for `zendo doctor`. The backup of a write
-/// that a second zendo runs now, under its lock in `locks`, is not left.
+/// file that it names, the profile files, the overrides files, the recipes of the fonts and the
+/// files that the recipes write (WRITE-23, FAIL-7, A3R-12, REPO-3): for the start and for `zendo
+/// doctor`. The backup of a write that a second zendo runs now, under its lock in `locks`, is not
+/// left.
 pub fn left_backups(locks: &Path, config: &Path) -> Vec<String> {
     let keymap = super::UserConfig::load_from(config).keymap_path();
-    let files = std::iter::once(config.to_path_buf()).chain(keymap).chain(profile_files(config)).chain(recipe_files(config));
+    let settings = [config.to_path_buf(), super::repo_file::overrides_file(config)].into_iter().chain(keymap);
+    let folders = ["profiles", "overrides"].into_iter().flat_map(|f| toml_files(&config.with_file_name(f)));
+    let files = settings.chain(folders).chain(recipe_files(config));
     files.filter_map(|f| left_of(locks, &f, &|| ())).collect()
 }
 
@@ -89,10 +92,10 @@ pub(super) fn left_of(locks: &Path, file: &Path, between: &dyn Fn()) -> Option<S
     left_backup(file)
 }
 
-/// The profile files beside the config, also one of which only the backup `name~~` is there.
-fn profile_files(config: &Path) -> std::collections::BTreeSet<PathBuf> {
-    let folder = config.with_file_name("profiles");
-    let names = std::fs::read_dir(&folder).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+/// The settings files of the folder `folder`, the profile files or the overrides files of the
+/// profiles, also one of which only the backup `name~~` is there.
+fn toml_files(folder: &Path) -> std::collections::BTreeSet<PathBuf> {
+    let names = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
     names.map(|n| n.strip_suffix("~~").map(str::to_string).unwrap_or(n)).filter(|n| n.ends_with(".toml")).map(|n| folder.join(n)).collect()
 }
 

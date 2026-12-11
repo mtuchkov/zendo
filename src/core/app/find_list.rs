@@ -1,10 +1,9 @@
 //! The lists of the find panel: the modes, the recent files, the matches by path and in the text,
 //! and All as the merge of the other three (FIND-2, FIND-9, FIND-28 to FIND-31, FIND-42).
 use super::*;
-use crate::docs::find_member::{self, PathQuery, is_md};
+use crate::docs::find_member::{self, is_md};
 use crate::docs::find_rules::Order;
 use std::cmp::Reverse;
-use std::collections::HashSet;
 
 #[path = "find_dir.rs"]
 mod dir;
@@ -92,9 +91,10 @@ pub(crate) fn make_find_list(app: &mut App, cmds: &mut Commands) {
     if rank {
         mine.sort_by(|a, b| (a.key, &a.path).cmp(&(b.key, &b.path)));
     }
+    let last = mine.last().map(|r| r.path.clone());
     let items = mine.into_iter().filter_map(|r| find_item(app, r, &wanted)).collect::<Vec<_>>();
     let wanted = wanted.into_inner().into_iter().collect();
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, cut, items, wanted }));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(super::FindMsg::Listed { counts, cut, items, wanted, last }));
 }
 
 /// The files whose title the list lacks while it is made: the model asks for them.
@@ -105,11 +105,11 @@ pub(crate) fn notes_dirs(app: &App) -> Vec<PathBuf> {
     std::iter::once(app.cfg.notes_dir.clone()).chain(crate::core::app::info::repo_notes_outside(app)).collect()
 }
 
-/// The modes Notes, Docs and Code that take the file `p`, with the path `shown`, each with
-/// whether it takes its text too (FIND-49, FIND-51 to FIND-53).
-fn modes_of(app: &App, p: &Path, shown: &str) -> [Option<bool>; 3] {
+/// The modes Notes, Docs and Code that take the file `p`, each with whether it takes its text too
+/// (FIND-49, FIND-51 to FIND-53).
+fn modes_of(app: &App, p: &Path) -> [Option<bool>; 3] {
     let find = app.docs.files().find();
-    find_member::modes_of(find.rules(), find.code(), &notes_dirs(app), p, shown)
+    find.modes_of(p, &find.shown(p))
 }
 
 /// The modes of `modes` that take the file, split into those that still have room under the limit
@@ -119,19 +119,19 @@ fn room(modes: [Option<bool>; 3], per_mode: &[usize; 3], limit: usize, text: boo
     (0..3).filter(|&m| modes[m].is_some_and(|t| t || !text)).partition(|&m| per_mode[m] < limit)
 }
 
-/// The rows of rank, with the modes that show each (FIND-61, FIND-72).
+/// The rows of rank of the query of the list, with the modes that show each: an empty query lists
+/// the recent files, `?` nothing; a query of the text by path and by text, an ID or a tag by text
+/// in each mode that has the file (FIND-20, FIND-32, FIND-53, FIND-61, FIND-72).
 fn find_rows(app: &App, w: &Wanted) -> Rows {
-    let q = app.docs.files().find().query().trim();
-    let rules = app.docs.files().find().rules();
-    let (rows, cut) = match q.chars().next() {
-        None => return (recent_rows(app), [false; 3]),
-        Some('?') => (Vec::new(), [false; 3]),
-        // An ID is found in every text file of a mode (FIND-49).
-        Some('#') => text_rows(app, &HashSet::new(), false, rules.rank_by_text()),
-        Some(_) => {
+    let find = app.docs.files().find();
+    let rules = find.rules();
+    let (rows, cut) = match find.searched() {
+        None if find.blank() => return (recent_rows(app), [false; 3]),
+        None => (Vec::new(), [false; 3]),
+        Some(ask) => {
             // A file whose path matches is a match by path, also where a limit cut it (FIND-61).
-            let ((by_path, cut), seen) = path_rows(app, q, w, rules.rank_by_path());
-            let (by_text, more) = text_rows(app, &seen, true, rules.rank_by_text());
+            let (by_path, cut) = path_rows(app, w, rules.rank_by_path());
+            let (by_text, more) = text_rows(app, ask.text(), rules.rank_by_text());
             (by_path.into_iter().chain(by_text).collect(), std::array::from_fn(|m| cut[m] || more[m]))
         }
     };
@@ -151,43 +151,41 @@ fn recent_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
     let row = |path: PathBuf, i: usize, at| Row { path, key: (0, i, Reverse(0)), at, snippets: Vec::new(), path_hits: Vec::new() };
     let recent = app.state.recent.iter().enumerate().map(|(i, o)| (app.cfg.root.join(&o.path), i, o.at));
     let recent = recent.filter(|(p, _, _)| Some(p) != open && app.docs.files().is_there(p)).filter_map(|(p, i, at)| {
-        let modes = modes_of(app, &p, &shown_path(app, &p));
+        let modes = modes_of(app, &p);
         let shown: Vec<FindMode> = (1..3).filter(|&m| modes[m].is_some()).map(|m| FindMode::ALL[m]).collect();
         modes.iter().any(Option::is_some).then(|| (shown.into_iter().chain([FindMode::All]).collect(), row(p, i, Some(at))))
     });
-    let kept = |p: &Path| modes_of(app, p, &shown_path(app, p))[0].is_some();
+    let kept = |p: &Path| modes_of(app, p)[0].is_some();
     let notes = app.docs.files().notes().iter().enumerate().filter(|(_, n)| Some(&n.path) != open && kept(&n.path)).map(|(i, n)| (vec![FindMode::Notes], row(n.path.clone(), i, None)));
     recent.chain(notes).collect()
 }
 
-/// The files whose path has every word, or matches the expression, in the order of the walk, each
-/// with the path that the query matches (FIND-9, FIND-45).
-fn path_matches<'a>(app: &'a App, q: &str) -> Vec<(&'a PathBuf, String)> {
-    let Some(files) = app.docs.files().find().files() else { return Vec::new() };
-    let query = PathQuery::new(q, app.docs.files().find().regex());
-    files.iter().map(|p| (p, shown_path(app, p))).filter(|(_, s)| query.matches(s)).collect()
+/// The place of each recent file, by its path: the state keeps a file of the repository from its
+/// root, and a note of a notes repo outside it as its whole path (FIND-4, FIND-61).
+fn recent_places(app: &App) -> std::collections::HashMap<PathBuf, usize> {
+    app.state.recent.iter().enumerate().map(|(i, o)| (app.cfg.root.join(&o.path), i)).collect()
 }
 
 /// The matches by path: recent files first, then by path; the limit `limit` of each mode cuts after
-/// this sort, and the modes that it cut are told; with every file whose path matches (FIND-61,
-/// FIND-63).
-fn path_rows(app: &App, q: &str, w: &Wanted, limit: usize) -> (ModeRows, HashSet<PathBuf>) {
-    let recent: std::collections::HashMap<&str, usize> = app.state.recent.iter().enumerate().map(|(i, o)| (o.path.as_str(), i)).collect();
-    let mut found: Vec<(usize, &PathBuf, String)> = path_matches(app, q).into_iter().map(|(p, s)| (recent.get(s.as_str()).copied().unwrap_or(RECENT), p, s)).collect();
-    let seen = found.iter().map(|(_, p, _)| (*p).clone()).collect();
-    // The walk lists the files by path, so a stable sort by the place in the recent files keeps
-    // the order of the paths among equals.
-    found.sort_by_key(|(place, ..)| *place);
+/// this sort, and the modes that it cut are told (FIND-61, FIND-63). The model matched the paths
+/// once for the query: the list reads no path again.
+fn path_rows(app: &App, w: &Wanted, limit: usize) -> ModeRows {
+    let find = app.docs.files().find();
+    let places = recent_places(app);
+    // The walk lists the files by path: the recent files first, by their place, then the others
+    // in the order of the paths.
+    let (mut recent, others): (Vec<_>, Vec<_>) = find.path_matches().map(|(p, m)| (places.get(p).copied().unwrap_or(RECENT), p, m)).partition(|(place, ..)| *place < RECENT);
+    recent.sort_by_key(|(place, ..)| *place);
     let (mut per_mode, mut cut) = ([0usize; 3], [false; 3]);
     let mut out = Vec::new();
-    for (place, p, shown) in found {
-        // Every mode is full and cut: the rest changes nothing.
+    for (place, p, m) in recent.into_iter().chain(others) {
+        // Once every mode is full and cut, the rest changes nothing.
         if cut.iter().all(|c| *c) {
             break;
         }
-        let (modes, full) = room(modes_of(app, p, &shown), &per_mode, limit, false);
+        let (modes, full) = room(m.modes, &per_mode, limit, false);
         // A file that a full mode leaves out cuts that mode when it can be text.
-        if may_be_text(app, p, &shown) {
+        if find.meta_of(p).map_or(m.kind_text, |(_, text)| *text) {
             full.iter().for_each(|&m| cut[m] = true);
         }
         if modes.is_empty() {
@@ -204,37 +202,23 @@ fn path_rows(app: &App, q: &str, w: &Wanted, limit: usize) -> (ModeRows, HashSet
             out.push((modes, Row { path: p.clone(), key: (0, place, Reverse(0)), at: None, snippets: Vec::new(), path_hits: Vec::new() }));
         }
     }
-    ((out, cut), seen)
+    (out, cut)
 }
 
-/// The file `p`, with the path `shown`, is text as the runtime read it; else by its kind: markdown,
-/// code, or included by a rule. The model asks nothing (FIND-63).
-fn may_be_text(app: &App, p: &Path, shown: &str) -> bool {
-    let find = app.docs.files().find();
-    find.meta_of(p).map_or_else(|| is_md(p) || find.code().is_code(p) || find.rules().included(shown), |(_, text)| *text)
-}
-
-/// The path that a query and the rules match: a note of the notes repo as `notes/…` (FIND-18,
-/// FIND-56).
-fn shown_path(app: &App, p: &Path) -> String {
-    match crate::core::app::info::repo_notes_outside(app).and_then(|d| p.strip_prefix(d).ok().map(Path::to_path_buf)) {
-        Some(rel) => Path::new("notes").join(rel).display().to_string(),
-        None => crate::core::app::info::rel(app, p),
-    }
-}
-
-/// The files with matches in the text, the whole ID and the most hits first, in each mode that
-/// takes the text of the file, at most `limit` in a mode; `text`: a mode must take the text, else
-/// its files count for an ID (FIND-32, FIND-37, FIND-49, FIND-53, FIND-63). A file of `seen`,
-/// whose path matches, has no row by text, also where a limit left it out by path: a file has one
-/// row, so All shows it one time (FIND-54, FIND-61).
-fn text_rows(app: &App, seen: &HashSet<PathBuf>, text: bool, limit: usize) -> ModeRows {
-    let mut hits: Vec<&grep::Hit> = app.docs.files().find().text_hits().iter().filter(|h| !seen.contains(&h.path)).collect();
-    hits.sort_by(|a, b| (!a.exact, Reverse(a.count), &a.path).cmp(&(!b.exact, Reverse(b.count), &b.path)));
+/// The files with matches in the text, in the order of rank that the model made once for the
+/// query, in each mode that takes the text of the file, at most `limit` in a mode; `text`: a mode
+/// must take the text, else its files count for an ID (FIND-32, FIND-37, FIND-49, FIND-53, FIND-63).
+/// A file whose path matches has no row by text, also where a limit left it out by path: a file has
+/// one row, so All shows it one time (FIND-54, FIND-61).
+fn text_rows(app: &App, text: bool, limit: usize) -> ModeRows {
     let (mut per_mode, mut cut) = ([0usize; 3], [false; 3]);
     let mut out = Vec::new();
-    for h in hits {
-        let (modes, full) = room(modes_of(app, &h.path, &shown_path(app, &h.path)), &per_mode, limit, text);
+    let matches = app.docs.files().find().text_matches().filter(|(_, t)| !t.by_path);
+    for (h, t) in matches {
+        if cut.iter().all(|c| *c) {
+            break;
+        }
+        let (modes, full) = room(t.modes, &per_mode, limit, text);
         full.iter().for_each(|&m| cut[m] = true);
         modes.iter().for_each(|&m| per_mode[m] += 1);
         if !modes.is_empty() {
@@ -267,5 +251,3 @@ fn find_item(app: &App, r: Row, w: &Wanted) -> Option<FindItem> {
     };
     (text || !r.snippets.is_empty()).then_some(FindItem { path: r.path, title, at: r.at, snippets: r.snippets, path_hits: r.path_hits })
 }
-
-

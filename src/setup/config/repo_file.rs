@@ -233,15 +233,17 @@ pub(super) fn read_repo(locks: &Path, repo: &RepoFile, consents: &[Consent], ign
 
 /// The bytes of the repository file `path`, read under its lock in `locks`; None when it is not
 /// there. A path that is no file, or a file too large for settings, as a link to a device, is not
-/// read, so it cannot stop the start (FAIL-1).
+/// read, so it cannot stop the start (FAIL-1). The read takes at most `LARGEST` bytes, whatever
+/// the size of the file says: a file of the system can say 0 and never end.
 pub(super) fn bytes_of(locks: &Path, path: &Path) -> Result<Option<Vec<u8>>, String> {
     let why = |why: String| format!("cannot read {}: {why}: zendo goes on without it", path.display());
+    let large = || why(format!("it is too large for a file of settings, more than {LARGEST} bytes"));
     match std::fs::metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(why(e.to_string())),
         Ok(meta) if !meta.is_file() => Err(why("it is no file".into())),
-        Ok(meta) if meta.len() > LARGEST => Err(why(format!("it is too large for a file of settings, more than {LARGEST} bytes"))),
-        Ok(_) => super::read_settings(locks, path).map(Some).map_err(|e| why(e.to_string())),
+        Ok(meta) if meta.len() > LARGEST => Err(large()),
+        Ok(_) => super::read_settings_up_to(locks, path, LARGEST).map(Some).map_err(|e| if e.kind() == std::io::ErrorKind::FileTooLarge { large() } else { why(e.to_string()) }),
     }
 }
 

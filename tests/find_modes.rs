@@ -41,7 +41,7 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     query(&mut a, "find");
     assert_eq!(listed(&a, &root), vec!["docs/find.md", "docs/other.md"], "Docs: by path, then by text; no note, no code");
     key(&mut a, KeyCode::Tab);
-    assert_eq!((a.docs.files().find().mode(), listed(&a, &root)), (FindMode::Code, vec!["src/find.rs".to_string()]), "Code: by path only");
+    assert_eq!((a.docs.files().find().mode(), listed(&a, &root)), (FindMode::Code, vec!["src/find.rs".to_string()]), "Code: by path and by text");
     key(&mut a, KeyCode::Tab);
     let all = listed(&a, &root);
     assert_eq!(a.docs.files().find().mode(), FindMode::All);

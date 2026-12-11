@@ -12,6 +12,8 @@ children:
   - "notes-list.md"
   - "float.md"
   - "find.md"
+  - "find-preview.md"
+  - "find-selection.md"
   - "find-modes.md"
   - "find-ids.md"
   - "find-background.md"

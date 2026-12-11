@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "profile-errors.md"
 next: "repo-consent.md"
 level: "the layers of the settings: the file of a repository for its team, and the overrides of the user over it"
-note: "From the decisions of the user on 2026-12-11 in chat, for issue 163: a repository can set any setting for its team in `zendo.toml`, and the user can always opt out with an overrides file of the config or of a profile. Changes PROFILE-20 and PROFILE-23 (profile-files.md, profile-errors.md). Approved by the user on 2026-12-11 in chat."
+note: "From the decisions of the user on 2026-12-11 in chat, for issue 163: a repository can set any setting for its team in `zendo.toml`, and the user can always opt out with an overrides file of the config or of a profile. Changes PROFILE-20 and PROFILE-23 (profile-files.md, profile-errors.md). Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user approved the EARS form of REPO-4 (no change of meaning)."
 ---
 
 # Settings of a repository
@@ -108,7 +108,7 @@ repository file or an overrides file (REPO-13).
 
 | ID     | Pattern    | Requirement | Source |
 | ------ | ---------- | ----------- | ------ |
-| REPO-4 | Unwanted   | If the write of REPO-3 fails, then the change shall count for this run only. | FAIL-2 |
+| REPO-4 | Unwanted   | If the write of REPO-3 fails, then the system shall count the change for this run only. | FAIL-2 |
 | REPO-12 | Event      | When `zendo setup` writes a setting that a later layer sets, the system shall name the file that wins. | Design |
 | REPO-13 | Ubiquitous | The system shall write the repository file and the overrides files only as REPO-3 says, never from `zendo doctor --fix` or the move of PROFILE-18. | Design |
 

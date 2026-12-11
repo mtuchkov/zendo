@@ -512,7 +512,8 @@ fn a_change_of_a_team_setting_goes_into_the_overrides() {
 }
 
 // REPO-4, FAIL-2: `a failed write of an override counts for the run`: while the write of the
-// overrides file fails, the change is not saved, the message names the file, and no file changes.
+// overrides file fails, the change is not saved, the message names the file, and no file changes;
+// in the app the sound that the user turned on stays on for the run, and the failure shows.
 #[test]
 fn a_failed_write_of_an_override_counts_for_the_run() {
     use crate::core::app::Setting;
@@ -522,8 +523,16 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     let layers = team(&dir, "sound = false\n", None);
     std::fs::write(&config, "tips = true\n").unwrap();
     let context = context(&dir);
+    // The user turns the sound on in the app: off, then on, as the button does.
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = crate::core::app::Commands::default();
+    for _ in 0..2 {
+        crate::core::app::attention::attention_msg(&mut app, &mut cmds, crate::core::attention::Msg::ToggleSound);
+    }
+    let setting = cmds.root.iter().rev().find_map(|c| if let Cmd::SetConfig { setting, .. } = c { Some(setting.clone()) } else { None });
+    assert_eq!((app.attention.sound(), setting.clone()), (true, Some(Setting::Sound(true))));
     let held = crate::atomic::lock(&context.locks, &overrides_file(&config)).unwrap();
-    let set = perform(Cmd::SetConfig { config: config.clone(), layers, setting: Setting::Sound(true) }, &context);
+    let set = perform(Cmd::SetConfig { config: config.clone(), layers, setting: setting.unwrap() }, &context);
     drop(held);
     let failure = match &set[..] {
         [Msg::ConfigSet { failure: Some(f), .. }] => f.clone(),
@@ -532,6 +541,12 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     assert!(failure.contains("config.overrides.toml"), "{failure}");
     assert!(!overrides_file(&config).exists());
     assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()), ("tips = true\n".into(), "sound = false\n".into()));
+    for msg in set {
+        crate::core::app::step::update(&mut app, msg, crate::testing::now());
+    }
+    let shown = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    assert!(app.attention.sound(), "the sound stays on for the run");
+    assert!(shown.starts_with("sound on; not saved: ") && shown.contains("config.overrides.toml"), "{shown}");
 }
 
 // REPO-3: the keys of an action that the repository file sets go into the overrides file of the run;
@@ -586,4 +601,42 @@ fn no_config_file_has_no_overrides_file() {
     assert_eq!(file, PathBuf::new());
     let set = perform(Cmd::SetConfig { config: PathBuf::new(), layers, setting: Setting::Sound(true) }, &context(&dir));
     assert!(matches!(&set[..], [Msg::ConfigSet { failure: Some(_), .. }]), "{set:?}");
+}
+
+// SYNTAX-4, REPO-3: a decline goes into the file of the run that `[highlight]` goes to, here the
+// overrides file under a repository file that sets `[highlight]`; a list goes as a whole, so that
+// file gets the extensions that the run declines already with the new ones, and the config and
+// the repository file stay.
+#[test]
+fn a_decline_keeps_the_declined_extensions_of_the_run() {
+    use crate::core::app::Setting;
+    use crate::setup::config::repo_file::overrides_file;
+    let dir = folder("team-declined");
+    let config = dir.join("config.toml");
+    let team_text = "[highlight]\nlanguages = [\"rust\"]\n";
+    let layers = team(&dir, team_text, None);
+    std::fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
+    let set = perform(Cmd::SetConfig { config: config.clone(), layers, setting: Setting::Declined(vec!["bar".into()]) }, &context(&dir));
+    assert!(matches!(&set[..], [Msg::ConfigSet { failure: None, .. }]), "{set:?}");
+    let over: toml::Table = std::fs::read_to_string(overrides_file(&config)).unwrap().parse().unwrap();
+    let declined = over.get("highlight").and_then(|h| h.get("declined")).cloned();
+    assert_eq!(declined, Some(toml::Value::from(vec!["bar", "foo"])), "{over}");
+    assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()), ("[highlight]\ndeclined = [\"foo\"]\n".into(), team_text.into()));
+}
+
+// SYNTAX-4, REPO-3: the search for the extensions without a syntax names the file that a decline
+// in zendo goes to, for the instructions of the agent: the overrides file while the repository
+// file sets `[highlight]`, else the config.
+#[test]
+fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
+    use crate::core::syntax_ask::SyntaxMsg;
+    use crate::setup::config::repo_file::overrides_file;
+    let dir = folder("team-highlight-file");
+    let config = dir.join("config.toml");
+    std::fs::write(&config, "[highlight]\ndeclined = [\"foo\"]\n").unwrap();
+    for (team_text, file) in [("[highlight]\nlanguages = [\"rust\"]\n", overrides_file(&config)), ("width = 90\n", config.clone())] {
+        let layers = team(&dir, team_text, None);
+        let got = one(&dir, Cmd::FindUncovered { root: dir.join("no-repository"), declined: Vec::new(), config: config.clone(), layers });
+        assert!(matches!(&got, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file), "{got:?}");
+    }
 }

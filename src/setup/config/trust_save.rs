@@ -266,7 +266,9 @@ fn after_line(body: &str, from: usize, nl: &str, table: &str, next: Option<usize
             let blank = body[..at].ends_with(&format!("{nl}{nl}"));
             (at, format!("{}{table}{nl}", if blank { "" } else { nl }))
         }
-        None => (body.len(), format!("{}{nl}{table}", if body.ends_with('\n') { "" } else { nl })),
+        None if body.ends_with('\n') => (body.len(), format!("{nl}{table}")),
+        // The file keeps no line end at its end when it had none.
+        None => (body.len(), format!("{nl}{nl}{}", table.strip_suffix(nl).unwrap_or(table))),
     }
 }
 
@@ -281,6 +283,6 @@ fn new_list(body: &str, first: Option<usize>, nl: &str, line: String) -> (usize,
         }
         Some((_, at)) => (at, format!("{line}{nl}")),
         None if body.ends_with('\n') => (body.len(), line),
-        None => (body.len(), format!("{nl}{line}")),
+        None => (body.len(), format!("{nl}{}", line.strip_suffix(nl).unwrap_or(&line))),
     }
 }

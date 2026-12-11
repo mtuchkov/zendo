@@ -15,7 +15,7 @@ fn send(app: &mut App, code: KeyCode) -> Vec<Cmd> {
 /// The search that the start asked for found `exts`; the commands of its step.
 fn found(app: &mut App, exts: &[&str]) -> Vec<Cmd> {
     crate::core::app::step::update(app, Msg::Syntax(SyntaxMsg::Asked), crate::testing::now());
-    crate::core::app::step::update(app, Msg::Syntax(SyntaxMsg::Found(exts.iter().map(|e| e.to_string()).collect())), crate::testing::now())
+    crate::core::app::step::update(app, Msg::Syntax(SyntaxMsg::Found { exts: exts.iter().map(|e| e.to_string()).collect(), file: Default::default() }), crate::testing::now())
 }
 
 /// The key of the answer `action` of a question, from the keymap; the commands of its step.
@@ -101,8 +101,11 @@ fn the_syntax_instructions_name_each_step() {
         assert!(text.contains(part), "{part}: {text}");
     }
     assert!(!text.contains("{{"), "each placeholder is filled");
-    let text = instructions(&["proto".into()], Path::new("/home/u/.zendo/config.toml"), Some("work"));
-    assert!(text.contains("/home/u/.zendo/profiles/work.toml"), "a profile can set `[highlight]` over the config: {text}");
+    // SYNTAX-4, REPO-3: the instructions name the file that a decline in zendo goes to, here the
+    // overrides file under a repository file that sets `[highlight]`, and no other file.
+    let text = instructions(&["proto".into()], Path::new("/home/u/.zendo/config.toml"), Some(Path::new("/home/u/.zendo/config.overrides.toml")));
+    assert!(text.contains("`[highlight]` of /home/u/.zendo/config.overrides.toml"), "{text}");
+    assert!(!text.contains("config.toml") && !text.contains("profiles"), "{text}");
 }
 
 // SYNTAX-3, FAIL-1: a yes whose chat cannot open, offline here, says so and writes nothing; the
@@ -126,7 +129,7 @@ fn the_start_looks_only_with_the_agent() {
         let (mut app, cmds) = crate::core::app::new::init(Config::default(), &crate::setup::config::UserConfig::default(), crate::core::app::Machine::default(), crate::testing::now(), crate::testing::identity(), connect);
         assert_eq!(cmds.iter().any(|c| matches!(c, Cmd::FindUncovered { .. })), connect, "connect: {connect}");
         let at = app.now;
-        crate::core::app::step::update(&mut app, Msg::Syntax(SyntaxMsg::Found(vec!["proto".into()])), at);
+        crate::core::app::step::update(&mut app, Msg::Syntax(SyntaxMsg::Found { exts: vec!["proto".into()], file: Default::default() }), at);
         assert!(app.syntaxes.asking().is_none(), "connect {connect}: no popup at once");
     }
 }

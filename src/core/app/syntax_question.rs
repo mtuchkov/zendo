@@ -32,7 +32,7 @@ pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &crate::setup::
     // The start counts as the last input: the popup comes one second after it at the earliest
     // (SYNTAX-13).
     app.syntaxes.update(SyntaxMsg::Heard(app.now.instant));
-    cmds.push(Cmd::FindUncovered { root: app.cfg.root.clone(), declined });
+    cmds.push(Cmd::FindUncovered { root: app.cfg.root.clone(), declined, config: app.cfg.user_config.clone(), layers: app.cfg.agent_env.sources() });
 }
 
 /// A message of the question; an answer goes to the agent or to the config.
@@ -81,16 +81,13 @@ pub fn question(exts: &[String]) -> String {
     format!("No syntax colors for {}. Ask the agent to find them?", short(exts))
 }
 
-/// The instructions with the extensions, the plugin folder and the config of the user (SYNTAX-3).
-/// With a profile, the declined extensions go to the profile file when it has `[highlight]`: it
-/// sets that section over the config (PROFILE-23).
-pub fn instructions(exts: &[String], config: &Path, profile: Option<&str>) -> String {
+/// The instructions with the extensions, the plugin folder beside the config `config` of the user,
+/// and the file `file` that a change of `[highlight]` goes to, as a change in zendo (SYNTAX-3,
+/// REPO-3); the config while the search did not name it.
+pub fn instructions(exts: &[String], config: &Path, file: Option<&Path>) -> String {
     let plugins = config.parent().map_or_else(|| PathBuf::from("syntaxes"), |dir| dir.join("syntaxes"));
-    let files = match profile {
-        Some(name) => format!("{}, or of the profile file {} when that file has the section `[highlight]`", config.display(), crate::setup::config::layers::profile_file(config, name).display()),
-        None => config.display().to_string(),
-    };
-    SYNTAX_PROMPT.replace("{{EXTENSIONS}}", &named(exts)).replace("{{PLUGINS}}", &plugins.display().to_string()).replace("{{CONFIG}}", &files)
+    let file = file.unwrap_or(config);
+    SYNTAX_PROMPT.replace("{{EXTENSIONS}}", &named(exts)).replace("{{PLUGINS}}", &plugins.display().to_string()).replace("{{CONFIG}}", &file.display().to_string())
 }
 
 /// A new chat of the agent: the transcript shows a short question that names the extensions, and
@@ -100,7 +97,7 @@ fn ask_agent(app: &mut App, cmds: &mut Commands, exts: &[String]) {
     if !app.agent.view().shown() || app.cfg.offline {
         return crate::core::app::info::flash(app, "syntax colors: the chat of the agent does not open now; the question comes again at the next start");
     }
-    let text = format!("/new {}", instructions(exts, &app.cfg.user_config, app.cfg.agent_env.profile.as_deref()));
+    let text = format!("/new {}", instructions(exts, &app.cfg.user_config, app.syntaxes.file()));
     let shown = format!("/new Find syntax colors for {}", short(exts));
     let scope = crate::core::app::info::scope(app, Pass::Front);
     crate::core::app::chat::ask_question(app, cmds, crate::core::chat_input::composer::Question { shown, text, ..Default::default() }, scope);

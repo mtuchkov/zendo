@@ -286,3 +286,64 @@ fn doctor_fix_writes_no_layer() {
     assert_eq!(std::fs::read_to_string(&overrides).unwrap(), "sound = false\n");
     assert_eq!(std::fs::read_to_string(config.with_file_name("main/zendo.toml")).unwrap(), "width = 90\n");
 }
+
+// REPO-13, CMD-19: setup decides on the settings of the file that it writes, not on a later layer:
+// with `agent` in a repository file that the user consented to, setup keeps the agent of the
+// config, and its save writes nothing of the repository file into the config.
+#[test]
+fn setup_keeps_the_agent_of_the_config() {
+    let (paths, config) = team_run("setup-own-agent", "agent = \"codex\"\n", "agent = \"team-wrapper\"\n");
+    assert_eq!(setup::settings_of(&paths, &config).agent.as_deref(), Some("team-wrapper"), "the repository file sets the agent of the run");
+    let mut cfg = setup::start_settings(&paths, &config);
+    let before = cfg.copy();
+    cfg.agent = setup::agent_plan(&paths, &config, &cfg, None).1;
+    assert!(setup::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "agent = \"codex\"\n");
+}
+
+// REPO-13, PROFILE-17: `--notes-repo` writes into the table `[notes]` of the config only what the
+// config and setup give: the keys of `[notes]` that an overrides file sets stay there, and none
+// goes into the config.
+#[test]
+fn setup_writes_no_key_of_a_later_layer_into_a_table() {
+    let (paths, config) = team_run("setup-own-notes", "[notes]\npath = \"/old\"\nmachine = \"m\"\n", "width = 90\n");
+    let overrides = config.with_file_name("config.overrides.toml");
+    std::fs::write(&overrides, "[notes]\nsync_seconds = 999\n").unwrap();
+    let clone = config.with_file_name("notes-clone");
+    std::fs::create_dir_all(&clone).unwrap();
+    crate::setup::sync::git(&clone, &["init", "-q"], Duration::from_secs(20)).unwrap();
+    let mut cfg = setup::start_settings(&paths, &config);
+    let before = cfg.copy();
+    assert_eq!(setup::set_notes_repo(&mut cfg, Some(clone.to_str().unwrap()), false, &mut Out::new()), Some(true));
+    assert!(setup::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
+    let text = std::fs::read_to_string(&config).unwrap();
+    assert!(text.contains(&format!("path = \"{}\"", clone.canonicalize().unwrap().display())) && text.contains("machine = \"m\""), "{text}");
+    assert!(!text.contains("999") && !text.contains("width"), "{text}");
+    assert_eq!(std::fs::read_to_string(&overrides).unwrap(), "[notes]\nsync_seconds = 999\n");
+}
+
+// PROFILE-11, CMD-15, REPO-13: setup installs the adapter of the agent of the run, from every
+// layer: the profile that `[profile_dirs]` chose for the folder (the profile of the run, with no
+// `--profile`), or a repository file that the user consented to. It keeps the agent of the file
+// that it writes; `--agent` changes it there.
+#[test]
+fn setup_installs_the_adapter_of_the_agent_of_the_run() {
+    let (mut paths, config) = team_run("setup-run-agent", "", "width = 90\n");
+    std::fs::create_dir_all(config.with_file_name("profiles")).unwrap();
+    std::fs::write(config.with_file_name("profiles/work.toml"), "agent = \"codex\"\n").unwrap();
+    paths.env.profile = Some("work".into());
+    let own = setup::start_settings(&paths, &config);
+    let (profile, agent) = setup::agent_plan(&paths, &config, &own, None);
+    assert_eq!((profile.map(|p| p.id), agent), (Some("codex"), None), "the profile of the folder");
+    let (paths, config) = team_run("setup-team-agent", "sound = false\n", "agent = \"codex\"\n");
+    let mut cfg = setup::start_settings(&paths, &config);
+    let before = cfg.copy();
+    let (profile, agent) = setup::agent_plan(&paths, &config, &cfg, None);
+    assert_eq!((profile.map(|p| p.id), agent.clone()), (Some("codex"), None), "the repository file");
+    cfg.agent = agent;
+    assert!(setup::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = false\n", "the config keeps its own agent");
+    let (profile, agent) = setup::agent_plan(&paths, &config, &cfg, Some("claude"));
+    assert_eq!((profile.map(|p| p.id), agent), (Some("claude"), None), "--agent");
+    assert_eq!(setup::agent_plan(&paths, &config, &cfg, Some("my-wrapper")).1.as_deref(), Some("my-wrapper"));
+}

@@ -82,8 +82,8 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         Cmd::SetConfig { config, layers, setting } => {
             // One folder of locks for the choice of the file and its change (A3R-60).
-            let file = config::layers::file_for_in(&context.locks, &config, &layers, setting.key());
-            let failure = UserConfig::update(&context.locks, &file, |user| setting.apply(user)).err();
+            let (file, written) = (config::layers::file_for_in(&context.locks, &config, &layers, setting.key()), setting.over_run(|| config::layers::load_in(&context.locks, &config, &layers).cfg));
+            let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
         Cmd::WriteKeys { config, layers, target, keys, word } => {
@@ -120,7 +120,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
-        Cmd::FindUncovered { root, declined } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found(super::uncovered::uncovered(&root, &declined)))],
+        Cmd::FindUncovered { root, declined, config, layers } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, &layers, "highlight") })],
         Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],

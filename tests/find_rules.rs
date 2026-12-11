@@ -161,7 +161,8 @@ async fn a_new_rule_counts_at_the_next_open() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FIND-58: a file that an include puts in Notes mode is no note: the notes by age do not list it.
+// FIND-58: a file that an include puts in Notes mode is no note: the notes by age do not list it,
+// `?` does not list it among the notes, and it has no note to spec.
 #[tokio::test]
 async fn an_included_file_is_not_a_note() {
     let rules = "[find.notes]\ninclude = { glob = [\"ideas/**\"] }\n";
@@ -174,6 +175,19 @@ async fn an_included_file_is_not_a_note() {
     assert!(!list.is_empty() && list.iter().all(|p| p.starts_with("docs/notes/")), "the notes by age only, not ideas/i.md: {list:?}");
     query(&mut a, "zebra");
     assert_eq!(listed(&a, &root), ["ideas/i.md"], "in Notes mode by text");
+    query(&mut a, "? zebra");
+    assert!(!listed(&a, &root).contains(&"ideas/i.md".to_string()), "`?` asks about the notes, not ideas/i.md");
+    key(&mut a, KeyCode::Esc);
+    a.focus_on(Focus::Note);
+    a.open_file(root.join("ideas/i.md"));
+    until(&mut a, "ideas/i.md shows", |a| a.docs.files().note().is_some_and(|n| n.path == root.join("ideas/i.md"))).await;
+    a.editor(zendo::core::editor::Msg::Mode(zendo::core::app::Mode::Read));
+    let screen = draw(&mut a, 120, 40);
+    assert!(!screen.iter().any(|l| l.contains(zendo::core::app::SPEC_BUTTON)), "no note to spec:\n{}", screen.join("\n"));
+    key(&mut a, KeyCode::Char('s'));
+    let asked = a.agent.threads().values().flat_map(|t| t.items.iter()).any(|i| matches!(i, zendo::core::app::Item::User(_)));
+    assert!(!asked, "`s` sends no task for the included file");
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -199,17 +213,19 @@ proptest::proptest! {
         ..proptest::prelude::ProptestConfig::default()
     })]
 
-    // FIND-53, FIND-54: for any files, rules and query, each mode shows the files that its rules
-    // take and the query finds; All shows the union of Notes, Docs and Code, each file one time.
+    // FIND-53, FIND-54: for any files, rules, query and order, each mode shows the files that its
+    // rules take and the query finds; All shows the union of Notes, Docs and Code, each file one
+    // time. The page and the limits of rank are above the number of files, so both orders show all.
     #[test]
     fn a_file_in_two_modes_shows_once_in_all(
         files in proptest::collection::btree_set(proptest::sample::select(FILES.to_vec()), 1..6),
         rules in proptest::collection::vec(proptest::sample::select(RULES.to_vec()), 0..3),
         q in proptest::sample::select(vec!["zebra", "a", "md"]),
+        order in proptest::sample::select(vec!["dir", "rank"]),
     ) {
         let mut tables = std::collections::BTreeSet::new();
         let rules: Vec<&str> = rules.into_iter().filter(|r| tables.insert(r.split(']').next().unwrap_or(""))).collect();
-        let toml: String = rules.concat();
+        let toml = with_order(&rules, order);
         let files: Vec<(&str, &str)> = files.iter().map(|f| (*f, "# T\n\nzebra\n")).collect();
         let n = CASE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
@@ -217,10 +233,13 @@ proptest::proptest! {
             let (root, mut a) = with_rules(&format!("find-rules-prop-{n}"), &files, &toml);
             alt(&mut a, '/');
             query(&mut a, q);
+            let sorted = a.docs.files().find().order().name();
             let lists = lists(&mut a, &root);
             let _ = std::fs::remove_dir_all(&root);
-            lists
+            (sorted, lists)
         });
+        let (sorted, lists) = lists;
+        proptest::prop_assert_eq!(sorted, order, "the order of the settings");
         let set = |m: usize| -> std::collections::BTreeSet<String> { files.iter().map(|(f, _)| *f).filter(|f| shown(f, m, &rules, q)).map(str::to_string).collect() };
         let union: std::collections::BTreeSet<String> = (0..3).flat_map(set).collect();
         for (m, list) in &lists {
@@ -230,6 +249,16 @@ proptest::proptest! {
             proptest::prop_assert_eq!(got, want, "{:?} {:?} {:?}", m, rules, q);
         }
     }
+}
+
+/// The generated rules under a table `[find]` with the order `order`, and a page and limits of rank
+/// above the number of files (FIND-59, FIND-61, FIND-62).
+fn with_order(rules: &[&str], order: &str) -> String {
+    let n = FILES.len() + 1;
+    let top = format!("[find]\nsort = \"{order}\"\npage = {n}\nrank_by_path = {n}\nrank_by_text = {n}\n");
+    let find = rules.iter().filter_map(|r| r.strip_prefix("[find]\n")).collect::<String>();
+    let rest = rules.iter().filter(|r| !r.starts_with("[find]\n")).copied().collect::<String>();
+    format!("{top}{find}{rest}")
 }
 
 /// The files of the generated repositories.

@@ -2,10 +2,10 @@
 status: "approved"
 approved: "2026-12-11"
 date: "2026-12-11"
-note: "Supersedes parts of ADR 0017 for the order dir only; the order rank keeps the mechanism of ADR 0017."
+note: "Supersedes parts of ADR 0017 for the order dir only; the order rank keeps the mechanism of ADR 0017, with the list of the files that the worker and the UI share and drop when the panel closes."
 sources:
   - "../../zendo/find-pages.md (FIND-62, FIND-65, FIND-66, FIND-67, FIND-74 to FIND-76)"
-  - "../../zendo/find-sort.md (FIND-59 to FIND-64)"
+  - "../../zendo/find-sort.md (FIND-59 to FIND-61, FIND-63, FIND-64)"
   - "../../zendo/find-background.md (FIND-36, FIND-40, FIND-43)"
   - "ADR 0017 (the find search uses the ripgrep crates off the UI thread)"
   - "ADR 0028 (the worker of the find panel as a command and a subscription)"
@@ -37,7 +37,7 @@ UI thread sorts the files into the modes. For dir that gives two problems:
 
 ## Decision
 
-Proposal, for the review of the user: the second option.
+Accepted by the user on 2026-12-11: the second option.
 
 - The worker of the find panel shall sort the files of the walk in the order of dir at the first
   search of dir after a walk: by the path from the root, component by component, a note of the
@@ -51,7 +51,9 @@ Proposal, for the review of the user: the second option.
 - The worker shall keep the place of the stop. When the user opens the row that searches more, or
   changes to a mode with less than `page` files, the UI shall ask for more files of the mode in
   view, and the worker shall go on from the stop. It shall read again the files after the stop
-  for the next page, so no line of a file stays from one page to the next (FIND-38).
+  for the next page, so no line of a file stays from one page to the next (FIND-38). A request
+  for more files has a number: a change of the mode stops the running one, and the search keeps
+  the place where its last page ended.
 - The modes of a file, the match of a query in a path, and the modes of a row of dir shall be
   pure functions of `src/docs/find_member.rs`, for the worker and the UI alike. The walk sends the
   notes folders to the worker for them.
@@ -59,6 +61,9 @@ Proposal, for the review of the user: the second option.
   of the panel do.
 - The number of the query and the stop of an old search stay as ADR 0017 and ADR 0028 say: a new
   query starts a new search from the first file, and a page of an older number is dropped.
+- The worker and the UI share the list of the files of the walk; the order of dir is a list of
+  places in it. A page compiles the query one time and keeps its threads for its chunks. When
+  the panel closes, the worker drops the files and the search.
 - The order rank keeps one search of all the files, as ADR 0017 says.
 
 This decision supersedes these parts of ADR 0017, for the order dir only:
@@ -73,11 +78,8 @@ This decision supersedes these parts of ADR 0017, for the order dir only:
 
 ## Consequences
 
-- `FindCmd::Walk` has the notes folders; `FindCmd::Search` has the page of dir; `FindCmd::More`
-  asks for the next page; the worker sends `Out::Page`, also the end for a page that it cannot
-  serve.
-- The worker keeps the files in the order of dir and the place of the stop until the next walk or
-  query.
+- New commands and answers carry the notes folders, the page of dir and the next page; a page
+  that the worker cannot serve is the end.
 - The UI makes rows and asks for titles only for the files of the pages that came, so each page
   bounds the work of the UI thread too.
 - A query that matches few files reads the whole repository, a page at a time.

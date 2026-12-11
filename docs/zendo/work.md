@@ -1,12 +1,12 @@
 ---
 status: "draft"
-revision: "1"
+revision: "2"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "files/files.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat."
+note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11)."
 ---
 
 # Work, delta and recaps
@@ -24,13 +24,10 @@ A recap is a short summary of a file by Claude. The user asks for one, or zendo 
 while Claude and the user are idle; `auto_recap = false` in the settings turns that off. Recaps
 never go into the chat. What a recap says is in WORK-12.
 
-A review is on request. Claude reads the file and finds the lines that a reader
-finds confusing. The summary and each line with why show at the top of the file, under the recap,
-and the lines show marked in read mode and write mode until the user opens another file. zendo
-does not keep a review.
+A review is on request: Claude finds the lines that a reader finds confusing, as WORK-13 says.
 
 Keys: `d` or `ctrl-d` opens the delta, `b` switches its base, `a` asks about it; `r` asks for a
-recap, `R` hides it; `ctrl-r` twice asks for a review.
+recap, `R` shows or hides it; `ctrl-r` twice asks for a review.
 
 ## Architecturally significant requirements
 
@@ -73,7 +70,8 @@ recap, `R` hides it; `ctrl-r` twice asks for a review.
 | WORK-10 | Ubiquitous | The system shall write the recaps of the most recently worked files first, and only a set number of recaps in each hour.          | Design           |
 | WORK-11 | Event      | When the user runs the action `read.recap_toggle`, the system shall show or hide the recap above the note.                                                | Design           |
 | WORK-12 | Ubiquitous | The system shall have each recap say what the file is about, and what its changes against git `HEAD` do, or else what the last commit of the file did, without open questions. | User, 2026-11-12 |
-| WORK-18 | Optional   | Where the settings set `auto_recap = false`, the system shall write no recap while Claude and the user are idle (WORK-2), and shall still write a recap on request (WORK-9); a value with an error turns the idle recaps off (PROFILE-14). | User, 2026-12-11 |
+| WORK-18 | Optional   | Where the settings set `auto_recap = false`, the system shall write no recap while Claude and the user are idle (WORK-2), and shall still write a recap on request (WORK-9). | User, 2026-12-11 |
+| WORK-19 | Unwanted   | If `auto_recap` has an error, then the system shall write no recap while Claude and the user are idle (PROFILE-14). | User, 2026-12-11 |
 | WORK-13 | Event      | When the user runs the action `read.review` or `write.review` twice, the system shall ask Claude for the confusing lines of the file, show the summary at the top, and mark the lines until the user opens another file, without keeping the review. | User, 2026-11-12 |
 | WORK-14 | Ubiquitous | The system shall open the delta with the worktree base: the merge base of `HEAD` and the base of the worktree changed view of the checkout of the file (FILES-93, FILES-97). | User, 2026-12-10 |
 | WORK-15 | Ubiquitous | The system shall name the base of the delta at the top of the delta pane. | User, 2026-12-10 |
@@ -82,6 +80,7 @@ recap, `R` hides it; `ctrl-r` twice asks for a review.
 
 Tests that verify detailed requirements: `recaps_on_request_and_when_idle` (WORK-12),
 `auto_recap_off_keeps_the_recap_on_request` (WORK-18),
+`auto_recap_false_or_an_error_turns_the_idle_recaps_off` (WORK-18, WORK-19),
 `ctrl_r_twice_marks_the_confusing_lines` and `a_review_has_a_summary_and_lines` (WORK-13),
 `changed_words_are_marked` (WORK-5),
 `the_base_goes_in_turn_to_head_and_main` and `the_delta_reads_main_for_the_main_base` (WORK-6, WORK-14),

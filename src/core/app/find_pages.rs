@@ -45,10 +45,9 @@ impl Find {
         (self.order == Order::Dir).then(|| DirAsk { view: self.view(), want: self.rules.page() })
     }
 
-    /// The pages of dir go: a new query, a close or an open, or a switch of the order that does not
-    /// search (FIND-65).
+    /// The pages of dir go: a new search, a close or an open (FIND-65).
     pub(in crate::core::app::find) fn forget_pages(&mut self) {
-        (self.dir_paths, self.end, self.page_from) = (Vec::new(), None, None);
+        (self.dir_paths, self.end, self.page_after) = (Vec::new(), None, None);
     }
 
     /// `want` more files of the mode in view, while the search of dir has not reached the end and
@@ -58,7 +57,17 @@ impl Find {
             return Vec::new();
         }
         self.running = true;
-        vec![Out::Cmd(FindCmd::More { seq: self.seq, view: self.view(), want })]
+        vec![Out::Cmd(FindCmd::More { seq: self.seq, view: self.view(), want, fill: self.fill })]
+    }
+
+    /// The mode in view changes: a page that a `more` of the old mode reads stops, so that it does
+    /// not read on for a mode out of view; the new mode fills its own page (FIND-75).
+    pub(in crate::core::app::find) fn leave_mode(&mut self) -> Vec<Out> {
+        if self.order != Order::Dir || !self.running || self.end.is_none() {
+            return Vec::new();
+        }
+        (self.fill, self.running) = (self.fill + 1, false);
+        vec![Out::Cmd(FindCmd::Halt { fill: self.fill })]
     }
 
     /// The row that searches more is opened: in rank the order dir, in dir the next page, whose
@@ -69,7 +78,7 @@ impl Find {
         }
         let out = self.next_page(self.rules.page());
         if !out.is_empty() {
-            self.page_from = Some(self.items.len());
+            self.page_after = Some(self.last.clone());
         }
         out
     }
@@ -81,21 +90,34 @@ impl Find {
         self.next_page(self.rules.page().saturating_sub(have))
     }
 
-    /// A page of dir came: its files go below the list (FIND-66, FIND-74).
-    pub(in crate::core::app::find) fn page_came(&mut self, paths: Vec<PathBuf>, hits: Vec<grep::Hit>, end: bool) {
+    /// A page of dir came: its files go below the list (FIND-66, FIND-74). A page of a `more` that a
+    /// mode change stopped too late still counts, but the search of the new mode goes on.
+    pub(in crate::core::app::find) fn page_came(&mut self, (paths, hits, end): (Vec<PathBuf>, Vec<grep::Hit>, bool), fill: Option<u64>) {
         self.dir_paths.extend(paths);
         self.hits.extend(hits);
-        (self.end, self.running) = (Some(end), false);
+        self.end = Some(end);
+        self.running &= fill.is_some_and(|f| f != self.fill);
     }
 
-    /// The list after a page that the user asked for: its first row is selected, or the last file
-    /// when the end brought none; a row that waits for its title waits for the selection too
-    /// (FIND-66, FIND-76).
+    /// The list after a page that the user asked for: the first row after the last row of the list
+    /// before it, also a row that waited for its title then, is selected, or the last file when the
+    /// end brought none; a row that waits for its title waits for the selection too (FIND-66,
+    /// FIND-76).
     pub(in crate::core::app::find) fn select_page(&mut self, titles_wait: bool) {
-        let Some(from) = self.page_from.filter(|_| !self.running) else { return };
-        if self.items.len() > from || !titles_wait {
-            self.sel = if self.items.len() > from { from } else { from.saturating_sub(1) };
-            self.page_from = None;
-        }
+        let Some(after) = self.page_after.as_ref().filter(|_| !self.running) else { return };
+        let after = after.as_ref().map(|p| self.dir_key(p));
+        let first = self.items.iter().position(|i| after.as_ref().is_none_or(|a| self.dir_key(&i.path) > *a));
+        self.sel = match first {
+            Some(i) => i,
+            None if !titles_wait => self.items.len().saturating_sub(1),
+            None => return,
+        };
+        self.page_after = None;
+    }
+
+    /// Where the file `p` sorts in dir: by the path from the root component by component, then by
+    /// the whole path (FIND-62).
+    fn dir_key(&self, p: &std::path::Path) -> (PathBuf, PathBuf) {
+        (PathBuf::from(self.shown(p)), p.to_path_buf())
     }
 }

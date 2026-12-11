@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "repo-config.md"
 next: "trust.md"
 level: "the consent of the user to the file of a repository, what that file and the overrides files may hold, and their errors"
-note: "From the decisions of the user on 2026-12-11 in chat, for issue 163. Changes PROFILE-5, PROFILE-12, PROFILE-13, PROFILE-20, PROFILE-21 and ENV-2 for the new files. PROFILE-24 stays: the config holds no variables of the agents; the overrides files of the user may. Approved by the user on 2026-12-11 in chat."
+note: "From the decisions of the user on 2026-12-11 in chat, for issue 163. Changes PROFILE-5, PROFILE-12, PROFILE-13, PROFILE-20, PROFILE-21 and ENV-2 for the new files. PROFILE-24 stays: the config holds no variables of the agents; the overrides files of the user may. Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user approved that REPO-5 states that a record changes no other line of the config."
 ---
 
 # Consent to the settings of a repository
@@ -39,9 +39,9 @@ zendo.toml of /home/u/src/app sets env, agent, find. Use these settings? [y/n/ne
 
 A record counts for its user and follows the rules of the records of `trusted_dirs`
 ([Trust records](trust-records.md)); a record with an error gives no consent. A change of the file,
-as a `git pull`, changes the hash: the next start asks again. Without a terminal, `zendo doctor`
-and `zendo setup` go on without the file and name it. `zendo doctor` without `--fix` writes no
-record (CMD-14), and if zendo cannot write the record, the answer counts for this run only. The record of a new consent changes no other line of the config.
+as a `git pull`, changes the hash: the next start asks again. Without a terminal, zendo
+goes on without the file and names it. `zendo doctor` without `--fix` writes no
+record (CMD-14), and if zendo cannot write the record, the answer counts for this run only.
 
 ## What the files may hold
 
@@ -70,7 +70,7 @@ zendo reads the layers at its start, and the rules of `[find]` again at each ope
 
 | ID     | Pattern  | Requirement | Source |
 | ------ | -------- | ----------- | ------ |
-| REPO-5 | Event    | When `zendo`, `zendo notes`, `zendo doctor` or `zendo setup` starts in a trusted folder whose `zendo.toml` has no record of the user for its content and no record `never` of the user, the system shall ask in the terminal whether to use it, and for `y` use it and keep the folder and the hash of its content, for `never` keep a record `never` for the folder, and for any other answer go on without it. | User, 2026-12-11; Design |
+| REPO-5 | Event    | When `zendo`, `zendo notes`, `zendo doctor` or `zendo setup` starts in a trusted folder whose `zendo.toml` has no record of the user for its content and no record `never` of the user, the system shall ask in the terminal whether to use it, and for `y` use it and keep the folder and the hash of its content, for `never` keep a record `never` for the folder, and for any other answer go on without it; a record changes no other line of the config. | User, 2026-12-11; Design |
 | REPO-6 | State    | While the location is not trusted (TRUST-1), the folder has a record `never` of the user, or the hash of `zendo.toml` has neither a record of the user nor an answer `y` of this run, the system shall not use the file. | Design |
 | REPO-7 | Ubiquitous | The system shall give the agents `[env]` of the profile file, of the repository file and of the overrides files, a later layer over an earlier one, key by key. | User, 2026-12-11 |
 

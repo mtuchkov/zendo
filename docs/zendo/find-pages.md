@@ -38,6 +38,9 @@ selection stays on the last file.
 `page` is a setting of `[find]` ([Settings of a repository](repo-config.md)). A value below 1 costs only its own
 setting (FIND-73).
 
+The mechanism is in
+[ADR 0038](../architecture/decisions/0038-the-search-of-dir-goes-by-pages-in-the-order-of-the-paths.md).
+
 ## No limit on the files
 
 The walk of the repository has no limit on the number of files, in both orders: no file is left out
@@ -80,8 +83,3 @@ of the search without a sign.
 Tests that verify detailed requirements: `a_dir_row_marks_the_path_and_shows_the_text` (FIND-68),
 `an_empty_query_ignores_the_order` (FIND-69), `a_path_after_the_stop_waits_for_its_page` (FIND-74),
 `a_new_mode_in_dir_fills_its_page` (FIND-75), `the_end_removes_the_more_row` (FIND-76).
-
-## Open points
-
-None. The mechanism of the search in the order of the paths, by pages, is in
-[ADR 0038](../architecture/decisions/0038-the-search-of-dir-goes-by-pages-in-the-order-of-the-paths.md).

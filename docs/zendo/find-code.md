@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-regex.md"
 next: "find-sort.md"
 level: "which files each mode of the find panel shows, the search in the text of code, and the rules of the config"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Replaces FIND-29 of find-modes.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the settings come from the layers of repo-config.md. Revision 3 (2026-12-11, approved by the user on 2026-12-11): FIND-50 counts the near syntaxes of the colors and ignores letter case."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Replaces FIND-29 of find-modes.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the settings come from the layers of repo-config.md. Revision 3 (2026-12-11, approved by the user on 2026-12-11; the code implements it since 2026-12-11): FIND-50 counts the near syntaxes of the colors and ignores letter case."
 ---
 
 # Find: code and the rules of the modes

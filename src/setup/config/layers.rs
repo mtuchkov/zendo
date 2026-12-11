@@ -141,6 +141,14 @@ pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserCon
     })
 }
 
+/// The settings of the file `file` that setup writes, the config or a profile file, read under
+/// their locks in `locks`: the config alone, or the profile file over it, without the repository
+/// file and the overrides files after them, which setup never writes (PROFILE-17, REPO-13).
+pub fn own_in(locks: &Path, config: &Path, file: &Path) -> Layered {
+    let profile = (file != config).then(|| text_in(locks, file));
+    layer(&text_in(locks, config), profile.as_deref())
+}
+
 /// The profile `name` is there: its file, or a table `[profiles.<name>]` of an older config
 /// (PROFILE-3).
 pub fn profile_is_there(config: &Path, name: &str) -> bool {

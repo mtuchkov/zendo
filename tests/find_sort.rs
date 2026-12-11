@@ -62,7 +62,7 @@ async fn a_file_that_is_not_text_takes_no_place_of_the_limit() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FIND-61, FIND-67: only the files within the limit ask the runtime for their title, so a query that
+// FIND-61: only the files within the limit ask the runtime for their title, so a query that
 // matches many code files reads no more of them than the limit.
 #[tokio::test]
 async fn only_the_files_within_the_limit_ask_for_their_title() {
@@ -251,28 +251,39 @@ async fn dir_lists_one_page_of_the_mode_in_view() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FIND-62, FIND-18: in dir a file `notes/x.md` of the repository and a note `x.md` of the notes repo
-// have the same path to sort by, and both show.
-#[tokio::test]
-async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
-    let root = repo("find-sort-dir-notes", &[("notes/x-zebra.md", "# Doc\n")]);
-    std::fs::write(root.join("zendo-config.toml"), "[find]\nsort = \"dir\"\n").unwrap();
-    let notes = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-find-sort-dir-notes-repo-{}", zendo::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&notes);
-    std::fs::create_dir_all(&notes).unwrap();
-    std::fs::write(notes.join("x-zebra.md"), "# Note\n").unwrap();
-    let mut a = App::new(zendo::core::app::Config {
+/// Files with their text.
+type Files<'a> = &'a [(&'a str, &'a str)];
+
+/// A repository with `files` and `settings` in its config, and a notes repo outside it with `notes`.
+fn with_notes_repo(name: &str, (files, notes): (Files, Files), settings: &str) -> (std::path::PathBuf, std::path::PathBuf, App) {
+    let root = repo(name, files);
+    std::fs::write(root.join("zendo-config.toml"), settings).unwrap();
+    let dir = zendo::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-ui-{name}-repo-{}", zendo::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (rel, text) in notes {
+        std::fs::write(dir.join(rel), text).unwrap();
+    }
+    let a = App::new(zendo::core::app::Config {
         root: root.clone(),
-        notes_dir: notes.clone(),
+        notes_dir: dir.clone(),
         agent: env!("CARGO_BIN_EXE_zendo-mock-agent").to_string(),
         agent_env: Default::default(),
         offline: false,
-        notes_repo: Some(zendo::setup::config::NotesRepo { path: notes.clone(), machine: "m".into(), sync_seconds: 15 }),
+        notes_repo: Some(zendo::setup::config::NotesRepo { path: dir.clone(), machine: "m".into(), sync_seconds: 15 }),
         notes_off: None,
         user_config: root.join("zendo-config.toml"),
         programs: Default::default(),
     })
     .unwrap();
+    (root, dir, a)
+}
+
+// FIND-62, FIND-18: in dir a file `notes/x.md` of the repository and a note `x.md` of the notes repo
+// have the same path to sort by, and both show.
+#[tokio::test]
+async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
+    let (root, notes, mut a) = with_notes_repo("find-sort-dir-notes", (&[("notes/x-zebra.md", "# Doc\n")], &[("x-zebra.md", "# Note\n")]), "[find]\nsort = \"dir\"\n");
     alt(&mut a, '/');
     to_mode(&mut a, FindMode::All);
     typ(&mut a, "zebra");
@@ -280,6 +291,28 @@ async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
     let got: Vec<std::path::PathBuf> = a.docs.files().find().items().iter().map(|i| i.path.clone()).collect();
     assert_eq!(got.len(), 2, "{got:?}");
     assert!(got.contains(&root.join("notes/x-zebra.md")) && got.contains(&notes.join("x-zebra.md")), "{got:?}");
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&notes);
+}
+
+// FIND-61, FIND-4: in rank a recent note of the notes repo outside the repository comes first among
+// the matches by path, as a recent file of the repository does.
+#[tokio::test]
+async fn a_recent_note_of_the_notes_repo_comes_first() {
+    let (root, notes, mut a) = with_notes_repo("find-sort-recent-note", (&[("docs/x.md", "# X\n")], &[("a-zebra.md", "# A\n"), ("b-zebra.md", "# B\n")]), "");
+    // The start can show a note, which counts as seen: b-zebra.md is opened last, after a-zebra.md.
+    for name in ["a-zebra.md", "b-zebra.md"] {
+        a.focus_on(Focus::Note);
+        a.open_file(notes.join(name));
+        a.tick();
+    }
+    until(&mut a, "the note is the most recent file", |a| a.state.recent.first().is_some_and(|o| o.path.ends_with("b-zebra.md"))).await;
+    alt(&mut a, '/');
+    to_mode(&mut a, FindMode::Notes);
+    typ(&mut a, "zebra");
+    a.settle_find();
+    let got: Vec<std::path::PathBuf> = a.docs.files().find().items().iter().map(|i| i.path.clone()).collect();
+    assert_eq!(got, [notes.join("b-zebra.md"), notes.join("a-zebra.md")], "the recent note first");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&notes);
 }

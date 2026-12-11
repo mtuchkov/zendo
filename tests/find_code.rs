@@ -71,6 +71,18 @@ async fn a_query_across_lines_finds_code() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+// FIND-20: a query across lines is text also when it starts with `?`: rank lists the files with the
+// lines, as dir does.
+#[tokio::test]
+async fn a_query_across_lines_that_starts_with_a_question_mark_is_text() {
+    let root = repo("find-code-lines-question", &[("docs/q.md", "# Q\n\n?zebra\nx\n"), ("docs/r.md", "# R\n\n?zebra\ny\n")]);
+    let mut a = app(&root);
+    alt(&mut a, '/');
+    query(&mut a, "?zebra⏎x");
+    assert_eq!(listed(&a, &root), ["docs/q.md"], "the lines one after another, not a question to the agent");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // FIND-57: the panel reads the syntax plugins again at each open, so a new plugin counts at the
 // next open.
 #[tokio::test]

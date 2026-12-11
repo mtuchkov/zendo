@@ -1,6 +1,7 @@
 //! The search of the order dir: the files in the order of the paths, a page at a time, on the
 //! worker of the find panel (FIND-62, FIND-66, FIND-74, FIND-75; ADR 0038).
-use super::{Ask, Hit, TextFiles, search};
+use super::read::{self, Compiled};
+use super::{Ask, Hit, TextFiles};
 use crate::docs::find_member::{self, PathQuery};
 use crate::docs::find_rules::FindRules;
 use std::collections::HashMap;
@@ -19,25 +20,27 @@ pub struct DirAsk {
 }
 
 /// The files of the walk in the order of dir: by their path from the root component by component, a
-/// note of the notes repo as `notes/…`, then by the whole path (FIND-18, FIND-62).
+/// note of the notes repo as `notes/…`, then by the whole path (FIND-18, FIND-62). It keeps the
+/// indexes of the files of the walk, not their paths (FIND-67).
 #[derive(Default)]
 pub(super) struct Ordered {
-    files: Vec<PathBuf>,
-    shown: Vec<String>,
+    order: Vec<usize>,
 }
 
 impl Ordered {
     pub(super) fn of(files: &[PathBuf], shown: impl Fn(&Path) -> String) -> Self {
-        let mut all: Vec<(PathBuf, &PathBuf, String)> = files.iter().map(|p| (shown(p), p)).map(|(s, p)| (PathBuf::from(&s), p, s)).collect();
-        all.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
-        let (files, shown) = all.into_iter().map(|(_, p, s)| (p.clone(), s)).unzip();
-        Self { files, shown }
+        let mut order: Vec<usize> = (0..files.len()).collect();
+        order.sort_by_cached_key(|&i| (PathBuf::from(shown(&files[i])), i));
+        Self { order }
     }
 }
 
-/// What the search needs to know of a file besides its path: the rules of `[find]`, the files
-/// whose text it reads, and the notes folders (FIND-49, FIND-51).
+/// What the search needs to know of a file besides its path: the files of the walk, the roots that
+/// name them, the rules of `[find]`, the files whose text it reads, and the notes folders (FIND-49,
+/// FIND-51, FIND-56).
 pub(super) struct Kinds<'a> {
+    pub files: &'a [PathBuf],
+    pub roots: &'a [PathBuf],
     pub rules: &'a FindRules,
     pub text: &'a TextFiles,
     pub notes: &'a [PathBuf],
@@ -59,9 +62,16 @@ pub(super) struct Pager {
     pub seq: u64,
     ask: Ask,
     path: Option<PathQuery>,
-    /// The next file of a page.
+    /// The query of the text, compiled once for all the pages; None: no file has a match.
+    query: Option<Compiled>,
+    place: Place,
+}
+
+/// Where the pages of a search are: the next file of a page, the end of the files that the search
+/// read, and the hits of those files.
+#[derive(Default)]
+struct Place {
     at: usize,
-    /// The end of the files that the search read.
     read: usize,
     ahead: HashMap<PathBuf, Hit>,
 }
@@ -69,41 +79,59 @@ pub(super) struct Pager {
 impl Pager {
     /// The query of the path and the text test of the modes come from the ask (FIND-62).
     pub(super) fn new(seq: u64, ask: Ask) -> Self {
-        let path = ask.path_query();
-        Self { seq, ask, path, at: 0, read: 0, ahead: HashMap::new() }
+        let (path, query) = (ask.path_query(), Compiled::of(&ask));
+        Self { seq, ask, path, query, place: Place::default() }
     }
 
     /// Go on through the files until the mode `view` has `want` more files or the end comes; None
-    /// when `stop` says that the search is old (FIND-40, FIND-62, FIND-74).
+    /// when `stop` says that the search is old or the mode left, and the place stays where the last
+    /// page stopped (FIND-40, FIND-62, FIND-74, FIND-75).
     pub(super) fn next(&mut self, files: &Ordered, kinds: &Kinds, (view, want): (usize, usize), stop: &(dyn Fn() -> bool + Sync)) -> Option<Page> {
+        let from = self.place.at;
+        let look = Look { ask: &self.ask, path: self.path.as_ref() };
+        let place = &mut self.place;
+        let page = match &self.query {
+            Some(query) => read::with_readers(&self.ask, query, stop, |r| look.fill(place, (files, kinds), (view, want), |chunk| r.read(chunk))),
+            None => look.fill(place, (files, kinds), (view, want), |_| Some(Vec::new())),
+        };
+        let at = if page.is_some() { self.place.at } else { from };
+        self.place = Place { at, read: at, ahead: HashMap::new() };
+        page
+    }
+}
+
+/// What a page looks for in a file: the ask, and the query of the path.
+struct Look<'a> {
+    ask: &'a Ask,
+    path: Option<&'a PathQuery>,
+}
+
+impl Look<'_> {
+    /// The page from the place of the stop; `read` searches the text of a chunk of files.
+    fn fill<'f>(&self, place: &mut Place, (files, kinds): (&Ordered, &Kinds<'f>), (view, want): (usize, usize), read: impl Fn(&mut dyn Iterator<Item = &'f PathBuf>) -> Option<Vec<Hit>>) -> Option<Page> {
         let mut page = Page::default();
         let mut got = 0;
-        while got < want && self.at < files.files.len() {
-            if self.at == self.read {
-                self.read_chunk(files, kinds, stop)?;
+        while got < want && place.at < files.order.len() {
+            if place.at == place.read {
+                let to = (place.at + CHUNK).min(files.order.len());
+                let mut chunk = files.order[place.at..to].iter().map(|&i| &kinds.files[i]).filter(|p| self.ask.reads(p, kinds.text));
+                place.ahead = read(&mut chunk)?.into_iter().map(|h| (h.path.clone(), h)).collect();
+                place.read = to;
             }
-            got += self.take(files, kinds, &mut page).map_or(0, |modes| usize::from(view == find_member::ALL || modes.contains(&view)));
+            let p = &kinds.files[files.order[place.at]];
+            place.at += 1;
+            got += self.take(kinds, (p, place.ahead.remove(p)), &mut page).map_or(0, |modes| usize::from(view == find_member::ALL || modes.contains(&view)));
         }
-        page.end = self.at >= files.files.len();
-        (self.read, self.ahead) = (self.at, HashMap::new());
+        page.end = place.at >= files.order.len();
         Some(page)
     }
 
-    /// Search the text of the next chunk of files with the threads of the search (ADR 0017).
-    fn read_chunk(&mut self, files: &Ordered, kinds: &Kinds, stop: &(dyn Fn() -> bool + Sync)) -> Option<()> {
-        let to = (self.at + CHUNK).min(files.files.len());
-        self.ahead = search(&files.files[self.at..to], &self.ask, kinds.text, stop)?.into_iter().map(|h| (h.path.clone(), h)).collect();
-        self.read = to;
-        Some(())
-    }
-
-    /// Take the next file into the page, when a list has it: the modes whose lists have it.
-    fn take(&mut self, files: &Ordered, kinds: &Kinds, page: &mut Page) -> Option<Vec<usize>> {
-        let (p, shown) = (&files.files[self.at], files.shown[self.at].as_str());
-        self.at += 1;
-        let by_path = self.path.as_ref().is_some_and(|q| q.matches(shown));
-        let hit = self.ahead.remove(p);
-        let modes = self.modes(kinds, (p, shown), by_path, hit.is_some())?;
+    /// Take the file `p` with its hit into the page, when a list has it: the modes whose lists have
+    /// it.
+    fn take(&self, kinds: &Kinds, (p, hit): (&PathBuf, Option<Hit>), page: &mut Page) -> Option<Vec<usize>> {
+        let shown = super::worker::shown_of(kinds.roots, p);
+        let by_path = self.path.is_some_and(|q| q.matches(&shown));
+        let modes = self.modes(kinds, (p, &shown), by_path, hit.is_some())?;
         if by_path {
             page.paths.push(p.clone());
         }

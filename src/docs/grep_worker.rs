@@ -19,14 +19,16 @@ pub enum Out {
     /// The rules of `[find]`, read again at each walk before the files (FIND-57); `open` is the
     /// number of the open of the panel that asked for the walk, as for `Files` and `Code`.
     Rules { open: u64, rules: Box<FindRules> },
-    /// The files of the repository, for the search by path while the panel is open (FIND-39).
-    Files { open: u64, files: Vec<PathBuf> },
+    /// The files of the repository, for the search by path while the panel is open (FIND-39), with
+    /// their paths in lower case as the rules match them, made on the worker (FIND-36, FIND-56).
+    Files { open: u64, files: Arc<[PathBuf]>, lower: Vec<String> },
     /// Which files are code, when the walk read the syntaxes (FIND-50).
     Code { open: u64, code: CodeKinds },
     /// The matches in the text for the query with this number.
     Hits { seq: u64, hits: Vec<Hit> },
-    /// The next page of dir of the query with this number (FIND-62, FIND-66).
-    Page { seq: u64, paths: Vec<PathBuf>, hits: Vec<Hit>, end: bool },
+    /// The next page of dir of the query with this number (FIND-62, FIND-66); `fill`: the number of
+    /// the `more` that asked for it, none for the first page of the query (FIND-75).
+    Page { seq: u64, fill: Option<u64>, paths: Vec<PathBuf>, hits: Vec<Hit>, end: bool },
 }
 
 /// Where the walk reads the rules of `[find]`: the folder of the locks, the config file and the
@@ -44,9 +46,11 @@ enum Job {
     Walk(Where, Option<Settings>),
     /// A query, and for dir its first page (FIND-62).
     Search(u64, Ask, Option<DirAsk>),
-    /// The next page of dir of the query with this number: the mode in view, and the number of its
-    /// files (FIND-66, FIND-75).
-    More(u64, usize, usize),
+    /// The next page of dir of the query with this number: the mode in view, the number of its
+    /// files, and the number of this `more` (FIND-66, FIND-75).
+    More(u64, usize, usize, u64),
+    /// The panel closed: the worker forgets the files and the search of dir (FIND-67).
+    Close,
 }
 
 /// What a walk walks: the roots, the notes folders, the folder of the syntax plugins, and the
@@ -58,6 +62,8 @@ pub struct Worker {
     jobs: mpsc::Sender<Job>,
     out: mpsc::Receiver<Out>,
     seq: Arc<AtomicU64>,
+    /// The number of the first `more` that still counts: a mode change stops the older ones.
+    fill: Arc<AtomicU64>,
 }
 
 impl Worker {
@@ -66,10 +72,10 @@ impl Worker {
     pub fn start(wake: Arc<Notify>, walk: Walk) -> Self {
         let (jobs, rx) = mpsc::channel();
         let (tx, out) = mpsc::channel();
-        let seq = Arc::new(AtomicU64::new(0));
-        let g = seq.clone();
-        std::thread::spawn(move || run(&rx, &tx, &g, (&wake, walk)));
-        Self { jobs, out, seq }
+        let (seq, fill) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
+        let (g, f) = (seq.clone(), fill.clone());
+        std::thread::spawn(move || run(&rx, &tx, (&g, &f), (&wake, walk)));
+        Self { jobs, out, seq, fill }
     }
 
     /// Walk the roots again: the panel opens (FIND-39).
@@ -84,14 +90,27 @@ impl Worker {
         let _ = self.jobs.send(Job::Search(seq, ask, dir));
     }
 
-    /// The next page of dir of the query `seq`: `want` more files of the mode `view` (FIND-66).
-    pub fn more(&self, seq: u64, view: usize, want: usize) {
-        let _ = self.jobs.send(Job::More(seq, view, want));
+    /// The next page of dir of the query `seq`: `want` more files of the mode `view`; `fill` numbers
+    /// this `more` (FIND-66, FIND-75).
+    pub fn more(&self, seq: u64, view: usize, want: usize, fill: u64) {
+        let _ = self.jobs.send(Job::More(seq, view, want, fill));
+    }
+
+    /// The mode in view changed: each `more` before the number `fill` stops, and sends no page
+    /// unless it was sent already (FIND-75).
+    pub fn halt(&self, fill: u64) {
+        self.fill.fetch_max(fill, Ordering::SeqCst);
     }
 
     /// No search for now: the running one stops.
     pub fn stop(&self, seq: u64) {
         self.seq.store(seq, Ordering::SeqCst);
+    }
+
+    /// The panel closed: the search stops, and the worker forgets the files (FIND-67).
+    pub fn close(&self, seq: u64) {
+        self.stop(seq);
+        let _ = self.jobs.send(Job::Close);
     }
 
     /// What the worker sent, without a wait.
@@ -115,7 +134,7 @@ fn find_rules(s: &Settings) -> FindRules {
 
 /// The path of `p` as the rules match it: from the root of the repository, the first root; a file
 /// of another root, the notes repo, as `notes/…` (FIND-56).
-pub(super) fn shown_of(roots: &[PathBuf], p: &Path) -> String {
+pub fn shown_of(roots: &[PathBuf], p: &Path) -> String {
     let (first, rest) = roots.split_first().map_or((None, &[][..]), |(f, r)| (Some(f), r));
     if let Some(rel) = first.and_then(|r| p.strip_prefix(r).ok()) {
         return rel.to_string_lossy().into_owned();
@@ -129,7 +148,7 @@ pub(super) fn shown_of(roots: &[PathBuf], p: &Path) -> String {
 struct State {
     roots: Vec<PathBuf>,
     notes: Vec<PathBuf>,
-    files: Vec<PathBuf>,
+    files: Arc<[PathBuf]>,
     text: TextFiles,
     rules: FindRules,
     /// The files in the order of dir, made at the first search of dir after a walk.
@@ -146,11 +165,12 @@ impl State {
         out.send(Out::Rules { open, rules: Box::new(rules.clone()) })?;
         wake.notify_one();
         let shown = |p: &Path| shown_of(&roots, p);
-        self.files = walk(&roots).into_iter().filter(|p| !rules.excluded(&shown(p))).collect();
+        self.files = walk(&roots).into_iter().filter(|p| !rules.excluded(&shown(p))).collect::<Vec<_>>().into();
         self.text.included = self.files.iter().filter(|p| rules.included(&shown(p))).cloned().collect();
+        let lower = self.files.iter().map(|p| shown(p).to_lowercase()).collect();
         (self.roots, self.notes, self.rules, self.ordered, self.pager) = (roots, notes, rules, None, None);
         // The search by path does not wait for the syntaxes.
-        out.send(Out::Files { open, files: self.files.clone() })?;
+        out.send(Out::Files { open, files: Arc::clone(&self.files), lower })?;
         wake.notify_one();
         self.text.code = CodeKinds::known(&crate::runtime::syntax_load::load_plugins(&plugins).0);
         out.send(Out::Code { open, code: self.text.code.clone() })
@@ -158,17 +178,17 @@ impl State {
 
     /// The first page of a new query of dir, or the next page of the query `seq`; None for a query
     /// that is old or stopped (FIND-40, FIND-62, FIND-66).
-    fn page(&mut self, seq: u64, (view, want): (usize, usize), stop: &(dyn Fn() -> bool + Sync)) -> Option<Out> {
+    fn page(&mut self, (seq, fill): (u64, Option<u64>), (view, want): (usize, usize), stop: &(dyn Fn() -> bool + Sync)) -> Option<Out> {
         let roots = &self.roots;
         let ordered = self.ordered.get_or_insert_with(|| Ordered::of(&self.files, |p| shown_of(roots, p)));
         let pager = self.pager.as_mut().filter(|p| p.seq == seq)?;
-        let kinds = Kinds { rules: &self.rules, text: &self.text, notes: &self.notes };
+        let kinds = Kinds { files: &self.files, roots: &self.roots, rules: &self.rules, text: &self.text, notes: &self.notes };
         let page = pager.next(ordered, &kinds, (view, want), stop)?;
-        Some(Out::Page { seq, paths: page.paths, hits: page.hits, end: page.end })
+        Some(Out::Page { seq, fill, paths: page.paths, hits: page.hits, end: page.end })
     }
 }
 
-fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, (wake, walk): (&Notify, Walk)) {
+fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, (seq, fill): (&AtomicU64, &AtomicU64), (wake, walk): (&Notify, Walk)) {
     let mut state = State::default();
     let mut pending: Option<(u64, Ask, Option<DirAsk>)> = None;
     loop {
@@ -190,18 +210,25 @@ fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, (wa
                 pending = Some((g, ask, dir));
                 continue;
             }
-            // A page of the query of now that the worker cannot serve is the end (FIND-76).
-            Some(Job::More(g, view, want)) => match state.page(g, (view, want), &old(g)) {
-                Some(o) => out.send(o),
-                None if old(g)() => continue,
-                None => out.send(Out::Page { seq: g, paths: Vec::new(), hits: Vec::new(), end: true }),
-            },
+            Some(Job::More(g, view, want, f)) => {
+                let left = move || old(g)() || fill.load(Ordering::SeqCst) > f;
+                match state.page((g, Some(f)), (view, want), &left) {
+                    Some(o) => out.send(o),
+                    None if left() => continue,
+                    // A page of the query of now that the worker cannot serve is the end (FIND-76).
+                    None => out.send(Out::Page { seq: g, fill: Some(f), paths: Vec::new(), hits: Vec::new(), end: true }),
+                }
+            }
+            Some(Job::Close) => {
+                (state, pending) = (State::default(), None);
+                continue;
+            }
             None => {
                 let Some((g, ask, dir)) = pending.take() else { continue };
                 let found = match dir {
                     Some(dir) => {
                         state.pager = Some(Pager::new(g, ask));
-                        state.page(g, (dir.view, dir.want), &old(g))
+                        state.page((g, None), (dir.view, dir.want), &old(g))
                     }
                     None => search(&state.files, &ask, &state.text, &old(g)).map(|hits| Out::Hits { seq: g, hits }),
                 };

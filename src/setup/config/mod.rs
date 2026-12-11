@@ -35,7 +35,7 @@ pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
 pub use read::Problem;
-pub(crate) use settings_read::{chosen, read_settings, refuse_blind, refuse_unread};
+pub(crate) use settings_read::{chosen, read_settings, read_settings_up_to, refuse_blind, refuse_unread};
 pub use settings_read::{held_notices, untold_notices};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

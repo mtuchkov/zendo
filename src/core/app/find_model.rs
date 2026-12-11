@@ -8,6 +8,8 @@ use crate::docs::grep::{self, Hit};
 pub(crate) mod find_msg;
 #[path = "find_pages.rs"]
 mod find_pages;
+#[path = "find_rank.rs"]
+mod find_rank;
 
 /// The most recent files that zendo keeps for a repository.
 pub(crate) const RECENT: usize = 50;
@@ -61,13 +63,23 @@ pub struct Find {
     dir_paths: Vec<PathBuf>,
     /// The search of dir reached the end of the files; None before its first page (FIND-65).
     end: Option<bool>,
-    /// The number of rows before the page that the user asked for: its first row is selected when
-    /// it comes (FIND-66, FIND-76).
-    page_from: Option<usize>,
+    /// The page that the user asked for, after the last row of the list then (none: no row): its
+    /// first row is selected when it comes (FIND-66, FIND-76).
+    page_after: Option<Option<PathBuf>>,
+    /// The number of the last `more` of dir: a mode change stops the older ones (FIND-75).
+    fill: u64,
+    /// The file of the last row of the mode in view, also of a row that waits for its title.
+    last: Option<PathBuf>,
     /// The marks of a match in a line, for the preview.
     mark: Option<regex::Regex>,
     /// The files of the repository, walked when the panel opened (FIND-39); None until they come.
     files: Option<Vec<PathBuf>>,
+    /// The roots of the walk of this open and the notes folders (FIND-18, FIND-56).
+    roots: (Vec<PathBuf>, Vec<PathBuf>),
+    /// The query that the list shows: the last valid one (FIND-46).
+    searched: find_rank::Searched,
+    /// The matches of rank of that query (FIND-61).
+    ranked: find_rank::Ranked,
     /// The rules of `[find]`: of the start, then of the walk of the last open (FIND-51 to FIND-57).
     rules: crate::docs::find_rules::FindRules,
     /// The number of this open of the panel: the answers of the walk of another open do not count.

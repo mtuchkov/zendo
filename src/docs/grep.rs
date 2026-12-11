@@ -7,15 +7,13 @@ use crate::text::code_kinds::CodeKinds;
 mod file;
 #[path = "grep_pages.rs"]
 mod pages;
+#[path = "grep_read.rs"]
+mod read;
 #[path = "grep_worker.rs"]
 mod worker;
 pub use pages::DirAsk;
-pub use worker::{Out, Settings, Walk, Where, Worker};
-use grep_regex::{RegexMatcher, RegexMatcherBuilder};
-use grep_searcher::{BinaryDetection, SearcherBuilder};
+pub use worker::{Out, Settings, Walk, Where, Worker, shown_of};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::atomic::Ordering;
 
 /// The form of a requirement ID when `project-structure.toml` sets no tag pattern (FIND-34).
 pub const DEFAULT_ID: &str = "[A-Z][A-Z0-9]*-[0-9]+";
@@ -123,26 +121,8 @@ fn is_md(p: &Path) -> bool {
 /// The files with a match, in parallel: the markdown files, the files of `text` (FIND-49, FIND-51), and
 /// for an ID every file; None when `stop` says the search is old.
 pub fn search(files: &[PathBuf], ask: &Ask, text: &TextFiles, stop: &(dyn Fn() -> bool + Sync)) -> Option<Vec<Hit>> {
-    let Some(matcher) = prefilter(ask) else { return Some(Vec::new()) };
-    let mark = ask.mark();
-    let todo: Vec<&PathBuf> = files.iter().filter(|p| ask.reads(p, text)).collect();
-    let out = Mutex::new(Vec::new());
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
-    // Each thread takes the next file, so that a folder of large files does not load one thread.
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|s| {
-        for _ in 0..threads {
-            s.spawn(|| {
-                let mut searcher = SearcherBuilder::new().binary_detection(BinaryDetection::quit(0)).line_number(true).build();
-                while let Some(p) = todo.get(next.fetch_add(1, Ordering::Relaxed)).filter(|_| !stop()) {
-                    if let Some(hit) = file::search_file(&mut searcher, &matcher, (ask, mark.as_ref()), p, is_md(p)) {
-                        out.lock().expect("no panic holds the lock").push(hit);
-                    }
-                }
-            });
-        }
-    });
-    (!stop()).then(|| out.into_inner().expect("no panic holds the lock"))
+    let Some(query) = read::Compiled::of(ask) else { return Some(Vec::new()) };
+    read::with_readers(ask, &query, stop, |r| r.read(files.iter().filter(|p| ask.reads(p, text))))
 }
 
 /// The words of the first line of a query across lines, without the marks of headings, quotes,
@@ -159,17 +139,6 @@ fn first_words(q: &str) -> std::str::SplitWhitespace<'_> {
         }
         line = rest;
     }
-}
-
-/// The matcher of the candidate files. For a query across lines it is the longest word of its
-/// first line without the marks of headings, quotes and lists, as the search of lines reads a line
-/// without white space and marks (FIND-20).
-fn prefilter(ask: &Ask) -> Option<RegexMatcher> {
-    let source = match ask {
-        Ask::Lines(q) => regex::escape(first_words(q).max_by_key(|w| w.chars().count()).unwrap_or("")),
-        _ => ask.source(),
-    };
-    RegexMatcherBuilder::new().case_insensitive(true).build(&source).ok()
 }
 
 /// The files whose text the search reads besides the markdown files: the code files, and the files

@@ -226,7 +226,7 @@ fn light_off(cfg: &Config, key: &str) -> bool {
 }
 
 /// The recaps wait for an idle user from the start; `auto_recap = false`, or an error of it in a
-/// file of the run, turns the automatic ones off (WORK-18, PROFILE-14).
+/// file of the run, turns the automatic ones off (WORK-18, WORK-19, PROFILE-14).
 fn start_recaps(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
     let send = |app: &mut App, cmds: &mut Commands, msg| crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(msg)));
     send(app, cmds, crate::core::recaps::Msg::Input(at.instant));
