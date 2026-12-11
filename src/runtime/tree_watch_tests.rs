@@ -190,6 +190,19 @@ fn a_change_walks_only_its_folders() {
     assert_eq!(got.iter().rev().find_map(files), Some(vec!["docs/b.md".to_string(), "src/main.rs".to_string(), "src/new.rs".to_string()]));
 }
 
+// FILES-103: a folder that another takes the place of is walked whole: the files of a folder
+// renamed onto an empty one show, as a full walk shows them.
+#[test]
+fn a_folder_renamed_onto_another_shows_its_files() {
+    let root = repo("onto", &["a.md", "docs/b.md"]);
+    std::fs::create_dir_all(root.join("empty")).unwrap();
+    let (k, told, mut inbox, sink) = known(&root, None);
+    std::fs::rename(root.join("docs"), root.join("empty")).unwrap();
+    let _ = k.change(&told, &sink, &BTreeSet::from([root.join("docs"), root.join("empty")]), (Duration::from_secs(5), &mut 1));
+    let got = until(&mut inbox, Duration::from_secs(1), |m| files(m).is_some_and(|f| f.contains(&"empty/b.md".to_string())));
+    assert_eq!(got.iter().rev().find_map(files), Some(vec!["a.md".to_string(), "empty/b.md".to_string()]));
+}
+
 // FILES-103: a lost event, a change of the rules of git or of the changed view makes a full walk,
 // at most once an interval; the folders of the notes and of the rules are watched too.
 #[test]

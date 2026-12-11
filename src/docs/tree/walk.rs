@@ -46,6 +46,9 @@ pub struct Part {
     pub files: Vec<PathBuf>,
     /// The folder, the folders in it, and the folders under its new folders.
     pub folders: Vec<PathBuf>,
+    /// The folders in it that the walk did not know, walked whole: what the walk knew under them
+    /// goes, because another folder may have taken their place.
+    pub whole: Vec<PathBuf>,
 }
 
 impl Walk {
@@ -83,7 +86,7 @@ impl Walk {
     pub fn folder(&self, folder: &Path, known: &BTreeSet<PathBuf>) -> Part {
         let at = self.root.join(folder);
         if !at.is_dir() {
-            return Part { folder: folder.to_path_buf(), gone: true, files: Vec::new(), folders: Vec::new() };
+            return Part { folder: folder.to_path_buf(), gone: true, files: Vec::new(), folders: Vec::new(), whole: Vec::new() };
         }
         let depth = folder.strip_prefix(&self.base).map_or(0, |rel| rel.components().count());
         let mut builder = self.builder();
@@ -91,8 +94,8 @@ impl Walk {
         let near = at.clone();
         let (mut files, mut folders) = self.walk(builder, move |p| near.starts_with(p) || p.parent() == Some(near.as_path()));
         let new: Vec<PathBuf> = folders.iter().filter(|f| f.parent() == Some(folder) && !known.contains(*f)).cloned().collect();
-        for dir in new {
-            let under = self.root.join(&dir);
+        for dir in &new {
+            let (dir, under) = (dir.clone(), self.root.join(dir));
             let (more_files, more_folders) = self.walk(self.builder(), move |p| under.starts_with(p) || p.starts_with(&under));
             files.extend(more_files.into_iter().filter(|f| f.starts_with(&dir)));
             folders.extend(more_folders.into_iter().filter(|f| f.starts_with(&dir)));
@@ -102,7 +105,7 @@ impl Walk {
         folders.retain(|f| mine(f));
         sorted(&mut files);
         sorted(&mut folders);
-        Part { folder: folder.to_path_buf(), gone: false, files, folders }
+        Part { folder: folder.to_path_buf(), gone: false, files, folders, whole: new }
     }
 
     fn builder(&self) -> ignore::WalkBuilder {
@@ -141,26 +144,34 @@ impl Walk {
 }
 
 impl Walked {
+    /// The folders that the walk knows, but the paths of `touched`: a folder whose own path
+    /// changed may be another folder now, so a walk of its parent walks it whole (FILES-103).
+    pub fn known_but(&self, touched: &BTreeSet<PathBuf>) -> BTreeSet<PathBuf> {
+        self.folders.iter().filter(|f| !touched.contains(*f)).cloned().collect()
+    }
+
     /// Puts the folder that `part` walked again in place of what the walk knew of it; true when
     /// the folders changed.
     pub fn patch(&mut self, part: Part) -> bool {
-        let (folder, before) = (&part.folder, self.folders.len());
+        let (folder, before) = (&part.folder, self.folders.clone());
         if part.gone {
             self.files.retain(|f| !f.starts_with(folder));
             self.folders.retain(|f| !f.starts_with(folder));
-            return self.folders.len() != before;
+            return self.folders != before;
         }
+        // The folders in it that went, and the ones walked whole: what the walk knew under them goes.
         let now: BTreeSet<&PathBuf> = part.folders.iter().collect();
-        let went: Vec<PathBuf> = self.folders.iter().filter(|f| f.parent() == Some(folder) && !now.contains(f)).cloned().collect();
+        let went: Vec<&PathBuf> = self.folders.iter().filter(|f| f.parent() == Some(folder) && !now.contains(f)).chain(&part.whole).collect();
         let gone = |p: &PathBuf| went.iter().any(|w| p.starts_with(w));
-        self.files.retain(|f| f.parent() != Some(folder) && !gone(f));
-        self.folders.retain(|f| !gone(f));
+        let (files, folders) = (self.files.iter().filter(|f| f.parent() != Some(folder) && !gone(f)).cloned().collect::<Vec<_>>(), self.folders.iter().filter(|f| !gone(f)).cloned().collect::<Vec<_>>());
+        (self.files, self.folders) = (files, folders);
         self.files.extend(part.files);
         self.folders.extend(part.folders);
         sorted(&mut self.files);
         sorted(&mut self.folders);
-        !went.is_empty() || self.folders.len() != before
+        self.folders != before
     }
+
 }
 
 fn sorted(paths: &mut Vec<PathBuf>) {

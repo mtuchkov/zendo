@@ -94,9 +94,11 @@ proptest! {
         let walk = Walk::of(&text_scan(&root)).unwrap();
         let mut walked = walk.all();
         for op in &ops {
-            for path in apply(&root, op) {
+            let paths = apply(&root, op);
+            let touched: BTreeSet<PathBuf> = paths.iter().filter_map(|p| p.strip_prefix(&root).ok()).map(Path::to_path_buf).collect();
+            for path in &paths {
                 let Some(parent) = path.parent().and_then(|p| p.strip_prefix(&root).ok()) else { continue };
-                let known: BTreeSet<PathBuf> = walked.folders.iter().cloned().collect();
+                let known = walked.known_but(&touched);
                 if known.contains(parent) {
                     walked.patch(walk.folder(parent, &known));
                 }
@@ -128,4 +130,34 @@ fn each_view_walks_its_files() {
     assert_eq!(names(&worktree.all().files), ["wt/b.md", "wt/c.rs"]);
     assert_eq!(names(&worktree.all().folders), ["wt"]);
     assert!(Walk::of(&scan(Want::Worktree { worktree: None })).is_none());
+}
+
+// FILES-103: a folder that another takes the place of, by a rename onto an empty folder or by a
+// delete and a new folder of the same name, is walked whole: its new files show, its old ones go.
+#[test]
+fn a_folder_in_the_place_of_another_is_walked_whole() {
+    let root = folder("replaced");
+    for (path, text) in [("a/in/x.md", "x\n"), ("c/old.md", "old\n")] {
+        std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        std::fs::write(root.join(path), text).unwrap();
+    }
+    std::fs::create_dir_all(root.join("b")).unwrap();
+    let walk = Walk::of(&text_scan(&root)).unwrap();
+    let mut walked = walk.all();
+    let again = |walked: &mut Walked, touched: &[&str]| {
+        let touched: BTreeSet<PathBuf> = touched.iter().map(PathBuf::from).collect();
+        let known = walked.known_but(&touched);
+        walked.patch(walk.folder(Path::new(""), &known));
+    };
+
+    std::fs::rename(root.join("a"), root.join("b")).unwrap();
+    again(&mut walked, &["a", "b"]);
+    assert_eq!(walked, walk.all(), "a rename onto an empty folder");
+
+    std::fs::remove_dir_all(root.join("c")).unwrap();
+    std::fs::create_dir_all(root.join("c/new")).unwrap();
+    std::fs::write(root.join("c/new/y.md"), "y\n").unwrap();
+    again(&mut walked, &["c"]);
+    assert_eq!(walked, walk.all(), "a folder made again with other files");
+    let _ = std::fs::remove_dir_all(&root);
 }
