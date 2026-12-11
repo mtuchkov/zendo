@@ -6,7 +6,7 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the snapshots, the test renderer, the workflow and the critic"
-note: "From issue #122 and the answers of the user on 2026-12-10. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10)."
+note: "From issue #122 and the answers of the user on 2026-12-10. EVID-45 (2026-12-11) waits for the review of the user. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10)."
 ---
 
 # Visual evidence
@@ -52,6 +52,7 @@ attachments of the comment, and they show only test data, because the repository
 | EVID-27 | Ubiquitous | The test of a screen scenario shall compare the frames that the code makes with the snapshot of the scenario in git. | User, 2026-12-10 |
 | EVID-28 | Unwanted   | If the frames of a scenario differ from its snapshot, then the test shall fail, unless `ZENDO_UPDATE_SNAPSHOTS=1` asks it to write the new snapshot. | User, 2026-12-10 |
 | EVID-29 | Event      | When a pull request changes snapshots, the workflow shall attach to it a picture of each changed snapshot at the merge base with `main` and in the pull request, within the limits of EVID-32 and EVID-33. | User, 2026-12-10 |
+| EVID-45 | Unwanted   | If the pull request comes from a fork, then the workflow shall draw the pictures and attach none, with a notice: the token of a fork only reads. | Design, 2026-12-11 |
 | EVID-31 | Event      | When a critic reviews a change that changes snapshots, the critic shall check that each changed snapshot follows from the change of the code. | User, 2026-12-10 |
 
 Retired in revision 2: EVID-19, EVID-22 to EVID-26 (the evidence tests that ran on `main` and on
@@ -97,6 +98,9 @@ the change, replaced by the snapshots).
 - Then it attaches before and after of the changed snapshot, only after of the new one, and only
   before of the deleted one.
 
+**`the_workflow_draws_and_attaches_the_changed_snapshots`** (source check; verifies EVID-29,
+EVID-45): `evidence.yml` draws the changed snapshots and attaches them, but not for a fork.
+
 **`the_fix_updates_the_snapshots_it_means_to_change`** (source check; verifies EVID-31)
 
 - Given `.github/workflows/investigate.yml`.
@@ -109,9 +113,3 @@ the change, replaced by the snapshots).
 - Given a pull request that changes a snapshot that its change of the code does not explain.
 - When a critic reviews it.
 - Then the review names that snapshot as a finding.
-
-## Open points
-
-| Open question | Affects | Answered by |
-| ------------- | ------- | ----------- |
-| How much time do the snapshot tests add to `cargo nextest run`? The milestone measures it; if too much, the full set runs each night. | EVID-27 | Measurement |

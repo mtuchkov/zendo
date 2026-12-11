@@ -118,9 +118,9 @@ fn the_picture_before_comes_from_the_merge_base() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-// EVID-29, EVID-32, EVID-34: the workflow of a pull request that changes snapshots copies them at
-// the merge base and in the pull request, draws the changed ones, attaches them, and names the
-// snapshots past the limit.
+// EVID-29, EVID-32, EVID-34, EVID-45: the workflow of a pull request that changes snapshots copies
+// them at the merge base and in the pull request, draws the changed ones, attaches them, and names
+// the snapshots past the limit; for a pull request from a fork, it attaches none and tells so.
 #[test]
 fn the_workflow_draws_and_attaches_the_changed_snapshots() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows/evidence.yml");
@@ -134,8 +134,16 @@ fn the_workflow_draws_and_attaches_the_changed_snapshots() {
         "sh .githooks/evidence-comment.sh \"$OUT\" pr \"$PR\"",
         "others.txt",
         "pull-requests: write",
+        "if: github.event.pull_request.head.repo.full_name != github.repository",
+        "draw_the_changed_snapshots.\"",
     ] {
         assert!(workflow.contains(text), "evidence.yml has {text}");
+    }
+    // The steps that install gh and attach run only for a pull request of the repository.
+    for step in ["- name: Install gh", "- name: Attach the pictures"] {
+        let rest = &workflow[workflow.find(step).unwrap_or_else(|| panic!("evidence.yml has {step}"))..];
+        let guard = rest.lines().nth(1).unwrap_or_default().trim();
+        assert_eq!(guard, "if: github.event.pull_request.head.repo.full_name == github.repository", "{step}");
     }
 }
 
