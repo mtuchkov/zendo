@@ -259,6 +259,8 @@ pub struct App {
     pub font_tip: FontTip,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
     watch_limit: crate::core::watch_limit::WatchLimit,
+    /// The question about the extensions that no syntax covers (SYNTAX-2).
+    syntaxes: crate::core::syntax_ask::SyntaxAsk,
     /// The key button and the key float: the change of a key in place (REKEY-1).
     pub rekey: rekey::Rekey,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).

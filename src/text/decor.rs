@@ -121,6 +121,9 @@ pub struct Decor {
     places: Lru<(String, Kinds)>,
     /// The languages that are off or unknown, with the load of the syntaxes that found it.
     off: BTreeSet<(String, bool, u64)>,
+    /// The load of the syntaxes that the cache holds the colors of: a fill of a newer load
+    /// replaces them, a fill of an older one keeps none (SYNTAX-5).
+    generation: u64,
     /// The parse that runs for each run, and the number of the last frame that asked.
     runs: BTreeMap<u64, run::Runner>,
     frame: u64,
@@ -137,14 +140,8 @@ impl Default for Decor {
     }
 }
 
-/// The hash of the state of the highlight at the start of a run in `lang`.
-/// The number of the load of the syntaxes is in it: after a reload, no key finds the old colors
-/// (SYNTAX-5).
-fn start(lang: &str, every: bool) -> u64 {
-    start_in(lang, every, crate::text::highlight::generation())
-}
-
-/// `start` for the load `generation` of the syntaxes.
+/// The hash of the state of the highlight at the start of a run in `lang`, for the load
+/// `generation` of the syntaxes: after a reload, no key finds the old colors (SYNTAX-5).
 fn start_in(lang: &str, every: bool, generation: u64) -> u64 {
     crate::core::ui::stamp((lang, every, "start", generation))
 }
@@ -162,7 +159,7 @@ fn weight(lines: &[Kinds]) -> usize {
 
 impl Decor {
     const fn empty() -> Decor {
-        Decor { ends: Lru::new(ENDS), carries: Lru::new(CARRIES), kinds: Lru::new(KINDS), last: Lru::new(LAST), places: Lru::new(LAST), off: BTreeSet::new(), runs: BTreeMap::new(), frame: 0, diffs: std::collections::VecDeque::new() }
+        Decor { ends: Lru::new(ENDS), carries: Lru::new(CARRIES), kinds: Lru::new(KINDS), last: Lru::new(LAST), places: Lru::new(LAST), off: BTreeSet::new(), generation: 0, runs: BTreeMap::new(), frame: 0, diffs: std::collections::VecDeque::new() }
     }
 
     /// The cache with the bounds `ends`, `carries` and `kinds` (in bytes): a test of the bounds.
@@ -181,9 +178,19 @@ impl Decor {
         self.ends.is_empty()
     }
 
+    /// The colors of the load `generation` of the syntaxes come: the colors of an older load go,
+    /// with their keys. False for an older load: its colors are not kept.
+    fn adopt(&mut self, generation: u64) -> bool {
+        if generation > self.generation {
+            let (runs, frame, diffs) = (std::mem::take(&mut self.runs), self.frame, std::mem::take(&mut self.diffs));
+            *self = Decor { runs, frame, diffs, generation, ..Decor::empty() };
+        }
+        generation == self.generation
+    }
+
     /// Whether the language is off or unknown: no color comes for it.
     pub fn off(&self, lang: &str, every: bool) -> bool {
-        self.off.contains(&(lang.to_string(), every, crate::text::highlight::generation()))
+        self.off.contains(&(lang.to_string(), every, self.generation))
     }
 
     /// The kinds of the chunks of a run in `lang` with the hashes `hashes` of its chunks, along the
@@ -191,7 +198,7 @@ impl Decor {
     /// chunk whose kinds it dropped (DOC-6).
     pub fn chunks(&self, lang: &str, every: bool, hashes: &[u64]) -> Vec<Option<&ChunkKinds>> {
         let mut out = Vec::new();
-        let mut at = Some(start(lang, every));
+        let mut at = Some(start_in(lang, every, self.generation));
         for h in hashes {
             let Some(key) = at.map(|at| key(lang, every, at, *h)) else { break };
             let Some(end) = self.ends.get(key) else { break };
@@ -206,7 +213,7 @@ impl Decor {
     /// keep them. The kinds of the chunks above the window are not: they go before the kinds of
     /// another window that shows (D25-9).
     fn covers(&mut self, ask: &Ask) -> bool {
-        let mut at = Some(start(&ask.lang, ask.every));
+        let mut at = Some(start_in(&ask.lang, ask.every, self.generation));
         for (c, h) in ask.hashes().iter().enumerate() {
             let Some(key) = at.map(|at| key(&ask.lang, ask.every, at, *h)) else { return true };
             let Some(end) = self.ends.get(key).copied() else { return false };

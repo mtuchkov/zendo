@@ -11,7 +11,6 @@ pub mod decor;
 pub mod highlight;
 pub mod syntax_refs;
 pub mod syntaxes;
-pub mod uncovered;
 pub mod ink;
 pub mod markdown;
 pub mod align;

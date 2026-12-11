@@ -60,7 +60,7 @@ impl Driver {
     pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
         let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, config.agent_env.profile.as_deref()).cfg;
-        crate::text::highlight::init(user.highlight.as_ref());
+        crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();

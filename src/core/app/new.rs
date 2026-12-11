@@ -32,8 +32,6 @@ pub struct Facts {
     pub plain_past: Option<u64>,
     /// The Codex config and the popup of the trust of the hooks of zendo (CODEXCLI-6).
     pub codex: crate::core::codex_trust::CodexTrust,
-    /// The popup of the extensions that no syntax covers (SYNTAX-2).
-    pub syntaxes: crate::core::syntax_ask::SyntaxAsk,
 }
 
 /// What the runtime read from the machine at the start, and the core cannot read itself: the
@@ -111,9 +109,10 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
         watch_limit: Default::default(),
+        syntaxes: Default::default(),
         agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
-        machine: Facts { version, dates, plain_past: None, codex: crate::core::codex_trust::CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())), syntaxes: Default::default() },
+        machine: Facts { version, dates, plain_past: None, codex: crate::core::codex_trust::CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
         screen: ratatui::layout::Size::new(80, 24),
         sized: false,
         unfit: false,
@@ -149,12 +148,18 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
     crate::core::app::files::reload(&mut app, cmds);
     if connect {
-        crate::core::app::chat::ensure_agent(&mut app, cmds);
-        crate::core::app::syntax_question::at_start(&app, cmds, user);
+        with_agent(&mut app, cmds, user);
     }
     place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
     let first = crate::core::app::step::finish(&mut app, std::mem::take(cmds));
     (app, first)
+}
+
+/// The start with the agent: it connects, and the search for the syntaxes that the agent can find
+/// starts (SYNTAX-1).
+fn with_agent(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
+    crate::core::app::chat::ensure_agent(app, cmds);
+    crate::core::app::syntax_question::at_start(app, cmds, user);
 }
 
 /// The fonts of the machine go to the font list, and the message board between the sessions

@@ -1,12 +1,13 @@
-//! The syntaxes of zendo: those of syntect, TOML, and the plugin files of `~/.zendo/syntaxes/`
-//! (NOTE-21). A reload builds them again while zendo runs (SYNTAX-5).
+//! The syntaxes of zendo: those of syntect, TOML, and the plugin files that the runtime reads
+//! (NOTE-21, `runtime::syntax_load`). This module does no IO: it builds the syntaxes from their
+//! definitions and holds the ones of now; a load of the runtime puts new ones in (SYNTAX-5).
 
 use crate::text::highlight::{Config, DEFAULT_LANGUAGES};
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
-use syntect::parsing::{SyntaxReference, SyntaxSet};
+use std::sync::{Arc, RwLock};
+use syntect::parsing::{SyntaxDefinition, SyntaxReference, SyntaxSet};
 
 pub(crate) struct Engine {
     pub(crate) set: SyntaxSet,
@@ -22,25 +23,22 @@ const TOML_SYNTAX: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/res
 
 /// The syntaxes of now; a reload puts new ones in (SYNTAX-5).
 static ENGINE: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
-/// The config and the plugin folder of the last `init`: a reload builds from them again.
-static SETUP: Mutex<Option<(Option<Config>, PathBuf)>> = Mutex::new(None);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
+/// The number of the load that the syntaxes of now came from.
+static INSTALLED: AtomicU64 = AtomicU64::new(0);
 
-pub fn plugin_dir() -> PathBuf {
-    crate::setup::config::config_dir().join("syntaxes")
-}
-
-pub(crate) fn build(cfg: Option<&Config>, plugins: &Path) -> Engine {
+/// The syntaxes of syntect, TOML and the plugin definitions `defs`, each with its file, with the
+/// languages of `cfg` on; `problems` are those of the files that did not load.
+pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinition)], mut problems: Vec<String>) -> Engine {
     let mut builder = SyntaxSet::load_defaults_newlines().into_builder();
     // syntect ships no TOML.
     if let Ok(def) = syntect::parsing::SyntaxDefinition::load_from_str(TOML_SYNTAX, true, None) {
         builder.add(def);
     }
-    let (defs, mut problems) = load_plugins(plugins);
     defs.iter().for_each(|(_, def)| builder.add(def.clone()));
     let plugin_names: Vec<String> = defs.iter().map(|(_, def)| def.name.clone()).collect();
     let set = builder.build();
-    for (path, def) in &defs {
+    for (path, def) in defs {
         let missing = crate::text::syntax_refs::missing(def, &set);
         problems.extend(missing.into_iter().map(|m| format!("{}: refers to {m}, which zendo does not have", path.display())));
     }
@@ -55,21 +53,6 @@ pub(crate) fn build(cfg: Option<&Config>, plugins: &Path) -> Engine {
         }
     }
     Engine { set, on, problems, generation: 0 }
-}
-
-/// The plugin files of `dir` that load, with their paths, and the reason of each file that does not.
-fn load_plugins(dir: &Path) -> (Vec<(PathBuf, syntect::parsing::SyntaxDefinition)>, Vec<String>) {
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sublime-syntax")).collect();
-    paths.sort();
-    let load = |p: &PathBuf| std::fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| syntect::parsing::SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string()));
-    let (mut defs, mut problems) = (Vec::new(), Vec::new());
-    for p in paths {
-        match load(&p) {
-            Ok(def) => defs.push((p, def)),
-            Err(e) => problems.push(format!("{}: {e}", p.display())),
-        }
-    }
-    (defs, problems)
 }
 
 pub(crate) fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxReference> {
@@ -89,31 +72,19 @@ pub(crate) fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxRefer
     set.find_syntax_by_token(l).or_else(|| set.syntaxes().iter().find(|s| s.name.to_lowercase() == l))
 }
 
-/// Set up the languages from the config and the plugin folder. Without a call, the defaults apply.
-/// The first call wins.
-pub fn init(cfg: Option<&Config>) {
-    init_at(cfg, plugin_dir());
-}
-
-/// `init` with the plugin folder `dir`.
-pub fn init_at(cfg: Option<&Config>, dir: PathBuf) {
-    let mut setup = SETUP.lock().unwrap_or_else(|e| e.into_inner());
-    if setup.is_none() {
-        *setup = Some((cfg.cloned(), dir));
-        drop(setup);
-        reload();
+/// The syntaxes of now become `engine`, the result of the load `load`, with the next number of a
+/// generation (SYNTAX-5). A load that started before the one of now is too old: it goes, so a
+/// slower old load never replaces a newer one. The numbers are taken under the lock of the write:
+/// a later install always has the higher generation.
+pub(crate) fn install(mut engine: Engine, load: u64) {
+    let mut held = ENGINE.write().unwrap_or_else(|e| e.into_inner());
+    if load <= INSTALLED.load(Ordering::SeqCst) {
+        return;
     }
-}
-
-/// Build the syntaxes again from the config of `init` and the files of the plugin folder, and
-/// forget the pieces of the last ones (SYNTAX-5).
-pub fn reload() {
-    let (cfg, dir) = SETUP.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| (None, plugin_dir()));
-    let mut engine = build(cfg.as_ref(), &dir);
-    // The number changes with the syntaxes, not before them: a key with the new number never holds
-    // the colors of the old syntaxes.
+    INSTALLED.store(load, Ordering::SeqCst);
     engine.generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-    *ENGINE.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(engine));
+    *held = Some(Arc::new(engine));
+    drop(held);
     crate::text::highlight::forget();
 }
 
@@ -127,18 +98,12 @@ pub(crate) fn engine() -> Arc<Engine> {
     if let Some(e) = ENGINE.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
         return Arc::clone(e);
     }
-    reload();
-    engine()
+    // No load yet: the syntaxes of zendo, with no plugin, unless a load comes first.
+    let mut held = ENGINE.write().unwrap_or_else(|e| e.into_inner());
+    let generation = &GENERATION;
+    Arc::clone(held.get_or_insert_with(|| {
+        let mut defaults = build_from(None, &[], Vec::new());
+        defaults.generation = generation.fetch_add(1, Ordering::SeqCst) + 1;
+        Arc::new(defaults)
+    }))
 }
-
-/// The plugin folder of `init`.
-pub(crate) fn dir() -> PathBuf {
-    SETUP.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or_else(plugin_dir, |(_, d)| d.clone())
-}
-
-/// What is wrong with the plugins and the language list, for `zendo doctor`.
-pub fn problems(cfg: Option<&Config>) -> (Vec<String>, Vec<String>) {
-    let e = build(cfg, &plugin_dir());
-    (e.on.into_iter().collect(), e.problems)
-}
-

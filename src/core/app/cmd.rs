@@ -87,6 +87,8 @@ pub enum Cmd {
     ListFiles { root: PathBuf, session: usize },
     /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1).
     FindUncovered { root: PathBuf, declined: Vec<String> },
+    /// Load the syntaxes again from the plugin folder (SYNTAX-5).
+    LoadSyntaxes { dir: PathBuf },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
     Forks(crate::core::app::forks::io::ForkAsk),
     /// A question about the trust of the hooks of zendo in the Codex config (CODEXCLI-6).
@@ -269,7 +271,7 @@ impl Setting {
             Setting::Sound(on) => user.sound = Some(*on),
             Setting::Music { on, .. } => user.music = Some(*on),
             Setting::TipsOff => user.tips = Some(false),
-            Setting::Declined(exts) => crate::text::uncovered::decline(user.highlight.get_or_insert_default(), exts),
+            Setting::Declined(exts) => user.highlight.get_or_insert_default().decline(exts),
         }
     }
 

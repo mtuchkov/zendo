@@ -14,7 +14,9 @@ pub mod exit;
 mod guard;
 mod lane;
 mod folder_watch;
+pub mod syntax_load;
 mod syntax_watch;
+mod uncovered;
 pub mod frames;
 pub mod large_save;
 mod write_locked;
@@ -56,10 +58,4 @@ pub fn app_identity() -> u64 {
 /// A3R-110, A3R-120).
 pub fn machine() -> crate::core::app::Machine {
     crate::core::app::Machine { version: crate::setup::doctor::help_version(), dates: crate::text::editor::DateFormat::system(), ..Default::default() }
-}
-
-/// The stamp of the plugin folder of the syntaxes: a test sees a new syntax come (SYNTAX-5).
-#[cfg(test)]
-pub(crate) fn syntax_stamp(dir: &std::path::Path) -> Vec<(std::path::PathBuf, u64, Option<std::time::SystemTime>)> {
-    syntax_watch::stamp(dir)
 }

@@ -21,8 +21,8 @@ enum Seen {
 
 /// The extensions, in small letters and in order, of the text files of the repository at `root`
 /// that no syntax of zendo covers and that `declined` does not name. A file that git ignores, a
-/// file without an extension and a file of data do not count. Outside a repository, none: a
-/// folder such as the home folder has no language of its own (SYNTAX-1).
+/// hidden file, a file without an extension and a file of data do not count. Outside a repository,
+/// none: a folder such as the home folder has no language of its own (SYNTAX-1, SYNTAX-12).
 pub fn uncovered(root: &Path, declined: &[String]) -> Vec<String> {
     if !crate::repo::is_repo(root) {
         return Vec::new();
@@ -38,13 +38,6 @@ pub fn uncovered(root: &Path, declined: &[String]) -> Vec<String> {
         }
     }
     seen.into_iter().filter(|(_, s)| *s == Seen::Text).map(|(ext, _)| ext).collect()
-}
-
-/// Add `exts` to `[highlight] declined`, each once, in order (SYNTAX-4).
-pub fn decline(cfg: &mut crate::text::highlight::Config, exts: &[String]) {
-    let mut all: BTreeSet<String> = cfg.declined.take().unwrap_or_default().into_iter().collect();
-    all.extend(exts.iter().map(|e| e.trim_start_matches('.').to_lowercase()));
-    cfg.declined = Some(all.into_iter().collect());
 }
 
 #[cfg(test)]

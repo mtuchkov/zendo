@@ -2,6 +2,7 @@
 //! agent with the instructions of zendo, no adds them to `[highlight] declined` (SYNTAX-2 to
 //! SYNTAX-4). `esc` gives no answer: the question comes again at the next start.
 use super::*;
+use crate::core::syntax_ask::{SyntaxMsg, SyntaxOut};
 
 /// The instructions of zendo to find the syntaxes (SYNTAX-6 to SYNTAX-8).
 pub const SYNTAX_PROMPT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/syntax-prompt.md"));
@@ -25,20 +26,54 @@ fn short(exts: &[String]) -> String {
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for
 /// them: the start looks only with the agent (SYNTAX-1).
-pub(crate) fn at_start(app: &App, cmds: &mut Commands, user: &crate::setup::config::UserConfig) {
+pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &crate::setup::config::UserConfig) {
     let declined = user.highlight.as_ref().and_then(|h| h.declined.clone()).unwrap_or_default();
+    app.syntaxes.update(SyntaxMsg::Asked);
+    // The start counts as the last input: the popup comes one second after it at the earliest
+    // (SYNTAX-13).
+    app.syntaxes.update(SyntaxMsg::Heard(app.now.instant));
     cmds.push(Cmd::FindUncovered { root: app.cfg.root.clone(), declined });
+}
+
+/// A message of the question; an answer goes to the agent or to the config.
+pub(crate) fn syntax_msg(app: &mut App, cmds: &mut Commands, msg: SyntaxMsg) {
+    match app.syntaxes.update(msg) {
+        Some(SyntaxOut::AskAgent(exts)) => ask_agent(app, cmds, &exts),
+        Some(SyntaxOut::Decline(exts)) => cmds.push(Cmd::SetConfig { config: app.cfg.user_config.clone(), profile: app.cfg.agent_env.profile.clone(), setting: Setting::Declined(exts) }),
+        None => {}
+    }
+}
+
+/// The popup that shows: its text, for the view.
+pub fn shown_question(app: &App) -> Option<String> {
+    app.syntaxes.asking().map(question)
+}
+
+/// The time when the list that waits for a pause may show (SYNTAX-13).
+pub(crate) fn due(app: &App) -> Option<Instant> {
+    app.syntaxes.due(app.now.instant, free(app))
+}
+
+/// The plugin folder of the syntaxes, beside the config of the user: the core watches it and
+/// loads from it (SYNTAX-5).
+pub fn plugins(app: &App) -> PathBuf {
+    app.cfg.user_config.with_file_name("syntaxes")
+}
+
+/// No popup shows.
+fn free(app: &App) -> bool {
+    !crate::core::app::overlays::open_now(app).iter().any(|(_, open)| *open)
 }
 
 /// After each step: a key, a paste or a click starts the pause again, and the list that waits
 /// shows when the pause is over and no other popup shows (SYNTAX-2).
-pub(crate) fn after_step(app: &mut App, input: bool) {
+pub(crate) fn after_step(app: &mut App, cmds: &mut Commands, input: bool) {
     let now = app.now.instant;
     if input {
-        app.machine.syntaxes.heard(now);
+        syntax_msg(app, cmds, SyntaxMsg::Heard(now));
     }
-    let free = !crate::core::app::overlays::open_now(app).iter().any(|(_, open)| *open);
-    app.machine.syntaxes.show(now, free);
+    let free = free(app);
+    syntax_msg(app, cmds, SyntaxMsg::Settle { now, free });
 }
 
 /// The text of the popup.
@@ -56,16 +91,6 @@ pub fn instructions(exts: &[String], config: &Path, profile: Option<&str>) -> St
         None => config.display().to_string(),
     };
     SYNTAX_PROMPT.replace("{{EXTENSIONS}}", &named(exts)).replace("{{PLUGINS}}", &plugins.display().to_string()).replace("{{CONFIG}}", &files)
-}
-
-/// The answer of the user: yes, no, or none for `esc`.
-pub(crate) fn answer(app: &mut App, cmds: &mut Commands, yes: Option<bool>) {
-    let Some(exts) = app.machine.syntaxes.answer() else { return };
-    match yes {
-        Some(true) => ask_agent(app, cmds, &exts),
-        Some(false) => cmds.push(Cmd::SetConfig { config: app.cfg.user_config.clone(), profile: app.cfg.agent_env.profile.clone(), setting: Setting::Declined(exts) }),
-        None => {}
-    }
 }
 
 /// A new chat of the agent: the transcript shows a short question that names the extensions, and
@@ -90,7 +115,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
         _ => (k.code == KeyCode::Esc).then_some(None),
     };
     if let Some(yes) = yes {
-        answer(app, cmds, yes);
+        syntax_msg(app, cmds, SyntaxMsg::Answer(yes));
     }
 }
 
@@ -98,7 +123,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
 pub(crate) fn click(app: &mut App, cmds: &mut Commands, p: &crate::core::app::target::Pointed) {
     use crate::core::app::target::Target;
     if let Some(yes) = p.find(|t| if let Target::SyntaxAnswer(yes) = t { Some(*yes) } else { None }) {
-        answer(app, cmds, Some(yes));
+        syntax_msg(app, cmds, SyntaxMsg::Answer(Some(yes)));
     }
 }
 

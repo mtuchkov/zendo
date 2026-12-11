@@ -141,7 +141,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 20] {
         ("follow", follow_at(app)),
         ("saving", w.writing.map(|since| since + SAVING_AFTER).filter(|at| *at > now)),
         // The question about the syntaxes waits for a pause of the keys (SYNTAX-2).
-        ("syntaxes", app.machine.syntaxes.due(now, !crate::core::app::overlays::open_now(app).iter().any(|(_, open)| *open)).map(|at| at + MOMENT)),
+        ("syntaxes", crate::core::app::syntax_question::due(app).map(|at| at + MOMENT)),
     ]
 }
 

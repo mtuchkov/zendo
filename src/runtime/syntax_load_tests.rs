@@ -1,0 +1,101 @@
+use super::*;
+use crate::text::highlight::{Kind, generation, pieces, start};
+
+// NOTE-21: a plugin file turns its language on, and the config turns on other languages by name.
+#[test]
+fn a_language_is_on_by_config_or_by_plugin_file() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("ears.sublime-syntax"),
+        "%YAML 1.2\n---\nname: EARS\nfile_extensions: [ears]\nscope: source.ears\ncontexts:\n  main:\n    - match: '\\b(WHEN|SHALL)\\b'\n      scope: keyword.control.ears\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("broken.sublime-syntax"), "not: [yaml").unwrap();
+    let e = build(Some(&Config { languages: Some(vec!["ruby".into(), "klingon".into()]), ..Config::default() }), &dir);
+    assert!(e.on.contains("Ruby") && e.on.contains("EARS") && !e.on.contains("Rust"), "{:?}", e.on);
+    assert_eq!(e.problems.len(), 2, "{:?}", e.problems);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// SYNTAX-9: a plugin that refers to a syntax that zendo does not have is a problem that doctor names;
+// with the syntax that it refers to, it is not.
+#[test]
+fn doctor_names_a_missing_referenced_syntax() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-ref-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("outer.sublime-syntax"),
+        "%YAML 1.2\n---\nname: Outer\nfile_extensions: [outer]\nscope: source.outer\ncontexts:\n  main:\n    - match: '='\n      push: value\n  value:\n    - include: scope:text.inner#value_or_pop\n",
+    )
+    .unwrap();
+    let e = build(None, &dir);
+    let named: Vec<&String> = e.problems.iter().filter(|p| p.contains("outer.sublime-syntax") && p.contains("text.inner")).collect();
+    assert_eq!(named.len(), 1, "{:?}", e.problems);
+    std::fs::write(
+        dir.join("inner.sublime-syntax"),
+        "%YAML 1.2\n---\nname: Inner\nscope: text.inner\nhidden: true\ncontexts:\n  main: []\n  value_or_pop:\n    - match: '(?=\\S)'\n      pop: true\n",
+    )
+    .unwrap();
+    let e = build(None, &dir);
+    assert!(e.problems.is_empty(), "{:?}", e.problems);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// SYNTAX-5: a syntax that comes into the plugin folder shows its colors after a reload, with no
+// restart. The syntaxes are global to the process: nextest
+// runs each test in a process of its own.
+#[test]
+fn a_new_syntax_file_shows_colors_without_restart() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-reload-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    init(None, &dir);
+    let code = vec!["WHEN it rains".to_string()];
+    assert!(pieces("ears", &code).is_none());
+    let carry = start("rust", false).unwrap();
+    std::fs::write(
+        dir.join("ears.sublime-syntax"),
+        "%YAML 1.2\n---\nname: EARS\nfile_extensions: [ears]\nscope: source.ears\ncontexts:\n  main:\n    - match: '\\b(WHEN|SHALL)\\b'\n      scope: keyword.control.ears\n",
+    )
+    .unwrap();
+    let old = generation();
+    load(&dir);
+    assert!(generation() > old);
+    let kinds: Vec<Kind> = pieces("ears", &code).unwrap().into_iter().flatten().map(|(k, _)| k).collect();
+    assert!(kinds.contains(&Kind::Keyword), "{kinds:?}");
+    assert!(carry.pieces(["fn main() {}"]).is_none(), "a parse state of the old syntaxes does not go on");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// SYNTAX-5: a load that started before the syntaxes of now is too old: its install goes, and the
+// syntaxes and their generation stay. The syntaxes are global to the process: nextest runs each
+// test in a process of its own.
+#[test]
+fn an_older_load_does_not_replace_a_newer_one() {
+    let ears = SyntaxDefinition::load_from_str("%YAML 1.2\n---\nname: EARS\nfile_extensions: [ears]\nscope: source.ears\ncontexts:\n  main:\n    - match: '\\b(WHEN|SHALL)\\b'\n      scope: keyword.control.ears\n", true, None).unwrap();
+    // Two numbers of loads of its own: the next load of the process is newer than both.
+    let older = LOADS.fetch_add(2, Ordering::SeqCst) + 1;
+    crate::text::syntaxes::install(build_from(None, &[(PathBuf::from("ears.sublime-syntax"), ears)], Vec::new()), older + 1);
+    let newer = generation();
+    let code = vec!["WHEN it rains".to_string()];
+    assert!(pieces("ears", &code).is_some());
+    crate::text::syntaxes::install(build_from(None, &[], Vec::new()), older);
+    assert_eq!(generation(), newer, "the older load goes");
+    assert!(pieces("ears", &code).is_some(), "the syntaxes of the newer load stay");
+}
+
+// SYNTAX-5: the look at the plugin folder starts from the folder as the load read it.
+// The stamp of the load is global to the process: nextest runs each test in a process of its own.
+#[test]
+fn the_look_starts_from_the_folder_that_the_load_read() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-read-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    load(&dir);
+    assert_eq!(read_stamp(&dir), Some(super::super::syntax_watch::stamp(&dir)));
+    assert_eq!(read_stamp(&dir.join("other")), None, "another folder: no stamp");
+    let _ = std::fs::remove_dir_all(&dir);
+}

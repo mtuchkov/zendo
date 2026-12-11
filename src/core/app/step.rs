@@ -43,7 +43,7 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
     // The fit and the draw read the rows of the tree as the message left them (BUDGET-1).
     settle_tree(app, cmds);
-    crate::core::app::syntax_question::after_step(app, input);
+    crate::core::app::syntax_question::after_step(app, cmds, input);
     // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
@@ -169,7 +169,10 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::Step { place, line, output, ticket }, text } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
-        Msg::Uncovered(exts) => app.machine.syntaxes.ask(exts),
+        Msg::Syntax(msg) => crate::core::app::syntax_question::syntax_msg(app, cmds, msg),
+        // The core loads the syntaxes again; their load draws the new colors (SYNTAX-5).
+        Msg::SyntaxesChanged => cmds.push(Cmd::LoadSyntaxes { dir: crate::core::app::syntax_question::plugins(app) }),
+        Msg::SyntaxesLoaded => {}
         Msg::Forks(told) => crate::core::app::forks::told(app, cmds, told),
         Msg::Base(answer) => crate::core::app::base_pick::answer(app, cmds, answer),
         Msg::Codex(told) => crate::core::app::cli::codex_hooks::told(app, cmds, told),

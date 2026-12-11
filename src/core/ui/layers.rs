@@ -56,7 +56,7 @@ pub(super) fn recipe_question(_app: &App) -> String {
 
 /// The question at start about the extensions that no syntax covers (SYNTAX-2).
 pub(super) fn syntax_question(app: &App) -> String {
-    crate::core::app::syntax_question::question(app.machine.syntaxes.asking().unwrap_or_default())
+    crate::core::app::syntax_question::shown_question(app).unwrap_or_default()
 }
 
 /// An area of `width` × `height` at the center of `area`, cut to fit in it.

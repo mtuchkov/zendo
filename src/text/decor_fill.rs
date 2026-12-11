@@ -35,6 +35,9 @@ pub(super) fn fill_while(decor: &Mutex<Decor>, ask: &Ask, wanted: &mut dyn FnMut
     let lock = || decor.lock().unwrap_or_else(PoisonError::into_inner);
     // The run is of one load of the syntaxes: the one that `start_in` saw (SYNTAX-5).
     let (generation, first) = highlight::start_in(&ask.lang, ask.every);
+    if !lock().adopt(generation) {
+        return Filled::Nothing;
+    }
     let Some(first) = first else {
         lock().off.insert((ask.lang.clone(), ask.every, generation));
         return Filled::Nothing;
@@ -107,8 +110,9 @@ fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, C
         let Some((kinds, next)) = carry.take().and_then(|carry| carry.pieces(ask.lines(p))) else {
             // A state of a load that a reload replaced is no failure of the text: the next fill
             // parses it with the new syntaxes (SYNTAX-5).
-            if generation == Some(highlight::generation()) {
-                decor.lock().unwrap_or_else(PoisonError::into_inner).ends.put(key, None, 1);
+            let mut d = decor.lock().unwrap_or_else(PoisonError::into_inner);
+            if generation == Some(d.generation) && generation == Some(highlight::generation()) {
+                d.ends.put(key, None, 1);
             }
             return None;
         };

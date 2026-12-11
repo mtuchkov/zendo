@@ -27,10 +27,8 @@ pub struct Config {
     pub declined: Option<Vec<String>>,
 }
 
-pub use crate::text::syntaxes::{generation, init, plugin_dir, problems, reload};
+pub use crate::text::syntaxes::generation;
 use crate::text::syntaxes::{engine, find};
-#[cfg(test)]
-use crate::text::syntaxes::build;
 
 /// The pieces under the name of the syntax, the load of the syntaxes and the hash of the lines: a
 /// parse of the old syntaxes that ends after a reload does not fill the key of the new ones.
@@ -39,6 +37,15 @@ type Cache = HashMap<(String, u64, u64), Rows>;
 /// The pieces of each line of a code block.
 pub type Rows = Vec<Vec<(Kind, String)>>;
 static CACHE: OnceLock<Mutex<Cache>> = OnceLock::new();
+
+impl Config {
+    /// Add `exts` to `declined`, each once, in order (SYNTAX-4).
+    pub fn decline(&mut self, exts: &[String]) {
+        let mut all: std::collections::BTreeSet<String> = self.declined.take().unwrap_or_default().into_iter().collect();
+        all.extend(exts.iter().map(|e| e.trim_start_matches('.').to_lowercase()));
+        self.declined = Some(all.into_iter().collect());
+    }
+}
 
 /// Forget the pieces of the last syntaxes: a reload of the syntaxes calls it (SYNTAX-5).
 pub(crate) fn forget() {

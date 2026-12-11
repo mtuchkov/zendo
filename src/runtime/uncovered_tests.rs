@@ -1,7 +1,8 @@
 use super::*;
 
-// SYNTAX-1: the list has the extensions of the text files that no syntax covers; a known language,
-// a binary file and a declined extension are not in it.
+// SYNTAX-1, SYNTAX-12: the list has the extensions of the text files that no syntax covers; a known language,
+// a binary file, a file of data, a hidden file, a file that git ignores and a declined extension
+// are not in it, and outside a repository the list is empty.
 #[test]
 fn uncovered_extensions_skip_binary_known_and_declined() {
     let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-uncovered-{}", crate::runtime::test_folder::tag())));
@@ -11,7 +12,7 @@ fn uncovered_extensions_skip_binary_known_and_declined() {
     // The syntaxes of the test: no plugin of the home folder. nextest runs each test in a process
     // of its own, where the syntaxes are its own.
     std::fs::create_dir_all(root.join(".syntaxes")).unwrap();
-    crate::text::syntaxes::init_at(None, root.join(".syntaxes"));
+    crate::runtime::syntax_load::init(None, &root.join(".syntaxes"));
     std::fs::write(root.join("api/a.proto"), "syntax = \"proto3\";\n").unwrap();
     std::fs::write(root.join("api/B.PROTO"), "message B {}\n").unwrap();
     std::fs::write(root.join("b.rs"), "fn main() {}\n").unwrap();
@@ -23,7 +24,12 @@ fn uncovered_extensions_skip_binary_known_and_declined() {
         std::fs::create_dir_all(root.join(dir)).unwrap();
     }
     std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    assert_eq!(uncovered(&root, &[".TF".to_string()]), vec!["proto".to_string()]);
+    std::fs::create_dir_all(root.join(".tools")).unwrap();
+    std::fs::write(root.join(".tools/a.zz"), "hidden\n").unwrap();
+    std::fs::create_dir_all(root.join("gen")).unwrap();
+    std::fs::write(root.join(".gitignore"), "gen/\n").unwrap();
+    std::fs::write(root.join("gen/x.pb"), "generated\n").unwrap();
+    assert_eq!(uncovered(&root, &[".TF".to_string()]), vec!["proto".to_string()], "a file that git ignores does not count");
     assert_eq!(uncovered(&root, &[]), vec!["proto".to_string(), "tf".to_string()]);
     let _ = std::fs::remove_dir_all(&root);
 }
