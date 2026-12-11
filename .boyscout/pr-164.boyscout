@@ -1,5 +1,5 @@
 pr = 164
-reviewed = "53eaa6bdd1a1c7fcf191f3fed77b593dd43ff1c2"
+reviewed = "58d5bd49705764d33de1851ac181168326a8c5cd"
 date = "2026-12-11"
 
 [tea]
@@ -180,4 +180,14 @@ rule = "Commits: Requirement changes"
 where = "pull request 164, description"
 summary = "The section Requirement changes had no item for PANES-68."
 fix = "The item was added."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "requirements"
+severity = "medium"
+rule = "Boyscout review: run the skill again after a change of docs/"
+where = ".boyscout/pr-164.boyscout:2"
+summary = "The record of the approval of transcript-follow.md changed docs/ after the reviewed commit."
+fix = "A pass of both parts on the new commit, which is now the reviewed one."
 outcome = "fixed"
