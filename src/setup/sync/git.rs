@@ -24,7 +24,7 @@ pub(super) fn fed<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8
 }
 
 /// As `fed`, with the environment variables `env` for git: an index of its own, for example.
-pub(super) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, env: &[(&str, &OsStr)], limit: Duration) -> Result<Vec<u8>, String> {
+pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, env: &[(&str, &OsStr)], limit: Duration) -> Result<Vec<u8>, String> {
     let started = std::time::SystemTime::now();
     let name = command(args);
     // Only a git of zendo that takes the lock of the index, which no lock holds now, may leave a

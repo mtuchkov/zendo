@@ -160,3 +160,12 @@ fn a_diff_that_panics_answers_that_it_failed() {
     let answers = failed(Cmd::Diff(Box::new(ask)));
     assert!(matches!(&answers[..], [Msg::DiffFailed(7), Msg::CommandFailed { .. }]), "{answers:?}");
 }
+
+// WORK-17, FAIL-1: a read of the base of the delta that panics answers its ticket with a missing
+// base and the failure, so that the delta says why and shows no new file.
+#[test]
+fn a_read_of_the_delta_base_that_panics_says_why() {
+    let why = crate::core::app::Why::DeltaHead("a.md".into(), crate::core::app::Latest::<()>::default().start().0);
+    let read = failed(Cmd::Read { why, source: crate::docs::disk::Source::Head { root: "/r".into(), rel: "a.md".into() } });
+    assert!(matches!(&read[..], [Msg::BaseRead { rel, read, .. }, ..] if rel == "a.md" && read.text.is_none() && read.said.unread.as_deref().is_some_and(|m| m.contains("a defect"))), "{read:?}");
+}

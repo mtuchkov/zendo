@@ -72,6 +72,13 @@ pub struct Machine {
     pub ask_again: Vec<String>,
 }
 
+/// TRUST-10: the records of the trust that zendo found, in the log of the repository.
+fn log_trust(app: &App, cmds: &mut Commands) {
+    if !app.cfg.agent_env.trusted.is_empty() {
+        cmds.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));
+    }
+}
+
 /// The first model, and the commands that bring the rest: the saved state, the documents,
 /// the light model, and with `connect` the agent. `user` is the config file as the runtime
 /// read it, `machine` what it read from the machine, `at` the time of the start, `identity` the
@@ -101,6 +108,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         attention: Attention::from_config(user).with_config(config_file.clone()),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
+        watch_limit: Default::default(),
         agent: crate::core::agent::Agent::of(AgentLink::with_name_model(name_model.clone(), naming_off), terminals),
         start_waits: NOTES | DISK,
         machine: Facts { version, dates, plain_past: None, codex: crate::core::codex_trust::CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
@@ -119,6 +127,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         quit: false,
         font_tip: Default::default(),
         rekey: Default::default(),
+        base_pick: Default::default(),
         tips: crate::core::tips::Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),
         overlays: Default::default(),
         find_back: None,
@@ -133,10 +142,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     app.music.config.clone_from(&app.cfg.user_config);
     app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
     crate::core::app::events::agent_msg(&mut app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(at.instant))));
-    // TRUST-10: the records of the trust that zendo found, in the log of the repository.
-    if !app.cfg.agent_env.trusted.is_empty() {
-        cmds.push(Cmd::Log(app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect()));
-    }
+    log_trust(&app, cmds);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
     crate::core::app::files::reload(&mut app, cmds);

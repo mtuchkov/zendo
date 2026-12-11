@@ -1,0 +1,283 @@
+pr = 162
+reviewed = "a1317cfb472c56df281e2bcdf8a7d8f55302d9bf"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "tea"
+severity = "low"
+rule = "scope"
+where = "SKILL.md: Part I"
+summary = "Part I checked only src/, not tests/."
+fix = "Check src/ and tests/."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "tea"
+severity = "medium"
+rule = "CORE-1"
+where = "SKILL.md: Part I"
+summary = "CORE-1 was shorter than AGENTS.md: clock, thread, channel, terminal and the place of new IO missing."
+fix = "State CORE-1 as AGENTS.md does."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "tea"
+severity = "medium"
+rule = "CORE-2, CORE-3, CORE-8"
+where = "SKILL.md: Part I"
+summary = "Cmd and Msg, the runtime that decides nothing and the core that names no runtime path were missing."
+fix = "Add them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "tea"
+severity = "low"
+rule = "MODEL-2, MODEL-3"
+where = "SKILL.md: Part I"
+summary = "MODEL-2 and MODEL-3 were cut short."
+fix = "State them in full."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "tea"
+severity = "low"
+rule = "COMP-4"
+where = "SKILL.md: Part I"
+summary = "The rule of the test of one component was missing."
+fix = "Add it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "tea"
+severity = "low"
+rule = "COMP-6, TICKET-1"
+where = "SKILL.md: Part I"
+summary = "The result as a message of the component that asked was missing."
+fix = "Add it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "tea"
+severity = "low"
+rule = "OVERLAY-5, KEYMAP-5"
+where = "SKILL.md: Part I"
+summary = "No fixed order of priority of the overlays was missing."
+fix = "Add it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "tea"
+severity = "low"
+rule = "core baseline"
+where = "SKILL.md: Part I"
+summary = "Lowering a number in the commit that removes an old pattern was missing."
+fix = "Add it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "tea"
+severity = "medium"
+rule = "stop and ask"
+where = "SKILL.md: Findings"
+summary = "A fix could add an exception, a public field or a door into a model."
+fix = "Stop and ask the user; no such fix."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "tea"
+severity = "medium"
+rule = "CORE-2"
+where = "SKILL.md: Part I"
+summary = "The critic found CORE-2 stated as CORE-1: the core holds all the state and makes each decision."
+fix = "State CORE-2 and CORE-3 as the specification does."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "tea"
+severity = "low"
+rule = "MODEL-2"
+where = "SKILL.md: Part I"
+summary = "Channel and file missing in MODEL-2."
+fix = "List them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "tea"
+severity = "low"
+rule = "CORE-1"
+where = "SKILL.md: Part I"
+summary = "The asynchronous runtime (tokio) missing in CORE-1."
+fix = "Name it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "tea"
+severity = "medium"
+rule = "CORE-4 to CORE-7"
+where = "SKILL.md: Part I"
+summary = "CORE-4, CORE-5, CORE-6 and CORE-7 were missing; the list read as complete."
+fix = "Add them; check against each rule of the sources."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "medium"
+rule = "order rule"
+where = "AGENTS.md, SKILL.md, boyscout.sh"
+summary = "The text said src/ or tests/, the script checks Rust files and docs/."
+fix = "Say a Rust file or a file of docs/ everywhere."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests"
+where = "SKILL.md: Part II"
+summary = "Isolation, clean-up, serial and test-first rules missing."
+fix = "Add them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Commits, VERSION.md"
+where = "SKILL.md: Part II"
+summary = "Commit message, version and the items of Requirement changes missing."
+fix = "Add them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Documentation, Failure requirements"
+where = "SKILL.md: Part II"
+summary = "Template, decision records, status enum, document rules, failure default, writes or deletes, FAIL-2 missing."
+fix = "Add them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "requirements"
+severity = "low"
+rule = "EARS"
+where = "AGENTS.md: Boyscout review"
+summary = "The clean-up rule was not in EARS."
+fix = "The last commit of the skill shall delete each file that main holds."
+outcome = "fixed"
+
+[[finding]]
+id = "B-19"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Code review"
+where = "AGENTS.md, SKILL.md"
+summary = "The relation to the report of Code reviews and the severity of a finding were not stated."
+fix = "The file is the report of this review; each finding has a severity."
+outcome = "fixed"
+
+[[finding]]
+id = "B-20"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Project structure"
+where = "SKILL.md: Part II"
+summary = "The rules of the project structure were missing."
+fix = "Add them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-21"
+part = "requirements"
+severity = "medium"
+rule = "TDD, coverage"
+where = "tests/boyscout.rs"
+summary = "Failure paths of the script had no test."
+fix = "Add a test for each."
+outcome = "fixed"
+
+[[finding]]
+id = "B-22"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Code review"
+where = "SKILL.md: Evidence"
+summary = "The template had no suggested fix."
+fix = "Add the field fix."
+outcome = "fixed"
+
+[[finding]]
+id = "B-23"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Code review"
+where = "boyscout.sh"
+summary = "The script did not check the severity."
+fix = "Count severities and test it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-24"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Code"
+where = "SKILL.md: Part II"
+summary = "The rules of the section Code were missing."
+fix = "Add a Code bullet."
+outcome = "fixed"
+
+[[finding]]
+id = "B-25"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md No AI attribution"
+where = "SKILL.md: Part II"
+summary = "No AI attribution, Visual evidence and Book were missing."
+fix = "Add them."
+outcome = "fixed"
+
+[[finding]]
+id = "B-26"
+part = "requirements"
+severity = "medium"
+rule = "project structure approval"
+where = "project-structure.toml: .skills"
+summary = "The about of .skills named a skill beyond the approved change."
+fix = "Name only zendo-boyscout."
+outcome = "fixed"
+
+[[finding]]
+id = "B-27"
+part = "requirements"
+severity = "low"
+rule = "coverage"
+where = "tests/boyscout.rs"
+summary = "No test of the reviewer of part II and of a merge that changes a file of the pull request."
+fix = "Add both tests."
+outcome = "fixed"

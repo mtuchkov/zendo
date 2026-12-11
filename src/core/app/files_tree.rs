@@ -95,12 +95,20 @@ impl Files {
     /// The answer to a scan of the tree (ADR 0009). True when the rows changed. The first rows
     /// of the view select the open file.
     pub(super) fn tree_scanned(&mut self, answer: Scanned, now: Instant) -> bool {
-        let first = self.tree.files.is_empty();
+        let first = self.tree.files().is_empty();
         let changed = self.tree.scanned(answer, now);
         if changed && first {
             self.reveal_current();
         }
         changed
+    }
+
+    /// The base of the worktree changed view of the checkout `dir` (FILES-93): whether it changed,
+    /// and the scan of the changes against it, at once, when the view shows that checkout.
+    pub(super) fn set_base(&mut self, dir: PathBuf, name: String) -> (bool, Option<Cmd>) {
+        let root = self.tree.root.clone();
+        let Some(shows) = self.tree.set_base(dir, name) else { return (false, None) };
+        (true, (shows && !root.as_os_str().is_empty()).then(|| self.tree.scan(&root)).flatten().map(Cmd::ScanTree))
     }
 
     /// The next tick fills the tree again.
