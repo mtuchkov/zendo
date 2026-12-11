@@ -33,7 +33,8 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &crate::core::app::external_question(app)),
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
         Overlay::CodexTrust => super::codex_trust::rect(&t, screen),
-        Overlay::RecipeQuestion => super::overlays::question_rect(&t, screen, &super::overlays::recipe_question(app)),
+        Overlay::RecipeQuestion => super::overlays::question_rect(&t, screen, &recipe_question(app)),
+        Overlay::SyntaxQuestion => super::overlays::question_rect(&t, screen, &syntax_question(app)),
         Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
         Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
         Overlay::BasePick => super::base_pick::base_pick_rect(app, screen),
@@ -46,6 +47,16 @@ fn chat_area(rows: Option<&Rows>) -> Option<Rect> {
     match &rows?.body {
         Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| *area),
     }
+}
+
+/// The question of the font recipe after the upgrade of the top bar (CMD-31).
+pub(super) fn recipe_question(_app: &App) -> String {
+    "zendo cannot set the font of this terminal yet. Run `zendo setup fonts` in F5, where an agent finds how?".to_string()
+}
+
+/// The question at start about the extensions that no syntax covers (SYNTAX-2).
+pub(super) fn syntax_question(app: &App) -> String {
+    crate::core::app::syntax_question::question(app.machine.syntaxes.asking().unwrap_or_default())
 }
 
 /// An area of `width` × `height` at the center of `area`, cut to fit in it.

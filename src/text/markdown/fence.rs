@@ -65,7 +65,8 @@ static CACHE: OnceLock<Mutex<(Cache, usize)>> = OnceLock::new();
 impl Fence {
     fn new(lang: String, file: bool, carry: Option<Carry>) -> Fence {
         // The text of the state names each of its parts: equal states have equal texts.
-        let hash = crate::core::ui::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
+        // The load of the syntaxes is in it too: after a reload, no key finds the old pieces (SYNTAX-5).
+        let hash = crate::core::ui::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}")), crate::text::highlight::generation()));
         Fence { lang, file, carry: carry.map(Arc::new), hash }
     }
 

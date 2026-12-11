@@ -38,10 +38,12 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     }
     let before = matches!(msg, Msg::Agent(_)).then(|| crate::core::ui::layout(app, Pass::Front));
     // Each group takes its messages and gives the others back.
+    let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_));
     let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
     debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
     // The fit and the draw read the rows of the tree as the message left them (BUDGET-1).
     settle_tree(app, cmds);
+    crate::core::app::syntax_question::after_step(app, input);
     // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
@@ -167,6 +169,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::WasRead { why: Why::Step { place, line, output, ticket }, text } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
+        Msg::Uncovered(exts) => app.machine.syntaxes.ask(exts),
         Msg::Forks(told) => crate::core::app::forks::told(app, cmds, told),
         Msg::Base(answer) => crate::core::app::base_pick::answer(app, cmds, answer),
         Msg::Codex(told) => crate::core::app::cli::codex_hooks::told(app, cmds, told),
@@ -245,8 +248,9 @@ fn config_set(app: &mut App, setting: Setting, failure: Option<String>) {
     let word = match &setting {
         Setting::Sound(on) => format!("sound {}", if *on { "on" } else { "off" }),
         Setting::Music { word, .. } => word.clone(),
-        Setting::TipsOff => match failure {
-            Some(error) => return crate::core::app::info::flash(app, format!("tips: not saved: {error}")),
+        // A no that did not persist asks again at the next start (SYNTAX-11).
+        Setting::TipsOff | Setting::Declined(_) => match failure {
+            Some(error) => return crate::core::app::info::flash(app, format!("{}: not saved: {error}", setting.key())),
             None => return,
         },
     };

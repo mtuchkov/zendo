@@ -33,11 +33,13 @@ pub fn fill(decor: &Mutex<Decor>, ask: &Ask) -> Filled {
 /// `fill` while `wanted` says, before each parse, that a window wants the run (TICKET-10).
 pub(super) fn fill_while(decor: &Mutex<Decor>, ask: &Ask, wanted: &mut dyn FnMut() -> bool) -> Filled {
     let lock = || decor.lock().unwrap_or_else(PoisonError::into_inner);
-    let Some(first) = highlight::start(&ask.lang, ask.every) else {
-        lock().off.insert((ask.lang.clone(), ask.every));
+    // The run is of one load of the syntaxes: the one that `start_in` saw (SYNTAX-5).
+    let (generation, first) = highlight::start_in(&ask.lang, ask.every);
+    let Some(first) = first else {
+        lock().off.insert((ask.lang.clone(), ask.every, generation));
         return Filled::Nothing;
     };
-    let (mut base, mut new) = (Base { c: 0, at: start(&ask.lang, ask.every), checkpoint: None }, false);
+    let (mut base, mut new) = (Base { c: 0, at: start_in(&ask.lang, ask.every, generation), checkpoint: None }, false);
     let mut at = base.at;
     for (c, hash) in ask.hashes().iter().enumerate() {
         let key = key(&ask.lang, ask.every, at, *hash);
@@ -59,7 +61,7 @@ pub(super) fn fill_while(decor: &Mutex<Decor>, ask: &Ask, wanted: &mut dyn FnMut
         // A checkpoint that another parse dropped since: the parse goes on from the start.
         let carry = base.checkpoint.and_then(|k| lock().carries.get(k).cloned());
         if carry.is_none() {
-            base = Base { c: 0, at: start(&ask.lang, ask.every), checkpoint: None };
+            base = Base { c: 0, at: start_in(&ask.lang, ask.every, generation), checkpoint: None };
         }
         match parse_from(decor, ask, base, (c, carry.unwrap_or_else(|| first.clone()))) {
             Some(next) => (base, at, new) = (next, next.at, true),
@@ -101,8 +103,13 @@ fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, C
     let (mut at, mut carry) = (base.at, Some(carry));
     for p in base.c..=c {
         let key = key(&ask.lang, ask.every, at, ask.hashes()[p]);
+        let generation = carry.as_ref().map(Carry::generation);
         let Some((kinds, next)) = carry.take().and_then(|carry| carry.pieces(ask.lines(p))) else {
-            decor.lock().unwrap_or_else(PoisonError::into_inner).ends.put(key, None, 1);
+            // A state of a load that a reload replaced is no failure of the text: the next fill
+            // parses it with the new syntaxes (SYNTAX-5).
+            if generation == Some(highlight::generation()) {
+                decor.lock().unwrap_or_else(PoisonError::into_inner).ends.put(key, None, 1);
+            }
             return None;
         };
         // The text of the state names each of its parts: equal states have equal texts.

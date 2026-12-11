@@ -66,6 +66,9 @@ pub(super) fn started(app: &mut App) -> Vec<crate::core::app::Cmd> {
 
 /// The executor of the program with its services, and what the start hands over to it.
 pub(super) fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    // A syntax that comes into the plugin folder shows its colors without a restart (SYNTAX-5):
+    // the program looks at the plugin folder of the user, a test with an executor of its own not.
+    super::super::syntax_watch::spawn(results.clone());
     begin_with(app, start, results, services)
 }
 

@@ -119,7 +119,8 @@ pub struct Decor {
     last: Lru<Kinds>,
     /// The last kinds of each line under its language, its document and its place, with its text.
     places: Lru<(String, Kinds)>,
-    off: BTreeSet<(String, bool)>,
+    /// The languages that are off or unknown, with the load of the syntaxes that found it.
+    off: BTreeSet<(String, bool, u64)>,
     /// The parse that runs for each run, and the number of the last frame that asked.
     runs: BTreeMap<u64, run::Runner>,
     frame: u64,
@@ -137,8 +138,15 @@ impl Default for Decor {
 }
 
 /// The hash of the state of the highlight at the start of a run in `lang`.
+/// The number of the load of the syntaxes is in it: after a reload, no key finds the old colors
+/// (SYNTAX-5).
 fn start(lang: &str, every: bool) -> u64 {
-    crate::core::ui::stamp((lang, every, "start"))
+    start_in(lang, every, crate::text::highlight::generation())
+}
+
+/// `start` for the load `generation` of the syntaxes.
+fn start_in(lang: &str, every: bool, generation: u64) -> u64 {
+    crate::core::ui::stamp((lang, every, "start", generation))
 }
 
 /// The key of a chunk of a run in `lang` whose state at its start has the hash `at`, and whose
@@ -175,7 +183,7 @@ impl Decor {
 
     /// Whether the language is off or unknown: no color comes for it.
     pub fn off(&self, lang: &str, every: bool) -> bool {
-        self.off.contains(&(lang.to_string(), every))
+        self.off.contains(&(lang.to_string(), every, crate::text::highlight::generation()))
     }
 
     /// The kinds of the chunks of a run in `lang` with the hashes `hashes` of its chunks, along the

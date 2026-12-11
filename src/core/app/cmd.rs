@@ -85,6 +85,8 @@ pub enum Cmd {
     WorktreeDiff { root: PathBuf, wt: PathBuf, base: Option<String>, name: String },
     /// List the files of the repository for the `@` suggestions of the chat input of slot `session`.
     ListFiles { root: PathBuf, session: usize },
+    /// Find the extensions of the text files of the repository that no syntax covers (SYNTAX-1).
+    FindUncovered { root: PathBuf, declined: Vec<String> },
     /// A question about the checkouts of the forks (FORK-7, FORK-10, FORK-19, HISTORY-12).
     Forks(crate::core::app::forks::io::ForkAsk),
     /// A question about the trust of the hooks of zendo in the Codex config (CODEXCLI-6).
@@ -225,6 +227,8 @@ pub enum Setting {
     /// `word` is what the status bar says about the change.
     Music { on: bool, word: String },
     TipsOff,
+    /// Add the extensions to `[highlight] declined` (SYNTAX-4).
+    Declined(Vec<String>),
 }
 
 /// The wrap of a document that opens: the column of prose, or the code pane `columns` wide with
@@ -265,6 +269,7 @@ impl Setting {
             Setting::Sound(on) => user.sound = Some(*on),
             Setting::Music { on, .. } => user.music = Some(*on),
             Setting::TipsOff => user.tips = Some(false),
+            Setting::Declined(exts) => crate::text::uncovered::decline(user.highlight.get_or_insert_default(), exts),
         }
     }
 
@@ -274,6 +279,7 @@ impl Setting {
             Setting::Sound(_) => "sound",
             Setting::Music { .. } => "music",
             Setting::TipsOff => "tips",
+            Setting::Declined(_) => "highlight",
         }
     }
 }

@@ -143,6 +143,8 @@ pub enum Msg {
     WorktreeDiff { wt: PathBuf, diff: String, name: String, base: Option<String> },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
+    /// The extensions of the text files of the repository that no syntax covers (SYNTAX-1).
+    Uncovered(Vec<String>),
     /// The answer to a question about the checkouts of the forks.
     Forks(crate::core::app::forks::io::Told),
     /// The answer to a question about the Codex config (CODEXCLI-6).
@@ -263,6 +265,7 @@ impl Msg {
             Msg::ApiAnswer { .. } => "ApiAnswer",
             Msg::WorktreeDiff { .. } => "WorktreeDiff",
             Msg::FilesListed { .. } => "FilesListed",
+            Msg::Uncovered(_) => "Uncovered",
             Msg::Forks(_) => "Forks",
             Msg::Codex(_) => "Codex",
             Msg::FoldersListed { .. } => "FoldersListed",

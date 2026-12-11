@@ -66,6 +66,7 @@ mod base_pick;
 pub mod tips;
 pub mod watch_limit;
 mod say;
+pub mod syntax_question;
 pub mod side_info;
 pub(crate) mod side_chat;
 pub mod forks;
