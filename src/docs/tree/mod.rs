@@ -174,6 +174,7 @@ mod changes;
 mod fold;
 mod listing;
 mod shown;
+pub mod walk;
 mod notes;
 mod scan;
 mod sections;
@@ -181,7 +182,7 @@ pub mod worktree;
 pub use worktree::ChangeKind;
 pub use listing::Made;
 use listing::{Listing, Node};
-pub use scan::{Scan, Scanned, Want, answer, is_text, perform};
+pub use scan::{Scan, Scanned, Want, answer, answer_walked, is_text, named_of, notes_of, perform};
 pub use sections::section_id;
 
 impl Tree {

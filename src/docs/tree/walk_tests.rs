@@ -1,0 +1,131 @@
+use super::*;
+use proptest::prelude::*;
+
+/// A folder of its own for a test, empty: what an interrupted run left goes first.
+fn folder(name: &str) -> PathBuf {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-walk-{name}-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(".gitignore"), "build/\n").unwrap();
+    dir
+}
+
+fn text_scan(root: &Path) -> Scan {
+    Scan { root: root.to_path_buf(), want: Want::Text { worktree: None }, notes: None, named: Vec::new() }
+}
+
+/// A change of the disk, as another program makes it.
+#[derive(Clone, Debug)]
+enum Op {
+    /// A file in a folder: the folder of a list, a name, an extension.
+    AddFile(usize, String, &'static str),
+    RemoveFile(usize),
+    /// A folder with a file in it, in a folder of the list.
+    AddDir(usize, String),
+    RemoveDir(usize),
+    RenameDir(usize, String),
+}
+
+fn op() -> impl Strategy<Value = Op> {
+    let name = prop::sample::select(vec!["a", "b", "c", "build", ".hidden"]).prop_map(String::from);
+    let ext = prop::sample::select(vec!["md", "rs", "bin~~"]);
+    prop_oneof![
+        (0usize..8, name.clone(), ext).prop_map(|(at, n, e)| Op::AddFile(at, n, e)),
+        (0usize..8).prop_map(Op::RemoveFile),
+        (0usize..8, name.clone()).prop_map(|(at, n)| Op::AddDir(at, n)),
+        (0usize..8).prop_map(Op::RemoveDir),
+        (0usize..8, name).prop_map(|(at, n)| Op::RenameDir(at, n)),
+    ]
+}
+
+/// Makes the change `op` under `root`; the paths that it touched, for the events of a watch.
+fn apply(root: &Path, op: &Op) -> Vec<PathBuf> {
+    let (mut dirs, mut files) = (vec![root.to_path_buf()], Vec::new());
+    everything(root, &mut dirs, &mut files);
+    files.retain(|f| f.file_name().is_some_and(|n| n != ".gitignore"));
+    let pick = |list: &[PathBuf], at: usize| (!list.is_empty()).then(|| list[at % list.len()].clone());
+    match op {
+        Op::AddFile(at, name, ext) => {
+            let path = pick(&dirs, *at).unwrap().join(format!("{name}.{ext}"));
+            std::fs::write(&path, "text\n").map(|()| vec![path]).unwrap_or_default()
+        }
+        Op::RemoveFile(at) => pick(&files, *at).map(|f| std::fs::remove_file(&f).map(|()| vec![f]).unwrap_or_default()).unwrap_or_default(),
+        Op::AddDir(at, name) => {
+            let dir = pick(&dirs, *at).unwrap().join(name);
+            let made = std::fs::create_dir_all(dir.join("in")).and_then(|()| std::fs::write(dir.join("in/x.md"), "x\n"));
+            made.map(|()| vec![dir]).unwrap_or_default()
+        }
+        Op::RemoveDir(at) => pick(&dirs[1..], *at).map(|d| std::fs::remove_dir_all(&d).map(|()| vec![d]).unwrap_or_default()).unwrap_or_default(),
+        Op::RenameDir(at, name) => pick(&dirs[1..], *at)
+            .map(|d| {
+                let to = d.with_file_name(format!("{name}2"));
+                std::fs::rename(&d, &to).map(|()| vec![d, to]).unwrap_or_default()
+            })
+            .unwrap_or_default(),
+    }
+}
+
+/// Every folder and file under `dir`, in path order, as the disk has them.
+fn everything(dir: &Path, dirs: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            dirs.push(path.clone());
+            everything(&path, dirs, files);
+        } else {
+            files.push(path);
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
+
+    // FILES-93: after each change, the walk of the folders that hold the changed paths alone
+    // gives what a walk of the whole folder gives: new folders with their files, folders that
+    // went, renamed folders, and folders that git ignores or that are hidden stay out.
+    #[test]
+    fn a_walk_of_the_changed_folders_is_a_walk_of_all(ops in prop::collection::vec(op(), 1..8)) {
+        let root = folder("patch");
+        std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+        std::fs::write(root.join("docs/notes/a.md"), "a\n").unwrap();
+        std::fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
+        let walk = Walk::of(&text_scan(&root)).unwrap();
+        let mut walked = walk.all();
+        for op in &ops {
+            for path in apply(&root, op) {
+                let Some(parent) = path.parent().and_then(|p| p.strip_prefix(&root).ok()) else { continue };
+                let known: BTreeSet<PathBuf> = walked.folders.iter().cloned().collect();
+                if known.contains(parent) {
+                    walked.patch(walk.folder(parent, &known));
+                }
+            }
+            prop_assert_eq!(&walked, &walk.all(), "after {:?}", op);
+        }
+    }
+}
+
+// FILES-1, FILES-17, FILES-26: each view walks its folder with its files: markdown for the docs
+// view, every text file and folder for the text view, the text files of the worktree without
+// folders for the worktree views.
+#[test]
+fn each_view_walks_its_files() {
+    let root = folder("views");
+    for (path, text) in [("docs/a.md", "a\n"), ("src/main.rs", "fn main() {}\n"), ("build/out.md", "x\n"), ("wt/b.md", "b\n"), ("wt/c.rs", "c\n"), ("empty/.keep", "")] {
+        std::fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        std::fs::write(root.join(path), text).unwrap();
+    }
+    let names = |paths: &[PathBuf]| paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>();
+    let scan = |want| Scan { root: root.clone(), want, notes: None, named: Vec::new() };
+    let docs = Walk::of(&scan(Want::Under { under: root.clone(), text: false })).unwrap();
+    assert_eq!(names(&docs.all().files), ["docs/a.md", "wt/b.md"]);
+    assert!(docs.dirs(&docs.all()).is_empty(), "the docs view has no folders");
+    let text = Walk::of(&scan(Want::Text { worktree: None })).unwrap();
+    assert_eq!(names(&text.all().files), ["docs/a.md", "src/main.rs", "wt/b.md", "wt/c.rs"]);
+    assert_eq!(names(&text.dirs(&text.all())), ["docs", "empty", "src", "wt"]);
+    let worktree = Walk::of(&scan(Want::Worktree { worktree: Some("wt".into()) })).unwrap();
+    assert_eq!(names(&worktree.all().files), ["wt/b.md", "wt/c.rs"]);
+    assert_eq!(names(&worktree.all().folders), ["wt"]);
+    assert!(Walk::of(&scan(Want::Worktree { worktree: None })).is_none());
+}

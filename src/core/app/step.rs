@@ -147,6 +147,8 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
         Msg::WatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of {why} did not start: changes show within a second")),
+        Msg::TreeWatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of the folders of the tree did not start ({why}): changes show within 5 seconds")),
+        Msg::TreeWatchLimit { folders, limit } => crate::core::app::info::flash(app, format!("the watch of the tree stopped at the limit of the watches ({limit:?}, {folders} folders)")),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),

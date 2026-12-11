@@ -176,18 +176,6 @@ impl Tree {
     }
 }
 
-/// The text files of a worktree, from it, in path order; its own `.gitignore` holds.
-pub(super) fn text_files(dir: &Path) -> Vec<PathBuf> {
-    let walk = ignore::WalkBuilder::new(dir).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(false).build();
-    let mut out: Vec<PathBuf> = walk
-        .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && is_text(e.path()) && !crate::atomic::is_backup(e.path()))
-        .filter_map(|e| e.path().strip_prefix(dir).ok().map(Path::to_path_buf))
-        .collect();
-    out.sort();
-    out
-}
-
 #[cfg(test)]
 #[path = "worktree_tests.rs"]
 mod tests;

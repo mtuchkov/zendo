@@ -14,7 +14,7 @@ use crate::docs::disk::{self, Look, Seen};
 use crate::docs::tree::{Scan, Scanned};
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
-type Watched<T> = Arc<Mutex<Option<T>>>;
+pub(super) type Watched<T> = Arc<Mutex<Option<T>>>;
 
 /// A source looks this often at what it watches.
 const EVERY: Duration = Duration::from_secs(1);
@@ -50,7 +50,7 @@ type Told = Arc<Mutex<Option<Seen>>>;
 
 /// The last fact of the tree that went to the core, from the source or from a scan of the core,
 /// as `Told` for the disk.
-type ToldTree = Arc<Mutex<Option<Scanned>>>;
+pub(super) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 
 pub struct Sources {
     sink: UnboundedSender<Msg>,
@@ -63,15 +63,17 @@ pub struct Sources {
     board: Option<Watched<BoardWatch>>,
     tree: Option<Watched<Scan>>,
     told_tree: ToldTree,
-    /// The source of the tree scans this often.
+    /// The source of the tree walks this often without a watch.
     tree_every: Duration,
+    /// The watches of the source of the tree; a test gives its own.
+    tree_backend: super::tree_watcher::Backend,
     /// The source of the disk looks this often, and at each change of a watched folder.
     disk_every: Duration,
 }
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: disk::look, procs: None, board: None, tree: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, disk_every: EVERY }
+        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: disk::look, procs: None, board: None, tree: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY }
     }
 
     /// The look at the disk is `look`: a slow one of a test.
@@ -107,8 +109,8 @@ impl Sources {
         follow(&mut self.procs, groups, &self.sink, watch_procs);
         follow(&mut self.board, board, &self.sink, watch_board);
         let tree = wanted.iter().find_map(|sub| if let Sub::Tree(scan) = sub { Some(scan.clone()) } else { None });
-        let (told, every) = (Arc::clone(&self.told_tree), self.tree_every);
-        follow(&mut self.tree, tree, &self.sink, move |scan, sink| watch_tree(every, scan, sink, &told));
+        let (told, every, backend) = (Arc::clone(&self.told_tree), self.tree_every, self.tree_backend);
+        follow(&mut self.tree, tree, &self.sink, move |scan, sink| super::tree_watch::watch_tree(every, scan, sink, &told, backend));
     }
 }
 
@@ -137,7 +139,7 @@ fn follow<T: Clone + PartialEq + Send + 'static>(source: &mut Option<Watched<T>>
 }
 
 /// What the source watches now; none ends the source.
-fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
+pub(super) fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
     watched.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
@@ -169,29 +171,26 @@ fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(
     }
 }
 
-/// The rows of the tree are this long good without a new scan.
+/// Without a watch, the source of the tree walks this often (FILES-94).
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
-/// The files of the open tree: a scan each five seconds, and a message when its result is
-/// different from the last fact that went to the core (FILES-9).
-fn watch_tree(every: Duration, scan: Watched<Scan>, sink: UnboundedSender<Msg>, told: &ToldTree) {
-    loop {
-        std::thread::sleep(every);
-        let Some(scan) = watched(&scan).filter(|_| !sink.is_closed()) else { return };
-        tell_tree(told, &sink, scan, false);
-    }
+/// One scan: its fact goes to the core when `always`, else when it is new.
+fn tell_tree(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, always: bool) {
+    tell_found(told, sink, always, || (crate::docs::tree::answer(scan), ()));
 }
 
-/// One scan: its fact goes to the core when `always`, else when it is new. The scan runs under
-/// the lock, so the order of the facts in the queue is the order of the scans. The source keeps
-/// the answer without what the view makes of it, and makes that only for a fact that goes.
-fn tell_tree(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, always: bool) {
+/// Under the lock of the facts of the tree, `find` finds the answer of a scan; it goes to the core
+/// when `always`, else when it is new. The scan runs under the lock, so the order of the facts in
+/// the queue is the order of the scans. The source keeps the answer without what the view makes
+/// of it, and makes that only for a fact that goes.
+pub(super) fn tell_found<T>(told: &ToldTree, sink: &UnboundedSender<Msg>, always: bool, find: impl FnOnce() -> (Scanned, T)) -> T {
     let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
-    let found = crate::docs::tree::answer(scan);
+    let (found, more) = find();
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());
         let _ = sink.send(Msg::TreeScanned(Box::new(found.with_made())));
     }
+    more
 }
 
 /// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started

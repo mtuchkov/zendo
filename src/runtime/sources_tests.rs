@@ -74,7 +74,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
     let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
     let theirs = Arc::clone(&watched);
-    std::thread::spawn(move || watch_tree(Duration::from_millis(100), theirs, sink, &ToldTree::default()));
+    std::thread::spawn(move || crate::runtime::tree_watch::watch_tree(Duration::from_millis(100), theirs, sink, &ToldTree::default(), crate::runtime::tree_watcher::Backend::system()));
     let Some(Msg::TreeScanned(first)) = next(&mut inbox, Duration::from_secs(5)) else { panic!("the first scan tells what is there") };
     assert_eq!(first.files, vec![std::path::PathBuf::from("docs/a.md")]);
     assert!(next(&mut inbox, Duration::from_millis(600)).is_none(), "nothing changed: no message");

@@ -1,0 +1,105 @@
+//! The watches of the operating system for the source of the tree (ADR 0036): on Linux one
+//! inotify watch for each folder, without recursion; on macOS one FSEvents stream for the start of
+//! the walk and all under it. A test gives a backend of its own.
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
+
+use notify::{RecursiveMode, Watcher as _};
+
+/// What the watch of the operating system heard.
+pub(super) enum Heard {
+    /// A change of these paths.
+    Paths(Vec<PathBuf>),
+    /// Events were lost: only a full walk knows what changed.
+    Lost,
+}
+
+/// Why the operating system refused a watch.
+pub(super) enum Refused {
+    /// The user has as many watches as the limit lets (FILES-94).
+    Limit,
+    Other(String),
+}
+
+/// The watches of the folders of the tree.
+pub(super) trait Watcher: Send {
+    fn watch(&mut self, folder: &Path) -> Result<(), Refused>;
+    fn unwatch(&mut self, folder: &Path);
+}
+
+/// A watcher that runs, and what it hears.
+pub(super) type Started = (Box<dyn Watcher>, Receiver<Heard>);
+
+/// What the watches come from: how the source starts a watcher, and the limit of the watches of
+/// the user, where the system has one.
+#[derive(Clone, Copy)]
+pub(crate) struct Backend {
+    pub(super) start: fn() -> Result<Started, String>,
+    pub(super) limit: fn() -> Option<u64>,
+}
+
+impl Backend {
+    /// The watches of the operating system.
+    pub(crate) fn system() -> Backend {
+        Backend { start, limit }
+    }
+}
+
+/// The limit of the inotify watches of the user; zendo reads the file itself.
+fn limit() -> Option<u64> {
+    std::fs::read_to_string("/proc/sys/fs/inotify/max_user_watches").ok()?.trim().parse().ok()
+}
+
+struct Notify {
+    inner: notify::RecommendedWatcher,
+    /// The folder of the stream on macOS.
+    #[cfg(target_os = "macos")]
+    root: Option<PathBuf>,
+}
+
+impl Watcher for Notify {
+    #[cfg(not(target_os = "macos"))]
+    fn watch(&mut self, folder: &Path) -> Result<(), Refused> {
+        self.inner.watch(folder, RecursiveMode::NonRecursive).map_err(refused)
+    }
+
+    /// One stream watches the first folder, the start of the walk, and all under it; the events of
+    /// the folders that the walk skips find no folder of the walk and change nothing.
+    #[cfg(target_os = "macos")]
+    fn watch(&mut self, folder: &Path) -> Result<(), Refused> {
+        if self.root.is_some() {
+            return Ok(());
+        }
+        self.root = Some(folder.to_path_buf());
+        self.inner.watch(folder, RecursiveMode::Recursive).map_err(refused)
+    }
+
+    fn unwatch(&mut self, folder: &Path) {
+        let _ = self.inner.unwatch(folder);
+    }
+}
+
+fn refused(error: notify::Error) -> Refused {
+    match error.kind {
+        notify::ErrorKind::MaxFilesWatch => Refused::Limit,
+        _ => Refused::Other(error.to_string()),
+    }
+}
+
+fn start() -> Result<Started, String> {
+    let (tell, heard) = std::sync::mpsc::channel();
+    let inner = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        let heard = match event {
+            Ok(e) if e.kind.is_access() => None,
+            Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths(e.paths)),
+            _ => Some(Heard::Lost),
+        };
+        heard.into_iter().for_each(|h| drop(tell.send(h)));
+    })
+    .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    let watcher = Notify { inner, root: None };
+    #[cfg(not(target_os = "macos"))]
+    let watcher = Notify { inner };
+    Ok((Box::new(watcher), heard))
+}

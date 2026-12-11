@@ -1,7 +1,8 @@
 //! The scans of the file tree. A scan is a value: the tree says which files it needs, the runtime
 //! walks the disk or asks git away from the UI loop, and the tree takes the answer only if it
 //! still waits for it (ADR 0009, ADR 0028, FILES-79).
-use super::worktree::{Change, changes, text_files};
+use super::walk::{Walk, Walked};
+use super::worktree::{Change, changes};
 use super::*;
 
 /// What the tree needs from the disk for its view.
@@ -52,56 +53,31 @@ pub fn perform(scan: Scan) -> Scanned {
 /// Does a scan, without what the view makes of its files: what a source compares with its last
 /// answer.
 pub fn answer(scan: Scan) -> Scanned {
-    let notes_files = scan.notes.as_deref().map(notes_in).unwrap_or_default();
-    let (mut files, mut dirs, mut changed) = (Vec::new(), Vec::new(), None);
-    match &scan.want {
-        Want::Under { under, text } => (files, dirs) = walk_under(&scan.root, under, *text),
-        Want::Text { worktree } => (files, dirs) = walk(&scan.root, worktree.as_deref()),
-        Want::Worktree { worktree: Some(wt) } => files = text_files(&scan.root.join(wt)).into_iter().map(|p| wt.join(p)).collect(),
-        Want::Worktree { worktree: None } => {}
-        Want::Changes { worktree } => changed = Some(changes(&scan.root.join(worktree))),
-    }
-    let named_files = scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect();
-    Scanned { scan, files, dirs, notes_files, named_files, changes: changed, made: Made::default() }
+    answer_walked(scan).0
 }
 
-/// The markdown files under `under`, and with `text` the other text files and the folders.
-fn walk_under(root: &Path, under: &Path, text: bool) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    let walk = ignore::WalkBuilder::new(under).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(true).build();
-    for entry in walk.flatten() {
-        let p = entry.path();
-        let Ok(rel) = p.strip_prefix(root) else { continue };
-        if text && entry.file_type().is_some_and(|t| t.is_dir()) && !rel.as_os_str().is_empty() {
-            dirs.push(rel.to_path_buf());
-        }
-        let md = p.extension().is_some_and(|e| e == "md");
-        if entry.file_type().is_some_and(|t| t.is_file()) && (md || text && is_text(p)) && !crate::atomic::is_backup(p) {
-            files.push(rel.to_path_buf());
-        }
-    }
-    files.sort();
-    (files, dirs)
+/// Does a scan, without what the view makes of its files, with the walk and what it found: the
+/// folders that a watch follows (FILES-92). The changed view walks its worktree only for them.
+pub fn answer_walked(scan: Scan) -> (Scanned, Option<(Walk, Walked)>) {
+    let walk = Walk::of(&scan);
+    let walked = walk.as_ref().map(Walk::all);
+    let changed = if let Want::Changes { worktree } = &scan.want { Some(changes(&scan.root.join(worktree))) } else { None };
+    let (files, dirs) = match (&walk, &walked) {
+        (Some(walk), Some(walked)) if changed.is_none() => (walked.files.clone(), walk.dirs(walked)),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let found = Scanned { notes_files: notes_of(&scan), named_files: named_of(&scan), files, dirs, changes: changed, made: Made::default(), scan };
+    (found, walk.zip(walked))
 }
 
-/// The text files and the folders under the root, or under the worktree `wt` in it.
-fn walk(root: &Path, wt: Option<&Path>) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let dir = wt.map_or_else(|| root.to_path_buf(), |w| root.join(w));
-    let walk = ignore::WalkBuilder::new(&dir).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(wt.is_none()).build();
-    let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    for e in walk.flatten() {
-        let Ok(rel) = e.path().strip_prefix(root) else { continue };
-        if rel.as_os_str().is_empty() {
-            continue;
-        }
-        match e.file_type() {
-            Some(t) if t.is_dir() && wt.is_none() => dirs.push(rel.to_path_buf()),
-            Some(t) if t.is_file() && is_text(e.path()) && !crate::atomic::is_backup(rel) => files.push(rel.to_path_buf()),
-            _ => {}
-        }
-    }
-    files.sort();
-    (files, dirs)
+/// The markdown files of the notes folder of `scan`, relative to it (FILES-25).
+pub fn notes_of(scan: &Scan) -> Vec<PathBuf> {
+    scan.notes.as_deref().map(notes_in).unwrap_or_default()
+}
+
+/// The paths of the structure that are files now.
+pub fn named_of(scan: &Scan) -> Vec<PathBuf> {
+    scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect()
 }
 
 /// The markdown files of the notes folder `dir`, relative to it; hidden files are skipped.
