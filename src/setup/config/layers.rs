@@ -121,6 +121,7 @@ pub fn off_messages(run: &Layered, config: &Path) -> BTreeMap<String, String> {
         "system_ca" => "no certificates of the system are added",
         "name_models" => "nothing names a session, a note or an image",
         "hint_models" => "no key hint comes",
+        "lsp" => "no language server starts",
         _ => "the setting is off",
     };
     let file = |o: &Off| match (o.origin, &run.profile) {
@@ -142,12 +143,37 @@ pub fn profile_file(config: &Path, name: &str) -> PathBuf {
 /// the folder of the change too (A3R-60). A profile file that a second zendo holds, of which this
 /// run read no whole text, gets the change, which is then refused (A3R-31, A3R-52).
 pub fn file_for_in(locks: &Path, config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
+    file_for_path_in(locks, config, profile, &[key])
+}
+
+/// As `file_for_in`, for the setting at `path` in the tables of a file, as `["lsp", "rust"]`: the
+/// profile file of the run when it sets the table `[lsp.rust]` (LSP-12, PROFILE-23).
+pub fn file_for_path_in(locks: &Path, config: &Path, profile: Option<&str>, path: &[&str]) -> PathBuf {
     let sets = |p: &PathBuf| {
-        let (sets, blind) = (read_raw(&text_in(locks, p)).all.contains_key(key), super::refuse_unread(locks, p).is_err());
+        let (sets, blind) = (sets_in(&text_in(locks, p), path), super::refuse_unread(locks, p).is_err());
         super::chosen(locks, p, blind);
         sets || blind
     };
     profile.map(|n| profile_file(config, n)).filter(sets).unwrap_or_else(|| config.to_path_buf())
+}
+
+/// The file that gives the run the setting at `path`, as `["lsp", "rust", "off"]`: the profile
+/// file of the run when it sets it, else the config. It only reads, for a report.
+pub fn file_of_path_in(locks: &Path, config: &Path, profile: Option<&str>, path: &[&str]) -> PathBuf {
+    profile.map(|n| profile_file(config, n)).filter(|p| sets_in(&text_in(locks, p), path)).unwrap_or_else(|| config.to_path_buf())
+}
+
+/// The settings text `text` sets the setting at `path`.
+fn sets_in(text: &str, path: &[&str]) -> bool {
+    let Some((first, rest)) = path.split_first() else { return false };
+    let mut at = read_raw(text).all.remove(*first);
+    for k in rest {
+        at = at.and_then(|v| match v {
+            toml::Value::Table(mut t) => t.remove(*k),
+            _ => None,
+        });
+    }
+    at.is_some()
 }
 
 /// The file that `zendo setup` writes: the profile file with `--profile <name>`, else the config

@@ -151,6 +151,29 @@ pub fn select_profile(cfg: &UserConfig, flag: Option<&str>, at: &Path, home: &Pa
     }
 }
 
+/// The profile of a run that reads no `.envrc` and starts no agent, as `zendo init`: `flag`, the
+/// `--profile`, else the profile of the folder of the main checkout of `dir` in `[profile_dirs]`,
+/// as in `trust::run_env` (PROFILE-2, PROFILE-3). It needs no trust: it reads no file of the
+/// folder.
+pub fn profile_of(cfg: &UserConfig, flag: Option<&str>, dir: &Path, home: &Path, config: &Path) -> Result<Option<String>, String> {
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let dir = real(dir);
+    let at = checkout(&dir).map_or(dir, |(_, main)| main);
+    select_profile(cfg, flag, &at, &real(home), config)
+}
+
+/// The agent environment of `zendo init`: its profile, from `profile_of`, and whether `user`
+/// trusts the location, with no question (TRUST-3, LSP-19). A profile that is not there does not
+/// stop init: it goes on without one, and the problem is the only one of `problems`, so that init
+/// records no choice in a file that it does not know (PROFILE-3, CMD-16).
+pub fn init_env(cfg: &UserConfig, flag: Option<&str>, dir: &Path, home: &Path, config: &Path, user: Option<&str>) -> AgentEnv {
+    let untrusted = super::trust::location_untrusted(cfg, dir, Some(home), user);
+    match profile_of(cfg, flag, dir, home, config) {
+        Ok(profile) => AgentEnv { profile, untrusted, ..Default::default() },
+        Err(e) => AgentEnv { problems: vec![format!("{e}; zendo goes on without a profile")], untrusted, ..Default::default() },
+    }
+}
+
 /// The profile of the nearest folder of `dirs` that holds `at`.
 fn nearest(dirs: &BTreeMap<String, String>, at: &Path, home: &Path) -> Option<String> {
     let holds = |(dir, p): (&String, &String)| {

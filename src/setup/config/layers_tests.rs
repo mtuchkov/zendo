@@ -470,3 +470,39 @@ fn a_config_freed_after_the_start_takes_a_change() {
     assert_eq!(UserConfig::update(&locks, &config, |u| u.sound = Some(false)), Ok(()));
     assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
 }
+
+// PROFILE-11, LSP-2, LSP-8: a profile sets `[lsp]` key by key: its entry lies over the entry of the
+// config, and a list of the choice replaces the list of the config as a whole.
+#[test]
+fn a_profile_sets_the_entries_of_lsp_key_by_key() {
+    let config = "[lsp.rust]\ncommand = [\"ra\"]\non = [\"/a\"]\noff = [\"/b\"]\n[lsp.go]\ncommand = [\"gopls\"]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\n";
+    let l = layer(config, Some("[lsp.rust]\non = [\"/c\"]\n[lsp.go]\noff = [\"/d\"]\n"));
+    assert!(l.off.is_empty() && l.problems.is_empty(), "{:?}", l.problems);
+    let rust = &l.cfg.lsp["rust"];
+    assert_eq!((rust.command.clone(), rust.on.clone(), rust.off.clone()), (Some(vec!["ra".to_string()]), Some(vec!["/c".to_string()]), Some(vec!["/b".to_string()])));
+    assert_eq!((l.cfg.lsp["go"].command.clone(), l.cfg.lsp["go"].off.clone()), (Some(vec!["gopls".to_string()]), Some(vec!["/d".to_string()])));
+}
+
+// LSP-2, PROFILE-14, PROFILE-19, CMD-17: a new language without command, extensions or detect is a
+// problem of the file with its line; `[lsp]` is then off, and zendo says that no language server
+// starts.
+#[test]
+fn an_entry_without_its_keys_turns_lsp_off() {
+    let l = layer("width = 80\n[lsp.go]\ncommand = [\"gopls\"]\n", None);
+    assert_eq!(l.problems, vec![(Origin::Config, Problem { line: Some(2), error: "lsp.go has no extensions, detect: a language needs command, extensions and detect".into() })]);
+    assert!(l.cfg.lsp.is_empty() && l.cfg.width == Some(80));
+    let said = off_messages(&l, std::path::Path::new("/c.toml"));
+    assert_eq!(said["lsp"], "/c.toml line 2: lsp.go has no extensions, detect: a language needs command, extensions and detect: no language server starts");
+    // A profile that gives the keys that the config lacks makes the entry whole (PROFILE-11).
+    let l = layer("[lsp.go]\ncommand = [\"gopls\"]\n", Some("[lsp.go]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\n"));
+    assert!(!l.off.contains_key("lsp") && l.cfg.lsp.contains_key("go"), "{:?}", l.off);
+}
+
+// LSP-2, PROFILE-13, CMD-17: a key of an entry of `[lsp]` that zendo does not know is a problem
+// with the line of its table, and `[lsp]` is off.
+#[test]
+fn a_misspelt_key_of_lsp_is_named() {
+    let l = layer("[lsp.rust]\nof = [\"/x\"]\n", None);
+    assert!(l.off.contains_key("lsp") && l.cfg.lsp.is_empty());
+    assert!(l.problems.iter().any(|(_, p)| p.line == Some(1) && p.error.contains("unknown field `of`")), "{:?}", l.problems);
+}

@@ -1,13 +1,13 @@
 ---
-status: "approved"
+status: "draft"
 approved: "2026-12-10"
-revision: "1"
+revision: "2"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "language-servers.md"
 next: "work.md"
 level: "the choice of a repository for a language server: where it is kept, how init writes it, how the user changes it, what doctor reports, the install"
-note: "Split from language-servers.md to keep each document within two pages. From the requests of the user on 2026-12-10 in chat: init and doctor find Rust code and suggest the install; the choice stays for the repository and the user can change it later; the config is enough, with no command of its own; doctor names a choice that is off only where cargo is found; init installs only after an explicit yes; doctor --fix installs only after an earlier yes; the network only for the install. Approved by the user on 2026-12-10 in chat."
+note: "Split from language-servers.md to keep each document within two pages. From the requests of the user on 2026-12-10 in chat: init and doctor find Rust code and suggest the install; the choice stays for the repository and the user can change it later; the config is enough, with no command of its own; doctor names a choice that is off only where cargo is found; init installs only after an explicit yes; doctor --fix installs only after an earlier yes; the network only for the install. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): doctor names `zendo init` or the line of the config as the fix of a choice that is not asked yet, and `zendo doctor --fix` only for a missing server, because `--fix` asks no question (CMD-15); it waits for the review of the user."
 ---
 
 # The choice of a language server
@@ -40,8 +40,8 @@ change counts at the next start of zendo. zendo has no command of its own for it
   (LSP-6). zendo itself does not ask at its start. Without a terminal, init prints the line to add to the config, records nothing, and
   waits for no input (LSP-7).
 - **`zendo doctor`** reports, for each language that it finds: a server that is missing while the
-  choice is on, and a choice that is not asked yet, each with its fix: `zendo doctor --fix`, or the
-  line to add to the config. A choice that is off is one quiet line, and no failure:
+  choice is on, with its fix `zendo doctor --fix`, and a choice that is not asked yet, with its
+  fixes `zendo init` in a terminal, or the line to add to the config. A choice that is off is one quiet line, and no failure:
   `rust-analyzer: off in this repository ([lsp.rust] off in ~/.zendo/config.toml)`. Where doctor
   finds no file of the language, as no `Cargo.toml` for rust, it says nothing of it (LSP-9, LSP-10).
 - **`zendo doctor --fix`** installs a missing server only where the choice is on: it asks no

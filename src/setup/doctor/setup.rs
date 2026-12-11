@@ -50,7 +50,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     // 4. Check the whole path, with the settings as setup saved them.
     let saved = with_saved(paths, &config::config_path());
     let paths = &saved;
-    let ok = checks(paths, None, false, true, &mut o).await;
+    let ok = checks(paths, None, false, true, &lsp::Place::of(paths), &mut o).await;
     // 5. The notes repo is new: Claude moves the notes of this repo into it.
     let mut moved = true;
     if ok && turned_on && crate::repo::is_repo(&paths.root) && !crate::setup::sync::notes_in(&paths.repo_notes).is_empty() {

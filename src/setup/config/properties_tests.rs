@@ -10,7 +10,7 @@ type Item = String;
 
 fn key() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9_]{0,5}".prop_filter("no key of zendo or of the tables of the test", |k| {
-        let taken = ["sound", "music", "width", "agent", "notes", "profiles", "trusted_dirs", "name_models", "keys", "env", "stats", "usage", "keymap", "system_ca", "highlight"];
+        let taken = ["sound", "music", "width", "agent", "notes", "profiles", "trusted_dirs", "name_models", "keys", "env", "stats", "usage", "keymap", "system_ca", "highlight", "lsp"];
         !taken.contains(&k.as_str()) && !["dir", "user", "since", "meta", "a", "path", "machine", "claude", "sync_seconds"].contains(&k.as_str())
     })
 }

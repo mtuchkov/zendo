@@ -6,6 +6,7 @@ mod cut;
 mod envrc;
 mod keys_write;
 pub mod layers;
+mod lsp_write;
 pub mod parts;
 mod merge;
 pub mod move_old;
@@ -22,9 +23,10 @@ mod write;
 
 pub use change::{failure, left_backup, left_backups};
 pub(crate) use change::{change_file, change_in_folder};
-pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, main_checkout, select_profile};
+pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, init_env, main_checkout, profile_of, select_profile};
 pub use envrc::read_envrc;
 pub use keys_write::write_keys;
+pub use lsp_write::write_choice;
 pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
@@ -103,6 +105,10 @@ pub struct UserConfig {
     /// one of the config (PROFILE-22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<Notes>,
+    /// The language servers: an entry for each language, over the built-in entries, with the
+    /// choice of each repository (docs/zendo/language-servers.md, LSP-2, LSP-8).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lsp: BTreeMap<String, crate::lsp::Entry>,
 }
 
 const CONFIG_HEAD: &str = "# zendo config. `zendo setup` writes it, and you can edit it.\n\n";

@@ -7,6 +7,7 @@ mod codex_hooks;
 pub use codex_hooks::Fix;
 mod fix;
 mod fonts;
+mod lsp;
 mod notes;
 mod off;
 pub use off::{agents_off, agents_off_here};

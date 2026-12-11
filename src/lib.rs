@@ -4,6 +4,7 @@ pub mod core;
 pub mod board;
 pub mod docs;
 pub mod keys;
+pub mod lsp;
 pub mod mcp;
 pub mod procs;
 pub mod repo;

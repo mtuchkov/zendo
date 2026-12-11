@@ -17,9 +17,11 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
     let mut o = Out::new();
     o.head(if flags.fix { "zendo doctor --fix" } else { "zendo doctor" });
     let (agent, _) = config::resolve_agent(agent_flag.clone(), &UserConfig::load());
-    let repaired = !flags.fix || repair(paths, agent_flag.clone(), &agent, flags.agent, &mut o).await;
+    // One place for the run: `--fix` and the checks look for the languages once (LSP-2).
+    let place = lsp::Place::of(paths);
+    let repaired = !flags.fix || repair(paths, agent_flag.clone(), &agent, flags.agent, &place, &mut o).await;
     // After an upgrade, `--fix` runs anywhere: outside a repository its checks are no failures.
-    let ok = checks(paths, agent_flag, flags.live, flags.fix, &mut o).await && repaired;
+    let ok = checks(paths, agent_flag, flags.live, flags.fix, &place, &mut o).await && repaired;
     // The font recipe of this terminal: a broken one names the repair, and is no failure of doctor.
     let env = agent_vars(&UserConfig::load(), paths);
     // PROFILE-14: no agent writes a font recipe while `env` or `agent` has an error.
@@ -54,11 +56,12 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
 
 /// `zendo doctor --fix`: each repair that needs no agent and no answer, on the machine and in the
 /// repository (CMD-15); with `claude`, the rest of the structure file goes to Claude.
-async fn repair(paths: &Paths, agent_flag: Option<String>, agent: &str, claude: bool, o: &mut Out) -> bool {
+async fn repair(paths: &Paths, agent_flag: Option<String>, agent: &str, claude: bool, place: &lsp::Place, o: &mut Out) -> bool {
     // An agent command of the user is not the pinned adapter: zendo installs nothing for it.
     let adapter = agent_flag.is_some() || fix_adapter(paths, o).await;
     apply(&paths.locks, user_changes(&user_files(&paths.env.vars)), o);
     apply(&paths.locks, project_changes(&paths.root, agent), o);
+    lsp::fix_lsp(place, &crate::lsp::System, o);
     let structure = match structure_problem(&paths.root) {
         Some(problem) => fix_structure(paths, agent_flag, problem, claude, o).await || !claude,
         None => true,
@@ -66,7 +69,7 @@ async fn repair(paths: &Paths, agent_flag: Option<String>, agent: &str, claude: 
     adapter && structure && !o.failed
 }
 
-pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool, quiet_outside_repo: bool, o: &mut Out) -> bool {
+pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool, quiet_outside_repo: bool, place: &lsp::Place, o: &mut Out) -> bool {
     let cfg = UserConfig::load();
     let env = agent_vars(&cfg, paths);
     check_repo(paths, &cfg, quiet_outside_repo, o);
@@ -74,6 +77,7 @@ pub(super) async fn checks(paths: &Paths, agent_flag: Option<String>, live: bool
     off::check_off(paths, o);
     off::check_profile_file(&paths.env, &config::config_path(), o);
     check_settings(&cfg, o);
+    lsp::check_lsp(place, &crate::lsp::System, o);
     check_music(&cfg, o);
     check_structure(paths, o);
     let (cmd, source) = check_config(&paths.locks, &cfg, agent_flag, o);
