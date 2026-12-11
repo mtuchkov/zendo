@@ -2,13 +2,14 @@
 //! the settings of the run, the variables of the agents, and the settings that an error turned off.
 
 use super::UserConfig;
-use super::parts::Origin;
+use super::parts::{Origin, used_in};
 use super::read::{Problem, read_raw};
 use super::repo_file::{Use, consents_of, ignore_all, overrides_file, profile_overrides_file, read_repo};
 use super::stack::stack;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+pub use super::file_choice::{changed, file_for_in, keys_override, override_for, winners};
 pub use super::repo_file::Sources;
 
 pub use super::parts::OWN;
@@ -38,6 +39,8 @@ pub struct Layered {
     pub torn_profiles: BTreeMap<String, Problem>,
     /// The repository file of a trusted location, and what the run did with it (REPO-6).
     pub repo: Option<(PathBuf, Use)>,
+    /// The settings that the repository file gives to the run (REPO-3).
+    pub from_repo: toml::Table,
 }
 
 /// The settings of a run from the text of the config and of the profile file.
@@ -100,19 +103,6 @@ pub fn profile_file(config: &Path, name: &str) -> PathBuf {
     config.with_file_name("profiles").join(format!("{name}.toml"))
 }
 
-/// The file that a change of the setting `key` in zendo goes to: the profile file of the run when it
-/// sets the setting, else the config (PROFILE-23). The files are read under their locks in `locks`,
-/// the folder of the change too (A3R-60). A profile file that a second zendo holds, of which this
-/// run read no whole text, gets the change, which is then refused (A3R-31, A3R-52).
-pub fn file_for_in(locks: &Path, config: &Path, profile: Option<&str>, key: &str) -> PathBuf {
-    let sets = |p: &PathBuf| {
-        let (sets, blind) = (read_raw(&text_in(locks, p)).all.contains_key(key), super::refuse_unread(locks, p).is_err());
-        super::chosen(locks, p, blind);
-        sets || blind
-    };
-    profile.map(|n| profile_file(config, n)).filter(sets).unwrap_or_else(|| config.to_path_buf())
-}
-
 /// The file that `zendo setup` writes: the profile file with `--profile <name>`, else the config
 /// file (PROFILE-17).
 pub fn settings_file(config: &Path, flag: Option<&str>) -> PathBuf {
@@ -128,8 +118,7 @@ pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserCon
         return Err("no config file".into());
     }
     let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
-    let (old, new) = (table(before), table(after));
-    let changed: Vec<String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).cloned().collect();
+    let (new, changed) = (table(after), changed(before, after));
     super::change_in_folder(locks, path, |file| {
         // A setting whose lines do not read, or a table that becomes a value, goes as a whole, but
         // its comments (CMD-27).
@@ -159,7 +148,7 @@ pub fn profile_is_there(config: &Path, name: &str) -> bool {
 
 /// The text of a settings file, read under the shared lock of zendo in `locks`: a write of a
 /// second zendo that is halfway ends first, with a brief wait (WRITE-17, A3R-10, A3R-20).
-fn text_in(locks: &Path, path: &Path) -> String {
+pub(super) fn text_in(locks: &Path, path: &Path) -> String {
     super::read_settings(locks, path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
 }
 
@@ -188,12 +177,14 @@ pub fn load_in(locks: &Path, config: &Path, sources: &Sources) -> Layered {
     let users = [Some(&base), profile.as_ref(), overrides.as_ref(), of_profile.as_ref()];
     let ignore = ignore_all(&users.into_iter().flatten().collect::<Vec<_>>());
     let (repo, used, unread) = sources.repo.as_ref().map_or((None, Use::Absent, None), |r| read_repo(locks, r, &consents_of(&base), &ignore));
+    let from_repo = repo.as_ref().map(|r| r.all.iter().filter(|(k, _)| used_in(Origin::Repo, k)).map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
     let profile_env = profile.as_ref().is_some_and(|r| r.all.contains_key("env") || r.torn.contains_key("env"));
     let overs = [(Origin::Profile, profile), (Origin::Repo, repo), (Origin::Overrides, overrides), (Origin::ProfileOverrides, of_profile)];
     let mut l = stack(base, overs.into_iter().filter_map(|(o, r)| r.map(|r| (o, r))).collect());
     l.problems.extend(unread.map(|p| (Origin::Repo, p)));
     l.profile = name.map(str::to_string);
     l.repo = sources.repo.as_ref().map(|r| (r.path(), used));
+    l.from_repo = from_repo;
     if let (false, Some(n)) = (profile_env, name) {
         older_profile(&mut l, n);
     }

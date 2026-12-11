@@ -2,8 +2,11 @@
 
 mod agent_env;
 mod change;
+mod consent_ask;
+mod consent_save;
 mod cut;
 mod envrc;
+mod file_choice;
 mod keys_write;
 pub mod layers;
 pub mod parts;
@@ -194,12 +197,12 @@ impl UserConfig {
     /// The read, the change and the write are under the lock of the file in `locks` (WRITE-17),
     /// `atomic::user_locks` in the program, so that no change of a second zendo is lost.
     pub fn update(locks: &Path, path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
-        no_file(path).and_then(|()| refuse_blind(locks, path))?;
+        change::no_file(path).and_then(|()| refuse_blind(locks, path))?;
         change::change_in_folder(locks, path, |bytes| {
             let mut cfg = Self::of_bytes(bytes);
             let before = cfg.copy();
             change(&mut cfg);
-            Ok(Some(cfg.edited(bytes, &before)))
+            Ok(Some(change::with_head(path, bytes, cfg.edited(bytes, &before))))
         })
     }
 
@@ -207,7 +210,7 @@ impl UserConfig {
     /// line stays as it is (CMD-19). Without a file, a new one, with its head comment first. The
     /// text is read and written under the lock of the file in `locks` (WRITE-17, ADR 0029).
     pub fn save_changes(&self, locks: &Path, path: &Path, before: &Self) -> Result<(), String> {
-        no_file(path)?;
+        change::no_file(path)?;
         change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before))))
     }
 
@@ -290,11 +293,6 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
 #[cfg(test)]
 #[path = "properties_tests.rs"]
 mod properties;
-/// A save needs a config file: an empty path is none.
-fn no_file(path: &Path) -> Result<(), String> {
-    if path.as_os_str().is_empty() { Err("no config file".into()) } else { Ok(()) }
-}
-
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;

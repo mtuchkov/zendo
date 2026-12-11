@@ -235,3 +235,54 @@ fn the_fix_after_an_upgrade_gets_the_terminal_of_the_command_only() {
     assert_eq!(seen("command"), input.display().to_string(), "`zendo upgrade` passes its input on");
     assert_eq!(seen("top-bar"), "/dev/null", "the upgrade of the top bar gives none");
 }
+
+/// A folder of the test `name` with the config `config` and a repository file `team` at `main`,
+/// whose content has the consent of the user: the paths of a run of setup there, and the config.
+fn team_run(name: &str, config: &str, team: &str) -> (Paths, std::path::PathBuf) {
+    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/{name}-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("main")).unwrap();
+    std::fs::write(dir.join("config.toml"), config).unwrap();
+    std::fs::write(dir.join("main/zendo.toml"), team).unwrap();
+    let repo = config::repo_file::RepoFile { root: dir.join("main"), home: dir.clone(), user: Some("u".into()), allowed: vec![config::repo_file::hash(team.as_bytes())] };
+    let env = config::AgentEnv { repo: Some(repo), ..Default::default() };
+    let p = std::path::PathBuf::from("/r");
+    (Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p, env, agents_off: None, settings: dir.join("config.toml"), locks: dir.join("locks"), answers: Default::default() }, dir.join("config.toml"))
+}
+
+// REPO-12: `setup names the file that wins`: when a later layer sets a setting that setup wrote,
+// setup names that file; a setting that no later layer sets is not named.
+#[test]
+fn setup_names_the_file_that_wins() {
+    let (paths, config) = team_run("setup-wins", "", "system_ca = true\n");
+    std::fs::write(config.with_file_name("config.overrides.toml"), "agent = \"x\"\n").unwrap();
+    let before = setup::settings_of(&paths, &config);
+    let after = UserConfig { agent: Some("codex".into()), system_ca: Some(false), tips: Some(false), ..before.copy() };
+    let mut o = Out::new();
+    assert!(setup::save_settings(&paths, &config, (&before, &after), &mut o));
+    let text = o.text();
+    assert!(text.contains("agent") && text.contains("config.overrides.toml"), "{text}");
+    assert!(text.contains("system_ca") && text.contains("main/zendo.toml"), "{text}");
+    assert!(!text.contains("tips"), "{text}");
+}
+
+// REPO-13: `doctor fix writes no layer`: the save of `zendo doctor --fix` and of setup, through
+// the save that both use, writes only
+// what it changed into the config, and the move of the older profiles (PROFILE-18) writes only the
+// config and the profile file: the repository file and the overrides files keep every byte, and no
+// setting of them goes into the config.
+#[test]
+fn doctor_fix_writes_no_layer() {
+    let (paths, config) = team_run("fix-no-layer", "# mine\n[profiles.work]\nA = \"1\"\n", "width = 90\n");
+    let overrides = config.with_file_name("config.overrides.toml");
+    std::fs::write(&overrides, "sound = false\n").unwrap();
+    let before = setup::settings_of(&paths, &config);
+    assert_eq!((before.width, before.sound), (Some(90), Some(false)), "the run has the settings of the layers");
+    let after = UserConfig { agent: Some("codex".into()), ..before.copy() };
+    assert!(setup::save_settings(&paths, &config, (&before, &after), &mut Out::new()));
+    config::move_old::move_profiles(&paths.locks, &config);
+    let text = std::fs::read_to_string(&config).unwrap();
+    assert!(text.contains("agent = \"codex\"") && !text.contains("width") && !text.contains("sound"), "{text}");
+    assert_eq!(std::fs::read_to_string(&overrides).unwrap(), "sound = false\n");
+    assert_eq!(std::fs::read_to_string(config.with_file_name("main/zendo.toml")).unwrap(), "width = 90\n");
+}

@@ -375,7 +375,7 @@ fn a_setting_takes_the_lock_of_the_runtime() {
     let config = dir.join("config.toml");
     std::fs::write(&config, "sound = true\n").unwrap();
     let context = context(&dir);
-    let set = || perform(Cmd::SetConfig { config: config.clone(), profile: None, setting: Setting::Sound(false) }, &context);
+    let set = || perform(Cmd::SetConfig { config: config.clone(), layers: Default::default(), setting: Setting::Sound(false) }, &context);
     let held = crate::atomic::lock(&context.locks, &config).unwrap();
     assert!(matches!(&set()[..], [Msg::ConfigSet { failure: Some(_), .. }]), "a second zendo holds the lock");
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = true\n", "the config stays");
@@ -400,7 +400,7 @@ fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
     let held = crate::atomic::lock(&context.locks, &profile).unwrap();
     std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
     std::fs::write(&profile, "mus").unwrap();
-    let set = perform(Cmd::SetConfig { config: config.clone(), profile: Some("work".into()), setting: Setting::Sound(false) }, &context);
+    let set = perform(Cmd::SetConfig { config: config.clone(), layers: crate::setup::config::layers::Sources::of_profile(Some("work")), setting: Setting::Sound(false) }, &context);
     drop(held);
     assert!(matches!(&set[..], [Msg::ConfigSet { failure: Some(_), .. }]), "the held profile refuses the setting");
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "sound = true\n", "the config stays");
@@ -457,4 +457,125 @@ fn the_head_of_the_delta_is_read_as_a_base() {
     assert!(matches!(read("new.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_none()));
     assert!(matches!(read(".worktrees/9/a.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_some()), "a worktree that is gone");
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+/// A repository file `text` at `<dir>/main` with the consent of the user, as the layers of a run
+/// with the profile `profile`.
+fn team(dir: &std::path::Path, text: &str, profile: Option<&str>) -> crate::setup::config::layers::Sources {
+    use crate::setup::config::repo_file::{RepoFile, hash};
+    std::fs::create_dir_all(dir.join("main")).unwrap();
+    std::fs::write(dir.join("main/zendo.toml"), text).unwrap();
+    let repo = RepoFile { root: dir.join("main"), home: dir.to_path_buf(), user: Some("u".into()), allowed: vec![hash(text.as_bytes())] };
+    crate::setup::config::layers::Sources { profile: profile.map(str::to_string), repo: Some(repo) }
+}
+
+// REPO-3: `a change of a team setting goes into the overrides`: a change of a setting that the
+// repository file sets goes into the overrides file of the run, the one of the profile while a
+// profile applies; a change of a setting that an overrides file sets goes into the last one that
+// sets it; any other change goes as PROFILE-23 says. The repository file and the other lines stay.
+#[test]
+fn a_change_of_a_team_setting_goes_into_the_overrides() {
+    use crate::core::app::Setting;
+    use crate::setup::config::repo_file::{overrides_file, profile_overrides_file};
+    let dir = folder("team-setting");
+    let config = dir.join("config.toml");
+    let text = "# the sound of the team\nsound = false\n";
+    let layers = team(&dir, text, None);
+    std::fs::write(&config, "# mine\ntips = true\n").unwrap();
+    let context = context(&dir);
+    let set = |layers: &crate::setup::config::layers::Sources, setting| perform(Cmd::SetConfig { config: config.clone(), layers: layers.clone(), setting }, &context);
+    assert!(matches!(&set(&layers, Setting::Sound(true))[..], [Msg::ConfigSet { failure: None, .. }]));
+    let over = std::fs::read_to_string(overrides_file(&config)).unwrap();
+    assert!(over.contains("sound = true") && over.starts_with("# zendo overrides"), "a head of its own: {over}");
+    let same = || (std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap(), std::fs::read_to_string(&config).unwrap());
+    assert_eq!(same(), (text.to_string(), "# mine\ntips = true\n".to_string()), "the repository file and the config keep every byte");
+    // With the profile `work`: the last overrides file that sets the sound gets the change.
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "").unwrap();
+    let work = crate::setup::config::layers::Sources { profile: Some("work".into()), ..layers.clone() };
+    set(&work, Setting::Sound(false));
+    assert!(std::fs::read_to_string(overrides_file(&config)).unwrap().contains("sound = false") && !profile_overrides_file(&config, "work").exists());
+    std::fs::remove_file(overrides_file(&config)).unwrap();
+    set(&work, Setting::Sound(true));
+    assert!(std::fs::read_to_string(profile_overrides_file(&config, "work")).unwrap().contains("sound = true"));
+    // A setting that no layer after the config sets goes into the config (PROFILE-23).
+    set(&work, Setting::TipsOff);
+    assert_eq!(same(), (text.to_string(), "# mine\ntips = false\n".to_string()));
+}
+
+// REPO-4, FAIL-2: `a failed write of an override counts for the run`: while the write of the
+// overrides file fails, the change is not saved, the message names the file, and no file changes.
+#[test]
+fn a_failed_write_of_an_override_counts_for_the_run() {
+    use crate::core::app::Setting;
+    use crate::setup::config::repo_file::overrides_file;
+    let dir = folder("team-setting-fails");
+    let config = dir.join("config.toml");
+    let layers = team(&dir, "sound = false\n", None);
+    std::fs::write(&config, "tips = true\n").unwrap();
+    let context = context(&dir);
+    let held = crate::atomic::lock(&context.locks, &overrides_file(&config)).unwrap();
+    let set = perform(Cmd::SetConfig { config: config.clone(), layers, setting: Setting::Sound(true) }, &context);
+    drop(held);
+    let failure = match &set[..] {
+        [Msg::ConfigSet { failure: Some(f), .. }] => f.clone(),
+        other => panic!("the write fails: {other:?}"),
+    };
+    assert!(failure.contains("config.overrides.toml"), "{failure}");
+    assert!(!overrides_file(&config).exists());
+    assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()), ("tips = true\n".into(), "sound = false\n".into()));
+}
+
+// REPO-3: the keys of an action that the repository file sets go into the overrides file of the run;
+// the repository file and the config stay.
+#[test]
+fn a_change_of_a_team_key_goes_into_the_overrides() {
+    use crate::keys::{Key, Pane};
+    use crate::setup::config::repo_file::overrides_file;
+    let dir = folder("team-keys");
+    let config = dir.join("config.toml");
+    let text = "[keys.read]\nask = [\"alt-a\"]\n";
+    let layers = team(&dir, text, None);
+    std::fs::write(&config, "tips = true\n").unwrap();
+    let key = Key::parse("alt-x").unwrap();
+    let target = crate::core::app::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
+    let got = perform(Cmd::WriteKeys { config: config.clone(), layers, target, keys: vec![key], word: "ask".into() }, &context(&dir));
+    assert!(matches!(&got[..], [Msg::KeysWritten { result: Ok(_), .. }]), "{got:?}");
+    let over = std::fs::read_to_string(overrides_file(&config)).unwrap();
+    assert!(over.contains("[keys.read]") && over.contains("alt-x"), "{over}");
+    assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()), ("tips = true\n".into(), text.into()));
+}
+
+// REPO-3: while the repository file names a keymap file, the keys of an action that no `[keys]` of
+// the layers sets go into `[keys]` of the overrides file of the run, which applies over every
+// keymap file; the keymap file of the team and the config stay.
+#[test]
+fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
+    use crate::keys::{Key, Pane};
+    use crate::setup::config::repo_file::overrides_file;
+    let dir = folder("team-keymap");
+    let config = dir.join("config.toml");
+    std::fs::write(dir.join("team.toml"), "[read]\nask = [\"alt-a\"]\n").unwrap();
+    let layers = team(&dir, &format!("keymap = \"{}\"\n", dir.join("team.toml").display()), None);
+    std::fs::write(&config, "tips = true\n").unwrap();
+    let key = Key::parse("alt-x").unwrap();
+    let target = crate::core::app::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
+    let got = perform(Cmd::WriteKeys { config: config.clone(), layers, target, keys: vec![key], word: "ask".into() }, &context(&dir));
+    assert!(matches!(&got[..], [Msg::KeysWritten { result: Ok(_), .. }]), "{got:?}");
+    let over = std::fs::read_to_string(overrides_file(&config)).unwrap_or_default();
+    assert!(over.contains("[keys.read]") && over.contains("alt-x"), "{over}");
+    assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("team.toml")).unwrap()), ("tips = true\n".into(), "[read]\nask = [\"alt-a\"]\n".into()));
+}
+
+// REPO-3, CMD-19: without a config file there is no overrides file either: the change is refused,
+// and no file of the current folder gets it.
+#[test]
+fn no_config_file_has_no_overrides_file() {
+    use crate::core::app::Setting;
+    let dir = folder("team-no-config");
+    let layers = team(&dir, "sound = false\n", None);
+    let file = crate::setup::config::layers::file_for_in(&context(&dir).locks, std::path::Path::new(""), &layers, "sound");
+    assert_eq!(file, PathBuf::new());
+    let set = perform(Cmd::SetConfig { config: PathBuf::new(), layers, setting: Setting::Sound(true) }, &context(&dir));
+    assert!(matches!(&set[..], [Msg::ConfigSet { failure: Some(_), .. }]), "{set:?}");
 }

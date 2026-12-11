@@ -6,7 +6,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     o.head("zendo setup");
     // Every setting without an error; the save changes only the lines of what setup changes
     // (CMD-17, CMD-19).
-    let mut cfg = UserConfig::load();
+    let mut cfg = settings_of(paths, &config::config_path());
     let before = cfg.copy();
     let Some(turned_on) = set_notes_repo(&mut cfg, notes_repo.as_deref(), paths.settings != config::config_path(), &mut o) else { return false };
 
@@ -39,8 +39,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
         cfg.agent = keep; // use the installed adapter
     }
 
-    if let Err(e) = config::layers::save_into(&paths.locks, &paths.settings, &before, &cfg) {
-        o.fail("config", e);
+    if !save_settings(paths, &config::config_path(), (&before, &cfg), &mut o) {
         return false;
     }
 
@@ -70,7 +69,7 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
 /// (CMD-15). The config changes only when the install does.
 pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
     // The save changes only the lines of the adapter (CMD-19).
-    let mut cfg = UserConfig::load();
+    let mut cfg = settings_of(paths, &config::config_path());
     let before = cfg.copy();
     // A command of the user in the config is not a profile: zendo installs nothing for it.
     let Some(profile) = cfg.agent.as_deref().map_or(Some(&config::CLAUDE), config::Profile::by_id) else { return true };
@@ -80,7 +79,35 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
         return true;
     }
     let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
-    install_adapter(profile, &env, system_ca, &mut cfg, o).await && config::layers::save_into(&paths.locks, &paths.settings, &before, &cfg).is_ok()
+    install_adapter(profile, &env, system_ca, &mut cfg, o).await && save_settings(paths, &config::config_path(), (&before, &cfg), o)
+}
+
+/// The settings of the run of setup or doctor, with every layer, read under the locks of `paths`
+/// (REPO-1).
+pub(super) fn settings_of(paths: &Paths, config: &Path) -> UserConfig {
+    config::layers::load_in(&paths.locks, config, &paths.env.sources()).cfg
+}
+
+/// Save the settings that setup or `zendo doctor --fix` changed from `before` to `after` into the
+/// file of `paths`, the config or the profile file, never the repository file or an overrides file;
+/// only their lines change (PROFILE-17, CMD-19, REPO-13). Then name each of them that a later layer
+/// sets (REPO-12). False when the save fails, which is named.
+pub(super) fn save_settings(paths: &Paths, config: &Path, (before, after): (&UserConfig, &UserConfig), o: &mut Out) -> bool {
+    if let Err(e) = config::layers::save_into(&paths.locks, &paths.settings, before, after) {
+        o.fail("config", e);
+        return false;
+    }
+    name_winners(paths, config, (before, after), o);
+    true
+}
+
+/// Each setting that setup changed from `before` to `after` in its file, and that a later layer
+/// of the run sets too: setup names the file whose value applies (REPO-12).
+pub(super) fn name_winners(paths: &Paths, config: &Path, (before, after): (&UserConfig, &UserConfig), o: &mut Out) {
+    let keys = config::layers::changed(before, after);
+    for (key, file) in config::layers::winners(&paths.locks, config, &paths.env.sources(), &paths.settings, &keys) {
+        o.warn("settings", format!("{key}: {} sets it too, so its value applies, not the one that setup wrote into {}", file.display(), paths.settings.display()));
+    }
 }
 
 /// `paths` with the errors of the strict settings of the files as they are now: a save of setup can

@@ -143,9 +143,10 @@ pub enum Cmd {
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).
-    /// The setting goes to the profile file of the run when it sets it, else to `config`
-    /// (PROFILE-23).
-    SetConfig { config: PathBuf, profile: Option<String>, setting: Setting },
+    /// The setting goes to the last overrides file of the run that sets it, or to the overrides
+    /// file of the run when the repository file sets it (REPO-3); else to the profile file of the
+    /// run when it sets it, else to `config` (PROFILE-23).
+    SetConfig { config: PathBuf, layers: crate::setup::config::layers::Sources, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     /// `layers`: the files of the run over the config, whose keymap it reads (REPO-1).
     WriteKeys { config: PathBuf, layers: crate::setup::config::layers::Sources, target: rekey::KeyTarget, keys: Vec<Key>, word: String },

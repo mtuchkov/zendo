@@ -216,28 +216,33 @@ pub(super) fn consents_of(config: &Raw) -> Vec<Consent> {
 /// link to a device, is not read, so it cannot stop the start (REPO-1, REPO-2, REPO-6, FAIL-1).
 pub(super) fn read_repo(locks: &Path, repo: &RepoFile, consents: &[Consent], ignore: &Ignore) -> (Option<Raw>, Use, Option<Problem>) {
     let path = repo.path();
-    let unread = |why: String| (None, Use::Unread, Some(Problem { line: None, error: format!("cannot read {}: {why}: zendo goes on without it", path.display()) }));
-    let meta = match std::fs::metadata(&path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (None, Use::Absent, None),
-        _ if *ignore == Ignore::All => return (None, Use::Ignored, None),
-        Err(e) => return unread(e.to_string()),
-        Ok(meta) => meta,
+    let keys = match ignore {
+        Ignore::All => return (None, if path.exists() { Use::Ignored } else { Use::Absent }, None),
+        Ignore::Keys(keys) => keys,
     };
-    if !meta.is_file() {
-        return unread("it is no file".into());
-    }
-    if meta.len() > LARGEST {
-        return unread(format!("it is too large for a file of settings, more than {LARGEST} bytes"));
-    }
-    let bytes = match super::read_settings(locks, &path) {
-        Ok(bytes) => bytes,
-        Err(e) => return unread(e.to_string()),
+    let bytes = match bytes_of(locks, &path) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return (None, Use::Absent, None),
+        Err(error) => return (None, Use::Unread, Some(Problem { line: None, error })),
     };
     let used = consent(consents, repo, &hash(&bytes));
-    let Ignore::Keys(keys) = ignore else { return (None, Use::Ignored, None) };
     let mut raw = read_raw(&String::from_utf8_lossy(&bytes));
     drop_keys(&mut raw, keys);
     ((used == Use::Used).then_some(raw), used, None)
+}
+
+/// The bytes of the repository file `path`, read under its lock in `locks`; None when it is not
+/// there. A path that is no file, or a file too large for settings, as a link to a device, is not
+/// read, so it cannot stop the start (FAIL-1).
+pub(super) fn bytes_of(locks: &Path, path: &Path) -> Result<Option<Vec<u8>>, String> {
+    let why = |why: String| format!("cannot read {}: {why}: zendo goes on without it", path.display());
+    match std::fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(why(e.to_string())),
+        Ok(meta) if !meta.is_file() => Err(why("it is no file".into())),
+        Ok(meta) if meta.len() > LARGEST => Err(why(format!("it is too large for a file of settings, more than {LARGEST} bytes"))),
+        Ok(_) => super::read_settings(locks, path).map(Some).map_err(|e| why(e.to_string())),
+    }
 }
 
 /// The overrides file of the user: `~/.zendo/config.overrides.toml` beside the config file (REPO-1).
