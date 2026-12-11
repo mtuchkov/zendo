@@ -30,7 +30,7 @@ const KNOWN: [(&str, &[&str], &str); 22] = [
     ("src/setup/sync/mod.rs", &["git", "scutil", "hostname"], "the origin of a repository, and the name of the machine"),
     ("src/text/clipboard.rs", &["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], "the clipboard; `open` and `xdg-open`, by a variable, for a link"),
     ("src/runtime/terminal_sound.rs", &[], "afplay, by a variable: the sound of a notice on macOS"),
-    ("src/lsp/programs.rs", &[], "language servers, approved by the user on 2026-12-10 (ADR 0036): the server of an entry of [lsp] with --version, and its install command; rust-analyzer and rustup by default, as data of the entry"),
+    ("src/lsp/programs.rs", &[], "language servers, approved by the user on 2026-12-10 (ADR 0037): the server of an entry of [lsp] with --version, and its install command; rust-analyzer and rustup by default, as data of the entry"),
     ("src/bin/", &[], "the mock programs of the tests"),
 ];
 

@@ -15,7 +15,7 @@ note: "From the request of the user on 2026-12-10 in chat: navigation by a click
 Parent: [Panes and layouts](panes.md). Before: [Jumps](jumps.md). Next: [Hover in code](code-hover.md). The keys are in
 [Keys of code](code-keys.md). The server that knows the code is
 in [Language servers](../language-servers.md). The decision is
-[ADR 0036](../../architecture/decisions/0036-language-servers-as-plugins.md).
+[ADR 0037](../../architecture/decisions/0037-language-servers-as-plugins.md).
 
 In a code file of a language whose server is on, a name leads to the place where it is defined, as
 in VS Code: a struct, a trait, a function, a field, a variable, a macro.

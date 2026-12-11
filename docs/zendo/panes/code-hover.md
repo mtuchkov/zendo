@@ -14,7 +14,7 @@ note: "From the request of the user on 2026-12-10 in chat: as in VS Code, the ty
 
 Parent: [Panes and layouts](panes.md). Before: [Code navigation](code-navigation.md). Next: [Keys of code](code-keys.md). The server is
 in [Language servers](../language-servers.md). The decision is
-[ADR 0036](../../architecture/decisions/0036-language-servers-as-plugins.md).
+[ADR 0037](../../architecture/decisions/0037-language-servers-as-plugins.md).
 
 **Show.** When the mouse pointer stops on a name in a code file of a language whose server is on,
 and rests there for half a second, a *hover* shows over the code, under the name or above it where

@@ -14,7 +14,7 @@ note: "From the requests of the user on 2026-12-10 in chat: navigation in code a
 
 Parent: [zendo](zendo.md). What the user does with a server is in
 [Code navigation](panes/code-navigation.md). The decision is
-[ADR 0036](../architecture/decisions/0036-language-servers-as-plugins.md).
+[ADR 0037](../architecture/decisions/0037-language-servers-as-plugins.md).
 
 A *language server* is a program that knows the code of one language: where a struct, a trait or a
 variable is defined, where it is used, and its type and documentation. zendo talks to it with the Language Server Protocol.

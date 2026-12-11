@@ -1,4 +1,4 @@
-//! The programs of a language server (ADR 0036): the check that the server runs, and its install.
+//! The programs of a language server (ADR 0037): the check that the server runs, and its install.
 //! The user approved them on 2026-12-10, rust-analyzer and rustup by default; the programs are the
 //! ones that the entry of `[lsp]` names.
 

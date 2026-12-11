@@ -16,7 +16,7 @@ sources:
   - "ADR 0009, ADR 0028, ADR 0031"
 ---
 
-# 0036 Language servers as plug-ins
+# 0037 Language servers as plug-ins
 
 ## Context
 

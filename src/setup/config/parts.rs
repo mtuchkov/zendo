@@ -36,7 +36,7 @@ impl Parts {
 pub const OWN: [&str; 9] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage"];
 
 /// The strict settings that a profile file can set (PROFILE-14).
-/// `lsp` is strict: its entries start programs (ADR 0036).
+/// `lsp` is strict: its entries start programs (ADR 0037).
 pub const STRICT: [&str; 7] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env", "lsp"];
 
 /// The settings of the user, which a profile does not set (PROFILE-13).
