@@ -5,8 +5,8 @@ use super::*;
 /// What the core asks of the runtime for the servers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LspCmd {
-    /// Find the languages of `langs` whose choice is on for the repository of `checkout` and that
-    /// it has (LSP-3, LSP-8); the answer is `News::Found`.
+    /// Look at the disk for what the choice of the languages `langs` in `checkout` needs (LSP-2,
+    /// LSP-3, LSP-8); the answer is `News::Found`.
     Look { checkout: PathBuf, langs: Vec<Language> },
     /// A command for the server of a start, while it runs.
     Send(Run, client::Cmd),
@@ -17,12 +17,33 @@ pub enum LspCmd {
 /// What the runtime tells about the servers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum News {
-    /// The languages that are on and that the checkout has.
-    Found { checkout: PathBuf, on: Vec<String> },
+    /// What the look found in the checkout: the core keeps the languages that are on.
+    Found { checkout: PathBuf, looked: Looked },
     /// An event of the server of a start.
     Event(Run, client::Event),
     /// The free memory of the machine in bytes; none where the runtime cannot tell.
     Memory(Option<u64>),
+}
+
+/// What the look at the disk found for the choice of the languages of a checkout (LSP-2, LSP-8).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Looked {
+    /// The real folder of the main checkout of the repository; none outside a repository.
+    pub main: Option<PathBuf>,
+    /// Each language of the look, with its lists `on` and `off` as real folders.
+    pub listed: Vec<(String, crate::lsp::Listed)>,
+    /// The languages that the checkout has (LSP-2).
+    pub has: Vec<String>,
+}
+
+impl Looked {
+    /// The languages whose choice is on for the main checkout and that the checkout has, in the
+    /// order of the look (LSP-3, LSP-8).
+    pub fn on(&self) -> Vec<String> {
+        let Some(main) = &self.main else { return Vec::new() };
+        let on = |(name, listed): &&(String, crate::lsp::Listed)| listed.choice(main) == crate::lsp::Choice::On && self.has.contains(name);
+        self.listed.iter().filter(on).map(|(name, _)| name.clone()).collect()
+    }
 }
 
 /// What the parent sees at the end of a step.

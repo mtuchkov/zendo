@@ -64,8 +64,8 @@ fn snap(scenario: &str, root: std::path::PathBuf, app: &mut App, w: u16, h: u16)
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 17] = [
-    "note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small", "code-hover", "code-symbols", "server-tab-row", "doc-comment", "pandoc-table", "tab-colors",
+const SCENARIOS: [&str; 18] = [
+    "note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small", "code-hover", "code-symbols", "server-tab-row", "doc-comment", "pandoc-table", "tab-colors", "code-occurrences",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -265,14 +265,40 @@ fn code_hover() {
     ready(&mut a);
     let (x, y) = cell_of(&mut a, 100, 20, "Store::new", 2);
     a.on_mouse(MouseEvent { kind: MouseEventKind::Moved, column: x, row: y, modifiers: KeyModifiers::NONE });
-    let now = a.now();
-    let pause = zendo::core::app::At { instant: now.instant + std::time::Duration::from_millis(500), local: now.local };
-    let cmds = a.commands_of(Msg::Tick, pause);
-    let sent: Vec<client::Cmd> = cmds.iter().filter_map(|c| if let Cmd::Lsp(LspCmd::Send(_, s)) = c { Some(s.clone()) } else { None }).collect();
-    a.perform_now(cmds);
+    let sent = sends_after(&mut a, std::time::Duration::from_millis(500));
     let asked = ticket(&sent, |c| if let client::Cmd::Ask { ticket, kind: client::Kind::Hover, .. } = c { Some(*ticket) } else { None });
     answer(&mut a, asked, Answer::Hover(Some("```rust\npub struct Store\n```\n\nThe store of the notes: each note is a **file**.".into())));
     snap("code-hover", root, &mut a, 100, 20);
+}
+
+/// The commands that the timer message `after` from now sends to a server, which the scenario
+/// takes from the core before the runtime does them.
+fn sends_after(a: &mut App, after: std::time::Duration) -> Vec<client::Cmd> {
+    let now = a.now();
+    let cmds = a.commands_of(Msg::Tick, zendo::core::app::At { instant: now.instant + after, local: now.local });
+    let sent = cmds.iter().filter_map(|c| if let Cmd::Lsp(LspCmd::Send(_, s)) = c { Some(s.clone()) } else { None }).collect();
+    a.perform_now(cmds);
+    sent
+}
+
+// EVID-27, EVID-28, EVID-30, NAV-28: the occurrences of a name in code: the read cursor rests on
+// the first `x` for 300 ms, and the server gives two writes and a read: the second `x`, a write,
+// has the selection color, and the third, a read, the dim selection color.
+#[test]
+fn code_occurrences() {
+    let main = "fn main() {\n    let x = 1; x += 2; f(x);\n}\n";
+    let (root, mut a) = code_scene("code-occurrences", &[("src/main.rs", main)], "src/main.rs", 100, 10);
+    ready(&mut a);
+    let (x, y) = cell_of(&mut a, 100, 10, "let x", 4);
+    for kind in [MouseEventKind::Down(ratatui::crossterm::event::MouseButton::Left), MouseEventKind::Up(ratatui::crossterm::event::MouseButton::Left)] {
+        a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::NONE });
+    }
+    a.tick();
+    let sent = sends_after(&mut a, std::time::Duration::from_millis(300));
+    let asked = ticket(&sent, |c| if let client::Cmd::Ask { ticket, kind: client::Kind::Highlights, .. } = c { Some(*ticket) } else { None });
+    let at = |from: usize, access| client::Occurrence { line: 1, from, to: from + 1, access };
+    answer(&mut a, asked, Answer::Occurrences(vec![at(8, client::Access::Write), at(15, client::Access::Write), at(25, client::Access::Read)]));
+    snap("code-occurrences", root, &mut a, 100, 10);
 }
 
 /// The keys of `text`, typed one after the other: the commands that they send to a server.

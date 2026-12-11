@@ -14,10 +14,11 @@ fn rust(on: &[&Path], off: &[&Path]) -> crate::lsp::Language {
     }
 }
 
-// LSP-3, LSP-8: the look gives a language only where its choice is on for the main checkout, and
-// where the checkout has its file.
+// LSP-2, LSP-8, CORE-3: the look gives the facts of the disk that the choice needs: the real
+// folder of the main checkout, the lists of each language as real folders, also through a link,
+// and the languages that the checkout has; nothing outside a repository. It makes no choice.
 #[test]
-fn the_look_gives_the_languages_that_are_on_and_found() {
+fn the_look_gives_the_facts_of_the_choice() {
     let dir = crate::test_folder::temp("zendo-lsp-look");
     let _ = std::fs::remove_dir_all(&dir);
     let repo = dir.join("repo");
@@ -25,12 +26,14 @@ fn the_look_gives_the_languages_that_are_on_and_found() {
         std::fs::create_dir_all(repo.join(d)).unwrap();
     }
     std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
-    assert!(look(&repo, &[rust(&[&repo], &[])]).is_empty(), "no Cargo.toml");
+    std::os::unix::fs::symlink(&repo, dir.join("link")).unwrap();
+    let real = std::fs::canonicalize(&repo).unwrap();
+    let listed = |on: Vec<PathBuf>, off: Vec<PathBuf>| vec![("rust".to_string(), crate::lsp::Listed { on, off })];
+    let none = look(&repo, &[rust(&[&dir.join("link")], &[&repo])]);
+    assert_eq!(none, Looked { main: Some(real.clone()), listed: listed(vec![real.clone()], vec![real.clone()]), has: Vec::new() }, "no Cargo.toml; both lists as they are");
     std::fs::write(repo.join("Cargo.toml"), "[package]\n").unwrap();
-    assert_eq!(look(&repo, &[rust(&[&repo], &[])]), ["rust"]);
-    assert!(look(&repo, &[rust(&[], &[])]).is_empty(), "not asked");
-    assert!(look(&repo, &[rust(&[&repo], &[&repo])]).is_empty(), "off");
-    assert!(look(&dir, &[rust(&[&dir], &[])]).is_empty(), "no repository");
+    assert_eq!(look(&repo, &[rust(&[], &[])]), Looked { main: Some(real.clone()), listed: listed(Vec::new(), Vec::new()), has: vec!["rust".into()] }, "found, not asked");
+    assert_eq!(look(&dir, &[rust(&[&dir], &[])]), Looked::default(), "no repository");
 }
 
 // LSP-15: the free memory comes from `MemAvailable`, in kB; a text without it tells nothing.

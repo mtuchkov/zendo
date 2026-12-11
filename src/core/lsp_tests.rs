@@ -15,7 +15,7 @@ pub fn at(secs: u64) -> Instant {
 
 pub fn lang(name: &str, ext: &str) -> Language {
     let list = |l: &[&str]| l.iter().map(|s| s.to_string()).collect();
-    Language { name: name.into(), command: list(&["/usr/bin/rust-analyzer", "--log"]), extensions: list(&[ext]), detect: list(&["Cargo.toml"]), ..Default::default() }
+    Language { name: name.into(), command: list(&["/usr/bin/rust-analyzer", "--log"]), extensions: list(&[ext]), detect: list(&["Cargo.toml"]), on: list(&[ROOT]), ..Default::default() }
 }
 
 /// The servers of `rust` (`.rs`) and `toy` (`.toy`).
@@ -43,8 +43,13 @@ pub fn follow(l: &mut Lsp, secs: u64, active: usize) -> Vec<Out> {
     l.update(Msg::Follow(seen(secs, Some(active))))
 }
 
+/// The look of checkout `n` finds the languages `on`, each on for the repository, and `toy`, where
+/// `on` does not name it, neither on nor found.
 pub fn found(l: &mut Lsp, n: usize, on: &[&str]) {
-    l.update(Msg::News(News::Found { checkout: checkout(n), on: on.iter().map(|s| s.to_string()).collect() }, t0()));
+    let listed = |name: &&str| (name.to_string(), crate::lsp::Listed { on: on.contains(name).then(|| PathBuf::from(ROOT)).into_iter().collect(), off: Vec::new() });
+    let names = on.iter().copied().chain((!on.contains(&"toy")).then_some("toy"));
+    let looked = Looked { main: Some(PathBuf::from(ROOT)), listed: names.collect::<Vec<_>>().iter().map(listed).collect(), has: on.iter().map(|s| s.to_string()).collect() };
+    l.update(Msg::News(News::Found { checkout: checkout(n), looked }, t0()));
 }
 
 /// The checkout `n` is active at `secs`, with `on` found there, and its servers start.
@@ -92,4 +97,32 @@ fn the_name_of_a_server_is_its_program() {
 fn a_server_that_never_started_is_off() {
     assert_eq!(lsp().state(&key(0, "rust")), &State::Off);
     assert_eq!((Want::of(Kind::Hover), Want::of(Kind::References)), (Want::Hover, Want::Places));
+}
+
+// LSP-2, LSP-3, LSP-8, CORE-3: the core makes the choice of the facts of the look: a language runs
+// where its list `on` names the main checkout and the checkout has it; a path in both lists is off
+// (Design); a language that is not asked, or that the checkout does not have, does not run; outside
+// a repository nothing runs.
+#[test]
+fn the_core_chooses_the_languages_of_the_look() {
+    let main = PathBuf::from("/srv/repo");
+    let lists = |on: &[&str], off: &[&str]| crate::lsp::Listed { on: on.iter().map(PathBuf::from).collect(), off: off.iter().map(PathBuf::from).collect() };
+    let looked = Looked {
+        main: Some(main.clone()),
+        listed: vec![
+            ("rust".into(), lists(&["/srv/repo"], &[])),
+            ("go".into(), lists(&["/srv/repo"], &["/srv/repo"])),
+            ("toy".into(), lists(&[], &[])),
+            ("zig".into(), lists(&["/srv/repo"], &[])),
+            ("c".into(), lists(&["/srv/other", "/srv/repo"], &[])),
+        ],
+        has: vec!["c".into(), "go".into(), "toy".into(), "rust".into()],
+    };
+    assert_eq!(looked.on(), ["rust", "c"], "on and found, in the order of the look");
+    assert_eq!(Looked { main: None, ..looked.clone() }.on(), Vec::<String>::new(), "no repository");
+    let mut l = Lsp::of(vec![lang("rust", "rs"), lang("toy", "toy")]);
+    follow(&mut l, 0, 0);
+    l.update(Msg::News(News::Found { checkout: checkout(0), looked: Looked { main: Some(PathBuf::from(ROOT)), ..looked } }, t0()));
+    follow(&mut l, 0, 0);
+    assert!(l.running().is_empty(), "the lists name another main checkout: no server");
 }

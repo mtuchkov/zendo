@@ -39,7 +39,9 @@ impl Lsp {
             return;
         };
         self.looked.insert(active.clone(), None);
-        out.push(Out::Do(LspCmd::Look { checkout: active, langs: self.langs.clone() }));
+        // A language with no folder on can never be on (LSP-3): the runtime looks for no file of it.
+        let langs = self.langs.iter().filter(|l| !l.on.is_empty()).cloned().collect();
+        out.push(Out::Do(LspCmd::Look { checkout: active, langs }));
     }
 
     /// Each language that is on and found in the active checkout has its server (LSP-20, LSP-21);

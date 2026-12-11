@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::app::{Msg, Sub};
-use crate::core::lsp::{LspCmd, News, Run, Wanted};
+use crate::core::lsp::{Looked, LspCmd, News, Run, Wanted};
 use crate::lsp::client;
 use crate::runtime::lsp_client::{self, Server};
 
@@ -79,8 +79,8 @@ impl Servers {
 pub fn perform(command: LspCmd) -> Vec<Msg> {
     match command {
         LspCmd::Look { checkout, langs } => {
-            let on = look(&checkout, &langs);
-            vec![Msg::Lsp(News::Found { checkout, on })]
+            let looked = look(&checkout, &langs);
+            vec![Msg::Lsp(News::Found { checkout, looked })]
         }
         LspCmd::Send(..) => Vec::new(),
         LspCmd::Memory => vec![Msg::Lsp(News::Memory(free_memory()))],
@@ -140,18 +140,19 @@ pub fn mem_available(text: &str) -> Option<u64> {
     number.checked_mul(unit)
 }
 
-/// The languages of `langs` whose choice is on for the repository of `checkout`, by the path of its
-/// main checkout (LSP-3, LSP-8), and that the checkout has (LSP-2).
-pub fn look(checkout: &Path, langs: &[crate::lsp::Language]) -> Vec<String> {
+/// What the choice of the languages `langs` in `checkout` needs from the disk (LSP-2, LSP-8): the
+/// real folder of the main checkout of its repository, the lists of each language as real
+/// folders, and the languages that the checkout has; nothing outside a repository. The core makes
+/// the choice (`Looked::on`).
+pub fn look(checkout: &Path, langs: &[crate::lsp::Language]) -> Looked {
     let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
     let Some(main) = crate::setup::config::main_checkout(checkout) else {
-        return Vec::new();
+        return Looked::default();
     };
-    // The choice compares real folders: the disk resolves the links of the paths here.
     let real = crate::setup::config::lsp_choice::real;
-    let main = real(&main);
-    let on: Vec<crate::lsp::Language> = langs.iter().filter(|l| l.listed(&home).through(real).choice(&main) == crate::lsp::Choice::On).cloned().collect();
-    crate::lsp::detected(checkout, &on).into_iter().map(|l| l.name.clone()).collect()
+    let listed = langs.iter().map(|l| (l.name.clone(), l.listed(&home).through(real))).collect();
+    let has = crate::lsp::detected(checkout, langs).into_iter().map(|l| l.name.clone()).collect();
+    Looked { main: Some(real(&main)), listed, has }
 }
 
 #[cfg(test)]

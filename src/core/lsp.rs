@@ -234,7 +234,7 @@ impl Lsp {
         let mut out = Vec::new();
         match msg {
             Msg::Follow(seen) => self.follow(seen, &mut out),
-            Msg::News(News::Found { checkout, on }, _) => drop(self.looked.insert(checkout, Some(on))),
+            Msg::News(News::Found { checkout, looked }, _) => drop(self.looked.insert(checkout, Some(looked.on()))),
             Msg::News(News::Event(run, event), at) => self.event(run, event, at, &mut out),
             Msg::News(News::Memory(bytes), _) => self.memory = bytes,
             Msg::Ask { kind, path, line, column, at } => self.ask(Want::of(kind), path, at, |ticket, path| client::Cmd::Ask { ticket, kind, path, line, column }, &mut out),
@@ -282,7 +282,7 @@ impl Lsp {
 
 mod life;
 mod msgs;
-pub use msgs::{Held, LspCmd, Msg, News, Other, Out, Seen};
+pub use msgs::{Held, Looked, LspCmd, Msg, News, Other, Out, Seen};
 mod shows;
 pub use shows::{Shows, server_name};
 mod sync;

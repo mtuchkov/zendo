@@ -29,18 +29,32 @@ fn names(texts: &[(PathBuf, Arc<str>)]) -> Vec<String> {
     texts.iter().map(|(p, _)| p.file_name().unwrap().to_string_lossy().into_owned()).collect()
 }
 
-static KEEPS: Signal = Signal::new();
+/// The gates of the runs of `a_slow_file_keeps_the_texts_that_came_before_the_limit`, and the run
+/// that reads now.
+static KEEPS: [Signal; 3] = [Signal::new(), Signal::new(), Signal::new()];
+static KEEPS_RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 fn keeps_reader(path: &Path) -> Option<Arc<str>> {
-    held(path, &KEEPS)
+    held(path, &KEEPS[KEEPS_RUN.load(std::sync::atomic::Ordering::SeqCst)])
 }
 
+// The answer takes the texts that came within its limit of 2 s: the text of a file before the
+// slow one must come within it, a bound of time, so the test runs at most three times (AGENTS.md,
+// Tests).
 #[tokio::test]
 async fn a_slow_file_keeps_the_texts_that_came_before_the_limit() {
-    let _open = Open(&KEEPS);
-    let disk = Disk::with(keeps_reader, (Duration::from_secs(2), Duration::from_secs(2)));
-    let got = disk.answer(vec!["/r/a.rs".into(), "/r/slow.rs".into(), "/r/b.rs".into()]).await;
-    assert_eq!(names(&got), ["a.rs"], "the file before the slow one gives its text");
+    let run = std::sync::atomic::AtomicUsize::new(0);
+    crate::testing::within_three_runs(|| {
+        let n = run.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        KEEPS_RUN.store(n, std::sync::atomic::Ordering::SeqCst);
+        async move {
+            let _open = Open(&KEEPS[n]);
+            let disk = Disk::with(keeps_reader, (Duration::from_secs(2), Duration::from_secs(2)));
+            let got = names(&disk.answer(vec!["/r/a.rs".into(), "/r/slow.rs".into(), "/r/b.rs".into()]).await);
+            (got == ["a.rs"]).then_some(()).ok_or_else(|| format!("the file before the slow one gives its text: {got:?}"))
+        }
+    })
+    .await;
 }
 
 static RUNS: Signal = Signal::new();
@@ -79,7 +93,9 @@ async fn the_default_reader_takes_only_small_regular_files() {
 }
 
 // The file of a request waits for a shorter limit than the files of an answer: the loop of the
-// session waits for it before the request goes out.
+// session waits for it before the request goes out. The read of `slow.rs` gives its text only when
+// the gate opens, at most twice `WITHIN`, and the limit of an answer is far above that: no text
+// means that the request returned at its own limit, while the gate was closed.
 static SHORT: Signal = Signal::new();
 
 fn short_reader(path: &Path) -> Option<Arc<str>> {
@@ -89,9 +105,7 @@ fn short_reader(path: &Path) -> Option<Arc<str>> {
 #[tokio::test]
 async fn the_file_of_a_request_has_the_shorter_limit() {
     let _open = Open(&SHORT);
-    let disk = Disk::with(short_reader, (Duration::from_millis(500), Duration::from_secs(60)));
-    let start = Instant::now();
-    assert_eq!(disk.request("/r/slow.rs".as_ref()).await, None);
-    assert!(start.elapsed() < Duration::from_secs(5), "{:?}", start.elapsed());
+    let disk = Disk::with(short_reader, (Duration::from_millis(500), WITHIN * 20));
+    assert_eq!(disk.request("/r/slow.rs".as_ref()).await, None, "the request did not wait for the read");
     assert_eq!(Disk::default().request("/zendo-disk-none/a.rs".as_ref()).await, None);
 }

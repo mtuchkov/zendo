@@ -23,6 +23,15 @@ fn a_server_starts_for_the_active_checkout_where_its_language_is_on() {
     assert_eq!(l.state(&key(0, "rust")), &State::Starting);
 }
 
+// LSP-3, LSP-20: a language whose `on` list is empty can never be on, so the look leaves it out
+// and the runtime looks for no file of it.
+#[test]
+fn the_look_leaves_out_a_language_with_no_folder_on() {
+    let mut l = Lsp::of(vec![lang("rust", "rs"), Language { on: Vec::new(), ..lang("toy", "toy") }]);
+    let out = follow(&mut l, 0, 0);
+    assert!(matches!(&out[..], [Out::Do(LspCmd::Look { langs, .. })] if langs.iter().map(|g| g.name.as_str()).eq(["rust"])), "{out:?}");
+}
+
 // LSP-3: the look gives only the languages whose choice is on: none on, no server.
 #[test]
 fn no_server_starts_where_no_choice_is_on() {

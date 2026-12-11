@@ -23,7 +23,18 @@ const CORE: [&str; 1] = ["src/core"];
 /// The models outside the core that the core is to use: data and pure functions, as the core. The
 /// values of the language servers and of links, and the choice of a server, are among them; the
 /// runtime does their IO (`runtime::lsp_client`, `runtime::link_resolve`).
-const MODELS: [&str; 4] = ["src/text/windows", "src/lsp/client.rs", "src/lsp/choice.rs", "src/docs/link_find.rs"];
+const MODELS: [&str; 10] = [
+    "src/text/windows",
+    "src/lsp/client.rs",
+    "src/lsp/choice.rs",
+    "src/lsp/entry.rs",
+    "src/lsp/symbols.rs",
+    "src/lsp/answers.rs",
+    "src/lsp/progress.rs",
+    "src/lsp/tokens.rs",
+    "src/lsp/position.rs",
+    "src/docs/link_find.rs",
+];
 
 /// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
 /// the environment, the clipboard, and the functions of the services that read or write.
