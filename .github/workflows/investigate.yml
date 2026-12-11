@@ -51,8 +51,6 @@ jobs:
     - name: Find the root cause and fix it
       if: steps.issue.outputs.mode == 'fix'
       uses: anthropics/claude-code-action@v1
-      env:
-        ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence
       with:
         claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         github_token: ${{ secrets.ZENDO_AUTOMATION_PAT }}
@@ -80,15 +78,10 @@ jobs:
           - Run `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`;
             commit only a tree that passes.
           - Where the fix changes what the screen shows, follow "Visual evidence" of `AGENTS.md`:
-            save the pictures of the scenario on `main` and on the fix, with a red rectangle around
-            the area of the change. Write an evidence test: an ignored test that saves the pictures
-            of one scenario and checks nothing. Run it with
-            `cargo test --test <file> -- --ignored --exact <name>` once on `main` before you change
-            any code outside the test, and once on the fix. The renderer names the first picture
-            `<scenario>-before` and the next `<scenario>-after` (EVID-22) in `$ZENDO_EVIDENCE_DIR`;
-            the next step attaches them to the issue and to the pull request. Do not post them
-            yourself. While the code has no test renderer, describe the change of the screen in
-            words in the pull request.
+            update the snapshots of the scenarios with `ZENDO_UPDATE_SNAPSHOTS=1`, only where the
+            change of the screen is the purpose of the fix, and commit the snapshots. The workflow
+            of the pull request shows each changed snapshot before and after. While the code has
+            no snapshot tests, describe the change of the screen in words in the pull request.
           - Push the branch and open a draft pull request to `main` with `gh pr create --draft`. Its
             description follows `.github/pull_request_template.md`, starts with
             `Closes #${{ github.event.issue.number }}`, and for a Task has the section
@@ -98,18 +91,6 @@ jobs:
             Root cause (with `path:line` and the evidence), Requirements (the IDs), Fix (the link of
             the pull request), Confidence (high, medium or low, and why). If the evidence does not
             settle the cause, open no pull request: say so and list what is still open.
-    - name: Attach the pictures of the screen
-      if: steps.issue.outputs.mode == 'fix'
-      continue-on-error: true
-      env:
-        ZENDO_EVIDENCE_DIR: ${{ runner.temp }}/evidence
-        GH_REPO: ${{ github.repository }}
-      run: |
-        sh .githooks/evidence-comment.sh "$ZENDO_EVIDENCE_DIR" issue "$N"
-        pr=$(gh pr list --head "fix/issue-$N" --state open --json number -q '.[0].number')
-        if [ -n "$pr" ]; then
-          sh .githooks/evidence-comment.sh "$ZENDO_EVIDENCE_DIR" pr "$pr"
-        fi
     - name: Find the root cause and suggest the behavior
       if: steps.issue.outputs.mode == 'suggest'
       uses: anthropics/claude-code-action@v1
