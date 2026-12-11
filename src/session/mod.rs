@@ -6,6 +6,7 @@
 //! screen, and the state.
 
 mod facts;
+pub mod codex_hooks;
 mod hooks;
 mod messages;
 mod transcript;
@@ -42,6 +43,8 @@ pub struct Command {
     /// Claude Code: it gets the options of Claude Code, the hooks and the MCP server of the zendo
     /// session. Another tool gets none of them (CODEXCLI-2).
     pub claude: bool,
+    /// Codex: whether it gets the hooks of zendo in this run (CODEXCLI-5); none: not Codex.
+    pub codex: Option<bool>,
 }
 
 /// What a Claude Code session resumes: the session ID, and the first prompt, if any (HANDOFF-5).

@@ -15,7 +15,7 @@ use zendo::runtime::Driver as App;
 use zendo::session::{Command, State, shell};
 
 fn mock() -> Command {
-    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true }
+    Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 /// An app with the mock command line, `/bin/sh` for the terminals, the chat open, and a config file

@@ -1,4 +1,4 @@
-//! The walks of the scans of the tree (FILES-79, FILES-93): the whole folder of a view, or after a
+//! The walks of the scans of the tree (FILES-79, FILES-103): the whole folder of a view, or after a
 //! change one folder of it, with the same rules. `.gitignore`, `.git/info/exclude`, the global
 //! gitignore and hidden files are skipped, and the files are the ones of the view.
 use super::{Scan, Want, is_text};
@@ -59,7 +59,7 @@ impl Walk {
                 walk(base, true, if *text { Keep::MarkdownAndText } else { Keep::Markdown }, *text)
             }
             Want::Text { worktree: None } => walk(Path::new(""), true, Keep::Text, true),
-            Want::Text { worktree: Some(wt) } | Want::Worktree { worktree: Some(wt) } | Want::Changes { worktree: wt } => walk(wt, false, Keep::Text, false),
+            Want::Text { worktree: Some(wt) } | Want::Worktree { worktree: Some(wt) } | Want::Changes { worktree: wt, .. } => walk(wt, false, Keep::Text, false),
             Want::Worktree { worktree: None } => None,
         }
     }

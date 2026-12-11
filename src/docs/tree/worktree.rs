@@ -36,18 +36,23 @@ pub fn in_worktree(rel: &str) -> String {
     split(rel).map_or_else(|| rel.to_string(), |(_, rest)| rest.to_string())
 }
 
-/// The branch that the changes of `dir` count from: `main` for a worktree; `origin/main` for the main
-/// checkout, where it is there, so that the commits that origin does not have count too (FILES-81).
-fn against(dir: &Path) -> &'static str {
+/// The branch that the changes of `dir` count from while the user chose none (FILES-97): `main` for
+/// a worktree; `origin/main` for the main checkout, where it is there, so that the commits that
+/// origin does not have count too (FILES-81).
+pub fn default_base(dir: &Path) -> &'static str {
     let main_checkout = dir.join(".git").is_dir();
     let origin = || git(dir, &["rev-parse", "--verify", "-q", "refs/remotes/origin/main"], LIMIT).is_ok_and(|s| !s.is_empty());
     if main_checkout && origin() { "origin/main" } else { "main" }
 }
 
-/// The commit of `main` (or of `origin/main`, see `against`) that the branch started from, or the
-/// last one merged into it. Git says nothing when they have no commit in common.
-fn base(wt: &Path) -> Result<String, String> {
-    let to = against(wt);
+/// The commit of the base `to` (none: `default_base`) that the branch started from, or the last one
+/// merged into it (FILES-93). Git says nothing when they have no commit in common.
+pub(crate) fn base(wt: &Path, to: Option<&str>) -> Result<String, String> {
+    let to = to.unwrap_or_else(|| default_base(wt));
+    // A name that starts with `-` would be an option of git.
+    if to.starts_with('-') {
+        return Err(format!("{to} is no branch"));
+    }
     let none = || format!("the branch has no commit in common with {to}");
     match git(wt, &["merge-base", "HEAD", to], LIMIT) {
         Ok(b) if !b.is_empty() => Ok(b),
@@ -135,9 +140,10 @@ fn with_new(mut out: Vec<Change>, new: Vec<String>) -> Vec<Change> {
 const NO_BACKUPS: &str = ":(exclude,glob)**/*~~";
 
 /// The files that differ from the base: changed, new (also not tracked), deleted and moved, in path
-/// order, without the backups `name~~` of zendo (WRITE-24); or the error of git.
-pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
-    let base = base(wt)?;
+/// order, without the backups `name~~` of zendo (WRITE-24); or the error of git. `to`: the base that
+/// the user chose (FILES-93), none for `default_base`.
+pub fn changes(wt: &Path, to: Option<&str>) -> Result<Vec<Change>, String> {
+    let base = base(wt, to)?;
     let tracked = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--name-status", "-z", "-M", &base, "--", ".", NO_BACKUPS], LIMIT)?;
     let mut out = with_new(parse(&tracked), untracked(wt)?);
     out.retain(|c| !crate::atomic::is_backup(&c.rel));
@@ -146,9 +152,10 @@ pub fn changes(wt: &Path) -> Result<Vec<Change>, String> {
     Ok(out)
 }
 
-/// The diff of the worktree against the base, with the text of each new file, up to `max` chars.
-pub fn diff(wt: &Path, max: usize) -> String {
-    let Ok(base) = base(wt) else { return String::new() };
+/// The diff of the worktree against the base `to` (none: `default_base`), with the text of each new
+/// file, up to `max` chars (FILES-93).
+pub fn diff(wt: &Path, max: usize, to: Option<&str>) -> String {
+    let Ok(base) = base(wt, to) else { return String::new() };
     let mut out = git(wt, &[PLAIN[0], PLAIN[1], "diff", "--no-renames", &base, "--", ".", NO_BACKUPS], LIMIT).unwrap_or_default();
     for f in untracked(wt).unwrap_or_default() {
         let text = std::fs::read_to_string(wt.join(&f)).unwrap_or_default();

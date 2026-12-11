@@ -47,7 +47,7 @@ fn zendo_mcp_answers_with_its_session() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_claude_code_session_gets_the_server_of_its_session() {
     let root = repo("mcp-cli", &[("docs/notes/2026-11-13-a.md", "# A\n")]);
-    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true }), ..Default::default() }, ..common::config(&root) }).unwrap();
+    let mut a = zendo::runtime::Driver::new(zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec![], claude: true, codex: None }), ..Default::default() }, ..common::config(&root) }).unwrap();
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(1), id: "s2".into(), resumed: false });
     a.open_panel();
     a.switch_session(1);

@@ -1,8 +1,8 @@
 //! The source of the tree (ADR 0036): it walks the folder of the view, watches each folder that the
-//! walk found, without recursion, and walks again only a folder that changed (FILES-91 to
-//! FILES-93). A full walk comes at a change of the scan and once a minute; after a lost event, a
+//! walk found, without recursion, and walks again only a folder that changed (FILES-101 to
+//! FILES-103). A full walk comes at a change of the scan and once a minute; after a lost event, a
 //! change of the rules of git or a change in the changed view, at most once an interval; without
-//! a watch, at each interval (FILES-94, FILES-99).
+//! a watch, at each interval (FILES-104, FILES-109).
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -16,7 +16,7 @@ use crate::core::app::Msg;
 use crate::docs::tree::walk::{Walk, Walked};
 use crate::docs::tree::{Scan, Scanned, Want, answer_walked, named_of, notes_folders, notes_of};
 
-/// A full walk comes at least this often while the watch works (FILES-93).
+/// A full walk comes at least this often while the watch works (FILES-103).
 pub(super) const FULL: Duration = Duration::from_secs(60);
 /// The source looks at its subscription at least this often.
 const CHECK: Duration = Duration::from_secs(1);
@@ -47,12 +47,12 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sink: Unbounded
     let (mut watching, mut known, mut revs) = (Watching::new(backend), None::<Known>, 0);
     loop {
         let Some(scan) = watched(&wanted).filter(|_| !sink.is_closed()) else { return };
-        let interval = if watching.on() { FULL } else { every };
+        let interval = interval(watching.on(), &scan.want, every);
         let mut now = match known.take() {
             Some(k) if k.scan == scan && !k.due(interval) => k,
             _ => full(told, &sink, scan, next(&mut revs)),
         };
-        if watching.followed != Some(now.rev) || watching.may_start_again(now.walked.folders.len()) {
+        if watching.followed != Some(now.rev) || watching.may_start_again(now.folders().len()) {
             let (msg, added) = watching.follow(&now.folders());
             watching.followed = Some(now.rev);
             msg.into_iter().for_each(|msg| drop(sink.send(msg)));
@@ -74,6 +74,13 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sink: Unbounded
             }
         };
     }
+}
+
+/// The time between two full walks: a minute while the watch works, else `every`. The changed
+/// view asks git at each `every`: a change of the text of a file or of the index of git gives no
+/// event of a folder.
+fn interval(watching: bool, want: &Want, every: Duration) -> Duration {
+    if watching && !matches!(want, Want::Changes { .. }) { FULL } else { every }
 }
 
 fn next(revs: &mut u64) -> u64 {
@@ -183,7 +190,7 @@ impl Known {
     fn found(&self) -> Scanned {
         let dirs = self.walk.as_ref().map(|w| w.dirs(&self.walked)).unwrap_or_default();
         let named_files = named_of(&self.scan);
-        Scanned { scan: self.scan.clone(), files: self.walked.files.clone(), dirs, notes_files: self.notes_files.clone(), named_files, changes: None, made: Default::default() }
+        Scanned { scan: self.scan.clone(), files: self.walked.files.clone(), dirs, notes_files: self.notes_files.clone(), named_files, changes: None, made: Default::default(), against: None }
     }
 }
 

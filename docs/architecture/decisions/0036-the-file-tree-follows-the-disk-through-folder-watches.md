@@ -4,7 +4,7 @@ approved: "2026-12-10"
 date: "2026-12-10"
 note: "From the decisions of the user of 2026-12-10: watches without recursion, no check in `zendo doctor`, and a question with the command in the F5 terminal when the limit of the watches stops the watch. Approved by the user on 2026-12-10 with the defaults of the open questions."
 sources:
-  - "../../zendo/files/files-watch.md (FILES-91 to FILES-100)"
+  - "../../zendo/files/files-watch.md (FILES-101 to FILES-110)"
   - "../../zendo/files/files-views.md (FILES-79)"
   - "../../zendo/failures.md (FAIL-1)"
   - "ADR 0009 (git and agent sessions without UI stalls)"
@@ -55,7 +55,7 @@ For the limit of the watches:
 3. A lost event (`IN_Q_OVERFLOW`) or an error of a watch shall start a full walk. A full walk shall
    come at least once a minute.
 4. If the limit of the watches stops a watch, then the source shall drop its watches and walk
-   every 5 seconds as now. The core shall ask the question of the limit once (FILES-94, FILES-95).
+   every 5 seconds as now. The core shall ask the question of the limit once (FILES-104, FILES-105).
    The answer types `sudo sysctl -w …` (until the restart of the computer) or the write of
    `/etc/sysctl.d/90-zendo-inotify.conf` (permanent) into the F5 terminal, and does not run it.
 5. The source shall read `/proc/sys/fs/inotify/max_user_watches` at each full walk, and shall start
@@ -67,7 +67,7 @@ shall walk every 5 seconds and tell the reason once (FAIL-1), without the questi
 ## Consequences
 
 - A large repository costs a walk at the start and once a minute, not every 5 seconds.
-- A change from outside shows within 2 seconds (FILES-91).
+- A change from outside shows within 2 seconds (FILES-101).
 - The tree source keeps the set of watched folders; the core keeps the answer of the question for
   the run of zendo.
 - `tests/external_programs.rs` gets no new program: the user runs `sudo` in the F5 terminal.
@@ -75,4 +75,4 @@ shall walk every 5 seconds and tell the reason once (FAIL-1), without the questi
 ### Answers of the user
 
 1. **FILES-79.** Its text names "the walks that follow the disk" (User, 2026-12-10).
-2. **Not now.** The question does not come again until zendo starts again (FILES-98).
+2. **Not now.** The question does not come again until zendo starts again (FILES-108).

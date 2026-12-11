@@ -170,6 +170,7 @@ impl Default for Tree {
     }
 }
 
+pub mod base;
 mod changes;
 mod fold;
 mod listing;

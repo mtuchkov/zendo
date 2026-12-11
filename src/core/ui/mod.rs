@@ -3,10 +3,12 @@
 pub mod theme;
 pub mod caret;
 mod background;
+mod base_pick;
 mod chat;
 mod chat_plan;
 mod questions;
 mod chip_view;
+mod codex_trust;
 mod conflict;
 pub(crate) mod cli;
 mod code_pane;

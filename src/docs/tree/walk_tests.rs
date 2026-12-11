@@ -82,7 +82,7 @@ fn everything(dir: &Path, dirs: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
 proptest! {
     #![proptest_config(ProptestConfig { cases: 24, ..ProptestConfig::default() })]
 
-    // FILES-93: after each change, the walk of the folders that hold the changed paths alone
+    // FILES-103: after each change, the walk of the folders that hold the changed paths alone
     // gives what a walk of the whole folder gives: new folders with their files, folders that
     // went, renamed folders, and folders that git ignores or that are hidden stay out.
     #[test]

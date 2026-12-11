@@ -93,7 +93,7 @@ fn with_fake<const N: usize, T>(read: impl FnOnce(&mut Fake) -> T) -> T {
     read(FAKES[N].lock().unwrap().as_mut().unwrap())
 }
 
-// FILES-91, FILES-93: a file that another program adds or removes shows within 2 seconds, from
+// FILES-101, FILES-103: a file that another program adds or removes shows within 2 seconds, from
 // the watch of its folder: the walk without a watch comes only after 30 seconds here, and the full
 // walk after a minute.
 #[test]
@@ -110,7 +110,7 @@ fn a_change_from_outside_shows_in_the_tree() {
     assert_eq!(got.iter().rev().find_map(files), Some(want), "within 2 seconds: {got:?}");
 }
 
-// FILES-92: the folders that git ignores and the hidden folders get no watch.
+// FILES-102: the folders that git ignores and the hidden folders get no watch.
 #[test]
 fn ignored_and_hidden_folders_get_no_watch() {
     let root = repo("ignored", &["src/main.rs", "docs/a.md", "build/out.rs", ".cache/x.md"]);
@@ -121,7 +121,7 @@ fn ignored_and_hidden_folders_get_no_watch() {
     assert_eq!(watched, BTreeSet::from([root.clone(), root.join("docs"), root.join("src")]));
 }
 
-// FILES-94: the limit stops the watch: the tree walks at its interval and the source tells the
+// FILES-104: the limit stops the watch: the tree walks at its interval and the source tells the
 // limit once, and starts no new watch while the limit stays.
 #[test]
 fn the_limit_walks_and_asks_once() {
@@ -136,7 +136,7 @@ fn the_limit_walks_and_asks_once() {
     assert_eq!(with_fake::<1, _>(|f| f.starts), 1, "no new watch while the limit stays");
 }
 
-// FILES-99: when the limit grows to the folders of the tree, the watch starts again.
+// FILES-109: when the limit grows to the folders of the tree, the watch starts again.
 #[test]
 fn a_higher_limit_starts_the_watch_again() {
     let root = repo("higher", &["a.md", "src/main.rs"]);
@@ -150,7 +150,7 @@ fn a_higher_limit_starts_the_watch_again() {
     assert_eq!(with_fake::<3, _>(|f| (f.starts, f.watched.contains(&root.join("src")))), (2, true), "a higher limit starts the watch again");
 }
 
-// FILES-91: a folder that goes and comes again in one burst, as a checkout makes, keeps a watch.
+// FILES-101: a folder that goes and comes again in one burst, as a checkout makes, keeps a watch.
 #[test]
 fn a_folder_made_again_keeps_its_watch() {
     let root = repo("again", &["src/gen/a.rs"]);
@@ -175,7 +175,7 @@ fn known(root: &Path, notes: Option<PathBuf>) -> (Known, ToldTree, UnboundedRece
     (full(&told, &sink, scan, 1), told, inbox, sink)
 }
 
-// FILES-93: a change walks again only the folders of its paths: a new file in `src` and a file
+// FILES-103: a change walks again only the folders of its paths: a new file in `src` and a file
 // gone from the root walk `src` and the root.
 #[test]
 fn a_change_walks_only_its_folders() {
@@ -189,7 +189,7 @@ fn a_change_walks_only_its_folders() {
     assert_eq!(got.iter().rev().find_map(files), Some(vec!["docs/b.md".to_string(), "src/main.rs".to_string(), "src/new.rs".to_string()]));
 }
 
-// FILES-93: a lost event, a change of the rules of git or of the changed view makes a full walk,
+// FILES-103: a lost event, a change of the rules of git or of the changed view makes a full walk,
 // at most once an interval; the folders of the notes and of the rules are watched too.
 #[test]
 fn a_full_walk_waits_for_its_interval() {
@@ -205,7 +205,7 @@ fn a_full_walk_waits_for_its_interval() {
     assert!(k.due(FULL));
 }
 
-// FILES-93: a lost event makes a full walk, which sees a change that no event told.
+// FILES-103: a lost event makes a full walk, which sees a change that no event told.
 #[test]
 fn a_lost_event_walks_all() {
     let root = repo("lost", &["a.md"]);
@@ -215,4 +215,14 @@ fn a_lost_event_walks_all() {
     with_fake::<2, _>(|f| f.events.as_ref().map(|tell| tell.send(Heard::Lost)));
     let got = until(&mut inbox, Duration::from_secs(3), |m| files(m).is_some_and(|f| f.len() == 2));
     assert_eq!(got.iter().rev().find_map(files), Some(vec!["a.md".to_string(), "b.md".to_string()]));
+}
+
+// FILES-103: while the watch works the full walk comes once a minute; the changed view asks git at
+// each interval, since a change of the text of a file gives no event of a folder.
+#[test]
+fn the_changed_view_asks_git_at_each_interval() {
+    let every = Duration::from_secs(5);
+    assert_eq!(interval(true, &Want::Text { worktree: None }, every), FULL);
+    assert_eq!(interval(false, &Want::Text { worktree: None }, every), every);
+    assert_eq!(interval(true, &Want::Changes { worktree: PathBuf::from("wt"), base: None }, every), every);
 }

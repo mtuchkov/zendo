@@ -16,7 +16,7 @@ pub(super) enum Heard {
 
 /// Why the operating system refused a watch.
 pub(super) enum Refused {
-    /// The user has as many watches as the limit lets (FILES-94).
+    /// The user has as many watches as the limit lets (FILES-104).
     Limit,
     /// The folder is not there any more.
     Gone,

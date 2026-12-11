@@ -6,7 +6,7 @@ parent: "cli.md"
 prev: "keymap-wizard.md"
 next: "config-errors.md"
 level: "what zendo upgrade builds and repairs, the version, and the update suggestion"
-note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The user approved CMD-29 on 2026-12-09. On 2026-12-09 the user changed CMD-29: the mark is made when install-dev.sh builds."
+note: "Draft from the requests of the user on 2026-11-14, split from commands.md. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. The user approved CMD-29 on 2026-12-09. On 2026-12-09 the user changed CMD-29: the mark is made when install-dev.sh builds. On 2026-12-10 the user decided that the upgrade asks the questions of doctor that changed: in the terminal, or in popups after the upgrade of the top bar (CMD-30, CMD-31, new identifiers, approved by the user on 2026-12-10)."
 ---
 
 # Upgrade
@@ -20,8 +20,10 @@ one. See [Commands](cli.md) for the other commands.
 it. Each repository has its own state. In the other repositories of the user, the state stays as
 it is until `zendo doctor --fix` runs there. The open point in [Commands](cli.md) is about this.
 
-**No agent call.** `zendo doctor --fix` does not call the agent and asks no question, so an
-upgrade does not need a Claude login and does not stop for an answer.
+**No agent call.** `zendo doctor --fix` does not call the agent, so an upgrade does not need a
+Claude login. In a terminal it asks its questions, but only those whose state changed since the
+user answered them (CMD-32). The upgrade of the top bar runs it with no input; the new zendo then
+asks the questions that it skipped in popups. The installer runs piped and asks nothing.
 
 **Builds from a clone.** When the user runs the installer or `zendo upgrade` from a clone of zendo,
 zendo builds that clone and not the main branch of GitHub.
@@ -40,6 +42,8 @@ upgrades zendo and starts it again. The message names no commit and no key.
 | CMD-10 | Event    | When the user runs `zendo --version`, the system shall show the version and the commit of the build.                                     | User, 2026-11-11                   |
 | CMD-11 | Event    | When a newer version exists, the system shall show a message and an upgrade button in the top bar. When the user clicks the button, the system shall upgrade zendo and start it again. | User, 2026-11-11; User, 2026-11-17 |
 | CMD-22 | Ubiquitous | The system shall start git and cargo of `zendo upgrade` in the data folder of zendo, not in the folder where the user runs the upgrade. | TRUST-1 |
+| CMD-30 | Event    | When the user runs `zendo upgrade` in a terminal, the system shall run `zendo doctor --fix` with that terminal, so that it asks its questions there. | User, 2026-12-10 |
+| CMD-31 | Event    | When zendo starts again after the upgrade of its top bar (CMD-11), the system shall ask in popups the questions of `zendo doctor --fix` that the upgrade skipped: the trust of the hooks of zendo for Codex, and the font recipe, which runs `zendo setup fonts` in the `F5` terminal. | User, 2026-12-10 |
 | CMD-29 | Optional | Where zendo is a development build made by install-dev.sh, the system shall not upgrade, and `zendo upgrade` and the upgrade button shall say to run install-dev.sh. | User, 2026-12-09 |
 
 Tests that verify detailed requirements: `an_upgrade_ends_with_doctor_fix` (CMD-8),

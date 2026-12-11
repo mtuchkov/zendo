@@ -18,6 +18,10 @@ pub enum Target {
     /// `[+]` and `[-]` in the head of the tree: true opens every folder (FILES-57).
     TreeFold(bool),
     TreeView(crate::docs::tree::View),
+    /// The name of the worktree changed view in the head of the tree, and a row of the base window
+    /// (FILES-91, FILES-92).
+    TreeBase,
+    BaseRow(usize),
     /// `[→]` or `[←]` of a moved file in the worktree changed view, with the place it leads to
     /// (FILES-84 to FILES-86).
     TreeMove(PathBuf),
@@ -50,8 +54,12 @@ pub enum Target {
     FontItem(usize),
     /// The answers of the music question: keep on (true), turn off.
     MusicAnswer(bool),
-    /// The answers of the question of the limit of the watches of the tree (FILES-95).
+    /// The answers of the question of the limit of the watches of the tree (FILES-105).
     WatchLimitAnswer(crate::core::watch_limit::Answer),
+    /// An answer of the popup of the trust of the hooks of zendo in Codex (CODEXCLI-6).
+    CodexAnswer(crate::core::codex_trust::Answer),
+    /// An answer of the popup of the font recipe: yes (true), no (CMD-31).
+    RecipeAnswer(bool),
     /// The answers of the question of a backup that waits: keep `name~~` (true), keep the file
     /// (WRITE-29, S74-12).
     ConflictAnswer(bool),

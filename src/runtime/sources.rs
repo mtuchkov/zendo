@@ -171,7 +171,7 @@ fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(
     }
 }
 
-/// Without a watch, the source of the tree walks this often (FILES-94).
+/// Without a watch, the source of the tree walks this often (FILES-104).
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// One scan: its fact goes to the core when `always`, else when it is new.

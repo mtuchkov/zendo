@@ -428,3 +428,33 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     let tips = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"tip"), theirs.as_bytes()), pause, || perform(Cmd::LoadTips { config: config.clone(), profile: None }, &context));
     assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");
 }
+
+// FILES-100: the diff of the recap of a worktree comes back with the name of the base that it was
+// asked against, for the prompt of the recap.
+#[test]
+fn the_recap_diff_keeps_the_name_of_its_base() {
+    let dir = folder("recap-base");
+    let answer = one(&dir, Cmd::WorktreeDiff { root: dir.clone(), wt: "none".into(), base: Some("refs/heads/topic".into()), name: "topic".into() });
+    assert!(matches!(&answer, Msg::WorktreeDiff { name, .. } if name == "topic"), "{answer:?}");
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+// WORK-15, WORK-17: the delta reads git HEAD with the rules of a base: the answer tells a text, a
+// new file, and a file that was not read, as in a worktree that is gone.
+#[test]
+fn the_head_of_the_delta_is_read_as_a_base() {
+    let dir = folder("delta-head");
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(&dir).output().unwrap().status.success(), "{args:?}");
+    git(&["init", "-q", "-b", "main"]);
+    std::fs::write(dir.join("a.md"), "# a\n").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "a"]);
+    let read = |rel: &str| {
+        let why = crate::core::app::Why::DeltaHead(rel.into(), crate::core::app::Latest::<()>::default().start().0);
+        one(&dir, Cmd::Read { why, source: crate::docs::disk::Source::Head { root: dir.clone(), rel: rel.into() } })
+    };
+    assert!(matches!(read("a.md"), Msg::BaseRead { read, .. } if read.text.as_deref() == Some("# a\n")));
+    assert!(matches!(read("new.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_none()));
+    assert!(matches!(read(".worktrees/9/a.md"), Msg::BaseRead { read, .. } if read.text.is_none() && read.said.unread.is_some()), "a worktree that is gone");
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}

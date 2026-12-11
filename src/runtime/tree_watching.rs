@@ -1,6 +1,6 @@
 //! The watches of the folders of the tree for its source (ADR 0036): which folders have a watch,
-//! the stop at the limit of the watches and the start again when the limit grew (FILES-94,
-//! FILES-99), and the wait for a burst of changes (FILES-91).
+//! the stop at the limit of the watches and the start again when the limit grew (FILES-104,
+//! FILES-109), and the wait for a burst of changes (FILES-101).
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
@@ -11,7 +11,7 @@ use crate::core::app::Msg;
 
 /// A change is walked when its folder is quiet this long...
 const QUIET: Duration = Duration::from_millis(100);
-/// ...but at most this long after the change (FILES-91).
+/// ...but at most this long after the change (FILES-101).
 const CAP: Duration = Duration::from_secs(1);
 
 /// What a wait of the watch heard.
@@ -30,7 +30,7 @@ pub(super) struct Watching {
     watched: BTreeSet<PathBuf>,
     /// The number of the folders that the watches follow; none: follow them again.
     pub followed: Option<u64>,
-    /// The limit stopped the watch: the limit then (FILES-94).
+    /// The limit stopped the watch: the limit then (FILES-104).
     limited: Option<Option<u64>>,
     /// A failure other than the limit was told (FAIL-1).
     told: bool,
@@ -46,7 +46,7 @@ impl Watching {
         self.on.is_some()
     }
 
-    /// The limit stopped the watch, and has grown to `folders` or above since (FILES-99).
+    /// The limit stopped the watch, and has grown to `folders` or above since (FILES-109).
     pub fn may_start_again(&self, folders: usize) -> bool {
         self.limited.is_some_and(|was| {
             let now = (self.backend.limit)();

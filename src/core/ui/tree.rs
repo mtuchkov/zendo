@@ -74,8 +74,8 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
             View::Worktree => "No text files in the worktree.".to_string(),
             // ADR 0009: git reads the changes on a thread, and its error shows.
             View::WorktreeChanged if let Some(e) = app.docs.files().tree().error() => format!("Cannot read the changes: {e}"),
-            View::WorktreeChanged if app.docs.files().tree().scanning() => "Reading the changes against main…".to_string(),
-            View::WorktreeChanged => "No changes against main.".to_string(),
+            View::WorktreeChanged if app.docs.files().tree().scanning() => format!("Reading the changes against {}…", app.docs.files().tree().shown_base().unwrap_or("the base")),
+            View::WorktreeChanged => format!("No changes against {}.", app.docs.files().tree().shown_base().unwrap_or("the base")),
             // NOTE-36: the notes are not read yet.
             View::Notes if crate::core::app::info::waits_for_notes(app) => "Reading the notes…".to_string(),
             View::Notes => format!("No notes yet.{}", app.keys.key(crate::keys::Pane::Tree, "new_note").map(|k| format!(" Press {k}.")).unwrap_or_default()),
@@ -167,12 +167,30 @@ fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect, n:
         Some(st) => format!("{} · {}", st.project.name.clone().unwrap_or_else(|| "PROJECT".into()).to_uppercase(), st.main().count()),
         None => format!("FILES · {}", app.docs.files().tree().files().len()),
     };
-    let filt = format!("{} · {}", app.docs.files().tree().filter_label(), app.keys.first(crate::keys::Pane::Tree, "view"));
+    let name = view_name(app);
+    let key = format!(" · {}", app.keys.first(crate::keys::Pane::Tree, "view"));
+    let filt = format!("{name}{key}");
     // The name of the project ends with `…` before it touches the name of the view.
     let room = w.saturating_sub(1 + filt.width() + 1);
     let label = if label.width() > room { label.chars().take(room.saturating_sub(1)).collect::<String>() + "…" } else { label };
     f.render_widget(Paragraph::new(Line::styled(label, dim.add_modifier(Modifier::BOLD))), Rect { x: head.x + 1, width: head.width.saturating_sub(1), ..head });
-    f.render_widget(Paragraph::new(Line::styled(filt.clone(), dim)), Rect { x: head.right().saturating_sub(filt.width() as u16), width: filt.width() as u16, ..head });
+    let at = Rect { x: head.right().saturating_sub(filt.width() as u16), width: (name.width() as u16).min(head.width), ..head };
+    // FILES-91: the name of the worktree changed view takes two clicks; after the first it is a button.
+    let changed = app.docs.files().tree().view == View::WorktreeChanged && app.docs.files().tree().changes_dir().is_some();
+    let style = if crate::core::app::info::base_armed(app) { Style::new().fg(t.bg).bg(t.acc2) } else { dim };
+    f.render_widget(Paragraph::new(Line::styled(name, style)), at);
+    f.render_widget(Paragraph::new(Line::styled(key.clone(), dim)), Rect { x: at.right(), width: key.width() as u16, ..head }.intersection(head));
+    fr.tree_base = changed.then_some(at);
+}
+
+/// The name of the view in the head of the tree; the worktree changed view names its base
+/// (FILES-96).
+fn view_name(app: &App) -> String {
+    let tree = app.docs.files().tree();
+    match tree.shown_base().filter(|_| tree.view == View::WorktreeChanged) {
+        Some(base) => format!("{} vs {base}", tree.filter_label()),
+        None => tree.filter_label().to_string(),
+    }
 }
 
 /// Under the head, on the right: `[+]` opens every folder, `[-]` closes every folder (FILES-57).

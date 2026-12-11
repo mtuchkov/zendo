@@ -3,7 +3,7 @@ use super::*;
 use crate::core::app::TermCmd;
 
 fn command() -> Command {
-    Command { program: "claude".into(), args: vec![], claude: true }
+    Command { program: "claude".into(), args: vec![], claude: true, codex: None }
 }
 
 // COMP-4, COMMAND-1, SESSIONS-6, SESSIONS-7: the terminals change by their messages; a session

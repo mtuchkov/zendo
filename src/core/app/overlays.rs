@@ -9,7 +9,7 @@ use super::App;
 pub enum Overlay {
     /// The question about the music at the first start (LOFI-12).
     MusicQuestion,
-    /// The question of the limit of the watches of the tree (FILES-94, FILES-95).
+    /// The question of the limit of the watches of the tree (FILES-104, FILES-105).
     WatchLimit,
     /// The tip menu (TIPS-3).
     Tips,
@@ -31,6 +31,12 @@ pub enum Overlay {
     WorktreeConfirm,
     /// The question or the field of a file action in the status bar (FILES-30).
     FilePrompt,
+    /// The base window of the worktree changed view (FILES-91).
+    BasePick,
+    /// The question whether Codex may trust the hooks of zendo (CODEXCLI-6).
+    CodexTrust,
+    /// The question of the font recipe after the upgrade of the top bar (CMD-31).
+    RecipeQuestion,
 }
 
 /// The panel that has the keys (ACTIVE-1): the top overlay, else the pane in focus.
@@ -112,11 +118,12 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 10] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 13] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
         (Overlay::FilePrompt, app.docs.files().prompt().is_some()),
+        (Overlay::BasePick, app.base_pick.window().is_some()),
         (Overlay::Float, app.docs.writer().float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::WatchLimit, app.watch_limit.asking().is_some()),
@@ -124,6 +131,8 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 10] {
         (Overlay::KeyFloat, app.rekey.float().is_some()),
         (Overlay::ExternalQuestion, app.docs.writer().asks_external()),
         (Overlay::Conflict, app.docs.conflicts().shown().is_some()),
+        (Overlay::CodexTrust, app.machine.codex.asking()),
+        (Overlay::RecipeQuestion, app.machine.codex.asking_recipe()),
     ]
 }
 

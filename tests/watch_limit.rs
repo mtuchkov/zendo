@@ -21,6 +21,8 @@ fn asked(name: &str) -> (PathBuf, App) {
     let programs = zendo::core::app::Programs { shell: Some("/bin/sh".into()), home: Some(home), ..Default::default() };
     let mut a = App::new(zendo::core::app::Config { programs, ..common::config(&root) }).unwrap();
     a.send(Msg::TreeWatchLimit { folders: 10_474, limit: Some(8_192) });
+    // The keys of the first second answer nothing (FILES-105).
+    std::thread::sleep(zendo::core::watch_limit::GRACE + Duration::from_millis(100));
     (root, a)
 }
 
@@ -41,7 +43,7 @@ fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
     }
 }
 
-// FILES-94, FILES-95: the question names the folders, the limit and the new limit, with its three
+// FILES-104, FILES-105: the question names the folders, the limit and the new limit, with its three
 // answers.
 #[test]
 fn the_question_shows_its_numbers_and_answers() {
@@ -54,7 +56,7 @@ fn the_question_shows_its_numbers_and_answers() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-97: `permanent` types the command that writes the limit to /etc/sysctl.d into the F5
+// FILES-107: `permanent` types the command that writes the limit to /etc/sysctl.d into the F5
 // terminal, and does not run it.
 #[tokio::test(flavor = "multi_thread")]
 async fn permanent_types_the_command_in_f5() {
@@ -72,7 +74,7 @@ async fn permanent_types_the_command_in_f5() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-96: a click on `until restart` types `sysctl -w` into the F5 terminal.
+// FILES-106: a click on `until restart` types `sysctl -w` into the F5 terminal.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_click_on_until_restart_types_sysctl() {
     let (root, mut a) = asked("watch-limit-click");
@@ -87,7 +89,7 @@ async fn a_click_on_until_restart_types_sysctl() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// FILES-98: not now closes the question, types nothing, and a second stop asks no more.
+// FILES-108: not now closes the question, types nothing, and a second stop asks no more.
 #[test]
 fn not_now_closes_and_asks_no_more() {
     let (root, mut a) = asked("watch-limit-not-now");
@@ -95,5 +97,32 @@ fn not_now_closes_and_asks_no_more() {
     assert!(zendo::core::app::watch_limit::limit_question(&a).is_none() && a.agent.cli().pane().is_none());
     a.send(Msg::TreeWatchLimit { folders: 10_474, limit: Some(8_192) });
     assert!(!screen(&mut a).contains("Raise it to"), "no second question");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-105: a key right after the question opens answers nothing: it was typed for the text
+// under it.
+#[test]
+fn a_key_typed_as_the_question_opens_answers_nothing() {
+    let root = repo("watch-limit-early", &[("docs/notes/2026-11-12-a.md", "# A\n")]);
+    let mut a = App::new(common::config(&root)).unwrap();
+    a.send(Msg::TreeWatchLimit { folders: 10_474, limit: Some(8_192) });
+    a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+    assert!(zendo::core::app::watch_limit::limit_question(&a).is_some() && a.agent.cli().pane().is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FILES-106: with every terminal busy, the command shows in the status bar, to run by hand.
+#[tokio::test(flavor = "multi_thread")]
+async fn busy_terminals_show_the_command() {
+    let (root, mut a) = asked("watch-limit-busy");
+    for i in 0..5 {
+        a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "sleep 30".into(), run: true }));
+        wait(&mut a, 10, |a| a.agent.cli().busy(i));
+    }
+    a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+    let flash = a.status.flash().as_ref().map(|(text, _)| text.to_string()).unwrap_or_default();
+    assert!(flash.contains("run: sudo sysctl -w fs.inotify.max_user_watches=32768"), "{flash}");
+    a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
