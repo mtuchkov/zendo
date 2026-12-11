@@ -80,6 +80,7 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::core::work::ask_delta_head(app, &mut cmds);
     crate::core::app::files_apply::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskHashes));
     settle_tree(app, &mut cmds);
+    crate::core::app::lsp::follow(app, &mut cmds);
     let mut out = cmds.into_vec();
     let mut board = Commands::default();
     crate::core::app::events::agent_msg(app, &mut board, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
@@ -219,6 +220,7 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::ApiFound { names, hints } => crate::core::app::new::api_found(app, cmds, names, hints),
         Msg::ApiChecked(api) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Api(api))),
         Msg::ApiAnswer { question, result } => crate::core::work::names::api_answer(app, cmds, question, result),
+        Msg::Lsp(news) => crate::core::app::lsp::lsp_news(app, cmds, news),
         other => return Some(other),
     }
     None

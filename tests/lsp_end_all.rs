@@ -1,0 +1,85 @@
+//! The end of the language servers of the process without the end of its runtime (ADR 0037): the
+//! upgrade starts the new zendo in place of this one, so no drop ends the process groups of the
+//! servers. A test binary of its own: `end_all` ends every server of its process.
+
+use serde_json::{Value, json};
+use std::path::Path;
+use std::time::Duration;
+use zendo::lsp::client::{self, Limits, Start};
+
+fn log(dir: &Path) -> Vec<Value> {
+    let text = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+    text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+}
+
+/// True while the process `pid` runs and is no zombie.
+fn runs(pid: u32) -> bool {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+    stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
+}
+
+// A server that ignores its stop and the end of its input, with a program of its own, ends with
+// its group when zendo ends the servers before it starts the new version.
+#[tokio::test]
+async fn end_all_ends_the_groups_of_the_servers() {
+    let dir = zendo::runtime::test_folder::temp("zendo-lsp-end-all");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = json!({"deaf": true, "no_exit": true, "child": true, "log": dir.join("log")});
+    std::fs::write(dir.join("script.json"), script.to_string()).unwrap();
+    let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), dir.join("script.json").display().to_string()];
+    let (server, _events) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits: Limits::default() });
+    let mut pids = Vec::new();
+    for _ in 0..1200 {
+        let lines = log(&dir);
+        let pid = lines.iter().find_map(|m| m["pid"].as_u64());
+        if let (Some(pid), Some(child), true) = (pid, lines.iter().find_map(|m| m["child"].as_u64()), lines.iter().any(|m| m["deaf"] == json!(true)))
+        {
+            pids = vec![pid as u32, child as u32];
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(pids.len(), 2, "the mock and its program run: {:?}", log(&dir));
+    client::end_all();
+    let mut ended = false;
+    for _ in 0..200 {
+        if !pids.iter().any(|p| runs(*p)) {
+            ended = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(ended, "the group of the server still runs: {pids:?}");
+    drop(server);
+    a_server_that_starts_after_the_end_ends_at_once(&dir).await;
+}
+
+/// After `end_all` the registry of the groups is closed: a server that starts later, as one whose
+/// program was spawned while `end_all` ran, ends at once with its group.
+async fn a_server_that_starts_after_the_end_ends_at_once(dir: &Path) {
+    let late = dir.join("late");
+    std::fs::create_dir_all(&late).unwrap();
+    let script = json!({"no_exit": true, "child": true, "log": late.join("log")});
+    std::fs::write(late.join("script.json"), script.to_string()).unwrap();
+    let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), late.join("script.json").display().to_string()];
+    let (_server, mut events) = client::start(Start { language: "rust".into(), command, root: late.clone(), limits: Limits::default() });
+    let end = tokio::time::timeout(Duration::from_secs(60), async {
+        while let Some(event) = events.recv().await {
+            if matches!(event, client::Event::Ended { .. }) {
+                return true;
+            }
+        }
+        false
+    });
+    assert_eq!(end.await, Ok(true), "a server that starts after the end ends at once");
+    let lines = log(&late);
+    let pids: Vec<u32> = lines.iter().filter_map(|m| m["pid"].as_u64().or_else(|| m["child"].as_u64())).map(|p| p as u32).collect();
+    for _ in 0..200 {
+        if !pids.iter().any(|p| runs(*p)) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("a program of the late server still runs: {pids:?}");
+}

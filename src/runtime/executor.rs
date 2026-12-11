@@ -154,6 +154,7 @@ impl Executor {
     /// After a step of the core: its subscriptions; the sources follow them (SUB-2).
     pub fn subscribe(&self, wanted: &[crate::core::app::Sub]) {
         self.sources.borrow_mut().sync(wanted, &mut *self.services.borrow_mut());
+        self.services.borrow_mut().servers(wanted);
     }
 
     /// A message that the loop made itself goes into the queue of the results, as each other

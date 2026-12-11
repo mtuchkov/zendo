@@ -180,6 +180,8 @@ pub enum Msg {
     ConfigSet { setting: Setting, failure: Option<String> },
     /// The write of the keys of an action ended: the keymap as it is now, or the failure.
     KeysWritten { word: String, result: Result<Box<KeysNow>, String> },
+    /// The languages of a checkout, or an event of a language server (ADR 0037).
+    Lsp(crate::core::lsp::News),
 }
 
 /// The keymap after a write of keys, read again from the config.
@@ -280,6 +282,7 @@ impl Msg {
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::KeysWritten { .. } => "KeysWritten",
             Msg::Large(_) => "Large",
+            Msg::Lsp(_) => "Lsp",
             // The messages that `kind` names itself.
             Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_) | Msg::Resize { .. } | Msg::Keyboard { .. } | Msg::CommandFailed { .. } | Msg::Agent(_) | Msg::Tick => self.kind(),
             Msg::Found(_) | Msg::FindMeta(_) | Msg::FindPreview { .. } | Msg::Pulse | Msg::Highlighted | Msg::Diffed(..) | Msg::DiffFailed(_) | Msg::DeltaTold { .. } | Msg::Drawn { .. } | Msg::Frame => self.kind(),

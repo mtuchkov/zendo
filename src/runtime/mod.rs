@@ -31,6 +31,7 @@ pub(crate) mod tree_watch;
 mod tree_watching;
 pub(crate) mod tree_watcher;
 pub mod terminal;
+pub mod lsp_servers;
 /// The folders of the tests: a test helper of the crate, not of the runtime; the integration
 /// tests name it here.
 pub use crate::test_folder;

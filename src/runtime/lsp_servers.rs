@@ -1,0 +1,154 @@
+//! The language servers of the runtime (ADR 0037): a long-lived service that runs the server of
+//! each `Sub::Lsp` of the core, gives it the commands of the core, and tells its events as
+//! messages (SUB-2, SUB-3). A new start of a server is a new subscription; a subscription that is
+//! gone drops the handle of its server, which stops it. The look for the languages of a checkout
+//! is a command that runs away from the loop (`look`).
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use tokio::sync::mpsc::UnboundedSender;
+
+use crate::core::app::{Msg, Sub};
+use crate::core::lsp::{LspCmd, News, Run, Wanted};
+use crate::lsp::client;
+
+pub struct Servers {
+    sink: UnboundedSender<Msg>,
+    on: BTreeMap<Run, client::Server>,
+}
+
+impl Servers {
+    pub fn new(sink: UnboundedSender<Msg>) -> Self {
+        Servers { sink, on: BTreeMap::new() }
+    }
+
+    /// Start the server of each new `Sub::Lsp` of `wanted`, and stop the one of each that is gone
+    /// (SUB-2). Without a runtime of tokio no server starts: a step of a test with no runtime.
+    pub fn sync(&mut self, wanted: &[Sub]) {
+        let now: BTreeMap<&Run, &Wanted> = wanted.iter().filter_map(|sub| if let Sub::Lsp(w) = sub { Some((&w.run, w)) } else { None }).collect();
+        self.on.retain(|run, _| now.contains_key(run));
+        if tokio::runtime::Handle::try_current().is_err() {
+            return;
+        }
+        for (run, w) in now {
+            if !self.on.contains_key(run) {
+                let server = self.start(w);
+                self.on.insert(run.clone(), server);
+            }
+        }
+    }
+
+    /// The server of `wanted`, with a task that tells its events until its last one.
+    fn start(&self, wanted: &Wanted) -> client::Server {
+        let start = client::Start {
+            language: wanted.run.key.language.clone(),
+            command: wanted.command.clone(),
+            root: wanted.run.key.checkout.clone(),
+            limits: client::Limits::default(),
+        };
+        let (server, mut events) = client::start(start);
+        let (sink, run) = (self.sink.clone(), wanted.run.clone());
+        tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                let _ = sink.send(Msg::Lsp(News::Event(run.clone(), event)));
+            }
+        });
+        server
+    }
+
+    /// A command of the core for the server of its start, while it runs.
+    pub fn send(&self, run: &Run, command: client::Cmd) {
+        if let Some(server) = self.on.get(run) {
+            server.send(command);
+        }
+    }
+
+    /// At the exit: each server gets the stop, and the exit does not wait for it: the writes of the
+    /// documents keep the whole time limit of the exit (B4B-3, WRITE-7). A server ends by its stop
+    /// while the program ends, and the end of the runtime ends its process group.
+    pub fn finish(&mut self) {
+        self.on.values().for_each(|server| server.send(client::Cmd::Stop));
+        self.on.clear();
+    }
+}
+
+/// A command of the core for the servers that runs away from the loop: the look for the languages
+/// of a checkout. A command for a server goes to `Servers::send`.
+pub fn perform(command: LspCmd) -> Vec<Msg> {
+    match command {
+        LspCmd::Look { checkout, langs } => {
+            let on = look(&checkout, &langs);
+            vec![Msg::Lsp(News::Found { checkout, on })]
+        }
+        LspCmd::Send(..) => Vec::new(),
+        LspCmd::Memory => vec![Msg::Lsp(News::Memory(free_memory()))],
+    }
+}
+
+/// The free memory in bytes (LSP-15): on Linux the smaller of `MemAvailable` of `/proc/meminfo`
+/// and the least room left in a memory limit of the cgroup of zendo or of one above it (cgroup v2), so that a container
+/// with a small limit on a large machine counts as short; none elsewhere, which the core counts as
+/// short.
+pub fn free_memory() -> Option<u64> {
+    let read = |path: &Path| std::fs::read_to_string(path).ok();
+    let host = read(Path::new("/proc/meminfo")).as_deref().and_then(mem_available);
+    // A limit can sit on the cgroup of zendo or on one above it: the least room counts.
+    let group = read(Path::new("/proc/self/cgroup")).as_deref().and_then(cgroup_dir).and_then(|dir| {
+        let leaf = Path::new("/sys/fs/cgroup").join(dir.trim_start_matches('/'));
+        let room = |d: &Path| {
+            let free = read(&d.join("memory.stat")).as_deref().and_then(inactive_file).unwrap_or(0);
+            cgroup_room(&read(&d.join("memory.max"))?, &read(&d.join("memory.current"))?, free)
+        };
+        leaf.ancestors().take_while(|d| d.starts_with("/sys/fs/cgroup")).filter_map(room).min()
+    });
+    match (host, group) {
+        (Some(host), Some(group)) => Some(host.min(group)),
+        (host, group) => host.or(group),
+    }
+}
+
+/// The folder of the cgroup v2 of the text of `/proc/self/cgroup`: the line `0::<path>`.
+pub fn cgroup_dir(text: &str) -> Option<&str> {
+    text.lines().find_map(|line| line.strip_prefix("0::"))
+}
+
+/// The room left in a cgroup with the limit `max` and the use `current`, of which the page cache
+/// `free` can be freed; none without a limit.
+pub fn cgroup_room(max: &str, current: &str, free: u64) -> Option<u64> {
+    let max: u64 = max.trim().parse().ok()?;
+    let current: u64 = current.trim().parse().ok()?;
+    Some(max.saturating_sub(current.saturating_sub(free)))
+}
+
+/// The page cache that the system can free, `inactive_file` of the text of `memory.stat`, in bytes.
+pub fn inactive_file(text: &str) -> Option<u64> {
+    text.lines().find_map(|l| l.strip_prefix("inactive_file ")).and_then(|n| n.trim().parse().ok())
+}
+
+/// `MemAvailable` of the text of `/proc/meminfo`, in bytes.
+pub fn mem_available(text: &str) -> Option<u64> {
+    let line = text.lines().find(|l| l.starts_with("MemAvailable:"))?;
+    let mut words = line.split_whitespace().skip(1);
+    let number: u64 = words.next()?.parse().ok()?;
+    let unit = match words.next() {
+        Some("kB") => 1024,
+        None => 1,
+        Some(_) => return None,
+    };
+    number.checked_mul(unit)
+}
+
+/// The languages of `langs` whose choice is on for the repository of `checkout`, by the path of its
+/// main checkout (LSP-3, LSP-8), and that the checkout has (LSP-2).
+pub fn look(checkout: &Path, langs: &[crate::lsp::Language]) -> Vec<String> {
+    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
+    let Some(main) = crate::setup::config::main_checkout(checkout) else {
+        return Vec::new();
+    };
+    let on: Vec<crate::lsp::Language> = langs.iter().filter(|l| l.choice(&main, &home) == crate::lsp::Choice::On).cloned().collect();
+    crate::lsp::detected(checkout, &on).into_iter().map(|l| l.name.clone()).collect()
+}
+
+#[cfg(test)]
+#[path = "lsp_servers_tests.rs"]
+mod tests;

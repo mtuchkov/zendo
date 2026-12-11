@@ -81,6 +81,19 @@ impl Driver {
         self.perform(commands, at);
     }
 
+    /// Wait until the walk and the search of the find panel end, at most ten seconds.
+    pub fn settle_find(&mut self) {
+        self.settle();
+        for _ in 0..200 {
+            if !crate::core::app::find::find_list::finding(&self.app) {
+                break;
+            }
+            if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
+                self.send(msg);
+            }
+        }
+    }
+
     /// The input thread read the next input event at `read`: its message has that time (RESP-1).
     pub fn input_at(&mut self, read: std::time::Instant) {
         self.read = Some(read);

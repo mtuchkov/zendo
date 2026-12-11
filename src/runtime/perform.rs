@@ -185,6 +185,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::ApiFound { names: find(names), hints: find(hints) }]
         }
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
+        Cmd::Lsp(command) => super::lsp_servers::perform(command),
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &question, &prompt, image.as_deref());
             vec![Msg::ApiAnswer { question, result }]

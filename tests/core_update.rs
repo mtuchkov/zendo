@@ -525,7 +525,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 65] = [
+    let named: [(&str, &str); 66] = [
         ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Base", keyed), ("Board", event),
         ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
         ("Clipboard", once),
@@ -538,7 +538,9 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Focus", input), ("FoldersListed", keyed), ("FontSet", change), ("FontsSeen", once),
         ("Forks", "the answer of one action of the user about the checkouts of the forks: it carries the action that waits for it, which goes on or stops once"),
         ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
-        ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("KeysWritten", change), ("MusicOutput", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
+        ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input), ("KeysWritten", change),
+        ("Lsp", "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks"),
+        ("MusicOutput", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
         ("Procs", "the news of the source of the processes: one thread scans after another, and each scan is the whole state"),
         ("Pulse", input), ("QuestionNotSent", change), ("RecapInput", keyed), ("Resize", input),
         ("ScreenText", "the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),

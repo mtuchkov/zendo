@@ -150,6 +150,13 @@ impl Server {
     }
 }
 
+/// Ends the process group of each server of this process by force, at once: for an end of zendo
+/// with no end of its runtime, whose drop would end them, as the start of a new version in its
+/// place.
+pub fn end_all() {
+    super::session::end_all();
+}
+
 /// Starts the server of `start` on a task of tokio: its events come on the receiver. Needs a
 /// runtime of tokio.
 pub fn start(start: Start) -> (Server, UnboundedReceiver<Event>) {

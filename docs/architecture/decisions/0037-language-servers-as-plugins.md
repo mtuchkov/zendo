@@ -1,8 +1,8 @@
 ---
 status: "approved"
-approved: "2026-12-10"
+approved: "2026-12-11"
 date: "2026-12-10"
-note: "From the requests of the user on 2026-12-10 in chat: code navigation as in VS Code through rust-analyzer, pluggable, with the choice of the repository from init and doctor, kept in the config with no command of its own; a failed server starts again at once, then after one minute each time; the type and the documentation of a name show on a pause of the pointer. The user approved on 2026-12-10 the programs rust-analyzer and rustup, and this optional feature as an exception to the rule of no utility. Approved by the user on 2026-12-10 in chat."
+note: "From the requests of the user on 2026-12-10 in chat: code navigation as in VS Code through rust-analyzer, pluggable, with the choice of the repository from init and doctor, kept in the config with no command of its own; a failed server starts again at once, then after one minute each time; the type and the documentation of a name show on a pause of the pointer. The user approved on 2026-12-10 the programs rust-analyzer and rustup, and this optional feature as an exception to the rule of no utility. Approved by the user on 2026-12-10 in chat. A change of 2026-12-10 (request of the user): the server of the active checkout starts with zendo (LSP-20, LSP-21, LSP-15); the free memory sets the limit of the servers; approved by the user on 2026-12-11 in chat."
 sources:
   - "Issue #157: code navigation through language servers; sub-issue #114"
   - "../../zendo/language-servers.md (LSP-1 to LSP-4, LSP-15 to LSP-17)"
@@ -58,8 +58,9 @@ Proposal: the generic LSP client, in the zendo process.
 - An answer becomes a place, and a place opens as a link does: a jump in the open document, else a
   tab (TABS-1, TABS-2). The tab of a file outside the checkout gets its color from the tab rules;
   navigation adds no rule of its own.
-- A server starts at the first request, stops after some minutes with no request, and at most a few
-  run at a time (LSP-15). zendo stops each server when it quits.
+- The server of the active checkout starts with zendo and runs while zendo runs (LSP-20); a server
+  of another checkout starts when its session is chosen; the free memory sets the limit, 10 or 5,
+  and whether an idle server stops (LSP-15, LSP-21). zendo stops each server when it quits.
 - The **choice** of the repository is two lists of the entry, `on` and `off`, with the paths of
   main checkouts, so all worktrees share it. It is a setting as any other: the user changes it in
   the config, a profile file can set it, and zendo needs no command for it.
@@ -97,6 +98,6 @@ utility, for an optional feature, that the user approved.
 
 ## Verification
 
-The acceptance tests of the sources, with the mock language server, run in `cargo test`. A terminal check with real rust-analyzer on the zendo
-repository: a ctrl-click on a struct, a trait and a variable opens each definition, and the progress
-shows while it reads the code.
+The acceptance tests of the sources run in `cargo test` with the mock language server. A terminal
+check with real rust-analyzer: a ctrl-click on a struct, a trait and a variable opens each
+definition.

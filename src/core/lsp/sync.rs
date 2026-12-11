@@ -1,0 +1,116 @@
+//! The documents of the servers and their requests: a server has the text of zendo of the file of
+//! its language that the note pane holds (LSP-17), and the answer of a request goes into the field of
+//! its kind, which keeps only the latest one (TICKET-2).
+use super::*;
+
+/// The ticket of the client for the request `number` of the kind `want`: the kinds have their own
+/// tickets, and the client of a server has one set.
+fn code(want: Want, number: u64) -> u64 {
+    number * 2 + u64::from(want == Want::Hover)
+}
+
+impl Lsp {
+    /// The server of the file `path`: the one of its language in the checkout that holds it, else
+    /// in the active checkout, as for a file of a crate outside the repository.
+    pub(super) fn key_of(&self, path: &Path) -> Option<Key> {
+        let lang = crate::lsp::language_of(path, &self.langs)?;
+        let holder = self.looked.keys().filter(|c| path.starts_with(c)).max_by_key(|c| c.components().count());
+        let checkout = holder.or(self.active.as_ref())?.clone();
+        let key = Key { checkout, language: lang.name.clone() };
+        self.servers.contains_key(&key).then_some(key)
+    }
+
+    /// The server of `path` runs and lacks the text of the version `version`: the parent gives the
+    /// text with the next step (LSP-17).
+    pub fn wants_text(&self, path: &Path, version: u64) -> bool {
+        let server = self.key_of(path).and_then(|k| self.servers.get(&k));
+        server.is_some_and(|s| synced(s) && s.opened.get(path) != Some(&version))
+    }
+
+    /// The server of the document of the note pane has it, once the server took its first event:
+    /// it opens with its text and changes with it, and each other document closes, also the held
+    /// one on a server that is not its own any more (LSP-17).
+    pub(super) fn sync_docs(&mut self, held: Option<&Held>, out: &mut Vec<Out>) {
+        // Only the server of the held file keeps it: the server of a file changes when the
+        // checkout that holds it gets its own.
+        let own = held.and_then(|h| self.key_of(&h.path));
+        let kept = |key: &Key, p: &PathBuf| held.is_some_and(|h| &h.path == p) && own.as_ref() == Some(key);
+        for (key, server) in self.servers.iter_mut().filter(|(_, s)| synced(s)) {
+            let gone: Vec<PathBuf> = server.opened.keys().filter(|p| !kept(key, p)).cloned().collect();
+            for path in gone {
+                server.opened.remove(&path);
+                out.push(Out::Do(LspCmd::Send(Run { key: key.clone(), start: server.start }, client::Cmd::Close { path })));
+            }
+        }
+        let Some((held, text)) = held.and_then(|h| h.text.clone().map(|t| (h, t))) else {
+            return;
+        };
+        let Some(key) = self.key_of(&held.path) else {
+            return;
+        };
+        let Some(server) = self.servers.get_mut(&key).filter(|s| synced(s)) else {
+            return;
+        };
+        let path = held.path.clone();
+        let cmd = match server.opened.insert(path.clone(), held.version) {
+            None => client::Cmd::Open { path, text },
+            Some(v) if v != held.version => client::Cmd::Change { path, text },
+            Some(_) => return,
+        };
+        out.push(Out::Do(LspCmd::Send(Run { key, start: server.start }, cmd)));
+    }
+
+    /// A request about the place `(line, column)` of `path` goes to its server, while the server
+    /// runs and took its first event; the request of the same kind that waits is cancelled
+    /// (TICKET-6, NAV-7).
+    pub(super) fn ask(&mut self, kind: Kind, path: PathBuf, (line, column): (usize, usize), at: Instant, out: &mut Vec<Out>) {
+        let Some(key) = self.key_of(&path).filter(|k| self.servers.get(k).is_some_and(synced)) else {
+            return;
+        };
+        let want = Want::of(kind);
+        let (ticket, old) = self.latest_mut(want).start();
+        if let Some(old) = old.map(|t| code(want, t.number())) {
+            self.cancel(old, out);
+        }
+        let ticket = code(want, ticket.number());
+        let Some(server) = self.servers.get_mut(&key) else {
+            return;
+        };
+        server.asks.insert(ticket, at);
+        server.used = at;
+        out.push(Out::Do(LspCmd::Send(Run { key, start: server.start }, client::Cmd::Ask { ticket, kind, path, line, column })));
+    }
+
+    /// The request `ticket` is not wanted any more: its server forgets it.
+    fn cancel(&mut self, ticket: u64, out: &mut Vec<Out>) {
+        let Some((key, server)) = self.servers.iter_mut().find(|(_, s)| s.asks.contains_key(&ticket)) else {
+            return;
+        };
+        server.asks.remove(&ticket);
+        out.push(Out::Do(LspCmd::Send(Run { key: key.clone(), start: server.start }, client::Cmd::Cancel { ticket })));
+    }
+
+    /// The answer of the request `ticket` of the server of `key`: the field of its kind takes it
+    /// when it is the latest request (TICKET-1).
+    pub(super) fn answered(&mut self, key: &Key, ticket: u64, answer: Answer, out: &mut Vec<Out>) {
+        if let Some(server) = self.servers.get_mut(key) {
+            server.asks.remove(&ticket);
+        }
+        let want = if ticket % 2 == 1 { Want::Hover } else { Want::Places };
+        let latest = self.latest_mut(want);
+        let Some(waits) = latest.waiting().filter(|t| code(want, t.number()) == ticket) else {
+            return;
+        };
+        latest.resolve(waits, Some(answer));
+        out.push(Out::Answered(want));
+    }
+}
+
+/// The server took its first event: the runtime runs it, and the documents can go to it.
+fn synced(server: &Server) -> bool {
+    matches!(server.state, State::Ready | State::Reading { .. })
+}
+
+#[cfg(test)]
+#[path = "sync_tests.rs"]
+mod tests;

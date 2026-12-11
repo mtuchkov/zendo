@@ -59,10 +59,14 @@ fn tab_style(t: &Theme, active: bool, outside: bool) -> Style {
 pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rect) {
     let pass = fr.pass;
     fr.tab_buttons.clear();
-    let note = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r);
+    let Some(note) = fr.pane_rects.iter().find(|(p, _)| *p == Focus::Note).map(|(_, r)| *r) else { return };
+    // The right end is the one of the language server: the tabs fit in the rest (NAV-4).
+    let server = draw_server(f, app, fr.now().instant, t, Rect { x: note.x, width: note.width, ..row });
     let (paths, active) = tab_paths(app, pass);
-    let Some(note) = note.filter(|_| !paths.is_empty()) else { return };
-    let area = Rect { x: note.x, width: note.width, ..row };
+    if paths.is_empty() {
+        return;
+    }
+    let area = Rect { x: note.x, width: note.width.saturating_sub(server), ..row };
     // A single tab has no `×`: the last tab does not close.
     let cross = if paths.len() > 1 { CROSS } else { "" };
     // A name wider than the pane is cut, so that the marks of both ends fit (TABS-12).
@@ -91,6 +95,51 @@ pub(crate) fn draw_tabs(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row
         fr.tab_buttons.push((button(x, MARK), to, false));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), area);
+}
+
+/// The right end of the tab row in `area`: the language server of the active checkout while it
+/// reads the code, with a live animation and its progress (NAV-4), or the time of its next start
+/// (LSP-16). The columns that it takes, with the space before it.
+fn draw_server(f: &mut Frame, app: &App, now: std::time::Instant, t: &Theme, area: Rect) -> u16 {
+    let Some(text) =
+        crate::core::app::lsp::shows(app).and_then(|shows| server_text(&shows, now, area.width))
+    else {
+        return 0;
+    };
+    let width = text.width() as u16;
+    let at = Rect {
+        x: area.x + area.width - width,
+        width,
+        ..area
+    };
+    f.render_widget(Paragraph::new(text).style(Style::new().fg(t.dim)), at);
+    width + 1
+}
+
+/// The text of the language server on a tab row `width` columns wide: it takes at most half of
+/// the row, so the active tab keeps its room: the whole text while it fits there, else the short
+/// one, else none (NAV-4, LSP-16, TABS-12).
+pub(crate) fn server_text(
+    shows: &crate::core::lsp::Shows,
+    now: std::time::Instant,
+    width: u16,
+) -> Option<String> {
+    let (whole, short) = match shows {
+        crate::core::lsp::Shows::Reading { since, .. } => {
+            let spin =
+                crate::core::transcript::lay::after::spin(now.saturating_duration_since(*since));
+            (
+                format!("{spin} {}", shows.text(now)),
+                format!("{spin} {}", shows.short(now))
+                    .trim_end()
+                    .to_string(),
+            )
+        }
+        crate::core::lsp::Shows::Waits { .. } => (shows.text(now), shows.short(now)),
+    };
+    [whole, short]
+        .into_iter()
+        .find(|text| text.width() <= usize::from(width / 2))
 }
 
 /// The name, cut to `most` columns of the screen with `…` at its end.

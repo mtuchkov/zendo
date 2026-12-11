@@ -89,6 +89,7 @@ mod writes;
 pub(crate) mod conflicts;
 pub mod conflict;
 mod docs_calls;
+pub mod lsp;
 pub use crate::core::chat_input::{ComposerMsg, ComposerOut};
 pub use writes::writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
 pub use work::work_msg::{Msg as WorkMsg, Out as WorkOut};
@@ -283,6 +284,8 @@ pub struct App {
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
+    /// The language servers of the checkouts (ADR 0037).
+    lsp: crate::core::lsp::Lsp,
 }
 
 pub const ALL_KEY: &str = "(all notes)";

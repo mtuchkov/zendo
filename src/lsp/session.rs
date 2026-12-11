@@ -42,13 +42,58 @@ enum Exit {
 /// `kill_on_drop` ends only the server itself.
 struct Group(Option<u32>);
 
+/// The groups of the servers of this process that run, for `end_all`; after `end_all` the registry
+/// is closed, and a group that a start makes later ends at once.
+struct Groups {
+    closed: bool,
+    pids: std::collections::BTreeSet<u32>,
+}
+
+static GROUPS: std::sync::Mutex<Groups> = std::sync::Mutex::new(Groups {
+    closed: false,
+    pids: std::collections::BTreeSet::new(),
+});
+
+fn groups() -> std::sync::MutexGuard<'static, Groups> {
+    GROUPS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 impl Group {
+    fn of(pid: Option<u32>) -> Group {
+        let mut all = groups();
+        if all.closed {
+            drop(all);
+            pid.into_iter().for_each(|pid| {
+                crate::procs::stop(pid, true);
+            });
+            return Group(None);
+        }
+        all.pids.extend(pid);
+        Group(pid)
+    }
+
     /// Ends the group now; the drop then does nothing.
     fn end(&mut self) {
         if let Some(pid) = self.0.take() {
+            groups().pids.remove(&pid);
             crate::procs::stop(pid, true);
         }
     }
+}
+
+/// Ends the group of each server of this process that runs, by force, and closes the registry: a
+/// server that starts after it ends at once.
+pub(super) fn end_all() {
+    let pids = {
+        let mut all = groups();
+        all.closed = true;
+        std::mem::take(&mut all.pids)
+    };
+    pids.into_iter().for_each(|pid| {
+        crate::procs::stop(pid, true);
+    });
 }
 
 impl Drop for Group {
@@ -92,7 +137,7 @@ fn spawn(start: &Start, events: UnboundedSender<Event>) -> std::io::Result<(Conn
     tokio::spawn(pump(stdout, tx));
     let queue = Queue::default();
     tokio::spawn(write(stdin, queue.clone()));
-    let running = Running { group: Group(child.id()), child, inbox, stderr: tokio::spawn(tail(stderr)) };
+    let running = Running { group: Group::of(child.id()), child, inbox, stderr: tokio::spawn(tail(stderr)) };
     Ok((Conn::new(queue, events, start.language.clone(), start.root.clone()), running))
 }
 

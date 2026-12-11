@@ -137,6 +137,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         link_wait: Default::default(),
         step_read: Default::default(),
         write_failed: Vec::new(),
+        lsp: crate::core::app::lsp::of_config(user),
     };
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     app.music.config.clone_from(&app.cfg.user_config);
@@ -189,6 +190,12 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     crate::core::app::files::look_now(app, cmds);
     crate::core::app::tree::load_structure(app, cmds);
     crate::core::app::forks::restore_forks(app, cmds);
+}
+
+/// The first look at the disk with the saved state came: the start knows the agent session and its
+/// worktree.
+pub(crate) fn knows_session(app: &App) -> bool {
+    app.start_waits & DISK == 0
 }
 
 /// The first documents came.

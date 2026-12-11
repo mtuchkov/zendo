@@ -131,6 +131,10 @@ impl Driver {
                 waiting.extend(crate::core::app::step::update(&mut self.app, msg, at));
             }
         }
+        // The language servers follow the model after its commands, as after a step of the loop
+        // (SUB-2); their events come through the inbox.
+        self.services
+            .servers(&crate::core::app::lsp::subs(&self.app).collect::<Vec<_>>());
     }
 
     /// One frame, at the time of now.
@@ -264,19 +268,6 @@ impl Driver {
     /// Take what the find service has now.
     pub fn poll_find(&mut self) {
         self.services.poll().into_iter().for_each(|msg| self.send(msg));
-    }
-
-    /// Wait until the walk and the search of the find panel end, at most ten seconds.
-    pub fn settle_find(&mut self) {
-        self.settle();
-        for _ in 0..200 {
-            if !crate::core::app::find::find_list::finding(&self.app) {
-                break;
-            }
-            if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
-                self.send(msg);
-            }
-        }
     }
 
     pub fn edge_scroll(&mut self) {

@@ -148,6 +148,8 @@ pub enum Cmd {
     SetConfig { config: PathBuf, profile: Option<String>, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     WriteKeys { config: PathBuf, profile: Option<String>, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+    /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
+    Lsp(crate::core::lsp::LspCmd),
 }
 
 /// What the find panel asks of its service.

@@ -1,13 +1,13 @@
 ---
 status: "approved"
-approved: "2026-12-10"
-revision: "2"
+approved: "2026-12-11"
+revision: "3"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "files/files.md"
 next: "language-server-choice.md"
 level: "language servers: which program serves which language, when a server runs, what a failed server turns off"
-note: "From the requests of the user on 2026-12-10 in chat: navigation in code as in VS Code through rust-analyzer; the support is pluggable; init and doctor find Rust code and suggest the install; the choice of the user stays for the repository, in the config, where the user can change it later, with no command of its own; doctor names a choice that is off only where cargo is found; the user approved the programs rust-analyzer and rustup, the exception to the rule of no utility for this optional feature, an install by init only after an explicit yes, and the network only for the install; a server that fails starts again at once the first time, then after one minute each time. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): the key `extensions` of an entry names the files of the language, so that a language of the config, as `[lsp.toy]`, knows its files. Also in revision 2: a language server runs code of the repository, so it needs the trust of the folder (LSP-19), from the review of the code of stage 1. The user approved revision 2 on 2026-12-10 in chat."
+note: "From the requests of the user on 2026-12-10 in chat: navigation in code as in VS Code through rust-analyzer; the support is pluggable; init and doctor find Rust code and suggest the install; the choice of the user stays for the repository, in the config, where the user can change it later, with no command of its own; doctor names a choice that is off only where cargo is found; the user approved the programs rust-analyzer and rustup, the exception to the rule of no utility for this optional feature, an install by init only after an explicit yes, and the network only for the install; a server that fails starts again at once the first time, then after one minute each time. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): the key `extensions` of an entry names the files of the language, so that a language of the config, as `[lsp.toy]`, knows its files. Also in revision 2: a language server runs code of the repository, so it needs the trust of the folder (LSP-19), from the review of the code of stage 1. The user approved revision 2 on 2026-12-10 in chat. Revision 3 (request of the user on 2026-12-10 in chat): a server starts when zendo starts, for the checkout of the active agent session (LSP-20); a server of another checkout starts when its session is chosen (LSP-21); the idle stop and the limit apply only to the servers of other checkouts (LSP-15); with enough free memory no server stops for want of requests and the limit is 10, else the limit is 5 (LSP-15, request of the user on 2026-12-10). The user approved revision 3, with the threshold of 4 GB, on 2026-12-11 in chat."
 ---
 
 # Language servers
@@ -23,9 +23,7 @@ zendo works fully without a language server; only code navigation, the hover and
 
 ## Plug-ins
 
-A language is an entry of the table `[lsp]` of the config: the program of its server, the
-extensions of the files of the language, the files that show that a repository has the language,
-and the command that installs the server.
+A language is an entry of the table `[lsp]` of the config:
 
 ```toml
 [lsp.rust]                                  # built into zendo; a table here changes it
@@ -35,37 +33,33 @@ detect = ["Cargo.toml"]                     # a file of this name that git does 
 install = ["rustup", "component", "add", "rust-analyzer"]
 ```
 
-zendo has the entry `rust` built in. A new entry, as `[lsp.go]` with `gopls`, adds a language with
-no change of zendo (LSP-2). `[lsp]` is a setting as any other: a profile file can set it
-([The file of a profile](profile-files.md), PROFILE-11).
+A new entry, as `[lsp.go]` with `gopls`, adds a language with no change of zendo (LSP-2). A profile
+file can set `[lsp]` ([The file of a profile](profile-files.md), PROFILE-11).
 
 ## The choice of a repository
 
-For each language that zendo finds in a repository, the repository has a *choice*: on, off, or not
-asked yet. zendo starts no server of a language whose choice is not on (LSP-3). `zendo init` asks
-for it and writes it into the config, the user changes it there later, and `zendo doctor` reports
-it: [The choice of a language server](language-server-choice.md).
+A repository has a *choice* for each of its languages: on, off, or not asked yet. zendo starts no
+server whose choice is not on (LSP-3): [The choice of a language server](language-server-choice.md).
 
 ## The life of a server
 
-A server starts when the user first asks it for a place in a file of its language, in the checkout
-of the active agent session: one server for each checkout, as each worktree has its own code. While
-it reads the code, it shows its progress ([Code navigation](panes/code-navigation.md)). A server that
-nobody asks for some minutes stops, and zendo keeps only a few servers at a time, so many worktrees
-do not take the memory of the machine (LSP-15). zendo stops each server when it quits.
+A server starts when zendo starts, for the checkout of the active agent session, so that it has
+read the code when the user first asks (LSP-20). Each checkout has its own server: choosing an
+agent session starts the server of its checkout (LSP-21). While it reads the code, it shows its progress
+([Code navigation](panes/code-navigation.md)). The server of the active checkout runs while zendo
+runs. While the machine has enough free memory, zendo stops no server and runs up to 10; while
+memory is short, a server of another checkout that nobody asks for some minutes stops, and zendo
+runs up to 5 (LSP-15). zendo stops each server when it quits.
 
-In write mode the server gets the text of the note pane, not the file on disk, so a place in a
-changed file is right before the save (LSP-17).
+In write mode the server gets the text of the note pane, not the file on disk (LSP-17).
 
 A language server runs code of the repository, as its build scripts and macros, so zendo starts
 no server, no check and no install of a server in a folder that the user does not trust
 ([Trusted folders](trust.md), LSP-19).
 
-A server that is missing or fails turns off the navigation of its language only; zendo says so once
-in the flash line, and every other part works (LSP-4). zendo starts a server that ends or stops
-answering again: the first time at once, then one minute after each next failure, for as long as
-the run lasts. Meanwhile the right end of the tab row shows when the next start comes, such as
-`rust-analyzer: starts again in 42 s` (LSP-16).
+A server that is missing or fails turns off the navigation of its language only, and zendo says so
+once (LSP-4). zendo starts it again at once the first time, then one minute after each next
+failure; the tab row shows `rust-analyzer: starts again in 42 s` (LSP-16).
 
 ## Architecturally significant requirements
 
@@ -105,7 +99,9 @@ Protocol with fixed places.
 
 | ID     | Pattern | Requirement | Source |
 | ------ | ------- | ----------- | ------ |
-| LSP-15 | Event | When a server gets no request for some minutes, or a new server would pass the limit of servers that run at a time, the system shall stop the server that was used the longest time ago. | Design |
+| LSP-15 | State | While the free memory of the machine is less than 4 GB, the system shall stop a server of another checkout that got no request for 10 minutes and keep at most 5 servers; while it is 4 GB or more, the system shall stop no server for want of requests and keep at most 10; above the limit, it shall stop the server of another checkout that was used the longest time ago. | User, 2026-12-10; Design (4 GB, 10 minutes) |
+| LSP-20 | Event | When zendo starts in a repository whose choice of a language is on, in a trusted location, the system shall start the server of that language for the checkout of the active agent session. | User, 2026-12-10 |
+| LSP-21 | Event | When the user chooses an agent session whose checkout has a file of a language whose choice is on and no server of it, the system shall start that server. | Design; LSP-20 |
 | LSP-16 | Unwanted | If a server ends or stops answering, then the system shall start it again at once the first time, and one minute after each next failure, and show the time of the next start at the right end of the tab row. | User, 2026-12-10 |
 | LSP-17 | State | While a file is in write mode, the system shall give its server the text of the note pane in place of the file on disk. | Design |
 | LSP-19 | State | While a location is not trusted, the system shall start no language server, no check of a server and no install of a server in its folders. | Design; TRUST-1 |

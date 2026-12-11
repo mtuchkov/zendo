@@ -34,3 +34,4 @@ pub mod titles;
 pub mod version;
 pub mod ui;
 pub mod work;
+pub mod lsp;
