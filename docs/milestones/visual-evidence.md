@@ -13,7 +13,7 @@ note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 202
 
 The rules of [Visual evidence](../zendo/visual-evidence.md) and the script that attaches pictures to
 comments come first. The snapshot tests, the test renderer and the step of the workflow of a pull
-request come in a later milestone.
+request come in the [next milestone](visual-evidence-snapshots.md).
 
 ## Scope
 
