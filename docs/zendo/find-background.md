@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-ids.md"
 next: "find-regex.md"
 level: "the search of the find panel off the UI thread: the list of files, the search in the text, and the merge of All"
-note: "Design that the user decided and approved on 2026-11-17. The mechanism and the measurements are in ADR 0017. Revision 2 (2026-12-10, approved by the user on 2026-12-11; the code does not implement it yet): FIND-37 puts a match into each mode that takes the text of its file (FIND-53); All sorts in the order of the order button (find-sort.md)."
+note: "Design that the user decided and approved on 2026-11-17. The mechanism and the measurements are in ADR 0017. Revision 2 (2026-12-10, approved by the user on 2026-12-11; the code implements it since 2026-12-11): FIND-37 puts a match into each mode that takes the text of its file (FIND-53); All sorts in the order of the order button (find-sort.md)."
 ---
 
 # Find: search in the background

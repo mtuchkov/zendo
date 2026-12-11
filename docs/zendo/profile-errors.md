@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "3"
 date: "2026-12-11"
@@ -21,12 +21,12 @@ its own files in its data folder. They are `width`, `sound`, `music`, `keys`, `k
 of the config, else the default, and names the error with the problems of the config.
 
 **Every other setting is strict**: `notes`, `env`, `agent`, `system_ca`, `name_models`,
-`hint_models`, and each new setting. A wrong value of it can send data to another place (a folder, a repository, a server,
+`hint_models`, `auto_recap`, and each new setting. A wrong value of it can send data to another place (a folder, a repository, a server,
 an account, a model), or change the program that runs or the certificates that zendo trusts. A strict setting with an error is used from no other place, and the feature that needs it does
 not run: without `notes` no note opens, saves or syncs, and the float of a new note shows the error;
 without `env` or `agent` no agent starts, also none that names a session or a note; without
 `system_ca` no certificate is added; without `name_models` nothing names a session, a note or an
-image; without `hint_models` no key hint comes.
+image; without `hint_models` no key hint comes; without `auto_recap` no recap comes while the user is idle (WORK-18).
 
 A line with an error in a strict setting, as a value without its closing quote or a header without
 its `]`, is an error of the whole setting: zendo does not use the other lines of it. A record of

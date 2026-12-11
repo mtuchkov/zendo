@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-background.md"
 next: "find-code.md"
 level: "the regex button of the find panel and of the filter of the file tree"
-note: "Design that the user decided and approved on 2026-11-17. On 2026-12-01 the text of FIND-44 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 (2026-12-10, approved by the user on 2026-12-11; the code does not implement it yet): `[.*]` stands before the order button of find-sort.md; FIND-44 says after the query."
+note: "Design that the user decided and approved on 2026-11-17. On 2026-12-01 the text of FIND-44 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 (2026-12-10, approved by the user on 2026-12-11; the code implements it since 2026-12-11): `[.*]` stands before the order button of find-sort.md; FIND-44 says after the query."
 ---
 
 # Find: regex

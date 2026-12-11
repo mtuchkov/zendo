@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-sort.md"
 next: "notes-repo.md"
 level: "the order dir of the find panel: the order of the paths, its pages, and the walk with no limit"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): the settings come from the layers of repo-config.md."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the settings come from the layers of repo-config.md."
 ---
 
 # Find: pages

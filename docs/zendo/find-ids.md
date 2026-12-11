@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "3"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-modes.md"
 next: "find-background.md"
 level: "a `#` query in the find panel: tags and requirement IDs"
-note: "Design that the user decided and approved on 2026-11-17. Revision 2 (the user, 2026-11-17): `requirement_id` becomes the list `tag_patterns`, and zendo doctor warns about many patterns (FIND-48). Revision 3 (2026-12-10, approved by the user on 2026-12-11; the code does not implement it yet): the ID search is no longer the only search in the text of code (find-code.md)."
+note: "Design that the user decided and approved on 2026-11-17. Revision 2 (the user, 2026-11-17): `requirement_id` becomes the list `tag_patterns`, and zendo doctor warns about many patterns (FIND-48). Revision 3 (2026-12-10, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the ID search is no longer the only search in the text of code (find-code.md)."
 ---
 
 # Find: tags and requirement IDs

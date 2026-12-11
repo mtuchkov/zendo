@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "find-code.md"
 next: "find-pages.md"
 level: "the two orders of the list of the find panel, the button that changes them, and the limits of rank"
-note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. The pages of dir are in find-pages.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code does not implement it yet): the settings come from the layers of repo-config.md; the key of list.sort is alt-s (the user, 2026-12-11)."
+note: "Design that the user decided on 2026-12-10 and approved on 2026-12-11. The pages of dir are in find-pages.md. Revision 2 (2026-12-11, approved by the user on 2026-12-11; the code implements it since 2026-12-11): the settings come from the layers of repo-config.md; the key of list.sort is alt-s (the user, 2026-12-11)."
 ---
 
 # Find: sort

@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "6"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "float-title.md"
 next: "find-modes.md"
 level: "the find panel: recent files, search by path and by text, the preview"
-note: "Revision 2 was approved by the user on 2026-11-13 and implemented. Revision 3 adds FIND-18 (the notes of the notes repo), approved by the user on 2026-11-13. Revision 4 adds FIND-19 and FIND-20 (find the selection), approved by the user on 2026-11-18 and implemented. Revision 5 (approved by the user on 2026-11-17) moves the modes, `tab` and the global `/` to find-modes.md, changes FIND-1, FIND-14 and FIND-18, and retires FIND-17. On 2026-12-01 the text of FIND-1, 11, 15 and 19 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 6 (2026-12-10, approved by the user on 2026-12-11; the code does not implement it yet): FIND-9 and FIND-20 search the files whose text the mode searches, in the order of the order button; FIND-16 covers every file and `.ignore`; FIND-2 leaves out `[find] exclude`; FIND-11 opens a row that searches more; FIND-18 yields to the rules of `[find]` (find-code.md, find-sort.md, find-pages.md)."
+note: "Revision 2 was approved by the user on 2026-11-13 and implemented. Revision 3 adds FIND-18 (the notes of the notes repo), approved by the user on 2026-11-13. Revision 4 adds FIND-19 and FIND-20 (find the selection), approved by the user on 2026-11-18 and implemented. Revision 5 (approved by the user on 2026-11-17) moves the modes, `tab` and the global `/` to find-modes.md, changes FIND-1, FIND-14 and FIND-18, and retires FIND-17. On 2026-12-01 the text of FIND-1, 11, 15 and 19 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 6 (2026-12-10, approved by the user on 2026-12-11; the code implements it since 2026-12-11): FIND-9 and FIND-20 search the files whose text the mode searches, in the order of the order button; FIND-16 covers every file and `.ignore`; FIND-2 leaves out `[find] exclude`; FIND-11 opens a row that searches more; FIND-18 yields to the rules of `[find]` (find-code.md, find-sort.md, find-pages.md)."
 ---
 
 # Find: recent files and search
