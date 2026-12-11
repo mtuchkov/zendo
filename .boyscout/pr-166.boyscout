@@ -1,5 +1,5 @@
 pr = 166
-reviewed = "016d580fecf67d0d4c0e71413e90103cc9c6c90b"
+reviewed = "b5618cb524db72e6218b44cc3800073010cf8384"
 date = "2026-12-11"
 
 [tea]
@@ -79,5 +79,15 @@ severity = "low"
 rule = "AGENTS.md Boyscout review: the last commit deletes each .boyscout file that main holds"
 where = ".boyscout/pr-155.boyscout"
 summary = "The merge of main brought the review file of pull request 155."
+fix = "Delete it in the commit of this report."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Boyscout review: the last commit deletes each .boyscout file that main holds"
+where = ".boyscout/pr-171.boyscout"
+summary = "The second merge of main brought the review file of pull request 171."
 fix = "Delete it in the commit of this report."
 outcome = "fixed"
