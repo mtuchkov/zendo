@@ -251,6 +251,7 @@ pub const ACTIONS: &[Action] = &[
     a(List, Editing, "close_filter", "the file name filter: close it when it is empty"),
     a(List, View, "open", "open the item"),
     a(List, View, "regex", "the find panel and the file name filter: a regular expression"),
+    a(List, View, "sort", "the find panel: the order rank or dir"),
     // the theme list
     a(Theme, Navigation, "down", "the next theme"),
     a(Theme, Navigation, "up", "the theme before"),

@@ -359,7 +359,7 @@ async fn a_panic_in_a_plain_command_gives_an_answer() {
     }
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(plain, Context::default(), results);
-    executor.run(Cmd::LoadTips { config: Default::default(), profile: None });
+    executor.run(Cmd::LoadTips { config: Default::default(), layers: Default::default() });
     let got = tokio::time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
     assert!(matches!(&got, Ok(Some(Msg::CommandFailed { command, error })) if command == "LoadTips" && error.contains("a defect in a read")), "{got:?}");

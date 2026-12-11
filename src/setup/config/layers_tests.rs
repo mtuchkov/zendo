@@ -335,11 +335,11 @@ fn setup_writes_notes_false_into_a_new_profile_file() {
 fn a_change_goes_into_the_file_that_sets_it() {
     let config = files("file-for", "sound = true\n", &[("work", "music = false\nsound = 5\n")]);
     let profile = profile_file(&config, "work");
-    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "music"), profile);
-    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "sound"), profile);
-    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("work"), "tips"), config);
-    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, Some("home"), "music"), config, "no file of the profile");
-    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, None, "music"), config);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, &Sources::of_profile(Some("work")), "music"), profile);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, &Sources::of_profile(Some("work")), "sound"), profile);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, &Sources::of_profile(Some("work")), "tips"), config);
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, &Sources::of_profile(Some("home")), "music"), config, "no file of the profile");
+    assert_eq!(file_for_in(&config.with_file_name("locks"), &config, &Sources::of_profile(None), "music"), config);
 }
 
 // PROFILE-17, CMD-27: a setting that changes from a table that does not read, or from a table to a
@@ -394,7 +394,7 @@ fn a_change_does_not_choose_the_config_for_a_held_profile_file() {
     let held = crate::atomic::lock(&locks, &profile).unwrap();
     std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
     std::fs::write(&profile, "mus").unwrap();
-    let file = file_for_in(&locks, &config, Some("work"), "music");
+    let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "music");
     drop(held);
     assert_eq!(file, profile);
 }
@@ -421,13 +421,13 @@ fn a_change_is_refused_while_the_profile_file_is_held_unread() {
             std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
             drop(held);
         });
-        let file = file_for_in(&locks, &config, Some("work"), "sound");
+        let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound");
         chosen.send(()).unwrap();
         UserConfig::update(&locks, &file, |u| u.sound = Some(false))
     });
     assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
-    let file = file_for_in(&locks, &config, Some("work"), "sound");
+    let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound");
     assert_eq!(file, config);
     assert_eq!(UserConfig::update(&locks, &file, |u| u.sound = Some(false)), Ok(()));
     assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
@@ -443,14 +443,14 @@ fn a_profile_freed_after_a_blind_choice_does_not_get_the_change() {
     let held = crate::atomic::lock(&locks, &profile).unwrap();
     std::fs::write(profile.with_file_name("work.toml~~"), "music = false\n").unwrap();
     std::fs::write(&profile, "mus").unwrap();
-    let file = file_for_in(&locks, &config, Some("work"), "sound");
+    let file = file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound");
     std::fs::write(&profile, "music = false\n").unwrap();
     std::fs::remove_file(profile.with_file_name("work.toml~~")).unwrap();
     drop(held);
     let refused = UserConfig::update(&locks, &file, |u| u.sound = Some(false));
     assert!(refused.as_ref().is_err_and(|e| e.contains("a second zendo holds its lock")), "{refused:?}");
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), "music = false\n", "the profile gets no setting");
-    assert_eq!(file_for_in(&locks, &config, Some("work"), "sound"), config, "the next choice reads the profile");
+    assert_eq!(file_for_in(&locks, &config, &Sources::of_profile(Some("work")), "sound"), config, "the next choice reads the profile");
 }
 
 // WRITE-17, FAIL-1, A3R-51: the config was held and unread at the start, and the second zendo has
@@ -469,4 +469,31 @@ fn a_config_freed_after_the_start_takes_a_change() {
     drop(held);
     assert_eq!(UserConfig::update(&locks, &config, |u| u.sound = Some(false)), Ok(()));
     assert!(std::fs::read_to_string(&config).unwrap().contains("sound = false"));
+}
+
+// CMD-17, FIND-51: `find` that is not a table costs only itself: the other settings stay, and the
+// error is named; a table with a bad part keeps its good parts, and the bad part is named.
+#[test]
+fn a_bad_find_costs_only_itself() {
+    let l = layer("width = 90\nfind = 5\n", None);
+    assert_eq!((l.cfg.width, l.cfg.find.is_none()), (Some(90), true));
+    assert!(l.problems.iter().any(|(_, p)| p.error.starts_with("find")), "{:?}", l.problems);
+    let l = layer("width = 90\n[find]\nexclude = { glob = [\"a/**\"] }\n[find.code]\ninclude = 3\n", Some("width = 100\n"));
+    assert_eq!(l.cfg.width, Some(100));
+    assert_eq!(l.cfg.find.as_ref().map(|f| f.exclude.glob.clone()), Some(vec!["a/**".to_string()]));
+    assert!(l.problems.iter().any(|(_, p)| p.error.starts_with("find.code.include") && p.line == Some(2)), "{:?}", l.problems);
+}
+
+// WORK-18, WORK-19, PROFILE-14, PROFILE-19: `auto_recap` is a strict setting of every file of the run, the
+// repository file too: its value lies over the config, and an error turns it off and names the
+// feature that is off.
+#[test]
+fn auto_recap_is_strict_in_every_file() {
+    let l = layer("auto_recap = true\n", Some("auto_recap = false\n"));
+    assert_eq!((l.cfg.auto_recap, l.off.is_empty(), l.problems.is_empty()), (Some(false), true, true), "{:?}", l.problems);
+    assert!(super::super::parts::used_in(Origin::Repo, "auto_recap") && super::super::parts::used_in(Origin::Overrides, "auto_recap"));
+    let l = layer("auto_recap = true\n", Some("auto_recap = \"no\"\n"));
+    assert_eq!(l.off.get("auto_recap").map(|o| (o.origin, o.problem.line)), Some((Origin::Profile, Some(1))), "{:?}", l.off);
+    let said = off_messages(&l, Path::new("/c/config.toml"));
+    assert!(said["auto_recap"].ends_with("no recap comes while you are idle"), "{said:?}");
 }

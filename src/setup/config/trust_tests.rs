@@ -688,3 +688,18 @@ fn with_no_terminal_the_error_names_the_held_config() {
     assert!(stopped.as_ref().is_err_and(|e| e.contains(&named) && e.contains("is not trusted")), "{stopped:?}");
     assert!(checked.is_ok_and(|env| env.untrusted.is_some_and(|u| u.contains(&named))), "a check names it too");
 }
+
+// TRUST-5: a new record keeps a file without a line end at its end so: after a table of
+// `[[trusted_dirs]]` at the end of the file, and as a new list in a file with no setting and no
+// table.
+#[test]
+fn a_new_record_keeps_a_file_without_a_line_end() {
+    use super::super::trust_save::{Record, insert};
+    let record = Record { key: "trusted_dirs", fields: vec![("dir", "/w"), ("user", "u")] };
+    for before in ["[[trusted_dirs]]\ndir = \"/x\"\nuser = \"bob\"", "# mine", "# mine\n\n# more"] {
+        let after = insert(before, &record).expect("the record goes in");
+        assert!(after.starts_with(before) && !after.ends_with('\n'), "{before:?}: {after:?}");
+        let list = after.parse::<toml::Table>().unwrap().get("trusted_dirs").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+        assert_eq!(list.last().and_then(|r| r.get("dir")).and_then(|d| d.as_str()), Some("/w"), "{after:?}");
+    }
+}

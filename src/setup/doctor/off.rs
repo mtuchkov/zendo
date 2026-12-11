@@ -12,6 +12,7 @@ fn fix(k: &str) -> &'static str {
         "system_ca" => "system_ca is true or false",
         "name_models" => "[name_models] gives claude, codex or other the name of a model, a text",
         "hint_models" => "[hint_models] gives claude, codex or other the name of a model, a text",
+        "auto_recap" => "auto_recap is true or false",
         "profile_dirs" => "each line of [profile_dirs] is \"<folder>\" = \"<profile>\"",
         "profiles" => "each line of [profiles.<name>] is NAME = \"value\"",
         _ => "fix the line by hand",
@@ -30,17 +31,21 @@ pub(super) fn check_off(paths: &Paths, o: &mut Out) {
     }
 }
 
-/// The other problems of the profile file of the run, with the file and the line: a setting of
-/// zendo itself with an error falls back, and doctor names it (PROFILE-15, PROFILE-20).
-pub(super) fn check_profile_file(env: &config::AgentEnv, config: &Path, o: &Out) {
-    let Some(name) = env.profile.as_deref() else { return };
-    let file = config::layers::profile_file(config, name);
-    let run = config::layers::load(config, Some(name));
-    let profile = config::parts::Origin::Profile;
-    let strict = |p: &config::Problem| run.off.values().any(|o| o.origin == profile && o.problem.line == p.line);
-    for (_, p) in run.problems.iter().filter(|(origin, p)| *origin == profile && !strict(p)) {
+/// The other problems of the files of the run over the config, each with its file and line: the
+/// profile file, the repository file and the overrides files. A setting of zendo itself with an
+/// error falls back, and doctor names it (PROFILE-15, PROFILE-20, REPO-8, REPO-9). The files are
+/// read under their locks in `locks` (WRITE-17).
+pub(super) fn check_layer_files(env: &config::AgentEnv, locks: &Path, config: &Path, o: &Out) {
+    let run = config::layers::load_in(locks, config, &env.sources());
+    let strict = |origin, p: &config::Problem| run.off.values().any(|o| o.origin == origin && o.problem.line == p.line);
+    for (origin, p) in run.problems.iter().filter(|(origin, p)| *origin != config::parts::Origin::Config && !strict(*origin, p)) {
         let line = p.line.map(|n| format!(" line {n}")).unwrap_or_default();
-        o.warn("profile", format!("{}{line}: {}", file.display(), p.error));
+        let label = match origin {
+            config::parts::Origin::Profile => "profile",
+            config::parts::Origin::Repo => "repo settings",
+            _ => "overrides",
+        };
+        o.warn(label, format!("{}{line}: {}", run.file_of(*origin, config).display(), p.error));
     }
 }
 

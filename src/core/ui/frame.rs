@@ -64,6 +64,8 @@ pub struct Frame<'d> {
     pub(super) upgrade_button: Option<Rect>,
     /// `[.*]` of the find panel or of the filter of the tree (FIND-44, FILES-67).
     pub(super) find_regex: Option<Rect>,
+    /// The order button of the find panel (FIND-59).
+    pub(super) find_order: Option<Rect>,
     pub(super) music_answers: Option<(Rect, Rect)>,
     pub(super) watch_limit_answers: Option<Vec<(Rect, crate::core::watch_limit::Answer)>>,
     /// The answers of the popup of the trust of the hooks of zendo in Codex (CODEXCLI-6).
@@ -160,7 +162,7 @@ impl<'d> Frame<'d> {
         self.key_targets.clear();
         self.float_buttons.clear();
         self.tip_buttons = None;
-        self.find_regex = None;
+        (self.find_regex, self.find_order) = (None, None);
         self.base_rows.clear();
     }
 

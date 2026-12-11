@@ -142,6 +142,8 @@ impl Files {
             (_, Some(crate::keys::ListAct::Up)) => self.tree.sel = self.tree.sel.saturating_sub(1),
             // FILES-67: `[.*]` of the filter.
             (_, Some(crate::keys::ListAct::Regex)) => self.toggle_filter_regex(),
+            // FIND-71: the filter has one order.
+            (_, Some(crate::keys::ListAct::Sort)) => {}
             _ => {
                 if self.tree.find.as_mut().is_some_and(|f| f.key(None, &k) == Typed::Changed) {
                     self.tree.sel = 0;

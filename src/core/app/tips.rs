@@ -8,8 +8,8 @@ use crate::core::tips::{Msg as TipsMsg, Out as TipsOut};
 pub fn tips_msg(app: &mut App, cmds: &mut Commands, msg: TipsMsg) {
     for out in app.tips.update(msg) {
         cmds.push(match out {
-            TipsOut::Load(config) => Cmd::LoadTips { config, profile: app.cfg.agent_env.profile.clone() },
-            TipsOut::SaveOff(config) => Cmd::SetConfig { config, profile: app.cfg.agent_env.profile.clone(), setting: Setting::TipsOff },
+            TipsOut::Load(config) => Cmd::LoadTips { config, layers: app.cfg.agent_env.sources() },
+            TipsOut::SaveOff(config) => Cmd::SetConfig { config, layers: app.cfg.agent_env.sources(), setting: Setting::TipsOff },
         });
     }
     // The tip menu comes after the music question (TIPS-1).

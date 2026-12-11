@@ -1,5 +1,6 @@
 use std::time::Instant;
-use zendo::docs::tree::{Tree, View, perform};
+use zendo::docs::tree::{Tree, View};
+use zendo::runtime::tree_git::perform;
 
 /// The time of a scan of `SCAN_DIR` and of the rows of its frames (BUDGET-1), by hand:
 /// `SCAN_DIR=<repo> cargo test --release --test zz_scan -- --ignored --nocapture`.

@@ -5,15 +5,15 @@ use super::*;
 #[test]
 fn only_the_list_that_the_start_asked_for_counts() {
     let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
-    ask.update(SyntaxMsg::Found(vec!["proto".into()]));
+    ask.update(SyntaxMsg::Found { exts: vec!["proto".into()], file: Default::default() });
     ask.update(SyntaxMsg::Settle { now, free: true });
     assert!(ask.asking().is_none(), "no start asked");
     ask.update(SyntaxMsg::Asked);
-    ask.update(SyntaxMsg::Found(vec!["proto".into()]));
+    ask.update(SyntaxMsg::Found { exts: vec!["proto".into()], file: Default::default() });
     ask.update(SyntaxMsg::Settle { now, free: true });
     assert_eq!(ask.asking(), Some(&["proto".to_string()][..]));
     assert_eq!(ask.update(SyntaxMsg::Answer(Some(false))), Some(SyntaxOut::Decline(vec!["proto".into()])));
-    ask.update(SyntaxMsg::Found(vec!["tf".into()]));
+    ask.update(SyntaxMsg::Found { exts: vec!["tf".into()], file: Default::default() });
     ask.update(SyntaxMsg::Settle { now, free: true });
     assert!(ask.asking().is_none(), "a second list asks nothing");
 }
@@ -25,7 +25,7 @@ fn behind_another_popup_the_list_waits_with_no_wake() {
     let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
     ask.update(SyntaxMsg::Asked);
     ask.update(SyntaxMsg::Heard(now));
-    ask.update(SyntaxMsg::Found(vec!["proto".into()]));
+    ask.update(SyntaxMsg::Found { exts: vec!["proto".into()], file: Default::default() });
     assert_eq!(ask.due(now, true), Some(now + QUIET));
     assert_eq!(ask.due(now, false), None, "another popup shows: no wake");
     let later = now + QUIET + Duration::from_millis(5);
@@ -43,7 +43,7 @@ fn yes_asks_the_agent_and_esc_gives_no_answer() {
     let (mut ask, now) = (SyntaxAsk::default(), Instant::now());
     for (yes, out) in [(Some(true), Some(SyntaxOut::AskAgent(vec!["proto".into()]))), (None, None)] {
         ask.update(SyntaxMsg::Asked);
-        ask.update(SyntaxMsg::Found(vec!["proto".into()]));
+        ask.update(SyntaxMsg::Found { exts: vec!["proto".into()], file: Default::default() });
         ask.update(SyntaxMsg::Settle { now, free: true });
         assert_eq!(ask.update(SyntaxMsg::Answer(yes)), out);
         assert!(ask.asking().is_none());

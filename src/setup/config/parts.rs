@@ -3,6 +3,7 @@
 
 use super::UserConfig;
 use super::read::{Problem, Raw};
+use super::repo_file::IGNORE;
 use std::collections::BTreeMap;
 
 /// The file of the settings.
@@ -10,6 +11,12 @@ use std::collections::BTreeMap;
 pub enum Origin {
     Config,
     Profile,
+    /// `zendo.toml` of the main checkout (REPO-1).
+    Repo,
+    /// `~/.zendo/config.overrides.toml` (REPO-1).
+    Overrides,
+    /// `~/.zendo/overrides/<name>.toml` of the profile of the run (REPO-1).
+    ProfileOverrides,
 }
 
 /// A file checked setting by setting: the settings without an error, the settings with one and
@@ -33,17 +40,46 @@ impl Parts {
 /// The settings of zendo itself: they change only its screen, its sounds, its keys and its own
 /// files, so with an error in a profile file they fall back (PROFILE-15). Every other setting is
 /// strict (PROFILE-14).
-pub const OWN: [&str; 9] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage"];
+pub const OWN: [&str; 10] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage", "find"];
 
 /// The strict settings that a profile file can set (PROFILE-14).
-pub const STRICT: [&str; 6] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env"];
+pub const STRICT: [&str; 7] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env", "auto_recap"];
 
-/// The settings of the user, which a profile does not set (PROFILE-13).
-pub const OF_THE_USER: [&str; 3] = ["trusted_dirs", "profile_dirs", "profiles"];
+/// The settings of the user, which a profile file and an overrides file do not set (PROFILE-13,
+/// REPO-8).
+pub const OF_THE_USER: [&str; 4] = ["trusted_dirs", "profile_dirs", "profiles", "repo_consents"];
+
+/// The settings that the repository file does not set either: the notes stay a setting of the user,
+/// and the file does not drop itself (REPO-8).
+const NOT_OF_A_REPO: [&str; 2] = ["notes", IGNORE];
 
 /// A setting that zendo knows.
 pub fn known(k: &str) -> bool {
-    OWN.contains(&k) || STRICT.contains(&k) || OF_THE_USER.contains(&k)
+    OWN.contains(&k) || STRICT.contains(&k) || OF_THE_USER.contains(&k) || k == IGNORE
+}
+
+/// A setting of the config that a file of `origin` may not hold (PROFILE-13, REPO-8).
+fn not_here(origin: Origin, k: &str) -> bool {
+    OF_THE_USER.contains(&k) || (origin == Origin::Repo && NOT_OF_A_REPO.contains(&k))
+}
+
+/// A setting that a file of `origin` gives to the run: `[env]` of the config is used nowhere
+/// (PROFILE-24), `ignore_repo` is read on its own (REPO-2), and a file over the config gives only
+/// the settings that it may hold (PROFILE-13, REPO-8).
+pub(super) fn used_in(origin: Origin, k: &str) -> bool {
+    match origin {
+        Origin::Config => k != "env" && k != IGNORE,
+        _ => known(k) && !not_here(origin, k) && k != IGNORE,
+    }
+}
+
+/// What zendo says about the setting `k` that a file of `origin` may not hold (PROFILE-13, REPO-8).
+fn not_used(origin: Origin, k: &str) -> String {
+    match origin {
+        Origin::Repo => format!("{k} is a setting of the user, not of the repository file {}: zendo does not use it", super::repo_file::FILE),
+        Origin::Overrides | Origin::ProfileOverrides => format!("{k} is a setting of ~/.zendo/config.toml, not of an overrides file: zendo does not use it here"),
+        _ => format!("{k} is a setting of ~/.zendo/config.toml, not of a profile: zendo does not use it here"),
+    }
 }
 
 /// A line that does not read costs the whole setting: a strict setting, not a record of the trust,
@@ -54,17 +90,20 @@ fn torn_costs_all(k: &str) -> bool {
 
 /// Check each setting of `raw`, a file of `origin`.
 pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
+    // REPO-10: an error in `ignore_repo` of a file of the user, named once, in place of the error
+    // of its line.
+    let ignore = super::repo_file::ignore_of(&raw).filter(|_| origin != Origin::Repo).and_then(Result::err);
     let Raw { all, mut problems, at, torn } = raw;
+    if let Some(p) = ignore {
+        problems.retain(|q| torn.get(IGNORE) != Some(q));
+        problems.push(p);
+    }
     let line = |k: &str| at.get(k).copied().unwrap_or(0);
     let mut parts = Parts { good: toml::Table::new(), bad: BTreeMap::new(), problems: Vec::new(), torn_profiles: BTreeMap::new() };
     // A strict setting with a line that does not read has that error only: the check of the rest of
     // it would name an error that the line makes.
     // `[env]` of the config and a setting of the user in a profile file are not used anyway.
-    let used = |k: &str| match origin {
-        Origin::Config => k != "env",
-        Origin::Profile => !OF_THE_USER.contains(&k),
-    };
-    let costs = |k: &str| torn_costs_all(k) && torn.contains_key(k) && used(k);
+    let costs = |k: &str| torn_costs_all(k) && torn.contains_key(k) && used_in(origin, k);
     for (k, v) in all.into_iter().filter(|(k, _)| !costs(k)) {
         let named = |error: String| Problem { line: Some(line(&k)), error };
         let error = match (origin, k.as_str()) {
@@ -77,15 +116,22 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
                 problems.extend(errors.into_iter().map(|e| Problem { line: Some(line(&k)), error: e }));
                 v
             }).map_err(|e| (e, None)),
-            (Origin::Profile, name) if OF_THE_USER.contains(&name) => {
-                problems.push(named(format!("{k} is a setting of ~/.zendo/config.toml, not of a profile: zendo does not use it here")));
+            (o, name) if o != Origin::Config && not_here(o, name) => {
+                problems.push(named(not_used(o, &k)));
                 continue;
             }
-            (Origin::Profile, name) if !known(name) => {
+            (o, name) if o != Origin::Config && !known(name) => {
                 problems.push(named(format!("{k} is no setting of zendo: zendo does not use it")));
                 continue;
             }
-            (Origin::Profile, "env") => env(v).map(toml::Value::Table).map_err(|(e, var)| (e, at.get(&format!("env.{var}")).copied())),
+            // REPO-2: `ignore_repo` of a file of the user is read on its own.
+            (_, IGNORE) => continue,
+            (_, "env") => env(v).map(toml::Value::Table).map_err(|(e, var)| (e, at.get(&format!("env.{var}")).copied())),
+            // A part of `[find]` with an error costs only itself, and zendo names it (CMD-17).
+            (_, "find") if v.is_table() => {
+                problems.extend(crate::docs::find_rules::problems(&v).into_iter().map(&named));
+                Ok(v)
+            }
             _ => check(&k, v).map_err(|e| (e, None)),
         };
         match error {
@@ -132,7 +178,7 @@ fn variable(v: &toml::Value) -> Option<String> {
 /// `[env]` of a profile file: every variable a text, else the whole table has an error, which
 /// turns the variables off (PROFILE-9, PROFILE-12, PROFILE-14).
 /// The error names the first variable with one, for its line (PROFILE-19).
-fn env(v: toml::Value) -> Result<toml::Table, (String, String)> {
+pub(super) fn env(v: toml::Value) -> Result<toml::Table, (String, String)> {
     let toml::Value::Table(vars) = v else { return Err(("env is a table, [env]".into(), String::new())) };
     let bad: Vec<&String> = vars.iter().filter(|(_, v)| variable(v).is_none()).map(|(k, _)| k).collect();
     if let Some(first) = bad.first() {

@@ -29,7 +29,7 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
     let wrap = crate::core::app::Wrap::Prose(80);
     let open = failed(Cmd::OpenDocument { ticket: 7, path: "/r/a.md".into(), text: Some("a secret text".into()), wrap, visible: crate::core::app::Visible { line: 0, lead: 0, height: 10 } });
     assert!(matches!(&open[..], [Msg::DocumentOpened { ticket: 7, kept: None, read: None, .. }, Msg::CommandFailed { command, error }] if command == "OpenDocument" && error.contains("a defect in a command")), "{open:?}");
-    let tips = failed(Cmd::LoadTips { config: Default::default(), profile: None });
+    let tips = failed(Cmd::LoadTips { config: Default::default(), layers: Default::default() });
     assert!(matches!(&tips[..], [Msg::CommandFailed { command, .. }] if command == "LoadTips"), "{tips:?}");
     assert_eq!(name_of(&Cmd::Ring), "Ring");
 }

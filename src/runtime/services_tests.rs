@@ -11,16 +11,16 @@ fn a_find_command_goes_to_the_find_service() {
     std::fs::create_dir_all(root.join("docs")).unwrap();
     std::fs::write(root.join("docs/a.md"), "# A\n\nneedle\n").unwrap();
     let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
-    let mut services = Services::new(sink);
+    let mut services = Services::new(sink, root.join("locks"));
     assert!(services.poll().is_empty(), "no service runs yet");
     let other = Cmd::LoadStructure { root: root.clone() };
     assert!(matches!(services.take(other), Some(Cmd::LoadStructure { .. })));
-    assert!(services.take(Cmd::Find(FindCmd::Walk(vec![root.clone()]))).is_none());
-    let Some(Msg::Found(Out::Files(files))) = services.wait(crate::testing::waits::WITHIN) else { panic!("the files of the walk") };
-    assert_eq!(files, vec![root.join("docs/a.md")]);
+    assert!(services.take(Cmd::Find(FindCmd::Walk { roots: vec![root.clone()], notes: Vec::new(), plugins: root.join("no-plugins"), config: root.join("zendo-config.toml"), layers: Default::default(), open: 1 })).is_none());
+    let Some(Msg::Found(Out::Files { files, .. })) = std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN)).find(|m| !matches!(m, Msg::Found(Out::Rules { .. }))) else { panic!("the files of the walk") };
+    assert_eq!(files[..], [root.join("docs/a.md")]);
     let ask = Ask::Text { query: "needle".into(), regex: false };
-    assert!(services.take(Cmd::Find(FindCmd::Search { seq: 1, ask })).is_none());
-    let Some(Msg::Found(Out::Hits { seq: 1, hits })) = services.wait(crate::testing::waits::WITHIN) else { panic!("the matches of the search") };
+    assert!(services.take(Cmd::Find(FindCmd::Search { seq: 1, ask, dir: None })).is_none());
+    let Some(Msg::Found(Out::Hits { seq: 1, hits })) = std::iter::from_fn(|| services.wait(crate::testing::waits::WITHIN)).find(|m| !matches!(m, Msg::Found(Out::Code { .. }))) else { panic!("the matches of the search") };
     assert_eq!(hits.len(), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -37,7 +37,7 @@ fn the_tick_writes_the_recorded_events_at_their_interval() {
     let data = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-services-telemetry-{}", crate::runtime::test_folder::tag())));
     let _ = std::fs::remove_dir_all(&data);
     let (sink, _inbox) = tokio::sync::mpsc::unbounded_channel();
-    let mut services = Services::new(sink);
+    let mut services = Services::new(sink, data.join("locks"));
     services.telemetry = Telemetry::start(&data, 7);
     let start = std::time::Instant::now();
     assert!(services.take(Cmd::Record(event())).is_none(), "the telemetry takes the event");
@@ -60,7 +60,7 @@ async fn a_program_that_does_not_start_says_so() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
-    let mut services = Services::new(sink);
+    let mut services = Services::new(sink, root.join("locks"));
     let open = TermCmd::OpenShell { i: 0, root: root.clone(), shell: Some("/zendo-no-such-shell".into()), env: Default::default(), home: None, size: (24, 80) };
     assert!(services.take(Cmd::Term(open)).is_none(), "the terminals take the command");
     let told = inbox.try_recv().ok();

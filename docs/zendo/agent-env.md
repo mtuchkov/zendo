@@ -1,13 +1,13 @@
 ---
 status: "implemented"
-approved: "2026-11-20"
-revision: "3"
-date: "2026-11-20"
+approved: "2026-12-11"
+revision: "4"
+date: "2026-12-11"
 parent: "zendo.md"
 prev: "claude.md"
 next: "envrc.md"
 level: "the environment that zendo gives to the agents it starts: its sources, their order, the worktrees"
-note: "Draft from the decisions of the user on 2026-11-19 in chat. Approved by the user on 2026-11-20. Revision 2: the shell of a terminal gets the agent environment too (the user, 2026-11-20). Revision 3, after the code review of 2026-11-20: the reading of `.envrc` (ENV-4, ENV-7) moved to envrc.md; zendo reads `.envrc` only in a trusted folder, and outside a repository too (ENV-10; the user, 2026-11-20); the shell without the system CA in ENV-5 is a fix of the agent. The user approved revision 3 on 2026-11-20 in chat."
+note: "Draft from the decisions of the user on 2026-11-19 in chat. Approved by the user on 2026-11-20. Revision 2: the shell of a terminal gets the agent environment too (the user, 2026-11-20). Revision 3, after the code review of 2026-11-20: the reading of `.envrc` (ENV-4, ENV-7) moved to envrc.md; zendo reads `.envrc` only in a trusted folder, and outside a repository too (ENV-10; the user, 2026-11-20); the shell without the system CA in ENV-5 is a fix of the agent. The user approved revision 3 on 2026-11-20 in chat. Revision 4 (2026-12-11, approved by the user on 2026-12-11; the code implements it): ENV-2 puts the variables of the repository file and of the overrides files (REPO-7) over the profile."
 ---
 
 # Agent environment
@@ -27,12 +27,14 @@ zendo starts these agent processes:
 - the login check and the agent checks of `zendo doctor` and `zendo setup`.
 
 zendo builds one agent environment when it starts, and gives it to each of these processes. The
-agent environment has three sources, from the lowest priority to the highest:
+agent environment has these sources, from the lowest priority to the highest:
 
 1. The environment of the zendo process: `CLAUDE_CONFIG_DIR=… zendo` works.
 2. The `.envrc` file at the root of the main checkout of the repository; outside a repository,
    the `.envrc` of the folder where zendo starts.
 3. The selected profile ([Agent profiles](agent-profiles.md)).
+4. `zendo.toml` of the repository, and then the overrides files
+   ([Consent to the settings of a repository](repo-consent.md)).
 
 A variable of a higher source replaces the same variable of a lower one.
 
@@ -57,7 +59,7 @@ the option: an older Node.js of a project does not start with it.
 | ID    | Pattern    | Requirement | Source |
 | ----- | ---------- | ----------- | ------ |
 | ENV-1 | Ubiquitous | The system shall start the agent of the chat, each agent session in a terminal, each call of the name model, each agent check of `zendo doctor` and `zendo setup`, and the shell of each terminal with the agent environment. | User, 2026-11-19; User, 2026-11-20 |
-| ENV-2 | Ubiquitous | The agent environment shall be the environment of the zendo process, with the variables of the `.envrc` of the main checkout over it, and the variables of the selected profile over both. | User, 2026-11-19 |
+| ENV-2 | Ubiquitous | The agent environment shall be the environment of the zendo process, with the variables of the `.envrc` of the main checkout over it, the variables of the selected profile over both, and the variables of the repository file and of the overrides files (REPO-7) over all. | User, 2026-11-19; User, 2026-12-11 |
 | ENV-3 | Ubiquitous | The system shall read `.envrc` from the root of the main checkout of the repository, also when the agent works in a worktree and when git ignores `.envrc`. | User, 2026-11-19 |
 
 ### Acceptance tests
