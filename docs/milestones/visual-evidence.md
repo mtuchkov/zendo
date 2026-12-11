@@ -52,6 +52,8 @@ the prompt of the fix, and the request for words of EVID-20). That test names EV
 
 | Open item | Affected | Needed from |
 | --------- | -------- | ----------- |
-| How much time do the snapshot tests add to `cargo nextest run`? Default: if the full set adds more than 20 %, a pull request runs the snapshots of the panels that it changes, and a job runs all of them each night. | EVID-27 | The milestone of the snapshot tests |
 | Is the cost of GIF snapshots small enough to use them for more than perception tests? | EVID-35 | A measurement on the first perception tests |
 | The runner of GitHub has `gh` 2.99.0 or newer. | EVID-5 | The first pull request with pictures |
+
+The time of the snapshot tests is answered: about 5 % of a full run, so each pull request runs
+them all (the Measurement of the [next milestone](visual-evidence-snapshots.md)).
