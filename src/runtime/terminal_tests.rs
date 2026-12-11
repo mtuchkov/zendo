@@ -119,6 +119,11 @@ impl Gate {
         drop(self.lets_go);
         !self.overdue.load(std::sync::atomic::Ordering::SeqCst)
     }
+
+    /// The test lets one write go; the next one waits again.
+    pub(super) fn one(&self) {
+        let _ = self.lets_go.send(());
+    }
 }
 
 /// Writes that are held until the test opens the gate, and the signal that a write began.
@@ -193,6 +198,35 @@ async fn a_writer_that_stops_ends_the_loop_within_the_limit() {
         assert!(ended.is_err(), "the loop ends with the failure");
         assert!(start.given_up.as_deref().is_some_and(|why| why.contains("a.md")), "{:?}", start.given_up);
         (took < ONE_LIMIT).then_some(()).ok_or_else(|| format!("the way out took {took:?}"))
+    })
+    .await;
+}
+
+// ASYNC-1, FRAME-6: a loop that waits with no timer still wakes for the report of a frame on its
+// way to the terminal, so a test does not take it for idle. The first write waits while the start
+// and a key run; then it ends, and the write of the frame of the key waits: the loop waits with no
+// timer after the report of the first write, and it is settled only after the report of the last.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_frame_on_its_way_keeps_the_loop_from_settling() {
+    forget_the_waits();
+    let (mut app, mut start) = (two_notes(), Start::default());
+    let (takes, begins, gate) = held();
+    let before = Instant::now();
+    scripted(&mut app, &mut start, begin_never, Odd(TestBackend::new(80, 24), takes, false, Flushes::default()), move |keys, flushes| {
+        begins.recv_timeout(WITHIN).expect("the write of the first frame begins");
+        wait_until("the loop waits with no timer while the first write waits", || waits_with_no_timer(before));
+        // The frame of the key waits in the slot of the writer, behind the first write.
+        let sent = Instant::now();
+        let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
+        wait_until("the loop waits with no timer after the key", || waits_with_no_timer(sent));
+        gate.one();
+        begins.recv_timeout(WITHIN).expect("the write of the frame of the key begins");
+        let first = flushes.lock().unwrap().first().map(|(at, ..)| *at).expect("the first write ended");
+        wait_until("the loop waits with no timer after the report of the first write", || waits_with_no_timer(first));
+        assert!(!waits_settled(first), "the frame of the key is on its way to the terminal");
+        assert!(gate.open(), "no write went on before the test let it");
+        wait_until("the loop settles after the report of the last frame", || waits_settled(first));
     })
     .await;
 }
@@ -323,10 +357,11 @@ fn shown_after(keys: &mpsc::UnboundedSender<Input>, flushes: &Flushes, (input, w
     frame_after(flushes, sent, &format!("a frame that shows {want:?} after its key"), shows).duration_since(sent)
 }
 
-/// The last wait of a loop of this process: when it began, and its first timer. One static for
-/// the process is right because each test of the loop is in `serial(shown)`: one loop runs at a
-/// time, and a test forgets the waits of the loop before it.
-static WAIT: std::sync::Mutex<Option<(Instant, Option<Instant>)>> = std::sync::Mutex::new(None);
+/// The last wait of a loop of this process: when it began, its first timer, and whether a frame
+/// was on its way to the terminal then. One static for the process is right because each test of
+/// the loop is in `serial(shown)`: one loop runs at a time, and a test forgets the waits of the
+/// loop before it.
+static WAIT: std::sync::Mutex<Option<(Instant, Option<Instant>, bool)>> = std::sync::Mutex::new(None);
 
 /// The waits of the loops of this process so far, under the same rule as `WAIT`, but the waits
 /// after a wake for the work of the services at its time (the log, the digest of the minute that
@@ -339,11 +374,12 @@ static WAIT_RECORDED: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomic
 /// The time of the last wake for the work of the services at its time, as the last wait knew it.
 static KEPT: std::sync::Mutex<Option<tokio::time::Instant>> = std::sync::Mutex::new(None);
 
-/// The loop of the program waits for news with these timers, and did the work of the services at
-/// its time last at `kept`: a test sees that an idle loop does not wake (ASYNC-1).
-pub(super) fn waits(timers: [Option<tokio::time::Instant>; 4], kept: tokio::time::Instant) {
+/// The loop of the program waits for news with these timers, did the work of the services at its
+/// time last at `kept`, and has a frame `on_way` to the terminal, whose report wakes it: a test
+/// sees that an idle loop does not wake (ASYNC-1).
+pub(super) fn waits(timers: [Option<tokio::time::Instant>; 4], kept: tokio::time::Instant, on_way: bool) {
     let first = timers.into_iter().flatten().min().map(tokio::time::Instant::into_std);
-    *WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((Instant::now(), first));
+    *WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((Instant::now(), first, on_way));
     WAIT_RECORDED.store(super::scenario::steps(), std::sync::atomic::Ordering::SeqCst);
     let after_work = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).replace(kept).is_some_and(|last| last != kept);
     if !after_work {
@@ -370,16 +406,32 @@ pub(super) fn forget_the_waits() {
 /// The last wait of the loop began after `after`, and its first timer comes when `comes` holds
 /// for its begin and its time.
 fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
-    WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some_and(|(began, first)| began > after && first.is_none_or(|at| comes(began, at)))
+    waits_so_with(after, false, comes)
+}
+
+/// As `waits_so`; with `settled`, also no frame was on its way to the terminal when the wait
+/// began. One read of the wait, so that its parts are of one wait.
+fn waits_so_with(after: Instant, settled: bool, comes: impl Fn(Instant, Instant) -> bool) -> bool {
+    WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some_and(|(began, first, on_way)| began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at)))
 }
 
 /// The last wait of the loop began after `after`, and it has no timer before the end of the
 /// minute of the frame writes, whose digest goes to the log then (FRAME-9): with no news, the loop
 /// does not wake. A timer within two seconds of the end of the minute is not taken for it.
 pub(super) fn waits_with_no_timer(after: Instant) -> bool {
+    no_timer_before_the_minute(after, false)
+}
+
+/// As `waits_with_no_timer`, and no frame was on its way to the terminal: no report of a write
+/// wakes the loop either. The loop is idle.
+pub(super) fn waits_settled(after: Instant) -> bool {
+    no_timer_before_the_minute(after, true)
+}
+
+fn no_timer_before_the_minute(after: Instant, settled: bool) -> bool {
     let into = u64::try_from(chrono::Utc::now().timestamp_millis().rem_euclid(60_000)).unwrap_or_default();
     let to_end = Duration::from_millis(60_000 - into);
-    waits_so(after, |_, at| to_end > Duration::from_secs(2) && at + Duration::from_secs(1) >= Instant::now() + to_end)
+    waits_so_with(after, settled, |_, at| to_end > Duration::from_secs(2) && at + Duration::from_secs(1) >= Instant::now() + to_end)
 }
 
 // BUDGET-2, FRAME-5, FRAME-9: with a terminal that takes 50 ms for each write, the time of a cycle
