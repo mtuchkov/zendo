@@ -382,9 +382,10 @@ fn a_link_at_the_base_is_not_read() {
     git(&d, &["add", "-A"]);
     git(&d, &["commit", "-q", "-m", "links"]);
     for link in ["link.md", "linkdir"] {
-        assert!(file_at(&d, "HEAD", link).is_err_and(|e| e.contains("is a link at the base")), "{link}: {:?}", file_at(&d, "HEAD", link));
+        assert!(file_at(&d, "HEAD", link).is_err_and(|e| e == "a link at the base"), "{link}: {:?}", file_at(&d, "HEAD", link));
         let read = read_head(&d, link);
-        assert!(read.text.is_none() && read.said.unread.is_some(), "{link}: {read:?}");
+        assert!(read.text.is_none(), "{link}: {read:?}");
+        assert_eq!(read.said.unread.as_deref(), Some("a link at the base"), "{link}");
     }
     let _ = std::fs::remove_dir_all(&d);
 }

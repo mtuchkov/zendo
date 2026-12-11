@@ -88,8 +88,9 @@ pub fn read_head(dir: &Path, rel: &str) -> AtBase {
 }
 
 /// The text of the file `rel` of the checkout `dir` in `commit`: none when the commit has no such
-/// file; the error of git else. Git lists the path of the commit, as it is and never as a pattern,
-/// and reads its blob: no message of git, which git translates, tells the cases apart (WORK-17).
+/// file; the error of git, or why the entry is not read, else. Git lists the path of the commit,
+/// as it is and never as a pattern, and reads its blob: no message of git, which git translates,
+/// tells the cases apart (WORK-17).
 pub(crate) fn file_at(dir: &Path, commit: &str, rel: &str) -> Result<Option<String>, String> {
     file_in(dir, commit, rel, &[])
 }
@@ -106,9 +107,9 @@ pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
     }
     let listed = crate::setup::sync::with_env(dir, &["--literal-pathspecs", "ls-tree", "-z", commit, "--", rel], None, env, LIMIT)?;
     let listed = String::from_utf8_lossy(&listed);
-    // `<mode> <type> <id>\t<path>`: the one entry that git matched, when it is a blob, is the file;
-    // a folder named so is one tree entry. A file path matches one entry: more is a tree that
-    // lists a path twice, which is not read.
+    // `<mode> <type> <id>\t<path>`: the one entry that git matched, when it is a plain or
+    // executable blob, is the file; a folder named so is one tree entry. A file path matches one
+    // entry: more is a tree that lists a path twice, which is not read.
     let entries: Vec<&str> = listed.split('\0').filter(|e| !e.is_empty()).collect();
     let entry = match entries[..] {
         [] => "",
@@ -120,7 +121,7 @@ pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
     let mut parts = entry.split(' ');
     let (mode, kind, id) = (parts.next(), parts.next(), parts.next());
     if mode == Some("120000") {
-        return Err(format!("{rel} is a link at the base"));
+        return Err("a link at the base".into());
     }
     let file = kind == Some("blob") && matches!(mode, Some("100644" | "100755"));
     let Some(id) = id.filter(|_| file) else { return Ok(None) };
