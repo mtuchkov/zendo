@@ -98,7 +98,7 @@ fn a_scenario_gets_one_comment_before_and_after() {
     ok(&run(&dir, &bin, &folder, "issue", "7"));
     let calls = calls(&dir);
     let comments: Vec<Vec<String>> = calls.iter().map(|c| attached(c)).collect();
-    let expected = [vec!["menu-after.gif"], vec!["menu-before.png", "menu-after.png"], vec!["new tab-after.gif"], vec!["tab-before.gif"]];
+    let expected = [vec!["menu-before.png", "menu-after.png"], vec!["tab-before.gif"], vec!["menu-after.gif"], vec!["new tab-after.gif"]];
     assert_eq!(comments, expected, "{calls:?}");
 }
 
@@ -270,4 +270,45 @@ fn a_folder_of_skipped_names_needs_no_gh() {
     let out = run(&dir, &bin, &folder, "pr", "5");
     ok(&out);
     assert!(calls(&dir).is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("a-->b.png"), "the skip is named");
+}
+
+#[test]
+fn a_mark_matches_its_whole_name() {
+    // EVID-5: the mark of `a.png x.png` is no mark of `a.png`; a second run posts nothing.
+    let dir = zendo::test_folder::temp("evidence-prefix");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png", "a.png x.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    assert_eq!(calls(&dir).len(), 1);
+}
+
+#[test]
+fn each_picture_after_goes_into_one_pair() {
+    // EVID-21: two pictures before of one scenario share no picture after; a pair keeps one case
+    // of the extension when it can.
+    let dir = zendo::test_folder::temp("evidence-cases");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-before.png", "m-before.PNG", "m-after.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-before.png", "m-after.png"], vec!["m-before.PNG"]]);
+    let dir = zendo::test_folder::temp("evidence-four-cases");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-before.png", "m-before.PNG", "m-after.png", "m-after.PNG"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-before.PNG", "m-after.PNG"], vec!["m-before.png", "m-after.png"]]);
+}
+
+#[test]
+fn an_arrow_in_another_file_is_no_warning() {
+    // EVID-5: only a picture with "-->" in its name is skipped with a message.
+    let dir = zendo::test_folder::temp("evidence-arrow-text");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a-->b.txt", "c.png"]);
+    let out = run(&dir, &bin, &folder, "pr", "5");
+    ok(&out);
+    assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
 }

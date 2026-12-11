@@ -37,7 +37,8 @@ The step of the workflow of a pull request lists the snapshots that differ betwe
 with `main` and the pull request, draws each one before and after, and attaches the pictures with
 `.githooks/evidence-comment.sh`. A run after a new push posts a picture again only when its content
 differs from the newest comment with it, so a snapshot that changes again shows again. A quote of
-an old comment is no mark, and a name with `-->` is skipped.
+an old comment is no mark, a mark matches the whole name, and a name with `-->` is skipped. Each
+picture after joins one pair at most, in the case of its picture before when it can.
 
 ## Detailed requirements
 
@@ -88,6 +89,16 @@ an old comment is no mark, and a name with `-->` is skipped.
 - When the script runs.
 - Then the quote posts nothing, the inner word pairs nothing, the pair comes in one comment, and
   the name with `-->` is skipped with a message.
+
+**`a_mark_matches_its_whole_name`**, **`each_picture_after_goes_into_one_pair`**,
+**`a_second_picture_after_of_another_case_comes_alone`**,
+**`a_folder_of_skipped_names_needs_no_gh`** and **`an_arrow_in_another_file_is_no_warning`** (unit tests; verify EVID-5, EVID-21)
+
+- Given `a.png` beside `a.png x.png`, two pictures before for one picture after, pictures in two
+  cases, and names with `-->`.
+- When the script runs, two times.
+- Then no picture is posted twice, each picture after is in one pair, and only a picture with
+  `-->` is named as skipped.
 
 **`twenty_snapshots_at_most`** (unit test; verifies EVID-32)
 

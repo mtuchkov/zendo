@@ -6,8 +6,9 @@
 #   .githooks/evidence-comment.sh <folder> pr <number or branch>
 #
 # <scenario>-before.png and <scenario>-after.png of one scenario go into one comment, the picture
-# before first, the extension in any case; so do the two .gif pictures. A name with "-->" is
-# skipped, because it would end its hidden mark. A picture before or after with no pair comes alone.
+# before first; so do the two .gif pictures. Each picture before takes one picture after that no
+# other pair has, of the same extension, in the same case when one exists. A picture with "-->" in
+# its name is skipped with a message, because it would end its hidden mark. A picture before or after with no pair comes alone.
 # Each other picture goes into comments of at most 4 pictures. Each comment holds a hidden mark of
 # each picture, its name and checksum: a run again posts a picture only when its content differs
 # from the newest comment with it, and posts a pair again when one of its pictures changed.
@@ -26,17 +27,39 @@ dir=$1 kind=$2 target=$3
 case $kind in issue | pr) ;; *) die "the kind is issue or pr, not '$kind'" ;; esac
 shift 3
 
+lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
+
+# Whether $1 is a PNG or GIF file, the extension in any case.
 picture() {
-	case ${1##*/} in
-	*'-->'*) return 1 ;;
-	*.[pP][nN][gG] | *.[gG][iI][fF]) [ -f "$1" ] ;;
-	*) return 1 ;;
+	case $(lower "${1##*.}") in png | gif) [ -f "$1" ] ;; *) return 1 ;; esac
+}
+
+# Whether $1 is a picture that the script attaches: no "-->" in its name.
+usable() {
+	picture "$1" || return 1
+	case ${1##*/} in *'-->'*) return 1 ;; esac
+}
+
+# The stage of a picture: before, after or none.
+stage() {
+	case $(lower "${1##*/}") in
+	*-before.png | *-before.gif) echo before ;;
+	*-after.png | *-after.gif) echo after ;;
+	*) echo none ;;
 	esac
 }
 
+# The scenario of a picture before or after: its path without "-<stage>.<ext>".
+scenario() { s=${1%.*}; printf '%s' "${s%-*}"; }
+
 found=0
 for f in "$dir"/*; do
-	picture "$f" && found=1 && break
+	picture "$f" || continue
+	if usable "$f"; then
+		found=1
+	else
+		printf 'evidence-comment: skip %s: "-->" would end its mark\n' "${f##*/}" >&2
+	fi
 done
 [ "$found" = 1 ] || exit 0
 
@@ -49,11 +72,23 @@ text='**Visual evidence**: pictures of the screen from test data, before and aft
 # The hidden mark of a picture: its name and the checksum of its content.
 mark() { printf '<!-- evidence: %s %s -->' "${1##*/}" "$(cksum <"$1" | cut -d ' ' -f 1)"; }
 
-# Whether the newest comment with this picture holds its current content. A line that quotes a
-# mark ("> <!-- ...") is no mark.
+# Whether the newest mark of this picture holds its current content. A mark is a whole line
+# "<!-- evidence: NAME DIGITS -->"; a quote ("> ...") or a longer name is no mark of it.
 seen() {
-	newest=$(printf '%s\n' "$posted" | grep -F -- "<!-- evidence: ${1##*/} " | grep '^<!-- evidence: ' | tail -n 1)
-	case $newest in *"$(mark "$1")"*) return 0 ;; *) return 1 ;; esac
+	newest=''
+	prefix="<!-- evidence: ${1##*/} "
+	while IFS= read -r line; do
+		line=${line%"$(printf '\r')"}
+		case $line in "$prefix"*) ;; *) continue ;; esac
+		rest=${line#"$prefix"}
+		digits=${rest%' -->'}
+		[ "$digits -->" = "$rest" ] || continue
+		case $digits in '' | *[!0-9]*) continue ;; esac
+		newest=$line
+	done <<EOF_POSTED
+$posted
+EOF_POSTED
+	[ "$newest" = "$(mark "$1")" ]
 }
 
 # Post one comment with the pictures of "--attach <file>" pairs and the mark of each picture.
@@ -66,43 +101,52 @@ $(mark "$a")"
 	gh "$kind" comment "$target" --body "$body" "$@" </dev/null
 }
 
-lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
+used='
+'
+taken() { case $used in *"
+$1
+"*) return 0 ;; *) return 1 ;; esac; }
 
-# The picture "<stem>-<stage>.<ext>" with the extension in any case, or nothing.
-partner() {
-	for g in "$1-$2".*; do
-		e=${g##*.}
-		[ -f "$g" ] && [ "$g" = "$1-$2.$e" ] && [ "$(lower "$e")" = "$(lower "$3")" ] &&
+# The picture after for the picture before $1 that no pair has: with "exact", only the same
+# extension in the same case; with "any", the same extension in any case.
+after_of() {
+	exact="$(scenario "$1")-after.${1##*.}"
+	if usable "$exact" && ! taken "$exact"; then printf '%s' "$exact"; return 0; fi
+	[ "$2" = any ] || return 0
+	for g in "$(scenario "$1")"-*; do
+		usable "$g" && [ "$(stage "$g")" = after ] && [ "$(scenario "$g")" = "$(scenario "$1")" ] &&
+			[ "$(lower "${g##*.}")" = "$(lower "${1##*.}")" ] && ! taken "$g" &&
 			{ printf '%s' "$g"; return 0; }
 	done
 	return 0
 }
 
-n=0
-for f in "$dir"/*; do
-	case ${f##*/} in *'-->'*)
-		printf 'evidence-comment: skip %s: "-->" would end its mark\n' "${f##*/}" >&2
-		continue
-		;;
-	esac
-	picture "$f" || continue
-	ext=${f##*.}
-	case ${f##*/} in
-	*-before.[pP][nN][gG] | *-before.[gG][iI][fF])
-		after=$(partner "${f%-before.*}" after "$ext")
+# Pairs first: each picture before with its picture after in the same case, then in any case,
+# then alone.
+for mode in exact any alone; do
+	for f in "$dir"/*; do
+		usable "$f" && [ "$(stage "$f")" = before ] && ! taken "$f" || continue
+		after=''
+		[ "$mode" = alone ] || after=$(after_of "$f" "$mode")
 		if [ -n "$after" ]; then
+			used="$used$f
+$after
+"
 			{ seen "$f" && seen "$after"; } || post --attach "$f" --attach "$after"
-		else
+		elif [ "$mode" = alone ]; then
 			seen "$f" || post --attach "$f"
 		fi
-		;;
-	*-after.[pP][nN][gG] | *-after.[gG][iI][fF])
-		# Skip only the picture after that its picture before takes into a pair.
-		before=$(partner "${f%-after.*}" before "$ext")
-		{ [ -n "$before" ] && [ "$(partner "${f%-after.*}" after "${before##*.}")" = "$f" ]; } ||
-			seen "$f" || post --attach "$f"
-		;;
-	*)
+	done
+done
+
+# Then each picture after that no pair took, alone, and the other pictures by 4.
+n=0
+for f in "$dir"/*; do
+	usable "$f" || continue
+	case $(stage "$f") in
+	before) continue ;;
+	after) taken "$f" || seen "$f" || post --attach "$f" ;;
+	none)
 		seen "$f" && continue
 		set -- "$@" --attach "$f"
 		n=$((n + 1))
