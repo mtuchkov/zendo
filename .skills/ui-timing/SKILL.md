@@ -54,15 +54,18 @@ Each value has a strength:
 - Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
   has a setting that stops it.
 - Keep the hover still. A mark under the mouse changes only when the mouse moves onto another
-  target, not on each cell; a move of the mouse with no button redraws nothing else. A hover that
-  changes on each cell flashes more than 3 times a second (EVID-37) with states shorter than
-  200 ms (EVID-36).
-- Scroll with the wheel. One step of the wheel moves the view by the same number of lines, in the
-  next frame (at most 100 ms), with no jump and no redraw of other areas.
-- Keep the place of the reader. When new text comes into the transcript and the user has scrolled
-  up, the view stays, and a mark shows the number of new lines. When the user reads the end, the
-  view follows, but the first line of the new text stays on the screen: a jump past text that the
-  user has not read loses the place, because the slow reader needs 343 ms a word (EVID-38).
+  target, not on each cell, and a move of the mouse with no button redraws nothing else. A mark
+  that changes on each cell shows states shorter than 200 ms (EVID-36) and redraws for no gain.
+- Scroll with the wheel as the specifications say: a fixed number of lines for each event, and one
+  line for each event at the rate of a trackpad, with one frame for the events that wait
+  ([Panes](../../docs/zendo/panes/panes.md), PANES-20).
+- Keep the place of the reader as "A still view" of
+  [Transcript selection](../../docs/zendo/panes/transcript-selection.md) says: a view at the end
+  of the thread follows the new rows, and a view that the user scrolled up keeps its rows.
+- Open for the user (reported on 2026-12-10): when a long piece of text comes, a view at the end
+  jumps past rows that the user has not read; the slow reader needs 343 ms a word (EVID-38). A
+  proposal, for a change of Transcript selection: the view follows, but the first new row stays on
+  the screen. Until the user decides, this skill sets no rule for it.
 
 ## A/B candidates
 
