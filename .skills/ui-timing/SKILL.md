@@ -38,7 +38,8 @@ Each value has a strength:
 | An area flashes (general or red flash) | at most 3 times in any second | Standard | WCAG 2.2, 2.3.1 and 2.3.2; EVID-37 |
 | Motion that runs beside other content for more than 5 s | an action of the user stops it, unless it shows the progress of an external process | Standard | WCAG 2.2, 2.2.2, narrowed by the user on 2026-12-10 |
 | The view catches up with new rows: the first steps | one row each 200 ms | Derived | Card, Moran and Newell 1983 |
-| The view catches up with new rows: the speed it reaches | fast enough to close the gap in about 1 s | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993 |
+| The view catches up with new rows: the speed it reaches | fast enough to close the gap in about 1 s, with no top speed | Synthesis | Card, Robertson and Mackinlay 1991; Nielsen 1993 |
+| The view catches up with new rows: the brake | from one screen before the end, a constant deceleration to the last row | Practice | The ease-out of design systems; the user, 2026-12-10 |
 | One frame of a spinner | 80 to 120 ms | Practice | Common terminal spinners |
 | The cursor blinks | 530 ms on, 530 ms off | Practice | The default of common terminals |
 | A pulse that draws attention | one period of at least 1 s | Practice | Common design systems |
@@ -54,11 +55,11 @@ Each value has a strength:
   brightness of an area, so it is no flash in the sense of WCAG.
 - Give time to read. A message that leaves by itself stays at least its reading time (Brysbaert
   2019), and the user can keep it longer; a message that needs an answer stays until the answer.
-- Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other
-  content stops by an action of the user, for example when the focus moves to its session (WCAG
-  2.2.2; EVID-43 tests it). A spinner or a timer that shows the progress of an external process,
-  such as a working agent, needs no stop: it tells that the process is alive (the user,
-  2026-12-10).
+- Let the user stop motion. A pulse or an animation that runs longer than 5 s next to other content
+  stops by an action of the user, for example when the focus moves to its session (WCAG 2.2.2;
+  EVID-43 tests it). The progress of an external process needs no stop: it tells that the process is
+  alive. For a working agent, that is its spinner, the times of its steps (LIVE-4) and the slow
+  pulse of the button of its session (LIVE-5) (the user, 2026-12-10).
 - Prefer a still hover. A design where a mark under the mouse changes only when the mouse moves
   onto another target, not on each cell, and where a move of the mouse with no button redraws
   little else, avoids states shorter than one slow cycle of perception, 200 ms (Card, Moran and
@@ -73,14 +74,18 @@ Each value has a strength:
   of the thread follows the new rows, unless the rows are frozen: then it stays and shows `↓`; a
   view that the user scrolled up keeps its rows, also with no selection and without the keys.
 - Catch up with the end by a gradual scroll, not a jump (decision of the user, 2026-12-10, for
-  #153). When more than one new row comes while the view is at the end, the view moves one row at a
-  time: it starts at one row each 200 ms, so each step is a move that the eye sees (Card, Moran and
-  Newell 1983); it speeds up toward the speed that closes the gap in about 1 s (Card, Robertson and
-  Mackinlay 1991; Nielsen 1993), at most doubling its speed each 200 ms (a design choice, so that
-  the speed grows gradually); and it slows down as the gap closes. It moves at most one row per
-  frame. One new row still moves the view at once, as streaming text does today. A scroll of the
-  user stops the motion, and "A still view" applies. The requirement goes into Transcript selection
-  with the fix of #153.
+  #153). When more than one new row comes while the view is at the end, the view drives to the end
+  like a car. It starts at one row each 200 ms, so that the first step is a move that the eye sees
+  (Card, Moran and Newell 1983). Its speed grows toward the speed that closes the gap in about 1 s
+  (Card, Robertson and Mackinlay 1991; Nielsen 1993), and an impedance keeps the speed from more
+  than doubling each 200 ms (a design choice, so that the speed grows gradually). It has no top
+  speed: in one frame it moves as many rows as its speed gives, so that it catches up also with a
+  long text. When one screen of rows is left, it brakes like a car that stops: with a constant
+  deceleration that stops it on the last row, and not slower than one row each 200 ms. When new rows
+  come during the brake, it computes the brake again, or speeds up again if more than one screen is
+  left. One new row still moves the view at once, as streaming text does today. A scroll of the user
+  stops the motion, and "A still view" applies. The requirement goes into Transcript selection with
+  the fix of #153.
 
 ## A/B candidates
 
