@@ -105,12 +105,13 @@ const WRITE_IMPORTS: [&str; 2] = ["write", "copy"];
 
 /// The files of `src` that write a file by a temporary file and a rename, with what they write:
 /// files of zendo itself, a link that becomes a file, and a move that the user asks for.
-const RENAMES: [(&str, &str); 10] = [
+const RENAMES: [(&str, &str); 11] = [
     ("src/atomic.rs", "the write by a temporary file and a rename itself, for the files of this list"),
     ("src/atomic/backup.rs", "the backup that zendo keeps beside a file in a conflict, a whole new file that gets the name of the backup by a rename where the file system has no links (WRITE-19, WRITE-30)"),
     ("src/runtime/perform_files.rs", "the move of a note or a folder that the user asks for: the file keeps its content and its identity under the new name"),
     ("src/runtime/perform.rs", "the files of zendo itself in .zendo: the state and the index of the logs"),
     ("src/setup/logs.rs", "the index of the logs of zendo"),
+    ("src/setup/answers.rs", "the mark of the upgrade of the top bar, a file of zendo itself in its data folder (CMD-31); the answers go through atomic::update"),
     ("src/setup/fonts/install.rs", "the font files that zendo installs, with a temporary file and a rename"),
     ("src/board/beats.rs", "the heartbeats of the sessions on the message board"),
     ("src/board/journal.rs", "the compaction of the journal of the message board (ADR 0021)"),

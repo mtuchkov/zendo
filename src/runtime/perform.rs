@@ -107,7 +107,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             Ok((notes, gone, busy)) => vec![Msg::NotesLoaded { ticket, notes, gone, busy }],
             Err(error) => vec![Msg::NotesFailed { ticket, error }],
         },
-        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: disk::read(&context.locks, &source) }],
+        Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
         Cmd::OpenDocument { ticket, path, text, wrap, visible } => vec![files::open_document(context, ticket, path, text, (wrap, visible))],
         Cmd::FindMeta { paths } => vec![Msg::FindMeta(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect())],
         Cmd::FindPreview { ticket, path, line, width, height } => vec![files::find_preview(context, ticket, &path, line, (width, height))],
@@ -115,16 +115,15 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Diff(ask) => files::diff(context, *ask),
         Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load_in(&context.locks, &config, profile.as_deref()).cfg.tips != Some(false))],
-        Cmd::WorktreeDiff { root, wt } => {
-            let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX);
-            vec![Msg::WorktreeDiff { wt, diff }]
+        Cmd::WorktreeDiff { root, wt, base, name } => {
+            let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
+            vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
-        Cmd::ListFolders { root, parent } => {
-            let names = disk::folders_in(&root, &parent);
-            vec![Msg::FoldersListed { parent, names }]
-        }
+        Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],
+        Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
+        Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
         Cmd::FindLink { ticket, or, ask } => vec![Msg::LinkFound { ticket, or, opening: files::find_link(&ask) }],
         Cmd::OpenOutside(target) => {
             let failure = (context.opener)(Path::new(&target)).err().map(|error| error.to_string());

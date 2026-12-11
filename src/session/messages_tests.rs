@@ -164,3 +164,20 @@ fn a_file_that_stayed_is_not_read_again() {
     std::fs::remove_file(&path).unwrap();
     assert!(stamp.changed(&path), "the file went");
 }
+
+// FORK-22, CODEXCLI-5: in Codex, `/clear` and `/new` start a new conversation, which its hook
+// tells with `clear` and with `startup`; a resume is none. zendo reads no transcript of Codex.
+#[test]
+fn codex_tells_a_new_conversation_with_clear_and_startup() {
+    let path = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-inbox-codex-{}.messages", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_file(&path);
+    let transcript = path.with_extension("jsonl");
+    std::fs::write(&transcript, "{\"type\":\"session_meta\"}\n").unwrap();
+    let mut inbox = Inbox::codex(path.clone());
+    let line = |id: &str, source: &str| format!("{{\"hook_event_name\":\"SessionStart\",\"session_id\":\"{id}\",\"source\":\"{source}\",\"transcript_path\":\"{}\"}}\n", transcript.display());
+    append(&path, &[line("t1", "resume"), line("t2", "startup"), line("t3", "clear")].concat());
+    let expected = vec![Message::Session { id: "t1".into(), clear: false }, Message::Session { id: "t2".into(), clear: true }, Message::Session { id: "t3".into(), clear: true }];
+    assert_eq!(inbox.take(), expected);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&transcript);
+}

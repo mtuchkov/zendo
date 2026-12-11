@@ -109,7 +109,7 @@ fn an_upgrade_ends_with_doctor_fix() {
 // run; without the setting, the agent environment as it is.
 #[test]
 fn the_system_ca_of_the_config_counts_in_the_same_run() {
-    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new(), locks: PathBuf::new() };
+    let paths = Paths { root: PathBuf::new(), notes_dir: PathBuf::new(), repo_notes: PathBuf::new(), env: Default::default(), agents_off: None, settings: PathBuf::new(), locks: PathBuf::new(), answers: Default::default() };
     let on = UserConfig { system_ca: Some(true), ..Default::default() };
     assert!(agent_vars(&on, &paths)["NODE_OPTIONS"].contains(SYSTEM_CA));
     assert!(!agent_vars(&UserConfig::default(), &paths).contains_key("NODE_OPTIONS"));
@@ -152,7 +152,7 @@ fn setup_checks_the_settings_that_it_saved() {
     std::fs::write(dir.join("profiles/work.toml"), "notes = false\n").unwrap();
     let env = config::AgentEnv { profile: Some("work".into()), off: [("notes".to_string(), "notes: broken".to_string())].into(), ..Default::default() };
     let p = std::path::PathBuf::from("/r");
-    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml"), locks: dir.join("locks") };
+    let paths = Paths { root: p.clone(), notes_dir: p.clone(), repo_notes: p.clone(), env, agents_off: None, settings: dir.join("profiles/work.toml"), locks: dir.join("locks"), answers: Default::default() };
     assert!(setup::with_saved(&paths, &config).env.off.is_empty());
 }
 
@@ -172,7 +172,7 @@ fn the_upgrade_of_a_dev_build_says_to_run_install_dev() {
     const CHILD: &str = "ZENDO_TEST_DEV_UPGRADE_CHILD";
     if std::env::var_os(CHILD).is_some() {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        assert!(!runtime.block_on(upgrade(false, true)));
+        assert!(!runtime.block_on(upgrade(false, true, false)));
         return;
     }
     let dir = std::env::temp_dir().join(format!("zendo-dev-upgrade-{}", std::process::id()));
@@ -200,4 +200,38 @@ fn the_upgrade_of_a_dev_build_says_to_run_install_dev() {
     assert!(said.contains("install-dev.sh"), "{said}");
     assert!(!marks.exists(), "started: {}", std::fs::read_to_string(&marks).unwrap_or_default());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// CMD-30, CMD-31: `zendo upgrade` gives `zendo doctor --fix` its own input, so in a terminal the
+// questions come there; the upgrade of the top bar gives it none, so it asks nothing. The test runs
+// in a child process of its own whose input is a known file: the input of nextest is no input.
+#[test]
+fn the_fix_after_an_upgrade_gets_the_terminal_of_the_command_only() {
+    use std::os::unix::fs::PermissionsExt;
+    const CHILD: &str = "ZENDO_TEST_AFTER_UPGRADE_CHILD";
+    if let Some(dir) = std::env::var_os(CHILD).map(PathBuf::from) {
+        for (terminal, name) in [(true, "command"), (false, "top-bar")] {
+            let script = format!("#!/bin/sh\nreadlink /proc/self/fd/0 > '{}'\n", dir.join(name).display());
+            std::fs::write(dir.join("new-zendo"), script).unwrap();
+            std::fs::set_permissions(dir.join("new-zendo"), std::fs::Permissions::from_mode(0o755)).unwrap();
+            after_upgrade(&dir.join("new-zendo"), terminal).status().unwrap();
+        }
+        return;
+    }
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-after-upgrade-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let input = dir.join("input-of-the-upgrade");
+    std::fs::write(&input, "").unwrap();
+    let name = module_path!().split_once("::").map_or("", |(_, m)| m).to_string() + "::the_fix_after_an_upgrade_gets_the_terminal_of_the_command_only";
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([name.as_str(), "--exact", "--nocapture", "--test-threads=1"])
+        .env(CHILD, &dir)
+        .stdin(std::fs::File::open(&input).unwrap())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let seen = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap().trim().to_string();
+    assert_eq!(seen("command"), input.display().to_string(), "`zendo upgrade` passes its input on");
+    assert_eq!(seen("top-bar"), "/dev/null", "the upgrade of the top bar gives none");
 }

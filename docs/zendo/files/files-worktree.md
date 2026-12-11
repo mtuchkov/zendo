@@ -35,7 +35,8 @@ its agent changes code the first time; then `v` skips the two views.
 **What "changed" means.** A file is changed when it differs from the merge base of the branch of
 the worktree and `main`: a changed file, a new file (also one that git does not track yet), or a
 deleted file. The merge base is the commit of `main` that the branch started from, or the last
-commit of `main` that was merged into the branch. The agent commits in its worktree, so a comparison with the `HEAD` of the worktree
+commit of `main` that was merged into the branch. The user can choose another base than `main` or
+`origin/main` ([Base of the changed view](files-worktree-base.md)). The agent commits in its worktree, so a comparison with the `HEAD` of the worktree
 would show an empty list after each commit (Design). A deleted file shows as a struck row and does
 not open.
 

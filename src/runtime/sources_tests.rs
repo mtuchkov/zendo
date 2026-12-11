@@ -74,7 +74,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     let (sink, mut inbox) = tokio::sync::mpsc::unbounded_channel();
     let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
     let theirs = Arc::clone(&watched);
-    std::thread::spawn(move || watch_tree(Duration::from_millis(100), theirs, sink, &ToldTree::default()));
+    std::thread::spawn(move || crate::runtime::tree_watch::watch_tree(Duration::from_millis(100), theirs, sink, &ToldTree::default(), crate::runtime::tree_watcher::Backend::system()));
     let Some(Msg::TreeScanned(first)) = next(&mut inbox, Duration::from_secs(5)) else { panic!("the first scan tells what is there") };
     assert_eq!(first.files, vec![std::path::PathBuf::from("docs/a.md")]);
     assert!(next(&mut inbox, Duration::from_millis(600)).is_none(), "nothing changed: no message");
@@ -110,7 +110,13 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
     sources.scan_now(scan);
     assert_eq!(files(next(&mut inbox, Duration::from_millis(1500))), Some(2), "the scan of the core");
     std::fs::remove_file(root.join("docs/b.md")).unwrap();
-    let told = files(next(&mut inbox, Duration::from_secs(10)));
+    // The watch of the folder can tell the new file before the scan of the core: that scan then
+    // tells two files once more, and the fact that the file is gone comes after it.
+    let end = std::time::Instant::now() + Duration::from_secs(10);
+    let mut told = None;
+    while told != Some(1) && std::time::Instant::now() < end {
+        told = files(next(&mut inbox, Duration::from_secs(1))).or(told);
+    }
     sources.sync(&[], &mut Record::default());
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(told, Some(1), "the source tells that the file is gone");

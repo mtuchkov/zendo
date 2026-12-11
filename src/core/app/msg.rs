@@ -67,6 +67,12 @@ pub enum Msg {
     /// The watch of the folders of the documents did not start, for this reason: the look of
     /// each second goes on (FAIL-1, S75-7).
     WatchFailed(String),
+    /// The limit of the watches of the user stopped the watch of the folders of the tree: the
+    /// number of its folders, and the limit where the system tells it (FILES-104).
+    TreeWatchLimit { folders: usize, limit: Option<u64> },
+    /// The watch of the folders of the tree did not start, for this reason: the tree walks at its
+    /// interval (FAIL-1).
+    TreeWatchFailed(String),
     /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
     Backup { path: PathBuf, found: crate::core::app::conflicts::Found },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
@@ -83,6 +89,9 @@ pub enum Msg {
     OpenedOutside { target: String, failure: Option<String> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The text of the file `rel` at a base of the delta for the read `ticket`, with what the base
+    /// was (WORK-15, WORK-17).
+    BaseRead { rel: String, ticket: Ticket, read: Box<crate::docs::tree::base::AtBase> },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
     /// the blocks of its body; no blocks: it could not be read (DOC-9). `refused`: why a file that
     /// is there could not be read, without its name (S71-21, S71-28).
@@ -131,13 +140,17 @@ pub enum Msg {
     /// The answer of the light model to one question, or its error.
     ApiAnswer { question: crate::agent::api::Question, result: Result<String, String> },
     /// The changes of a worktree, for its recap.
-    WorktreeDiff { wt: PathBuf, diff: String },
+    WorktreeDiff { wt: PathBuf, diff: String, name: String, base: Option<String> },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
     /// The answer to a question about the checkouts of the forks.
     Forks(crate::core::app::forks::io::Told),
+    /// The answer to a question about the Codex config (CODEXCLI-6).
+    Codex(crate::core::codex_trust::Told),
     /// The folders in a folder of the repository.
     FoldersListed { parent: String, names: Vec<PathBuf> },
+    /// What git told for the base window (FILES-91 to FILES-95).
+    Base(crate::docs::tree::base::Answer),
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
     /// chat also the files that the text names (`Dropped`).
     Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>> },
@@ -218,11 +231,14 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",
             Msg::WatchFailed(_) => "WatchFailed",
+            Msg::TreeWatchLimit { .. } => "TreeWatchLimit",
+            Msg::TreeWatchFailed(_) => "TreeWatchFailed",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::NotesFailed { .. } => "NotesFailed",
             Msg::WasRead { .. } => "WasRead",
+            Msg::BaseRead { .. } => "BaseRead",
             Msg::LinkFound { .. } => "LinkFound",
             Msg::OpenedOutside { .. } => "OpenedOutside",
             Msg::DocumentOpened { .. } => "DocumentOpened",
@@ -248,7 +264,9 @@ impl Msg {
             Msg::WorktreeDiff { .. } => "WorktreeDiff",
             Msg::FilesListed { .. } => "FilesListed",
             Msg::Forks(_) => "Forks",
+            Msg::Codex(_) => "Codex",
             Msg::FoldersListed { .. } => "FoldersListed",
+            Msg::Base(_) => "Base",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::Dropped { .. } => "Dropped",
             Msg::ScreenText { .. } => "ScreenText",

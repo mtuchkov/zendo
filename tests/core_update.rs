@@ -525,10 +525,12 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
     let keyed = "matched by the key that it names: an answer for another key does not fill the field";
     let ordered = "a whole state that the next one replaces, in the order of the lane";
     let input = "an input of the terminal or of the loop, not the answer of a request";
-    let named: [(&str, &str); 61] = [
-        ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Board", event),
+    let named: [(&str, &str); 65] = [
+        ("Agent", event), ("ApiAnswer", keyed), ("ApiChecked", once), ("ApiFound", once), ("Backup", change), ("Base", keyed), ("Board", event),
         ("BoardStirred", "the news of the source of the message board: one thread tells each change of the journal and of the posts, in order"),
-        ("Clipboard", once), ("CommandFailed", change),
+        ("Clipboard", once),
+        ("Codex", "the answer of one start of Codex about the trust of the hooks of zendo in its config: it carries the start that waits for it, which goes on once"),
+        ("CommandFailed", change),
         ("ConfigSet", change),
         ("DeltaTold", "the answer of one press of the key: it adds its own text to the question once, and no field of a newer press takes its place"),
         ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
@@ -542,6 +544,8 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("ScreenText", "the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
         ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
+        ("TreeWatchFailed", "the news of the source of the tree: a watch that does not start is told once"),
+        ("TreeWatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the core asks once (FILES-104)"),
         ("UpdateFound", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
         ("WatchFailed", "the news of the source of the disk: a watch that does not start is told once"),

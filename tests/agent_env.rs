@@ -85,7 +85,7 @@ async fn agent_env_reaches_every_agent() {
 
     // A Claude Code session in a terminal of zendo, in the worktree.
     let script = "printf 'probe=%s:%s:%s\\n' \"$CLAUDE_CONFIG_DIR\" \"$FROM_ENVRC\" \"$HOME\"; sleep 5".to_string();
-    let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false });
+    let handoff = Some(Command { program: "/bin/sh".into(), args: vec!["-c".into(), script], claude: false, codex: None });
     let mut a = app_with(&wt, env.clone(), zendo::core::app::Programs { handoff, ..Default::default() });
     a.transcript(zendo::core::transcript::Msg::Session { key: session_key(0), id: "s1".into(), resumed: false });
     a.switch_session(0);

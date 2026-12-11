@@ -10,8 +10,8 @@ pub enum ForkAsk {
     /// The first number from `start` up whose worktree `.worktrees/<parent>-<n>` is not there,
     /// for the fork that `q` asks for in agent session `parent` (FORK-7).
     Number { parent: usize, start: usize, q: Question, scope: String },
-    /// Whether the checkout `dir` has changes that are not committed, before `then`.
-    Dirty { dir: PathBuf, then: Then },
+    /// Which of the checkouts `dirs` has changes that are not committed, before `then`.
+    Dirty { dirs: Vec<PathBuf>, then: Then },
     /// Whether an edit of a fork stays in its worktree (FORK-10).
     Edit(Box<ForkEdit>),
 }
@@ -21,8 +21,8 @@ pub enum ForkAsk {
 pub enum Told {
     /// The number of the fork; none when no number is left.
     Number { parent: usize, n: Option<usize>, q: Question, scope: String },
-    /// The checkout has changes that are not committed, or not.
-    Dirty { dirty: bool, then: Then },
+    /// The first checkout that has changes that are not committed; none: no checkout has them.
+    Dirty { dirty: Option<PathBuf>, then: Then },
     /// The edit goes outside the worktree of the fork, or it cannot be told.
     Edit { edit: Box<ForkEdit>, outside: bool },
 }
@@ -38,6 +38,9 @@ pub enum Then {
     Ask { session: usize, key: String, q: Question, scope: String },
     /// Close the fork of the tab `key` (FORK-19).
     CloseFork(String),
+    /// `/clear` in the chat of the thread `key` of agent session `session`, for Claude Code in its
+    /// terminal (FORK-23).
+    CliClear { session: usize, key: String },
 }
 
 impl Then {
@@ -45,7 +48,7 @@ impl Then {
     /// another session, does not confirm it.
     pub fn what(&self) -> String {
         match self {
-            Then::NewThread { session, .. } | Then::Ask { session, .. } => format!("new thread in {session}"),
+            Then::NewThread { session, .. } | Then::Ask { session, .. } | Then::CliClear { session, .. } => format!("new thread in {session}"),
             Then::CloseFork(key) => format!("close {key}"),
         }
     }
@@ -53,16 +56,19 @@ impl Then {
     /// The agent session and the thread that the action is for; none: a tab, which its key names.
     fn place(&self) -> Option<(usize, &str)> {
         match self {
-            Then::NewThread { session, key } | Then::Ask { session, key, .. } => Some((*session, key)),
+            Then::NewThread { session, key } | Then::Ask { session, key, .. } | Then::CliClear { session, key } => Some((*session, key)),
             Then::CloseFork(_) => None,
         }
     }
 
-    /// The checkout that the action looks at.
-    fn dir(&self, app: &App) -> Option<PathBuf> {
+    /// The checkouts that the action looks at: of the fork that closes, or of the zendo session
+    /// whose thread ends and of each of its forks, which close with it (HISTORY-12, FORK-21).
+    fn dirs(&self, app: &App) -> Vec<PathBuf> {
         match self {
-            Then::CloseFork(key) => crate::core::side_chats::fork_id(key).map(|id| checkout_of(app, id)),
-            Then::NewThread { session, .. } | Then::Ask { session, .. } => Some(checkout_of(app, *session)),
+            Then::CloseFork(key) => crate::core::side_chats::fork_id(key).map(|id| checkout_of(app, id)).into_iter().collect(),
+            Then::NewThread { session, .. } | Then::Ask { session, .. } | Then::CliClear { session, .. } => {
+                std::iter::once(*session).chain(forks_of(app, *session)).map(|id| checkout_of(app, id)).collect()
+            }
         }
     }
 }
@@ -87,15 +93,31 @@ pub fn checkout_of(app: &App, id: usize) -> PathBuf {
     if id == 0 { app.cfg.root.clone() } else { app.cfg.root.join(".worktrees").join(crate::board::ids::show(id)) }
 }
 
+/// The zendo session ids of the open forks of agent session `s`.
+pub fn forks_of(app: &App, s: usize) -> Vec<usize> {
+    app.agent.sides().of(s).iter().filter_map(|x| x.fork()).collect()
+}
+
 /// True when `then` may go on now: the user did the same action again within a few seconds.
-/// Else the runtime tells whether the checkout `dir` has changes that are not committed, and the
-/// action goes on at its answer, or waits for a second press (FORK-19, HISTORY-12).
-pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, dir: PathBuf, then: Then) -> bool {
+/// Else the runtime tells whether its checkouts have changes that are not committed, and the
+/// action goes on at its answer, or waits for a second press (FORK-19, FORK-21, HISTORY-12). A
+/// new thread does not start while a fork of its session runs in its terminal, as the fork does
+/// not close then (FORK-20).
+pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: Then) -> bool {
+    let running = then.place().and_then(|(s, _)| forks_of(app, s).into_iter().find(|id| crate::core::app::cli::fork_slot_running(app, *id).is_some()));
+    if let Some(id) = running {
+        if let Then::Ask { q, .. } = &then {
+            crate::core::app::side_chat::keep_typed(app, cmds, &q.shown);
+        }
+        crate::core::app::info::flash(app, format!("fork {} runs in its terminal: end it there first", crate::board::ids::show(id)));
+        return false;
+    }
     let press = crate::core::side_chats::Msg::Press { what: then.what(), at: app.now.instant };
     if crate::core::app::side_chat::sides_msg(app, cmds, press).iter().any(|o| matches!(o, crate::core::side_chats::Out::Again)) {
         return true;
     }
-    cmds.push(Cmd::Forks(ForkAsk::Dirty { dir, then }));
+    let dirs = then.dirs(app);
+    cmds.push(Cmd::Forks(ForkAsk::Dirty { dirs, then }));
     false
 }
 
@@ -103,7 +125,7 @@ pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, dir: PathBuf, th
 /// press; else it goes on now, as a second press. An action whose thread no longer shows, as the
 /// user went to another session or tab, does not go on: what the user typed goes back into the
 /// input of its thread.
-pub(crate) fn dirty_told(app: &mut App, cmds: &mut Commands, dirty: bool, then: Then) {
+pub(crate) fn dirty_told(app: &mut App, cmds: &mut Commands, dirty: Option<PathBuf>, then: Then) {
     if let Some((session, key)) = then.place().filter(|(s, k)| crate::core::app::side_info::side_session(app) != *s || crate::core::app::info::key(app) != *k) {
         if let Then::Ask { q, .. } = &then {
             crate::core::app::side_chat::input_of_key(app, cmds, key, crate::core::app::ComposerMsg::PutBack(q.shown.clone()));
@@ -112,11 +134,11 @@ pub(crate) fn dirty_told(app: &mut App, cmds: &mut Commands, dirty: bool, then: 
     }
     let pressed = crate::core::side_chats::Msg::Pressed { what: then.what(), at: app.now.instant };
     crate::core::app::side_chat::sides_msg(app, cmds, pressed);
-    if dirty {
+    if let Some(dir) = dirty {
         if let Then::Ask { q, .. } = &then {
             crate::core::app::side_chat::keep_typed(app, cmds, &q.shown);
         }
-        let what = then.dir(app).map_or_else(|| "the main checkout".into(), |d| rel_or(app, &d));
+        let what = rel_or(app, &dir);
         let again = crate::core::side_chats::CONFIRM.as_secs();
         return crate::core::app::info::flash(app, format!("{what} has changes that are not committed: do it again within {again} s to go on"));
     }
@@ -124,6 +146,7 @@ pub(crate) fn dirty_told(app: &mut App, cmds: &mut Commands, dirty: bool, then: 
         Then::NewThread { key, .. } => crate::core::app::chat_keys::new_thread(app, cmds, key),
         Then::Ask { q, scope, .. } => crate::core::app::chat::ask_question(app, cmds, q, scope),
         Then::CloseFork(key) => crate::core::app::forks::close_fork(app, cmds, &key),
+        Then::CliClear { .. } => crate::core::app::chat_keys::clear_in_cli(app, cmds),
     }
 }
 

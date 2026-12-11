@@ -50,6 +50,7 @@ enum Asked {
     Hashes(Ticket),
     Files(usize),
     Folders(String),
+    Base(crate::docs::tree::base::Ask),
     Recap(bool),
     Apis,
     ApiCheck,
@@ -89,6 +90,7 @@ impl Asked {
             Cmd::HashFiles { ticket, .. } => Asked::Hashes(*ticket),
             Cmd::ListFiles { session, .. } => Asked::Files(*session),
             Cmd::ListFolders { parent, .. } => Asked::Folders(parent.clone()),
+            Cmd::Base(ask) => Asked::Base(ask.clone()),
             Cmd::RecapInput { auto, .. } => Asked::Recap(*auto),
             Cmd::FindApi { .. } => Asked::Apis,
             Cmd::CheckApi(_) => Asked::ApiCheck,
@@ -125,6 +127,12 @@ impl Asked {
             Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
             Asked::Config(setting) => Msg::ConfigSet { setting, failure: Some(error) },
             Asked::Keys(word) => Msg::KeysWritten { word, result: Err(error) },
+            Asked::Base(ask) => Msg::Base(ask.failed(error)),
+            // WORK-17: the delta says why it has no base, and shows no new file.
+            Asked::Read(crate::core::app::Why::DeltaHead(rel, ticket)) => {
+                let said = crate::docs::tree::base::BaseSaid { base: None, missing: None, unread: Some(error) };
+                Msg::BaseRead { rel, ticket, read: Box::new(crate::docs::tree::base::AtBase { text: None, said }) }
+            }
             Asked::Api(question) => Msg::ApiAnswer { question, result: Err(error) },
             Asked::Chip(session, ticket, label) => Msg::ChipOpened { session, ticket, label, opened: crate::docs::disk::Opened::Failed(error) },
             // The structure file with a reason why it does not read (FAIL-1).
@@ -161,7 +169,7 @@ impl Asked {
             Asked::Board((offset, file), again) => Msg::Board(Box::new(crate::core::app::BoardNews { file, offset, again, ..Default::default() })),
             // The tree waits for the answer of its scan: no rows, and the failure where the
             // changes of a worktree show theirs.
-            Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)) })),
+            Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)), made: Default::default(), against: None })),
             _ => return None,
         })
     }
