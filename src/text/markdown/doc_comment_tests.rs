@@ -187,3 +187,26 @@ fn a_block_comment_with_no_stars_keeps_the_indent_of_its_code() {
     let r = comment(&["/**", "    Doc.", "    ```", "    if a {", "        b();", "    }", "    ```", "*/"]);
     assert_eq!(texts(&r)[..5], ["│ Doc.", "│", "│   if a {", "│       b();", "│   }"]);
 }
+
+// FILES-118: in an item of a list, code is indented by four spaces more than the text of the item,
+// as CommonMark reads it: it keeps its lines as code with the rest of their indent, and its `*` is
+// no emphasis.
+#[test]
+fn code_in_an_item_of_a_list_is_code() {
+    let r = comment(&["/// - item", "///", "///         let a = *b * c;", "///", "///     more of the item"]);
+    assert_eq!(r.code, [false, false, true, false, false], "{:#?}", texts(&r));
+    assert_eq!(texts(&r)[2], "│     let a = *b * c;", "two columns past the four of the item");
+    assert_eq!(r.starts[2], Some((2, 10)), "the row starts after the indent of the item and of the code");
+}
+
+// NOTE-46, FILES-118: a multiline table whose row has an empty first cell, a deep line after the
+// blank line between rows, stays one table: no line of it is code.
+#[test]
+fn a_multiline_table_with_an_empty_first_cell_stays_a_table() {
+    let lines = ["/// -------------------------", "/// Key      What it does", "/// -------- ----------------", "/// `g d`    Go to the", "///          definition.", "///", "///          The uses.", "/// -------------------------"];
+    let r = comment(&lines);
+    assert!(r.code.iter().all(|c| !c), "{:#?}", texts(&r));
+    let text = texts(&r);
+    assert_eq!(text.iter().filter(|t| t.starts_with("│ ┌")).count(), 1, "{text:#?}");
+    assert!(text.iter().any(|t| t.contains("The uses.")) && text.last().is_some_and(|t| t.starts_with("│ └")), "{text:#?}");
+}

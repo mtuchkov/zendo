@@ -279,6 +279,25 @@ fn an_edit_inside_a_comment_renders_as_the_whole() {
     assert_eq!(k.text(), commented(&lines, one(1..5)).text());
 }
 
+// BUDGET-1, FILES-111: an edit of a file with many comments reads the marks of no comment but the
+// ones that the edit can join, as a key in write mode, where the comments do not show.
+#[test]
+fn an_edit_reads_the_marks_of_the_comments_it_can_join() {
+    let mut lines: Vec<String> = (0..3000).map(|i| if i % 10 < 3 { format!("/// Doc {i}.") } else { format!("let x{i} = {i};") }).collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let mut k = commented(&refs, runs(&lines));
+    k.show_comments(false, Some(0..60));
+    lines.remove(1503);
+    let before = super::marks_read();
+    k.update(&src(&lines.iter().map(String::as_str).collect::<Vec<_>>()), 100, Some(60));
+    assert!(super::marks_read() - before <= 10, "the marks read: {}", super::marks_read() - before);
+    lines.remove(1501);
+    let before = super::marks_read();
+    k.update(&src(&lines.iter().map(String::as_str).collect::<Vec<_>>()), 100, Some(60));
+    assert!(super::marks_read() - before <= 10, "the marks read: {}", super::marks_read() - before);
+    assert_eq!(k.comments().0[150], 1500..1502, "the parts of a comment that the edit took a line out of");
+}
+
 /// The comments of documentation of `lines` as the server marks them: each run of lines that
 /// start with `///` or `//!`.
 fn runs(lines: &[String]) -> Vec<Range<usize>> {

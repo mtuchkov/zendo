@@ -9,8 +9,9 @@ use super::change::Change;
 use super::*;
 use std::ops::Range;
 
-/// The lines of the comments of documentation, sorted and apart, whether they show, and the
-/// version of the text that the server gave them for.
+/// The lines of the comments of documentation, sorted, with no line in two of them, whether they
+/// show, and the version of the text that the server gave them for. Two comments touch only where
+/// the kind of their marks changes.
 #[derive(Clone, Debug)]
 pub(super) struct Docs {
     lines: Vec<Range<usize>>,
@@ -51,10 +52,24 @@ fn joined(mut lines: Vec<Range<usize>>) -> Vec<Range<usize>> {
     lines
 }
 
+thread_local! {
+    /// The lines whose mark the cuts of the comments of this thread read: a test counts the work.
+    static MARKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The lines whose mark the cuts of the comments of this thread read so far (BUDGET-1).
+#[cfg(test)]
+pub(super) fn marks_read() -> usize {
+    MARKS.get()
+}
+
 /// The comments `lines` of the text `src`, cut where the kind of the mark of their lines changes:
 /// each kind documents another thing, as the module or the item below (FILES-111).
-fn by_kind(lines: Vec<Range<usize>>, src: &(impl super::table_find::Source + ?Sized)) -> Vec<Range<usize>> {
-    let opener = |i: usize| src.line(i).and_then(super::doc_comment::opener);
+fn by_kind(lines: impl IntoIterator<Item = Range<usize>>, src: &(impl super::table_find::Source + ?Sized)) -> Vec<Range<usize>> {
+    let opener = |i: usize| {
+        MARKS.set(MARKS.get() + 1);
+        src.line(i).and_then(super::doc_comment::opener)
+    };
     let cut = |r: Range<usize>| {
         let mut kind = opener(r.start);
         let cuts: Vec<usize> = (r.start + 1..r.end).filter(|&i| opener(i).is_some_and(|k| kind.replace(k) != Some(k))).collect();
@@ -158,8 +173,20 @@ impl Kept {
         }
         let moved = |l: usize| l - old_end + new_end;
         let parts = |r: &Range<usize>| [r.start..r.end.min(same), moved(r.start.max(old_end))..moved(r.end.max(old_end))];
-        let text = super::walk::Spliced { old: &self.src, same, lines, old_end };
-        self.docs.lines = by_kind(joined(self.docs.lines.iter().flat_map(parts).collect()), &text);
+        let mut parts: Vec<Range<usize>> = self.docs.lines.iter().flat_map(parts).filter(|r| !r.is_empty()).collect();
+        // Only the part that ends at the change and the part after it can touch now: the others
+        // were cut already, and move (BUDGET-1).
+        let i = parts.partition_point(|r| r.end < same);
+        if let [a, b, ..] = &parts[i..]
+            && a.end == same
+            && b.start == same
+            && same == new_end
+        {
+            let text = super::walk::Spliced { old: &self.src, same, lines, old_end };
+            let cut = by_kind(std::iter::once(a.start..b.end), &text);
+            parts.splice(i..i + 2, cut);
+        }
+        self.docs.lines = parts;
     }
 
     /// The lines `lines` of the same text render again from the states at their starts, as an edit

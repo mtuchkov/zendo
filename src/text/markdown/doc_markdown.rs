@@ -1,7 +1,9 @@
 //! The markdown of a comment of documentation (FILES-111, FILES-118): the text of each line with no
 //! comment marks, the lines of the blocks of code that four spaces indent, as CommonMark and rustdoc
-//! read them, and no first or last line of only marks.
+//! read them, also in an item of a list and not in a table, and no first or last line of only
+//! marks.
 use super::super::fence::is_fence;
+use super::super::table_find::Finder;
 use super::super::{Mark, bullet};
 use super::strip;
 
@@ -14,36 +16,52 @@ pub(super) struct Md {
     pub(super) code: bool,
 }
 
-/// Where the scan of the markdown of a comment is: in a fence, in an indented block of code, after
-/// a blank line, in a list.
+/// Where the scan of the markdown of a comment is: in a fence, in an indented block of code and
+/// its indent, after a blank line, in an item of a list and the indent of its text.
 struct Scan {
     fence: bool,
-    code: bool,
+    code: Option<usize>,
     blank: bool,
-    list: bool,
+    list: Option<usize>,
 }
 
-/// Whether the text `text` is indented by four spaces or a tab.
-fn deep(text: &str) -> bool {
-    !text.trim().is_empty() && (text.starts_with("    ") || text.starts_with('\t'))
+/// The columns of the indent of the text `text`, a tab four of them; none for a blank text.
+fn columns(text: &str) -> Option<usize> {
+    let lead = text.chars().take_while(|c| c.is_whitespace()).map(|c| if c == '\t' { 4 } else { 1 }).sum();
+    (!text.trim().is_empty()).then_some(lead)
+}
+
+/// The text `text` with no more than `n` columns of its indent.
+fn dedent(text: &str, n: usize) -> &str {
+    let mut cols = 0;
+    let mut stop = |c: char| {
+        let past = cols >= n || !c.is_whitespace();
+        cols += if c == '\t' { 4 } else { 1 };
+        past
+    };
+    &text[text.char_indices().find(|(_, c)| stop(*c)).map_or(text.len(), |(i, _)| i)..]
 }
 
 impl Scan {
-    /// Whether the line `text` is a line of a block of code that four spaces indent: after a blank
-    /// line or in such a block, out of a fence and out of a list, whose indented lines go on with
-    /// its item; a blank line in the block is a line of it when `more`, a deep line comes after it
-    /// before any other text. The scan takes the line in.
-    fn indented(&mut self, text: &str, more: bool) -> bool {
+    /// The indent that a line of a block of code takes away when the line `text` is one: four
+    /// columns, and in an item of a list four more than the text of the item, as CommonMark and
+    /// rustdoc read it. A block opens after a blank line, out of a fence; a blank line in it is a
+    /// line of it when the next line with text after it, of the indent `next`, is of the block too.
+    /// No block opens in a `table`. The scan takes the line in.
+    fn indented(&mut self, text: &str, next: Option<usize>, table: bool) -> Option<usize> {
         let blank = text.trim().is_empty();
-        let opens = deep(text) && (self.code || (self.blank && !self.list));
-        let code = !self.fence && (opens || (blank && self.code && more));
-        let prose = !code && !blank && !self.fence;
-        if prose && bullet(text.trim_start()).is_some() {
-            self.list = true;
+        let need = self.code.unwrap_or(self.list.map_or(4, |item| item + 4));
+        let deep = columns(text).is_some_and(|c| c >= need);
+        let opens = deep && (self.code.is_some() || self.blank);
+        let goes_on = blank && self.code.is_some() && next.is_some_and(|c| c >= need);
+        let code = (!self.fence && !table && (opens || goes_on)).then_some(need);
+        let prose = code.is_none() && !blank && !self.fence && !table;
+        if let Some(rest) = bullet(text.trim_start()).filter(|_| prose) {
+            self.list = Some(text.chars().count() - rest.chars().count());
         } else if prose && self.blank && !text.starts_with([' ', '\t']) {
-            self.list = false;
+            self.list = None;
         }
-        if !code && is_fence(text) {
+        if code.is_none() && !table && is_fence(text) {
             self.fence = !self.fence;
         }
         (self.code, self.blank) = (code, blank);
@@ -80,17 +98,23 @@ pub(super) fn markdown(src: &[(String, Mark)], block: bool) -> Vec<Md> {
     let indent = |l: &str| l.chars().take_while(|c| c.is_whitespace()).count();
     let common = src.iter().map(|(l, _)| l.as_str()).filter(|l| block && bare(l)).map(indent).min();
     let texts: Vec<(&str, usize)> = src.iter().map(|(l, _)| text_of(l, block, common)).collect();
-    // For each line, whether the next line with text after it is deep.
-    let mut more = vec![false; texts.len()];
-    texts.iter().enumerate().rev().fold(false, |next, (i, (t, _))| {
-        more[i] = next;
-        if t.trim().is_empty() { next } else { deep(t) }
+    // For each line, the indent of the next line with text after it.
+    let mut next = vec![None; texts.len()];
+    texts.iter().enumerate().rev().fold(None, |after, (i, (t, _))| {
+        next[i] = after;
+        columns(t).or(after)
     });
-    let mut scan = Scan { fence: false, code: false, blank: true, list: false };
-    let out = texts.iter().zip(more).enumerate().map(|(i, (&(text, skip), more))| {
-        let code = scan.indented(text, more);
-        let body = text.strip_prefix("    ").or_else(|| text.strip_prefix('\t')).filter(|_| code).unwrap_or(text);
-        Md { text: body.to_string(), line: i, skip: skip + text.chars().count() - body.chars().count(), code }
+    let strs: Vec<&str> = texts.iter().map(|t| t.0).collect();
+    let (mut finder, mut table_end) = (Finder::default(), 0);
+    let mut scan = Scan { fence: false, code: None, blank: true, list: None };
+    let out = texts.iter().zip(next).enumerate().map(|(i, (&(text, skip), next))| {
+        // A table that starts at a line of text with no indent of code holds its lines (NOTE-46).
+        if i >= table_end && !scan.fence && columns(text).is_some_and(|c| c < 4) {
+            table_end = finder.find(&strs[..], i, false).map_or(0, |m| i + m.parts.len());
+        }
+        let code = scan.indented(text, next, i < table_end);
+        let body = code.map_or(text, |n| dedent(text, n));
+        Md { text: body.to_string(), line: i, skip: skip + text.chars().count() - body.chars().count(), code: code.is_some() }
     });
     let mut out: Vec<Md> = out.collect();
     let marks = |l: &Md| l.text.trim().is_empty() && !l.code;
