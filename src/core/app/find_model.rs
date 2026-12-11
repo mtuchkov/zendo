@@ -112,6 +112,11 @@ impl Find {
         self.meta.get(path)
     }
 
+    /// The files whose title the model asked the runtime for while the panel is open.
+    pub fn asked(&self) -> &std::collections::BTreeSet<PathBuf> {
+        &self.asked
+    }
+
     pub fn mark(&self) -> Option<&regex::Regex> {
         self.mark.as_ref()
     }

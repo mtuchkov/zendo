@@ -122,3 +122,26 @@ fn find_shows_no_backup_of_zendo() {
     assert_eq!(paths(&hits, &root), ["docs/a.md"]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// FIND-67: the walk lists every file of a large tree, in the order of the paths component by
+// component, with no limit on the number of files.
+#[test]
+fn the_walk_lists_every_file() {
+    let names: Vec<String> = (0..300).map(|i| format!("d{}/f{i:04}.md", i % 7)).chain(["a/b.md".into(), "a-c.md".into()]).collect();
+    let files: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), "")).collect();
+    let root = dir("walk-all", &files);
+    let walked: Vec<String> = walk(std::slice::from_ref(&root)).iter().map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect();
+    assert_eq!(walked.len(), names.len(), "every file");
+    assert_eq!(walked.get(..2), Some(&["a/b.md".to_string(), "a-c.md".to_string()][..]), "a/b.md comes before a-c.md");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FIND-67: the code of the walk has no limit on the number of files: a tree large enough to reach a
+// limit would cost a test seconds, so the test reads the walk itself.
+#[test]
+fn the_code_of_the_walk_has_no_limit() {
+    let src = include_str!("grep.rs");
+    let start = src.find("pub fn walk(").expect("the walk");
+    let body = &src[start..src[start..].find("\n}\n").map_or(src.len(), |e| start + e)];
+    assert!(!body.contains(".take(") && !body.contains("MAX_FILES"), "no limit in the walk:\n{body}");
+}

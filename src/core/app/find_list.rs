@@ -128,31 +128,34 @@ fn recent_rows(app: &App) -> Vec<(Vec<FindMode>, Row)> {
     recent.chain(notes).collect()
 }
 
-/// The files whose path has every word, or matches the expression; recent files first (FIND-9,
-/// FIND-45).
+/// The files whose path has every word, or matches the expression; recent files first, then by
+/// path; the limit of each mode cuts after this sort (FIND-9, FIND-45, FIND-61).
 fn path_rows(app: &App, q: &str, w: &Wanted) -> Vec<(FindMode, Row)> {
     let Some(files) = app.docs.files().find().files() else { return Vec::new() };
     let re = app.docs.files().find().regex().then(|| regex::RegexBuilder::new(q).case_insensitive(true).build().ok()).flatten();
     let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
     let hit = |p: &str| re.as_ref().map_or_else(|| words.iter().all(|w| p.to_lowercase().contains(w.as_str())), |r| r.is_match(p));
-    let rank = |rel: &str| app.state.recent.iter().position(|o| o.path == rel).unwrap_or(RECENT);
+    let recent: std::collections::HashMap<&str, usize> = app.state.recent.iter().enumerate().map(|(i, o)| (o.path.as_str(), i)).collect();
+    let mut found: Vec<(usize, &PathBuf)> =
+        files.iter().map(|p| (shown_path(app, p), p)).filter(|(s, _)| hit(s)).map(|(s, p)| (recent.get(s.as_str()).copied().unwrap_or(RECENT), p)).collect();
+    // The walk lists the files by path, so a stable sort by the place in the recent files keeps
+    // the order of the paths among equals.
+    found.sort_by_key(|(place, _)| *place);
     let mut per_kind = [0usize; 3];
     let mut out = Vec::new();
-    for p in files {
-        let shown = shown_path(app, p);
-        if !hit(&shown) {
-            continue;
-        }
+    for (place, p) in found {
         let kind = find_kind(app, p);
         let n = &mut per_kind[kind as usize];
+        if *n >= BY_PATH {
+            continue;
+        }
         // A code file shows when it is text. One that the model does not know yet has a
-        // place in the count, and its row comes with the answer of the runtime.
+        // place in the count, and its row comes with the answer of the runtime; only the files
+        // within the limit ask for it.
         let text = if kind == FindMode::Code { find_meta(app, p, w).map(|(_, text)| text) } else { Some(true) };
-        if *n < BY_PATH && text != Some(false) {
-            *n += 1;
-            if text == Some(true) {
-                out.push((kind, Row { path: p.clone(), key: (0, rank(&shown), Reverse(0)), at: None, snippets: Vec::new() }));
-            }
+        *n += usize::from(text != Some(false));
+        if text == Some(true) {
+            out.push((kind, Row { path: p.clone(), key: (0, place, Reverse(0)), at: None, snippets: Vec::new() }));
         }
     }
     out
