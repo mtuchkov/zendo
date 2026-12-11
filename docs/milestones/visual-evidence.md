@@ -6,7 +6,7 @@ parent: "tea-architecture.md"
 version: "0.150.9"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests. Revised on 2026-12-11 after the boyscout review: EVID-31 moves out of scope, because no snapshot exists here to check, and the acceptance of the fix prompt names the rule of AGENTS.md, not EVID-31."
+note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests. Revised on 2026-12-11 after the boyscout review: EVID-31 moves out of scope, because no snapshot exists here to check, and the acceptance of the fix prompt names the rule of AGENTS.md, not EVID-31. Revised on 2026-12-11: the open item of the time of the snapshot tests is closed by the Measurement of the next milestone."
 ---
 
 # Milestone: visual evidence, the comments before the snapshots

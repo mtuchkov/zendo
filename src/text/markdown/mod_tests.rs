@@ -217,6 +217,21 @@ fn a_long_word_renders_its_starts_in_linear_time() {
     assert!(starts.windows(2).all(|w| w[0] < w[1]), "each row starts after the row before");
 }
 
+/// The time of the read render and of the live render of `src` (BUDGET-1). The shortest of seven
+/// runs of each: a loaded machine makes a run longer, never shorter, and a render that is not
+/// linear is long in each run. The runs of the two alternate, so that a burst of load slows both,
+/// not one of them.
+fn read_and_live(src: &[(String, Mark)]) -> (std::time::Duration, std::time::Duration) {
+    let once = |live: bool| {
+        let started = std::time::Instant::now();
+        let _ = if live { render_live(src, 80, &THEMES[0], None) } else { render(src, 80, &THEMES[0], true) };
+        started.elapsed()
+    };
+    let runs: Vec<_> = (0..7).map(|_| (once(false), once(true))).collect();
+    let shortest = |pick: fn(&(std::time::Duration, std::time::Duration)) -> std::time::Duration| runs.iter().map(pick).min().unwrap_or_default();
+    (shortest(|r| r.0), shortest(|r| r.1))
+}
+
 // BUDGET-1: a quote line with a pasted image in write mode costs about what read mode costs: the
 // far look scans, and makes no index for a source it reads only a few times.
 #[test]
@@ -227,16 +242,7 @@ fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
     let word = format!("> {image}\n");
     for text in [link, word] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of seven runs of each: a loaded machine
-        // makes a run longer, never shorter, and a render that is not linear is long in each run.
-        // The runs of the two alternate, so that a burst of load slows both, not one of them.
-        let once = |live: bool| {
-            let started = std::time::Instant::now();
-            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-            started.elapsed()
-        };
-        let runs: Vec<(std::time::Duration, std::time::Duration)> = (0..7).map(|_| (once(false), once(true))).collect();
-        let (read, live) = (runs.iter().map(|r| r.0).min().unwrap_or_default(), runs.iter().map(|r| r.1).min().unwrap_or_default());
+        let (read, live) = read_and_live(&src);
         assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
     }
 }
@@ -281,16 +287,7 @@ fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
     let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
     for text in [links, ends] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of seven runs of each: a loaded machine
-        // makes a run longer, never shorter, and a render that is not linear is long in each run.
-        // The runs of the two alternate, so that a burst of load slows both, not one of them.
-        let once = |live: bool| {
-            let started = std::time::Instant::now();
-            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-            started.elapsed()
-        };
-        let runs: Vec<(std::time::Duration, std::time::Duration)> = (0..7).map(|_| (once(false), once(true))).collect();
-        let (read, live) = (runs.iter().map(|r| r.0).min().unwrap_or_default(), runs.iter().map(|r| r.1).min().unwrap_or_default());
+        let (read, live) = read_and_live(&src);
         assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
     }
 }
