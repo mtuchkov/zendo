@@ -1,0 +1,193 @@
+pr = 164
+reviewed = "58d5bd49705764d33de1851ac181168326a8c5cd"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "tea"
+severity = "low"
+rule = "COMP-3, COMP-7"
+where = "src/core/app/chat_follow.rs:145"
+summary = "The chat view laid the rows of the transcript itself, a change of the model of its sibling."
+fix = "The view reads the threads only; a fit, a step of the scroll and the read of a selection return Settle, and the agent group lays the rows and answers Settled."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "high"
+rule = "Documentation and requirement authority: the decision of the user"
+where = "docs/zendo/panes/transcript-follow.md:48"
+summary = "PANES-60 delayed one new row by 200 ms, against the decision of issue 153 that one row moves at once."
+fix = "The user chose that one row comes in at the next timer message; PANES-60 and its test say so."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "medium"
+rule = "Documentation and requirement authority: status and approval"
+where = "docs/zendo/panes/transcript-selection.md:2"
+summary = "The new text of PANES-58 had no approval inside an implemented document."
+fix = "The user approved it; revision, date and note record it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "Specification template: requirements state behavior, not mechanism or tests"
+where = "docs/zendo/panes/transcript-follow.md:88"
+summary = "PANES-65 described the mechanism, and the document ended with a list of tests."
+fix = "PANES-65 states what the screen shows; the list of tests went; the mechanism stays in the code comments."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "Each new behavior has a requirement"
+where = "docs/zendo/panes/transcript-follow.md:33"
+summary = "A pane of no rows ended the scroll with no requirement."
+fix = "PANES-67 covers a pane of no rows, and its test names it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "Specification template: acceptance tests of architecturally significant requirements"
+where = "docs/zendo/panes/transcript-follow.md:67"
+summary = "An acceptance test verified PANES-66, a detailed requirement."
+fix = "PANES-66 is architecturally significant."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "Documentation: links and consistency"
+where = "docs/zendo/panes/transcript-follow.md:40"
+summary = "What stops the scroll cited PANES-58, not PANES-61."
+fix = "It cites PANES-61 and PANES-58."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "EARS: the system shall"
+where = "docs/zendo/panes/transcript-follow.md:85"
+summary = "PANES-62 and PANES-65 had another subject than the system."
+fix = "Both have the system as their subject."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "tea"
+severity = "low"
+rule = "COMP-4"
+where = "src/core/app/chat_settle.rs:141"
+summary = "A test method of the view played its parent inside the component."
+fix = "A free function in chat_settle_tests.rs plays the parent in the order of the agent group."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "tea"
+severity = "low"
+rule = "COMP-4"
+where = "src/core/agent/view.rs:9"
+summary = "The parent side of the protocol had no unit test."
+fix = "The agent group has a test that it lays the rows that the view asks for."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "tea"
+severity = "low"
+rule = "TICKET-1, COMP-6"
+where = "src/core/app/chat_settle.rs:55"
+summary = "A round that waits for its answer could go stale and take up a fit of the past."
+fix = "Every message but Settled drops the round; a test checks it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "EARS: one subject, testable"
+where = "docs/zendo/panes/transcript-follow.md:49"
+summary = "PANES-61 had a second subject, and the second clause of PANES-65 could not be tested."
+fix = "Both reworded with the system as subject and a testable clause."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "Code: unit tests in a *_tests.rs file"
+where = "src/core/app/chat_settle.rs:138"
+summary = "A test helper lived in a production file."
+fix = "It moved into chat_settle_tests.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "low"
+rule = "Tests: tests name the requirements that they verify"
+where = "src/core/ui/thread_count_tests.rs:182"
+summary = "Two tests of a view at the end named PANES-58, which excludes a view at the end."
+fix = "They no longer name PANES-58."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "tea"
+severity = "low"
+rule = "COMP-3, COMP-7"
+where = "src/core/agent_tests.rs:98"
+summary = "The test of the group did not check that it answers Settled."
+fix = "A thread whose fit needs more than one round, and a second fit that lays nothing."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "low"
+rule = "Tests: tests name the requirements that they verify; each behavior has a requirement"
+where = "src/core/ui/thread_count_tests.rs:182"
+summary = "A view at the end that stays at the end while the counts arrive had no requirement."
+fix = "PANES-68, and both tests name it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "low"
+rule = "Commits: Requirement changes"
+where = "pull request 164, description"
+summary = "The section Requirement changes had no item for PANES-68."
+fix = "The item was added."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "requirements"
+severity = "medium"
+rule = "Boyscout review: run the skill again after a change of docs/"
+where = ".boyscout/pr-164.boyscout:2"
+summary = "The record of the approval of transcript-follow.md changed docs/ after the reviewed commit."
+fix = "A pass of both parts on the new commit, which is now the reviewed one."
+outcome = "fixed"
