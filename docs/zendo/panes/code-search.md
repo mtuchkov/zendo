@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "code-keys.md"
 next: "code-occurrences.md"
 level: "the Symbols tab of the find panel: the uses, the implementations and the calls of a name, and the symbols of the project, from the language server"
-note: "From the request of the user on 2026-12-11 in chat: the other searches of a language server, beyond the definition, the type, the implementations and the uses, are needed too. On 2026-12-11 the user decided: the places of a search of code show in the find panel, in a tab Symbols that only code opens, and a button adds the symbols of the dependencies, off by default. Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that `code.references`, `code.callers` and `code.callees` open the Symbols tab only with more than one place, as `code.implementations` does (NAV-29, NAV-41); that the row of a plain use shows `·`, the name, the text of its line and its place (NAV-42); and that only the first indexing of the server holds the tab back (NAV-35)."
+note: "From the request of the user on 2026-12-11 in chat: the other searches of a language server, beyond the definition, the type, the implementations and the uses, are needed too. On 2026-12-11 the user decided: the places of a search of code show in the find panel, in a tab Symbols that only code opens, and a button adds the symbols of the dependencies, off by default. Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that `code.references`, `code.callers` and `code.callees` open the Symbols tab only with more than one place, as `code.implementations` does (NAV-29, NAV-41); that the row of a plain use shows `·`, the name, the text of its line and its place (NAV-42); and that only the first indexing of the server holds the tab back (NAV-35). Implemented in zendo 0.163.0."
 ---
 
 # Searches of code

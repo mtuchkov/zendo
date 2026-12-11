@@ -6,7 +6,9 @@ mod common;
 use common::{WITHIN, wait_for_async, wait_until};
 use serde_json::{Value, json};
 use std::path::Path;
-use zendo::lsp::client::{self, Limits, Start};
+use zendo::core::lsp::LIMITS;
+use zendo::lsp::client::{self, Start};
+use zendo::runtime::lsp_client;
 
 fn log(dir: &Path) -> Vec<Value> {
     let text = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
@@ -29,7 +31,7 @@ async fn end_all_ends_the_groups_of_the_servers() {
     let script = json!({"deaf": true, "no_exit": true, "child": true, "log": dir.join("log")});
     std::fs::write(dir.join("script.json"), script.to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), dir.join("script.json").display().to_string()];
-    let (server, _events) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits: Limits::default(), options: None });
+    let (server, _events) = lsp_client::start(Start { language: "rust".into(), command, root: dir.clone(), limits: LIMITS, options: None });
     let pids = wait_for_async("the mock, deaf, and its program run", || {
         let lines = log(&dir);
         let pid = lines.iter().find_map(|m| m["pid"].as_u64());
@@ -40,7 +42,7 @@ async fn end_all_ends_the_groups_of_the_servers() {
         }
     })
     .await;
-    client::end_all();
+    lsp_client::end_all();
     wait_until(&format!("the end of the group of the server: {pids:?}"), || !pids.iter().any(|p| runs(*p)));
     drop(server);
     a_server_that_starts_after_the_end_ends_at_once(&dir).await;
@@ -54,7 +56,7 @@ async fn a_server_that_starts_after_the_end_ends_at_once(dir: &Path) {
     let script = json!({"no_exit": true, "child": true, "log": late.join("log")});
     std::fs::write(late.join("script.json"), script.to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), late.join("script.json").display().to_string()];
-    let (_server, mut events) = client::start(Start { language: "rust".into(), command, root: late.clone(), limits: Limits::default(), options: None });
+    let (_server, mut events) = lsp_client::start(Start { language: "rust".into(), command, root: late.clone(), limits: LIMITS, options: None });
     let end = tokio::time::timeout(WITHIN, async {
         while let Some(event) = events.recv().await {
             if matches!(event, client::Event::Ended { .. }) {

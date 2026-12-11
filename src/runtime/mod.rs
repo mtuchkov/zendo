@@ -27,6 +27,8 @@ pub mod range_scan;
 pub mod range_read;
 pub mod pointer;
 mod perform_files;
+mod link_resolve;
+pub mod disk_look;
 mod perform_forks;
 mod perform_backup;
 mod perform_board;
@@ -34,6 +36,7 @@ mod tab_whose;
 pub mod services;
 pub mod sources;
 pub mod tree_git;
+pub(crate) mod tree_walk;
 pub mod tree_git_base;
 pub mod tree_git_read;
 mod tree_git_submodule;
@@ -41,6 +44,7 @@ pub(crate) mod tree_watch;
 mod tree_watching;
 pub(crate) mod tree_watcher;
 pub mod terminal;
+pub mod lsp_client;
 pub mod lsp_servers;
 /// The folders of the tests: a test helper of the crate, not of the runtime; the integration
 /// tests name it here.

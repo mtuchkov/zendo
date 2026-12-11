@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "code-requests.md"
 next: "code-keys.md"
 level: "the hover in code: when the type and the documentation of a name show, where, and when they go"
-note: "From the request of the user on 2026-12-10 in chat: as in VS Code, the type and the documentation of a name show when the mouse pointer rests on it. Approved by the user on 2026-12-10 in chat. Revision 2: on 2026-12-11 the user decided in chat the rules of the hover that zendo already follows (NAV-43 to NAV-49, and NAV-14 for a hover of `code.hover`), and that only the first indexing of the server holds the hover back (NAV-40)."
+note: "From the request of the user on 2026-12-10 in chat: as in VS Code, the type and the documentation of a name show when the mouse pointer rests on it. Approved by the user on 2026-12-10 in chat. Revision 2: on 2026-12-11 the user decided in chat the rules of the hover that zendo already follows (NAV-43 to NAV-49, and NAV-14 for a hover of `code.hover`), and that only the first indexing of the server holds the hover back (NAV-40). Implemented in zendo 0.163.0."
 ---
 
 # Hover in code

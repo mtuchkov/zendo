@@ -1,7 +1,6 @@
 //! The scans of the file tree. A scan is a value: the tree says which files it needs, the runtime
 //! walks the disk or asks git away from the UI loop, and the tree takes the answer only if it
 //! still waits for it (ADR 0009, ADR 0028, FILES-79).
-use super::walk::{Walk, Walked};
 use super::worktree::Change;
 use super::*;
 
@@ -45,21 +44,6 @@ pub struct Scanned {
     pub made: Made,
     /// The base that the changes count from: the chosen one, or the default (FILES-96).
     pub against: Option<String>,
-}
-
-/// Does a scan, without what the view makes of its files, with the walk and what it found: the
-/// folders that a watch follows (FILES-102). The changed view walks its worktree only when
-/// `folders` asks for them; its changes come from git, which `runtime::tree_git` asks and adds.
-pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walked)>) {
-    let changed = matches!(scan.want, Want::Changes { .. });
-    let walk = Walk::of(&scan).filter(|_| folders || !changed);
-    let walked = walk.as_ref().map(Walk::all);
-    let (files, dirs) = match (&walk, &walked) {
-        (Some(walk), Some(walked)) if !changed => (walked.files.clone(), walk.dirs(walked)),
-        _ => (Vec::new(), Vec::new()),
-    };
-    let found = Scanned { notes_files: notes_of(&scan), named_files: named_of(&scan), files, dirs, changes: None, made: Made::default(), against: None, scan };
-    (found, walk.zip(walked))
 }
 
 /// The markdown files of the notes folder of `scan`, relative to it (FILES-25).

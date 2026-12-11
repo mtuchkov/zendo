@@ -88,5 +88,5 @@ impl Comments {
 }
 
 #[cfg(test)]
-#[path = "code_comments_model_tests.rs"]
+#[path = "comments_tests.rs"]
 mod tests;

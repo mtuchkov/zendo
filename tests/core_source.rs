@@ -20,8 +20,10 @@ mod writes;
 /// The code that becomes the core.
 const CORE: [&str; 1] = ["src/core"];
 
-/// The models outside the core that the core is to use: data and pure functions, as the core.
-const MODELS: [&str; 1] = ["src/text/windows"];
+/// The models outside the core that the core is to use: data and pure functions, as the core. The
+/// values of the language servers and of links, and the choice of a server, are among them; the
+/// runtime does their IO (`runtime::lsp_client`, `runtime::link_resolve`).
+const MODELS: [&str; 4] = ["src/text/windows", "src/lsp/client.rs", "src/lsp/choice.rs", "src/docs/link_find.rs"];
 
 /// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
 /// the environment, the clipboard, and the functions of the services that read or write.
@@ -69,10 +71,12 @@ fn code(folders: &[&str]) -> Vec<(PathBuf, String)> {
     code_of(folders, false)
 }
 
-/// The files of `folders`, the unit tests too when `tests` says so, with their code lines.
+/// The files of `folders`, the unit tests too when `tests` says so, with their code lines; a path
+/// of `folders` can be a file.
 fn code_of(folders: &[&str], tests: bool) -> Vec<(PathBuf, String)> {
     let mut paths = Vec::new();
-    folders.iter().for_each(|folder| files(Path::new(folder), tests, &mut paths));
+    let add = |paths: &mut Vec<PathBuf>, path: &Path| if path.is_file() { paths.push(path.to_path_buf()) } else { files(path, tests, paths) };
+    folders.iter().for_each(|folder| add(&mut paths, Path::new(folder)));
     paths.sort();
     let lines = |text: String| text.lines().filter(|line| !line.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
     paths.into_iter().map(|path| (path.clone(), lines(std::fs::read_to_string(path).unwrap()))).collect()

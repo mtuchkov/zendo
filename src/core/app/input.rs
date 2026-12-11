@@ -1,6 +1,14 @@
 //! Key input: the dispatch to the pane in focus.
 use super::*;
+use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::keys::GlobalAct;
+
+/// The first key of the sequence that waits in the pane that gets the keys, and the keys that can
+/// follow it with their actions: the status bar shows them (NAV-19).
+pub fn seq_follows(app: &App) -> Option<(crate::keys::Key, Vec<(crate::keys::Key, &'static str)>)> {
+    let pane = key_pane(app);
+    app.key_seq.follows(&app.keys, pane, crate::core::app::code_nav::layer(app, pane))
+}
 
 /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
 pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
@@ -35,14 +43,14 @@ pub(crate) fn next_pane(app: &mut App) {
 pub(super) fn key_in(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // The sequence that waits goes on only with a key of the pane where it waits; any other key
     // drops it (NAV-19).
-    let waiting = app.key_seq.take();
+    app.key_seq.update(KeySeqMsg::Came, &app.keys);
     // A key closes the hover in code; `esc` does nothing else then (NAV-14).
     if super::code_nav::hover::key(app, cmds, &k) || key_comes(app, cmds, &k) {
         return;
     }
     match overlays::active(app) {
         overlays::Panel::Overlay(top) => overlay_keys::key_overlay(app, cmds, top, k),
-        overlays::Panel::Pane(_) => key_screen(app, cmds, k, waiting),
+        overlays::Panel::Pane(_) => key_screen(app, cmds, k),
     }
 }
 
@@ -104,7 +112,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
 
 /// A key with no overlay open: a global key that opens a view, the waiting view, a session on
 /// the full screen or a terminal in the chat pane, the help, the theme picker, and the panes.
-fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent, waiting: Option<key_seq::Waiting>) {
+fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::Pane;
     // The float and find open over every pane and view, also a session on the full screen
     // (FLOAT-14, FIND-15).
@@ -149,11 +157,12 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent, waiting: Option<k
     }
     let pane = key_pane(app);
     // A sequence of two keys comes before the keys alone of the pane (NAV-19).
-    match key_seq::take(app, pane, &k, waiting) {
-        key_seq::Seq::None => {}
-        key_seq::Seq::Act(Pane::Code, name) => return crate::keys::CodeAct::of(name).into_iter().for_each(|act| super::code_nav::run(app, cmds, pane, act)),
-        key_seq::Seq::Act(_, name) => return dispatch(app, cmds, pane, k, Some(name)),
-        key_seq::Seq::Waits | key_seq::Seq::Dropped => return,
+    let (served, takes) = (super::code_nav::layer(app, pane), super::code_nav::layer_takes(app, pane, &k));
+    match app.key_seq.update(KeySeqMsg::Key { pane, served, takes, key: k }, &app.keys) {
+        Seq::None => {}
+        Seq::Act(Pane::Code, name) => return crate::keys::CodeAct::of(name).into_iter().for_each(|act| super::code_nav::run(app, cmds, pane, act)),
+        Seq::Act(_, name) => return dispatch(app, cmds, pane, k, Some(name)),
+        Seq::Waits | Seq::Dropped => return,
     }
     if crate::core::app::date_keys::date_key(app, cmds, pane, &k) || crate::core::app::selection::selection_key(app, cmds, pane, &k) || super::code_nav::code_key(app, cmds, pane, &k) {
         return;
@@ -240,5 +249,3 @@ pub(super) fn help_pane_now(app: &App) -> crate::keys::Pane {
 
 #[path = "overlay_keys.rs"]
 mod overlay_keys;
-#[path = "key_seq.rs"]
-pub mod key_seq;

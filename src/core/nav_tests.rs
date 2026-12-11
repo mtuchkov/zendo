@@ -1,7 +1,7 @@
 use super::*;
 
 fn here(doc: &str) -> Spot {
-    Spot { session: 0, doc: Some(PathBuf::from(doc)), mode: Mode::Read, float: false, find: false, focus: Focus::Note, version: None }
+    Spot { session: 0, doc: Some(PathBuf::from(doc)), writes: false, float: false, find: false, focus: Focused::Note, version: None }
 }
 
 // NAV-7: the answer of a request counts only where the user asked it; a new request takes the
@@ -27,9 +27,9 @@ fn an_answer_counts_only_where_the_request_was_asked() {
 fn a_change_of_the_mode_the_float_the_focus_or_the_text_ends_the_request() {
     let changes = [
         here("b.rs"),
-        Spot { mode: Mode::Write, ..here("a.rs") },
-        Spot { float: true, mode: Mode::Write, ..here("a.rs") },
-        Spot { focus: Focus::Claude, ..here("a.rs") },
+        Spot { writes: true, ..here("a.rs") },
+        Spot { float: true, writes: true, ..here("a.rs") },
+        Spot { focus: Focused::Claude, ..here("a.rs") },
         Spot { session: 1, ..here("a.rs") },
         Spot { find: true, ..here("a.rs") },
     ];
@@ -41,7 +41,7 @@ fn a_change_of_the_mode_the_float_the_focus_or_the_text_ends_the_request() {
         assert_eq!(nav.waits(), None);
     }
     // An edit in write mode: a new version of the text.
-    let (before, after) = (Spot { mode: Mode::Write, version: Some(7), ..here("a.rs") }, Spot { mode: Mode::Write, version: Some(8), ..here("a.rs") });
+    let (before, after) = (Spot { writes: true, version: Some(7), ..here("a.rs") }, Spot { writes: true, version: Some(8), ..here("a.rs") });
     let mut nav = Nav::default();
     nav.update(Msg::Ask(Kind::Definition, before.clone(), "Store".into()));
     assert_eq!(nav.update(Msg::Follow(before)), Out::Cancelled(false));

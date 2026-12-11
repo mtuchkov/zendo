@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "3"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "code-navigation.md"
 next: "code-hover.md"
 level: "the life of a request of code navigation: what it waits for, what ends it, what `esc` does, and what the flash line says"
-note: "Split from code-navigation.md, revision 2, to keep each document within two pages. From the review of the code of stage 3 on 2026-12-11: the request ends on a change of the mode, the float, the focus or the text (NAV-7), `esc` only cancels while a request waits (NAV-22), a place opened from write mode ends write mode (NAV-23), and the flash line tells the wait, an error and an unknown place (NAV-24 to NAV-26). Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that a request waits only during the first indexing of the server, not during a check after a save (NAV-24, NAV-40). Revision 3 (2026-12-11): on 2026-12-11 the user decided in chat that zendo turns the check of rust-analyzer after a save off, as zendo shows no diagnostics (issue #174), through the key `options` of an entry, the `initializationOptions` of its server (LSP-23), and that the first indexing ends when no work has been open for 3 s (NAV-50). The user approved revision 3 on 2026-12-11 in chat."
+note: "Split from code-navigation.md, revision 2, to keep each document within two pages. From the review of the code of stage 3 on 2026-12-11: the request ends on a change of the mode, the float, the focus or the text (NAV-7), `esc` only cancels while a request waits (NAV-22), a place opened from write mode ends write mode (NAV-23), and the flash line tells the wait, an error and an unknown place (NAV-24 to NAV-26). Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that a request waits only during the first indexing of the server, not during a check after a save (NAV-24, NAV-40). Revision 3 (2026-12-11): on 2026-12-11 the user decided in chat that zendo turns the check of rust-analyzer after a save off, as zendo shows no diagnostics (issue #174), through the key `options` of an entry, the `initializationOptions` of its server (LSP-23), and that the first indexing ends when no work has been open for 3 s (NAV-50). The user approved revision 3 on 2026-12-11 in chat. Implemented in zendo 0.163.0."
 ---
 
 # Requests of code navigation

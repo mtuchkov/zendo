@@ -212,7 +212,7 @@ pub struct App {
     /// The run of `tab`s (CLAUDE-36).
     pub tab_run: TabRun,
     /// The first key of a sequence of two keys, while it waits for the second (NAV-19).
-    key_seq: Option<input::key_seq::Waiting>,
+    key_seq: crate::core::key_seq::KeySeq,
     /// The width of the text column from the config, when the repository sets none.
     width_default: u16,
     /// The message of the status bar, and the ones that wait for it (ENV-7).

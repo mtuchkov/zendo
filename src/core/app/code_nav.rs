@@ -12,9 +12,7 @@ use crate::core::lsp::{Other, Want};
 use crate::keys::{CodeAct, Pane};
 use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
 
-#[path = "code_nav_model.rs"]
-mod model;
-pub use model::{Landed, Msg as NavMsg, Nav, Out as NavOut, Spot};
+pub use crate::core::nav::{Focused, Landed, Msg as NavMsg, Nav, Out as NavOut, Spot};
 #[path = "code_hover.rs"]
 pub mod hover;
 #[path = "code_occurrences.rs"]
@@ -89,7 +87,7 @@ fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, 
         Mode::Write => app.docs.writer().editor().lines.get(line).cloned(),
         _ => reader_at(app).filter(|(_, _, l, _)| *l == line).map(|(_, text, _, _)| text),
     }?;
-    let n = model::hover::name_of(&text, line, column, 0, 0)?;
+    let n = crate::core::nav::hover::name_of(&text, line, column, 0, 0)?;
     Some((text.chars().skip(n.from).take(n.to - n.from).collect(), (n.from, n.to)))
 }
 
@@ -108,7 +106,13 @@ fn spot(app: &App) -> Spot {
     let (session, doc) = crate::core::app::link_open::here(app);
     let writer = app.docs.writer();
     let version = (writer.mode() == Mode::Write).then(|| writer.editor().version());
-    Spot { session, doc, mode: writer.mode(), float: writer.float().is_some(), find: app.overlays.has(Overlay::Find), focus: app.focus, version }
+    let focus = match app.focus {
+        Focus::Tree => Focused::Tree,
+        Focus::Note => Focused::Note,
+        Focus::Delta => Focused::Delta,
+        Focus::Claude => Focused::Claude,
+    };
+    Spot { session, doc, writes: writer.mode() == Mode::Write, float: writer.float().is_some(), find: app.overlays.has(Overlay::Find), focus, version }
 }
 
 /// Each step: a request that waits ends when the user left the document, the tab or the agent

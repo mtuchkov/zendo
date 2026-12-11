@@ -11,10 +11,11 @@ use tokio::sync::mpsc::UnboundedSender;
 use crate::core::app::{Msg, Sub};
 use crate::core::lsp::{LspCmd, News, Run, Wanted};
 use crate::lsp::client;
+use crate::runtime::lsp_client::{self, Server};
 
 pub struct Servers {
     sink: UnboundedSender<Msg>,
-    on: BTreeMap<Run, client::Server>,
+    on: BTreeMap<Run, Server>,
 }
 
 impl Servers {
@@ -39,15 +40,15 @@ impl Servers {
     }
 
     /// The server of `wanted`, with a task that tells its events until its last one.
-    fn start(&self, wanted: &Wanted) -> client::Server {
+    fn start(&self, wanted: &Wanted) -> Server {
         let start = client::Start {
             language: wanted.run.key.language.clone(),
             command: wanted.command.clone(),
             root: wanted.run.key.checkout.clone(),
-            limits: client::Limits::default(),
+            limits: wanted.limits,
             options: wanted.options.clone(),
         };
-        let (server, mut events) = client::start(start);
+        let (server, mut events) = lsp_client::start(start);
         let (sink, run) = (self.sink.clone(), wanted.run.clone());
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
@@ -146,7 +147,10 @@ pub fn look(checkout: &Path, langs: &[crate::lsp::Language]) -> Vec<String> {
     let Some(main) = crate::setup::config::main_checkout(checkout) else {
         return Vec::new();
     };
-    let on: Vec<crate::lsp::Language> = langs.iter().filter(|l| l.choice(&main, &home) == crate::lsp::Choice::On).cloned().collect();
+    // The choice compares real folders: the disk resolves the links of the paths here.
+    let real = crate::setup::config::lsp_choice::real;
+    let main = real(&main);
+    let on: Vec<crate::lsp::Language> = langs.iter().filter(|l| l.listed(&home).through(real).choice(&main) == crate::lsp::Choice::On).cloned().collect();
     crate::lsp::detected(checkout, &on).into_iter().map(|l| l.name.clone()).collect()
 }
 

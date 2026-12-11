@@ -2,9 +2,37 @@
 //! mouse pointer rests and since when, the request of the hover that waits, and the hover that
 //! shows. The root reads the screen and asks the server (`code_hover.rs`); the view draws the
 //! hover (`ui/code_hover.rs`).
-use super::Spot;
 use crate::text::ink::Row;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
+
+/// Where the user is and what takes the keys: the agent session, the document on the screen,
+/// write mode or read mode of the note pane, the float of a new note, the pane in focus, and in
+/// write mode the version of the text. A hover, and a request of navigation that waits, count only
+/// while it stays (NAV-7, NAV-14).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub session: usize,
+    pub doc: Option<PathBuf>,
+    /// The note pane is in write mode.
+    pub writes: bool,
+    pub float: bool,
+    /// The find panel is open: a place that comes would open under it (NAV-7).
+    pub find: bool,
+    pub focus: Focused,
+    /// The version of the text of the editor in write mode: an edit ends the request, whose place
+    /// counts in the text before it.
+    pub version: Option<u64>,
+}
+
+/// The pane in focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Focused {
+    Tree,
+    Note,
+    Delta,
+    Claude,
+}
 
 /// How long the pointer rests on a name before its hover is asked (NAV-11).
 pub const PAUSE: Duration = Duration::from_millis(500);
@@ -217,5 +245,5 @@ impl Hover {
 }
 
 #[cfg(test)]
-#[path = "code_hover_model_tests.rs"]
+#[path = "hover_tests.rs"]
 mod tests;

@@ -9,6 +9,7 @@ mod envrc;
 mod file_choice;
 mod keys_write;
 pub mod layers;
+pub mod lsp_choice;
 mod lsp_write;
 pub mod parts;
 mod merge;

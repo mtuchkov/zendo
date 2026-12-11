@@ -1,3 +1,4 @@
+//! The sequences of keys as a component (COMP-4): a model and its messages, and what each key is.
 use super::*;
 use ratatui::crossterm::event::KeyModifiers;
 
@@ -5,10 +6,16 @@ fn press(c: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)
 }
 
+/// A key that reaches the sequences of `seqs` in `pane`: what it is.
+fn key(seqs: &mut KeySeq, keys: &Keymap, pane: Pane, served: bool, takes: bool, k: KeyEvent) -> Seq {
+    assert_eq!(seqs.update(Msg::Came, keys), Seq::None);
+    seqs.update(Msg::Key { pane, served, takes, key: k }, keys)
+}
+
 /// The keys `keys` one after the other in `pane`, the layer `code` over it or not: what each is.
 fn run(keys: &Keymap, pane: Pane, code: bool, list: &[KeyEvent]) -> Vec<Seq> {
-    let mut waiting = None;
-    list.iter().map(|k| step(keys, &mut waiting, pane, code, code, k)).collect()
+    let mut seqs = KeySeq::default();
+    list.iter().map(|k| key(&mut seqs, keys, pane, code, code, *k)).collect()
 }
 
 // NAV-19: the acceptance test `a_key_that_ends_no_sequence_does_nothing`: with the default keys of
@@ -52,10 +59,10 @@ fn a_key_alone_of_the_layer_wins_and_a_sequence_stays_in_its_pane() {
     let (keys, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(run(&keys, Pane::Read, true, &[press('g')]), [Seq::None], "`g` of `code` alone");
-    let mut waiting = None;
-    assert_eq!(step(&keys, &mut waiting, Pane::Read, false, false, &press('g')), Seq::Waits);
-    assert_eq!(step(&keys, &mut waiting, Pane::Tree, false, false, &press('j')), Seq::None);
-    assert_eq!(waiting, None);
+    let mut seqs = KeySeq::default();
+    assert_eq!(key(&mut seqs, &keys, Pane::Read, false, false, press('g')), Seq::Waits);
+    assert_eq!(key(&mut seqs, &keys, Pane::Tree, false, false, press('j')), Seq::None);
+    assert_eq!(seqs, KeySeq::default(), "no sequence waits");
 }
 
 // NAV-27: in write mode a key that types starts no sequence: `g` and `d` are text, also in a code
@@ -81,9 +88,9 @@ fn a_key_alone_of_the_user_in_read_mode_works_in_a_code_file() {
 #[test]
 fn the_layer_code_is_the_one_of_the_second_key() {
     let keys = Keymap::defaults();
-    let mut waiting = None;
-    assert_eq!(step(&keys, &mut waiting, Pane::Read, true, true, &press('g')), Seq::Waits);
-    assert_eq!(step(&keys, &mut waiting, Pane::Read, false, false, &press('d')), Seq::Act(Pane::Read, "follow_link"));
+    let mut seqs = KeySeq::default();
+    assert_eq!(key(&mut seqs, &keys, Pane::Read, true, true, press('g')), Seq::Waits);
+    assert_eq!(key(&mut seqs, &keys, Pane::Read, false, false, press('d')), Seq::Act(Pane::Read, "follow_link"));
 }
 
 // NAV-27, NAV-19: in write mode a sequence of `code` whose first key types nothing runs, also when
@@ -93,8 +100,38 @@ fn a_sequence_of_code_that_starts_with_a_key_that_types_nothing_runs_in_write_mo
     let cfg: crate::keys::KeyConfig = toml::from_str("[code]\ndefinition = \"ctrl-k d\"\n").unwrap();
     let (keys, problems) = Keymap::new(None, &cfg);
     assert!(problems.is_empty(), "{problems:?}");
-    let mut waiting = None;
+    let mut seqs = KeySeq::default();
     let ctrl_k = KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL);
-    assert_eq!(step(&keys, &mut waiting, Pane::Write, true, true, &ctrl_k), Seq::Waits);
-    assert_eq!(step(&keys, &mut waiting, Pane::Write, true, false, &press('d')), Seq::Act(Pane::Code, "definition"));
+    assert_eq!(key(&mut seqs, &keys, Pane::Write, true, true, ctrl_k), Seq::Waits);
+    assert_eq!(key(&mut seqs, &keys, Pane::Write, true, false, press('d')), Seq::Act(Pane::Code, "definition"));
+}
+
+// NAV-19: a key that does not reach the sequences, as a key that an overlay or the hover takes,
+// drops the sequence that waits; so does the mouse. The next key starts again.
+#[test]
+fn a_key_that_does_not_reach_the_sequences_drops_the_one_that_waits() {
+    let keys = Keymap::defaults();
+    let mut seqs = KeySeq::default();
+    assert_eq!(key(&mut seqs, &keys, Pane::Read, false, false, press('g')), Seq::Waits);
+    assert_eq!(seqs.update(Msg::Came, &keys), Seq::None, "a key that an overlay takes");
+    assert_eq!(key(&mut seqs, &keys, Pane::Read, false, false, press('g')), Seq::Waits, "`g` starts again, not `g g`");
+    assert_eq!(seqs.update(Msg::Drop, &keys), Seq::None);
+    assert_eq!(seqs, KeySeq::default(), "the mouse drops it");
+}
+
+// NAV-19: while the first key of a sequence waits, the status bar shows it with the keys that can
+// follow, the keys of `code` first where the layer stands over the pane; in another pane nothing.
+#[test]
+fn the_keys_that_can_follow_the_first_key_show() {
+    let keys = Keymap::defaults();
+    let mut seqs = KeySeq::default();
+    assert_eq!(seqs.follows(&keys, Pane::Read, true), None, "no sequence waits");
+    assert_eq!(key(&mut seqs, &keys, Pane::Read, true, true, press('g')), Seq::Waits);
+    let (first, then) = seqs.follows(&keys, Pane::Read, true).expect("the sequence that waits");
+    assert_eq!(first, Key::from_event(&press('g')));
+    let names: Vec<&str> = then.iter().map(|(_, name)| *name).collect();
+    let at = |name: &str| names.iter().position(|n| *n == name);
+    assert!(at("definition").is_some() && at("definition") < at("top"), "the keys of `code` first, then those of read mode: {names:?}");
+    assert!(!seqs.follows(&keys, Pane::Read, false).unwrap().1.iter().any(|(_, name)| *name == "definition"), "no layer, no keys of `code`");
+    assert_eq!(seqs.follows(&keys, Pane::Tree, true), None, "another pane");
 }

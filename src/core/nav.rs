@@ -1,34 +1,16 @@
-//! The model of code navigation (NAV-7, NAV-33): the request that waits for its place, where the
-//! user asked it and about which name, and the place where a call opened. The root asks the server
-//! and opens the places (`code_nav.rs`); more places show in the Symbols tab of the find panel
-//! (NAV-6, `code_search.rs`).
-use crate::core::app::{Focus, Mode};
+//! The model of code navigation (NAV-7, NAV-33), a component: the request that waits for its place,
+//! where the user asked it and about which name, and the place where a call opened, with its
+//! children: the hover (NAV-11), the occurrences (NAV-28) and the comments of documentation
+//! (FILES-120). The root asks the server and opens the places (`app/code_nav.rs`); more places show
+//! in the Symbols tab of the find panel (NAV-6, `app/code_search.rs`).
 use crate::lsp::client::{CallItem, Kind};
 use std::path::PathBuf;
 
-/// Where the user is and what takes the keys: the agent session, the document on the screen, the
-/// mode of the note pane, the float of a new note, the pane in focus, and in write mode the version
-/// of the text. A request that waits counts only while it stays (NAV-7).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Spot {
-    pub session: usize,
-    pub doc: Option<PathBuf>,
-    pub mode: Mode,
-    pub float: bool,
-    /// The find panel is open: a place that comes would open under it (NAV-7).
-    pub find: bool,
-    pub focus: Focus,
-    /// The version of the text of the editor in write mode: an edit ends the request, whose place
-    /// counts in the text before it.
-    pub version: Option<u64>,
-}
-
-#[path = "code_hover_model.rs"]
-pub mod hover;
-#[path = "code_occurrences_model.rs"]
-pub mod occ;
-#[path = "code_comments_model.rs"]
 pub mod comments;
+pub mod hover;
+pub mod occ;
+
+pub use hover::{Focused, Spot};
 
 /// The request that waits, the place where a call opened, the hover (NAV-11) and the occurrences
 /// (NAV-28).
@@ -171,5 +153,5 @@ impl Nav {
 }
 
 #[cfg(test)]
-#[path = "code_nav_model_tests.rs"]
+#[path = "nav_tests.rs"]
 mod tests;

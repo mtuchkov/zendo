@@ -19,7 +19,7 @@ fn a_server_starts_for_the_active_checkout_where_its_language_is_on() {
     found(&mut l, 0, &["rust"]);
     follow(&mut l, 1, 0);
     let wanted = l.running();
-    assert_eq!(wanted, [Wanted { run: Run { key: key(0, "rust"), start: 1 }, command: vec!["/usr/bin/rust-analyzer".into(), "--log".into()], options: None }]);
+    assert_eq!(wanted, [Wanted { run: Run { key: key(0, "rust"), start: 1 }, command: vec!["/usr/bin/rust-analyzer".into(), "--log".into()], options: None, limits: LIMITS }]);
     assert_eq!(l.state(&key(0, "rust")), &State::Starting);
 }
 

@@ -3,7 +3,8 @@
 //! (FILES-28), and the scans of the tree with them.
 use super::tree_git_submodule::{self as submodule, Link};
 use crate::docs::tree::worktree::{Change, ChangeKind};
-use crate::docs::tree::{Scan, Scanned, Want};
+use super::tree_walk::{Walk, Walked};
+use crate::docs::tree::{Made, Scan, Scanned, Want, named_of, notes_of};
 use crate::setup::sync::git;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -24,16 +25,24 @@ pub fn answer(scan: Scan) -> Scanned {
     answer_walked(scan, false).0
 }
 
-/// Does a scan with the walk and what it found (FILES-102), and, for the changed view, the
-/// changes of its checkout and the base that they count from (FILES-96).
-pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(crate::docs::tree::walk::Walk, crate::docs::tree::walk::Walked)>) {
-    let (mut found, walked) = crate::docs::tree::answer_walked(scan, folders);
+/// Does a scan with the walk and what it found: the folders that a watch follows (FILES-102),
+/// and, for the changed view, the changes of its checkout and the base that they count from
+/// (FILES-96). The changed view walks its worktree only when `folders` asks for them.
+pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walked)>) {
+    let changed = matches!(scan.want, Want::Changes { .. });
+    let walk = Walk::of(&scan).filter(|_| folders || !changed);
+    let walked = walk.as_ref().map(Walk::all);
+    let (files, dirs) = match (&walk, &walked) {
+        (Some(walk), Some(walked)) if !changed => (walked.files.clone(), walk.dirs(walked)),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let mut found = Scanned { notes_files: notes_of(&scan), named_files: named_of(&scan), files, dirs, changes: None, made: Made::default(), against: None, scan };
     if let Want::Changes { worktree, base } = &found.scan.want {
         let dir = found.scan.root.join(worktree);
         found.against = Some(base.clone().unwrap_or_else(|| default_base(&dir).to_string()));
         found.changes = Some(changes(&dir, base.as_deref()));
     }
-    (found, walked)
+    (found, walk.zip(walked))
 }
 
 /// The branch that the changes of `dir` count from while the user chose none (FILES-97): `main` for

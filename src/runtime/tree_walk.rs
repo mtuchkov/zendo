@@ -8,7 +8,10 @@
 //! `rm -r c && mkdir c`: what the walk knew under it goes (ADR 0036, decision 2). A folder that
 //! stayed the same folder, as after `touch` or `chmod`, is not walked into: the walk of its folder
 //! lists it, as it lists a file.
-use super::{Scan, Want, is_text};
+//!
+//! The walks read the disk, so they are of the runtime, beside the watch of the tree that keeps
+//! them (`tree_watch.rs`) and the scans with git (`tree_git.rs`) (CORE-1).
+use crate::docs::tree::{Scan, Want, is_text};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -236,5 +239,5 @@ fn sorted(paths: &mut Vec<PathBuf>) {
 }
 
 #[cfg(test)]
-#[path = "walk_tests.rs"]
+#[path = "tree_walk_tests.rs"]
 mod tests;

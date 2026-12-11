@@ -212,7 +212,7 @@ pub(crate) fn doc_key(app: &App, p: &Path) -> String {
 /// The path `p` without `.` and without `name/..`, with no look at the disk: a link can name a
 /// file through `..`, and the key of its tab names the file (TABS-6, TABS-21). Through a linked
 /// folder `link/..` is not the folder of the link, so it serves only paths with no link in them or
-/// paths that the runtime resolved already, as the target of a link (`docs::link_find`).
+/// paths that the runtime resolved already, as the target of a link (LINK-2).
 pub fn lexical(p: &Path) -> PathBuf {
     use std::path::Component;
     p.components().fold(PathBuf::new(), |mut out, part| {

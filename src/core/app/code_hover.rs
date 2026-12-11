@@ -1,7 +1,7 @@
 //! The hover in code (docs/zendo/panes/code-hover.md, ADR 0037): a pause of the mouse pointer on a
 //! name, or the action `code.hover`, asks the server of the file for the type and the documentation
 //! of the name, with a ticket; the answer shows over the code while the pointer stays on the name
-//! or on the hover (NAV-11 to NAV-16). The core keeps the timer of the pause (`model::hover`).
+//! or on the hover (NAV-11 to NAV-16). The core keeps the timer of the pause (`core::nav::hover`).
 //!
 //! What closes the hover: the pointer off the name and the hover, any key (`esc` in the note pane
 //! does nothing else then), a click outside it, the wheel over the code, the loss of the focus of
@@ -11,7 +11,7 @@
 //! for nothing.
 use super::*;
 use crate::core::app::write_rows::cursor_span;
-use super::model::hover::{Here, Msg, Name, Out, Shown, name_of};
+use crate::core::nav::hover::{Here, Msg, Name, Out, Shown, name_of};
 #[path = "code_hover_lay.rs"]
 mod lay;
 

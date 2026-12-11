@@ -4,7 +4,7 @@ use super::*;
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and
 /// the sequence of keys that waits drops (NAV-19).
 fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
-    app.key_seq = None;
+    app.key_seq.update(crate::core::key_seq::Msg::Drop, &app.keys);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Recaps(crate::core::recaps::Msg::Input(app.now.instant))));
     app.tab_run.update(TabMsg::End);
 }

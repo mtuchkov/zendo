@@ -141,7 +141,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         // The program gives a look and a scan to their sources (`Executor::run`); the driver of the
         // tests, which has no source thread, does them here.
-        Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(disk::look(&look)))],
+        Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(super::disk_look::look(&look)))],
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
         Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],

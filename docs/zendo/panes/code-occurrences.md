@@ -1,12 +1,12 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
 parent: "panes.md"
 prev: "code-search.md"
 level: "the occurrences of the name under the cursor in its file: when they show, and how"
-note: "Split from code-search.md to keep each document within two pages. From the request of the user on 2026-12-11 in chat: the other searches of a language server are needed too. Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that only the first indexing of the server holds the occurrences back, not a check after a save (NAV-31, NAV-40)."
+note: "Split from code-search.md to keep each document within two pages. From the request of the user on 2026-12-11 in chat: the other searches of a language server are needed too. Approved by the user on 2026-12-11 in chat. Revision 2: on 2026-12-11 the user decided in chat that only the first indexing of the server holds the occurrences back, not a check after a save (NAV-31, NAV-40). Implemented in zendo 0.163.0."
 ---
 
 # Occurrences in code

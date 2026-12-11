@@ -1,9 +1,8 @@
 use super::*;
-use crate::core::app::{Focus, Mode};
 use std::path::PathBuf;
 
 fn here(doc: &str) -> Here {
-    let spot = Spot { session: 0, doc: Some(PathBuf::from(doc)), mode: Mode::Read, float: false, find: false, focus: Focus::Note, version: None };
+    let spot = Spot { session: 0, doc: Some(PathBuf::from(doc)), writes: false, float: false, find: false, focus: Focused::Note, version: None };
     Here { spot, scroll: 0, width: 80 }
 }
 
@@ -119,7 +118,7 @@ fn the_hover_of_the_cursor_goes_with_its_place() {
     h.update(Msg::Asked { name: store, pointer: false, at: here("a.rs") });
     assert_eq!(h.update(Msg::Follow(here("b.rs"))), Out::Cancelled, "another tab");
     let mut write = here("a.rs");
-    write.spot.mode = Mode::Write;
+    write.spot.writes = true;
     h.update(Msg::Answer(laid(10), write));
     assert_eq!(h.shown(), None, "an answer for another place shows nothing");
 }

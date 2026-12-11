@@ -1,7 +1,9 @@
-//! The client of a language server (ADR 0037): it starts the program of an entry of `[lsp]` in a
-//! checkout, talks JSON-RPC over its standard input and output on a task of tokio, and turns the
-//! answers into zendo types. The runtime gives it plain commands (`Cmd`) and gets plain events
-//! (`Event`); no JSON leaves `lsp`.
+//! The values of the client of a language server (ADR 0037): the client starts the program of an
+//! entry of `[lsp]` in a checkout, talks JSON-RPC over its standard input and output on a task of
+//! tokio (`session.rs`), and turns the answers into zendo types. The runtime gives it plain
+//! commands (`Cmd`) and gets plain events (`Event`); no JSON leaves `lsp`. This module holds only
+//! values, which the core uses too: the handle of a server and its start are in
+//! `runtime::lsp_client` (CORE-1).
 //!
 //! Lines count from 0 and columns are chars of the line, as in a text of zendo; the client
 //! converts them to the position encoding of the server with the text that zendo gave (`Open`,
@@ -24,7 +26,6 @@
 
 use std::path::PathBuf;
 use std::time::Duration;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub use super::answers::Place;
 pub use super::progress::Progress;
@@ -45,19 +46,13 @@ pub struct Start {
     pub options: Option<crate::lsp::Options>,
 }
 
-/// The times that the client waits for a server.
+/// The times that the client waits for a server; the core sets them (`core::lsp::LIMITS`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// For the answer to `initialize`.
     pub initialize: Duration,
     /// For the answer to `shutdown`, then for the end of the process after `exit`.
     pub stop: Duration,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Limits { initialize: Duration::from_secs(60), stop: Duration::from_secs(2) }
-    }
 }
 
 /// A request at the place of a name.
@@ -160,31 +155,4 @@ pub enum Event {
     Answer { ticket: u64, answer: Answer },
     /// The server ended; the requests that wait get no answer. The last event of a server.
     Ended { reason: End },
-}
-
-/// The handle of a server; when it goes, the server stops.
-pub struct Server {
-    tx: UnboundedSender<Cmd>,
-}
-
-impl Server {
-    pub fn send(&self, cmd: Cmd) {
-        let _ = self.tx.send(cmd);
-    }
-}
-
-/// Ends the process group of each server of this process by force, at once: for an end of zendo
-/// with no end of its runtime, whose drop would end them, as the start of a new version in its
-/// place.
-pub fn end_all() {
-    super::session::end_all();
-}
-
-/// Starts the server of `start` on a task of tokio: its events come on the receiver. Needs a
-/// runtime of tokio.
-pub fn start(start: Start) -> (Server, UnboundedReceiver<Event>) {
-    let (tx, rx) = unbounded_channel();
-    let (events, out) = unbounded_channel();
-    tokio::spawn(super::session::run(start, rx, events));
-    (Server { tx }, out)
 }

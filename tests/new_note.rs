@@ -331,7 +331,7 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
     // While the write runs, a look sees the backup of the open file: no load again (W72-4 for a
     // file whose backup the look does not count).
     let look = zendo::core::app::sub::subscriptions(&a).into_iter().find_map(|sub| if let zendo::core::app::Sub::Disk(look) = sub { Some(look) } else { None }).unwrap();
-    let asked = a.commands_of(zendo::core::app::Msg::DiskSeen(Box::new(zendo::docs::disk::look(&look))), zendo::runtime::clock::now());
+    let asked = a.commands_of(zendo::core::app::Msg::DiskSeen(Box::new(zendo::runtime::disk_look::look(&look))), zendo::runtime::clock::now());
     assert!(!asked.iter().any(|c| matches!(c, zendo::core::app::Cmd::LoadNotes { .. })), "{asked:?}");
     std::fs::remove_file(root.join("docs/plan.md~~")).unwrap();
     drop(held);

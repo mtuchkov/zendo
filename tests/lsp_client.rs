@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo::lsp::client::{self, Answer, Cmd, End, Event, Kind, Limits, Place, Progress, Server, Start};
+use zendo::lsp::client::{Answer, Cmd, End, Event, Kind, Limits, Place, Progress, Start};
+use zendo::runtime::lsp_client::{self as client, Server};
 use zendo::lsp::position::Encoding;
 
 fn folder(name: &str) -> PathBuf {
@@ -204,8 +205,8 @@ async fn the_occurrences_of_a_name_come_with_their_access() {
     let (server, mut rx) = start(&dir, json!({"answers": [fixed("textDocument/documentHighlight", "src/main.rs", (0, 13), result)]}));
     ready(&mut rx).await;
     server.send(ask(4, Kind::Highlights, &main, 0, 13));
-    let occ = |from: usize, access| client::Occurrence { line: 0, from, to: from + 1, access };
-    let want = vec![occ(13, client::Access::Write), occ(20, client::Access::Write), occ(30, client::Access::Read)];
+    let occ = |from: usize, access| zendo::lsp::client::Occurrence { line: 0, from, to: from + 1, access };
+    let want = vec![occ(13, zendo::lsp::client::Access::Write), occ(20, zendo::lsp::client::Access::Write), occ(30, zendo::lsp::client::Access::Read)];
     assert_eq!(answer(&mut rx).await, (4, Answer::Occurrences(want)), "the bytes of `é` are one char");
 }
 

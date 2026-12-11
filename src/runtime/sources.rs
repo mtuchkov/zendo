@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
-use crate::docs::disk::{self, Look, Seen};
+use crate::docs::disk::{Look, Seen};
 use crate::docs::tree::{Scan, Scanned};
 
 /// What a source watches now; none: the subscription is gone, and the thread of the source ends.
@@ -74,7 +74,7 @@ pub struct Sources {
 
 impl Sources {
     pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: disk::look, procs: None, board: None, tree: None, syntaxes: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY }
+        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: super::disk_look::look, procs: None, board: None, tree: None, syntaxes: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY }
     }
 
     /// The look at the disk is `look`: a slow one of a test.

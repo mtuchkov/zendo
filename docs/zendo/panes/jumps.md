@@ -69,7 +69,7 @@ JUMP-2)
 Tests that verify detailed requirements: `a_heading_of_another_document_opens_at_the_heading` (JUMP-3)
 and `jumps_go_back_one_at_a_time` (JUMP-4, JUMP-6) in `tests/jumps.rs`; `a_heading_has_the_slug_of_github`
 and `a_link_to_a_heading_names_the_heading` in `src/text/link_ref_tests.rs`, and
-`a_heading_link_gives_the_line_of_the_heading` in `src/docs/link_find_tests.rs` (JUMP-3);
+`a_heading_link_gives_the_line_of_the_heading` in `src/runtime/link_resolve_tests.rs` (JUMP-3);
 `the_history_goes_back_one_step_at_a_time_and_stays` and `a_rename_changes_the_places_of_the_history` in
 `src/core/tabs_tests.rs` (JUMP-4, JUMP-5); `the_button_stays_in_the_note_pane` and `the_button_works_beside_the_tree_and_the_chat` (JUMP-7),
 `a_jump_from_write_mode_finds_the_heading_of_the_new_text`, `a_jump_past_the_end_has_its_button_at_the_last_line`

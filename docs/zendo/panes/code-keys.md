@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-10"
 revision: "3"
 date: "2026-12-10"
@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "code-hover.md"
 next: "code-search.md"
 level: "the keys of read mode in a code file whose language server is on: the keymap pane `code`, its keys as in vim, the sequences of keys"
-note: "From the request of the user on 2026-12-10 in chat: the actions of code navigation may need keys as in vim for read mode, other than the keys of read mode, where the language server of the file is on. Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): the rule of the keys of `code` in write mode (NAV-27). Revision 3 (2026-12-11, from the navigation history that the user approved): `ctrl-o` and `g g` are keys of `read` that `code` lets through, and `g` starts a sequence in read mode of every document. The user approved this text on 2026-12-11 in chat. Also approved by the user on 2026-12-11 in chat: where a sequence works (NAV-38), and a key alone of the user over the default sequences (NAV-39)."
+note: "From the request of the user on 2026-12-10 in chat: the actions of code navigation may need keys as in vim for read mode, other than the keys of read mode, where the language server of the file is on. Approved by the user on 2026-12-10 in chat. Revision 2 (approved by the user on 2026-12-11 in chat): the rule of the keys of `code` in write mode (NAV-27). Revision 3 (2026-12-11, from the navigation history that the user approved): `ctrl-o` and `g g` are keys of `read` that `code` lets through, and `g` starts a sequence in read mode of every document. The user approved this text on 2026-12-11 in chat. Also approved by the user on 2026-12-11 in chat: where a sequence works (NAV-38), and a key alone of the user over the default sequences (NAV-39). Implemented in zendo 0.163.0."
 ---
 
 # Keys of code

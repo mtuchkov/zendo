@@ -171,7 +171,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::LinkFound { ticket, or, opening } => crate::core::app::link_open::link_found(app, cmds, ticket, or, opening),
         Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
         Msg::WasRead { why: Why::Tab(path), text } => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),
-        Msg::TabsWhose { session, ticket, files, whose, rules } => crate::core::app::note_tabs::colors::whose_found(app, cmds, session, crate::core::tabs::whose::Msg::Found { ticket, files, whose, rules }),
+        Msg::TabsWhose { session, ticket, files, facts, rules } => crate::core::app::note_tabs::colors::whose_found(app, cmds, session, crate::core::tabs::whose::Msg::Found { ticket, files, facts, rules }),
         Msg::WasRead { why: Why::Step { place, line, output, ticket }, text } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),

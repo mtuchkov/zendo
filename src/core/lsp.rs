@@ -42,6 +42,10 @@ pub const AGAIN_AFTER: Duration = Duration::from_secs(60);
 /// index of rust-analyzer, follow each other within it.
 pub const SETTLE: Duration = Duration::from_secs(3);
 
+/// The client waits this long for the answer to `initialize`, and for the end of a server that
+/// stops (Design).
+pub const LIMITS: client::Limits = client::Limits { initialize: Duration::from_secs(60), stop: Duration::from_secs(2) };
+
 /// The server of a language in a checkout.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Key {
@@ -64,6 +68,8 @@ pub struct Wanted {
     pub command: Vec<String>,
     /// The `initializationOptions` of the server (LSP-23).
     pub options: Option<crate::lsp::Options>,
+    /// The times that the client waits for the server.
+    pub limits: client::Limits,
 }
 
 /// The state of a server.
@@ -248,7 +254,7 @@ impl Lsp {
         let command = |name: &str| self.lang(name).map(|l| l.command.clone()).unwrap_or_default();
         let options = |name: &str| self.lang(name).and_then(|l| l.options.clone());
         let runs = self.servers.iter().filter(|(_, s)| !matches!(s.state, State::Failed { .. }));
-        runs.map(|(key, s)| Wanted { run: Run { key: key.clone(), start: s.start }, command: command(&key.language), options: options(&key.language) }).collect()
+        runs.map(|(key, s)| Wanted { run: Run { key: key.clone(), start: s.start }, command: command(&key.language), options: options(&key.language), limits: LIMITS }).collect()
     }
 
     /// The latest answer of the kind `want`.

@@ -240,7 +240,7 @@ pub(crate) fn tab_paths(app: &App, pass: Pass) -> (Vec<String>, usize) {
 /// (TABS-1, TABS-13, TABS-14). The tabs merge two tabs that hold one file. The core folds `..` by
 /// the letters of the path, with no look at the disk: an old key through a linked folder
 /// (`link/..`) names another file then, and its tab says that its file is not here. A link to the
-/// file opens it again with the key that the runtime resolved (`docs::link_find::real`); the old
+/// file opens it again with the key that the runtime resolved for the link (LINK-2); the old
 /// keys are cleaned once, at the start that reads them.
 pub(crate) fn clean_keys(app: &App, state: &mut crate::setup::state::State) {
     let key = |path: &mut String| {

@@ -1,0 +1,74 @@
+zendo snapshot 1
+frame 100 8 cursor 4 2
+|  main · src/main.rs                                                              [music]  [sound]  |
+| main.rs                                                                       ·   rust-analyzer 42%|
+|    main.rs                                                                                         |
+|    Fri 20 Nov · 10:30                                                                              |
+|                                                                                                    |
+|  1 mod store;                                                                                      |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   h/j/k/l cursor                   no project-structure.toml · run zendo init  |
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 8 #16171A #E2B15B BOLD Reset
+s 1 9 78 #D6D3CB #16171A - Reset
+s 1 79 99 #8B8D94 #16171A - Reset
+s 2 0 3 #D6D3CB #16171A - Reset
+s 2 4 10 #D6D3CB #353536 BOLD Reset
+s 2 11 97 #D6D3CB #353536 - Reset
+s 2 98 99 #D6D3CB #16171A - Reset
+s 3 0 3 #D6D3CB #16171A - Reset
+s 3 4 21 #8B8D94 #16171A - Reset
+s 3 22 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 3 #D6D3CB #16171A - Reset
+s 5 4 6 #E2B15B #16171A - Reset
+s 5 7 7 #D6D3CB #16171A - Reset
+s 5 8 12 #7FB4CA #16171A - Reset
+s 5 13 99 #D6D3CB #16171A - Reset
+s 6 0 99 #2A2D33 #16171A - Reset
+s 7 0 1 #D6D3CB #16171A - Reset
+s 7 2 7 #16171A #E2B15B BOLD Reset
+s 7 8 14 #D6D3CB #16171A - Reset
+s 7 15 22 #8B8D94 #16171A - Reset
+s 7 23 29 #D6D3CB #16171A - Reset
+s 7 30 39 #8B8D94 #16171A - Reset
+s 7 40 55 #D6D3CB #16171A - Reset
+s 7 56 97 #8B8D94 #16171A - Reset
+s 7 98 99 #D6D3CB #16171A - Reset
+end
+frame 100 8 cursor 4 2
+|  main · src/main.rs                                                              [music]  [sound]  |
+| main.rs                                                         rust-analyzer: starts again in 60 s|
+|    main.rs                                                                                         |
+|    Fri 20 Nov · 10:30                                                                              |
+|                                                                                                    |
+|  1 mod store;                                                                                      |
+|────────────────────────────────────────────────────────────────────────────────────────────────────|
+|   READ   alt-? keys   rust-analyzer failed, so code navigation of rust is off until it starts again|
+s 0 0 90 #8B8D94 #16171A - Reset
+s 0 91 97 #7FB4CA #16171A - Reset
+s 0 98 99 #8B8D94 #16171A - Reset
+s 1 0 8 #16171A #E2B15B BOLD Reset
+s 1 9 64 #D6D3CB #16171A - Reset
+s 1 65 99 #8B8D94 #16171A - Reset
+s 2 0 3 #D6D3CB #16171A - Reset
+s 2 4 10 #D6D3CB #353536 BOLD Reset
+s 2 11 97 #D6D3CB #353536 - Reset
+s 2 98 99 #D6D3CB #16171A - Reset
+s 3 0 3 #D6D3CB #16171A - Reset
+s 3 4 21 #8B8D94 #16171A - Reset
+s 3 22 99 #D6D3CB #16171A - Reset
+s 4 0 99 #D6D3CB #16171A - Reset
+s 5 0 3 #D6D3CB #16171A - Reset
+s 5 4 6 #E2B15B #16171A - Reset
+s 5 7 7 #D6D3CB #16171A - Reset
+s 5 8 12 #7FB4CA #16171A - Reset
+s 5 13 99 #D6D3CB #16171A - Reset
+s 6 0 99 #2A2D33 #16171A - Reset
+s 7 0 1 #D6D3CB #16171A - Reset
+s 7 2 7 #16171A #E2B15B BOLD Reset
+s 7 8 14 #D6D3CB #16171A - Reset
+s 7 15 99 #8B8D94 #16171A - Reset
+end

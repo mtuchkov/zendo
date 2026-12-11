@@ -5,7 +5,7 @@
 //! renders them as markdown, if its text is still the one that the server read (FILES-119,
 //! FILES-120). While the server does not run, every comment shows as it is. The screen holds to the
 //! text of its top row when the places come (FILES-124).
-use super::model::comments::{Msg, Out, Seen};
+use crate::core::nav::comments::{Msg, Out, Seen};
 use super::*;
 use crate::core::editor::Comments;
 use std::ops::Range;

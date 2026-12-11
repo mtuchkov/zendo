@@ -2,10 +2,10 @@
 //! cursor rests on a name for 300 ms in a code file whose server is ready, in read mode or in
 //! write mode, the server gives each occurrence of the name in its file, with a ticket; the view
 //! gives each other occurrence a background, one for a read and one for a write, and changes no
-//! text (NAV-28). The core keeps the time of the rest (`model::occ`), from the time of the
+//! text (NAV-28). The core keeps the time of the rest (`core::nav::occ`), from the time of the
 //! messages. Nothing shows while the server reads the code, the cursor is on no name, or the
 //! document, its text or the tab changed (NAV-31).
-use super::model::occ::{At, Msg, Out, Seen};
+use crate::core::nav::occ::{At, Msg, Out, Seen};
 use super::*;
 use crate::lsp::client::{Access, Occurrence};
 
@@ -34,7 +34,7 @@ fn cursor_name(app: &App) -> Option<Option<At>> {
         _ => reader_at(app)?,
     };
     let word = |c: &char| c.is_alphanumeric() || *c == '_';
-    let name = text.chars().nth(column).filter(word).and_then(|_| model::hover::name_of(&text, line, column, 0, 0));
+    let name = text.chars().nth(column).filter(word).and_then(|_| crate::core::nav::hover::name_of(&text, line, column, 0, 0));
     Some(name.map(|name| At { doc, version: writer.editor().version(), line, from: name.from, to: name.to }))
 }
 

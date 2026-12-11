@@ -35,7 +35,7 @@ impl Place {
 
     /// The path of `file` as the user knows it: `~/` for the home folder.
     fn show(&self, file: &Path) -> String {
-        crate::lsp::tilde(file, &self.home)
+        config::lsp_choice::tilde(file, &self.home)
     }
 
     /// The languages of `all` that the checkout has, found at the first call of the run.
@@ -61,7 +61,7 @@ fn found(place: &Place) -> Result<Option<Found>, String> {
     let Some(main) = config::main_checkout(&place.root) else { return Ok(None) };
     let all = crate::lsp::languages(&run.cfg.lsp);
     let langs = place.detected(&all).into_iter().map(|l| {
-        let choice = l.choice(&main, &place.home);
+        let choice = config::lsp_choice::choice(&l, &main, &place.home);
         (l, choice)
     }).collect();
     Ok(Some(Found { main, langs }))
@@ -127,7 +127,7 @@ fn not_asked(place: &Place, main: &Path, lang: &Language, fix: &str, o: &mut Out
     let file = config::layers::file_for_path_in(&place.locks, &place.config, &place.sources, &["lsp", &lang.name]);
     o.warn("lsp", format!("{}: no choice for this repository yet", server(lang)));
     o.hint(format!("{fix} {}:", place.show(&file)));
-    o.more(crate::lsp::config_lines(&lang.name, main, &place.home));
+    o.more(config::lsp_choice::config_lines(&lang.name, main, &place.home));
 }
 
 /// `zendo doctor --fix`: install each server that does not run where the choice is on (LSP-11,

@@ -40,12 +40,13 @@ impl Lsp {
         // checkout that holds it gets its own.
         let own = held.and_then(|h| self.key_of(&h.path));
         let kept = |key: &Key, p: &PathBuf| held.is_some_and(|h| &h.path == p) && own.as_ref() == Some(key);
-        for (key, server) in self.servers.iter_mut().filter(|(_, s)| synced(s)) {
-            let gone: Vec<PathBuf> = server.opened.keys().filter(|p| !kept(key, p)).cloned().collect();
-            for path in gone {
+        let opened = self.servers.iter().filter(|(_, s)| synced(s)).flat_map(|(key, s)| s.opened.keys().map(move |path| (key, s.start, path)));
+        let gone: Vec<(Run, PathBuf)> = opened.filter(|(key, _, path)| !kept(key, path)).map(|(key, start, path)| (Run { key: key.clone(), start }, path.clone())).collect();
+        for (run, path) in gone {
+            if let Some(server) = self.servers.get_mut(&run.key) {
                 server.opened.remove(&path);
-                out.push(Out::Do(LspCmd::Send(Run { key: key.clone(), start: server.start }, client::Cmd::Close { path })));
             }
+            out.push(Out::Do(LspCmd::Send(run, client::Cmd::Close { path })));
         }
         let Some((held, text)) = held.and_then(|h| h.text.clone().map(|t| (h, t))) else {
             return;

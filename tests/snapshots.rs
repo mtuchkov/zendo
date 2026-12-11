@@ -9,8 +9,10 @@ use common::*;
 use evidence::snapshot::Frame;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::KeyCode;
-use zendo::core::app::{Focus, Msg};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use zendo::core::app::{Cmd, Focus, Msg};
+use zendo::core::lsp::{LspCmd, News, Run};
+use zendo::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
@@ -62,7 +64,9 @@ fn snap(scenario: &str, root: std::path::PathBuf, app: &mut App, w: u16, h: u16)
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 11] = ["note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small"];
+const SCENARIOS: [&str; 17] = [
+    "note", "tree", "chat", "delta", "bars", "find", "help", "themes", "empty", "long-line", "small", "code-hover", "code-symbols", "server-tab-row", "doc-comment", "pandoc-table", "tab-colors",
+];
 
 // EVID-27, EVID-28, EVID-30: the note.
 #[test]
@@ -190,12 +194,190 @@ fn small() {
     snap("small", root, &mut a, 40, 12);
 }
 
+/// The source of `src/main.rs` and of `src/store.rs` of the scenarios of code.
+const MAIN: &str = "mod store;\nuse store::Store;\n\nfn main() {\n    let _ = Store::new();\n}\n";
+const STORE: &str = "/// The store of the notes.\n///\n/// Each note is a **file**; see `docs/notes.md`:\n///\n/// - one note, one file;\n/// - the name starts with the date.\npub struct Store {\n    // a * b * c\n    /// The notes.\n    notes: Vec<String>,\n}\n\nimpl Store {\n    pub fn new() -> Store {\n        Store { notes: Vec::new() }\n    }\n}\n";
+
+/// The scenario of code `name`: a crate with `files`, `[lsp.rust]` on for it, and the note pane on
+/// `doc` in read mode on a frozen clock. The core starts the server of the crate; no program runs,
+/// as the test has no runtime of tokio: the scenario gives the events of the server as messages.
+fn code_scene(name: &str, files: &[(&str, &str)], doc: &str, w: u16, h: u16) -> (std::path::PathBuf, App) {
+    let files: Vec<(&str, &str)> = [("Cargo.toml", "[package]\nname = \"a\"\n")].into_iter().chain(files.iter().copied()).collect();
+    let root = scene_repo(name, &files);
+    let cfg = config(&root);
+    let lsp = format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\non = [{}]\n", toml::Value::String(root.display().to_string()));
+    std::fs::write(&cfg.user_config, lsp).unwrap();
+    let machine = zendo::core::app::Machine { version: "zendo (test)".to_string(), dates: zendo::text::editor::DateFormat::from_locale("C"), ..Default::default() };
+    let mut a = App::on_machine(cfg, machine).unwrap();
+    a.freeze();
+    a.send(Msg::Resize { width: w, height: h });
+    a.open_file(root.join(doc));
+    a.focus_on(Focus::Note);
+    a.tick();
+    (root, a)
+}
+
+/// The start of the server of the crate that the core runs now.
+fn run_of(a: &App) -> Run {
+    let wanted = zendo::core::app::lsp::subs(a).find_map(|sub| if let zendo::core::app::Sub::Lsp(w) = sub { Some(w.run) } else { None });
+    wanted.expect("the core runs the server of the crate")
+}
+
+/// `msg` at the time of now, with its commands: the commands that it sends to a server, which go to
+/// no program.
+fn sends(a: &mut App, msg: Msg) -> Vec<client::Cmd> {
+    let at = a.now();
+    let cmds = a.commands_of(msg, at);
+    let sent = cmds.iter().filter_map(|c| if let Cmd::Lsp(LspCmd::Send(_, s)) = c { Some(s.clone()) } else { None }).collect();
+    a.perform_now(cmds);
+    sent
+}
+
+/// The server of the crate answers `initialize`: the commands that it gets then.
+fn ready(a: &mut App) -> Vec<client::Cmd> {
+    let run = run_of(a);
+    sends(a, Msg::Lsp(News::Event(run, Event::Ready { encoding: zendo::lsp::position::Encoding::Utf16 })))
+}
+
+/// The server of the crate gives `answer` to the request `ticket`.
+fn answer(a: &mut App, ticket: u64, answer: Answer) {
+    let run = run_of(a);
+    a.send(Msg::Lsp(News::Event(run, Event::Answer { ticket, answer })));
+}
+
+/// The ticket of the last request of `sent` that `of` takes.
+fn ticket(sent: &[client::Cmd], of: impl Fn(&client::Cmd) -> Option<u64>) -> u64 {
+    sent.iter().rev().find_map(of).unwrap_or_else(|| panic!("no such request: {sent:?}"))
+}
+
+/// The cell of the char `at` of the first `text` on the frame.
+fn cell_of(app: &mut App, w: u16, h: u16, text: &str, at: usize) -> (u16, u16) {
+    let rows = frame(app, w, h).rows();
+    let y = rows.iter().position(|r| r.contains(text)).unwrap_or_else(|| panic!("{text}: {rows:#?}"));
+    ((rows[y][..rows[y].find(text).unwrap()].chars().count() + at) as u16, y as u16)
+}
+
+// EVID-27, EVID-28, EVID-30, NAV-11: the hover over a name in a code file: the pointer rests on
+// `Store` for half a second, and the signature and the documentation show under the name.
+#[test]
+fn code_hover() {
+    let (root, mut a) = code_scene("code-hover", &[("src/main.rs", MAIN), ("src/store.rs", STORE)], "src/main.rs", 100, 20);
+    ready(&mut a);
+    let (x, y) = cell_of(&mut a, 100, 20, "Store::new", 2);
+    a.on_mouse(MouseEvent { kind: MouseEventKind::Moved, column: x, row: y, modifiers: KeyModifiers::NONE });
+    let now = a.now();
+    let pause = zendo::core::app::At { instant: now.instant + std::time::Duration::from_millis(500), local: now.local };
+    let cmds = a.commands_of(Msg::Tick, pause);
+    let sent: Vec<client::Cmd> = cmds.iter().filter_map(|c| if let Cmd::Lsp(LspCmd::Send(_, s)) = c { Some(s.clone()) } else { None }).collect();
+    a.perform_now(cmds);
+    let asked = ticket(&sent, |c| if let client::Cmd::Ask { ticket, kind: client::Kind::Hover, .. } = c { Some(*ticket) } else { None });
+    answer(&mut a, asked, Answer::Hover(Some("```rust\npub struct Store\n```\n\nThe store of the notes: each note is a **file**.".into())));
+    snap("code-hover", root, &mut a, 100, 20);
+}
+
+/// The keys of `text`, typed one after the other: the commands that they send to a server.
+fn typed(a: &mut App, text: &str) -> Vec<client::Cmd> {
+    text.chars().flat_map(|c| sends(a, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)))).collect()
+}
+
+/// A symbol of the project: a struct at the line `line`, from 0, of `file` in `root`.
+fn symbol(root: &std::path::Path, name: &str, container: &str, file: &str, line: usize, text: &str) -> Symbol {
+    Symbol { kind: 'S', name: name.into(), container: container.into(), place: Place { path: root.join(file), line, column: 11, text: text.into() }, item: None }
+}
+
+// EVID-27, EVID-28, EVID-30, NAV-29, NAV-37: the Symbols tab of the find panel: `g s` and `sto`
+// find `Store` of the project, and `[deps]` (`alt-d`) adds `String` of the dependencies.
+#[test]
+fn code_symbols() {
+    let string = "pub struct String {\n    vec: Vec<u8>,\n}\n";
+    let (root, mut a) = code_scene("code-symbols", &[("src/main.rs", MAIN), ("src/store.rs", STORE), ("vendor/std/string.rs", string)], "src/main.rs", 120, 24);
+    ready(&mut a);
+    let symbols = |c: &client::Cmd| if let client::Cmd::Symbols { ticket, .. } = c { Some(*ticket) } else { None };
+    let sent = typed(&mut a, "gssto");
+    let store = symbol(&root, "Store", "a::store", "src/store.rs", 6, "pub struct Store {");
+    answer(&mut a, ticket(&sent, symbols), Answer::Symbols(vec![store.clone()]));
+    let sent = sends(&mut a, Msg::Key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT)));
+    let string = symbol(&root, "String", "std::string", "vendor/std/string.rs", 0, "pub struct String {");
+    answer(&mut a, ticket(&sent, symbols), Answer::Symbols(vec![store, string]));
+    snap("code-symbols", root, &mut a, 120, 24);
+}
+
+// EVID-27, EVID-28, EVID-30, NAV-4, LSP-16: the tab row with the server: its progress while it
+// reads the code, and the time to its next start after it failed twice.
+#[test]
+fn server_tab_row() {
+    let (root, mut a) = code_scene("server-tab-row", &[("src/main.rs", MAIN)], "src/main.rs", 100, 8);
+    ready(&mut a);
+    let run = run_of(&a);
+    a.send(Msg::Lsp(News::Event(run.clone(), Event::Progress(Progress { open: 1, title: Some("indexing".into()), percent: Some(42) }))));
+    let reading = frame(&mut a, 100, 8);
+    a.send(Msg::Lsp(News::Event(run, Event::Ended { reason: client::End::Failed("the server ended".into()) })));
+    let again = run_of(&a);
+    a.send(Msg::Lsp(News::Event(again, Event::Ended { reason: client::End::Failed("the server ended".into()) })));
+    let waits = frame(&mut a, 100, 8);
+    let _ = std::fs::remove_dir_all(&root);
+    evidence::check("server-tab-row", &[reading, waits]);
+}
+
+// EVID-27, EVID-28, EVID-30, FILES-119: a comment of documentation in a code file renders as
+// markdown in read mode, once the server marks its lines; a plain comment stays as it is.
+#[test]
+fn doc_comment() {
+    let (root, mut a) = code_scene("doc-comment", &[("src/store.rs", STORE)], "src/store.rs", 100, 24);
+    let sent = ready(&mut a);
+    let tokens = ticket(&sent, |c| if let client::Cmd::Tokens { ticket, .. } = c { Some(*ticket) } else { None });
+    answer(&mut a, tokens, Answer::Comments(vec![0..6, 8..9]));
+    snap("doc-comment", root, &mut a, 100, 24);
+}
+
+// EVID-27, EVID-28, EVID-30, NOTE-47: a grid table of pandoc, with a list in a cell and a cell that
+// spans two columns.
+#[test]
+fn pandoc_table() {
+    let grid = "# Keys\n\n+--------+--------+-------------------+\n| Key    | Pane   | What it does      |\n+========+========+===================+\n| `g d`  | code   | - the definition  |\n|        |        | - also `F12`      |\n+--------+--------+-------------------+\n| `g r`  | code   | the uses          |\n+--------+--------+-------------------+\n| in every pane   | the same keys     |\n+--------+--------+-------------------+\n";
+    let (root, mut a) = scene("pandoc-table", &[(NOTE, grid)], 80, 24);
+    a.open_file(root.join(NOTE));
+    snap("pandoc-table", root, &mut a, 80, 24);
+}
+
+// EVID-27, EVID-28, EVID-30, TABS-6, TABS-21, TABS-22: the colors of the tabs: a file of the
+// checkout, a file that git ignores (foreign), and a file of a clone in the checkout (danger),
+// each active once.
+#[test]
+fn tab_colors() {
+    let a_md = "# A\n\nsee target/gen.md and other/c.md\n";
+    let files = [(".gitignore", "/target\n"), ("docs/a.md", a_md), ("target/gen.md", "# Generated\n"), ("other/.git/HEAD", "ref: refs/heads/main\n"), ("other/c.md", "# C\n")];
+    let (root, mut a) = scene("tab-colors", &files, 100, 10);
+    a.open_file(root.join("docs/a.md"));
+    a.focus_on(Focus::Note);
+    a.tick();
+    for (text, at) in [("target/gen.md", 2), ("other/c.md", 2)] {
+        let (x, y) = cell_of(&mut a, 100, 10, text, at);
+        for kind in [MouseEventKind::Down(ratatui::crossterm::event::MouseButton::Left), MouseEventKind::Up(ratatui::crossterm::event::MouseButton::Left)] {
+            a.on_mouse(MouseEvent { kind, column: x, row: y, modifiers: KeyModifiers::CONTROL });
+        }
+        a.tick();
+        a.on_key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT));
+        a.tick();
+    }
+    // A link opens its tab after the active one: the tabs are `a.md`, `c.md` and `gen.md`.
+    let ours = frame(&mut a, 100, 10);
+    a.on_key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::ALT));
+    a.tick();
+    let danger = frame(&mut a, 100, 10);
+    a.on_key(KeyEvent::new(KeyCode::Char('.'), KeyModifiers::ALT));
+    a.tick();
+    let foreign = frame(&mut a, 100, 10);
+    let _ = std::fs::remove_dir_all(&root);
+    evidence::check("tab-colors", &[ours, danger, foreign]);
+}
+
 // EVID-30: each panel and each main edge case of the milestone has a scenario and a snapshot.
 #[test]
 fn each_panel_has_a_scenario() {
     let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots.rs")).unwrap();
     for name in SCENARIOS {
-        assert!(source.contains(&format!("snap(\"{name}\"")), "the scenario {name} has a test");
+        assert!(source.contains(&format!("snap(\"{name}\"")) || source.contains(&format!("check(\"{name}\"")), "the scenario {name} has a test");
         // A run that writes the snapshots runs this test beside the scenarios that write them.
         let writing = std::env::var("ZENDO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1");
         assert!(writing || evidence::folder().join(format!("{name}.frames")).exists(), "the scenario {name} has a snapshot");

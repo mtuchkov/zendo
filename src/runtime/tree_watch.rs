@@ -20,7 +20,7 @@ use super::sources::{ToldTree, Watched, tell_found, watched};
 use super::tree_watcher::Backend;
 use super::tree_watching::{Watching, Woke};
 use crate::core::app::Msg;
-use crate::docs::tree::walk::{Walk, Walked};
+use super::tree_walk::{Walk, Walked};
 use super::tree_git::answer_walked;
 use crate::docs::tree::{Scan, Scanned, Want, named_of, notes_folders, notes_of};
 

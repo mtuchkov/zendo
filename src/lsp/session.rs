@@ -85,7 +85,7 @@ impl Group {
 
 /// Ends the group of each server of this process that runs, by force, and closes the registry: a
 /// server that starts after it ends at once.
-pub(super) fn end_all() {
+pub(crate) fn end_all() {
     let pids = {
         let mut all = groups();
         all.closed = true;
@@ -111,7 +111,7 @@ struct Running {
     stderr: JoinHandle<String>,
 }
 
-pub(super) async fn run(start: Start, mut rx: UnboundedReceiver<Cmd>, events: UnboundedSender<Event>) {
+pub(crate) async fn run(start: Start, mut rx: UnboundedReceiver<Cmd>, events: UnboundedSender<Event>) {
     let reason = match spawn(&start, events.clone()) {
         Err(_) if !start.root.is_dir() => End::Failed(format!("the checkout {} is not there", start.root.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => End::Missing(format!("{}: {e}", start.command.first().map_or("", String::as_str))),

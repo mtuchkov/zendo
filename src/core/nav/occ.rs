@@ -121,5 +121,5 @@ impl Occ {
 }
 
 #[cfg(test)]
-#[path = "code_occurrences_model_tests.rs"]
+#[path = "occ_tests.rs"]
 mod tests;

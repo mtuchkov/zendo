@@ -40,7 +40,7 @@ pub fn write_choice(locks: &Path, config: &Path, sources: &super::layers::Source
 fn with_choice(mine: &Entry, run: &Entry, main: &Path, on: bool, home: &Path) -> Entry {
     let base = Entry { on: mine.on.clone().or_else(|| run.on.clone()), off: mine.off.clone().or_else(|| run.off.clone()), ..Default::default() };
     let mut new = base.clone();
-    crate::lsp::set_choice(&mut new, main, on, home);
+    super::lsp_choice::set_choice(&mut new, main, on, home);
     let mut out = mine.clone();
     if new.on != base.on {
         out.on = new.on;

@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "1"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "jumps.md"
 next: "code-navigation.md"
 level: "the navigation history of an agent session: which moves it keeps, how back and forward walk it through documents, notes and code"
-note: "From the request of the user on 2026-12-11 in chat: the keys of navigation work in documents and notes too, with one history of navigation back and forth through the documents, one for each zendo session. On 2026-12-11 the user decided that the history stays after zendo quits, as the tabs do. Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user decided that an open from the file tree, find or the notes list goes into the history, and back to a place whose tab is closed opens it again. The actions are `read.jump_back`, `read.jump_forward` and `read.follow_link`: `read.back` is the action of `esc`, and `read.jump_back` keeps the keymap files of the users (2026-12-11). The user approved this text on 2026-12-11 in chat."
+note: "From the request of the user on 2026-12-11 in chat: the keys of navigation work in documents and notes too, with one history of navigation back and forth through the documents, one for each zendo session. On 2026-12-11 the user decided that the history stays after zendo quits, as the tabs do. Approved by the user on 2026-12-11 in chat. On 2026-12-11 the user decided that an open from the file tree, find or the notes list goes into the history, and back to a place whose tab is closed opens it again. The actions are `read.jump_back`, `read.jump_forward` and `read.follow_link`: `read.back` is the action of `esc`, and `read.jump_back` keeps the keymap files of the users (2026-12-11). The user approved this text on 2026-12-11 in chat. Implemented in zendo 0.163.0."
 ---
 
 # Navigation history

@@ -15,12 +15,12 @@ pub mod position;
 pub mod programs;
 pub mod progress;
 mod queue;
-mod session;
+pub(crate) mod session;
 mod symbols;
 pub mod tokens;
 mod wire;
 
-pub use choice::{Choice, config_lines, expand, set_choice, tilde};
+pub use choice::{Choice, Listed, expand};
 pub use detect::{Bound, detected, detected_within};
 pub use entry::{Entry, Language, Options, language_of, languages, problem};
 pub use programs::{Programs, Server, System};

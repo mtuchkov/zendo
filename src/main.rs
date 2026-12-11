@@ -263,7 +263,7 @@ fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.
 async fn upgrade_and_restart(exe: Option<PathBuf>) {
     // The new version and an exit take the place of this process with no end of its runtime.
-    zendo::lsp::client::end_all();
+    zendo::runtime::lsp_client::end_all();
     if !doctor::upgrade(false, zendo::setup::exe::dev_build(), false).await {
         std::process::exit(1);
     }

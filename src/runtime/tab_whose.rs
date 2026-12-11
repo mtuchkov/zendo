@@ -1,46 +1,40 @@
-//! Whose file a tab shows (docs/zendo/panes/tab-colors.md: TABS-21, TABS-22): the runtime looks at
-//! the disk of the checkout of the session, with no program, and tells the core.
+//! The facts of the disk of the file of a tab (docs/zendo/panes/tab-colors.md: TABS-21, TABS-22):
+//! the runtime looks at the disk of the checkout of the session, with no program, and tells the
+//! core, which makes of them whose the file is (`core::tabs::whose::whose`).
 //!
-//! A folder between the checkout and the file that has a `.git` of its own is another repository,
-//! and the outermost such folder decides:
+//! The facts of a file in the checkout: whether it is in the `.git` folder of the checkout; the
+//! `.git` of the outermost folder between the checkout and the file that has one of its own: a
+//! `.git` file whose `gitdir:` names a folder with a `commondir` file, or a folder in a folder
+//! `worktrees`, is a linked worktree (`git worktree add` makes `<git dir>/worktrees/<name>`); any
+//! other `.git` file is as git keeps a submodule (`<git dir>/modules/<name>`); a `.git` folder is
+//! listed where `.gitmodules` of the checkout names its folder, as git before 1.7.8 made a
+//! submodule. The look reads where the `.git` file points, not the name of the folder.
 //!
-//! - A `.git` file whose `gitdir:` names a folder with a `commondir` file, or a folder in a folder
-//!   `worktrees`, is a linked worktree (`git worktree add` makes `<git dir>/worktrees/<name>`):
-//!   another checkout, outside (TABS-21).
-//! - Any other `.git` file is a submodule, whose git dir git keeps in `<git dir>/modules/<name>`:
-//!   foreign (TABS-22).
-//! - A `.git` folder is a submodule where `.gitmodules` of the checkout names its folder, as git
-//!   before 1.7.8 made it: foreign; else a clone of its own: another checkout, outside.
-//!
-//! The rule reads where the `.git` file points, not the name of the folder, so a worktree in any
-//! folder is another checkout, also where git ignores its folder, as `.worktrees/<id>`.
-//!
-//! A file of the `.git` folder of the checkout is foreign. In no other repository, a file is
-//! foreign when git ignores it: the walk of the tree keeps the same rules (`.gitignore` of each
-//! folder, `.git/info/exclude`, the global gitignore), but no hidden file is skipped and no
-//! `.ignore` file of other tools counts. The rules only: git's index is not read, so a tracked file
-//! that a rule matches shows foreign too.
+//! A file is ignored when it is there and git ignores it: the walk of the tree keeps the same rules
+//! (`.gitignore` of each folder, `.git/info/exclude`, the global gitignore), but no hidden file is
+//! skipped and no `.ignore` file of other tools counts. The rules only: git's index is not read, so
+//! a tracked file that a rule matches is ignored too.
 //!
 //! The paths are taken without `.` and `name/..` first, with no look at the disk.
 //!
-//! The answer lists the files of the rules of git that the classes depend on, there or not: the
+//! The answer lists the files of the rules of git that the facts depend on, there or not: the
 //! `.gitignore` of the checkout and of each folder down to each file, the exclude file of git,
 //! `.gitmodules` and the global gitignore. The look of the core stamps them, and an edit of one
 //! asks again, also while the tree does not show (TABS-22).
 use crate::core::app::{Msg, Ticket};
-use crate::core::tabs::whose::{Files, Whose};
+use crate::core::tabs::whose::{Facts, Files, Nested};
 use crate::core::app::version::lexical;
 use std::path::{Path, PathBuf};
 
 /// The answer to the question `ticket` of the tabs of agent session `session`.
 /// `global`: the global gitignore of the user counts, as the context of the runtime says.
 pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool) -> Msg {
-    let whose = files.tabs.iter().map(|(_, file)| whose(&files.checkout, file, global)).collect();
+    let facts = files.tabs.iter().map(|(_, file)| facts(&files.checkout, file, global)).collect();
     let rules = rules(&files.checkout, files.tabs.iter().map(|(_, file)| file), global);
-    Msg::TabsWhose { session, ticket, files, whose, rules }
+    Msg::TabsWhose { session, ticket, files, facts, rules }
 }
 
-/// The files of the rules of git that the classes of `files` in `checkout` depend on, there or
+/// The files of the rules of git that the facts of `files` in `checkout` depend on, there or
 /// not, in path order; `global`: the global gitignore of the user too.
 pub(super) fn rules<'a>(checkout: &Path, files: impl Iterator<Item = &'a PathBuf>, global: bool) -> Vec<PathBuf> {
     let checkout = lexical(checkout);
@@ -66,32 +60,27 @@ fn gitdir(at: &Path) -> Option<PathBuf> {
     text.lines().find_map(|line| line.strip_prefix("gitdir:")).map(|dir| at.join(dir.trim()))
 }
 
-/// Whose the file `file` is for the checkout `checkout`; `global`: the global gitignore of the
-/// user counts, as it does for git. A file that is not there is ours: the disk tells nothing of it.
-pub(super) fn whose(checkout: &Path, file: &Path, global: bool) -> Whose {
+/// The facts of the disk of the file `file` for the checkout `checkout`; `global`: the global
+/// gitignore of the user counts, as it does for git. A file outside the checkout has none.
+pub(super) fn facts(checkout: &Path, file: &Path, global: bool) -> Facts {
     let (checkout, file) = (lexical(checkout), lexical(file));
-    let Ok(rel) = file.strip_prefix(&checkout) else { return Whose::Outside };
-    if rel.starts_with(".git") {
-        return Whose::Foreign;
-    }
+    let Ok(rel) = file.strip_prefix(&checkout) else { return Facts::default() };
     // The folders between the checkout and the file, the outermost first.
     let mut folders: Vec<&Path> = rel.parent().map(|p| p.ancestors().filter(|a| !a.as_os_str().is_empty()).collect()).unwrap_or_default();
     folders.reverse();
-    if let Some(other) = folders.into_iter().find_map(|folder| repository(&checkout, folder)) {
-        return other;
-    }
-    if file.is_file() && ignored(&checkout, &file, global) { Whose::Foreign } else { Whose::Ours }
+    let nested = folders.into_iter().find_map(|folder| repository(&checkout, folder));
+    Facts { inside: true, in_git: rel.starts_with(".git"), nested, ignored: file.is_file() && ignored(&checkout, &file, global) }
 }
 
-/// Whose a file is in the folder `folder` of the checkout, when the folder has a `.git` of its
-/// own, also as a link; none for a folder without one.
-fn repository(checkout: &Path, folder: &Path) -> Option<Whose> {
+/// The `.git` of the folder `folder` of the checkout, also as a link; none for a folder without
+/// one.
+fn repository(checkout: &Path, folder: &Path) -> Option<Nested> {
     let at = checkout.join(folder);
     let meta = std::fs::metadata(at.join(".git")).ok()?;
     if meta.is_dir() {
-        return Some(if submodule(checkout, folder) { Whose::Foreign } else { Whose::Outside });
+        return Some(if submodule(checkout, folder) { Nested::Listed } else { Nested::Unlisted });
     }
-    Some(if worktree(&gitdir(&at)?) { Whose::Outside } else { Whose::Foreign })
+    Some(if worktree(&gitdir(&at)?) { Nested::Worktree } else { Nested::GitFile })
 }
 
 /// The git dir `gitdir` is the one of a linked worktree.

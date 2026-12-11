@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-11"
 revision: "3"
 date: "2026-12-11"
@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-code.md"
 next: "files-worktree.md"
 level: "comments with markdown in a code file: how read mode renders them, and what stays as in the source"
-note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs started at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-11) adds FILES-125: on 2026-12-11 the user decided in chat that a comment renders as the renderer of notes renders markdown, with the lines of a paragraph joined, as rustdoc and the editors do. The user approved revision 2 on 2026-12-11 in chat. Renumbered on 2026-12-11 from FILES-111..116 and FILES-118 to FILES-119..125, because main took FILES-111..116 for the submodules of the worktree view. Revision 3: on 2026-12-11 the user approved in chat that a joined paragraph shows the number of its first line only (FILES-121)."
+note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs started at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-11) adds FILES-125: on 2026-12-11 the user decided in chat that a comment renders as the renderer of notes renders markdown, with the lines of a paragraph joined, as rustdoc and the editors do. The user approved revision 2 on 2026-12-11 in chat. Renumbered on 2026-12-11 from FILES-111..116 and FILES-118 to FILES-119..125, because main took FILES-111..116 for the submodules of the worktree view. Revision 3: on 2026-12-11 the user approved in chat that a joined paragraph shows the number of its first line only (FILES-121). Implemented in zendo 0.163.0."
 ---
 
 # File tree: comments with markdown

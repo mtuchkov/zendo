@@ -1,5 +1,5 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
@@ -7,7 +7,7 @@ parent: "panes.md"
 prev: "tabs.md"
 next: "links.md"
 level: "the colors of a tab: the active tab, the other tabs, a file outside the checkout, a file that the checkout holds but does not own"
-note: "Split from tabs.md on 2026-12-10 to keep each document within two pages; TABS-6 and TABS-7 move here unchanged (approved by the user on 2026-12-03). From the request of the user on 2026-12-10 in chat: a file in the tree of the repository that is not ours, as a file that git ignores in `target/` or a file of a submodule, needs a color of its own; the worktrees are not such files. TABS-21 is the requirement of issue #150: a file of another checkout shows a red tab. Approved by the user on 2026-12-10 in chat."
+note: "Split from tabs.md on 2026-12-10 to keep each document within two pages; TABS-6 and TABS-7 move here unchanged (approved by the user on 2026-12-03). From the request of the user on 2026-12-10 in chat: a file in the tree of the repository that is not ours, as a file that git ignores in `target/` or a file of a submodule, needs a color of its own; the worktrees are not such files. TABS-21 is the requirement of issue #150: a file of another checkout shows a red tab. Approved by the user on 2026-12-10 in chat. Implemented in zendo 0.163.0."
 ---
 
 # Tab colors

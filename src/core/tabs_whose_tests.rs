@@ -4,6 +4,16 @@ fn files(checkout: &str, tabs: &[&str]) -> Files {
     Files { checkout: PathBuf::from(checkout), tabs: tabs.iter().map(|p| ((*p).to_string(), Path::new(checkout).join(p))).collect(), ..Files::default() }
 }
 
+/// Facts of the disk that give each class of `whose`, in its order.
+fn of(whose: &[Whose]) -> Vec<Facts> {
+    let fact = |w: &Whose| match w {
+        Whose::Ours => Facts { inside: true, ..Facts::default() },
+        Whose::Foreign => Facts { inside: true, ignored: true, ..Facts::default() },
+        Whose::Outside => Facts::default(),
+    };
+    whose.iter().map(fact).collect()
+}
+
 /// The question that a follow of `files` asks: its ticket and the ticket that it replaces.
 fn ask(classes: &mut Classes, files: &Files) -> (Ticket, Option<Ticket>) {
     match classes.update(Msg::Follow(files.clone())) {
@@ -25,7 +35,7 @@ fn the_answer_gives_whose_each_file_is() {
     assert_eq!(replaced, None);
     assert_eq!(classes.update(Msg::Follow(asked.clone())), None, "the same files: no second question");
     assert_eq!(classes.of(Path::new("/r"), "target/gen.rs", Path::new("/r/target/gen.rs")), None, "not known yet");
-    classes.update(Msg::Found { ticket, files: asked, whose: vec![Whose::Ours, Whose::Foreign], rules: Vec::new() });
+    classes.update(Msg::Found { ticket, files: asked, facts: of(&[Whose::Ours, Whose::Foreign]), rules: Vec::new() });
     assert_eq!(classes.of(Path::new("/r"), "target/gen.rs", Path::new("/r/target/gen.rs")), Some(Whose::Foreign));
     assert_eq!(classes.of(Path::new("/r"), "src/a.rs", Path::new("/r/src/a.rs")), Some(Whose::Ours));
     assert_eq!(classes.of(Path::new("/r"), "src/b.rs", Path::new("/r/src/b.rs")), None, "no tab of it was asked");
@@ -40,17 +50,17 @@ fn a_late_answer_of_an_old_question_does_not_count() {
     let mut classes = Classes::default();
     let first = files("/r", &["a.md"]);
     let (one, _) = ask(&mut classes, &first);
-    classes.update(Msg::Found { ticket: one, files: first.clone(), whose: vec![Whose::Ours], rules: Vec::new() });
+    classes.update(Msg::Found { ticket: one, files: first.clone(), facts: of(&[Whose::Ours]), rules: Vec::new() });
     let second = files("/r", &["a.md", "nested/n.md"]);
     let (two, replaced) = ask(&mut classes, &second);
     assert_eq!(replaced, None, "the first question has its answer");
     let third = files("/r", &["a.md", "nested/n.md", "c.md"]);
     let (three, replaced) = ask(&mut classes, &third);
     assert_eq!(replaced, Some(two), "the second question waits: the third cancels it");
-    classes.update(Msg::Found { ticket: two, files: second, whose: vec![Whose::Foreign, Whose::Outside], rules: Vec::new() });
+    classes.update(Msg::Found { ticket: two, files: second, facts: of(&[Whose::Foreign, Whose::Outside]), rules: Vec::new() });
     assert_eq!(classes.of(Path::new("/r"), "a.md", Path::new("/r/a.md")), Some(Whose::Ours), "the old answer does not count");
     assert_eq!(classes.of(Path::new("/r"), "nested/n.md", Path::new("/r/nested/n.md")), None);
-    classes.update(Msg::Found { ticket: three, files: third, whose: vec![Whose::Ours, Whose::Outside, Whose::Ours], rules: Vec::new() });
+    classes.update(Msg::Found { ticket: three, files: third, facts: of(&[Whose::Ours, Whose::Outside, Whose::Ours]), rules: Vec::new() });
     assert_eq!(classes.of(Path::new("/r"), "nested/n.md", Path::new("/r/nested/n.md")), Some(Whose::Outside));
 }
 
@@ -61,7 +71,7 @@ fn a_tab_of_another_file_asks_again() {
     let mut classes = Classes::default();
     let before = files("/r", &["target/gen.rs"]);
     let (ticket, _) = ask(&mut classes, &before);
-    classes.update(Msg::Found { ticket, files: before, whose: vec![Whose::Foreign], rules: Vec::new() });
+    classes.update(Msg::Found { ticket, files: before, facts: of(&[Whose::Foreign]), rules: Vec::new() });
     let after = Files { checkout: PathBuf::from("/r"), tabs: vec![("target/gen.rs".into(), PathBuf::from("/r/src/gen.rs"))], ..Files::default() };
     assert_eq!(classes.of(Path::new("/r"), "target/gen.rs", Path::new("/r/src/gen.rs")), None, "another file under the old name");
     ask(&mut classes, &after);
@@ -75,11 +85,11 @@ fn a_change_of_the_disk_asks_again() {
     let mut classes = Classes::default();
     let missing = Files { missing: vec!["target/gen.rs".into()], ..files("/r", &["target/gen.rs"]) };
     let (ticket, _) = ask(&mut classes, &missing);
-    classes.update(Msg::Found { ticket, files: missing.clone(), whose: vec![Whose::Ours], rules: Vec::new() });
+    classes.update(Msg::Found { ticket, files: missing.clone(), facts: of(&[Whose::Ours]), rules: Vec::new() });
     assert_eq!(classes.update(Msg::Follow(missing)), None, "the same disk: no question");
     let there = files("/r", &["target/gen.rs"]);
     let (ticket, _) = ask(&mut classes, &there);
-    classes.update(Msg::Found { ticket, files: there.clone(), whose: vec![Whose::Foreign], rules: Vec::new() });
+    classes.update(Msg::Found { ticket, files: there.clone(), facts: of(&[Whose::Foreign]), rules: Vec::new() });
     assert_eq!(classes.of(Path::new("/r"), "target/gen.rs", Path::new("/r/target/gen.rs")), Some(Whose::Foreign));
     let moved = Files { head: Some(std::time::SystemTime::UNIX_EPOCH), ..there };
     ask(&mut classes, &moved);
@@ -95,10 +105,10 @@ fn an_answer_about_other_files_does_not_count() {
     let asked = files("/r", &["b.md"]);
     let (ticket, _) = ask(&mut classes, &asked);
     assert_eq!(classes.waiting(), Some(ticket));
-    classes.update(Msg::Found { ticket, files: files("/r", &["a.md"]), whose: vec![Whose::Outside], rules: Vec::new() });
+    classes.update(Msg::Found { ticket, files: files("/r", &["a.md"]), facts: of(&[Whose::Outside]), rules: Vec::new() });
     assert_eq!(classes.of(Path::new("/r"), "a.md", Path::new("/r/a.md")), None);
     assert_eq!(classes.waiting(), Some(ticket), "the question still waits");
-    classes.update(Msg::Found { ticket, files: asked, whose: vec![Whose::Ours], rules: Vec::new() });
+    classes.update(Msg::Found { ticket, files: asked, facts: of(&[Whose::Ours]), rules: Vec::new() });
     assert_eq!(classes.of(Path::new("/r"), "b.md", Path::new("/r/b.md")), Some(Whose::Ours));
 }
 
@@ -110,9 +120,32 @@ fn the_answer_keeps_its_rule_files() {
     let (ticket, _) = ask(&mut classes, &asked);
     assert!(classes.rules().is_empty());
     let rules = vec![PathBuf::from("/r/.gitignore")];
-    classes.update(Msg::Found { ticket, files: asked.clone(), whose: vec![Whose::Ours], rules: rules.clone() });
+    classes.update(Msg::Found { ticket, files: asked.clone(), facts: of(&[Whose::Ours]), rules: rules.clone() });
     assert_eq!(classes.rules(), rules);
     let stamped = Files { stamps: vec![(PathBuf::from("/r/.gitignore"), Some((std::time::SystemTime::UNIX_EPOCH, 8)))], ..asked };
     ask(&mut classes, &stamped);
     assert_eq!(classes.rules(), rules, "the rules stay while the next question waits");
+}
+
+// TABS-6, TABS-21, TABS-22, CORE-3: the tabs make whose a file is of the facts of the disk that the
+// runtime found: outside the checkout is outside; in its `.git` folder is foreign; in a folder
+// with a `.git` of its own, a linked worktree and a clone that `.gitmodules` does not name are
+// another checkout, outside, and any other `.git` file and a listed `.git` folder are a submodule,
+// foreign, also where git does not ignore the file; else a file that git ignores is foreign, and
+// every other file, also one that is not there, is ours.
+#[test]
+fn the_facts_of_the_disk_give_whose_a_file_is() {
+    let plain = Facts { inside: true, ..Facts::default() };
+    let nested = |n: Nested, ignored: bool| Facts { nested: Some(n), ignored, ..plain };
+    assert_eq!(whose(&Facts::default()), Whose::Outside, "outside the checkout");
+    assert_eq!(whose(&Facts { ignored: true, nested: Some(Nested::GitFile), ..Facts::default() }), Whose::Outside, "outside, whatever else");
+    assert_eq!(whose(&Facts { in_git: true, ..plain }), Whose::Foreign, "the .git folder");
+    assert_eq!(whose(&Facts { in_git: true, nested: Some(Nested::Worktree), ..plain }), Whose::Foreign, "the .git folder first");
+    assert_eq!(whose(&nested(Nested::Worktree, false)), Whose::Outside, "a linked worktree");
+    assert_eq!(whose(&nested(Nested::Worktree, true)), Whose::Outside, "a linked worktree in an ignored folder");
+    assert_eq!(whose(&nested(Nested::Unlisted, false)), Whose::Outside, "a clone of its own");
+    assert_eq!(whose(&nested(Nested::GitFile, false)), Whose::Foreign, "a submodule with a .git file");
+    assert_eq!(whose(&nested(Nested::Listed, false)), Whose::Foreign, "a submodule that .gitmodules names");
+    assert_eq!(whose(&Facts { ignored: true, ..plain }), Whose::Foreign, "a file that git ignores");
+    assert_eq!(whose(&plain), Whose::Ours, "a file of the checkout, or one that is not there");
 }
