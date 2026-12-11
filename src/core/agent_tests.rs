@@ -100,7 +100,9 @@ fn a_job_that_ended_forgets_its_session() {
 #[test]
 fn the_group_lays_the_rows_that_the_view_asks_for() {
     let (mut g, now) = (Agent::default(), Instant::now());
-    let text = "words that wrap over the rows of a narrow pane again and again, ".repeat(20);
+    // Wide chars: the count has fewer rows than the guess by bytes, so a round that lays the
+    // window lets in items above it that the round did not lay.
+    let text = "字".repeat(300);
     (0..30).for_each(|_| g.threads_mut().entry_in_test("a").push(crate::core::app::Item::Agent(text.clone()), now));
     g.update(Msg::Transcript(transcript::Msg::Budget { key: "a".into(), bytes: 0 }), now);
     g.update(Msg::Transcript(transcript::Msg::Fit { key: "a".into(), width: 40 }), now);
@@ -110,4 +112,10 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
     let out = g.update(Msg::View(fit), now);
     assert!(out.is_empty(), "{out:?}");
     assert_ne!(moves(&g), before, "the rows of the view are laid");
+    // The view got `Settled` after each round and laid its window to the end: the same fit again
+    // lays nothing.
+    let laid = moves(&g);
+    let fit = crate::core::app::ViewMsg::Fit { key: "a".into(), width: 40, height: 20, hold: false, now: crate::testing::now() };
+    g.update(Msg::View(fit), now);
+    assert_eq!(moves(&g), laid, "the rounds of the first fit were all answered");
 }

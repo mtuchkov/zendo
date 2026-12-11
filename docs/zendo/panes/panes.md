@@ -69,4 +69,4 @@ hiding of panes from the edges); SIDE-1 to SIDE-11 of [Side panels](side-panels.
 (User, 2026-11-30).
 
 The other `PANES` identifiers are in [Text selection](selection.md) (PANES-3, PANES-13, PANES-34 to
-PANES-45), in [Selection in the transcript](transcript-selection.md) (PANES-50 to PANES-59), in [The transcript follows new output](transcript-follow.md) (PANES-60 to PANES-67) and in [Keys, hints and help](keymap.md) (PANES-16 to PANES-19, PANES-23 to PANES-33).
+PANES-45), in [Selection in the transcript](transcript-selection.md) (PANES-50 to PANES-59), in [The transcript follows new output](transcript-follow.md) (PANES-60 to PANES-68) and in [Keys, hints and help](keymap.md) (PANES-16 to PANES-19, PANES-23 to PANES-33).

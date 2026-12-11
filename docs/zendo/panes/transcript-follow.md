@@ -16,26 +16,25 @@ Next: [Keys, hints and help](keymap.md).
 
 ## The scroll to the end
 
-A view at the end of the thread does not jump to new output: a jump takes away rows before the user
-reads them, and the user loses their place (issue #153). One new row comes in at the next frame, as
+A view at the end does not jump to new output: a jump takes away rows that the user has not read
+(issue #153). One new row comes in at the next frame, as
 a stream shows it. For more rows, the view keeps its rows, then drives to the end like a car (User,
 2026-12-10):
 
-- It starts at one row each 200 ms, so that the first step is a move that the eye sees, not a
-  jump: 200 ms is the slow end of one cycle of perception (Card, Moran and Newell 1983).
+- It starts at one row each 200 ms, the slow end of one cycle of perception, so the eye sees the
+  first step move (Card, Moran and Newell 1983).
 - Its speed grows toward the speed that closes the gap in about 1 s (Card, Robertson and Mackinlay
   1991; Nielsen 1993). An impedance keeps the speed from more than doubling in each 200 ms. It has
-  no top speed: one frame moves as many rows as the speed gives, also through a long text.
+  no top speed, so it catches up with a long text.
 - When one screen is left, it brakes like a car that stops: a constant deceleration stops it on
   the last row, never slower than one row each 200 ms.
-- New rows during the scroll lengthen the gap; the speed and the brake follow it.
+- New rows lengthen the gap; the speed and the brake follow it.
 
-**When the view jumps.** A view at the end or in the scroll shows the end at once after a question
-of the user, when the pane shows the transcript again, and during a replay of its history; another
-thread or width, and a pane of no rows, end the scroll (PANES-66, PANES-67).
+**When the view jumps.** A question, a pane that shows the transcript again and a replay show the
+end at once (PANES-66); another thread or width, or a pane of no rows, end the scroll (PANES-67).
 
-The frames of the scroll do not depend on when the rows of the thread are counted (PANES-65,
-LAYOUT-3), and a click reaches the row that shows.
+The frames of the scroll, and a view at the end, do not depend on when the rows of the thread are
+counted (PANES-65, PANES-68, LAYOUT-3), and a click reaches the row that shows.
 
 **What stops it.** A scroll of the transcript, a click or a drag in it, its keys, and a chat pane
 that closes stop the scroll; the view keeps its rows (PANES-61, PANES-58). Frozen rows do not scroll
@@ -95,3 +94,4 @@ that closes stop the scroll; the view keeps its rows (PANES-61, PANES-58). Froze
 | PANES-64 | State      | While the scroll of PANES-60 is one screen or less from the end, the system shall slow the view with a constant deceleration that stops it on the last row, and never slower than one row each 200 ms. | User, 2026-12-10 |
 | PANES-65 | Ubiquitous | The system shall draw the same rows in each frame of the scroll of PANES-60, whatever the times at which the rows of the thread are counted, and shall draw each step of the scroll when its row is due, with no other event. | VIEW-9, VIEW-11, LAYOUT-3 |
 | PANES-67 | Event      | When the chat pane shows another thread or width, or has no rows, during the scroll of PANES-60, the system shall end that scroll and show the end of the thread. | Design |
+| PANES-68 | State      | While the view is at the end of the thread and not in the scroll of PANES-60, the system shall show the last rows of the thread, whatever the times at which the rows of the thread are counted. | Design; LAYOUT-3 |

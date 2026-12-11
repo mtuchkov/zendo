@@ -1,5 +1,5 @@
 //! The first row of the view of the chat transcript, and its scroll to the end when rows come
-//! below it (PANES-58, PANES-60 to PANES-67): the view keeps its rows, then drives to the end like
+//! below it (PANES-58, PANES-60 to PANES-68): the view keeps its rows, then drives to the end like
 //! a car. The scroll is a state of the model, and a timer message moves it (VIEW-11).
 use super::{ChatView, Shown, Threads, rows_of};
 use std::time::{Duration, Instant};
