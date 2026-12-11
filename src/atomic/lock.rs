@@ -197,12 +197,47 @@ fn take(file: &File, try_lock: impl Fn(&File) -> Result<(), TryLockError>, tries
         match try_lock(file) {
             Ok(()) => return Ok(()),
             // A pause between two tries, none after the last one (S74-11).
-            Err(TryLockError::WouldBlock) if n < tries => std::thread::sleep(LOCK_PAUSE),
+            Err(TryLockError::WouldBlock) if n < tries => pause(),
             Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(error)) => return Err(error),
         }
     }
     Err(io::Error::new(io::ErrorKind::WouldBlock, "a second zendo holds its lock"))
+}
+
+/// The pause between two tries of a lock. In a test, the first pause of a thread can do what the
+/// test set with `on_first_pause` in place of the time (A3R-1); each pause of a thread counts
+/// (A3R-20).
+fn pause() {
+    #[cfg(test)]
+    {
+        PAUSES.with(|n| n.set(n.get() + 1));
+        if let Some(wait) = FIRST.with(|w| w.borrow_mut().take()) {
+            return wait();
+        }
+    }
+    std::thread::sleep(LOCK_PAUSE);
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What the next pause of this thread does in place of its time, once.
+    static FIRST: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
+    /// The pauses of this thread between two tries of a lock.
+    static PAUSES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// The next pause of this thread between two tries of a lock runs `wait` in place of its time:
+/// a test lets a second holder go when this thread met its lock, not after a time.
+#[cfg(test)]
+pub(crate) fn on_first_pause(wait: impl FnOnce() + 'static) {
+    FIRST.with(|w| *w.borrow_mut() = Some(Box::new(wait)));
+}
+
+/// The pauses of this thread between two tries of a lock so far.
+#[cfg(test)]
+pub(crate) fn pauses() -> u32 {
+    PAUSES.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]

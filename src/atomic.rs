@@ -20,7 +20,9 @@ pub(crate) use in_place::backup_of;
 pub use lock::{Held, backup_for, backup_waits, hold, lock, read, read_within, try_lock, user_locks};
 pub use update::update;
 #[cfg(test)]
-pub(crate) use update::{meet_halfway, meet_halfway_for};
+pub(crate) use update::meet_halfway;
+#[cfg(test)]
+pub(crate) use lock::{on_first_pause, pauses};
 
 /// Write `contents` to `path`: the whole content, or nothing.
 pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
