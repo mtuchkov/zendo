@@ -182,7 +182,7 @@ pub mod worktree;
 pub use worktree::ChangeKind;
 pub use listing::Made;
 use listing::{Listing, Node};
-pub use scan::{Scan, Scanned, Want, answer, answer_walked, is_text, named_of, notes_of, perform};
+pub use scan::{Scan, Scanned, Want, answer, answer_walked, is_text, named_of, notes_folders, notes_of, perform};
 pub use sections::section_id;
 
 impl Tree {

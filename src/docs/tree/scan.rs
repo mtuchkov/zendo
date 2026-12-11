@@ -53,13 +53,14 @@ pub fn perform(scan: Scan) -> Scanned {
 /// Does a scan, without what the view makes of its files: what a source compares with its last
 /// answer.
 pub fn answer(scan: Scan) -> Scanned {
-    answer_walked(scan).0
+    answer_walked(scan, false).0
 }
 
 /// Does a scan, without what the view makes of its files, with the walk and what it found: the
-/// folders that a watch follows (FILES-92). The changed view walks its worktree only for them.
-pub fn answer_walked(scan: Scan) -> (Scanned, Option<(Walk, Walked)>) {
-    let walk = Walk::of(&scan);
+/// folders that a watch follows (FILES-92). The changed view walks its worktree only when
+/// `folders` asks for them.
+pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walked)>) {
+    let walk = Walk::of(&scan).filter(|_| folders || !matches!(scan.want, Want::Changes { .. }));
     let walked = walk.as_ref().map(Walk::all);
     let changed = if let Want::Changes { worktree } = &scan.want { Some(changes(&scan.root.join(worktree))) } else { None };
     let (files, dirs) = match (&walk, &walked) {
@@ -73,6 +74,14 @@ pub fn answer_walked(scan: Scan) -> (Scanned, Option<(Walk, Walked)>) {
 /// The markdown files of the notes folder of `scan`, relative to it (FILES-25).
 pub fn notes_of(scan: &Scan) -> Vec<PathBuf> {
     scan.notes.as_deref().map(notes_in).unwrap_or_default()
+}
+
+/// The notes folder of `scan` and the folders in it, which a watch follows; hidden ones are
+/// skipped.
+pub fn notes_folders(scan: &Scan) -> Vec<PathBuf> {
+    let Some(dir) = scan.notes.as_deref() else { return Vec::new() };
+    let walk = ignore::WalkBuilder::new(dir).hidden(true).require_git(false).build();
+    walk.flatten().filter(|e| e.file_type().is_some_and(|t| t.is_dir())).map(ignore::DirEntry::into_path).collect()
 }
 
 /// The paths of the structure that are files now.

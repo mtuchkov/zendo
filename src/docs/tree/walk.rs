@@ -141,15 +141,17 @@ impl Walk {
 }
 
 impl Walked {
-    /// Puts the folder that `part` walked again in place of what the walk knew of it.
-    pub fn patch(&mut self, part: Part) {
-        let folder = &part.folder;
+    /// Puts the folder that `part` walked again in place of what the walk knew of it; true when
+    /// the folders changed.
+    pub fn patch(&mut self, part: Part) -> bool {
+        let (folder, before) = (&part.folder, self.folders.len());
         if part.gone {
             self.files.retain(|f| !f.starts_with(folder));
             self.folders.retain(|f| !f.starts_with(folder));
-            return;
+            return self.folders.len() != before;
         }
-        let went: Vec<PathBuf> = self.folders.iter().filter(|f| f.parent() == Some(folder) && !part.folders.contains(f)).cloned().collect();
+        let now: BTreeSet<&PathBuf> = part.folders.iter().collect();
+        let went: Vec<PathBuf> = self.folders.iter().filter(|f| f.parent() == Some(folder) && !now.contains(f)).cloned().collect();
         let gone = |p: &PathBuf| went.iter().any(|w| p.starts_with(w));
         self.files.retain(|f| f.parent() != Some(folder) && !gone(f));
         self.folders.retain(|f| !gone(f));
@@ -157,6 +159,7 @@ impl Walked {
         self.folders.extend(part.folders);
         sorted(&mut self.files);
         sorted(&mut self.folders);
+        !went.is_empty() || self.folders.len() != before
     }
 }
 

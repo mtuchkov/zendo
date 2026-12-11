@@ -18,6 +18,8 @@ pub(super) enum Heard {
 pub(super) enum Refused {
     /// The user has as many watches as the limit lets (FILES-94).
     Limit,
+    /// The folder is not there any more.
+    Gone,
     Other(String),
 }
 
@@ -52,9 +54,9 @@ fn limit() -> Option<u64> {
 
 struct Notify {
     inner: notify::RecommendedWatcher,
-    /// The folder of the stream on macOS.
+    /// The folders of the streams on macOS: each one watches all under it.
     #[cfg(target_os = "macos")]
-    root: Option<PathBuf>,
+    roots: Vec<PathBuf>,
 }
 
 impl Watcher for Notify {
@@ -63,25 +65,40 @@ impl Watcher for Notify {
         self.inner.watch(folder, RecursiveMode::NonRecursive).map_err(refused)
     }
 
-    /// One stream watches the first folder, the start of the walk, and all under it; the events of
-    /// the folders that the walk skips find no folder of the walk and change nothing.
+    /// A stream watches a folder that no stream holds and all under it: the start of the walk, the
+    /// notes folder, the folders of the rules. The folders come in path order, so a folder comes
+    /// after the folder that holds it. The events of the folders that the walk skips find no
+    /// folder of the walk and change nothing.
     #[cfg(target_os = "macos")]
     fn watch(&mut self, folder: &Path) -> Result<(), Refused> {
-        if self.root.is_some() {
+        if self.roots.iter().any(|root| folder.starts_with(root)) {
             return Ok(());
         }
-        self.root = Some(folder.to_path_buf());
-        self.inner.watch(folder, RecursiveMode::Recursive).map_err(refused)
+        self.inner.watch(folder, RecursiveMode::Recursive).map_err(refused)?;
+        self.roots.push(folder.to_path_buf());
+        Ok(())
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn unwatch(&mut self, folder: &Path) {
         let _ = self.inner.unwatch(folder);
+    }
+
+    /// Only the folder of a stream ends a stream; the others have none of their own.
+    #[cfg(target_os = "macos")]
+    fn unwatch(&mut self, folder: &Path) {
+        if let Some(at) = self.roots.iter().position(|root| root == folder) {
+            self.roots.remove(at);
+            let _ = self.inner.unwatch(folder);
+        }
     }
 }
 
 fn refused(error: notify::Error) -> Refused {
     match error.kind {
         notify::ErrorKind::MaxFilesWatch => Refused::Limit,
+        notify::ErrorKind::PathNotFound => Refused::Gone,
+        notify::ErrorKind::Io(e) if e.kind() == std::io::ErrorKind::NotFound => Refused::Gone,
         _ => Refused::Other(error.to_string()),
     }
 }
@@ -90,7 +107,8 @@ fn start() -> Result<Started, String> {
     let (tell, heard) = std::sync::mpsc::channel();
     let inner = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let heard = match event {
-            Ok(e) if e.kind.is_access() => None,
+            // A read, or a change of the text of a file alone, changes no list of files.
+            Ok(e) if e.kind.is_access() || matches!(e.kind, notify::EventKind::Modify(notify::event::ModifyKind::Data(_))) => None,
             Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths(e.paths)),
             _ => Some(Heard::Lost),
         };
@@ -98,7 +116,7 @@ fn start() -> Result<Started, String> {
     })
     .map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
-    let watcher = Notify { inner, root: None };
+    let watcher = Notify { inner, roots: Vec::new() };
     #[cfg(not(target_os = "macos"))]
     let watcher = Notify { inner };
     Ok((Box::new(watcher), heard))

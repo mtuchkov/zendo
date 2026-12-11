@@ -110,7 +110,13 @@ fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
     sources.scan_now(scan);
     assert_eq!(files(next(&mut inbox, Duration::from_millis(1500))), Some(2), "the scan of the core");
     std::fs::remove_file(root.join("docs/b.md")).unwrap();
-    let told = files(next(&mut inbox, Duration::from_secs(10)));
+    // The watch of the folder can tell the new file before the scan of the core: that scan then
+    // tells two files once more, and the fact that the file is gone comes after it.
+    let end = std::time::Instant::now() + Duration::from_secs(10);
+    let mut told = None;
+    while told != Some(1) && std::time::Instant::now() < end {
+        told = files(next(&mut inbox, Duration::from_secs(1))).or(told);
+    }
     sources.sync(&[], &mut Record::default());
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(told, Some(1), "the source tells that the file is gone");

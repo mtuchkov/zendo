@@ -1,11 +1,11 @@
 ---
-status: "approved"
+status: "implemented"
 approved: "2026-12-10"
 revision: "1"
 date: "2026-12-10"
 parent: "files.md"
 level: "how the file tree follows the changes on the disk, and the question of the limit of the watches"
-note: "Draft from the decisions of the user of 2026-12-10: watches without recursion, no check in `zendo doctor`, and a question with the command in the F5 terminal when the limit of the watches stops the watch. The mechanism is in ADR 0036. Approved by the user on 2026-12-10 with the defaults of FILES-98 to FILES-100 and the new text of FILES-79."
+note: "Draft from the decisions of the user of 2026-12-10: watches without recursion, no check in `zendo doctor`, and a question with the command in the F5 terminal when the limit of the watches stops the watch. The mechanism is in ADR 0036. Approved by the user on 2026-12-10 with the defaults of FILES-98 to FILES-100 and the new text of FILES-79. Implemented in zendo 0.147.0."
 ---
 
 # File tree: the watch of the disk

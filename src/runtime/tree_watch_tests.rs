@@ -1,5 +1,5 @@
 use super::*;
-use crate::runtime::tree_watcher::Watcher;
+use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -57,7 +57,7 @@ struct Fake {
     events: Option<Sender<Heard>>,
 }
 
-static FAKES: [Mutex<Option<Fake>>; 3] = [Mutex::new(None), Mutex::new(None), Mutex::new(None)];
+static FAKES: [Mutex<Option<Fake>>; 4] = [Mutex::new(None), Mutex::new(None), Mutex::new(None), Mutex::new(None)];
 
 struct FakeWatcher<const N: usize>;
 
@@ -117,33 +117,99 @@ fn ignored_and_hidden_folders_get_no_watch() {
     let mut inbox = source(&root, Duration::from_secs(30), fake::<0>(1_000));
     until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
     std::thread::sleep(Duration::from_millis(200));
-    let watched = with_fake::<0, _>(|f| f.watched.clone());
+    let watched: BTreeSet<PathBuf> = with_fake::<0, _>(|f| f.watched.iter().filter(|p| p.starts_with(&root)).cloned().collect());
     assert_eq!(watched, BTreeSet::from([root.clone(), root.join("docs"), root.join("src")]));
 }
 
-// FILES-94, FILES-99: the limit stops the watch: the tree walks at its interval and the source
-// tells the limit once; when the limit grows to the folders, the watch starts again.
+// FILES-94: the limit stops the watch: the tree walks at its interval and the source tells the
+// limit once, and starts no new watch while the limit stays.
 #[test]
 fn the_limit_walks_and_asks_once() {
     let root = repo("limit", &["a.md", "src/main.rs", "docs/b.md"]);
     let mut inbox = source(&root, Duration::from_millis(200), fake::<1>(2));
     let first = until(&mut inbox, Duration::from_secs(10), |m| matches!(m, Msg::TreeWatchLimit { .. }));
-    assert!(matches!(first.last(), Some(Msg::TreeWatchLimit { folders: 3, limit: Some(2) })), "{first:?}");
+    assert!(matches!(first.last(), Some(Msg::TreeWatchLimit { folders, limit: Some(2) }) if *folders >= 3), "{first:?}");
     std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
     let got = until(&mut inbox, Duration::from_secs(3), |m| files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string())));
     assert!(got.iter().filter_map(files).any(|f| f.contains(&"src/new.rs".to_string())), "the walk shows the file: {got:?}");
     assert!(!got.iter().any(|m| matches!(m, Msg::TreeWatchLimit { .. })), "one question: {got:?}");
     assert_eq!(with_fake::<1, _>(|f| f.starts), 1, "no new watch while the limit stays");
-    with_fake::<1, _>(|f| f.limit = 3);
-    std::thread::sleep(Duration::from_millis(600));
-    assert_eq!(with_fake::<1, _>(|f| (f.starts, f.watched.len())), (2, 3), "a higher limit starts the watch again");
+}
+
+// FILES-99: when the limit grows to the folders of the tree, the watch starts again.
+#[test]
+fn a_higher_limit_starts_the_watch_again() {
+    let root = repo("higher", &["a.md", "src/main.rs"]);
+    let mut inbox = source(&root, Duration::from_millis(200), fake::<3>(1));
+    until(&mut inbox, Duration::from_secs(10), |m| matches!(m, Msg::TreeWatchLimit { .. }));
+    with_fake::<3, _>(|f| f.limit = 100);
+    let end = Instant::now() + Duration::from_secs(3);
+    while with_fake::<3, _>(|f| f.starts) < 2 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(with_fake::<3, _>(|f| (f.starts, f.watched.contains(&root.join("src")))), (2, true), "a higher limit starts the watch again");
+}
+
+// FILES-91: a folder that goes and comes again in one burst, as a checkout makes, keeps a watch.
+#[test]
+fn a_folder_made_again_keeps_its_watch() {
+    let root = repo("again", &["src/gen/a.rs"]);
+    let mut inbox = source(&root, Duration::from_secs(30), Backend::system());
+    until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::remove_dir_all(root.join("src/gen")).unwrap();
+    std::fs::create_dir_all(root.join("src/gen")).unwrap();
+    until(&mut inbox, Duration::from_secs(3), |m| files(m).is_some_and(|f| f.is_empty()));
+    std::thread::sleep(Duration::from_millis(300));
+    std::fs::write(root.join("src/gen/b.rs"), "fn b() {}\n").unwrap();
+    let want = vec!["src/gen/b.rs".to_string()];
+    let got = until(&mut inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
+    assert_eq!(got.iter().rev().find_map(files), Some(want), "{got:?}");
+}
+
+/// What a source of the tree of `root` knows after its full walk, and its queue.
+fn known(root: &Path, notes: Option<PathBuf>) -> (Known, ToldTree, UnboundedReceiver<Msg>, tokio::sync::mpsc::UnboundedSender<Msg>) {
+    let scan = Scan { root: root.to_path_buf(), want: Want::Text { worktree: None }, notes, named: Vec::new() };
+    let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
+    let told = ToldTree::default();
+    (full(&told, &sink, scan, 1), told, inbox, sink)
+}
+
+// FILES-93: a change walks again only the folders of its paths: a new file in `src` and a file
+// gone from the root walk `src` and the root.
+#[test]
+fn a_change_walks_only_its_folders() {
+    let root = repo("only", &["a.md", "src/main.rs", "docs/b.md"]);
+    let (k, told, mut inbox, sink) = known(&root, None);
+    std::fs::write(root.join("src/new.rs"), "fn new() {}\n").unwrap();
+    std::fs::remove_file(root.join("a.md")).unwrap();
+    let k = k.change(&told, &sink, &BTreeSet::from([root.join("src/new.rs"), root.join("a.md")]), (Duration::from_secs(5), &mut 1));
+    assert_eq!(k.last_walk, [PathBuf::new(), PathBuf::from("src")]);
+    let got = until(&mut inbox, Duration::from_secs(1), |m| files(m).is_some_and(|f| f.contains(&"src/new.rs".to_string())));
+    assert_eq!(got.iter().rev().find_map(files), Some(vec!["docs/b.md".to_string(), "src/main.rs".to_string(), "src/new.rs".to_string()]));
+}
+
+// FILES-93: a lost event, a change of the rules of git or of the changed view makes a full walk,
+// at most once an interval; the folders of the notes and of the rules are watched too.
+#[test]
+fn a_full_walk_waits_for_its_interval() {
+    let root = repo("interval", &["a.md"]);
+    std::fs::create_dir_all(root.join(".git/info")).unwrap();
+    std::fs::create_dir_all(root.join("notes/sub")).unwrap();
+    let (k, told, _inbox, sink) = known(&root, Some(root.join("notes")));
+    let folders = k.folders();
+    assert!(folders.contains(&root.join("notes/sub")) && folders.contains(&root.join(".git/info")), "{folders:?}");
+    let k = k.change(&told, &sink, &BTreeSet::from([root.join(".git/info/exclude")]), (Duration::from_secs(5), &mut 1));
+    assert!(!k.due(FULL) && k.left(FULL) > Duration::from_secs(4), "a full walk, after the interval");
+    let k = k.full_after(Duration::ZERO);
+    assert!(k.due(FULL));
 }
 
 // FILES-93: a lost event makes a full walk, which sees a change that no event told.
 #[test]
 fn a_lost_event_walks_all() {
     let root = repo("lost", &["a.md"]);
-    let mut inbox = source(&root, Duration::from_secs(30), fake::<2>(1_000));
+    let mut inbox = source(&root, Duration::from_millis(200), fake::<2>(1_000));
     until(&mut inbox, Duration::from_secs(10), |m| files(m).is_some());
     std::fs::write(root.join("b.md"), "b\n").unwrap();
     with_fake::<2, _>(|f| f.events.as_ref().map(|tell| tell.send(Heard::Lost)));
