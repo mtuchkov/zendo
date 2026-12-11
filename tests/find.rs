@@ -164,9 +164,13 @@ async fn the_row_shows_title_path_and_time() {
     let item = a.docs.files().find().items().iter().find(|i| i.title == "Alpha").cloned();
     let at = item.and_then(|i| i.at).expect("the recent file Alpha has the time of its open");
     assert!(opened <= at && at <= shown, "Alpha opened between {opened} and {shown}, recorded {at}");
-    let screen = draw_at(&mut a, 140, 40, zendo::core::app::At { instant: std::time::Instant::now(), local: at });
+    // The draw comes six hours away from the open, on the same day: the row shows the time of the
+    // open, not the time of the draw.
+    let later = at + chrono::Duration::hours(if chrono::Timelike::hour(&at) < 12 { 6 } else { -6 });
+    let screen = draw_at(&mut a, 140, 40, zendo::core::app::At { instant: std::time::Instant::now(), local: later });
     let row = screen.iter().find(|l| l.contains("Alpha")).unwrap_or_else(|| panic!("{}", screen.join("\n")));
-    assert!(row.contains(A) && row.contains(&at.format("%H:%M").to_string()), "{row}, opened at {at}");
+    let hm = |t: chrono::DateTime<chrono::Local>| t.format("%H:%M").to_string();
+    assert!(row.contains(A) && row.contains(&hm(at)) && !row.contains(&hm(later)), "{row}, opened at {at}, drawn at {later}");
     let _ = std::fs::remove_dir_all(&root);
 }
 
