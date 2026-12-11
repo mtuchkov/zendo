@@ -36,7 +36,9 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
         Fix::Ask(ask) => ask(),
     };
     if !agreed {
+        // A no is kept, and it answers the mark of the question (CMD-32, CMD-33).
         let _ = answers.remember(CODEX_TRUST, &state, false);
+        let _ = answers.drop_retry(CODEX_TRUST);
         return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: not recorded");
     }
     match crate::setup::codex_trust::record(locks, &config) {
@@ -52,13 +54,18 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
     }
 }
 
-/// Ask the user in the terminal whether Codex may trust the hooks of zendo (CODEXCLI-10).
+/// Ask the user in the terminal whether Codex may trust the hooks of zendo (CODEXCLI-10): the
+/// question goes to stderr, as the other questions of zendo do.
 pub fn ask_in_terminal() -> bool {
-    use std::io::Write;
-    print!("  Trust the hooks of zendo in Codex? They report the state of Codex and its new conversations. [y/N] ");
-    let _ = std::io::stdout().flush();
+    ask(&mut std::io::stdin().lock(), &mut std::io::stderr())
+}
+
+/// Ask on `out`, and read the answer from `input`.
+fn ask(input: &mut dyn std::io::BufRead, out: &mut dyn std::io::Write) -> bool {
+    let _ = write!(out, "  Trust the hooks of zendo in Codex? They report the state of Codex and its new conversations. [y/N] ");
+    let _ = out.flush();
     let mut line = String::new();
-    std::io::stdin().read_line(&mut line).is_ok() && matches!(line.trim(), "y" | "Y" | "yes")
+    input.read_line(&mut line).is_ok() && matches!(line.trim(), "y" | "Y" | "yes")
 }
 
 #[cfg(test)]

@@ -556,9 +556,13 @@ async fn a_new_thread_that_does_not_go_keeps_the_forks() {
     let id = a.agent.threads().get(CHAT_KEY).and_then(|t| t.session.clone());
     send(&mut a, "/new");
     assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
+    assert_eq!(info::composer(&a).input().text(), "/new", "`/new` stays in the input");
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Claude);
+    let open_in = |a: &App| a.agent.threads().get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::Info(t) if t.contains("open in"))).count());
+    let before = open_in(&a);
     ctrl(&mut a, 'n');
+    assert_eq!(open_in(&a), before + 1, "the chat says that the session is open in Claude Code");
     assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
     assert_eq!(a.agent.threads().get(CHAT_KEY).and_then(|t| t.session.clone()), id, "the thread stays");
     a.stop_all();
@@ -577,6 +581,38 @@ async fn a_clear_in_claude_code_closes_the_forks() {
     // ctrl-l: the mock command line reports the start of a session after `/clear`.
     a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
     wait(&mut a, |a| tabs(a, 0).is_empty());
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-22, ASIDE-24: `/clear` typed in Claude Code closes the side chats of its thread too, and a
+// fork whose worktree has changes that are not committed, without a question: zendo learns of it
+// only after Claude Code cleared the conversation.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_in_claude_code_closes_side_chats_and_changed_forks() {
+    let root = git_repo("clear-cli-side");
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    let dir = board_dir("clear-cli-side");
+    let mut a = app_on(&root, &dir);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, |a| answered(a, "(fork 0-0)")).await;
+    alt(&mut a, 'h');
+    send(&mut a, "/side what now");
+    until(&mut a, |a| tabs(a, 0).len() == 2).await;
+    git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
+    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    while shown(&a) != CHAT_KEY {
+        alt(&mut a, 'h');
+    }
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    assert_eq!(n, 0, "the terminal of the thread");
+    wait(&mut a, |a| a.terminal_text(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
+    wait(&mut a, |a| tabs(a, 0).is_empty());
+    assert!(root.join(".worktrees/0-0/README.txt").exists(), "the worktree stays");
     a.stop_all();
     remove(&[&root, &dir]);
 }
@@ -618,6 +654,7 @@ async fn a_clear_in_a_fork_goes_to_its_terminal() {
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     send(&mut a, "/clear");
     wait(&mut a, |a| a.terminal_text(n).contains("got: /clear"));
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the tabs of the parent stay");
     a.stop_all();
     remove(&[&root, &dir]);
 }

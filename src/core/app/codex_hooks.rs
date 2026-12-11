@@ -58,9 +58,9 @@ pub(crate) fn told(app: &mut App, cmds: &mut Commands, told: Told) {
 
 /// The user answered `question` about `state`: a no is kept (CMD-32); a yes leaves its own mark,
 /// a record of trust or a working recipe, or a new mark when it does not persist (CMD-33).
-fn answered(app: &App, cmds: &mut Commands, question: &'static str, state: String, no: bool) {
+fn answered(app: &App, cmds: &mut Commands, (question, mark): (&'static str, String), state: String, no: bool) {
     if let Some(answers) = app.machine.codex.answers.clone() {
-        cmds.push(Cmd::Codex(Ask::Answered { answers, question, state, no }));
+        cmds.push(Cmd::Codex(Ask::Answered { answers, question, state, no, mark }));
     }
 }
 
@@ -74,12 +74,12 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, answer: Answer) {
             cmds.push(Cmd::Codex(Ask::Record { config, answers: app.machine.codex.answers.clone() }));
         }
         (Answer::InCodex, _) => {
-            answered(app, cmds, CODEX_TRUST, state, false);
+            answered(app, cmds, (CODEX_TRUST, CODEX_TRUST.into()), state, false);
             review_in_codex(app, cmds, "");
             start_waiting(app, cmds, false);
         }
         _ => {
-            answered(app, cmds, CODEX_TRUST, state, true);
+            answered(app, cmds, (CODEX_TRUST, CODEX_TRUST.into()), state, true);
             start_waiting(app, cmds, false);
         }
     }
@@ -90,7 +90,7 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, answer: Answer) {
 /// for the terminal (CMD-32).
 pub(crate) fn answer_recipe(app: &mut App, cmds: &mut Commands, yes: bool) {
     let Some((state, terminal)) = app.machine.codex.answer_recipe() else { return };
-    answered(app, cmds, FONT_RECIPE, state, !yes);
+    answered(app, cmds, (FONT_RECIPE, crate::setup::answers::recipe_mark(&terminal)), state, !yes);
     if !yes {
         return;
     }
@@ -118,10 +118,13 @@ fn quote(s: &str) -> String {
 }
 
 /// Codex with the hooks of zendo in the `F5` terminal: it shows its review of the hooks, where the
-/// user trusts them (CODEXCLI-8). One message says `before`, as why, and what to do there.
+/// user trusts them (CODEXCLI-8). The program of the hand-off counts only when it is Codex; with
+/// another agent, as Claude after an upgrade, it is `codex` (CMD-31). Its hooks run without zendo
+/// there, so their files are none. One message says `before`, as why, and what to do there.
 fn review_in_codex(app: &mut App, cmds: &mut Commands, before: &str) {
-    let Some(cmd) = crate::core::app::info::handoff_cli(app) else { return };
-    let line = std::iter::once(quote(&cmd.program)).chain(crate::session::codex_hooks::args().iter().map(|a| quote(a))).collect::<Vec<_>>().join(" ");
+    let program = crate::core::app::info::handoff_cli(app).filter(|cmd| cmd.codex.is_some()).map_or_else(|| "codex".to_string(), |cmd| cmd.program);
+    let hooks = crate::session::codex_hooks::args();
+    let line = ["ZENDO_STATE=/dev/null".to_string(), "ZENDO_MESSAGES=/dev/null".to_string(), quote(&program)].into_iter().chain(hooks.iter().map(|a| quote(a))).collect::<Vec<_>>().join(" ");
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Put { command: line, run: true }));
     crate::core::app::info::flash(app, format!("{before}Codex shows its review of the hooks in F5: trust the hooks of zendo there, then quit Codex"));
 }

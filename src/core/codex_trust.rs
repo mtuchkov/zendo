@@ -20,9 +20,9 @@ pub enum Ask {
     /// Record the trust of the hooks of zendo in the Codex config (CODEXCLI-7); a record that fails
     /// leaves a mark in the file `answers`, so that the next start asks again (CMD-33).
     Record { config: PathBuf, answers: Option<PathBuf> },
-    /// The user answered `question` about `state`: keep a `no` (CMD-32), and drop the mark of the
-    /// question in the file `answers` (CMD-33).
-    Answered { answers: PathBuf, question: &'static str, state: String, no: bool },
+    /// The user answered `question` about `state`: keep a `no` (CMD-32), and drop the mark `mark`
+    /// of the question in the file `answers` (CMD-33).
+    Answered { answers: PathBuf, question: &'static str, state: String, no: bool, mark: String },
     /// Does the font recipe of `terminal` in `recipes` work, and did the user say no for it?
     Recipe { answers: Option<PathBuf>, recipes: PathBuf, terminal: String },
 }

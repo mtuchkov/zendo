@@ -2,6 +2,7 @@
 //!
 //! It prints its arguments, then `tick N` each 100 ms. In raw mode it reads keys: `r` reports the
 //! state "works", `w` reports "waits", `i` reports "idle", `q` exits, and `enter` prints `got: <the line>`;
+//! in Codex mode it runs the hook of each of these events from its `-c` options instead;
 //! the line `hush` stops the ticks, and the line `background <seconds>` starts `sleep <seconds>` in a process group of its own. A state goes to the file in `$ZENDO_STATE`, as the
 //! hooks of Claude Code do. On `enter`, the inputs of the "prompt sent" and "stop" hooks go to the
 //! file in `$ZENDO_MESSAGES`: the line, and `answer: <the line>`. At the start the input of the
@@ -46,11 +47,60 @@ fn report(state: &str) {
     }
 }
 
+/// Codex mode: the options have `-c`.
+static CODEX: AtomicBool = AtomicBool::new(false);
+
+/// The hooks of Codex mode, from the options `-c hooks.<event>=<TOML>`: the command of each event.
+static HOOKS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// Keep the command of each hook of the options `args`, as Codex reads them.
+fn read_hooks(args: &[String]) {
+    let options = args.windows(2).filter(|w| w[0] == "-c").filter_map(|w| w[1].strip_prefix("hooks.")?.split_once('='));
+    let hooks = options.filter_map(|(event, value)| {
+        let table: toml::Table = toml::from_str(&format!("v = {value}")).ok()?;
+        Some((event.to_string(), table["v"][0]["hooks"][0]["command"].as_str()?.to_string()))
+    });
+    *HOOKS.lock().unwrap() = hooks.collect();
+}
+
+/// Run the hook of `event` as Codex does: its command with `sh -c`, the environment of this
+/// program, and `input` on its stdin, and print `hook ran: <event>`. False when there is no such
+/// hook.
+fn run_hook(event: &str, input: &serde_json::Value) -> bool {
+    let Some(command) = HOOKS.lock().unwrap().iter().find(|(e, _)| e == event).map(|(_, c)| c.clone()) else { return false };
+    print!("hook ran: {event}\r\n");
+    let _ = std::io::stdout().flush();
+    let child = std::process::Command::new("sh").args(["-c", &command]).stdin(std::process::Stdio::piped()).spawn();
+    if let Ok(mut child) = child {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(input.to_string().as_bytes());
+        }
+        let _ = child.wait();
+    }
+    true
+}
+
+/// A state of the session: in Codex mode through the hook of its event, else as a hook would.
+fn state(key: u8) {
+    let (event, word) = match key {
+        b'r' => ("UserPromptSubmit", "works"),
+        b'w' => ("PermissionRequest", "waits"),
+        _ => ("Stop", "idle"),
+    };
+    // Codex reports only through its hooks: no hook, no report.
+    if !run_hook(event, &serde_json::json!({ "hook_event_name": event })) && !CODEX.load(Ordering::Relaxed) {
+        report(word);
+    }
+}
+
 /// The input of the "session start" hook: `source` is "resume" or "clear".
 fn session_start(id: &str, source: &str) {
     let Ok(path) = std::env::var("ZENDO_MESSAGES") else { return };
     *SESSION.lock().unwrap() = id.to_string();
-    append(&path, &[serde_json::json!({ "hook_event_name": "SessionStart", "session_id": id, "source": source, "transcript_path": transcript() })]);
+    let input = serde_json::json!({ "hook_event_name": "SessionStart", "session_id": id, "source": source, "transcript_path": transcript() });
+    if !run_hook("SessionStart", &input) && !CODEX.load(Ordering::Relaxed) {
+        append(&path, &[input]);
+    }
 }
 
 /// A turn for a prompt: the inputs of the "prompt sent" and "stop" hooks, one line each, as the
@@ -81,7 +131,12 @@ fn main() {
     if let Ok(terminal) = std::env::var("ZENDO_TERMINAL") {
         print!("zendo terminal: {terminal}\r\n");
     }
+    if let (Ok(state), Ok(messages)) = (std::env::var("ZENDO_STATE"), std::env::var("ZENDO_MESSAGES")) {
+        print!("hook files: {state} {messages}\r\n");
+    }
     let codex = args.iter().any(|a| a == "-c");
+    CODEX.store(codex, Ordering::Relaxed);
+    read_hooks(&args);
     if let Some(id) = args.iter().skip_while(|a| *a != "--resume" && *a != "resume").nth(1) {
         session_start(id, "resume");
     }
@@ -102,9 +157,7 @@ fn main() {
     let mut line = Vec::new();
     while stdin.read(&mut b).is_ok_and(|n| n == 1) {
         match b[0] {
-            b'r' => report("works"),
-            b'w' => report("waits"),
-            b'i' => report("idle"),
+            b'r' | b'w' | b'i' => state(b[0]),
             b'q' => break,
             0x0c => {
                 session_start(&format!("cleared-{}", std::process::id()), "clear");

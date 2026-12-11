@@ -173,9 +173,22 @@ fn a_recipe_that_does_not_work_after_yes_leaves_a_mark() {
     let s = Session { answers: &answers, ..session(&d, &recipes) };
     let o = Out::new();
     assert_ne!(recipe_step(&o, &mut "y\n".as_bytes(), true, &s, &|_| Some(agent.clone())), Step::Works);
-    assert_eq!(answers.retries(), [crate::setup::answers::FONT_RECIPE]);
+    assert_eq!(answers.retries(), [crate::setup::answers::recipe_mark("test-term")]);
     std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
     assert_eq!(recipe_step(&o, &mut "".as_bytes(), true, &s, &|_| None), Step::Works);
+    assert!(answers.retries().is_empty());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// CMD-33: a no to the question of the recipe is an answer to its mark: the mark goes.
+#[test]
+fn a_no_to_the_recipe_drops_the_mark() {
+    let d = folder("no-drops");
+    let recipes = d.join("terminal-fonts.toml");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    answers.mark_retry(&crate::setup::answers::recipe_mark("test-term")).unwrap();
+    let s = Session { answers: &answers, ..session(&d, &recipes) };
+    assert_eq!(recipe_step(&Out::new(), &mut "n\n".as_bytes(), true, &s, &|_| None), Step::Declined);
     assert!(answers.retries().is_empty());
     let _ = std::fs::remove_dir_all(&d);
 }

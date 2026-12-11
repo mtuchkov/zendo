@@ -139,7 +139,7 @@ pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, 
     if s.check() == Ok(true) {
         // A working recipe is the memory of a yes; a no from before no longer counts (CMD-32).
         let _ = s.answers.forget(crate::setup::answers::FONT_RECIPE);
-        let _ = s.answers.drop_retry(crate::setup::answers::FONT_RECIPE);
+        let _ = s.answers.drop_retry(&crate::setup::answers::recipe_mark(s.terminal));
         o.ok("recipe", format!("works for {}", s.terminal));
         return Step::Works;
     }
@@ -156,7 +156,9 @@ pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, 
         let _ = input.read_line(&mut answer);
         let yes = matches!(answer.trim(), "y" | "Y" | "yes");
         if !yes {
+            // A no is kept, and it answers the mark of the question (CMD-32, CMD-33).
             let _ = s.answers.remember(crate::setup::answers::FONT_RECIPE, &state, false);
+            let _ = s.answers.drop_retry(&crate::setup::answers::recipe_mark(s.terminal));
         }
         yes
     };
@@ -166,7 +168,8 @@ pub(super) fn recipe_step(o: &Out, input: &mut dyn std::io::BufRead, tty: bool, 
     }
     let step = s.start(o, find).map_or_else(|step| step, |()| s.result(o));
     // A yes persists as a recipe that works; else zendo asks again at its next start (CMD-33).
-    let _ = if step == Step::Works { s.answers.drop_retry(crate::setup::answers::FONT_RECIPE) } else { s.answers.mark_retry(crate::setup::answers::FONT_RECIPE) };
+    let mark = crate::setup::answers::recipe_mark(s.terminal);
+    let _ = if step == Step::Works { s.answers.drop_retry(&mark) } else { s.answers.mark_retry(&mark) };
     step
 }
 

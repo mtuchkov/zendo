@@ -134,3 +134,25 @@ fn a_failed_record_leaves_a_mark() {
     codex_hooks(&env, &d.join("locks"), &answers, Fix::No, &mut o);
     assert!(answers.retries().is_empty());
 }
+
+// CODEXCLI-10: the question of the trust goes to the output of the questions, stderr in a terminal,
+// and only `y` or `yes` agrees.
+#[test]
+fn the_question_of_the_trust_reads_its_answer() {
+    let mut out = Vec::new();
+    assert!(ask(&mut "y\n".as_bytes(), &mut out));
+    assert!(String::from_utf8(out).unwrap().contains("Trust the hooks of zendo in Codex?"));
+    assert!(!ask(&mut "n\n".as_bytes(), &mut Vec::new()));
+    assert!(!ask(&mut "".as_bytes(), &mut Vec::new()));
+}
+
+// CMD-33: a no in doctor is an answer to the question of a mark: the mark goes, as in the popup.
+#[test]
+fn a_no_drops_the_mark() {
+    let (d, env) = home("no-drops");
+    let answers = crate::setup::answers::Answers::at(d.join("answers.json"), d.join("locks"));
+    answers.mark_retry(crate::setup::answers::CODEX_TRUST).unwrap();
+    let mut o = Out::new();
+    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || false), &mut o);
+    assert!(answers.retries().is_empty());
+}

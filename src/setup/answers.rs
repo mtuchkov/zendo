@@ -10,6 +10,12 @@ pub const PROFILE_ENV: &str = "profile_env";
 /// The question whether an agent may find the font recipe of the terminal (FONT-22).
 pub const FONT_RECIPE: &str = "font_recipe";
 
+/// The mark of the question of the font recipe of `terminal`: it is asked again only in that
+/// terminal (CMD-33).
+pub fn recipe_mark(terminal: &str) -> String {
+    format!("{FONT_RECIPE}:{terminal}")
+}
+
 /// The fingerprint of a state of its `parts`.
 pub fn fingerprint(parts: &[&str]) -> String {
     use sha2::Digest;

@@ -89,8 +89,13 @@ async fn codex_gets_the_hooks_of_zendo() {
     wait(&mut a, |a| a.terminal_text(0).contains("resume s1"));
     assert!(!popup(&a), "no question while the config trusts the hooks");
     assert!(a.terminal_text(0).contains("hooks.SessionStart="), "{}", a.terminal_text(0));
+    // The mock command line runs the commands of the hooks of its options, as Codex does.
     typ(&mut a, "w");
     wait(&mut a, |a| a.agent.cli().state(0) == Some(State::Waits));
+    typ(&mut a, "i");
+    wait(&mut a, |a| a.agent.cli().state(0) == Some(State::Idle));
+    let text = a.terminal_text(0);
+    assert!(text.contains("hook ran: PermissionRequest") && text.contains("hook ran: Stop"), "{text}");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -157,6 +162,8 @@ async fn trust_in_codex_opens_its_review_in_f5() {
     let f5 = zendo::session::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, |a| a.terminal_text(f5).contains("mock cli: -c hooks."));
+    // The hooks of the review run without zendo: their files are none (CODEXCLI-8).
+    wait(&mut a, |a| a.terminal_text(f5).contains("hook files: /dev/null /dev/null"));
     wait(&mut a, |a| a.terminal_text(0).contains("resume s1"));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -273,10 +280,7 @@ async fn no_codex_no_question_after_the_upgrade() {
     let recipes = root.join("terminal-fonts.toml");
     let mut a = app_on(&root, |m| zendo::core::app::Machine { after_upgrade: true, fonts: (Vec::new(), recipes.clone(), "test-term".into()), ..m });
     wait(&mut a, recipe_popup);
-    for _ in 0..20 {
-        a.tick();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    wait(&mut a, |a| !a.machine.codex.pending());
     assert!(!popup(&a), "no question about Codex");
     assert!(!root.join("codex-home").exists());
     a.stop_all();
@@ -310,8 +314,9 @@ async fn a_mark_asks_only_while_its_state_is_not_fine() {
     let recipes = root.join("terminal-fonts.toml");
     std::fs::write(&recipes, "[test-term]\nescape = \"x{font}\"\n").unwrap();
     let answers = zendo::setup::answers::Answers::at(root.join("answers.json"), root.join("locks"));
+    let recipe_mark = zendo::setup::answers::recipe_mark("test-term");
     answers.mark_retry(zendo::setup::answers::CODEX_TRUST).unwrap();
-    answers.mark_retry(zendo::setup::answers::FONT_RECIPE).unwrap();
+    answers.mark_retry(&recipe_mark).unwrap();
     let with_fonts = |m: zendo::core::app::Machine| zendo::core::app::Machine { fonts: (Vec::new(), root.join("terminal-fonts.toml"), "test-term".into()), ..m };
     let mut b = app_on(&root, with_fonts);
     wait(&mut b, |_| answers.retries().is_empty());
@@ -319,10 +324,32 @@ async fn a_mark_asks_only_while_its_state_is_not_fine() {
     b.stop_all();
     drop(b);
     std::fs::remove_file(&recipes).unwrap();
-    answers.mark_retry(zendo::setup::answers::FONT_RECIPE).unwrap();
+    answers.mark_retry(zendo::setup::answers::CODEX_TRUST).unwrap();
+    answers.mark_retry(&recipe_mark).unwrap();
     let mut c = app_on(&root, with_fonts);
     wait(&mut c, recipe_popup);
+    wait(&mut c, |c| !c.machine.codex.pending());
+    // The check of the trust ran: it dropped the mark of the trust, and found the trust fine.
+    assert_eq!(answers.retries(), std::slice::from_ref(&recipe_mark));
     assert!(!popup(&c), "the trust is fine");
     c.stop_all();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// CMD-33: the mark of the font recipe asks in its terminal. That another terminal queues no check
+// is `a_recipe_mark_counts_only_in_its_terminal`, at the core.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recipe_mark_asks_only_in_its_terminal() {
+    let root = repo("codex-hooks-recipe-terminal", &[("docs/notes/2026-12-10-a.md", "# A\n")]);
+    let answers = zendo::setup::answers::Answers::at(root.join("answers.json"), root.join("locks"));
+    let mark = zendo::setup::answers::recipe_mark("other-term");
+    answers.mark_retry(&mark).unwrap();
+    let in_term = |name: &'static str| {
+        let recipes = root.join("terminal-fonts.toml");
+        move |m: zendo::core::app::Machine| zendo::core::app::Machine { fonts: (Vec::new(), recipes, name.into()), ..m }
+    };
+    let mut b = app_on(&root, in_term("other-term"));
+    wait(&mut b, recipe_popup);
+    b.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }

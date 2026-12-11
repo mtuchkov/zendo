@@ -46,12 +46,12 @@ pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
             let _ = if error.is_some() { answers(path).mark_retry(CODEX_TRUST) } else { answers(path).drop_retry(CODEX_TRUST) };
             Told::Recorded { error }
         }
-        Ask::Answered { answers: path, question, state, no } => {
+        Ask::Answered { answers: path, question, state, no, mark } => {
             let kept = Answers::at(path, locks.to_path_buf());
             if no {
                 let _ = kept.remember(question, &state, false);
             }
-            let _ = kept.drop_retry(question);
+            let _ = kept.drop_retry(&mark);
             return Vec::new();
         }
         Ask::Recipe { answers: path, recipes, terminal } => {
@@ -59,7 +59,7 @@ pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
             let works = crate::setup::fonts::recipe::works(&recipes, &terminal);
             if works {
                 let _ = kept.forget(FONT_RECIPE);
-                let _ = kept.drop_retry(FONT_RECIPE);
+                let _ = kept.drop_retry(&crate::setup::answers::recipe_mark(&terminal));
             }
             Told::Recipe { works, said_no: kept.said_no(FONT_RECIPE, &state), state, terminal }
         }

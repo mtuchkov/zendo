@@ -26,7 +26,8 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
     let recipe_agent = flags.fix && flags.agent && paths.agents_off.is_none();
     fonts::with_session(&env, |s| fonts::recipe_doctor(&o, s, recipe_agent, &|name| fonts::find_program(&env, name)));
     let mut ask = codex_hooks::ask_in_terminal;
-    let fix = match (flags.fix, std::io::stdin().is_terminal()) {
+    // A question needs a terminal to answer in and to ask on (CODEXCLI-10, CODEXCLI-11).
+    let fix = match (flags.fix, std::io::stdin().is_terminal() && std::io::stderr().is_terminal()) {
         (false, _) => Fix::No,
         (true, true) => Fix::Ask(&mut ask),
         (true, false) => Fix::NoTerminal,

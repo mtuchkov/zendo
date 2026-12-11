@@ -153,8 +153,9 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
 fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, (after_upgrade, again): (bool, &[String])) {
     // After the upgrade of the top bar, the questions that it skipped (CMD-31); else the ones whose
     // yes did not persist (CMD-33).
-    let asks = |question: &str| after_upgrade || again.iter().any(|q| q == question);
-    let (trust, recipe) = (asks(crate::setup::answers::CODEX_TRUST), asks(crate::setup::answers::FONT_RECIPE));
+    // The mark of the font recipe names its terminal: another terminal neither asks nor drops it.
+    let asks = |mark: &str| after_upgrade || again.iter().any(|q| q == mark);
+    let (trust, recipe) = (asks(crate::setup::answers::CODEX_TRUST), asks(&crate::setup::answers::recipe_mark(&terminal)));
     crate::core::app::cli::codex_hooks::ask_at_start(app, cmds, (trust, recipe), recipes.clone(), terminal.clone());
     app.font_tip.update(fonts::Msg::Place { dirs, recipes, terminal });
     if let Some((dir, repo)) = board {
