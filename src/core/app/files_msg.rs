@@ -43,6 +43,9 @@ pub enum Msg {
     /// Ask the runtime for the hashes of the texts that wait for one (BUDGET-1); the runtime made
     /// the hash `hash` of the text `body`.
     AskHashes,
+    /// The end of a message: the tree makes what its view needs of the files and its rows, once
+    /// for each change and not each frame (BUDGET-1).
+    Settle,
     Hashed { body: crate::text::shared::Shared, hash: String },
     /// The reader goes to `place` when the text of the open document comes; take the place.
     WhenOpen(crate::core::app::Place),
@@ -148,6 +151,10 @@ impl Files {
             }
             Msg::TakePlace => self.place.take().map(Effect::Place),
             Msg::AskHashes => Some(self.hash_asks()).filter(|asks| !asks.is_empty()).map(Effect::HashNotes),
+            Msg::Settle => {
+                self.tree.settle();
+                None
+            }
             Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
             Msg::Branches(wanted) => Some(Effect::Unknown(self.unknown_branches(wanted))),
             other => self.change(other),

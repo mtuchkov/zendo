@@ -1,39 +1,58 @@
 //! The files and the folders of the tree, and what the tree makes of them: the folder tree and the
-//! lower-case paths of the file name filter. They are made once for each change of the files or the
-//! folders, not in each frame (BUDGET-1).
+//! lower-case paths of the file name filter. The scan makes them for the text and the worktree
+//! views, away from the UI loop; `update` makes the rest once for each change of the files or the
+//! folders, not each frame (BUDGET-1, MODEL-3).
 use super::{Kind, Row};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::cell::{OnceCell, RefCell};
-use std::rc::Rc;
 
-/// The files and the folders of the tree. `files_mut` and `dirs_mut` are the only ways to change
-/// them, and each of them drops what was made of the old files and folders.
+/// The files and the folders of the tree. `files_mut`, `dirs_mut`, `set` and `set_made` are the
+/// only ways to change them, and each of them drops what was made of the old files and folders.
 #[derive(Default)]
 pub struct Listing {
     files: Vec<PathBuf>,
     dirs: Vec<PathBuf>,
     made: Made,
-    /// How many times the folder trees and the lower-case paths were made.
-    #[cfg(test)]
-    built: std::cell::Cell<usize>,
+    /// The number of changes of the files and the folders: the rows of the tree compare it.
+    rev: u64,
 }
 
-/// What the tree makes of the files and the folders, when it needs it first.
-#[derive(Default)]
-struct Made {
+/// What the tree makes of the files and the folders: made by the scan, or by `update`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Made {
     /// The folder tree of the files and the folders: the docs and the text views.
-    full: OnceCell<Node>,
+    full: Option<Node>,
     /// The folder tree of the files alone: the worktree views and the open main materials.
-    bare: OnceCell<Node>,
+    bare: Option<Node>,
     /// The path and the file name of each file in lower case, in the order of the files.
-    lower: OnceCell<Vec<(String, String)>>,
-    /// The rows of the last file name filter, with its text and its `[.*]`.
-    found: RefCell<Option<Found>>,
+    lower: Option<Vec<(String, String)>>,
 }
 
-/// A file name filter, its `[.*]`, and its rows.
-type Found = (String, bool, Rc<[Row]>);
+impl Made {
+    /// What the text view needs of `files` and `dirs`.
+    pub fn text(files: &[PathBuf], dirs: &[PathBuf]) -> Made {
+        Made { full: Some(Node::new(files, dirs)), lower: Some(lower(files)), bare: None }
+    }
+
+    /// What the worktree view needs of `files`.
+    pub fn worktree(files: &[PathBuf]) -> Made {
+        Made { bare: Some(Node::new(files, &[])), lower: Some(lower(files)), full: None }
+    }
+}
+
+/// What a view of the tree needs to be made.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Need {
+    pub full: bool,
+    pub bare: bool,
+    pub lower: bool,
+}
+
+/// The path and the file name of each file in lower case.
+fn lower(files: &[PathBuf]) -> Vec<(String, String)> {
+    files.iter().map(|f| (f.to_string_lossy().to_lowercase(), f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default())).collect()
+}
 
 impl Listing {
     pub fn files(&self) -> &[PathBuf] {
@@ -45,63 +64,74 @@ impl Listing {
     }
 
     pub fn files_mut(&mut self) -> &mut Vec<PathBuf> {
-        self.made = Made::default();
+        self.changed(Made::default());
         &mut self.files
     }
 
     pub fn dirs_mut(&mut self) -> &mut Vec<PathBuf> {
-        self.made = Made::default();
+        self.changed(Made::default());
         &mut self.dirs
     }
 
     pub fn set(&mut self, files: Vec<PathBuf>, dirs: Vec<PathBuf>) {
-        (*self.files_mut(), *self.dirs_mut()) = (files, dirs);
+        self.set_made(files, dirs, Made::default());
     }
 
-    /// The folder tree of the files and the folders.
-    pub fn full(&self) -> &Node {
-        self.made.full.get_or_init(|| self.count(Node::new(&self.files, &self.dirs)))
+    /// The files and the folders of a scan, with what the scan made of exactly them.
+    pub fn set_made(&mut self, files: Vec<PathBuf>, dirs: Vec<PathBuf>, made: Made) {
+        (self.files, self.dirs) = (files, dirs);
+        self.changed(made);
     }
 
-    /// The folder tree of the files alone.
-    pub fn bare(&self) -> &Node {
-        self.made.bare.get_or_init(|| self.count(Node::new(&self.files, &[])))
+    fn changed(&mut self, made: Made) {
+        self.made = made;
+        self.rev += 1;
     }
 
-    /// The path and the file name of each file in lower case, in the order of the files.
-    pub fn lower(&self) -> &[(String, String)] {
-        self.made.lower.get_or_init(|| {
-            let lower = |f: &PathBuf| (f.to_string_lossy().to_lowercase(), f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default());
-            self.count(self.files.iter().map(lower).collect())
-        })
+    /// The number of changes of the files and the folders.
+    pub fn rev(&self) -> u64 {
+        self.rev
     }
 
-    /// The rows of the file name filter `q`, with `[.*]` on when `regex`: `make` makes them when
-    /// the filter or the files changed since the last call.
-    pub fn found(&self, q: &str, regex: bool, make: impl FnOnce() -> Vec<Row>) -> Rc<[Row]> {
-        let last = self.made.found.borrow().as_ref().filter(|(text, re, _)| text == q && *re == regex).map(|(_, _, rows)| Rc::clone(rows));
-        if let Some(rows) = last {
-            return rows;
+    /// Makes what `need` asks for and is not made yet.
+    pub fn make(&mut self, need: Need) {
+        let Made { full, bare, lower: low } = &mut self.made;
+        if need.full && full.is_none() {
+            *full = Some(Node::new(&self.files, &self.dirs));
         }
-        let rows: Rc<[Row]> = self.count(make()).into();
-        *self.made.found.borrow_mut() = Some((q.to_string(), regex, Rc::clone(&rows)));
-        rows
+        if need.bare && bare.is_none() {
+            *bare = Some(Node::new(&self.files, &[]));
+        }
+        if need.lower && low.is_none() {
+            *low = Some(lower(&self.files));
+        }
     }
 
-    fn count<T>(&self, made: T) -> T {
-        #[cfg(test)]
-        self.built.set(self.built.get() + 1);
-        made
-    }
-
+    /// What is made now.
     #[cfg(test)]
-    pub(super) fn built(&self) -> usize {
-        self.built.get()
+    pub(super) fn made(&self) -> &Made {
+        &self.made
+    }
+
+    /// The folder tree of the files and the folders: the one made, or a new one.
+    pub fn full(&self) -> Cow<'_, Node> {
+        self.made.full.as_ref().map_or_else(|| Cow::Owned(Node::new(&self.files, &self.dirs)), Cow::Borrowed)
+    }
+
+    /// The folder tree of the files alone: the one made, or a new one.
+    pub fn bare(&self) -> Cow<'_, Node> {
+        self.made.bare.as_ref().map_or_else(|| Cow::Owned(Node::new(&self.files, &[])), Cow::Borrowed)
+    }
+
+    /// The path and the file name of each file in lower case, in the order of the files: the ones
+    /// made, or new ones.
+    pub fn lower(&self) -> Cow<'_, [(String, String)]> {
+        self.made.lower.as_deref().map_or_else(|| Cow::Owned(lower(&self.files)), Cow::Borrowed)
     }
 }
 
 /// A folder: its folders by name and its files.
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Node {
     dirs: BTreeMap<String, Node>,
     files: Vec<String>,
@@ -116,7 +146,8 @@ impl Node {
         }
         for f in files {
             let parts: Vec<String> = f.iter().map(|c| c.to_string_lossy().into_owned()).collect();
-            let (name, dirs) = parts.split_last().expect("a file has a name");
+            // A path with no name is no file.
+            let Some((name, dirs)) = parts.split_last() else { continue };
             let node = dirs.iter().fold(&mut root, |node, d| node.dirs.entry(d.clone()).or_default());
             node.files.push(name.clone());
         }

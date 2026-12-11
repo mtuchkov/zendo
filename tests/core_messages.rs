@@ -330,7 +330,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
     let mut asked = scans(&zendo::core::app::step::run(&mut core, zendo::core::app::tree::toggle_tree).1);
     asked.extend(scans(&zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else { panic!("one scan when the tree opens: {asked:?}") };
-    let found = |files: &[&str]| Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None };
+    let found = |files: &[&str]| Scanned { scan: scan.clone(), files: files.iter().map(Into::into).collect(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: None, made: Default::default() };
     zendo::core::app::step::update(&mut core, Msg::TreeScanned(Box::new(found(&["docs/notes/a.md"]))), later(at, 20));
     assert!(zendo::core::app::sub::subscriptions(&core).iter().any(|sub| matches!(sub, Sub::Tree(watched) if watched == scan)), "the source scans what the tree shows");
     // A minute with no event: no timer of the tree, and no scan.

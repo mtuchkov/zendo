@@ -79,7 +79,7 @@ impl View {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     /// Repo-relative path of the file or folder.
     pub rel: PathBuf,
@@ -96,6 +96,8 @@ pub struct Tree {
     pub structure: Option<Structure>,
     /// The files and the folders of the last scan, and the folder tree made of them.
     listing: Listing,
+    /// The rows of the last call of `rows`, with what they were made of.
+    shown: shown::Shown,
     /// The repo root of the last scan.
     pub root: PathBuf,
     /// The folders and main materials that are open; each one starts closed (FILES-56).
@@ -142,6 +144,7 @@ impl Default for Tree {
             view: View::Docs,
             structure: None,
             listing: Listing::default(),
+            shown: None,
             root: PathBuf::new(),
             opened: BTreeSet::new(),
             sel: 0,
@@ -170,11 +173,13 @@ impl Default for Tree {
 mod changes;
 mod fold;
 mod listing;
+mod shown;
 mod notes;
 mod scan;
 mod sections;
 pub mod worktree;
 pub use worktree::ChangeKind;
+pub use listing::Made;
 use listing::{Listing, Node};
 pub use scan::{Scan, Scanned, Want, is_text, perform};
 pub use sections::section_id;
@@ -222,22 +227,22 @@ impl Tree {
 
     /// Visible rows: folders first, then files; folder chains with one child are joined (`docs/notes`).
     /// In the structure view, the main materials come first, in the order of the file.
-    pub fn rows(&self) -> Rc<[Row]> {
+    fn make_rows(&self) -> Vec<Row> {
         if let Some(q) = self.find.as_deref().filter(|q| !q.trim().is_empty()) {
             return self.found(q);
         }
         if self.view.is_worktree() {
-            return self.worktree_rows().into();
+            return self.worktree_rows();
         }
         if self.view == View::Notes {
-            return self.notes_view.as_slice().into();
+            return self.notes_view.clone();
         }
         let mut out = self.notes_rows();
         match self.structured() {
             Some(st) => out.extend(self.section_rows(st)),
             None => out.extend(self.listing.full().rows(&self.opened, Path::new(""), 0)),
         }
-        out.into()
+        out
     }
 
     /// The files of the last scan, from the repository root.

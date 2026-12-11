@@ -400,3 +400,53 @@ fn the_tree_shows_no_backup_of_zendo() {
     assert!(text.files.contains(&PathBuf::from("docs/notes/a.md~")), "{:?}", text.files);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// BUDGET-1, MODEL-3: the frames share the rows that `update` made while nothing that they are made
+// of changes.
+#[test]
+fn the_rows_stay_while_nothing_changes() {
+    let mut t = Tree { view: View::Text, ..Default::default() };
+    t.listing.set(vec!["a/b.rs".into(), "c.md".into()], vec!["a".into()]);
+    t.settle();
+    let first = t.rows();
+    assert!(Rc::ptr_eq(&first, &t.rows()), "the same rows");
+    t.expand_all();
+    t.settle();
+    let open = t.rows();
+    assert!(!Rc::ptr_eq(&first, &open) && open.len() == 3, "all folders open: {open:?}");
+    assert!(Rc::ptr_eq(&open, &t.rows()), "the same rows again");
+}
+
+/// A change of the tree, with what it changes.
+type Change = (&'static str, fn(&mut Tree));
+
+// BUDGET-1, FILES-4, FILES-5, FILES-11, FILES-25, FILES-26, FILES-67: after a change of each
+// thing that the rows are made of, the rows are the ones that a new make gives.
+#[test]
+fn each_change_shows_in_the_rows() {
+    let mut t = Tree { view: View::Text, ..Default::default() };
+    let same = |t: &Tree, what: &str| assert_eq!(*t.rows(), *t.make_rows(), "after a change of {what}");
+    let changes: [Change; 14] = [
+        ("the files", |t| t.listing.set(vec!["docs/a.md".into(), "wt/x.md".into(), "b.rs".into()], vec!["docs".into(), "wt".into()])),
+        ("the open folders", |t| _ = t.opened.insert("docs".into())),
+        ("the filter", |t| t.find = Some("b".into())),
+        ("the [.*] of the filter", |t| t.find_regex = true),
+        ("the end of the filter", |t| t.find = None),
+        ("the structure", |t| t.structure = Some(toml::from_str("[[entry]]\npath = \"docs\"\nmain = true\n").unwrap())),
+        ("the view", |t| t.view = View::Structure),
+        ("the named files", |t| _ = t.named_files.insert("docs".into())),
+        ("the notes folder", |t| t.notes = Some("/n".into())),
+        ("the open notes folder", |t| _ = t.opened.insert("/n".into())),
+        ("the notes files", |t| t.notes_files = vec!["x.md".into()]),
+        ("the worktree", |t| (t.view, t.worktree) = (View::Worktree, Some("wt".into()))),
+        ("the main checkout", |t| (t.view, t.worktree, t.main_checkout) = (View::WorktreeChanged, None, true)),
+        ("the notes view", |t| (t.view, t.notes_view) = (View::Notes, vec![Row { rel: "n.md".into(), name: "n".into(), depth: 0, kind: Kind::File, section: false }])),
+    ];
+    for (what, change) in changes {
+        t.settle();
+        change(&mut t);
+        same(&t, what);
+        t.settle();
+        same(&t, what);
+    }
+}

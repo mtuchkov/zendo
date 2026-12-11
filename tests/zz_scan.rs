@@ -7,7 +7,7 @@ use zendo::docs::tree::{Tree, View, perform};
 #[ignore]
 fn scan_time() {
     let root = std::path::PathBuf::from(std::env::var("SCAN_DIR").unwrap());
-    for (view, find) in [(View::Docs, None), (View::Text, None), (View::Text, Some("a")), (View::Text, Some("main rs"))] {
+    for (view, find, open) in [(View::Docs, None, false), (View::Text, None, false), (View::Text, None, true), (View::Text, Some("a"), false), (View::Text, Some("main rs"), false)] {
         let mut t = Tree::default();
         t.view = view;
         let s = Instant::now();
@@ -15,12 +15,16 @@ fn scan_time() {
         t.scanned(perform(scan), Instant::now());
         let scan = s.elapsed().as_secs_f64() * 1e3;
         t.find = find.map(Into::into);
+        if open {
+            t.expand_all();
+        }
         let ms = |s: Instant| s.elapsed().as_secs_f64() * 1e3;
         let s = Instant::now();
+        t.settle();
         let n = t.rows().len();
         let first = ms(s);
         let s = Instant::now();
         (0..10).for_each(|_| drop(t.rows()));
-        println!("{view:?} {find:?}: {} files, scan {scan:.0} ms, {n} rows: first {first:.2} ms, then {:.3} ms each", t.files().len(), ms(s) / 10.0);
+        println!("{view:?} {find:?} open {open}: {} files, scan {scan:.0} ms, {n} rows: first {first:.2} ms, then {:.3} ms each", t.files().len(), ms(s) / 10.0);
     }
 }

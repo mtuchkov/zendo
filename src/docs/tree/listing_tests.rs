@@ -9,61 +9,66 @@ fn names(rows: &[Row]) -> Vec<String> {
     rows.iter().map(|r| r.rel.display().to_string()).collect()
 }
 
-// BUDGET-1: the frames of the tree do not build the folder tree again; it is made once for each
-// change of the files or the folders.
+// BUDGET-1: `make` makes the folder trees and the lower-case paths once for each change of the
+// files or the folders; a change drops them.
 #[test]
-fn the_folder_tree_is_built_once_for_each_change() {
+fn what_is_made_stays_until_a_change() {
     let mut l = Listing::default();
-    *l.files_mut() = paths(&["a/b.rs", "a/c.rs", "d.md"]);
-    *l.dirs_mut() = paths(&["a", "e"]);
+    l.set(paths(&["a/b.rs", "a/c.rs", "D.md"]), paths(&["a", "e"]));
+    let all = Need { full: true, bare: true, lower: true };
+    l.make(all);
+    let made = l.made().clone();
+    assert!(made.full.is_some() && made.bare.is_some() && made.lower.is_some());
     let opened = BTreeSet::from([PathBuf::from("a")]);
-    let first = names(&l.full().rows(&opened, Path::new(""), 0));
-    assert_eq!(first, ["a", "a/b.rs", "a/c.rs", "e", "d.md"]);
-    for _ in 0..3 {
-        assert_eq!(names(&l.full().rows(&opened, Path::new(""), 0)), first);
-    }
-    assert_eq!(l.built(), 1, "one build for four frames");
+    assert_eq!(names(&l.full().rows(&opened, Path::new(""), 0)), ["a", "a/b.rs", "a/c.rs", "e", "D.md"]);
+    assert_eq!(l.lower()[2], ("d.md".to_string(), "d.md".to_string()));
+    l.make(all);
+    assert_eq!(*l.made(), made, "made once");
     l.files_mut().push("f.md".into());
-    assert!(names(&l.full().rows(&opened, Path::new(""), 0)).contains(&"f.md".to_string()), "a change of the files shows");
+    assert_eq!(*l.made(), Made::default(), "a change of the files drops it");
+    assert!(names(&l.full().rows(&opened, Path::new(""), 0)).contains(&"f.md".to_string()), "a read before the next make sees the change");
+    l.make(all);
     l.dirs_mut().push("g".into());
-    assert!(names(&l.full().rows(&opened, Path::new(""), 0)).contains(&"g".to_string()), "a change of the folders shows");
-    assert_eq!(l.built(), 3);
+    assert_eq!(*l.made(), Made::default(), "a change of the folders drops it");
+    assert!(names(&l.full().rows(&opened, Path::new(""), 0)).contains(&"g".to_string()));
 }
 
-// BUDGET-1, FILES-11: the file name filter reads the lower-case paths of one build.
+// BUDGET-1: the folder tree and the lower-case paths that the scan made are taken as they are:
+// the tree makes nothing of them itself.
 #[test]
-fn the_lower_case_paths_are_made_once_for_each_change() {
+fn what_the_scan_made_is_not_made_again() {
+    let (files, dirs) = (paths(&["a/b.rs", "c.md"]), paths(&["a", "e"]));
     let mut l = Listing::default();
-    *l.files_mut() = paths(&["Docs/Design.md", "src/main.rs"]);
-    for _ in 0..3 {
-        assert_eq!(l.lower(), [("docs/design.md".to_string(), "design.md".to_string()), ("src/main.rs".to_string(), "main.rs".to_string())]);
-    }
-    assert_eq!(l.built(), 1);
-    l.files_mut().clear();
-    assert!(l.lower().is_empty(), "a change of the files shows");
-    assert_eq!(l.built(), 2);
+    l.set_made(files.clone(), dirs.clone(), Made::text(&files, &dirs));
+    assert_eq!(names(&l.full().rows(&BTreeSet::new(), Path::new(""), 0)), ["a", "e", "c.md"]);
+    assert_eq!(l.lower().len(), 2);
+    let made = l.made().clone();
+    l.make(Need { full: true, bare: false, lower: true });
+    assert_eq!(*l.made(), made, "the scan made both");
+    let mut w = Listing::default();
+    w.set_made(files.clone(), Vec::new(), Made::worktree(&files));
+    assert_eq!(w.bare().at(Path::new("a")).map(|n| names(&n.rows(&BTreeSet::new(), Path::new("a"), 0))), Some(vec!["a/b.rs".to_string()]));
+    let made = w.made().clone();
+    w.make(Need { full: false, bare: true, lower: true });
+    assert_eq!(*w.made(), made, "the scan made both");
 }
 
-// BUDGET-1, FILES-11, FILES-67: the frames of one file name filter share its rows; another text,
-// another `[.*]` or another list of files makes them again.
+// BUDGET-1: each change of the files counts, so that the rows of the tree see it.
 #[test]
-fn the_rows_of_a_filter_are_made_once_for_each_filter() {
+fn each_change_of_the_files_counts() {
     let mut l = Listing::default();
-    *l.files_mut() = paths(&["a.md"]);
-    let made = std::cell::Cell::new(0);
-    let make = || {
-        made.set(made.get() + 1);
-        Node::new(&paths(&["a.md"]), &[]).rows(&BTreeSet::new(), Path::new(""), 0)
-    };
-    let first = l.found("a", false, make);
-    assert!(Rc::ptr_eq(&first, &l.found("a", false, make)), "the same rows");
-    assert_eq!(made.get(), 1);
-    l.found("a", true, make);
-    l.found("b", true, make);
-    assert_eq!(made.get(), 3, "another [.*] and another text");
-    l.files_mut().push("b.md".into());
-    l.found("b", true, make);
-    assert_eq!(made.get(), 4, "a change of the files");
+    let first = l.rev();
+    l.files_mut().push("a.md".into());
+    l.dirs_mut().push("b".into());
+    l.set(Vec::new(), Vec::new());
+    assert_eq!(l.rev(), first + 3);
+}
+
+// FILES-1: a path with no name is no file of the list, and makes no row and no panic.
+#[test]
+fn an_empty_path_makes_no_row() {
+    let rows = Node::new(&paths(&["", "a.md"]), &[]).rows(&BTreeSet::new(), Path::new(""), 0);
+    assert_eq!(names(&rows), ["a.md"]);
 }
 
 fn part() -> impl Strategy<Value = String> {
