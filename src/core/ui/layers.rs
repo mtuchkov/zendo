@@ -29,12 +29,14 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::Tips => super::tips::tips_rect(app, &t, screen),
         Overlay::KeyFloat => super::rekey::key_float_rect(app, &t, screen),
         Overlay::MusicQuestion => super::overlays::question_rect(&t, screen, &super::overlays::music_question(app)),
+        Overlay::WatchLimit => super::watch_limit::watch_limit_rect(app, &t, screen),
         Overlay::ExternalQuestion => super::overlays::question_rect(&t, screen, &crate::core::app::external_question(app)),
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
         Overlay::CodexTrust => super::codex_trust::rect(&t, screen),
         Overlay::RecipeQuestion => super::overlays::question_rect(&t, screen, &super::overlays::recipe_question(app)),
         Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
         Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
+        Overlay::BasePick => super::base_pick::base_pick_rect(app, screen),
         Overlay::ChipView => chat_area(rows).and_then(|chat| super::chip_view::chip_view_rect(app, chat)).unwrap_or_default(),
     }
 }

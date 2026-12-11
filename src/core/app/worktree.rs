@@ -76,21 +76,37 @@ pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
     }
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(FilesMsg::RecapChecked(app.now.instant)));
     // The runtime reads the changes from git; the recap starts with its answer.
-    cmds.push(Cmd::WorktreeDiff { root: app.cfg.root.clone(), wt });
+    let tree = app.docs.files().tree();
+    let (base, name) = (tree.base_of(&wt).map(str::to_string), tree.base_name(&wt).unwrap_or("main").to_string());
+    cmds.push(Cmd::WorktreeDiff { root: app.cfg.root.clone(), wt, base, name });
 }
 
 /// The changes of the worktree `wt` came: the recap starts when they differ from those of
 /// the last recap, and the agent still has time for it.
-pub(crate) fn worktree_diff(app: &mut App, cmds: &mut Commands, wt: PathBuf, diff: String) {
+pub(crate) fn worktree_diff(app: &mut App, cmds: &mut Commands, wt: PathBuf, (diff, name, base): (String, String, Option<String>)) {
     let rel = wt.display().to_string();
     let hash = state::hash(&diff);
     let fresh = app.state.files.get(&rel).and_then(|f| f.recap.as_ref()).is_some_and(|r| r.of_hash == hash);
-    if fresh || diff.trim().is_empty() || !app.agent.jobs().free() || !app.agent.link().ready() {
+    // FILES-100: the changes against an old base start no recap; the check of the new base comes.
+    let old = app.docs.files().tree().base_of(&wt) != base.as_deref();
+    if old || fresh || diff.trim().is_empty() {
         return;
     }
-    let text = format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with main ---\n{diff}\n");
+    if !app.agent.jobs().free() || !app.agent.link().ready() {
+        // The agent is busy: the next check asks for the changes again.
+        return crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(FilesMsg::RecapAgain));
+    }
+    let text = recap_prompt(&rel, &name, &diff);
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Send(agent::Cmd::Prompt { key: format!("{RECAP_PREFIX}{rel}"), known: None, text, attach: vec![], reads: vec![] })));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Jobs(crate::core::jobs::Msg::Start(Box::new(RecapJob { rel, hash, text: String::new(), buf: String::new(), auto: true, failed: None, meta: None, review: false, name: None, title: None }))));
 }
 
+/// The prompt of the recap of the worktree `rel`, with its changes `diff` against the merge base
+/// with `base` (FILES-93).
+fn recap_prompt(rel: &str, base: &str, diff: &str) -> String {
+    format!("{PROMPT}Worktree: {rel}\n--- the changes against the merge base with {base} ---\n{diff}\n")
+}
 
+#[cfg(test)]
+#[path = "worktree_tests.rs"]
+mod tests;

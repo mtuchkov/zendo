@@ -55,6 +55,8 @@ pub enum Msg {
     Scroll { up: bool, n: usize },
     /// The moves that zendo made before this run come from the state (FILES-87).
     OwnMoves(Vec<(PathBuf, PathBuf)>),
+    /// The user chose the base `name` of the worktree changed view of the checkout `dir` (FILES-93).
+    SetBase { dir: PathBuf, name: String },
 }
 
 /// What the file tree tells its parent.
@@ -62,6 +64,8 @@ pub enum Msg {
 pub enum Out {
     /// The scan changed the tree: it is drawn again.
     Changed,
+    /// A base of the worktree changed view changed (FILES-93).
+    BaseSet,
     /// The view is `name` now: the state keeps it.
     View(&'static str),
     /// What enter on a row gives.
@@ -94,6 +98,10 @@ impl Files {
             Msg::OwnMoves(moves) => {
                 self.set_own_moves(moves);
                 None
+            }
+            Msg::SetBase { dir, name } => {
+                let (changed, scan) = self.set_base(dir, name);
+                return changed.then_some(Out::BaseSet).into_iter().chain(scan.map(Out::Ask)).collect();
             }
             Msg::Scanned { answer, now } => self.tree_scanned(*answer, now).then_some(Out::Changed),
             Msg::ApplyView { saved, all } => {
@@ -170,7 +178,7 @@ impl Files {
                 None
             }
             // `tree_update` takes these.
-            Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::OwnMoves(_) | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
+            Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::OwnMoves(_) | Msg::SetBase { .. } | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
             Msg::FollowAgain | Msg::FollowCurrent | Msg::FollowAtLook | Msg::RevealCurrent | Msg::Reveal(_) | Msg::Fit { .. } => None,
         };
         out.into_iter().collect()

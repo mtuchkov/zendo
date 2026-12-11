@@ -25,8 +25,8 @@ impl Tree {
 
     /// `[+]` in the head of the tree: every folder and main material opens (FILES-57).
     pub fn expand_all(&mut self) {
-        let mut open: Vec<PathBuf> = self.files.iter().flat_map(|f| folders_above(f)).collect();
-        open.extend(self.dirs.iter().cloned());
+        let mut open: Vec<PathBuf> = self.listing.files().iter().flat_map(|f| folders_above(f)).collect();
+        open.extend(self.listing.dirs().iter().cloned());
         open.extend(self.structure.iter().flat_map(|s| s.main().map(section_id)));
         if let Some(d) = &self.notes {
             open.push(d.clone());
@@ -40,6 +40,58 @@ impl Tree {
     pub fn collapse_all(&mut self) {
         self.opened.clear();
         (self.sel, self.scroll) = (0, 0);
+    }
+}
+
+/// The folders and main materials that are open, and the number of their changes: the rows of
+/// the tree compare the number, not the folders (BUDGET-1). Its methods are the only ways to
+/// change them.
+#[derive(Debug, Default)]
+pub struct Opened {
+    set: BTreeSet<PathBuf>,
+    rev: u64,
+}
+
+impl std::ops::Deref for Opened {
+    type Target = BTreeSet<PathBuf>;
+
+    fn deref(&self) -> &BTreeSet<PathBuf> {
+        &self.set
+    }
+}
+
+impl Opened {
+    pub fn insert(&mut self, folder: PathBuf) -> bool {
+        let new = self.set.insert(folder);
+        self.count(new)
+    }
+
+    pub fn remove(&mut self, folder: &Path) -> bool {
+        let gone = self.set.remove(folder);
+        self.count(gone)
+    }
+
+    pub fn extend(&mut self, folders: impl IntoIterator<Item = PathBuf>) {
+        let before = self.set.len();
+        self.set.extend(folders);
+        self.count(self.set.len() != before);
+    }
+
+    pub fn clear(&mut self) {
+        let any = !self.set.is_empty();
+        self.set.clear();
+        self.count(any);
+    }
+
+    /// A change counts only when the set changed: a reveal of an open folder makes no new rows.
+    fn count(&mut self, changed: bool) -> bool {
+        self.rev += u64::from(changed);
+        changed
+    }
+
+    /// The number of changes.
+    pub fn rev(&self) -> u64 {
+        self.rev
     }
 }
 

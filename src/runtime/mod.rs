@@ -27,6 +27,9 @@ mod perform_forks;
 mod perform_backup;
 pub mod services;
 pub mod sources;
+pub(crate) mod tree_watch;
+mod tree_watching;
+pub(crate) mod tree_watcher;
 pub mod terminal;
 /// The folders of the tests: a test helper of the crate, not of the runtime; the integration
 /// tests name it here.

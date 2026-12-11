@@ -254,6 +254,18 @@ pub fn sized(app: &App) -> bool {
     app.sized
 }
 
+/// The name of the worktree changed view as a button, and the base window (FILES-91).
+pub fn base_pick(app: &App) -> &crate::core::base_pick::BasePick {
+    &app.base_pick
+}
+
+/// The name of the worktree changed view that shows now is a button (FILES-91).
+pub fn base_armed(app: &App) -> bool {
+    let tree = app.docs.files().tree();
+    let armed = app.base_pick.armed().map(|l| &l.dir);
+    tree.view == crate::docs::tree::View::WorktreeChanged && armed.is_some() && tree.changes_dir().as_ref() == armed
+}
+
 /// The open side panels (SIDE-6).
 pub fn side(app: &App) -> &crate::core::side::SidePanels {
     &app.side

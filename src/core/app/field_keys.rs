@@ -48,6 +48,9 @@ pub(crate) fn field_action(app: &mut App, cmds: &mut Commands, k: &KeyEvent, fie
 /// A paste from the terminal into the field that has the keys now; false when no field has
 /// them (TEXT-3).
 pub(crate) fn paste_into_field(app: &mut App, cmds: &mut Commands, text: &str) -> bool {
+    if super::base_pick::paste(app, cmds, text) {
+        return true;
+    }
     let Some(at) = field_now(app) else { return false };
     crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Field { at, msg: crate::core::docs::FieldMsg::Paste(text.to_string()) });
     match super::overlays::active(app) {

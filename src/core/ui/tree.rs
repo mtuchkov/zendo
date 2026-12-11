@@ -13,7 +13,7 @@ pub struct TreePlan {
     pub body: Rect,
     pub foot_area: Rect,
     pub foot: Vec<Line<'static>>,
-    pub rows: Vec<Row>,
+    pub rows: std::rc::Rc<[Row]>,
 }
 
 pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
@@ -21,10 +21,11 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
     // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
     let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
     let w = inner.width as usize;
-    let foot = if app.docs.files().tree().view.is_worktree() { worktree_foot(app, t, w) } else { tree_foot(app, t, w) };
+    let rows = app.docs.files().tree().rows();
+    let foot = if app.docs.files().tree().view.is_worktree() { worktree_foot(app, t, w) } else { tree_foot(app, t, w, &rows) };
     let foot_h = if foot.is_empty() { 0 } else { foot.len() as u16 + 1 };
     let [head, tools, body, foot_area] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(foot_h)]).areas(inner);
-    TreePlan { inner, head, tools, body, foot_area, foot, rows: app.docs.files().tree().rows() }
+    TreePlan { inner, head, tools, body, foot_area, foot, rows }
 }
 
 pub(crate) fn draw_tree(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
@@ -46,7 +47,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         lines.extend(foot);
         f.render_widget(Paragraph::new(lines), foot_area);
     }
-    tree_head(f, app, fr, t, head);
+    tree_head(f, app, fr, t, head, rows.len());
     // FILES-77: the Notes view has no folders to open.
     if app.docs.files().tree().find.is_none() && app.docs.files().tree().view != View::Notes {
         fold_buttons(f, fr, t, Rect { x: tools.right().saturating_sub(7), width: 7, ..tools });
@@ -73,8 +74,8 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
             View::Worktree => "No text files in the worktree.".to_string(),
             // ADR 0009: git reads the changes on a thread, and its error shows.
             View::WorktreeChanged if let Some(e) = app.docs.files().tree().error() => format!("Cannot read the changes: {e}"),
-            View::WorktreeChanged if app.docs.files().tree().scanning() => "Reading the changes against main…".to_string(),
-            View::WorktreeChanged => "No changes against main.".to_string(),
+            View::WorktreeChanged if app.docs.files().tree().scanning() => format!("Reading the changes against {}…", app.docs.files().tree().shown_base().unwrap_or("the base")),
+            View::WorktreeChanged => format!("No changes against {}.", app.docs.files().tree().shown_base().unwrap_or("the base")),
             // NOTE-36: the notes are not read yet.
             View::Notes if crate::core::app::info::waits_for_notes(app) => "Reading the notes…".to_string(),
             View::Notes => format!("No notes yet.{}", app.keys.key(crate::keys::Pane::Tree, "new_note").map(|k| format!(" Press {k}.")).unwrap_or_default()),
@@ -100,10 +101,9 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
 }
 
 /// The footer: what the selected item is, and the start of its rules for Claude.
-fn tree_foot(app: &App, t: &Theme, w: usize) -> Vec<Line<'static>> {
+fn tree_foot(app: &App, t: &Theme, w: usize, rows: &[Row]) -> Vec<Line<'static>> {
     let dim = Style::new().fg(t.dim);
-    let rows_now = app.docs.files().tree().rows();
-    let picked = rows_now.get(app.docs.files().tree().sel.min(rows_now.len().saturating_sub(1))).map(|r| r.rel.clone());
+    let picked = rows.get(app.docs.files().tree().sel.min(rows.len().saturating_sub(1))).map(|r| r.rel.clone());
     let mut foot: Vec<Line> = Vec::new();
     let (Some(st), Some(rel)) = (app.docs.files().tree().structure.as_ref(), picked.as_ref()) else { return foot };
     let fw = w.saturating_sub(2);
@@ -138,11 +138,10 @@ fn worktree_foot(app: &App, t: &Theme, w: usize) -> Vec<Line<'static>> {
 }
 
 /// The head line: the project and the view, or the file name filter while it is on.
-fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect) {
+fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect, n: usize) {
     let dim = Style::new().fg(t.dim);
     let w = head.width as usize;
     if let Some(q) = app.docs.files().tree().find.clone() {
-        let n = app.docs.files().tree().rows().len();
         let count = if q.trim().is_empty() { format!("{}esc", app.keys.hint(crate::keys::Pane::List, "open", " open · ")) } else { format!("{n} · esc") };
         let room = (w.saturating_sub(9 + count.width())).max(1);
         // A long filter shows its end; the cursor stays in the field.
@@ -166,14 +165,32 @@ fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect) {
     }
     let label = match app.docs.files().tree().structured() {
         Some(st) => format!("{} · {}", st.project.name.clone().unwrap_or_else(|| "PROJECT".into()).to_uppercase(), st.main().count()),
-        None => format!("FILES · {}", app.docs.files().tree().files.len()),
+        None => format!("FILES · {}", app.docs.files().tree().files().len()),
     };
-    let filt = format!("{} · {}", app.docs.files().tree().filter_label(), app.keys.first(crate::keys::Pane::Tree, "view"));
+    let name = view_name(app);
+    let key = format!(" · {}", app.keys.first(crate::keys::Pane::Tree, "view"));
+    let filt = format!("{name}{key}");
     // The name of the project ends with `…` before it touches the name of the view.
     let room = w.saturating_sub(1 + filt.width() + 1);
     let label = if label.width() > room { label.chars().take(room.saturating_sub(1)).collect::<String>() + "…" } else { label };
     f.render_widget(Paragraph::new(Line::styled(label, dim.add_modifier(Modifier::BOLD))), Rect { x: head.x + 1, width: head.width.saturating_sub(1), ..head });
-    f.render_widget(Paragraph::new(Line::styled(filt.clone(), dim)), Rect { x: head.right().saturating_sub(filt.width() as u16), width: filt.width() as u16, ..head });
+    let at = Rect { x: head.right().saturating_sub(filt.width() as u16), width: (name.width() as u16).min(head.width), ..head };
+    // FILES-91: the name of the worktree changed view takes two clicks; after the first it is a button.
+    let changed = app.docs.files().tree().view == View::WorktreeChanged && app.docs.files().tree().changes_dir().is_some();
+    let style = if crate::core::app::info::base_armed(app) { Style::new().fg(t.bg).bg(t.acc2) } else { dim };
+    f.render_widget(Paragraph::new(Line::styled(name, style)), at);
+    f.render_widget(Paragraph::new(Line::styled(key.clone(), dim)), Rect { x: at.right(), width: key.width() as u16, ..head }.intersection(head));
+    fr.tree_base = changed.then_some(at);
+}
+
+/// The name of the view in the head of the tree; the worktree changed view names its base
+/// (FILES-96).
+fn view_name(app: &App) -> String {
+    let tree = app.docs.files().tree();
+    match tree.shown_base().filter(|_| tree.view == View::WorktreeChanged) {
+        Some(base) => format!("{} vs {base}", tree.filter_label()),
+        None => tree.filter_label().to_string(),
+    }
 }
 
 /// Under the head, on the right: `[+]` opens every folder, `[-]` closes every folder (FILES-57).

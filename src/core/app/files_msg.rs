@@ -43,6 +43,9 @@ pub enum Msg {
     /// Ask the runtime for the hashes of the texts that wait for one (BUDGET-1); the runtime made
     /// the hash `hash` of the text `body`.
     AskHashes,
+    /// The end of a message: the tree makes what its view needs of the files and its rows, once
+    /// for each change and not each frame (BUDGET-1).
+    Settle,
     Hashed { body: crate::text::shared::Shared, hash: String },
     /// The reader goes to `place` when the text of the open document comes; take the place.
     WhenOpen(crate::core::app::Place),
@@ -92,6 +95,8 @@ pub enum Msg {
     Branches(Vec<PathBuf>),
     /// zendo looked at `at` whether the recap of the worktree is out of date.
     RecapChecked(std::time::Instant),
+    /// The recap of the worktree is made again at the next check: its base changed (FILES-100).
+    RecapAgain,
     /// The key that shows another version of the open document, held in read mode.
     Peek(crate::core::app::peek::Msg),
     /// The folders under `parent`, for a question about a file.
@@ -148,6 +153,10 @@ impl Files {
             }
             Msg::TakePlace => self.place.take().map(Effect::Place),
             Msg::AskHashes => Some(self.hash_asks()).filter(|asks| !asks.is_empty()).map(Effect::HashNotes),
+            Msg::Settle => {
+                self.tree.settle();
+                None
+            }
             Msg::WantFolders => self.folders_wanted().map(Effect::WantFolders),
             Msg::Branches(wanted) => Some(Effect::Unknown(self.unknown_branches(wanted))),
             other => self.change(other),
@@ -213,6 +222,7 @@ impl Files {
             Msg::Today(date) => self.today = date,
             Msg::WhenOpen(place) => self.place = Some(place),
             Msg::RecapChecked(at) => self.worktree.recap_check = Some(at),
+            Msg::RecapAgain => self.worktree.recap_check = None,
             _ => {}
         }
         None

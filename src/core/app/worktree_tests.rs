@@ -1,0 +1,38 @@
+//! The recap of a worktree (FILES-28, FILES-100).
+use super::*;
+
+// FILES-100, FILES-97: the prompt of the recap names the base that the changes count from.
+#[test]
+fn the_recap_prompt_names_the_base() {
+    let text = recap_prompt(".worktrees/1", "topic", "+a line\n");
+    assert!(text.contains("Worktree: .worktrees/1\n--- the changes against the merge base with topic ---\n+a line\n"), "{text}");
+}
+
+fn recap_check(app: &App) -> Option<Instant> {
+    app.docs.files().worktree().recap_check
+}
+
+fn checked(app: &mut App, cmds: &mut Commands) {
+    let now = app.now.instant;
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(FilesMsg::RecapChecked(now)));
+}
+
+// FILES-100: the changes against an old base start no recap: the check of the new base comes; an
+// answer that comes while the agent is busy asks for the check again.
+#[test]
+fn an_old_or_busy_recap_diff_starts_no_recap() {
+    let mut app = crate::core::app::new::tests::app();
+    let mut cmds = Commands::default();
+    let root = app.cfg.root.clone();
+    crate::core::app::tree::tree(&mut app, &mut cmds, TreeMsg::Scan { root, notes: None, worktree: Some(".worktrees/1".into()), main: false });
+    crate::core::app::tree::tree(&mut app, &mut cmds, TreeMsg::SetBase { dir: ".worktrees/1".into(), name: "refs/heads/topic".into() });
+    checked(&mut app, &mut cmds);
+    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "main".into(), None));
+    assert!(recap_check(&app).is_some(), "an answer for the old base: the check waits as it is");
+    assert!(app.agent.jobs().free(), "no recap");
+    assert!(!app.agent.link().ready(), "the agent of the test app is not ready");
+    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "topic".into(), Some("refs/tags/topic".into())));
+    assert!(recap_check(&app).is_some(), "the tag topic is not the branch topic: an old answer");
+    worktree_diff(&mut app, &mut cmds, ".worktrees/1".into(), ("+a\n".into(), "topic".into(), Some("refs/heads/topic".into())));
+    assert_eq!(recap_check(&app), None, "busy: the check comes again");
+}
