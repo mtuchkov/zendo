@@ -71,17 +71,13 @@ pub fn mods(k: zendo::keys::Key) -> KeyModifiers {
     m
 }
 
-/// Tick the app until `done` holds, for at most `secs` seconds.
-pub fn tick_until(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) -> bool {
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
-    while std::time::Instant::now() < end {
+/// Tick the app and take the messages of the runtime until `done` holds, at most `WITHIN`; the
+/// failure names `what`.
+pub fn take_until(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    wait_until(what, || {
         a.tick();
         // The answer of the light model is a message of the runtime.
         a.take_messages();
-        if done(a) {
-            return true;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    false
+        done(a)
+    });
 }

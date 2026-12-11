@@ -67,7 +67,7 @@ async fn ask(a: &mut App, q: &str) -> String {
     a.focus_on(Focus::Claude);
     typ(a, q);
     key(a, KeyCode::Enter);
-    until(a, |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(a, "the end of the turn", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
     last_answer(a)
 }
 
@@ -91,7 +91,7 @@ async fn a_red_chip_goes_without_its_file() {
     a.look();
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
+    until(&mut a, "the end of the turn", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_none() && !t.items.is_empty())).await;
     let answer = last_answer(&a);
     // The open document can go as a link too (CLAUDE-26); only the gone file must not.
     let gone = format!("file://{}", root.join(B).display());

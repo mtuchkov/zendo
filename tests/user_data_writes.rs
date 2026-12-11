@@ -51,7 +51,7 @@ const SYSTEM_CRATES: [&str; 3] = ["libc", "rustix", "nix"];
 /// `rustix::fs::OFlags::NONBLOCK`). Any other item of such a crate, and any glob of it, fails the
 /// check. These files are still checked for the writes of `std::fs`.
 const SYSTEM_CALLS: [(&str, &str, &[&str]); 10] = [
-    ("src/bin/zendo-mock-panic/main.rs", "a mock program of the tests: whether its output blocks", &["rustix::fs::OFlags", "rustix::fs::fcntl_getfl"]),
+    ("src/bin/zendo-mock-panic/main.rs", "a mock program of the tests: whether its output blocks, and whether its terminal is full", &["rustix::event::PollFd", "rustix::event::PollFlags", "rustix::event::Timespec", "rustix::event::poll", "rustix::fs::OFlags", "rustix::fs::fcntl_getfl"]),
     ("src/board/mod.rs", "whether the process of a session lives", &["rustix::process::Pid", "rustix::process::test_kill_process"]),
     (
         "src/procs/macos.rs",

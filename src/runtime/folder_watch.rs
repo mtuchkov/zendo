@@ -18,7 +18,12 @@ const GAP: Duration = Duration::from_secs(1);
 
 /// What the watcher tells.
 enum Told {
-    Change,
+    Change {
+        /// The paths that the event names: a test tells a change that it made from one that it
+        /// did not make.
+        #[cfg(test)]
+        paths: Vec<PathBuf>,
+    },
     /// A watched folder itself went, or was renamed away: its watch ended or follows the moved
     /// folder (S75-2, S75-8).
     Gone,
@@ -39,6 +44,9 @@ pub(super) struct FolderWatch {
     /// that the look waited for from a quiet that a loaded machine made (S75-1).
     #[cfg(test)]
     heard: Vec<Instant>,
+    /// The paths of the changes of the last wake.
+    #[cfg(test)]
+    heard_paths: Vec<PathBuf>,
 }
 
 impl FolderWatch {
@@ -73,7 +81,9 @@ impl FolderWatch {
         let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
             let went = |e: &&notify::Event| e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(notify::event::ModifyKind::Name(_)));
             let gone = event.as_ref().ok().filter(went).is_some_and(|e| e.paths.iter().any(|p| folders.contains(p)));
-            let told = if gone { Some(Told::Gone) } else { changes(event).then_some(Told::Change) };
+            #[cfg(test)]
+            let paths = event.as_ref().map(|e| e.paths.clone()).unwrap_or_default();
+            let told = if gone { Some(Told::Gone) } else { changes(event).then_some(Told::Change { #[cfg(test)] paths }) };
             told.into_iter().for_each(|told| drop(tell.send(told)));
         });
         Ok((watcher.map_err(|why| why.to_string())?, told))
@@ -136,6 +146,10 @@ impl FolderWatch {
             }
         }
         self.woke = Some(Instant::now());
+        #[cfg(test)]
+        {
+            self.heard_paths = all.iter().flat_map(|told| if let Told::Change { paths } = told { paths.clone() } else { Vec::new() }).collect();
+        }
         if ended || all.iter().any(|told| matches!(told, Told::Gone)) {
             self.on = None;
         }

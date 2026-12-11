@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime};
 
 /// A copy of a note changed this recently gets a time that no note has (`put`): the clock of a
 /// file system can give two writes of one note the same time.
-const RECENT: Duration = Duration::from_secs(2);
+pub(super) const RECENT: Duration = Duration::from_secs(2);
 
 /// The stage folder `stage` gets the content of the folder of notes `real`: each changed file and
 /// link, and no file that `real` does not have. A note that a write holds longer than the tries of

@@ -5,7 +5,6 @@ mod common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 use zendo::core::app::{Focus, Item, session_key};
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
@@ -26,20 +25,15 @@ fn alt(a: &mut App, c: char) {
     a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
 }
 
-/// Tick until `done` holds, at most `secs` seconds.
-fn wait(a: &mut App, secs: u64, done: impl Fn(&App) -> bool) {
-    let end = Instant::now() + Duration::from_secs(secs);
-    while !done(a) {
-        assert!(Instant::now() < end, "timeout:\n{}", (5..10).map(|n| a.terminal_text(n)).collect::<Vec<_>>().join("\n----\n"));
-        a.tick();
-        std::thread::sleep(Duration::from_millis(20));
-    }
+/// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the terminals.
+fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    tick_until_told(a, what, done, |a| (5..10).map(|n| a.terminal_text(n)).collect::<Vec<_>>().join("\n----\n"));
 }
 
 /// Run `command` in terminal `i` when its prompt is ready, and wait for its result.
 fn run(a: &mut App, i: usize, command: &str) {
     a.term_put(i, command, true);
-    wait(a, 10, |a| a.agent.cli().result(shell(i)).is_some_and(|o| o.done && o.command.contains(command)));
+    wait(a, &format!("the result of {command}"), |a| a.agent.cli().result(shell(i)).is_some_and(|o| o.done && o.command.contains(command)));
 }
 
 /// Back in the input of the chat of agent session 1.
@@ -101,15 +95,18 @@ async fn a_shell_without_marks_gives_the_output_and_no_exit_code() {
 fn two_results(name: &str) -> (PathBuf, App) {
     let (root, mut a) = app_with(name, "/bin/sh", "");
     key(&mut a, KeyCode::F(5));
-    a.term_put(0, "sleep 1; echo first", true);
-    wait(&mut a, 10, |a| a.agent.cli().busy(0));
+    // The command of the F5 terminal runs until the test makes the file `go`.
+    let go = root.join("go");
+    a.term_put(0, &format!("sh -c 'until [ -e {} ]; do sleep 0.01; done'; echo first", go.display()), true);
+    wait(&mut a, "the F5 terminal runs its command", |a| a.agent.cli().busy(0));
     a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::Put { command: "echo second".into(), run: true }));
     assert_eq!(a.agent.cli().pane(), Some(shell(1)), "the [>] terminal");
-    wait(&mut a, 10, |a| a.agent.cli().result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
+    wait(&mut a, "the result of the [>] terminal", |a| a.agent.cli().result(shell(1)).is_some_and(|o| o.done && o.text.contains("second")));
+    std::fs::write(&go, "").unwrap();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal");
-    wait(&mut a, 10, |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.done && o.text.contains("first")));
+    wait(&mut a, "the result of the F5 terminal", |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.done && o.text.contains("first")));
     to_input(&mut a);
     (root, a)
 }
@@ -143,8 +140,9 @@ async fn alt_o_again_goes_through_the_terminals() {
 async fn a_command_that_runs_gives_output_that_is_not_complete() {
     let (root, mut a) = app_with("out-runs", "/bin/sh", "");
     key(&mut a, KeyCode::F(5));
-    a.term_put(0, "echo part; sleep 30", true);
-    wait(&mut a, 10, |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.text.contains("part")));
+    // The command runs until the end of the test.
+    a.term_put(0, "echo part; cat >/dev/null", true);
+    wait(&mut a, "the output so far", |a| a.agent.cli().result(shell(0)).is_some_and(|o| o.text.contains("part")));
     to_input(&mut a);
     alt(&mut a, 'o');
     let text = input(&a);

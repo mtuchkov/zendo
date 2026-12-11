@@ -71,12 +71,21 @@ pub struct Teller {
     printed: Instant,
     /// The last look at the result of a shell, and the result.
     result: (Option<Instant>, Option<Output>),
+    /// The looks that ended, with their changes sent: a test counts them.
+    #[cfg(test)]
+    done: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Teller {
     pub fn new((shell, started): (bool, Instant), tell: Tell, hooks: Option<Hooks>, pid: Option<u32>, wants: Arc<AtomicBool>) -> Teller {
         let hooks = hooks.map(|hooks| (Stamp::default(), hooks));
-        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None) }
+        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None), #[cfg(test)] done: Arc::default() }
+    }
+
+    /// The count of the looks that ended, with their changes sent.
+    #[cfg(test)]
+    pub fn looks(&self) -> Arc<std::sync::atomic::AtomicUsize> {
+        Arc::clone(&self.done)
     }
 
     /// The program printed at `at`.
@@ -105,6 +114,8 @@ impl Teller {
             changes.push(Change::Messages(messages));
         }
         self.tell.send(changes);
+        #[cfg(test)]
+        self.done.fetch_add(1, Ordering::SeqCst);
     }
 
     /// The word of the hook when its file changed, and the new messages.

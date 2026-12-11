@@ -165,10 +165,20 @@ fn each_theme_has_the_rows_of_the_geometry() {
 #[test]
 fn a_long_paragraph_renders_in_linear_time() {
     let text: String = (0..4000).map(|n| format!("line {n} of one long paragraph\n")).collect();
-    let started = std::time::Instant::now();
-    let r = render(&plain(&text), 80, &THEMES[0], false);
-    assert!(r.lines.len() > 1000, "the paragraph wraps: {}", r.lines.len());
-    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+    in_time("the paragraph", 5, || {
+        let r = render(&plain(&text), 80, &THEMES[0], false);
+        assert!(r.lines.len() > 1000, "the paragraph wraps: {}", r.lines.len());
+    });
+}
+
+/// `render` runs within `secs` seconds. A bound on the time of a run: the first of at most three
+/// runs within it counts (AGENTS.md, Tests).
+fn in_time(what: &str, secs: u64, mut render: impl FnMut()) {
+    crate::testing::within_three_runs_now(|| {
+        let started = std::time::Instant::now();
+        render();
+        crate::testing::over(what, started.elapsed(), std::time::Duration::from_secs(secs))
+    });
 }
 
 // BUDGET-1: a long paragraph with marks on each line renders in time too: a mark looks at the rest
@@ -177,10 +187,10 @@ fn a_long_paragraph_renders_in_linear_time() {
 fn a_long_paragraph_with_marks_renders_in_linear_time() {
     for line in ["`code` and **bold** {n}", "a * b * c {n}", "snake_case a < b {n}", "[x] and [y] {n}"] {
         let text: String = (0..4000).map(|n| format!("{}\n", line.replace("{n}", &n.to_string()))).collect();
-        let started = std::time::Instant::now();
-        let r = render(&plain(&text), 80, &THEMES[0], false);
-        assert!(r.lines.len() > 400, "{line}: {}", r.lines.len());
-        assert!(started.elapsed() < std::time::Duration::from_secs(3), "{line}: {:?}", started.elapsed());
+        in_time(line, 3, || {
+            let r = render(&plain(&text), 80, &THEMES[0], false);
+            assert!(r.lines.len() > 400, "{line}: {}", r.lines.len());
+        });
     }
     // Brackets on each line, and one `](` at the end with no `)`: a closing mark is looked for
     // once, found or not.
@@ -188,9 +198,7 @@ fn a_long_paragraph_with_marks_renders_in_linear_time() {
     for end in ["", "[last]("] {
         let mut text: String = (0..16000).map(|n| format!("[x] and [y] {n}\n")).collect();
         text.push_str(end);
-        let started = std::time::Instant::now();
-        let _ = render(&plain(&text), 80, &THEMES[0], false);
-        assert!(started.elapsed() < std::time::Duration::from_secs(3), "brackets, end {end:?}: {:?}", started.elapsed());
+        in_time(&format!("brackets, end {end:?}"), 3, || drop(render(&plain(&text), 80, &THEMES[0], false)));
     }
 }
 
@@ -199,10 +207,10 @@ fn a_long_paragraph_with_marks_renders_in_linear_time() {
 #[test]
 fn a_long_quote_renders_its_starts_in_linear_time() {
     let text: String = (0..8000).map(|n| format!("> line {n} of one long quote\n")).collect();
-    let started = std::time::Instant::now();
-    let r = render_live(&plain(&text), 80, &THEMES[0], None);
-    assert_eq!(r.starts.len(), r.lines.len());
-    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
+    in_time("the quote", 3, || {
+        let r = render_live(&plain(&text), 80, &THEMES[0], None);
+        assert_eq!(r.starts.len(), r.lines.len());
+    });
 }
 
 // BUDGET-1, NOTE-31: a word longer than a row (a pasted base64 image) renders with the start of each
@@ -210,11 +218,11 @@ fn a_long_quote_renders_its_starts_in_linear_time() {
 #[test]
 fn a_long_word_renders_its_starts_in_linear_time() {
     let text = format!("before {} after\n", "a".repeat(200_000));
-    let started = std::time::Instant::now();
-    let r = render_live(&plain(&text), 80, &THEMES[0], None);
-    assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
-    let starts: Vec<usize> = r.starts.iter().flatten().map(|s| s.1).collect();
-    assert!(starts.windows(2).all(|w| w[0] < w[1]), "each row starts after the row before");
+    in_time("the long word", 3, || {
+        let r = render_live(&plain(&text), 80, &THEMES[0], None);
+        let starts: Vec<usize> = r.starts.iter().flatten().map(|s| s.1).collect();
+        assert!(starts.windows(2).all(|w| w[0] < w[1]), "each row starts after the row before");
+    });
 }
 
 // BUDGET-1: a quote line with a pasted image in write mode costs about what read mode costs: the
@@ -227,18 +235,23 @@ fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
     let word = format!("> {image}\n");
     for text in [link, word] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
+        // The time is the point of the test. The shortest of five runs of each mode, one mode
+        // after the other, so that a burst of load meets both: a loaded machine makes a run
+        // longer, never shorter, and a render that is not linear is long in each run. A bound on
+        // time counts the first of at most three tries (AGENTS.md, Tests).
+        let once = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
         };
-        let (read, live) = (time(false), time(true));
-        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+        crate::testing::within_three_runs_now(|| {
+            let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
+            for _ in 0..5 {
+                read = read.min(once(false));
+                live = live.min(once(true));
+            }
+            if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
+        });
     }
 }
 
@@ -282,18 +295,23 @@ fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
     let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
     for text in [links, ends] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs: a loaded machine makes
-        // a run longer, never shorter, and a render that is not linear is long in each run.
-        let time = |live: bool| {
-            let once = || {
-                let started = std::time::Instant::now();
-                let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-                started.elapsed()
-            };
-            (0..5).map(|_| once()).min().unwrap_or_default()
+        // The time is the point of the test. The shortest of five runs of each mode, one mode
+        // after the other, so that a burst of load meets both: a loaded machine makes a run
+        // longer, never shorter, and a render that is not linear is long in each run. A bound on
+        // time counts the first of at most three tries (AGENTS.md, Tests).
+        let once = |live: bool| {
+            let started = std::time::Instant::now();
+            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
+            started.elapsed()
         };
-        let (read, live) = (time(false), time(true));
-        assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+        crate::testing::within_three_runs_now(|| {
+            let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
+            for _ in 0..5 {
+                read = read.min(once(false));
+                live = live.min(once(true));
+            }
+            if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
+        });
     }
 }
 
@@ -335,6 +353,10 @@ fn a_long_code_block_renders_its_starts_near_the_read_time() {
         let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
         started.elapsed()
     };
-    let (read, live) = (time(false), time(true));
-    assert!(live < read * 4 + std::time::Duration::from_millis(20), "read {read:?}, live {live:?}");
+    // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
+    // Tests).
+    crate::testing::within_three_runs_now(|| {
+        let (read, live) = (time(false), time(true));
+        if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
+    });
 }

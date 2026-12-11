@@ -82,13 +82,18 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     let col = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[row].chars().position(|c| c == 'N').unwrap();
     a.reader(zendo::core::editor::read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('v'));
+    // The presses of a held key come at one time on the clock of the driver: each one stops again.
+    let held = a.now().instant;
     for _ in 0..12 {
+        a.input_at(held);
         key(&mut a, KeyCode::Char('l'));
     }
     let one = a.docs.writer().view().table(&zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text).expect("a selection in the table").cols;
     let row = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text[a.docs.writer().view().row()].clone();
     assert_eq!(row.chars().nth(a.docs.writer().view().col() + 1), Some('│'), "the cursor stops before the line: {row}");
-    std::thread::sleep(std::time::Duration::from_millis(150));
+    // A second press 150 ms after the stop, between the repeat of a held key and the end of a
+    // quick press.
+    a.input_at(held + std::time::Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
     let two = a.docs.writer().view().table(&zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).text).expect("a selection in the table").cols;
     assert!(two.unwrap().1 > one.unwrap().1, "the next column: {one:?} {two:?}");

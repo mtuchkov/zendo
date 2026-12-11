@@ -2,10 +2,9 @@
 //! file (FILES-83 to FILES-87), in a real git repository with a worktree for agent session 1.
 
 mod common;
-use common::{app, draw};
+use common::{app, draw, tick_until};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 use zendo::core::app::Target;
 use zendo::docs::tree::{ChangeKind, View};
 use zendo::runtime::Driver as App;
@@ -53,12 +52,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
         a.toggle_tree();
     }
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
-    let end = Instant::now() + Duration::from_secs(20);
-    while a.docs.files().tree().scanning() {
-        assert!(Instant::now() < end, "timeout");
-        std::thread::sleep(Duration::from_millis(10));
-        a.tick();
-    }
+    tick_until(&mut a, "the answer of git in the worktree changed view", |a| !a.docs.files().tree().scanning());
     a
 }
 

@@ -86,7 +86,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "first question");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| a.agent.threads().values().all(|t| t.busy.is_none()) && a.state.session(&a.cfg.threads_key(), &session_key(0)).is_some()).await;
+    until(&mut a, "the end of each turn", |a| a.agent.threads().values().all(|t| t.busy.is_none()) && a.state.session(&a.cfg.threads_key(), &session_key(0)).is_some()).await;
     a.switch_session(1);
     a.focus_on(Focus::Claude);
     typ(&mut a, "draft");
@@ -165,7 +165,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
     a.agent_msg(zendo::core::agent::Msg::Terms(zendo::core::terms_io::choice::Msg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
@@ -193,7 +193,7 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     assert_eq!(a.state.session, 1, "the free session with the lowest id");
-    until(&mut a, |a| a.agent.threads().values().all(|t| t.busy.is_none())).await;
+    until(&mut a, "the end of each turn", |a| a.agent.threads().values().all(|t| t.busy.is_none())).await;
     (root, a)
 }
 
@@ -237,7 +237,7 @@ async fn the_task_names_the_note_where_it_is() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);
-    until(&mut a, |a| asked(a).len() == 2 && a.agent.threads().values().all(|t| t.busy.is_none())).await;
+    until(&mut a, "two questions and the end of the turns", |a| asked(a).len() == 2 && a.agent.threads().values().all(|t| t.busy.is_none())).await;
     assert!(last_question(&root).contains(&format!("Note file: {real}")), "the next question names the note on the screen");
     // Another document ends it: the note opens in the version of the session again (FILES-38).
     a.open_file(root.join(DESIGN));
@@ -285,7 +285,7 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
     let rel = note.strip_prefix(&root).unwrap().to_string_lossy().into_owned();
     let q = asked(&a);
     assert!(q.len() == 1 && q[0].contains(&rel), "the task goes at the click, with the name of the file: {q:?}");
-    until(&mut a, |_| titled(&note)).await;
+    until(&mut a, "the title of the note", |_| titled(&note)).await;
     let notes: Vec<_> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
     assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
     assert_eq!(a.docs.files().current(), Some(&note), "the note pane shows the note");
@@ -328,7 +328,7 @@ async fn a_late_title_changes_only_the_note() {
     a.open_file(root.join(DESIGN));
     a.focus_on(Focus::Note);
     let before = (a.state.session, a.docs.writer().mode(), asked(&a).len());
-    until(&mut a, |_| titled(&note)).await;
+    until(&mut a, "the title of the note", |_| titled(&note)).await;
     assert_eq!(a.docs.files().current(), Some(&root.join(DESIGN)), "the open document stays");
     assert_eq!((a.state.session, a.docs.writer().mode(), asked(&a).len()), before, "the session, the mode and the chat stay");
     assert_eq!(a.focus, Focus::Note, "the focus stays");
@@ -351,7 +351,7 @@ async fn a_late_title_goes_into_the_open_editor() {
     }
     key(&mut a, KeyCode::End);
     typ(&mut a, " More.");
-    until(&mut a, |_| titled(&note)).await;
+    until(&mut a, "the title of the note", |_| titled(&note)).await;
     let text = a.docs.writer().editor().text();
     assert!(text.starts_with("# Mock title of 1 lines") && text.trim_end().ends_with("Only one line. More."), "the title and the text of the user: {text:?}");
     a.stop_all();
@@ -372,7 +372,7 @@ async fn a_note_that_goes_to_spec_after_esc_keeps_its_name() {
     a.open_file(note.clone());
     s_on_note(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
-    until(&mut a, |_| titled(&note)).await;
+    until(&mut a, "the title of the note", |_| titled(&note)).await;
     let notes: Vec<_> = std::fs::read_dir(root.join("docs/notes")).unwrap().flatten().map(|e| e.path()).collect();
     assert_eq!(notes, std::slice::from_ref(&note), "the file keeps its name");
     a.stop_all();
@@ -391,14 +391,14 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
         typ(&mut a, line);
         key(&mut a, KeyCode::Enter);
     }
-    until(&mut a, |a| a.docs.writer().editor().lines[0] == "# Mock title of 3 lines").await;
+    until(&mut a, "the title of 3 lines", |a| a.docs.writer().editor().lines[0] == "# Mock title of 3 lines").await;
     typ(&mut a, "Four.");
     let note = click_spec_in_the_float(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
     // The question for a title at the close runs, and then its answer is in.
     let titling = |a: &App| a.agent.jobs().job().is_some_and(|j| j.title.is_some());
-    until(&mut a, titling).await;
-    until(&mut a, |a| !titling(a)).await;
+    until(&mut a, "the title runs", titling).await;
+    until(&mut a, "the end of the title", |a| !titling(a)).await;
     let text = std::fs::read_to_string(&note).unwrap();
     assert!(text.starts_with("# Mock title of 3 lines"), "the title of the click stays: {text:?}");
     a.stop_all();
@@ -416,7 +416,7 @@ async fn enter_sends_the_task_of_the_input_to_a_new_thread() {
     s_on_note(&mut a);
     key(&mut a, KeyCode::Enter);
     // The mock agent says the long task again word by word: the test waits only for the prompt.
-    until(&mut a, |_| question_in_log(&root).is_some()).await;
+    until(&mut a, "the question in the log", |_| question_in_log(&root).is_some()).await;
     let prompt = last_question(&root);
     assert!(prompt.contains("Do not change the note") && prompt.contains(&spec_question(NOTE)), "the task and its instructions go:\n{prompt}");
     assert!(!prompt.contains("/new"), "zendo does `/new` itself:\n{prompt}");
