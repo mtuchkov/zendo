@@ -47,7 +47,7 @@ mark() { printf '<!-- evidence: %s %s -->' "${1##*/}" "$(cksum <"$1" | cut -d ' 
 # Whether the newest comment with this picture holds its current content.
 seen() {
 	newest=$(printf '%s\n' "$posted" | grep -F -- "<!-- evidence: ${1##*/} " | tail -n 1)
-	[ "$newest" = "$(mark "$1")" ]
+	case $newest in *"$(mark "$1")"*) return 0 ;; *) return 1 ;; esac
 }
 
 # Post one comment with the pictures of "--attach <file>" pairs and the mark of each picture.

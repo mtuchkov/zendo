@@ -201,5 +201,7 @@ fn a_picture_back_to_an_earlier_content_is_posted_again() {
     ok(&run(&dir, &bin, &folder, "pr", "5"));
     std::fs::write(folder.join("a.png"), b"x").unwrap();
     ok(&run(&dir, &bin, &folder, "pr", "5"));
-    assert_eq!(calls(&dir).len(), 3, "the revert is posted");
+    let calls = calls(&dir);
+    assert_eq!(calls.len(), 3, "the revert is posted");
+    assert_eq!(attached(&calls[2]), ["a.png"]);
 }
