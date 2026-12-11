@@ -19,6 +19,9 @@ use ratatui::backend::CrosstermBackend;
 pub struct Shared {
     lock: Mutex<()>,
     back: AtomicBool,
+    /// A write found the terminal full and waits outside the lock: a test waits for it.
+    #[cfg(test)]
+    waited: AtomicBool,
 }
 
 /// The terminal that the writer and the way back share.
@@ -49,6 +52,12 @@ impl Shared {
     /// The terminal went back to the shell.
     pub fn is_back(&self) -> bool {
         self.back.load(Ordering::SeqCst)
+    }
+
+    /// A write found the terminal full, and waited outside the lock.
+    #[cfg(test)]
+    pub(super) fn waited(&self) -> bool {
+        self.waited.load(Ordering::SeqCst)
     }
 
     /// A thread holds the lock of the terminal: a write, or the way back while it restores.
@@ -101,6 +110,8 @@ impl Write for Tty {
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => drop(held),
                 done => return done,
             }
+            #[cfg(test)]
+            self.given.waited.store(true, Ordering::SeqCst);
             std::thread::sleep(AGAIN);
         }
     }

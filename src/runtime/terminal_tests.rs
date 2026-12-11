@@ -13,14 +13,14 @@ use ratatui::layout::{Position, Size};
 /// A service or a disk of a test that never answers in the time of a test: it answers only after
 /// twice the deadline of a loop that ends, so that a loop that waited for it ends late and fails
 /// its test, and does not hang.
-fn never_answers() {
+fn never_answers_in_the_loop() {
     std::thread::sleep(ENDS_WITHIN * 2);
 }
 
 /// A disk whose writes of documents never end in the time of a test.
 fn never(command: Cmd, _: &Context) -> Vec<Msg> {
     if matches!(command, Cmd::WriteNote { .. }) {
-        never_answers();
+        never_answers_in_the_loop();
     }
     Vec::new()
 }
@@ -44,19 +44,8 @@ pub(super) fn quit_key() -> Input {
     Input { event: Event::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)), read: Instant::now() }
 }
 
-/// A bound on the time of a run is a performance requirement (AGENTS.md, Tests): `run` runs at
-/// most three times, one after the other, and the first run within its bounds counts. Each run
-/// checks what does not hang on time itself, and returns what it found over a bound.
-pub(super) async fn within_three_runs<F: std::future::Future<Output = Result<(), String>>>(mut run: impl FnMut() -> F) {
-    let mut over = Vec::new();
-    for _ in 0..3 {
-        match run().await {
-            Ok(()) => return,
-            Err(found) => over.push(found),
-        }
-    }
-    panic!("no run within its bounds: {over:#?}");
-}
+/// The waits of the tests, shared with the other tests of the crate.
+pub(super) use crate::testing::{WITHIN, wait_until, within_three_runs};
 
 /// The longest time of a run of the loop with a write that never ends: one limit of the exit, and
 /// the work of the loop.
@@ -301,18 +290,6 @@ fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<M
     executor
 }
 
-/// The deadline of a wait for the loop: far above its time, also on a loaded machine.
-pub(super) const WITHIN: Duration = Duration::from_secs(30);
-
-/// Waits until `done` holds, trying again each 10 ms, at most `WITHIN`; the failure names `what`.
-pub(super) fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + WITHIN;
-    while !done() {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
 /// The time of the first frame that `flushes` got at or after `since` and that `shows`, within
 /// `WITHIN`; the failure names `what`.
 pub(super) fn frame_after(flushes: &Flushes, since: Instant, what: &str, shows: impl Fn(&String, &Option<Position>) -> bool) -> Instant {
@@ -439,7 +416,7 @@ async fn a_slow_terminal_is_not_in_the_budget() {
 /// Services and a disk that never answer in the time of a test: the agent, git, the board and
 /// the files, as the commands of the executor reach them.
 fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
-    never_answers();
+    never_answers_in_the_loop();
     Vec::new()
 }
 
@@ -449,11 +426,11 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
     let executor = Executor::start_with(slow, Context::default(), results);
     // The look at the disk and the walk of the find panel never answer either (S81-31).
     let look = |_: &crate::docs::disk::Look| {
-        never_answers();
+        never_answers_in_the_loop();
         crate::docs::disk::Seen::default()
     };
     let walk = |_: &[std::path::PathBuf]| {
-        never_answers();
+        never_answers_in_the_loop();
         Vec::new()
     };
     executor.slow_services(look, walk);

@@ -1,7 +1,7 @@
 //! The queues of the writer with a fake disk that holds a write as long as the test says.
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -9,7 +9,7 @@ use super::{Does, Writer};
 use crate::core::app::{BaseHash, Cmd, Msg};
 
 /// The longest time that a test waits for a write.
-const LONG: Duration = Duration::from_secs(10);
+const LONG: std::time::Duration = crate::testing::WITHIN;
 
 /// A disk that holds each write whose body is "held" until the test lets it go, and keeps the
 /// writes in the order in which they start: the path, the body, the base.
@@ -41,7 +41,7 @@ impl Disk {
         self.changed.notify_all();
         if body.starts_with("held") {
             let open = self.open.lock().unwrap();
-            drop(self.changed.wait_timeout_while(open, LONG, |open| !*open).unwrap());
+            drop(self.changed.wait_timeout_while(open, LONG * 2, |open| !*open).unwrap());
         }
         self.running.lock().unwrap().retain(|p| *p != path);
         let result = if body.starts_with("fail") { Err(format!("{body}: no room")) } else { Ok(body.into()) };
@@ -53,10 +53,11 @@ impl Disk {
         self.changed.notify_all();
     }
 
-    /// Waits until `count` writes started.
+    /// Waits until `count` writes started, at most `LONG`.
     fn started(&self, count: usize) -> Vec<(PathBuf, String, Option<BaseHash>)> {
         let started = self.started.lock().unwrap();
-        let started = self.changed.wait_timeout_while(started, LONG, |started| started.len() < count).unwrap().0;
+        let (started, waited) = self.changed.wait_timeout_while(started, LONG, |started| started.len() < count).unwrap();
+        assert!(!waited.timed_out(), "not within {LONG:?}: {count} writes start");
         started.clone()
     }
 }
@@ -98,9 +99,9 @@ fn writes_to_one_path_run_one_at_a_time() {
     writer.push(write(note, "held A", None));
     disk.started(1);
     writer.push(after(note, "B", "held A"));
-    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(writer.waiting(note), 1, "B waits for A");
     writer.push(after(note, "C", "B"));
-    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(writer.waiting(note), 1, "C waits for A, in the place of B");
     assert_eq!(disk.started.lock().unwrap().len(), 1, "a second write of the note ran while A ran");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)), "the writes did not end");
@@ -117,12 +118,11 @@ fn two_paths_do_not_wait_for_each_other() {
     writer.push(write(Path::new("/notes/a.md"), "held A", None));
     disk.started(1);
     writer.push(write(Path::new("/notes/b.md"), "B", None));
-    let end = Instant::now() + LONG;
     let mut got = Vec::new();
-    while got.is_empty() && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(10));
+    crate::testing::wait_until("the answer of the second note, which does not wait for the first", || {
         got = answered(&mut answers);
-    }
+        !got.is_empty()
+    });
     assert_eq!(got, ["B"], "the second note waited for the first");
     assert!(!writer.settle(Some(Instant::now())), "the first write still runs");
     disk.let_go();
@@ -140,9 +140,9 @@ fn a_write_built_on_a_change_from_outside_keeps_its_base() {
     writer.push(write(note, "held A", None));
     disk.started(1);
     writer.push(after(note, "B", "held A"));
-    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(writer.waiting(note), 1, "B waits for A");
     writer.push(write(note, "M", Some("D")));
-    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(writer.waiting(note), 1, "M waits for A, in the place of B");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let started: Vec<(String, Option<BaseHash>)> = disk.started(2).into_iter().map(|(_, body, base)| (body, base)).collect();
@@ -159,9 +159,9 @@ fn a_merged_write_with_the_text_of_the_waiting_one_keeps_its_base() {
     writer.push(write(note, "held A", None));
     disk.started(1);
     writer.push(after(note, "B", "held A"));
-    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(writer.waiting(note), 1, "B waits for A");
     writer.push(write(note, "M", Some("B")));
-    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(writer.waiting(note), 1, "M waits for A, in the place of B");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let started: Vec<(String, Option<BaseHash>)> = disk.started(2).into_iter().map(|(_, body, base)| (body, base)).collect();
@@ -177,9 +177,9 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
     writer.push(write(note, "held A", None));
     disk.started(1);
     writer.push(Cmd::WriteNote { path: note.to_path_buf(), body: "B".into(), base: None, queued: false, new: true });
-    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(writer.waiting(note), 1, "B waits for A");
     writer.push(after(note, "C", "B"));
-    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(writer.waiting(note), 1, "C waits for A, in the place of B");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
     let started = disk.started(2);
@@ -191,7 +191,7 @@ fn a_new_note_stays_new_when_its_write_is_replaced() {
 fn waited(w: &Writer, path: &Path, number: u64) -> Option<Result<(), String>> {
     let (w, path, (tx, rx)) = (w.clone(), path.to_path_buf(), std::sync::mpsc::channel());
     std::thread::spawn(move || drop(tx.send(w.wait_for(&path, number))));
-    rx.recv_timeout(Duration::from_secs(2)).ok()
+    rx.recv_timeout(LONG).ok()
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn a_command_of_a_backup_waits_in_the_queue_of_its_path() {
     writer.push(Cmd::Reconcile(crate::core::app::conflicts::Reconcile::Look { path: path.into() }));
     writer.push(write(path, "two", Some("held one")));
     writer.push(write(path, "three", Some("two")));
-    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(writer.waiting(path), 2, "the command of the backup and the write after it wait for the write that runs");
     assert_eq!(disk.started(1).len(), 1, "the command of the backup waits for the write");
     disk.let_go();
     assert!(writer.settle(Some(Instant::now() + LONG)));
@@ -281,14 +281,12 @@ fn one_note(old: &Path) -> (crate::core::app::App, crate::core::app::Commands) {
 }
 
 /// The core and a real executor on real files: each command of `commands` goes to the executor,
-/// and each answer to the core, until no answer comes for half a second. A load of the notes
+/// and each answer to the core, until no command runs and no answer waits. A load of the notes
 /// does not run: the library of the test is the one that it set.
 async fn pump(app: &mut crate::core::app::App, executor: &crate::runtime::Executor, answers: &mut UnboundedReceiver<Msg>, commands: Vec<Cmd>) {
     let run = |commands: Vec<Cmd>| commands.into_iter().filter(|command| !matches!(command, Cmd::LoadNotes { .. })).for_each(|command| executor.run(command));
     run(commands);
-    while let Ok(Some(msg)) = tokio::time::timeout(Duration::from_millis(500), answers.recv()).await {
-        run(crate::core::app::step::update(app, msg, crate::runtime::clock::now()));
-    }
+    executor.drain(answers, |msg| run(crate::core::app::step::update(app, msg, crate::runtime::clock::now()))).await;
 }
 
 #[tokio::test]

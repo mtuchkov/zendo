@@ -49,3 +49,36 @@ impl Executor {
         Vec::new()
     }
 }
+
+#[cfg(test)]
+impl Executor {
+    /// No command runs or waits: no command in the lane, no write of a document, and no thread of
+    /// a command or of a look of the core that holds a sender of the results. Each answer that
+    /// these commands send to the results is there. It does not count what other ways answer: the
+    /// services (find, the terminals) answer through `service_messages`, and the commands for the
+    /// agent that wait for their writes are held by the gate of the agent. A source of a
+    /// subscription or a task of the agent holds a sender as long as it lives: with one, `idle`
+    /// stays false, and `drain` fails at its deadline. A test that drains has no subscription.
+    pub(crate) fn idle(&self) -> bool {
+        self.lane.idle() && self.writer.idle() && self.results.strong_count() == self.senders
+    }
+
+    /// Gives each answer in `results` to `take`, which can run more commands, until the executor
+    /// is idle and no answer waits: the test then has each answer of its commands (in place of a
+    /// time with no answer). At most `WITHIN`.
+    pub(crate) async fn drain(&self, results: &mut tokio::sync::mpsc::UnboundedReceiver<crate::core::app::Msg>, mut take: impl FnMut(crate::core::app::Msg)) {
+        let end = Instant::now() + crate::testing::WITHIN;
+        loop {
+            while let Ok(msg) = results.try_recv() {
+                take(msg);
+            }
+            if self.idle() && results.is_empty() {
+                return;
+            }
+            assert!(Instant::now() < end, "not within {:?}: the commands end", crate::testing::WITHIN);
+            if let Ok(Some(msg)) = tokio::time::timeout(std::time::Duration::from_millis(10), results.recv()).await {
+                take(msg);
+            }
+        }
+    }
+}

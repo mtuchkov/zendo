@@ -121,8 +121,11 @@ fn a_file_that_grows_during_its_scan_has_more() {
     assert_eq!((found.scan.stamp, found.scan.index.bytes()), (before, text.len() as u64));
     let file = File::open(&path).unwrap();
     let before = stamp(&file.metadata().unwrap());
-    std::thread::sleep(std::time::Duration::from_millis(20));
-    write_at(&path, 0, b"y");
+    // The rewrite again until the clock of the file system moves the stamp.
+    crate::testing::wait_until("the stamp of the rewritten file moves", || {
+        write_at(&path, 0, b"y");
+        stamp(&std::fs::metadata(&path).unwrap()) != before
+    });
     assert_eq!(scan_open(file, &path, before, (None, &[])).err(), Some(Failure::Changed), "a rewrite is a change");
 }
 

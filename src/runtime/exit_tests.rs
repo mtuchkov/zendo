@@ -2,20 +2,44 @@
 use super::*;
 use crate::core::app::{App, Cmd, Msg};
 use crate::runtime::perform::Context;
+use crate::testing::{WITHIN, never_answers, over, wait_until, within_three_runs, within_three_runs_now};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
-/// The gates that the tests opened: a held write `held:<gate>` goes once its gate is here. Each
-/// test has a gate of its own, so no test opens the gate of another (B4D-6).
-static OPEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// The gates that the tests opened and the gates whose writes started: a held write
+/// `held:<gate>` goes once its gate is open. Each test has a gate of its own, so no test opens the
+/// gate of another (B4D-6).
+#[derive(Default)]
+struct Gates {
+    open: Vec<String>,
+    started: Vec<String>,
+}
+
+static GATES: std::sync::Mutex<Gates> = std::sync::Mutex::new(Gates { open: Vec::new(), started: Vec::new() });
+static GATES_CHANGED: std::sync::Condvar = std::sync::Condvar::new();
+
+fn gates() -> std::sync::MutexGuard<'static, Gates> {
+    GATES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// Let the held writes of `gate` go.
 fn open_gate(gate: &str) {
-    OPEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(gate.to_string());
+    gates().open.push(gate.to_string());
+    GATES_CHANGED.notify_all();
 }
 
-fn is_open(gate: &str) -> bool {
-    OPEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|open| open == gate)
+/// A held write of `gate` starts, and waits until its gate is open, at most twice `WITHIN`.
+fn held_at(gate: &str) {
+    gates().started.push(gate.to_string());
+    GATES_CHANGED.notify_all();
+    drop(GATES_CHANGED.wait_timeout_while(gates(), WITHIN * 2, |gates| !gates.open.iter().any(|open| open == gate)));
+}
+
+/// Waits until a held write of `gate` started, at most `WITHIN`.
+fn gate_started(gate: &str) {
+    let (held, waited) = GATES_CHANGED.wait_timeout_while(gates(), WITHIN, |gates| !gates.started.iter().any(|started| started == gate)).unwrap_or_else(std::sync::PoisonError::into_inner);
+    drop(held);
+    assert!(!waited.timed_out(), "not within {WITHIN:?}: the held write of {gate} starts");
 }
 
 /// The paths of the writes of documents that the fake disk got; each test counts the writes of a
@@ -33,7 +57,7 @@ fn writes_of(name: &str) -> usize {
 fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     if let Cmd::File(crate::core::app::FileOp::Move { target, .. }) = &command {
         if target.to_string_lossy().contains("never") {
-            std::thread::sleep(Duration::from_secs(30));
+            never_answers();
         }
         // A move to a name with "done" ends and answers.
         if target.to_string_lossy().contains("done") {
@@ -45,7 +69,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
     WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.clone());
     match body.as_str() {
-        "never\n" => std::thread::sleep(Duration::from_secs(30)),
+        "never\n" => never_answers(),
         // A new note whose name a file holds goes to the next free name, as `write_note` does.
         placed if placed.contains("placed") => {
             let at = path.with_file_name(format!("{}-2.md", path.file_stem().unwrap_or_default().to_string_lossy()));
@@ -57,10 +81,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
             let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
             return vec![Msg::Backup { path, found: Found::Both(versions) }];
         }
-        held if held.starts_with("held:") => {
-            let gate = held.trim_start_matches("held:").trim_end();
-            (0..500).take_while(|_| !is_open(gate)).for_each(|_| std::thread::sleep(Duration::from_millis(10)));
-        }
+        held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}
     }
     let result = if body.contains("fails") { Err("a.md: no room".to_string()) } else { Ok(body) };
@@ -92,11 +113,17 @@ fn screen(app: &App) -> String {
 
 /// Leave with the limit `limit`, drawing each frame; the result, the frames and the time.
 async fn leave_now(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, limit: Duration) -> (Left, Vec<String>, Duration) {
+    leave_drawn(app, executor, answers, limit, |_| {}).await
+}
+
+/// `leave_now`; `drawn` hears the number of each frame after it is drawn.
+async fn leave_drawn(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, limit: Duration, mut drawn: impl FnMut(usize)) -> (Left, Vec<String>, Duration) {
     let (start, mut frames) = (std::time::Instant::now(), Vec::new());
     let step = |app: &mut App, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     let draw = |app: &mut App| {
         drop(crate::core::app::step::update(app, Msg::Resize { width: 100, height: 20 }, crate::runtime::clock::now()));
         frames.push(screen(app));
+        drawn(frames.len());
     };
     let left = leave(app, answers, limit, step, draw).await;
     (left, frames, start.elapsed())
@@ -105,44 +132,52 @@ async fn leave_now(app: &mut App, executor: &Executor, answers: &mut UnboundedRe
 #[tokio::test]
 async fn the_exit_waits_for_the_writes() {
     // WRITE-7: the exit ends after the write that it waits for, and the screen draws while it
-    // waits; a write that never ends holds the exit only to the time limit, and the executor
-    // ends with no wait for it.
+    // waits: the write ends only after the first frame; a write that never ends holds the exit
+    // only to the time limit, and the executor ends with no wait for it.
     let (mut app, mut executor, mut answers) = quitting("held:exit-waits\n");
-    std::thread::spawn(|| {
-        std::thread::sleep(Duration::from_millis(200));
-        open_gate("exit-waits");
-    });
-    let (left, frames, took) = leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await;
+    let (left, frames, _) = leave_drawn(&mut app, &executor, &mut answers, WITHIN, |frame| if frame == 1 { open_gate("exit-waits") }).await;
     assert_eq!(left, Left::Ends);
-    assert!(frames.len() >= 2 && took >= Duration::from_millis(200) && took < Duration::from_secs(4), "the exit waits for the write: {} frames in {took:?}", frames.len());
+    assert!(frames.len() >= 2, "the exit waits for the write: {} frames", frames.len());
     assert!(frames[0].contains("saving…"), "{}", frames[0]);
     assert!(crate::core::app::cli::writes_done(&app));
-    end(&mut app, &mut executor, Duration::from_secs(1), |_: &mut App, _: &Executor| {});
+    end(&mut app, &mut executor, WITHIN, |_: &mut App, _: &Executor| {});
 
-    let (mut app, mut executor, mut answers) = quitting("never\n");
-    let (left, _, took) = leave_now(&mut app, &executor, &mut answers, Duration::from_millis(300)).await;
-    assert_eq!(left, Left::Ends);
-    assert!(took >= Duration::from_millis(300) && took < Duration::from_secs(2), "{took:?}");
-    let start = std::time::Instant::now();
-    end(&mut app, &mut executor, Duration::from_millis(100), |_: &mut App, _: &Executor| {});
-    assert!(start.elapsed() < Duration::from_millis(400), "the end takes the rest of the limit");
-    let start = std::time::Instant::now();
-    drop(executor);
-    assert!(start.elapsed() < Duration::from_millis(300), "S76-2: the drop waits no more: {:?}", start.elapsed());
+    // The limits are times: a run over them runs again.
+    within_three_runs(|| async {
+        let (mut app, mut executor, mut answers) = quitting("never\n");
+        let (left, _, took) = leave_now(&mut app, &executor, &mut answers, Duration::from_millis(300)).await;
+        assert_eq!(left, Left::Ends);
+        assert!(took >= Duration::from_millis(300), "the exit waits to its limit: {took:?}");
+        let start = std::time::Instant::now();
+        end(&mut app, &mut executor, Duration::from_millis(100), |_: &mut App, _: &Executor| {});
+        let ended = start.elapsed();
+        let start = std::time::Instant::now();
+        drop(executor);
+        over("the leave to the limit", took, Duration::from_secs(2))?;
+        over("the end takes the rest of the limit", ended, Duration::from_millis(400))?;
+        over("S76-2: the drop waits no more", start.elapsed(), Duration::from_millis(300))
+    })
+    .await;
 }
 
 #[test]
 fn a_drop_with_no_exit_waits_only_to_the_limit() {
     // WRITE-7 (S76-2): a way out of the loop with no exit, as an error of the draw, waits for a
     // write that never ends only to the time limit.
-    let (results, _answers) = unbounded_channel();
-    let executor = Executor::start_with(disk, Context::default(), results);
-    let ((), cmds) = crate::core::app::step::run(&mut crate::core::app::new::tests::app(), |app, cmds| crate::core::app::files::write_doc(app, cmds, PathBuf::from("/exit/never.md"), "never\n".into()));
-    cmds.into_iter().for_each(|c| executor.run(c));
-    std::thread::sleep(Duration::from_millis(50));
-    let start = std::time::Instant::now();
-    drop(executor);
-    assert!(start.elapsed() < crate::runtime::EXIT_LIMIT + Duration::from_secs(1), "{:?}", start.elapsed());
+    // The limit is a time: a run over it runs again, with a document of its own.
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let name = format!("drop-never-{run}.md");
+        let (results, _answers) = unbounded_channel();
+        let executor = Executor::start_with(disk, Context::default(), results);
+        let ((), cmds) = crate::core::app::step::run(&mut crate::core::app::new::tests::app(), |app, cmds| crate::core::app::files::write_doc(app, cmds, PathBuf::from(format!("/exit/{name}")), "never\n".into()));
+        cmds.into_iter().for_each(|c| executor.run(c));
+        wait_until("the write that never ends starts", || writes_of(&name) == 1);
+        let start = std::time::Instant::now();
+        drop(executor);
+        over("the drop", start.elapsed(), crate::runtime::EXIT_LIMIT + Duration::from_secs(1))
+    });
 }
 
 #[tokio::test]
@@ -247,12 +282,16 @@ async fn the_exit_stays_before_the_steps_of_the_quit() {
 async fn the_exit_keeps_one_limit_and_names_what_it_gave_up() {
     // WRITE-7, FAIL-6 (S76-5, S76-8 X8, X10): the waits of the exit share one limit, and the exit
     // names the file whose write did not end.
-    let (mut app, mut executor, mut answers) = quitting("never\n");
-    let (exit, settled, took) = exit_now(&mut app, &mut executor, &mut answers, Duration::from_millis(400)).await;
-    assert_eq!(settled, 1);
-    assert!(took < Duration::from_millis(700), "one limit for the whole exit: {took:?}");
-    let Exit::Ends(Some(why)) = exit else { panic!("the exit gave up: {exit:?}") };
-    assert!(why.contains("a.md") && why.contains("backup name~~"), "{why}");
+    // The limit is a time: a run over it runs again.
+    within_three_runs(|| async {
+        let (mut app, mut executor, mut answers) = quitting("never\n");
+        let (exit, settled, took) = exit_now(&mut app, &mut executor, &mut answers, Duration::from_millis(400)).await;
+        assert_eq!(settled, 1);
+        let Exit::Ends(Some(why)) = exit else { panic!("the exit gave up: {exit:?}") };
+        assert!(why.contains("a.md") && why.contains("backup name~~"), "{why}");
+        over("one limit for the whole exit", took, Duration::from_millis(700))
+    })
+    .await;
 }
 
 /// A write of `body` to `/exit/<name>` that the executor runs.
@@ -289,15 +328,19 @@ async fn the_stop_of_the_exit_is_for_each_document() {
 async fn one_limit_holds_across_the_calls_of_the_exit() {
     // WRITE-7 (S76-2): the steps of the quit wait once (a terminal tells its facts): the loop calls
     // the exit again, and the limit of the first call holds.
-    let (mut app, mut executor, mut answers) = quitting("never\n");
-    let deadline = std::time::Instant::now() + Duration::from_millis(500);
-    let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    let start = std::time::Instant::now();
-    let first = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
-    assert_eq!(first, Exit::Stays);
-    let second = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
-    assert!(matches!(second, Exit::Ends(Some(_))), "{second:?}");
-    assert!(start.elapsed() < Duration::from_millis(800), "one limit: {:?}", start.elapsed());
+    // The limit is a time: a run over it runs again.
+    within_three_runs(|| async {
+        let (mut app, mut executor, mut answers) = quitting("never\n");
+        let deadline = std::time::Instant::now() + Duration::from_millis(500);
+        let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+        let start = std::time::Instant::now();
+        let first = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
+        assert_eq!(first, Exit::Stays);
+        let second = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
+        assert!(matches!(second, Exit::Ends(Some(_))), "{second:?}");
+        over("one limit", start.elapsed(), Duration::from_millis(800))
+    })
+    .await;
 }
 
 /// The exit with the steps of the quit of the program (`settle_quit`).
@@ -363,18 +406,24 @@ fn a_way_out_with_no_exit_names_what_it_gave_up() {
     // WRITE-7 (S76-10): an error of the draw ends the loop with no exit; a write that does not
     // end in the limit fills `given_up`, so that the last sync of the notes waits for the next
     // start.
-    let (results, _answers) = unbounded_channel();
-    let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = crate::core::app::new::tests::app();
-    write_of(&mut app, &executor, "drawn.md", "never\n");
-    std::thread::sleep(Duration::from_millis(50));
-    let mut given_up = None;
-    let broken: Result<(), &str> = Err("no terminal");
-    assert_eq!(way_out(broken, &mut app, &mut executor, &mut unbounded_channel().1, &mut given_up), Err("no terminal"));
-    assert!(given_up.as_deref().is_some_and(|why| why.contains("drawn.md")), "{given_up:?}");
-    let start = std::time::Instant::now();
-    drop(executor);
-    assert!(start.elapsed() < Duration::from_millis(300), "the drop waits no more: {:?}", start.elapsed());
+    // The limit is a time: a run over it runs again, with a document of its own.
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let name = format!("drawn-{run}.md");
+        let (results, _answers) = unbounded_channel();
+        let mut executor = Executor::start_with(disk, Context::default(), results);
+        let mut app = crate::core::app::new::tests::app();
+        write_of(&mut app, &executor, &name, "never\n");
+        wait_until("the write that never ends starts", || writes_of(&name) == 1);
+        let mut given_up = None;
+        let broken: Result<(), &str> = Err("no terminal");
+        assert_eq!(way_out(broken, &mut app, &mut executor, &mut unbounded_channel().1, &mut given_up), Err("no terminal"));
+        assert!(given_up.as_deref().is_some_and(|why| why.contains(&name)), "{given_up:?}");
+        let start = std::time::Instant::now();
+        drop(executor);
+        over("the drop waits no more", start.elapsed(), Duration::from_millis(300))
+    });
 }
 
 #[test]
@@ -441,7 +490,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     run(&mut app, &executor, &|app, cmds| crate::core::app::files::finish_write(app, cmds));
     // The failure, and the end of the requests of the path, which makes the path failed.
     while app.docs.writes().unsaved().next().is_none() {
-        let Ok(Some(msg)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answers of the write") };
+        let Ok(Some(msg)) = tokio::time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
         step(&mut app, &executor, msg);
     }
     assert_eq!(writes_of("fails-in-read"), 1);
@@ -457,25 +506,33 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
 async fn the_loop_keeps_one_deadline_for_one_quit() {
     // WRITE-7 (S76-2, E3): the loop calls the exit after each step; while the quit stays asked,
     // the deadline of its first call holds; a call with no quit clears it.
-    let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = crate::core::app::new::tests::app();
-    let mut deadline = None;
-    let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    let limit = Duration::from_millis(400);
-    assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await, None, "no quit");
-    app.quit = true;
-    let first = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
-    assert_eq!(first, Some(Exit::Stays), "the steps of the quit wait");
-    std::thread::sleep(Duration::from_millis(300));
-    write_of(&mut app, &executor, "loop.md", "never\n");
-    let start = std::time::Instant::now();
-    let second = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
-    assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
-    assert!(start.elapsed() < Duration::from_millis(300), "the deadline of the first call holds: {:?}", start.elapsed());
-    app.quit = false;
-    assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await, None);
-    assert_eq!(deadline, None, "a call with no quit clears the deadline");
+    // The limit is a time: a run over it runs again.
+    within_three_runs(|| async {
+        let (results, mut answers) = unbounded_channel();
+        let mut executor = Executor::start_with(disk, Context::default(), results);
+        let mut app = crate::core::app::new::tests::app();
+        let mut deadline = None;
+        let step = |app: &mut App, executor: &Executor, msg: Msg| crate::core::app::step::update(app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
+        let limit = Duration::from_millis(400);
+        assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await, None, "no quit");
+        app.quit = true;
+        let asked = std::time::Instant::now();
+        let first = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
+        assert_eq!(first, Some(Exit::Stays), "the steps of the quit wait");
+        assert!(deadline.is_some_and(|at| at >= asked + limit), "the first call sets the deadline of the quit: {deadline:?}");
+        // 300 ms of the limit went by: the deadline of the first call is 100 ms away.
+        deadline = deadline.and_then(|at| at.checked_sub(Duration::from_millis(300)));
+        write_of(&mut app, &executor, "loop.md", "never\n");
+        let start = std::time::Instant::now();
+        let second = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
+        assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
+        let took = start.elapsed();
+        app.quit = false;
+        assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await, None);
+        assert_eq!(deadline, None, "a call with no quit clears the deadline");
+        over("the deadline of the first call holds", took, Duration::from_millis(300))
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -487,7 +544,7 @@ async fn a_failed_write_is_no_write_that_runs() {
     let mut app = crate::core::app::new::tests::app();
     write_of(&mut app, &executor, "failed.md", "fails\n");
     while app.docs.writes().unsaved().next().is_none() {
-        let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answers of the write") };
+        let Ok(Some(answer)) = tokio::time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
         crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     }
     app.quit = true;
@@ -499,17 +556,17 @@ async fn a_failed_write_is_no_write_that_runs() {
     assert!(why.contains("runs.md") && !why.contains("failed.md"), "{why}");
 }
 
-/// A disk whose writes fail; a body that starts with "slow" takes 300 ms first.
+/// A disk whose writes fail; a body "held:<gate>" waits for its gate first.
 fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
     if let Cmd::File(crate::core::app::FileOp::Move { target, .. }) = &command {
         if target.to_string_lossy().contains("never") {
-            std::thread::sleep(Duration::from_secs(30));
+            never_answers();
         }
         return Vec::new();
     }
     let Cmd::WriteNote { path, body, .. } = command else { return Vec::new() };
-    if body.starts_with("slow") {
-        std::thread::sleep(Duration::from_millis(300));
+    if let Some(gate) = body.strip_prefix("held:") {
+        held_at(gate.trim_end());
     }
     vec![Msg::NoteWritten { path, result: Err("no room".into()) }]
 }
@@ -522,16 +579,15 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(failing_disk, Context::default(), results);
     let mut app = crate::core::app::new::tests::app();
-    write_of(&mut app, &executor, "replaced.md", "slow one\n");
-    std::thread::sleep(Duration::from_millis(50));
+    write_of(&mut app, &executor, "replaced.md", "held:replaced\n");
+    gate_started("replaced");
     write_of(&mut app, &executor, "replaced.md", "two\n");
     write_of(&mut app, &executor, "replaced.md", "three\n");
-    let end = std::time::Instant::now() + Duration::from_secs(3);
-    while !app.docs.writes().none_runs() && std::time::Instant::now() < end {
-        let Ok(Some(msg)) = tokio::time::timeout(Duration::from_millis(100), answers.recv()).await else { continue };
+    open_gate("replaced");
+    while !app.docs.writes().none_runs() {
+        let Ok(Some(msg)) = tokio::time::timeout(WITHIN, answers.recv()).await else { panic!("not within {WITHIN:?}: no write runs after the answers") };
         crate::core::app::step::update(&mut app, msg, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     }
-    assert!(app.docs.writes().none_runs(), "no write runs after the answers");
     let unsaved: Vec<String> = app.docs.writes().unsaved().map(|(_, text, _)| text.to_string()).collect();
     assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
 }
@@ -865,20 +921,28 @@ fn texts(root: &std::path::Path, names: &[&str]) -> Vec<Option<String>> {
 async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
     // FAIL-2, FAIL-6, WRITE-7 (B4B-90): `b.md` is there: the first move is refused, and the held
     // move goes back with it; the save that waited for it goes to the file of the note, the exit
-    // ends at once, and the words of the exit name the refusal.
-    let root = crate::runtime::test_folder::temp("zendo-exit-refused-held-save");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), true);
-    let start = std::time::Instant::now();
-    let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
-    let took = start.elapsed();
-    drop(executor);
-    let found = texts(&root, &["a.md", "b.md", "c.md"]);
-    let _ = std::fs::remove_dir_all(&root);
-    assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
-    assert!(took < Duration::from_secs(2), "{took:?}");
-    assert_eq!(found, [Some("# A\nmore\n".to_string()), Some("other\n".to_string()), None]);
-    let words = crate::core::app::conflict::exit_words(&app).unwrap_or_default();
-    assert!(words.contains("a.md") && words.contains("exists"), "{words}");
+    // ends at once, and the words of the exit name the refusal. "At once" is a bound of a run: a
+    // run over it runs again, in a folder of its own.
+    let mut run = 0;
+    within_three_runs(|| {
+        run += 1;
+        let root = crate::runtime::test_folder::temp(&format!("zendo-exit-refused-held-save-{run}"));
+        async move {
+            let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), true);
+            let start = std::time::Instant::now();
+            let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+            let took = start.elapsed();
+            drop(executor);
+            let found = texts(&root, &["a.md", "b.md", "c.md"]);
+            let _ = std::fs::remove_dir_all(&root);
+            assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
+            assert_eq!(found, [Some("# A\nmore\n".to_string()), Some("other\n".to_string()), None]);
+            let words = crate::core::app::conflict::exit_words(&app).unwrap_or_default();
+            assert!(words.contains("a.md") && words.contains("exists"), "{words}");
+            over("the exit ends at once", took, Duration::from_secs(2))
+        }
+    })
+    .await;
 }
 
 #[test]
@@ -975,9 +1039,7 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
     write_of(&mut app, &executor, "probe-q-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "probe-q-bk-2.md", "backup two\n");
     // The answers of the writes, and of what their steps asked for.
-    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(500), answers.recv()).await {
-        crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    }
+    executor.drain(&mut answers, |answer| crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c))).await;
     assert_eq!(app.docs.texts_in_no_file().len(), 2, "two texts in no file");
     quit(&mut app, &executor);
     assert!(!app.quit, "the quit stays open once");
@@ -989,24 +1051,31 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
 async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
     // WRITE-34, WRITE-7 (S74-6, C72-1): a waiting backup stopped the write of a text of zendo, which
     // no file holds. The first quit stays and names the file and the question; the second quit
-    // leaves, and its exit does not wait for the write that waits for the choice.
-    let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = crate::core::app::new::tests::app();
-    write_of(&mut app, &executor, "probe-q-choice.md", "backup\n");
-    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(500), answers.recv()).await {
-        crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    }
-    quit(&mut app, &executor);
-    assert!(!app.quit, "the first quit stays");
-    let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
-    assert!(said.contains("probe-q-choice.md") && said.contains("waits for the choice of a version"), "{said}");
-    quit(&mut app, &executor);
-    assert!(app.quit, "the second quit leaves");
-    let start = std::time::Instant::now();
-    let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
-    assert!(matches!(exit, Exit::Ends(_)), "{exit:?}");
-    assert!(start.elapsed() < Duration::from_secs(2), "the exit waited {:?} for a write that waits for a choice", start.elapsed());
+    // leaves, and its exit does not wait for the write that waits for the choice. The time of the
+    // exit is a bound of a run: a run over it runs again, with a document of its own.
+    let mut run = 0;
+    within_three_runs(|| {
+        run += 1;
+        let name = format!("probe-q-choice-{run}.md");
+        async move {
+            let (results, mut answers) = unbounded_channel();
+            let mut executor = Executor::start_with(disk, Context::default(), results);
+            let mut app = crate::core::app::new::tests::app();
+            write_of(&mut app, &executor, &name, "backup\n");
+            executor.drain(&mut answers, |answer| crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c))).await;
+            quit(&mut app, &executor);
+            assert!(!app.quit, "the first quit stays");
+            let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+            assert!(said.contains(&name) && said.contains("waits for the choice of a version"), "{said}");
+            quit(&mut app, &executor);
+            assert!(app.quit, "the second quit leaves");
+            let start = std::time::Instant::now();
+            let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
+            assert!(matches!(exit, Exit::Ends(_)), "{exit:?}");
+            over("the exit waited for a write that waits for a choice", start.elapsed(), Duration::from_secs(2))
+        }
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -1018,7 +1087,7 @@ async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
     let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
     // The answer of the first move: the held move goes to the runtime.
     while !app.docs.moves_waiting(false).is_empty() {
-        let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answer of the first move") };
+        let Ok(Some(answer)) = tokio::time::timeout(WITHIN, answers.recv()).await else { panic!("the answer of the first move") };
         crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     }
     let mut given = None;
@@ -1055,9 +1124,7 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     let mut app = crate::core::app::new::tests::app();
     write_of(&mut app, &executor, "p15-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "p15-bk-2.md", "backup two\n");
-    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(500), answers.recv()).await {
-        crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    }
+    executor.drain(&mut answers, |answer| crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c))).await;
     quit(&mut app, &executor);
     assert!(!app.quit);
     let found = crate::core::app::conflicts::Found::Failed("no room".into());
@@ -1087,7 +1154,7 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
 /// the runtime.
 async fn held_moves_answered(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, left: usize) {
     while app.docs.moves_waiting(false).len() > left {
-        let Ok(Some(answer)) = tokio::time::timeout(Duration::from_secs(2), answers.recv()).await else { panic!("the answer of a move") };
+        let Ok(Some(answer)) = tokio::time::timeout(WITHIN, answers.recv()).await else { panic!("the answer of a move") };
         crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     }
 }
@@ -1098,7 +1165,7 @@ fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
     let never = |path: &std::path::Path| path.to_string_lossy().contains("never");
     let slow = matches!(&command, Cmd::WriteNote { body, .. } if body.contains("slow"));
     if slow || matches!(&command, Cmd::WriteNote { path, .. } | Cmd::File(crate::core::app::FileOp::Move { target: path, .. }) if never(path)) {
-        std::thread::sleep(Duration::from_secs(30));
+        never_answers();
         return Vec::new();
     }
     crate::runtime::perform::perform(command, context)
@@ -1179,18 +1246,23 @@ fn moves_now(app: &mut App, executor: &Executor, root: &std::path::Path, moves: 
 #[tokio::test]
 async fn a_late_move_that_does_not_end_holds_the_way_out_only_to_its_limit() {
     // WRITE-7 (B4B-150): the drain of a way out releases a move that never ends: the way out waits
-    // for it only to the end of its limit, and names it.
-    let root = crate::runtime::test_folder::temp("zendo-way-out-late-move-blocked");
-    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "never.md")], Some(("never.md", "# A\nmore\n"))), false);
-    let start = std::time::Instant::now();
-    let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
-    let took = start.elapsed();
-    executor.give_up();
-    drop(executor);
-    let _ = std::fs::remove_dir_all(&root);
-    assert!(took < Duration::from_secs(3), "the way out took {took:?}");
-    assert!(given.as_deref().unwrap_or_default().contains("never.md"), "{given:?}");
+    // for it only to the end of its limit, and names it. The limit is a time: a run over it runs
+    // again, in a folder of its own.
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let root = crate::runtime::test_folder::temp(&format!("zendo-way-out-late-move-blocked-{run}"));
+        let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "never.md")], Some(("never.md", "# A\nmore\n"))), false);
+        let start = std::time::Instant::now();
+        let mut given = None;
+        let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+        let took = start.elapsed();
+        executor.give_up();
+        drop(executor);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(given.as_deref().unwrap_or_default().contains("never.md"), "{given:?}");
+        over("the way out", took, Duration::from_secs(3))
+    });
 }
 
 #[tokio::test]
@@ -1307,8 +1379,8 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
 }
 
 /// The answers of the runtime, each given to the core, whose commands go to the executor: until
-/// no move and no write of the core and no move of the tree waits for one, then until none comes
-/// for 300 ms.
+/// no move and no write of the core and no move of the tree waits for one, then until no command
+/// runs and no answer waits.
 async fn all_answers(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>) {
     // First the answers that the core waits for: no move that went to the runtime, no write and no
     // move of the tree waits; a late answer of the disk under load is not lost (TIS-3). A move or a
@@ -1318,19 +1390,18 @@ async fn all_answers(app: &mut App, executor: &Executor, answers: &mut Unbounded
         app.docs.moves_waiting(true).len() == app.docs.moves_waiting(false).len() && app.docs.writes().none_runs() && !tree
     };
     answers_until(app, executor, answers, settled).await;
-    // Then the answers that follow them, until 300 ms pass with none.
-    let take = |app: &mut App, answer| crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    while let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(300), answers.recv()).await {
-        take(app, answer);
-    }
+    // Then the answers that follow them, until no command runs and no answer waits.
+    executor.drain(answers, |answer| crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c))).await;
 }
 
 /// The answers of the runtime, each given to the core, whose commands go to the executor, until
-/// `done` holds, within 10 s: an answer that the disk gives late under load is not lost (TIS-3).
+/// `done` holds, within `WITHIN`: an answer that the disk gives late under load is not lost
+/// (TIS-3).
 async fn answers_until(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, done: impl Fn(&App) -> bool) {
     let take = |app: &mut App, answer| crate::core::app::step::update(app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
-    let end = std::time::Instant::now() + Duration::from_secs(10);
-    while !done(app) && std::time::Instant::now() < end {
+    let end = std::time::Instant::now() + WITHIN;
+    while !done(app) {
+        assert!(std::time::Instant::now() < end, "not within {WITHIN:?}: the answers that the test waits for");
         if let Ok(Some(answer)) = tokio::time::timeout(Duration::from_millis(50), answers.recv()).await {
             take(app, answer);
         }

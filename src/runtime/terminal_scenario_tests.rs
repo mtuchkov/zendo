@@ -183,9 +183,15 @@ async fn each_event_becomes_one_message() {
     let mut app = crate::core::app::new::tests::app();
     let ((), _) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(false)));
     let (mut app, mut start) = loading(app);
-    let (did, ()) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), |keys| {
-        // The start settled: the notes and the facts of the disk came, and the timer after them.
-        assert!(recorded_until(|got| got.iter().position(|(kind, _)| *kind == "DiskSeen").is_some_and(|seen| got[seen..].iter().any(|(kind, _)| *kind == "Tick"))), "the start settles");
+    let began = Instant::now();
+    let (did, ()) = recorded(&mut app, &mut start, (begin_recorded, &Flushes::default()), move |keys| {
+        // The start settled: the notes, the writes and the facts of the disk came, and no timer
+        // waits after them.
+        let answered = [STARTS[0], ("LoadNotes", "NotesLoaded"), ("Write {", "Wrote")];
+        // The fake disk answers none of the other commands of the start: the cancel of an old load
+        // of the notes, the tips, the play of the music, the highlights of an empty frame.
+        let silent = ["Cancel(", "LoadTips", "Music(Play(", "Highlight("];
+        wait_until("the start settles", || start_settled(began, (&answered, &silent)));
         let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 7, row: 5, modifiers: KeyModifiers::NONE };
         let events = [key_of(KeyCode::Char('j'), KeyModifiers::NONE), input(Event::Paste("a pasted text".into())), input(Event::Mouse(click)), input(Event::Resize(100, 30))];
         // Each wait of the loop from the burst to its timer has that timer.
@@ -228,17 +234,45 @@ fn updates_now() -> Vec<(&'static str, String)> {
     lock(&RECORD).iter().flatten().filter_map(|did| if let Did::Update { kind, msg, .. } = did { Some((*kind, msg.clone())) } else { None }).collect()
 }
 
-/// The source of the disk told its facts for each look that the record asked for: once for each
-/// subscription to a look, and once for each `LookAtDisk` of the core, as in
-/// `each_event_becomes_one_message`.
-fn looks_answered(got: &[(&'static str, String)]) -> bool {
+/// The commands of the start that get an answer with any disk of a test, and the kind of the
+/// message of each answer: the start of the music tells its output. A test whose disk answers
+/// more (`answers`) adds its commands.
+const STARTS: [(&str, &str); 1] = [("Music(Start(", "MusicOutput")];
+
+/// Each command of the record that gets an answer has it: the source of the disk told its facts
+/// once for each subscription to a look and once for each `LookAtDisk` of the core, as in
+/// `each_event_becomes_one_message`, and each command of `answered` (its name, and the kind of the
+/// message of its answer) got as many answers as the record asked for it. A command that the
+/// services of the test do not answer is not in `answered`.
+fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> bool {
     let record = lock(&RECORD);
     let did = record.as_deref().unwrap_or_default();
-    let looks = asked_of(did).iter().filter(|cmd| cmd.starts_with("LookAtDisk")).count();
+    let asked = |name: &str| asked_of(did).iter().filter(|cmd| cmd.starts_with(name)).count();
+    let came = |kind: &str| got.iter().filter(|(k, _)| *k == kind).count();
     let mut subs: Vec<&String> = did.iter().filter_map(|did| if let Did::Subs(subs) = did { Some(subs) } else { None }).flatten().filter(|sub| sub.starts_with("Disk(")).collect();
     subs.sort();
     subs.dedup();
-    got.iter().filter(|(kind, _)| *kind == "DiskSeen").count() >= subs.len() + looks
+    came("DiskSeen") >= subs.len() + asked("LookAtDisk") && answered.iter().all(|(name, kind)| came(kind) >= asked(name))
+}
+
+/// The start of the loop settled: each command of the start that gets an answer has it (with the
+/// commands of `answered`), the loop waits after the report of the write of its last frame, no
+/// step came since the wait began, and the wait, which began after `after`, has no timer. The
+/// steps that follow the state ran after the last answer, in its `update` or at the timer after
+/// it, in any order of the answers: a timer that waits for them is a timer of the wait. The
+/// services of the test answer no command of `silent`; a command of the start that is in none of
+/// these lists fails the test, so that a new command with an answer does not make it flaky.
+fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str])) -> bool {
+    let got = updates_now();
+    let settled = last_of(&got, "Drawn") > last_of(&got, "Frame") && start_answered(&got, answered) && waited_at_step() == steps() && waits_with_no_timer(after);
+    // The commands are read after the start settled: no step came since the loop waits, so each
+    // command of the start is in the record.
+    if settled {
+        let known = |cmd: &String| cmd.starts_with("LookAtDisk") || answered.iter().any(|(name, _)| cmd.starts_with(name)) || silent.iter().any(|name| cmd.starts_with(name));
+        let unknown: Vec<String> = asked_of(lock(&RECORD).as_deref().unwrap_or_default()).into_iter().filter(|cmd| !known(cmd)).cloned().collect();
+        assert!(unknown.is_empty(), "a command of the start that the test does not know whether its services answer: {unknown:#?}");
+    }
+    settled
 }
 
 /// The place of the last `update` of `kind` in `got`.
@@ -272,21 +306,10 @@ async fn an_idle_loop_does_not_wake() {
     let shown = std::sync::Arc::clone(&flushes);
     let (did, (idle, at)) = recorded(&mut app, &mut start, (begin_never, &flushes), move |keys| {
         let last = || lock(&shown).last().map_or(began, |(at, ..)| *at);
-        // The start settled: the facts of the disk and the output of the music came, and the timer
-        // after them.
-        let settled = |got: &[(&'static str, String)]| {
-            let (disk, music) = (last_of(got, "DiskSeen"), last_of(got, "MusicOutput"));
-            disk.is_some() && music.is_some() && last_of(got, "Tick") > disk.max(music)
-        };
-        assert!(recorded_until(settled), "the start settles");
-        // The loop waits with no timer after the report of the write of its last frame and after the
-        // facts of each look at the disk, and no step came since the wait began. Of the commands
-        // of the start, only the looks get an answer from the disk of the test.
-        let reported = || {
-            let got = updates_now();
-            last_of(&got, "Drawn") > last_of(&got, "Frame") && looks_answered(&got)
-        };
-        wait_until("the loop waits with no timer after the start", || reported() && waited_at_step() == steps() && waits_with_no_timer(last()));
+        // The disk of `begin_never` answers none of the other commands of the start: the tips, the
+        // play of the music, the writes of the state, the highlights of an empty frame.
+        let silent = ["LoadTips", "Music(Play(", "Write { file: State", "Highlight("];
+        wait_until("the start settles", || start_settled(last(), (&STARTS, &silent)));
         let idle = (waits_so_far(), steps());
         let sent = Instant::now();
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));

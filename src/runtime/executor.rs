@@ -43,6 +43,9 @@ pub struct Executor {
     given_up: bool,
     /// The abort handles of the tasks of requests with a ticket (TICKET-8).
     aborts: super::abort::Aborts,
+    /// The senders of the results at the start: each thread of a command holds one more.
+    #[cfg(test)]
+    senders: usize,
 }
 
 impl Executor {
@@ -70,7 +73,9 @@ impl Executor {
         });
         let services = std::cell::RefCell::new(Services::new(results.clone()));
         let sources = std::cell::RefCell::new(super::sources::Sources::new(results.clone()));
-        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), minutes: Default::default(), finished: false, given_up: false, aborts }
+        #[cfg(test)]
+        let senders = results.strong_count();
+        Self { perform, context, results, lane, writer, services, gate: Default::default(), sources, budget: Default::default(), minutes: Default::default(), finished: false, given_up: false, aborts, #[cfg(test)] senders }
     }
 
     /// Starts one command and returns at once (COMMAND-6).

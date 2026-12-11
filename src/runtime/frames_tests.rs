@@ -3,6 +3,7 @@ use super::*;
 use ratatui::backend::{ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::layout::{Rect, Size};
+use crate::testing::{WITHIN, wait_until};
 use std::sync::mpsc;
 
 fn frame(number: u64, shows: u64) -> Frame {
@@ -25,8 +26,8 @@ fn a_new_frame_replaces_the_waiting_one() {
     assert!(slot.take().is_none());
 }
 
-/// A terminal of the size of `lines` that holds its first write until the test lets it go, and
-/// keeps the first line of each frame that it got.
+/// A terminal of the size of `lines` that holds its writes until the test lets them go, at most
+/// twice `WITHIN`, and keeps the first line of each frame that it got.
 struct Gated {
     inner: TestBackend,
     gate: Arc<(Mutex<(bool, bool)>, Condvar)>,
@@ -41,7 +42,7 @@ impl Backend for Gated {
         let mut state = lock.lock().unwrap();
         state.0 = true;
         changed.notify_all();
-        drop(changed.wait_while(state, |(_, open)| !*open).unwrap());
+        drop(changed.wait_timeout_while(state, WITHIN * 2, |(_, open)| !*open).unwrap());
         self.inner.draw(content)
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
@@ -92,11 +93,11 @@ fn the_writer_writes_only_the_newest_frame() {
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
     drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
-    let started = Instant::now();
+    // The shows return while the terminal holds frame 1, which the test lets go only after them:
+    // the loop does not wait for the terminal.
     for text in ["f2", "f3", "f4"] {
         writer.show(lines(text), None, 2);
     }
-    assert!(started.elapsed() < Duration::from_millis(100), "the loop does not wait for the terminal");
     lock.lock().unwrap().1 = true;
     changed.notify_all();
     writer.finish();
@@ -122,11 +123,11 @@ fn the_writer_draws_the_frame_and_the_bytes_of_the_loop() {
     let (tell, told) = mpsc::channel();
     let mut writer = Writer::spawn(Terminal::new(TestBackend::new(4, 2)).unwrap(), Out(bytes_in), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w); });
     writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 1);
-    let first = told.recv_timeout(Duration::from_secs(5)).expect("the first frame");
+    let first = told.recv_timeout(WITHIN).expect("the first frame");
     assert_eq!((first.number, first.shows), (1, 1));
     writer.bytes().write_all(b"\x07").unwrap();
     writer.show(Buffer::with_lines(["xy"]), None, 1);
-    assert_eq!(bytes_out.recv_timeout(Duration::from_secs(5)).unwrap(), b"\x07");
+    assert_eq!(bytes_out.recv_timeout(WITHIN).expect("the bytes of the loop"), b"\x07");
     assert!(!writer.gone());
     writer.finish();
 }
@@ -141,10 +142,7 @@ fn a_terminal_given_back_gets_no_frame() {
     let backend = Gated { inner: TestBackend::new(2, 1), gate, got: Arc::clone(&got) };
     let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), (Arc::clone(&given), Hold::EachFrame), |_| {});
     writer.show(lines("f1"), None, 1);
-    let start = Instant::now();
-    while got.lock().unwrap().is_empty() && start.elapsed() < Duration::from_secs(5) {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    wait_until("the terminal gets frame 1", || !got.lock().unwrap().is_empty());
     drop(given.give_back(Duration::from_secs(1)));
     writer.show(lines("f2"), None, 2);
     writer.finish();
@@ -169,7 +167,7 @@ fn a_panic_does_not_wait_for_a_terminal_that_blocks() {
         }));
         let _ = ended.send(());
     });
-    let waited = end.recv_timeout(Duration::from_secs(2));
+    let waited = end.recv_timeout(WITHIN);
     lock.lock().unwrap().1 = true;
     changed.notify_all();
     assert!(waited.is_ok(), "the end of the writer at a panic waits for nothing");
@@ -257,14 +255,15 @@ fn the_terminal_gets_the_cells_and_the_cursor_of_each_frame() {
     let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), Order(Arc::clone(&got)), (Given::default(), Hold::EachFrame), move |w| {
         let _ = tell.send(w.number);
     });
-    let wait = |number: u64| assert_eq!(told.recv_timeout(Duration::from_secs(5)).ok(), Some(number));
+    let wait = |number: u64| assert_eq!(told.recv_timeout(WITHIN).ok(), Some(number));
     writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 1);
     writer.bytes().write_all(b"\x07").unwrap();
     wait(1);
     // S81-4: the frame of another size is skipped, and it is not reported as written.
     writer.show(Buffer::with_lines(["xy"]), None, 2);
-    std::thread::sleep(Duration::from_millis(100));
-    writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 2);
+    wait_until("the writer takes the frame of another size", || writer.slot.lock().frame.is_none());
+    let (_, replaced) = writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 2);
+    assert!(!replaced, "the writer took the frame of another size before the next one");
     wait(3);
     writer.finish();
     let got = got.lock().unwrap();
@@ -275,16 +274,19 @@ fn the_terminal_gets_the_cells_and_the_cursor_of_each_frame() {
     assert_eq!(order[..2], ["frame", "bytes"], "the bytes come after the frame");
 }
 
-/// A terminal whose writes fail with an error of the kind `kind`.
+/// A terminal whose writes fail with an error of the kind `kind`; it counts the writes that it
+/// got.
 struct Fails {
     inner: TestBackend,
     kind: std::io::ErrorKind,
+    tried: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Backend for Fails {
     type Error = std::io::Error;
 
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, _content: I) -> std::io::Result<()> {
+        self.tried.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Err(self.kind.into())
     }
     fn hide_cursor(&mut self) -> std::io::Result<()> {
@@ -316,28 +318,28 @@ impl Backend for Fails {
     }
 }
 
-/// The writer of a terminal whose writes fail with `kind`, after its first frame, and the
-/// numbers of the frames that it reported.
-fn failing(kind: std::io::ErrorKind) -> (Writer, mpsc::Receiver<u64>) {
+/// The writer of a terminal whose writes fail with `kind`, after its first frame, the numbers of
+/// the frames that it reported, and the count of the writes that the terminal got.
+fn failing(kind: std::io::ErrorKind) -> (Writer, mpsc::Receiver<u64>, Arc<std::sync::atomic::AtomicUsize>) {
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(Fails { inner: TestBackend::new(2, 1), kind }).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
+    let tried = Arc::default();
+    let terminal = Terminal::new(Fails { inner: TestBackend::new(2, 1), kind, tried: Arc::clone(&tried) }).unwrap();
+    let mut writer = Writer::spawn(terminal, std::io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
     writer.show(lines("f1"), None, 1);
-    (writer, told)
+    (writer, told, tried)
 }
 
 #[test]
 fn a_terminal_that_fails_ends_the_writer() {
     // S81-5: an error of the terminal, such as a closed pipe, ends the writer: the loop finds it
     // gone and takes the way out; an interrupted write is no failure: the next frame tries again.
-    let (broken, told) = failing(std::io::ErrorKind::BrokenPipe);
-    let start = Instant::now();
-    while !broken.gone() && start.elapsed() < Duration::from_secs(5) {
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert!(broken.gone(), "a closed terminal ends the writer");
+    let (broken, told, _) = failing(std::io::ErrorKind::BrokenPipe);
+    wait_until("a closed terminal ends the writer", || broken.gone());
     assert!(told.try_recv().is_err(), "a frame that failed is not written");
-    let (interrupted, told) = failing(std::io::ErrorKind::Interrupted);
-    std::thread::sleep(Duration::from_millis(100));
+    let (mut interrupted, told, tried) = failing(std::io::ErrorKind::Interrupted);
+    wait_until("the terminal gets the write of frame 1", || tried.load(std::sync::atomic::Ordering::SeqCst) >= 1);
+    interrupted.show(lines("f2"), None, 2);
+    wait_until("the writer tries again with frame 2", || tried.load(std::sync::atomic::Ordering::SeqCst) >= 2);
     assert!(!interrupted.gone(), "an interrupted write does not end the writer");
     assert!(told.try_recv().is_err(), "a frame that was interrupted is not written");
 }
@@ -353,22 +355,22 @@ fn the_end_of_the_writer_names_the_write_that_still_runs() {
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
     drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
-    std::thread::sleep(Duration::from_millis(20));
     let (ended, end) = mpsc::channel();
     std::thread::spawn(move || {
         let running = writer.finish_within(Duration::from_millis(50));
         drop(writer);
         let _ = ended.send(running);
     });
-    let running = end.recv_timeout(Duration::from_secs(1));
+    let running = end.recv_timeout(WITHIN);
     lock.lock().unwrap().1 = true;
     changed.notify_all();
     let running = running.expect("the end does not wait for the terminal");
-    assert!(running.is_some_and(|(number, took)| number == 1 && took >= Duration::from_millis(60)), "{running:?}");
+    // The write began before the end, which waited 50 ms for it: it ran at least that long.
+    assert!(running.is_some_and(|(number, took)| number == 1 && took >= Duration::from_millis(50)), "{running:?}");
     let (tell, told) = mpsc::channel();
     let mut writer = Writer::spawn(Terminal::new(TestBackend::new(2, 1)).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
     writer.show(lines("f1"), None, 1);
-    assert_eq!(writer.finish_within(Duration::from_secs(5)), None, "no write runs");
+    assert_eq!(writer.finish_within(WITHIN), None, "no write runs");
     assert_eq!(told.try_iter().collect::<Vec<_>>(), [1], "the frame that waited is written");
 }
 
@@ -383,7 +385,7 @@ fn ended(back: bool) -> Vec<&'static str> {
         let _ = tell.send(w.number);
     });
     writer.show(Buffer::with_lines(["abcd", "efgh"]), None, 1);
-    assert_eq!(told.recv_timeout(Duration::from_secs(5)).ok(), Some(1));
+    assert_eq!(told.recv_timeout(WITHIN).ok(), Some(1));
     if back {
         drop(given.give_back(Duration::from_secs(1)));
     }
