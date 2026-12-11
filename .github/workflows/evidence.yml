@@ -3,6 +3,9 @@ name: Visual evidence
 # Each snapshot of the screen that a pull request changes shows in comments of the pull request as
 # pictures before and after (docs/zendo/visual-evidence.md, EVID-29; EVID-32 to EVID-34 of
 # docs/zendo/visual-evidence-snapshots.md). The picture before comes from the merge base.
+# This workflow runs the code of the pull request with a token that only reads: it draws the
+# pictures and keeps them as an artifact. The workflow evidence-attach.yml runs from main with the
+# token of the owner and attaches them, because gh attaches a file only with write access.
 on:
   pull_request:
     types: [ opened, synchronize, reopened ]
@@ -15,17 +18,12 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # gh 2.99.0 is the first release with `--attach` (EVID-5).
-  GH_NEEDED: "2.99.0"
 
 jobs:
   pictures:
     runs-on: ubuntu-latest
-    # gh attaches a file to a comment only with write access to the repository (EVID-5); the
-    # token reaches only the step that attaches, and the checkout keeps no credentials.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
     - uses: actions/checkout@v4
       with:
@@ -47,40 +45,15 @@ jobs:
         ZENDO_EVIDENCE_AFTER: ${{ runner.temp }}/after
         ZENDO_EVIDENCE_OUT: ${{ runner.temp }}/pictures
       run: cargo test --test evidence_changes -- --ignored --exact draw_the_changed_snapshots --nocapture
-    # A pull request from a fork gets a token that can only read: it draws the pictures, and posts none.
+    # A pull request from a fork: the pictures are drawn, and evidence-attach.yml attaches none (EVID-45).
     - name: Tell that a pull request from a fork posts no pictures
       if: github.event.pull_request.head.repo.full_name != github.repository
       run: echo "::notice::A pull request from a fork gets no comments with pictures; the owner draws them with the test draw_the_changed_snapshots."
-    - name: Install gh ${{ env.GH_NEEDED }} when the runner has an older one, checked by its checksum
+    - name: Keep the pictures for the workflow that attaches them
       if: github.event.pull_request.head.repo.full_name == github.repository
-      run: |
-        have=$(gh --version | head -n 1 | awk '{print $3}')
-        if [ "$(printf '%s\n%s\n' "$GH_NEEDED" "$have" | sort -V | head -n 1)" = "$GH_NEEDED" ]; then
-          echo "gh $have has --attach"
-          exit 0
-        fi
-        dir=$(mktemp -d)
-        base="https://github.com/cli/cli/releases/download/v$GH_NEEDED"
-        tar="gh_${GH_NEEDED}_linux_amd64.tar.gz"
-        curl -fsSL -o "$dir/$tar" "$base/$tar"
-        curl -fsSL -o "$dir/sums.txt" "$base/gh_${GH_NEEDED}_checksums.txt"
-        (cd "$dir" && grep " $tar\$" sums.txt | sha256sum -c -)
-        tar -xzf "$dir/$tar" -C "$dir"
-        echo "$dir/gh_${GH_NEEDED}_linux_amd64/bin" >> "$GITHUB_PATH"
-    - name: Attach the pictures, and name the snapshots past the limit
-      if: github.event.pull_request.head.repo.full_name == github.repository
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_REPO: ${{ github.repository }}
-        PR: ${{ github.event.pull_request.number }}
-        OUT: ${{ runner.temp }}/pictures
-      run: |
-        sh .githooks/evidence-comment.sh "$OUT" pr "$PR"
-        if [ -f "$OUT/others.txt" ]; then
-          # A hidden mark with the checksum of the list: a run again posts the list only when it changed.
-          mark="<!-- evidence-others: $(cksum < "$OUT/others.txt" | awk '{print $1}') -->"
-          if ! gh pr view "$PR" --json comments -q '.comments[].body' | tr -d '\r' | grep -qxF -- "$mark"; then
-            body=$(printf 'More snapshots changed than the 20 with pictures (EVID-32):\n\n'; awk '{ printf "- \140%s\140\n", $0 }' "$OUT/others.txt"; printf '\n%s\n' "$mark")
-            gh pr comment "$PR" --body "$body"
-          fi
-        fi
+      uses: actions/upload-artifact@v4
+      with:
+        name: evidence-pictures
+        path: ${{ runner.temp }}/pictures
+        if-no-files-found: ignore
+        retention-days: 3

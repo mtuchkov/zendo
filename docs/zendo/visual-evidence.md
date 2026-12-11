@@ -6,7 +6,7 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the snapshots, the test renderer, the workflow and the critic"
-note: "From issue #122 and the answers of the user on 2026-12-10. The user approved EVID-45 on 2026-12-11. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10). Revised on 2026-12-11 after the boyscout review, with no change of a requirement: the acceptance test of the fix prompt verifies the rule of AGENTS.md, not EVID-31, and the snapshot test runs its update in a child process."
+note: "From issue #122 and the answers of the user on 2026-12-10. The user approved EVID-45 on 2026-12-11. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10). Revised on 2026-12-11 after the boyscout review, with no change of a requirement: the acceptance test of the fix prompt verifies the rule of AGENTS.md, not EVID-31, and the snapshot test runs its update in a child process. Revised again on 2026-12-11 with no change of a requirement: a second workflow attaches the pictures (User, 2026-12-11)."
 ---
 
 # Visual evidence
@@ -102,9 +102,10 @@ the change, replaced by the snapshots).
 **`the_workflow_draws_and_attaches_the_changed_snapshots`** (source check; verifies EVID-29,
 EVID-45)
 
-- Given `.github/workflows/evidence.yml`.
-- When the test reads it.
-- Then it draws and attaches the changed snapshots, and attaches none for a fork.
+- Given `.github/workflows/evidence.yml` and `.github/workflows/evidence-attach.yml`.
+- When the test reads them.
+- Then the first draws the changed snapshots with a token that only reads, the second attaches
+  them from `main` without the code of the pull request, and none is attached for a fork.
 
 **A critic on a real pull request** (review check; verifies EVID-31)
 

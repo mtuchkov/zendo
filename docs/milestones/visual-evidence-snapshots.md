@@ -6,7 +6,7 @@ parent: "visual-evidence.md"
 version: "0.153.7"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #122 and the task of the user on 2026-12-11. The version is the one that the branch has when the milestone ships. The user approved EVID-45 on 2026-12-11. Revised on 2026-12-11: the first run of the workflow answered the open item of `gh`."
+note: "From issue #122 and the task of the user on 2026-12-11. The version is the one that the branch has when the milestone ships. The user approved EVID-45 on 2026-12-11. Revised on 2026-12-11: the first run of the workflow answered the open item of `gh`, and the user chose a second workflow that attaches."
 ---
 
 # Milestone: visual evidence, the snapshots and the pictures
@@ -82,7 +82,7 @@ In addition:
   of an investigation asks for words for a change over time.
 - `the_workflow_draws_and_attaches_the_changed_snapshots` (source check; EVID-29): the workflow
   `evidence.yml` runs on the pull requests that change snapshots, takes the snapshots at the merge
-  base, draws the changed ones and attaches them.
+  base and draws the changed ones; `evidence-attach.yml` attaches them.
 - On a pull request that changes one panel, the comment of the workflow shows the picture before
   and after, with the red rectangle around the change (EVID-29, EVID-16).
 - The completion record states the time of `cargo nextest run` with and without the snapshot tests.
@@ -97,5 +97,9 @@ runs all of them, and no job at night is needed.
 ## Answered items
 
 The first run of the step on 2026-12-11 answered the question of `gh`: the runner has `gh` 2.106.0,
-and `gh` attaches a file to a comment only with write access to the repository, so the workflow
-has the permission `contents: write`.
+and `gh` attaches a file to a comment only with write access to the repository, which the token
+of a pull request lacks also with `contents: write`. So the user chose on 2026-12-11 a second
+workflow, `evidence-attach.yml`: it starts when `evidence.yml` ends, runs the code of `main` with
+the token of the owner, and takes from the run only the pictures, checked by name and size. GitHub
+starts such a workflow only from `main`, so the comment with pictures is accepted on the first pull
+request after the merge.

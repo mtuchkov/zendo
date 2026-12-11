@@ -119,30 +119,63 @@ fn the_picture_before_comes_from_the_merge_base() {
 }
 
 // EVID-29, EVID-32, EVID-34, EVID-45: the workflow of a pull request that changes snapshots copies
-// them at the merge base and in the pull request, draws the changed ones, attaches them, and names
-// the snapshots past the limit; for a pull request from a fork, it attaches none and tells so.
+// them at the merge base and in the pull request and draws the changed ones, with a token that only
+// reads; a second workflow runs from `main` with the token of the owner and attaches the pictures
+// and the names of the snapshots past the limit. It never runs the code of the pull request, and
+// for a pull request from a fork it attaches none, which the first workflow tells.
 #[test]
 fn the_workflow_draws_and_attaches_the_changed_snapshots() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows/evidence.yml");
-    let workflow = std::fs::read_to_string(path).unwrap();
+    let read = |name: &str| std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows").join(name)).unwrap();
+    let (draws, attaches) = (read("evidence.yml"), read("evidence-attach.yml"));
     for text in [
         "pull_request:",
         "paths: [ \"tests/snapshots/**\" ]",
         "fetch-depth: 0",
+        "contents: read",
         "sh .githooks/evidence-snapshots.sh \"$BASE\" \"$RUNNER_TEMP/before\" \"$RUNNER_TEMP/after\"",
         "cargo test --test evidence_changes -- --ignored --exact draw_the_changed_snapshots",
-        "sh .githooks/evidence-comment.sh \"$OUT\" pr \"$PR\"",
-        "others.txt",
-        "pull-requests: write",
+        "actions/upload-artifact@v4",
+        "name: evidence-pictures",
         "draw_the_changed_snapshots.\"",
     ] {
-        assert!(workflow.contains(text), "evidence.yml has {text}");
+        assert!(draws.contains(text), "evidence.yml has {text}");
     }
-    // The steps that install gh and attach run only for a pull request of the repository, and the
-    // notice only for a fork.
+    for text in [": write", "secrets.", "evidence-comment.sh"] {
+        assert!(!draws.contains(text), "evidence.yml, which runs the code of the pull request, has no {text}");
+    }
+    for text in [
+        "workflow_run:",
+        "workflows: [ Visual evidence ]",
+        "persist-credentials: false",
+        "gh run download \"$RUN\" -n evidence-pictures",
+        "-gt 307200",
+        "[ -L \"$f\" ]",
+        "sh .githooks/evidence-comment.sh \"$OUT\" pr \"$PR\"",
+        "others.txt",
+    ] {
+        assert!(attaches.contains(text), "evidence-attach.yml has {text}");
+    }
+    for text in ["cargo", "ref:"] {
+        assert!(!attaches.contains(text), "evidence-attach.yml, which holds the token, runs no code of the pull request: {text}");
+    }
+    // The job runs only after a successful run for a pull request of the repository.
+    let gate: Vec<&str> = attaches.lines().skip_while(|l| l.trim() != "if: >-").skip(1).take(3).map(str::trim).collect();
+    let wanted = [
+        "github.event.workflow_run.event == 'pull_request' &&",
+        "github.event.workflow_run.conclusion == 'success' &&",
+        "github.event.workflow_run.head_repository.full_name == github.repository",
+    ];
+    assert_eq!(gate, wanted, "the gate of the job of evidence-attach.yml");
+    // The token of the owner is only in the step that attaches; the steps before it read with the
+    // token of the run.
+    assert_eq!(attaches.matches("secrets.").count(), 1, "one use of a secret in evidence-attach.yml");
+    let attach = attaches.find("- name: Attach the pictures").expect("evidence-attach.yml has the step that attaches");
+    assert!(attaches[attach..].contains("GH_TOKEN: ${{ secrets.ZENDO_AUTOMATION_PAT }}"), "the step that attaches has the token of the owner");
+    assert!(attaches[..attach].contains("GH_TOKEN: ${{ github.token }}"), "the steps before it read with the token of the run");
+    // The upload runs only for a pull request of the repository, and the notice only for a fork.
     let (own, fork) = ("== github.repository", "!= github.repository");
-    for (step, side) in [("- name: Tell that a pull request from a fork", fork), ("- name: Install gh", own), ("- name: Attach the pictures", own)] {
-        let rest = &workflow[workflow.find(step).unwrap_or_else(|| panic!("evidence.yml has {step}"))..];
+    for (step, side) in [("- name: Tell that a pull request from a fork", fork), ("- name: Keep the pictures", own)] {
+        let rest = &draws[draws.find(step).unwrap_or_else(|| panic!("evidence.yml has {step}"))..];
         let guard = rest.lines().nth(1).unwrap_or_default().trim();
         assert_eq!(guard, format!("if: github.event.pull_request.head.repo.full_name {side}"), "{step}");
     }
