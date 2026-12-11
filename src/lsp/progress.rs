@@ -3,24 +3,19 @@
 
 use serde_json::Value;
 
-/// The state of the works of a server: the titles of the open works, the one that changed last at
-/// the end, and the percentage of that work. While a work is open, the server reads the code; the
-/// core tells the checks among them by their titles (LSP-23).
+/// The state of the works of a server: how many are open, and the title and the percentage of the
+/// work that changed last. While a work is open, the server reads the code.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Progress {
-    pub titles: Vec<String>,
+    pub open: usize,
+    pub title: Option<String>,
     pub percent: Option<u32>,
 }
 
 impl Progress {
     /// True while a work is open: the server reads the code (NAV-4).
     pub fn reading(&self) -> bool {
-        !self.titles.is_empty()
-    }
-
-    /// The title of the work that changed last.
-    pub fn title(&self) -> Option<&String> {
-        self.titles.last()
+        self.open > 0
     }
 }
 
@@ -62,8 +57,8 @@ impl Works {
     }
 
     fn state(&self) -> Progress {
-        let titles = self.open.iter().map(|(_, t, _)| t.clone()).collect();
-        Progress { titles, percent: self.open.last().and_then(|(_, _, p)| *p) }
+        let last = self.open.last();
+        Progress { open: self.open.len(), title: last.map(|(_, t, _)| t.clone()), percent: last.and_then(|(_, _, p)| *p) }
     }
 }
 

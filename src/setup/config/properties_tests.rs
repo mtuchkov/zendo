@@ -230,7 +230,7 @@ proptest! {
             3 => new.notes = None,
             _ => new.music = None,
         }
-        let after = String::from_utf8(super::write::edit_bytes(text.as_bytes(), &old, &new)).unwrap();
+        let after = String::from_utf8(super::write::edit_bytes(text.as_bytes(), &old, &new).unwrap()).unwrap();
         let (read, now) = read_text(&after);
         prop_assert_eq!(toml::Value::try_from(&read).unwrap(), toml::Value::try_from(&new).unwrap(), "{}\n---\n{}", text, after);
         // A save adds no problem; the removal of a table takes a typo in it along.

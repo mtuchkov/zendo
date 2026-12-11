@@ -238,7 +238,7 @@ async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
     let mut servers = zendo::runtime::lsp_servers::Servers::new(sink);
     let key = zendo::core::lsp::Key { checkout: p.root.clone(), language: "rust".into() };
     let command = vec![p.dir.join("bin/rust-analyzer").display().to_string(), p.dir.join("script.json").display().to_string()];
-    servers.sync(&[zendo::core::app::Sub::Lsp(zendo::core::lsp::Wanted { run: zendo::core::lsp::Run { key, start: 1 }, command })]);
+    servers.sync(&[zendo::core::app::Sub::Lsp(zendo::core::lsp::Wanted { run: zendo::core::lsp::Run { key, start: 1 }, command, options: None })]);
     p.logged("its deaf start", |m| m["deaf"] == json!(true)).await;
     let pid = p.log().iter().find_map(|m| m["pid"].as_u64()).expect("the pid of the mock") as u32;
     let started = std::time::Instant::now();

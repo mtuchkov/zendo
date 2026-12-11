@@ -68,16 +68,32 @@ fn the_language_of_a_file_is_by_its_extension() {
     assert_eq!(of("Makefile"), None);
 }
 
-// LSP-23: the built-in entry of Rust names the checks of rust-analyzer; a table of the user
-// replaces the list as a whole, and a new language has none unless it names them.
+// LSP-23: the built-in entry of Rust turns the check of rust-analyzer after a save off; a table of
+// the user lies over the table `options` key by key, also in a table in it, and a new language has
+// none unless it gives it.
 #[test]
-fn the_checks_of_a_language_come_from_its_entry() {
-    let rust = |text: &str| languages(&user(text)).into_iter().find(|l| l.name == "rust").unwrap().checks;
-    assert_eq!(rust(""), ["cargo check", "cargo clippy"]);
-    assert_eq!(rust("[lsp.rust]\nchecks = [\"cargo test\"]\n"), ["cargo test"]);
-    assert_eq!(rust("[lsp.rust]\nchecks = []\n"), Vec::<String>::new());
-    let go = languages(&user("[lsp.go]\ncommand = [\"gopls\"]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\nchecks = [\"go vet\"]\n"));
-    assert_eq!(go[0].checks, ["go vet"]);
-    let plain = languages(&user("[lsp.go]\ncommand = [\"gopls\"]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\n"));
-    assert!(plain[0].checks.is_empty());
+fn the_options_of_a_language_come_from_its_entry() {
+    let rust = |text: &str| languages(&user(text)).into_iter().find(|l| l.name == "rust").unwrap().options;
+    let object = |v: serde_json::Value| v.as_object().cloned();
+    assert_eq!(rust(""), object(serde_json::json!({"checkOnSave": false})));
+    assert_eq!(rust("[lsp.rust]\noptions = { checkOnSave = true, cargo = { features = \"all\" } }\n"), object(serde_json::json!({"checkOnSave": true, "cargo": {"features": "all"}})));
+    assert_eq!(rust("[lsp.rust]\noptions = { cargo = { features = \"all\" } }\n"), object(serde_json::json!({"checkOnSave": false, "cargo": {"features": "all"}})), "the built-in key stays");
+    assert_eq!(rust("[lsp.rust]\noptions = { checkOnSave = true }\n"), object(serde_json::json!({"checkOnSave": true})), "the user sets the built-in key");
+    let deep = languages(&user("[lsp.go]\ncommand = [\"gopls\"]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\noptions = { a = { b = 1, c = 2 } }\n[lsp.rust]\n"));
+    assert_eq!(deep[0].options, object(serde_json::json!({"a": {"b": 1, "c": 2}})));
+    let go = "[lsp.go]\ncommand = [\"gopls\"]\nextensions = [\"go\"]\ndetect = [\"go.mod\"]\n";
+    assert_eq!(languages(&user(go))[0].options, None);
+    assert_eq!(languages(&user(&format!("{go}options = {{ staticcheck = true }}\n")))[0].options, object(serde_json::json!({"staticcheck": true})));
+}
+
+// LSP-23, CMD-17: `options` gives JSON to the server: a date or a number that is not finite has no
+// JSON form, so it is a problem that names the entry, and zendo uses no such entry.
+#[test]
+fn options_with_no_json_form_are_a_problem() {
+    for value in ["1979-05-27", "nan", "inf", "{ deep = [-inf] }"] {
+        let text = format!("[lsp.rust]\noptions = {{ x = {value} }}\n");
+        assert_eq!(problem(&user(&text)).as_deref(), Some("lsp.rust has options with a date or a number that is not finite: options is a table of JSON values"), "{value}");
+        assert!(languages(&user(&text)).is_empty(), "{value}");
+    }
+    assert_eq!(problem(&user("[lsp.rust]\noptions = { x = 1.5, y = \"1979-05-27\" }\n")), None);
 }

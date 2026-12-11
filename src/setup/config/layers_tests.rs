@@ -483,15 +483,14 @@ fn a_profile_sets_the_entries_of_lsp_key_by_key() {
     assert_eq!((l.cfg.lsp["go"].command.clone(), l.cfg.lsp["go"].off.clone()), (Some(vec!["gopls".to_string()]), Some(vec!["/d".to_string()])));
 }
 
-// LSP-23, PROFILE-11: the key `checks` of `[lsp.<lang>]` is known, and a profile sets it over the
-// config as the other keys.
+// LSP-23, PROFILE-11: the table `options` of `[lsp.<lang>]` is known, and a profile sets it over
+// the config key by key, as each table of the settings.
 #[test]
-fn a_profile_sets_the_checks_of_a_language() {
-    let l = layer("[lsp.rust]\nchecks = [\"cargo check\"]\n", Some("[lsp.rust]\nchecks = [\"cargo clippy\"]\n"));
+fn a_profile_sets_the_options_of_a_language() {
+    let l = layer("[lsp.rust]\noptions = { checkOnSave = false, cargo = { features = \"all\" } }\n", Some("[lsp.rust]\noptions = { checkOnSave = true }\n"));
     assert!(l.off.is_empty() && l.problems.is_empty(), "{:?}", l.problems);
-    assert_eq!(l.cfg.lsp["rust"].checks, Some(vec!["cargo clippy".to_string()]));
-    let l = layer("[lsp.rust]\nchecks = [\"cargo check\"]\n", None);
-    assert_eq!(l.cfg.lsp["rust"].checks, Some(vec!["cargo check".to_string()]));
+    let want = serde_json::json!({"checkOnSave": true, "cargo": {"features": "all"}});
+    assert_eq!(l.cfg.lsp["rust"].options, want.as_object().cloned());
 }
 
 // LSP-2, PROFILE-14, PROFILE-19, CMD-17: a new language without command, extensions or detect is a

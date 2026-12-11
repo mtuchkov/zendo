@@ -45,6 +45,7 @@ impl Servers {
             command: wanted.command.clone(),
             root: wanted.run.key.checkout.clone(),
             limits: client::Limits::default(),
+            options: wanted.options.clone(),
         };
         let (server, mut events) = client::start(start);
         let (sink, run) = (self.sink.clone(), wanted.run.clone());

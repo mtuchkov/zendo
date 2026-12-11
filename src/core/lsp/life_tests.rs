@@ -19,7 +19,7 @@ fn a_server_starts_for_the_active_checkout_where_its_language_is_on() {
     found(&mut l, 0, &["rust"]);
     follow(&mut l, 1, 0);
     let wanted = l.running();
-    assert_eq!(wanted, [Wanted { run: Run { key: key(0, "rust"), start: 1 }, command: vec!["/usr/bin/rust-analyzer".into(), "--log".into()] }]);
+    assert_eq!(wanted, [Wanted { run: Run { key: key(0, "rust"), start: 1 }, command: vec!["/usr/bin/rust-analyzer".into(), "--log".into()], options: None }]);
     assert_eq!(l.state(&key(0, "rust")), &State::Starting);
 }
 
@@ -268,10 +268,14 @@ fn the_core_asks_for_the_memory_while_a_server_of_another_checkout_runs() {
     assert_eq!(asks(&l.update(Msg::Follow(seen(32, Some(1))))), 1);
 }
 
-/// A work of a check of the server, as `cargo check` of rust-analyzer after a save: a name of the
-/// key `checks` of the entry starts its title (LSP-23).
+/// A work of a check of the server, as `cargo check` of rust-analyzer after a save.
 fn checking() -> Event {
-    works(&["cargo check 3/12"])
+    Event::Progress(Progress { open: 1, title: Some("cargo check".into()), percent: None })
+}
+
+/// No work of the server is open.
+fn closed() -> Event {
+    Event::Progress(Progress::default())
 }
 
 // NAV-40, NAV-50, NAV-24, NAV-35: only the first indexing holds the requests back. It begins with
@@ -287,11 +291,11 @@ fn only_the_first_indexing_holds_the_requests_back() {
     assert_eq!((l.ready(&main), l.indexing()), (true, None), "no work yet");
     event(&mut l, &k, reading(10), 1);
     assert_eq!((l.ready(&main), l.indexing()), (false, Some("rust-analyzer".to_string())), "the first indexing");
-    event(&mut l, &k, Event::Progress(Progress::default()), 2);
+    event(&mut l, &k, closed(), 2);
     follow(&mut l, 3, 0);
     assert_eq!((l.ready(&main), l.indexing()), (false, Some("rust-analyzer".to_string())), "a pause between two phases");
     event(&mut l, &k, reading(50), 3);
-    event(&mut l, &k, Event::Progress(Progress::default()), 4);
+    event(&mut l, &k, closed(), 4);
     assert_eq!(l.wake_at(at(4)), Some(at(4) + SETTLE), "the end of the first indexing wakes the model");
     follow(&mut l, 4 + SETTLE.as_secs(), 0);
     assert_eq!((l.ready(&main), l.indexing()), (true, None), "the first indexing is over");
@@ -305,25 +309,40 @@ fn only_the_first_indexing_holds_the_requests_back() {
     assert_eq!((l.ready(&main), l.indexing()), (false, Some("rust-analyzer".to_string())), "a new start indexes again");
 }
 
-// NAV-50, LSP-23: a check that starts right after the indexing, as `cargo check` of rust-analyzer
-// at its start, is no part of the first indexing: it ends `SETTLE` after the last work that is not
-// a check, also while a check that began during the indexing goes on. The tab row shows the check
-// (NAV-4).
+// NAV-50: a work that opens less than `SETTLE` after the last one closed, as the next phase of
+// the start or `cargo check` right after the index, goes on with the first indexing: it ends
+// `SETTLE` after that work closes.
 #[test]
-fn a_check_right_after_the_indexing_does_not_extend_it() {
+fn a_work_within_settle_extends_the_first_indexing() {
     let mut l = lsp();
     let (k, main) = (key(0, "rust"), checkout(0).join("src/main.rs"));
     active(&mut l, 0, 0, &["rust"]);
     ready(&mut l, &k);
-    event(&mut l, &k, works(&["Indexing"]), 1);
-    event(&mut l, &k, works(&["Indexing", "cargo clippy"]), 2);
-    event(&mut l, &k, works(&["cargo clippy"]), 4);
-    assert_eq!((l.ready(&main), l.indexing()), (false, Some("rust-analyzer".to_string())), "the pause after the last work that is not a check");
-    assert_eq!(l.wake_at(at(4)), Some(at(4) + SETTLE));
-    event(&mut l, &k, checking(), 5);
-    follow(&mut l, 4 + SETTLE.as_secs(), 0);
-    assert_eq!((l.ready(&main), l.indexing()), (true, None), "the first indexing is over while the check goes on");
-    assert!(matches!(l.state(&k), State::Reading { .. }) && l.animates(), "the tab row shows the check");
+    event(&mut l, &k, reading(10), 1);
+    event(&mut l, &k, closed(), 2);
+    event(&mut l, &k, checking(), 4);
+    follow(&mut l, 2 + SETTLE.as_secs(), 0);
+    assert_eq!((l.ready(&main), l.indexing()), (false, Some("rust-analyzer".to_string())), "the work within the pause goes on with it");
+    event(&mut l, &k, closed(), 6);
+    assert_eq!(l.wake_at(at(6)), Some(at(6) + SETTLE));
+    follow(&mut l, 6 + SETTLE.as_secs(), 0);
+    assert_eq!((l.ready(&main), l.indexing()), (true, None), "over `SETTLE` after the last work");
+}
+
+// NAV-50, NAV-40: a work that opens after the first indexing is over holds nothing back; the tab
+// row shows it (NAV-4).
+#[test]
+fn a_work_after_the_first_indexing_holds_nothing() {
+    let mut l = lsp();
+    let (k, main) = (key(0, "rust"), checkout(0).join("src/main.rs"));
+    active(&mut l, 0, 0, &["rust"]);
+    ready(&mut l, &k);
+    event(&mut l, &k, reading(10), 1);
+    event(&mut l, &k, closed(), 2);
+    follow(&mut l, 2 + SETTLE.as_secs(), 0);
+    event(&mut l, &k, checking(), 2 + SETTLE.as_secs());
+    assert_eq!((l.ready(&main), l.indexing()), (true, None), "a work after the first indexing");
+    assert!(matches!(l.state(&k), State::Reading { .. }) && l.animates(), "the tab row shows the work");
 }
 
 // NAV-40, NAV-50: a server whose first indexing starts late, as at the first document that it
@@ -337,23 +356,8 @@ fn a_late_first_indexing_holds() {
     assert_eq!(l.wake_at(at(1)), None, "no timer while no work came");
     follow(&mut l, 100, 0);
     assert_eq!((l.ready(&main), l.indexing()), (true, None), "no work yet");
-    event(&mut l, &k, works(&["Roots Scanned"]), 100);
+    event(&mut l, &k, reading(0), 100);
     assert_eq!((l.ready(&main), l.indexing()), (false, Some("rust-analyzer".to_string())), "the late first indexing");
-}
-
-// LSP-23: a server that runs only checks is never held: its checks are no indexing.
-#[test]
-fn a_server_with_only_checks_never_holds() {
-    let mut l = lsp();
-    let (k, main) = (key(0, "rust"), checkout(0).join("src/main.rs"));
-    active(&mut l, 0, 0, &["rust"]);
-    ready(&mut l, &k);
-    for at in [1, 10] {
-        event(&mut l, &k, checking(), at);
-        assert_eq!((l.ready(&main), l.indexing()), (true, None), "a check at {at}");
-        assert!(l.animates(), "the tab row shows the check");
-        event(&mut l, &k, works(&[]), at + 1);
-    }
 }
 
 // NAV-24, NAV-35: a server that fails during its first indexing says no more that it reads the
@@ -368,4 +372,13 @@ fn a_failed_server_does_not_say_that_it_indexes() {
     event(&mut l, &k, failed(), 2);
     assert!(matches!(l.state(&k), State::Failed { .. }));
     assert_eq!(l.indexing(), None);
+}
+
+// LSP-23: the server that the core wants gets the table `options` of its language.
+#[test]
+fn a_server_gets_the_options_of_its_language() {
+    let options = serde_json::json!({"checkOnSave": false}).as_object().cloned();
+    let mut l = Lsp::of(vec![crate::lsp::Language { options: options.clone(), ..lang("rust", "rs") }]);
+    active(&mut l, 0, 0, &["rust"]);
+    assert_eq!(l.running()[0].options, options);
 }

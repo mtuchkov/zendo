@@ -57,8 +57,18 @@ pub fn reply(id: &Value, method: &str, params: &Value, root: &Path) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-/// The params of `initialize` for the checkout `root` and the process `pid` of zendo.
-pub fn initialize(root: &Path, pid: u32) -> Value {
+/// The params of `initialize` for the checkout `root` and the process `pid` of zendo, with the
+/// `initializationOptions` of the entry, where it has them (LSP-23).
+pub fn initialize(root: &Path, pid: u32, options: Option<&crate::lsp::Options>) -> Value {
+    let mut params = capabilities(root, pid);
+    if let Some(options) = options {
+        params["initializationOptions"] = Value::Object(options.clone());
+    }
+    params
+}
+
+/// The params of `initialize` without the options.
+fn capabilities(root: &Path, pid: u32) -> Value {
     let tokens = json!({
         "requests": {"full": true},
         "formats": ["relative"],

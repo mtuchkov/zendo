@@ -37,8 +37,8 @@ pub const NO_ANSWER: Duration = Duration::from_secs(30);
 pub const MOST_WAIT: Duration = Duration::from_secs(5 * 60);
 /// After the first failure, a server starts again this long after each failure (LSP-16).
 pub const AGAIN_AFTER: Duration = Duration::from_secs(60);
-/// The first indexing of a server is over when no work of its progress but a check was open for
-/// this long (NAV-40, NAV-50): the phases of the start of a server, as the fetch, the scan and the
+/// The first indexing of a server is over when no work of its progress was open for this long
+/// (NAV-40, NAV-50): the phases of the start of a server, as the fetch, the scan and the
 /// index of rust-analyzer, follow each other within it.
 pub const SETTLE: Duration = Duration::from_secs(3);
 
@@ -62,6 +62,8 @@ pub struct Run {
 pub struct Wanted {
     pub run: Run,
     pub command: Vec<String>,
+    /// The `initializationOptions` of the server (LSP-23).
+    pub options: Option<crate::lsp::Options>,
 }
 
 /// The state of a server.
@@ -134,16 +136,16 @@ struct Server {
 }
 
 /// The first indexing of a server since its start (NAV-40, NAV-50): only it holds the requests
-/// back, not a check (LSP-23). It begins with the first work that is not a check, and it is over
-/// `SETTLE` after the last such work closed; a server that runs only checks has none.
+/// back, not a later work. It begins with the first work of the progress, and it is over when no
+/// work was open for `SETTLE` in a row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum First {
-    /// No work but a check was open yet: nothing holds, and the wait for it has no end, so a
-    /// first indexing that starts late, as at the first document, holds then.
+    /// No work was open yet: nothing holds, and the wait for it has no end, so a first indexing
+    /// that starts late, as at the first document, holds then.
     Before,
-    /// A work that is not a check is open.
+    /// A work is open.
     Open,
-    /// No work but a check is open since this time: the first indexing is over `SETTLE` after it.
+    /// No work is open since this time: the first indexing is over `SETTLE` after it.
     Quiet(Instant),
     Over,
 }
@@ -154,9 +156,9 @@ impl First {
         matches!(self, First::Open | First::Quiet(_))
     }
 
-    /// After a progress at `at`: a work that is not a check is open while `indexing`.
-    fn after(self, indexing: bool, at: Instant) -> First {
-        match (self, indexing) {
+    /// After a progress at `at`: a work is open while `reading`.
+    fn after(self, reading: bool, at: Instant) -> First {
+        match (self, reading) {
             (First::Over, _) => First::Over,
             (_, true) => First::Open,
             (First::Open, false) => First::Quiet(at),
@@ -244,8 +246,9 @@ impl Lsp {
     /// The servers that run: the subscriptions of the core.
     pub fn running(&self) -> Vec<Wanted> {
         let command = |name: &str| self.lang(name).map(|l| l.command.clone()).unwrap_or_default();
+        let options = |name: &str| self.lang(name).and_then(|l| l.options.clone());
         let runs = self.servers.iter().filter(|(_, s)| !matches!(s.state, State::Failed { .. }));
-        runs.map(|(key, s)| Wanted { run: Run { key: key.clone(), start: s.start }, command: command(&key.language) }).collect()
+        runs.map(|(key, s)| Wanted { run: Run { key: key.clone(), start: s.start }, command: command(&key.language), options: options(&key.language) }).collect()
     }
 
     /// The latest answer of the kind `want`.

@@ -41,6 +41,8 @@ pub struct Start {
     /// The checkout: the folder of the program, and the root of the code.
     pub root: PathBuf,
     pub limits: Limits,
+    /// The `initializationOptions` of `initialize` (LSP-23).
+    pub options: Option<crate::lsp::Options>,
 }
 
 /// The times that the client waits for a server.

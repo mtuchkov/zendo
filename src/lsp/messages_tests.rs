@@ -8,9 +8,18 @@ fn root() -> &'static Path {
     Path::new("/r/a b")
 }
 
+// LSP-23: the table `options` of the entry goes to the server as its `initializationOptions`.
+#[test]
+fn initialize_gives_the_options_of_the_entry() {
+    let options = json!({"checkOnSave": false, "cargo": {"features": "all"}});
+    let p = initialize(root(), 42, options.as_object());
+    assert_eq!(p["initializationOptions"], options);
+}
+
 #[test]
 fn initialize_asks_for_utf8_and_names_the_root() {
-    let p = initialize(Path::new("/r/a b"), 42);
+    let p = initialize(Path::new("/r/a b"), 42, None);
+    assert!(p.get("initializationOptions").is_none(), "no options: no key");
     assert_eq!(p["processId"], 42);
     assert_eq!(p["rootUri"], "file:///r/a%20b");
     assert_eq!(p["workspaceFolders"], json!([{"uri": "file:///r/a%20b", "name": "a b"}]));

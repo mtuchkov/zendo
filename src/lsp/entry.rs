@@ -1,8 +1,8 @@
 //! The entries of `[lsp]` (docs/zendo/language-servers.md, LSP-2): the program of the server of a
 //! language, the extensions of its files, the files that show that a repository has it, the command
-//! that installs the server, the choice of the repositories, and the works of the server that are
-//! checks (LSP-23). zendo has the entry `rust` built
-//! in; a table of the user changes it key by key, and a new table adds a language.
+//! that installs the server, the choice of the repositories, and the `initializationOptions` of the
+//! server (LSP-23). zendo has the entry `rust` built in; a table of the user changes it key by key,
+//! and a new table adds a language.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -32,10 +32,13 @@ pub struct Entry {
     /// The main checkouts where the user said no (LSP-8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off: Option<Vec<String>>,
-    /// The starts of the titles of the works of the server that are checks, not indexing (LSP-23).
+    /// The `initializationOptions` of the server (LSP-23).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub checks: Option<Vec<String>>,
+    pub options: Option<Options>,
 }
+
+/// A table of options of a server, as JSON.
+pub type Options = serde_json::Map<String, serde_json::Value>;
 
 /// A language: its entry with the keys of the user over the built-in keys.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,7 +50,7 @@ pub struct Language {
     pub install: Vec<String>,
     pub on: Vec<String>,
     pub off: Vec<String>,
-    pub checks: Vec<String>,
+    pub options: Option<Options>,
 }
 
 /// The name of the built-in entry of Rust.
@@ -61,9 +64,9 @@ fn built_in() -> BTreeMap<String, Entry> {
         extensions: list(&["rs"]),
         detect: list(&["Cargo.toml"]),
         install: list(&["rustup", "component", "add", "rust-analyzer"]),
-        // rust-analyzer titles the work of its check after a save with the command of the check:
-        // `cargo check`, or `cargo clippy` where the user set it (LSP-23).
-        checks: list(&["cargo check", "cargo clippy"]),
+        // zendo shows no diagnostics: the check of rust-analyzer after each save, `cargo check`,
+        // would only cost the time of the machine (LSP-23).
+        options: serde_json::json!({"checkOnSave": false}).as_object().cloned(),
         ..Default::default()
     };
     BTreeMap::from([(RUST.to_string(), rust)])
@@ -79,8 +82,45 @@ fn over(base: Entry, user: &Entry) -> Entry {
         install: pick(&user.install, base.install),
         on: pick(&user.on, base.on),
         off: pick(&user.off, base.off),
-        checks: pick(&user.checks, base.checks),
+        options: match (base.options, &user.options) {
+            (Some(base), Some(user)) => Some(lay(base, user)),
+            (base, user) => user.clone().or(base),
+        },
     }
+}
+
+/// The options `user` over the options `base` key by key, also in a table in them, as a profile
+/// lies over the config: the user can add an option and keep the built-in ones (LSP-23).
+fn lay(mut base: Options, user: &Options) -> Options {
+    for (key, value) in user {
+        let laid = match (base.remove(key), value) {
+            (Some(serde_json::Value::Object(below)), serde_json::Value::Object(above)) => serde_json::Value::Object(lay(below, above)),
+            _ => value.clone(),
+        };
+        base.insert(key.clone(), laid);
+    }
+    base
+}
+
+/// The value has a form in JSON: TOML gives a date as a table of its own and a number that is not
+/// finite as a null, and JSON has neither (LSP-23).
+fn json_form(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Null => false,
+        serde_json::Value::Object(table) => !table.contains_key("$__toml_private_datetime") && table.values().all(json_form),
+        serde_json::Value::Array(list) => list.iter().all(json_form),
+        _ => true,
+    }
+}
+
+/// What makes `entry` no language: the keys that it lacks, or options with no form in JSON.
+fn fault(name: &str, entry: &Entry) -> Option<String> {
+    let lacks = missing(entry);
+    if !lacks.is_empty() {
+        return Some(format!("lsp.{name} has no {}: a language needs command, extensions and detect", lacks.join(", ")));
+    }
+    let bad = entry.options.as_ref().is_some_and(|o| !o.values().all(json_form));
+    bad.then(|| format!("lsp.{name} has options with a date or a number that is not finite: options is a table of JSON values"))
 }
 
 /// Each entry of `[lsp]`: the built-in entries with the entries `user` over them, and the new
@@ -104,7 +144,7 @@ fn missing(entry: &Entry) -> Vec<&'static str> {
 /// a key that a language needs is no language; `problem` names it.
 pub fn languages(user: &BTreeMap<String, Entry>) -> Vec<Language> {
     let whole = |(name, e): (String, Entry)| {
-        missing(&e).is_empty().then(|| Language {
+        fault(&name, &e).is_none().then(|| Language {
             name,
             command: e.command.unwrap_or_default(),
             extensions: e.extensions.unwrap_or_default(),
@@ -112,19 +152,16 @@ pub fn languages(user: &BTreeMap<String, Entry>) -> Vec<Language> {
             install: e.install.unwrap_or_default(),
             on: e.on.unwrap_or_default(),
             off: e.off.unwrap_or_default(),
-            checks: e.checks.unwrap_or_default(),
+            options: e.options,
         })
     };
     entries(user).into_iter().filter_map(whole).collect()
 }
 
 /// The problem of the entries `user` of `[lsp]`: the first entry that, with the built-in keys,
-/// lacks a key that a language needs (LSP-2, CMD-17).
+/// lacks a key that a language needs, or has options with no form in JSON (LSP-2, LSP-23, CMD-17).
 pub fn problem(user: &BTreeMap<String, Entry>) -> Option<String> {
-    entries(user).into_iter().find_map(|(name, e)| {
-        let lacks = missing(&e);
-        (!lacks.is_empty()).then(|| format!("lsp.{name} has no {}: a language needs command, extensions and detect", lacks.join(", ")))
-    })
+    entries(user).into_iter().find_map(|(name, e)| fault(&name, &e))
 }
 
 /// The language of the file `path`, by its extension.

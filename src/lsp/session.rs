@@ -186,7 +186,7 @@ async fn serve(start: &Start, mut conn: Conn, mut running: Running, rx: &mut Unb
 /// `initialize`, its answer, then `initialized` and `Ready`. The commands that come meanwhile wait
 /// in `parked`; a stop ends the wait.
 async fn handshake(start: &Start, conn: &mut Conn, inbox: &mut UnboundedReceiver<Item>, rx: &mut UnboundedReceiver<Cmd>, parked: &mut Vec<Cmd>) -> Result<(), Exit> {
-    let id = conn.call("initialize", messages::initialize(&start.root, std::process::id())).map_err(|_| Exit::Gone)?;
+    let id = conn.call("initialize", messages::initialize(&start.root, std::process::id(), start.options.as_ref())).map_err(|_| Exit::Gone)?;
     let deadline = tokio::time::sleep(start.limits.initialize);
     tokio::pin!(deadline);
     loop {

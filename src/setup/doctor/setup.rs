@@ -80,7 +80,15 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
         return true;
     }
     let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
-    install_adapter(profile, &env, system_ca, &mut cfg, o).await && config::layers::save_into(&paths.locks, &paths.settings, &before, &cfg).is_ok()
+    if !install_adapter(profile, &env, system_ca, &mut cfg, o).await {
+        return false;
+    }
+    // A save that fails says why, as the save above does (FAIL default).
+    if let Err(e) = config::layers::save_into(&paths.locks, &paths.settings, &before, &cfg) {
+        o.fail("config", e);
+        return false;
+    }
+    true
 }
 
 /// `paths` with the errors of the strict settings of the files as they are now: a save of setup can

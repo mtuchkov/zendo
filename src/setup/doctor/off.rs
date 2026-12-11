@@ -14,7 +14,7 @@ fn fix(k: &str) -> &'static str {
         "hint_models" => "[hint_models] gives claude, codex or other the name of a model, a text",
         "profile_dirs" => "each line of [profile_dirs] is \"<folder>\" = \"<profile>\"",
         "profiles" => "each line of [profiles.<name>] is NAME = \"value\"",
-        "lsp" => "each [lsp.<lang>] has command, extensions and detect, lists of texts; on and off are lists of folders; checks is a list of texts",
+        "lsp" => "each [lsp.<lang>] has command, extensions and detect, lists of texts; on and off are lists of folders; options is a table of JSON values",
         _ => "fix the line by hand",
     }
 }

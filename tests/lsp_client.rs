@@ -93,7 +93,7 @@ fn with_limits(dir: &Path, mut script: Value, limits: Limits) -> (Server, Unboun
     let path = dir.join("script.json");
     std::fs::write(&path, script.to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), path.display().to_string()];
-    client::start(Start { language: "rust".into(), command, root: dir.to_path_buf(), limits })
+    client::start(Start { language: "rust".into(), command, root: dir.to_path_buf(), limits, options: None })
 }
 
 fn ask(ticket: u64, kind: Kind, path: &Path, line: usize, column: usize) -> Cmd {
@@ -125,6 +125,22 @@ async fn the_handshake_negotiates_the_encoding() {
         server.send(Cmd::Stop);
         assert_eq!(ended(&mut rx).await, End::Stopped);
     }
+}
+
+// LSP-23: the options of the entry reach the server as the `initializationOptions` of its
+// `initialize`, as zendo sent them.
+#[tokio::test]
+async fn the_options_of_the_entry_reach_the_server() {
+    let dir = folder("options");
+    let path = dir.join("script.json");
+    std::fs::write(&path, json!({"log": dir.join("log")}).to_string()).unwrap();
+    let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), path.display().to_string()];
+    let options = json!({"checkOnSave": false, "cargo": {"features": "all"}});
+    let limits = Limits { initialize: Duration::from_secs(20), stop: Duration::from_secs(5) };
+    let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits, options: options.as_object().cloned() });
+    ready(&mut rx).await;
+    let init = logged(&dir, "the initialize", |m| m["method"] == "initialize").await;
+    assert_eq!(init["params"]["initializationOptions"], options);
 }
 
 // Part of NAV-2: zendo gives a char column, the server gets bytes, and its place comes back in
@@ -274,8 +290,8 @@ async fn a_hover_comes_as_markdown() {
     assert_eq!(answer(&mut rx).await, (3, Answer::Hover(Some("```rust\npub struct Store\n```\nThe store of the notes.".into()))));
 }
 
-fn state(titles: &[&str], percent: Option<u32>) -> Event {
-    Event::Progress(Progress { titles: titles.iter().map(|t| t.to_string()).collect(), percent })
+fn state(open: usize, title: Option<&str>, percent: Option<u32>) -> Event {
+    Event::Progress(Progress { open, title: title.map(String::from), percent })
 }
 
 // Part of NAV-4: the server reads the code while a work of its progress is open.
@@ -285,9 +301,9 @@ async fn the_progress_of_the_server_comes_as_events() {
     let progress = json!([{"title": "Indexing", "percents": [10, 42], "end": true}]);
     let (_server, mut rx) = start(&dir, json!({"progress": progress}));
     ready(&mut rx).await;
-    assert_eq!(next(&mut rx).await, state(&["Indexing"], Some(10)));
-    assert_eq!(next(&mut rx).await, state(&["Indexing"], Some(42)));
-    assert_eq!(next(&mut rx).await, state(&[], None));
+    assert_eq!(next(&mut rx).await, state(1, Some("Indexing"), Some(10)));
+    assert_eq!(next(&mut rx).await, state(1, Some("Indexing"), Some(42)));
+    assert_eq!(next(&mut rx).await, state(0, None, None));
     let created = logged(&dir, "the answer create-0", |m| m["answer"] == "create-0").await;
     assert_eq!(created["result"], json!(null), "zendo answers the create of a progress");
 }
@@ -299,8 +315,8 @@ async fn tokens_of_text_and_of_numbers_are_two_works() {
     let progress = json!([{"title": "A", "token": "1", "percents": [5]}, {"title": "B", "token": 1}]);
     let (_server, mut rx) = start(&dir, json!({"progress": progress}));
     ready(&mut rx).await;
-    assert_eq!(next(&mut rx).await, state(&["A"], Some(5)));
-    assert_eq!(next(&mut rx).await, state(&["A", "B"], None));
+    assert_eq!(next(&mut rx).await, state(1, Some("A"), Some(5)));
+    assert_eq!(next(&mut rx).await, state(2, Some("B"), None));
 }
 
 // Part of LSP-1 (the requests that a server makes of its client): the requests of the server get
@@ -369,16 +385,16 @@ async fn a_server_that_cannot_start_ends() {
     assert!(reason.contains("code 3") && reason.contains("the mock ends at its start"), "{reason}");
     let limits = Limits { initialize: Duration::from_millis(300), stop: Duration::from_millis(300) };
     let command = vec![dir.join("no-such-server").display().to_string()];
-    let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits });
+    let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits, options: None });
     assert!(matches!(ended(&mut rx).await, End::Missing(_)));
     let dir = folder("silent-initialize");
     std::fs::write(dir.join("script.json"), json!({"silent": ["initialize"], "log": dir.join("log")}).to_string()).unwrap();
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string(), dir.join("script.json").display().to_string()];
-    let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits });
+    let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.clone(), limits, options: None });
     let End::Failed(reason) = ended(&mut rx).await else { panic!("not a failure") };
     assert!(reason.contains("initialize"), "{reason}");
     let command = vec![env!("CARGO_BIN_EXE_zendo-mock-lsp").to_string()];
-    let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.join("gone"), limits });
+    let (_server, mut rx) = client::start(Start { language: "rust".into(), command, root: dir.join("gone"), limits, options: None });
     let End::Failed(reason) = ended(&mut rx).await else { panic!("a missing checkout is no missing server") };
     assert!(reason.contains("is not there"), "{reason}");
 }

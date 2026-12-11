@@ -22,5 +22,5 @@ mod wire;
 
 pub use choice::{Choice, config_lines, expand, set_choice, tilde};
 pub use detect::{Bound, detected, detected_within};
-pub use entry::{Entry, Language, language_of, languages, problem};
+pub use entry::{Entry, Language, Options, language_of, languages, problem};
 pub use programs::{Programs, Server, System};

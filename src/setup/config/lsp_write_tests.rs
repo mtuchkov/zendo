@@ -107,3 +107,16 @@ fn the_list_of_the_file_is_the_base_of_the_change() {
     let new = with_choice(&Entry::default(), &run, main, true, home);
     assert_eq!(new, Entry { on: list(&["/x"]), off: list(&["/b"]), ..Default::default() });
 }
+
+// LSP-18, LSP-23: options with no form in JSON, as a number that is not finite, turn `[lsp]` off:
+// the write of a choice says why and changes no file; it does not write nothing and say that all
+// went well.
+#[test]
+fn options_with_no_json_form_stop_the_write_and_say_why() {
+    let text = "[lsp.rust]\noptions = { x = nan }\n";
+    let dir = files("nan", Some(text), &[]);
+    let (config, locks) = (dir.join("zendo/config.toml"), dir.join("locks"));
+    let err = write_choice(&locks, &config, None, "rust", Path::new("/srv/x"), true, Path::new(HOME)).expect_err("no write");
+    assert!(err.contains("options with a date or a number that is not finite"), "{err}");
+    assert_eq!(read(&config), text);
+}

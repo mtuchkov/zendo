@@ -424,11 +424,6 @@ async fn closing_the_panel_cancels_the_symbols_that_wait() {
 /// A mock whose first indexing ends at once and whose check begins at each change of a document
 /// and does not end, with the definition of `Store`, its other occurrence on line 1, and a hover.
 fn checks(name: &str) -> Mock {
-    checks_with(name, json!([{"title": "Indexing", "percents": [42], "end": true}]))
-}
-
-/// The mock of `checks` with the works `progress` after the handshake.
-fn checks_with(name: &str, progress: serde_json::Value) -> Mock {
     let range = |line: u32, from: u32| json!({"start": {"line": line, "character": from}, "end": {"line": line, "character": from + 5}});
     let answers = move |root: &Path| {
         vec![
@@ -436,6 +431,7 @@ fn checks_with(name: &str, progress: serde_json::Value) -> Mock {
             json!({"method": "textDocument/documentHighlight", "file": "src/main.rs", "line": 4, "result": [{"range": range(4, 12), "kind": 2}, {"range": range(1, 11), "kind": 2}]}),
         ]
     };
+    let progress = json!([{"title": "Indexing", "percents": [42], "end": true}]);
     searches(name, answers, json!({"progress": progress, "on_change": [{"title": "cargo check", "percents": [5]}], "hover": "```rust\npub struct Store\n```"}))
 }
 
@@ -483,35 +479,5 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
     assert!(!flash.contains("reads the code"), "{flash}");
     until(&mut a, "the definition during the check", |a| a.docs.files().current() == Some(&a.cfg.root.join("src/store.rs")) && a.docs.files().opening().is_none()).await;
-    assert!(checking(&a), "the check goes on");
-}
-
-// LSP-23, NAV-50: a check that the server starts right after its indexing, as `cargo check` of
-// rust-analyzer at its start, is no part of the first indexing: `SETTLE` after the indexing ends,
-// the occurrences show and `g d` opens the definition with no word of a wait, while the check goes
-// on and the tab row shows it.
-#[tokio::test]
-async fn a_check_at_the_start_is_no_part_of_the_first_indexing() {
-    use zendo::core::lsp::State;
-    let p = checks_with("start-check", json!([{"title": "Indexing", "percents": [42], "end": true}, {"title": "cargo check", "percents": [5]}]));
-    let lsp = format!("[lsp.rust]\ncommand = {}\non = [{}]\n", p.command(), json!(p.root));
-    let mut a = App::new(p.config_with(&lsp)).unwrap();
-    // The clock moves only by the test: the end of the first indexing comes when the test says.
-    a.freeze();
-    a.open_file(p.root.join("src/main.rs"));
-    a.focus_on(zendo::core::app::Focus::Note);
-    let checking = |a: &App| matches!(rust(a, &a.cfg.root), State::Reading { title: Some(t), .. } if t == "cargo check");
-    until(&mut a, "the check after the indexing", |a| checking(a) && zendo::core::app::lsp::indexing(a).is_some()).await;
-    a.pass(zendo::core::lsp::SETTLE);
-    a.tick();
-    assert_eq!(zendo::core::app::lsp::indexing(&a), None, "the first indexing is over while the check goes on");
-    assert!(matches!(zendo::core::app::lsp::shows(&a), Some(zendo::core::lsp::Shows::Reading { .. })), "the tab row shows the check");
-    click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
-    a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences during the check", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
-    g(&mut a, 'd');
-    let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
-    assert!(!flash.contains("reads the code"), "{flash}");
-    until(&mut a, "the definition during the check", |a| a.docs.files().current() == Some(&a.cfg.root.join("src/store.rs"))).await;
     assert!(checking(&a), "the check goes on");
 }

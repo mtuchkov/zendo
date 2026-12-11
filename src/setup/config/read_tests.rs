@@ -205,7 +205,7 @@ fn many_open_lists_with_quotes_read_and_write_fast() {
     let (cfg, _) = read_text(&text);
     let mut new = cfg.copy();
     new.sound = Some(true);
-    let _ = super::super::write::edit_bytes(text.as_bytes(), &cfg, &new);
+    let _ = super::super::write::edit_bytes(text.as_bytes(), &cfg, &new).unwrap();
     // The work in place of the time, which a loaded machine makes longer: each open list is sized
     // to the next header, 12.5 million steps for all of them with no limit; the limit of the steps
     // of one file holds for the read and for each read of the write.

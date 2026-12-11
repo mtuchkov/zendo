@@ -25,7 +25,7 @@ pub fn write_choice(locks: &Path, config: &Path, profile: Option<&str>, lang: &s
         let before = UserConfig { lsp: own.clone(), ..Default::default() };
         let mut after = UserConfig { lsp: own, ..Default::default() };
         after.lsp.insert(lang.to_string(), with_choice(&mine, &merged, main, on, home));
-        Ok(Some(after.edited(bytes, &before)))
+        Ok(Some(after.edited(bytes, &before)?))
     })?;
     Ok(file)
 }

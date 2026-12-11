@@ -72,7 +72,7 @@ fn a_file_of_the_root_is_found_before_the_bound() {
 
 /// A language of the config with the names `detect`.
 fn language(name: &str, detect: &[&str]) -> Language {
-    Language { name: name.into(), command: vec!["x".into()], extensions: vec!["x".into()], detect: detect.iter().map(|d| d.to_string()).collect(), install: Vec::new(), on: Vec::new(), off: Vec::new(), checks: Vec::new() }
+    Language { name: name.into(), command: vec!["x".into()], extensions: vec!["x".into()], detect: detect.iter().map(|d| d.to_string()).collect(), install: Vec::new(), on: Vec::new(), off: Vec::new(), options: None }
 }
 
 // LSP-22: a name of `detect` is a glob of a file name: `*.proto` finds a file of protobuf deep in

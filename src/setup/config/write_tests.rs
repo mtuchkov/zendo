@@ -6,7 +6,7 @@ fn save(text: &str, change: impl FnOnce(&mut UserConfig)) -> String {
     let (old, _) = read_text(text);
     let mut new = copy(&old);
     change(&mut new);
-    String::from_utf8(edit_bytes(text.as_bytes(), &old, &new)).unwrap()
+    String::from_utf8(edit_bytes(text.as_bytes(), &old, &new).unwrap()).unwrap()
 }
 
 const BROKEN: &str = "\
@@ -108,7 +108,7 @@ fn bytes_that_are_not_utf8_stay() {
     let (old, _) = read_text(&String::from_utf8_lossy(text));
     let mut new = copy(&old);
     new.sound = Some(false);
-    assert_eq!(edit_bytes(text, &old, &new), b"# caf\xE9\nsound = false\n");
+    assert_eq!(edit_bytes(text, &old, &new).unwrap(), b"# caf\xE9\nsound = false\n");
 }
 
 // CMD-19: a setting that goes away takes its line, or its table, with it.
@@ -258,4 +258,16 @@ fn the_writer_reads_the_settings_after_an_open_typo() {
     let text = "oops1 = \"\"\"x\nsound = false\noops2 = \"\"\"y\n";
     assert_eq!(save(text, |c| c.sound = Some(true)), "oops1 = \"\"\"x\nsound = true\noops2 = \"\"\"y\n");
     assert_eq!(save(text, |c| c.sound = None), "oops1 = \"\"\"x\noops2 = \"\"\"y\n");
+}
+
+// FAIL-2, LSP-23: settings that have no TOML form, as a JSON null in the options of a server, are
+// an error that says why; the edit does not give the file back unchanged as if all went well.
+#[test]
+fn settings_with_no_toml_form_are_an_error() {
+    let old = UserConfig::default();
+    let mut new = UserConfig::default();
+    let options = serde_json::json!({"x": null}).as_object().cloned();
+    new.lsp.insert("rust".into(), crate::lsp::Entry { options, ..Default::default() });
+    let err = edit_bytes(b"sound = true\n", &old, &new).expect_err("no TOML form");
+    assert!(err.starts_with("the settings have no TOML form"), "{err}");
 }

@@ -172,19 +172,17 @@ impl Lsp {
     }
 
     /// The server reads the code while a work is open, and is ready when none is (NAV-4); the
-    /// works from its start that are no check are its first indexing (NAV-40, LSP-23).
+    /// works from its first one are its first indexing (NAV-40, NAV-50).
     fn progress(&mut self, key: &Key, p: client::Progress, at: Instant) {
-        let checks = self.lang(&key.language).map(|l| l.checks.as_slice()).unwrap_or_default();
-        let indexing = p.titles.iter().any(|title| !checks.iter().any(|check| title.starts_with(check.as_str())));
         if let Some(server) = self.servers.get_mut(key) {
-            server.first = server.first.after(indexing, at);
+            server.first = server.first.after(p.reading(), at);
             if p.reading() {
                 server.heard = at;
             }
         }
         self.set_state(key, |s| match (s, p.reading()) {
-            (State::Reading { since, .. }, true) => State::Reading { title: p.title().cloned(), percent: p.percent, since },
-            (_, true) => State::Reading { title: p.title().cloned(), percent: p.percent, since: at },
+            (State::Reading { since, .. }, true) => State::Reading { title: p.title, percent: p.percent, since },
+            (_, true) => State::Reading { title: p.title, percent: p.percent, since: at },
             (State::Reading { .. }, false) => State::Ready,
             (s, false) => s,
         });

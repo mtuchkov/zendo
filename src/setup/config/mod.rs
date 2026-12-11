@@ -198,7 +198,7 @@ impl UserConfig {
             let mut cfg = Self::of_bytes(bytes);
             let before = cfg.copy();
             change(&mut cfg);
-            Ok(Some(cfg.edited(bytes, &before)))
+            Ok(Some(cfg.edited(bytes, &before)?))
         })
     }
 
@@ -207,7 +207,7 @@ impl UserConfig {
     /// text is read and written under the lock of the file in `locks` (WRITE-17, ADR 0029).
     pub fn save_changes(&self, locks: &Path, path: &Path, before: &Self) -> Result<(), String> {
         no_file(path)?;
-        change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before))))
+        change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before)?)))
     }
 
     /// The settings of the file text `bytes`; the defaults for no file.
@@ -217,10 +217,10 @@ impl UserConfig {
 
     /// The file text `bytes` (none: no file) with the settings that differ from `before`: only
     /// their lines change (CMD-19); a new file gets its head comment first.
-    pub(super) fn edited(&self, bytes: Option<&[u8]>, before: &Self) -> Vec<u8> {
+    pub(super) fn edited(&self, bytes: Option<&[u8]>, before: &Self) -> Result<Vec<u8>, String> {
         match bytes {
             Some(bytes) => write::edit_bytes(bytes, before, self),
-            None => [CONFIG_HEAD.as_bytes(), &write::edit_bytes(&[], before, self)].concat(),
+            None => Ok([CONFIG_HEAD.as_bytes(), &write::edit_bytes(&[], before, self)?].concat()),
         }
     }
 

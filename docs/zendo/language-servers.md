@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "files/files.md"
 next: "language-server-choice.md"
 level: "language servers: which program serves which language, when a server runs, what a failed server turns off"
-note: "From the requests of the user on 2026-12-10 in chat: navigation in code as in VS Code through rust-analyzer; the support is pluggable; init and doctor find Rust code and suggest the install; the choice of the user stays for the repository, in the config, where the user can change it later, with no command of its own; doctor names a choice that is off only where cargo is found; the user approved the programs rust-analyzer and rustup, the exception to the rule of no utility for this optional feature, an install by init only after an explicit yes, and the network only for the install; a server that fails starts again at once the first time, then after one minute each time. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): the key `extensions` of an entry names the files of the language, so that a language of the config, as `[lsp.toy]`, knows its files. Also in revision 2: a language server runs code of the repository, so it needs the trust of the folder (LSP-19), from the review of the code of stage 1. The user approved revision 2 on 2026-12-10 in chat. Revision 3 (request of the user on 2026-12-10 in chat): a server starts when zendo starts, for the checkout of the active agent session (LSP-20); a server of another checkout starts when its session is chosen (LSP-21); the idle stop and the limit apply only to the servers of other checkouts (LSP-15); with enough free memory no server stops for want of requests and the limit is 10, else the limit is 5 (LSP-15, request of the user on 2026-12-10). The user approved revision 3, with the threshold of 4 GB, on 2026-12-11 in chat. Revision 4 (approved by the user on 2026-12-11 in chat): a name of `detect` can be a glob, as `*.proto` (LSP-22). Revision 5 (2026-12-11): on 2026-12-11 the user decided in chat that the checks of a server, as `cargo check` and `cargo clippy` of rust-analyzer, are no part of its first indexing; they are named in the key `checks` of the entry of the language (LSP-23, NAV-50). Revision 5 waits for the review of the user."
+note: "From the requests of the user on 2026-12-10 in chat: navigation in code as in VS Code through rust-analyzer; the support is pluggable; init and doctor find Rust code and suggest the install; the choice of the user stays for the repository, in the config, where the user can change it later, with no command of its own; doctor names a choice that is off only where cargo is found; the user approved the programs rust-analyzer and rustup, the exception to the rule of no utility for this optional feature, an install by init only after an explicit yes, and the network only for the install; a server that fails starts again at once the first time, then after one minute each time. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): the key `extensions` of an entry names the files of the language, so that a language of the config, as `[lsp.toy]`, knows its files. Also in revision 2: a language server runs code of the repository, so it needs the trust of the folder (LSP-19), from the review of the code of stage 1. The user approved revision 2 on 2026-12-10 in chat. Revision 3 (request of the user on 2026-12-10 in chat): a server starts when zendo starts, for the checkout of the active agent session (LSP-20); a server of another checkout starts when its session is chosen (LSP-21); the idle stop and the limit apply only to the servers of other checkouts (LSP-15); with enough free memory no server stops for want of requests and the limit is 10, else the limit is 5 (LSP-15, request of the user on 2026-12-10). The user approved revision 3, with the threshold of 4 GB, on 2026-12-11 in chat. Revision 4 (approved by the user on 2026-12-11 in chat): a name of `detect` can be a glob, as `*.proto` (LSP-22). Revision 5 (2026-12-11): on 2026-12-11 the user decided in chat that zendo turns the check of rust-analyzer after a save off, as zendo shows no diagnostics (issue #174), through the key `options` of an entry, the `initializationOptions` of its server (LSP-23), and that the first indexing ends when no work has been open for 3 s (NAV-50). Revision 5 waits for the review of the user."
 ---
 
 # Language servers
@@ -30,7 +30,7 @@ command = ["rust-analyzer"]
 extensions = ["rs"]                         # the files that the server serves
 detect = ["Cargo.toml"]                     # a file name or a glob, as "*.proto", that git does not ignore
 install = ["rustup", "component", "add", "rust-analyzer"]
-checks = ["cargo check", "cargo clippy"]    # works that are no indexing (LSP-23)
+options = { checkOnSave = false }           # the initializationOptions of the server (LSP-23)
 ```
 
 A new entry, as `[lsp.proto]` with `protols` and `detect = ["*.proto"]`, adds a language with no
@@ -39,25 +39,25 @@ file can set `[lsp]` ([The file of a profile](profile-files.md), PROFILE-11).
 
 ## The choice of a repository
 
-A repository has a *choice* for each of its languages: on, off, or not asked yet. zendo starts no
-server whose choice is not on (LSP-3): [The choice of a language server](language-server-choice.md).
+Each language of a repository has a *choice*: on, off, or not asked. zendo starts no server whose
+choice is not on (LSP-3): [The choice of a language server](language-server-choice.md).
 
 ## The life of a server
 
 The server of the active agent session's checkout starts with zendo and runs while zendo runs
 (LSP-20); choosing a session starts the server
-of its checkout (LSP-21). The free memory sets how many run, 10 or 5, and whether a server of
-another checkout that nobody asks stops (LSP-15). zendo stops each server when it quits.
+of its checkout (LSP-21). The free memory sets how many run, 10 or 5, and whether an idle server of
+another checkout stops (LSP-15). zendo stops each server when it quits.
 
 In write mode the server gets the text of the note pane, not the file on disk (LSP-17).
 
-A server runs code of the repository, as build scripts and macros, so zendo starts no server, no
-check and no install in a folder that the user does not trust
+A server runs code of the repository, so zendo starts no server, no check and no install in a
+folder that the user does not trust
 ([Trusted folders](trust.md), LSP-19).
 
-A server that is missing or fails turns off the navigation of its language only, and zendo says so
-once (LSP-4). zendo starts it again at once the first time, then one minute after each next
-failure; the tab row shows `rust-analyzer: starts again in 42 s` (LSP-16).
+A missing or failed server turns off the navigation of its language only; zendo says so once
+(LSP-4). zendo starts it again at once, then one minute after each next failure; the tab
+row shows `rust-analyzer: starts again in 42 s` (LSP-16).
 
 ## Architecturally significant requirements
 
@@ -70,13 +70,13 @@ failure; the tab row shows `rust-analyzer: starts again in 42 s` (LSP-16).
 
 ### Acceptance tests
 
-The tests use a mock language server, a program of the tests with fixed answers.
+The tests use a mock language server with fixed answers.
 
 **`a_repository_with_the_choice_off_starts_no_server`** (mock agent; verifies LSP-3)
 
 - Given a repository with `Cargo.toml`, the choice of `rust` off, and the mock server as `rust`.
 - When the user opens `src/main.rs` and ctrl-clicks a name.
-- Then the mock server does not start, and zendo opens nothing.
+- Then the mock server does not start; nothing opens.
 
 **`a_new_language_comes_from_the_config`** (mock agent; verifies LSP-1, LSP-2)
 
@@ -89,8 +89,8 @@ The tests use a mock language server, a program of the tests with fixed answers.
 **`a_failed_server_turns_off_only_navigation`** (mock agent; verifies LSP-4)
 
 - Given the choice of `rust` on and a `command` that does not exist.
-- When the user ctrl-clicks a name in `src/main.rs`, then sends a question to the agent.
-- Then the flash line says once that the server is missing, and the agent gets the question.
+- When the user ctrl-clicks a name in `src/main.rs`, then asks the agent.
+- Then the flash line says once that the server is missing; the agent gets the question.
 
 ## Detailed requirements
 
@@ -102,5 +102,5 @@ The tests use a mock language server, a program of the tests with fixed answers.
 | LSP-16 | Unwanted | If a server ends or stops answering, then the system shall start it again at once the first time, and one minute after each next failure, and show the time of the next start at the right end of the tab row. | User, 2026-12-10 |
 | LSP-17 | State | While a file is in write mode, the system shall give its server the text of the note pane in place of the file on disk. | Design |
 | LSP-22 | Ubiquitous | The system shall read each name of `detect` as a glob of a file name, as `*.proto`, and find the language when a file that matches it and that git does not ignore is in the checkout. | User, 2026-12-11 |
-| LSP-23 | Optional | Where the entry of a language has the key `checks`, the system shall not count a work of its server whose title starts with one of its names as indexing. | User, 2026-12-11 |
+| LSP-23 | Optional | Where the entry of a language has the table `options`, the system shall give it, merged key by key over the table of the built-in entry, to the server as its `initializationOptions`; the entry `rust` that zendo builds in has `checkOnSave = false`; options with a date or a number that is not finite are an error of `[lsp]`. | User, 2026-12-11 |
 | LSP-19 | State | While a location is not trusted, the system shall start no language server, no check of a server and no install of a server in its folders. | Design; TRUST-1 |
