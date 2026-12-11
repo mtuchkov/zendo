@@ -116,14 +116,14 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
         Cmd::LoadTips { config, profile } => vec![Msg::TipsLoaded(config::layers::load_in(&context.locks, &config, profile.as_deref()).cfg.tips != Some(false))],
         Cmd::WorktreeDiff { root, wt, base, name } => {
-            let diff = crate::docs::tree::worktree::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
+            let diff = super::tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
         Cmd::FindUncovered { root, declined } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found(super::uncovered::uncovered(&root, &declined)))],
         Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
-        Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],
+        Cmd::Base(ask) => vec![Msg::Base(super::tree_git_base::perform(ask))],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::ListFolders { root, parent } => vec![Msg::FoldersListed { names: disk::folders_in(&root, &parent), parent }],
         Cmd::FindLink { ticket, or, ask } => vec![Msg::LinkFound { ticket, or, opening: files::find_link(&ask) }],
@@ -146,7 +146,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
         Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
         Cmd::Spare { bytes } => vec![Msg::SpareMade(crate::text::shared::spare(bytes))],
-        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(crate::docs::tree::perform(scan)))],
+        Cmd::ScanTree(scan) => vec![Msg::TreeScanned(Box::new(super::tree_git::perform(scan)))],
         Cmd::Large(command) => vec![Msg::Large(super::range_read::perform(command, &context.locks))],
         other => return Err(Box::new(other)),
     })

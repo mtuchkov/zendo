@@ -1,0 +1,73 @@
+pr = 170
+reviewed = "75b3bf44b54a5bbad2d24b0ca4b47b7bf769f15d"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "tea"
+severity = "medium"
+rule = "AGENTS.md: new IO lives in src/runtime, not in a module that holds a model (CORE-1)"
+where = "src/docs/tree/submodule.rs:1"
+summary = "New git calls and file probes of submodules, and the new git of changes_at and file_in, were in src/docs/tree, beside the model Tree."
+fix = "Move the git layer of the file tree into src/runtime: tree_git, tree_git_base, tree_git_read, tree_git_submodule (decision of the user)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "Documentation and requirement authority: a user decision is a requirement row"
+where = "docs/zendo/files/files-worktree-submodules.md:85"
+summary = "The decision that the recap sends no text of an untracked file of a submodule was only prose, and FILES-116 implied the opposite."
+fix = "State it in FILES-116 (approved by the user) and assert it in the_recap_diff_shows_the_files_of_a_submodule."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "medium"
+rule = "Failure requirements; FAIL-1"
+where = "docs/zendo/files/files-worktree-submodules.md:84"
+summary = "Each failure of git in a submodule gives one silent row, but FILES-115 named only three cases."
+fix = "Widen FILES-115 to each case where git cannot list the changes of the submodule (approved by the user)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "Tests: each behavior that the user sees has a test"
+where = "docs/zendo/files/files-worktree-submodules.md:32"
+summary = "A submodule whose recorded commit changed but whose files did not shows no row; no test checked it."
+fix = "Add a_submodule_with_no_changed_file_shows_no_row (FILES-111)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "Commits: the description of the pull request"
+where = "PR #170 description"
+summary = "The description still said that the specification was a draft and listed resolved open points."
+fix = "Rewrite the description."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "Failure requirements; FAIL-1"
+where = "docs/zendo/files/files-worktree-submodules.md:84"
+summary = "That no failure shows for a submodule was only in the prose, not in FILES-115."
+fix = "End FILES-115 with 'and shall show no failure' (approved by the user)."
+outcome = "fixed"

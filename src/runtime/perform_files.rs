@@ -276,8 +276,9 @@ pub(super) fn was_read(context: &Context, why: crate::core::app::Why, source: cr
     use crate::core::app::Why;
     use crate::docs::disk::Source;
     match (why, source) {
-        (Why::DeltaHead(rel, ticket), Source::At { root, rel: file, rev }) => Msg::BaseRead { rel, ticket, read: Box::new(crate::docs::tree::base::at_base(&root, &file, &rev)) },
-        (Why::DeltaHead(rel, ticket), Source::Head { root, rel: file }) => Msg::BaseRead { rel, ticket, read: Box::new(crate::docs::tree::base::at_head(&root, &file)) },
+        (Why::DeltaHead(rel, ticket), Source::At { root, rel: file, rev }) => Msg::BaseRead { rel, ticket, read: Box::new(super::tree_git_read::at_base(&root, &file, &rev)) },
+        (Why::DeltaHead(rel, ticket), Source::Head { root, rel: file }) => Msg::BaseRead { rel, ticket, read: Box::new(super::tree_git_read::at_head(&root, &file)) },
+        (why, Source::At { root, rel, rev }) => Msg::WasRead { why, text: super::tree_git_read::at_base(&root, &rel, &rev).text },
         (why, source) => Msg::WasRead { why, text: crate::docs::disk::read(&context.locks, &source) },
     }
 }
