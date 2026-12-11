@@ -189,3 +189,17 @@ fn a_new_picture_alone_is_the_only_post() {
     let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
     assert_eq!(comments, [vec!["a.png", "b.png", "c.png", "d.png"], vec!["e.png"], vec!["aa.png"]]);
 }
+
+#[test]
+fn a_picture_back_to_an_earlier_content_is_posted_again() {
+    // EVID-5: the newest comment with a picture shows its current content, also after a revert.
+    let dir = zendo::test_folder::temp("evidence-revert");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["a.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("a.png"), b"b").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    std::fs::write(folder.join("a.png"), b"x").unwrap();
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    assert_eq!(calls(&dir).len(), 3, "the revert is posted");
+}

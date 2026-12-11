@@ -35,8 +35,8 @@ on each run and on each machine.
 
 The step of the workflow of a pull request lists the snapshots that differ between the merge base
 with `main` and the pull request, draws each one before and after, and attaches the pictures with
-`.githooks/evidence-comment.sh`. A run after a new push posts only the pictures whose content no comment
-holds yet, so a snapshot that changes again shows again.
+`.githooks/evidence-comment.sh`. A run after a new push posts a picture again only when its content
+differs from the newest comment with it, so a snapshot that changes again shows again.
 
 ## Detailed requirements
 
@@ -45,10 +45,10 @@ holds yet, so a snapshot that changes again shows again.
 | EVID-30 | Ubiquitous | The scenarios with snapshots shall be one for each panel and one for each main edge case of a panel. | User, 2026-12-10 |
 | EVID-32 | Unwanted   | If a pull request changes more than 20 snapshots, then the workflow shall attach the pictures of 20 of them and shall list the names of the others. | User, 2026-12-10 |
 | EVID-33 | Event      | When a snapshot is new in the pull request, the workflow shall attach only its picture after; when the pull request deletes it, only its picture before. | Design |
-| EVID-5  | Ubiquitous | The workflow and the agent shall attach at most 4 pictures in one comment, and shall attach the same content of a picture to the pull request once. | User, 2026-12-10 |
+| EVID-5  | Ubiquitous | The workflow and the agent shall attach at most 4 pictures in one comment, and shall attach a picture again only when its content differs from the newest comment with it, or when it comes as the picture before with its changed picture after (EVID-21). | User, 2026-12-10 |
 | EVID-21 | Ubiquitous | The workflow and the agent shall attach the pictures before and after of one snapshot and one file type to one comment, the picture before first. | User, 2026-12-10 |
 | EVID-34 | Ubiquitous | The workflow shall take the picture before only from the snapshot at the merge base of the pull request with `main`, never from a run of the code of the pull request. | User, 2026-12-10 |
-| EVID-40 | Unwanted   | If two branches change one snapshot, then git shall not merge the lines of the snapshot, so that the branch that merges second writes the snapshot again with `ZENDO_UPDATE_SNAPSHOTS=1`. | Design |
+| EVID-40 | Unwanted   | If two branches change one snapshot, then the merge of the second branch shall stop at a conflict in the snapshot, so that the branch writes the snapshot again with `ZENDO_UPDATE_SNAPSHOTS=1`. | Design |
 
 ### Tests
 
@@ -61,10 +61,15 @@ holds yet, so a snapshot that changes again shows again.
 **`a_second_run_posts_no_picture_again`** (unit test; verifies EVID-5)
 
 - Given pictures that a run of the script posted, one with the extension in capitals.
-- When the script runs again, then runs after a change of one picture after and after one new
-  picture.
-- Then the second run posts nothing; the third posts the changed pair again and the new picture
-  alone (also `a_new_picture_after_is_posted_again`, `a_new_picture_alone_is_the_only_post`).
+- When the script runs again.
+- Then it posts nothing.
+
+**`a_new_picture_after_is_posted_again`**, **`a_new_picture_alone_is_the_only_post`** and
+**`a_picture_back_to_an_earlier_content_is_posted_again`** (unit tests; verify EVID-5)
+
+- Given posted pictures.
+- When a picture after changes, a new picture comes, or a picture goes back to an earlier content.
+- Then the script posts the changed pair, the new picture alone, or the picture again.
 
 **`a_scenario_gets_one_comment_before_and_after`** (unit test; verifies EVID-21)
 
@@ -86,7 +91,7 @@ holds yet, so a snapshot that changes again shows again.
 - When the second branch merges.
 - Then git reports a conflict in the snapshot.
 
-**`the_picture_before_comes_from_main`** (unit test; verifies EVID-33, EVID-34)
+**`the_picture_before_comes_from_the_merge_base`** (unit test; verifies EVID-33, EVID-34)
 
 - Given a branch behind `main` that changes the code of a panel and its snapshot, adds a snapshot
   and deletes one.

@@ -8,8 +8,9 @@
 # <scenario>-before.png and <scenario>-after.png of one scenario go into one comment, the picture
 # before first; so do the two .gif pictures. A picture before or after with no pair comes alone.
 # Each other picture goes into comments of at most 4 pictures. Each comment holds a hidden mark of
-# each picture, its name and checksum: a run again posts no picture whose content a comment holds,
-# and posts a pair again when one of its pictures changed. No folder or no picture: no comment.
+# each picture, its name and checksum: a run again posts a picture only when its content differs
+# from the newest comment with it, and posts a pair again when one of its pictures changed.
+# No folder or no picture: no comment.
 # gh 2.99.0 or newer (`--attach`) is necessary; gh takes the repository from the clone or from
 # GH_REPO. Never waits for input.
 
@@ -43,9 +44,10 @@ text='**Visual evidence**: pictures of the screen from test data, before and aft
 # The hidden mark of a picture: its name and the checksum of its content.
 mark() { printf '<!-- evidence: %s %s -->' "${1##*/}" "$(cksum <"$1" | cut -d ' ' -f 1)"; }
 
-# Whether a comment holds the picture already, with the same content.
+# Whether the newest comment with this picture holds its current content.
 seen() {
-	case $posted in *"$(mark "$1")"*) return 0 ;; *) return 1 ;; esac
+	newest=$(printf '%s\n' "$posted" | grep -F -- "<!-- evidence: ${1##*/} " | tail -n 1)
+	[ "$newest" = "$(mark "$1")" ]
 }
 
 # Post one comment with the pictures of "--attach <file>" pairs and the mark of each picture.

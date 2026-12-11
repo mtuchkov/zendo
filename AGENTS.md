@@ -233,9 +233,9 @@ Rules:
   the agent shall add a perception test, whose snapshot keeps the time between its frames
   ([Perception](docs/zendo/visual-evidence-perception.md)).
 - The workflow of the pull request shows each changed snapshot as a picture before (the snapshot
-  at the merge base with `main`) and after, at most 20; the agent does not make or post these pictures. To attach
-  pictures by hand, the agent uses `.githooks/evidence-comment.sh <folder> pr <number>`, which
-  needs `gh` 2.99.0 or newer.
+  at the merge base with `main`) and after, at most 20; the agent does not make or post these
+  pictures. To attach pictures by hand, the agent uses
+  `.githooks/evidence-comment.sh <folder> pr <number>`, which needs `gh` 2.99.0 or newer.
 - WHEN a critic reviews a change that changes snapshots, the critic shall check that each changed
   snapshot follows from the change of the code.
 - The snapshots and the pictures shall come only from test data, never from the files of the user.
