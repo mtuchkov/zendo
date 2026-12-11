@@ -5,13 +5,14 @@
 use super::*;
 use crate::lsp::{Choice, Language, Programs, Server};
 
-/// Where the choice of a repository is read and written: the checkout, the config, the profile of
-/// the run, the folder of the lock files of the writes (WRITE-17), and the home folder for `~/`.
+/// Where the choice of a repository is read and written: the checkout, the config, the files of the
+/// run over it (the profile, the repository file, the overrides; REPO-1), the folder of the lock
+/// files of the writes (WRITE-17), and the home folder for `~/`.
 /// It keeps the languages that it found in the checkout, so a run looks for them once.
 pub(super) struct Place {
     pub root: PathBuf,
     pub config: PathBuf,
-    pub profile: Option<String>,
+    pub sources: config::layers::Sources,
     pub locks: PathBuf,
     pub home: PathBuf,
     /// The user trusts the location (TRUST-3): else no program of a server starts (LSP-19).
@@ -20,14 +21,14 @@ pub(super) struct Place {
 }
 
 impl Place {
-    pub(super) fn new(root: PathBuf, config: PathBuf, profile: Option<String>, locks: PathBuf, home: PathBuf) -> Self {
-        Place { root, config, profile, locks, home, trusted: true, detected: Default::default() }
+    pub(super) fn new(root: PathBuf, config: PathBuf, sources: config::layers::Sources, locks: PathBuf, home: PathBuf) -> Self {
+        Place { root, config, sources, locks, home, trusted: true, detected: Default::default() }
     }
 
     /// The place of the run of `paths`.
     pub(super) fn of(paths: &Paths) -> Self {
         let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-        let place = Place::new(paths.root.clone(), config::config_path(), paths.env.profile.clone(), paths.locks.clone(), home);
+        let place = Place::new(paths.root.clone(), config::config_path(), paths.env.sources(), paths.locks.clone(), home);
         // TRUST-6: a run without the trust of the location goes on without it (LSP-19).
         Place { trusted: paths.env.untrusted.is_none(), ..place }
     }
@@ -53,7 +54,7 @@ struct Found {
 /// The languages of the checkout of `place`; none outside a repository. An error in `[lsp]` is the
 /// message of the setting that is off: no server starts, and no choice is asked (PROFILE-14).
 fn found(place: &Place) -> Result<Option<Found>, String> {
-    let run = config::layers::load_in(&place.locks, &place.config, &config::layers::Sources::of_profile(place.profile.as_deref()));
+    let run = config::layers::load_in(&place.locks, &place.config, &place.sources);
     if run.off.contains_key("lsp") {
         return Err(config::layers::off_messages(&run, &place.config).remove("lsp").unwrap_or_default());
     }
@@ -80,7 +81,7 @@ pub(super) fn check_lsp(place: &Place, programs: &dyn Programs, o: &mut Out) {
         match choice {
             Choice::NotAsked => not_asked(place, &found.main, lang, "Run `zendo init` in a terminal, or add the folder to", o),
             Choice::Off => {
-                let file = config::layers::file_of_path_in(&place.locks, &place.config, place.profile.as_deref(), &["lsp", &lang.name, "off"]);
+                let file = config::layers::file_of_path_in(&place.locks, &place.config, &place.sources, &["lsp", &lang.name, "off"]);
                 o.ok("lsp", format!("{server}: off in this repository ([lsp.{}] off in {})", lang.name, place.show(&file)));
             }
             // LSP-19: a server runs code of the repository, and its check reads its files.
@@ -120,10 +121,10 @@ fn install_hint(lang: &Language) -> String {
     }
 }
 
-/// A language whose choice is not asked: the warning, and the lines of the config that set the
-/// choice (LSP-7, LSP-9).
+/// A language whose choice is not asked: the warning, and the lines that set the choice in the file
+/// that a write of the choice goes to (LSP-7, LSP-9, LSP-12, REPO-3).
 fn not_asked(place: &Place, main: &Path, lang: &Language, fix: &str, o: &mut Out) {
-    let file = config::layers::file_of_path_in(&place.locks, &place.config, place.profile.as_deref(), &["lsp", &lang.name]);
+    let file = config::layers::file_for_path_in(&place.locks, &place.config, &place.sources, &["lsp", &lang.name]);
     o.warn("lsp", format!("{}: no choice for this repository yet", server(lang)));
     o.hint(format!("{fix} {}:", place.show(&file)));
     o.more(crate::lsp::config_lines(&lang.name, main, &place.home));
@@ -209,7 +210,7 @@ fn question(lang: &Language) -> String {
 /// not run (LSP-6, LSP-12). A choice that zendo cannot write stays not asked, and nothing installs
 /// (LSP-18).
 fn choose(place: &Place, main: &Path, lang: &Language, yes: bool, programs: &dyn Programs, o: &mut Out) {
-    match config::write_choice(&place.locks, &place.config, place.profile.as_deref(), &lang.name, main, yes, &place.home) {
+    match config::write_choice(&place.locks, &place.config, &place.sources, &lang.name, main, yes, &place.home) {
         Err(e) => {
             o.fail("lsp", format!("could not record the choice of {}: {e}", lang.name));
             o.hint("The choice stays not asked: `zendo init` asks again.");

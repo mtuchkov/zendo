@@ -459,3 +459,48 @@ fn a_page_from_an_old_place_is_dropped() {
     f.update(Msg::Move { down: true });
     assert!(matches!(&f.update(Msg::More)[..], [Out::Cmd(FindCmd::More { place: 4, .. })]), "the next page from the new place");
 }
+
+/// The panel in rank with two rows in Docs, where a limit left out matches: the row that searches
+/// more stands below them (FIND-63).
+fn cut_in_rank() -> Find {
+    let (mut f, _) = opened("parser");
+    f.update(Msg::Listed { counts: [0, 2, 0, 2], cut: [false, true, false, true], items: vec![item("/r/a.md"), item("/r/b.md")], wanted: vec![], last: Some("/r/b.md".into()) });
+    assert!(f.more());
+    f
+}
+
+// FIND-63, FIND-78: a step of the wheel or a click reaches the row that searches more below the
+// last row, and no row below it.
+#[test]
+fn a_step_reaches_the_row_that_searches_more() {
+    let mut f = cut_in_rank();
+    f.update(Msg::Step(2));
+    assert!(f.on_more());
+    f.update(Msg::Step(5));
+    assert_eq!(f.sel, 2, "no row below the row that searches more");
+}
+
+// FIND-63, FIND-80: `PageDown` from the last row lands on the row that searches more.
+#[test]
+fn a_page_from_the_last_row_lands_on_the_row_that_searches_more() {
+    let mut f = cut_in_rank();
+    f.update(Msg::Move { down: true });
+    assert_eq!(f.sel, 1);
+    f.update(Msg::Page { down: true, rows: 10 });
+    assert!(f.on_more());
+}
+
+// NAV-30, FIND-59: the key of the order does nothing in the Symbols tab, which has no order; in a
+// mode that searches the text it switches the order.
+#[test]
+fn the_order_key_does_nothing_in_the_symbols_tab() {
+    let (mut f, _) = from_code(Symbols::query(("/r/src/main.rs".into(), 0)));
+    f.query.set("sto");
+    f.update(Msg::Run);
+    let order = f.order();
+    assert!(f.update(Msg::Sort).is_empty(), "no search again");
+    assert_eq!(f.order(), order);
+    f.update(Msg::Mode { back: false });
+    assert!(!f.update(Msg::Sort).is_empty());
+    assert_ne!(f.order(), order);
+}

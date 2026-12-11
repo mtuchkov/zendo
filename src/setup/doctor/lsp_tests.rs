@@ -48,7 +48,7 @@ fn place(name: &str, files: &[&str], config: Option<&str>) -> (Place, PathBuf) {
     if let Some(text) = config {
         std::fs::write(dir.join("zendo/config.toml"), text.replace("{main}", &main.display().to_string())).unwrap();
     }
-    let place = Place::new(root, dir.join("zendo/config.toml"), None, dir.join("locks"), PathBuf::from("/home/nobody-of-the-test"));
+    let place = Place::new(root, dir.join("zendo/config.toml"), Default::default(), dir.join("locks"), PathBuf::from("/home/nobody-of-the-test"));
     (place, main)
 }
 
@@ -217,7 +217,7 @@ fn init_writes_into_the_profile_file_that_sets_the_entry() {
     let profile = p.config.with_file_name("profiles").join("work.toml");
     std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
     std::fs::write(&profile, "[lsp.rust]\ncommand = [\"rust-analyzer\"]\n").unwrap();
-    p.profile = Some("work".into());
+    p.sources.profile = Some("work".into());
     init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(false)), &Fake::default(), &mut Out::new());
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\noff = [\"{}\"]\n", main.display()));
     assert_eq!(config_text(&p).unwrap(), "width = 80\n");
@@ -239,7 +239,7 @@ fn a_worktree_has_the_choice_of_its_main_checkout() {
     std::fs::create_dir_all(&wt).unwrap();
     std::fs::write(wt.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
     std::fs::write(wt.join("Cargo.toml"), "").unwrap();
-    let p = Place::new(wt, p.config.clone(), None, p.locks.clone(), p.home.clone());
+    let p = Place::new(wt, p.config.clone(), p.sources.clone(), p.locks.clone(), p.home.clone());
     init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(true)), &Fake::runs(), &mut Out::new());
     assert_eq!(UserConfig::load_from(&p.config).lsp["rust"].on, Some(vec![main.display().to_string()]));
     let mut o = Out::new();
@@ -320,4 +320,74 @@ fn an_untrusted_location_checks_and_installs_no_server() {
     assert!(fake.checked.borrow().is_empty() && fake.installed.borrow().is_empty());
     assert!(!o.failed, "{}", o.text());
     assert_eq!(o.text().lines().filter(|l| l.contains("not checked, as the folder is not trusted")).count(), 1, "{}", o.text());
+}
+
+/// The overrides file of the user beside the config of `p` (REPO-1).
+fn overrides(p: &Place) -> PathBuf {
+    crate::setup::config::repo_file::overrides_file(&p.config)
+}
+
+// LSP-9, REPO-1: a choice that an overrides file holds lies over the config, and doctor names the
+// overrides file as the file of the choice, not the config, which has no such line.
+#[test]
+fn doctor_names_the_overrides_file_of_an_off_choice() {
+    let (p, main) = place("over-off", &["Cargo.toml"], Some("width = 80\n"));
+    std::fs::write(overrides(&p), format!("[lsp.rust]\noff = [\"{}\"]\n", main.display())).unwrap();
+    let mut o = Out::new();
+    check_lsp(&p, &Fake::default(), &mut o);
+    assert!(o.text().contains(&format!("off in this repository ([lsp.rust] off in {})", overrides(&p).display())), "{}", o.text());
+}
+
+// LSP-9, LSP-12, REPO-3: while an overrides file sets the entry of a language, the hint of a choice
+// that is not asked names the file that init writes, the overrides file; init writes there.
+#[test]
+fn the_hint_of_a_choice_names_the_file_that_init_writes() {
+    let (p, main) = place("over-hint", &["Cargo.toml"], Some("width = 80\n"));
+    std::fs::write(overrides(&p), "[lsp.rust]\ncommand = [\"rust-analyzer\"]\n").unwrap();
+    let mut o = Out::new();
+    check_lsp(&p, &Fake::default(), &mut o);
+    assert!(o.text().contains(&format!("add the folder to {}:", overrides(&p).display())), "{}", o.text());
+    init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(false)), &Fake::default(), &mut Out::new());
+    assert_eq!(std::fs::read_to_string(overrides(&p)).unwrap(), format!("[lsp.rust]\ncommand = [\"rust-analyzer\"]\noff = [\"{}\"]\n", main.display()));
+    assert_eq!(config_text(&p).unwrap(), "width = 80\n");
+}
+
+/// `p` with the repository file `text` of its main checkout `main`, which the user allowed (REPO-6).
+fn with_team(p: Place, main: &Path, text: &str) -> Place {
+    use crate::setup::config::repo_file::{RepoFile, hash};
+    std::fs::write(main.join("zendo.toml"), text).unwrap();
+    let repo = RepoFile { root: main.to_path_buf(), home: p.home.clone(), user: Some("u".into()), allowed: vec![hash(text.as_bytes())] };
+    Place { sources: crate::setup::config::layers::Sources { profile: None, repo: Some(repo) }, ..p }
+}
+
+// LSP-2, LSP-6, REPO-1, REPO-3: a language that the repository file adds is a language of doctor
+// and init; the choice for it goes into the overrides file, over the team layer, and the config
+// and the repository file stay.
+#[test]
+fn a_language_of_the_repository_file_is_asked_and_written_over_it() {
+    let (p, main) = place("team-lang", &["toy.cfg"], Some("width = 80\n"));
+    let team = "[lsp.toy]\ncommand = [\"toy-ls\"]\nextensions = [\"toy\"]\ndetect = [\"toy.cfg\"]\n";
+    let p = with_team(p, &main, team);
+    let mut o = Out::new();
+    check_lsp(&p, &Fake::default(), &mut o);
+    assert!(o.text().contains("! lsp toy-ls: no choice for this repository yet"), "{}", o.text());
+    assert!(o.text().contains(&format!("add the folder to {}:", overrides(&p).display())), "{}", o.text());
+    init_lsp(&p, Asker::Terminal(&mut |_: &str| Some(false)), &Fake::default(), &mut Out::new());
+    // A new overrides file starts with a head of its own (REPO-3).
+    let over = std::fs::read_to_string(overrides(&p)).unwrap_or_default();
+    assert!(over.starts_with("# zendo overrides") && over.ends_with(&format!("\n[lsp.toy]\noff = [\"{}\"]\n", main.display())), "{over}");
+    assert_eq!((config_text(&p).unwrap(), std::fs::read_to_string(main.join("zendo.toml")).unwrap()), ("width = 80\n".to_string(), team.to_string()));
+    let mut o = Out::new();
+    check_lsp(&p, &Fake::default(), &mut o);
+    assert!(o.text().contains(&format!("off in this repository ([lsp.toy] off in {})", overrides(&p).display())), "{}", o.text());
+}
+
+// LSP-9, REPO-1: a choice that the repository file holds is named with the repository file.
+#[test]
+fn doctor_names_the_repository_file_of_a_choice() {
+    let (p, main) = place("team-off", &["Cargo.toml"], Some("width = 80\n"));
+    let p = with_team(p, &main, &format!("[lsp.rust]\noff = [\"{}\"]\n", main.display()));
+    let mut o = Out::new();
+    check_lsp(&p, &Fake::default(), &mut o);
+    assert!(o.text().contains(&format!("off in this repository ([lsp.rust] off in {})", main.join("zendo.toml").display())), "{}", o.text());
 }

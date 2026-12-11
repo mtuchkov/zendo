@@ -1,13 +1,13 @@
 ---
 status: "approved"
 approved: "2026-12-11"
-revision: "2"
+revision: "3"
 date: "2026-12-11"
 parent: "files.md"
 prev: "files-code.md"
 next: "files-worktree.md"
 level: "comments with markdown in a code file: how read mode renders them, and what stays as in the source"
-note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs started at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-11) adds FILES-125: on 2026-12-11 the user decided in chat that a comment renders as the renderer of notes renders markdown, with the lines of a paragraph joined, as rustdoc and the editors do. The user approved revision 2 on 2026-12-11 in chat. Renumbered on 2026-12-11 from FILES-111..116 and FILES-118 to FILES-119..125, because main took FILES-111..116 for the submodules of the worktree view."
+note: "From the requests of the user on 2026-12-10 in chat: render the comments with markdown in code, only in a language whose language server is on, so that the server says where the comments are. The IDs started at FILES-111, because the watches of the tree on main took FILES-101 to FILES-110 (renumbered on 2026-12-11 from FILES-101 to FILES-106). Revision 1 was approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-11) adds FILES-125: on 2026-12-11 the user decided in chat that a comment renders as the renderer of notes renders markdown, with the lines of a paragraph joined, as rustdoc and the editors do. The user approved revision 2 on 2026-12-11 in chat. Renumbered on 2026-12-11 from FILES-111..116 and FILES-118 to FILES-119..125, because main took FILES-111..116 for the submodules of the worktree view. Revision 3: on 2026-12-11 the user approved in chat that a joined paragraph shows the number of its first line only (FILES-121)."
 ---
 
 # File tree: comments with markdown
@@ -48,7 +48,8 @@ would break, as `a * b * c`. Where the server is off or missing, every comment s
 **While the server reads the code.** Until the server gives the places of the comments, they show
 as in the source. Then the blocks render, and the text of the top row stays at the top (FILES-124).
 
-**Line numbers.** Each row of the block that starts a line of the source shows its number, so a
+**Line numbers.** Each row of the block that starts a line of the source or a joined paragraph
+shows the number of that line, or of the first line of the paragraph, so a
 line reference as `src/store.rs:3` still lands on the right row (FILES-121).
 
 **Links.** A markdown link or a path in the block opens as any [link](../panes/links.md). A link
@@ -91,7 +92,7 @@ paste into code stays valid (FILES-123).
 | ID        | Pattern | Requirement | Source |
 | --------- | ------- | ----------- | ------ |
 | FILES-120 | Ubiquitous | The system shall take the places of the comments of documentation from the language server, and shall show every comment as it is in a file whose server is off, missing, or has not given the places yet. | User, 2026-12-10 |
-| FILES-121 | Ubiquitous | The system shall show on each row of a rendered comment that starts a line of the source the number of that line. | Design |
+| FILES-121 | Ubiquitous | The system shall show on each row of a rendered comment that starts a line of the source or a joined paragraph the number of that line, or of the first line of the paragraph. | Design; User, 2026-12-11 |
 | FILES-122 | Event   | When the user opens a link to a name in a rendered comment, the system shall open the definition of the name through the language server where the server of the language is on, and open nothing where it is off. | Design; NAV-1 |
 | FILES-123 | Event   | When the user copies a selection in a rendered comment, the system shall copy the text of the source with its comment marks. | Design |
 | FILES-124 | Event   | When the server gives the places of the comments after the file shows, the system shall render the blocks and keep the text of the top row of the screen at the top. | Design; DOC-2 |

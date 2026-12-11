@@ -1,7 +1,8 @@
 //! The write of the choice of a repository for a language server
 //! (docs/zendo/language-server-choice.md, LSP-12, LSP-18): the path of the main checkout goes into
-//! `on` or `off` of `[lsp.<lang>]`, in the profile file of the run when it sets that entry, else in
-//! the config (PROFILE-23). Only the lines of the lists change (CMD-19).
+//! `on` or `off` of `[lsp.<lang>]`, in the overrides file that REPO-3 names while an overrides file
+//! or the repository file sets that entry, else in the profile file of the run when it sets it,
+//! else in the config (PROFILE-23). Only the lines of the lists change (CMD-19).
 use super::UserConfig;
 use crate::lsp::Entry;
 use std::collections::BTreeMap;
@@ -10,15 +11,14 @@ use std::path::{Path, PathBuf};
 /// Write the main checkout `main` into `on` (or `off`, `on` false) of `[lsp.<lang>]`, and out of
 /// the other list; `home` is the home folder, for `~/`. `locks`: the folder of the lock files of
 /// the writes (WRITE-17). Returns the file that changed; a failure changes no file (LSP-18).
-pub fn write_choice(locks: &Path, config: &Path, profile: Option<&str>, lang: &str, main: &Path, on: bool, home: &Path) -> Result<PathBuf, String> {
+pub fn write_choice(locks: &Path, config: &Path, sources: &super::layers::Sources, lang: &str, main: &Path, on: bool, home: &Path) -> Result<PathBuf, String> {
     super::change::no_file(config)?;
-    let sources = super::layers::Sources::of_profile(profile);
-    let run = super::layers::load_in(locks, config, &sources);
+    let run = super::layers::load_in(locks, config, sources);
     if let Some(off) = run.off.get("lsp") {
         return Err(format!("[lsp] has an error: {}", off.problem.error));
     }
     let merged = run.cfg.lsp.get(lang).cloned().unwrap_or_default();
-    let file = super::layers::file_for_path_in(locks, config, &sources, &["lsp", lang]);
+    let file = super::layers::file_for_path_in(locks, config, sources, &["lsp", lang]);
     super::refuse_blind(locks, &file)?;
     super::change_in_folder(locks, &file, |bytes| {
         let own = entries(bytes, &file)?;
@@ -26,7 +26,8 @@ pub fn write_choice(locks: &Path, config: &Path, profile: Option<&str>, lang: &s
         let before = UserConfig { lsp: own.clone(), ..Default::default() };
         let mut after = UserConfig { lsp: own, ..Default::default() };
         after.lsp.insert(lang.to_string(), with_choice(&mine, &merged, main, on, home));
-        Ok(Some(after.edited(bytes, &before)?))
+        // A new overrides file gets the head of an overrides file (REPO-3).
+        Ok(Some(super::change::with_head(&file, bytes, after.edited(bytes, &before)?)))
     })?;
     Ok(file)
 }

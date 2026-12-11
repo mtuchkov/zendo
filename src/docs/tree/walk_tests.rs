@@ -15,7 +15,7 @@ fn text_scan(root: &Path) -> Scan {
 }
 
 /// A change of the disk, as another program makes it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 enum Op {
     /// A file in a folder: the folder of a list, a name, an extension.
     AddFile(usize, String, &'static str),
@@ -173,6 +173,15 @@ fn a_folder_made_again_in_a_new_folder_shows() {
     let c = || Op::AddDir(0, "c".to_string(), "in");
     assert_eq!(walks_agree(&start("found"), &[vec![c()], vec![Op::RemoveDir(1)], vec![c()]]), Ok(()));
     assert_eq!(walks_agree(&start("found"), &[vec![c(), Op::RemoveDir(1), c()]]), Ok(()));
+}
+
+// FILES-101, FILES-103: the case that the property test found on main, one change at a time: a
+// folder renamed onto an empty folder of the same name, which a walk of its parent did not walk
+// again.
+#[test]
+fn the_case_of_a_rename_onto_an_empty_folder_agrees() {
+    let bursts = [vec![Op::RemoveDir(1)], vec![Op::RenameDir(0, "build".into())], vec![Op::AddDir(0, "build".into(), "in")], vec![Op::RenameDir(3, "build".into())]];
+    assert_eq!(walks_agree(&start("onto"), &bursts), Ok(()));
 }
 
 /// The walk of the text view of a folder with `c/in/x.md`, `docs/notes/a.md` and `main.rs`, and

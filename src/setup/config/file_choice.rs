@@ -28,10 +28,17 @@ pub fn file_for_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[
     override_for(locks, config, sources, path).or_else(|| profile.filter(|p| sets_in(locks, p, path))).unwrap_or_else(|| config.to_path_buf())
 }
 
-/// The file that gives the run the setting at `path`, as `["lsp", "rust", "off"]`: the profile
-/// file of the run when it sets it, else the config. It only reads, for a report.
-pub fn file_of_path_in(locks: &Path, config: &Path, profile: Option<&str>, path: &[&str]) -> PathBuf {
-    profile.map(|n| profile_file(config, n)).filter(|p| sets(&read_raw(&text_in(locks, p)).all, path)).unwrap_or_else(|| config.to_path_buf())
+/// The file that gives the run the setting at `path`, as `["lsp", "rust", "off"]`: the last layer
+/// of the run that sets it, from the overrides of the profile, the overrides, the repository file
+/// and the profile file down to the config (REPO-1). It only reads, for a report.
+pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&str]) -> PathBuf {
+    let run = load_in(locks, config, sources);
+    let name = sources.profile.as_deref();
+    let repo = run.repo.as_ref().map(|(p, _)| p.clone());
+    // The repository file counts with the settings that the run took from it (REPO-6, REPO-8).
+    let sets_path = |f: &PathBuf| if Some(f) == repo.as_ref() { sets(&run.from_repo, path) } else { sets(&read_raw(&text_in(locks, f)).all, path) };
+    let layers = [name.map(|n| profile_overrides_file(config, n)), Some(overrides_file(config)), repo.clone(), name.map(|n| profile_file(config, n))];
+    layers.into_iter().flatten().find(sets_path).unwrap_or_else(|| config.to_path_buf())
 }
 
 /// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file

@@ -111,6 +111,8 @@ impl Find {
                 self.regex = !self.regex;
                 self.run()
             }
+            // The Symbols tab has no order: the key changes nothing there (NAV-30).
+            Msg::Sort if self.mode == FindMode::Symbols => Vec::new(),
             Msg::Sort => self.sort(self.order.other()),
             Msg::More if self.on_more() => self.open_more(),
             Msg::More => Vec::new(),

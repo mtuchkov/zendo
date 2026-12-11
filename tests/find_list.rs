@@ -159,3 +159,47 @@ async fn a_page_of_one_row_results_is_the_rows_of_the_list() {
     assert_eq!(selected(&a), 0);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The panel open with the query `zebra` in a repository of three files, with the settings
+/// `settings` of `[find]`.
+fn with_more(name: &str, files: &[(&str, &str)], settings: &str) -> (std::path::PathBuf, App) {
+    let root = repo(name, files);
+    std::fs::write(root.join("zendo-config.toml"), format!("[find]\n{settings}")).unwrap();
+    let mut a = app(&root);
+    panel(&mut a, "zebra", 0);
+    assert!(a.docs.files().find().more(), "the row that searches more");
+    (root, a)
+}
+
+/// A click on the row that searches more.
+fn click_more(a: &mut App) {
+    let at = cell_of(a, "to search more");
+    mouse(a, MouseEventKind::Down(MouseButton::Left), at);
+    mouse(a, MouseEventKind::Up(MouseButton::Left), at);
+    a.settle_find();
+}
+
+// FIND-65, FIND-66, FIND-78: in dir a click on the row that searches more adds the next page, as
+// `enter` does, and opens no file.
+#[tokio::test]
+async fn a_click_on_the_more_row_in_dir_adds_the_next_page() {
+    let files = [("a.md", "# A\n\nzebra\n"), ("b.md", "# B\n\nzebra\n"), ("c.md", "# C\n\nzebra\n")];
+    let (root, mut a) = with_more("find-list-more-dir", &files, "sort = \"dir\"\npage = 2\n");
+    assert_eq!(a.docs.files().find().items().len(), 2);
+    click_more(&mut a);
+    assert_eq!(a.docs.files().find().items().len(), 3, "the next page");
+    assert!(a.overlays.has(Overlay::Find), "no file opens");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// FIND-63, FIND-64, FIND-78: in rank a click on the row that searches more switches the order to
+// dir, as `enter` does.
+#[tokio::test]
+async fn a_click_on_the_more_row_in_rank_switches_to_dir() {
+    let files = [("zebra-a.md", "# A\n"), ("zebra-b.md", "# B\n"), ("zebra-c.md", "# C\n")];
+    let (root, mut a) = with_more("find-list-more-rank", &files, "rank_by_path = 2\n");
+    click_more(&mut a);
+    assert_eq!(a.docs.files().find().order(), zendo::docs::find_rules::Order::Dir);
+    assert!(a.overlays.has(Overlay::Find), "no file opens");
+    let _ = std::fs::remove_dir_all(&root);
+}
