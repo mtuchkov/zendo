@@ -61,13 +61,15 @@ fn a_submodule_that_is_not_there_stays_one_row() {
     let _ = std::fs::remove_dir_all(d.parent().unwrap());
 }
 
-// FILES-116: the diff of the recap holds the change of a file of a submodule against its recorded
-// commit.
+// FILES-116: the diff of the recap holds the change of a tracked file of a submodule against its
+// recorded commit, and no text of a file that git does not track in the submodule.
 #[test]
 fn the_recap_diff_shows_the_files_of_a_submodule() {
     let d = repo("recap");
+    std::fs::write(d.join("lib/loose.txt"), "the text of a loose file\n").unwrap();
     let diffed = diff(&d, 100_000, Some("main"));
     assert!(diffed.contains("lib/a.txt") && diffed.contains("+two"), "{diffed}");
+    assert!(!diffed.contains("the text of a loose file"), "{diffed}");
     let _ = std::fs::remove_dir_all(d.parent().unwrap());
 }
 
@@ -81,5 +83,19 @@ fn the_holder_of_a_file_is_the_outermost_submodule() {
     assert_eq!(holder(&d, "./x.md"), None);
     assert_eq!(holder(&d, "lib/../x.md"), None, "a path that leaves the submodule");
     assert_eq!(holder(&d, "./lib/a.txt"), Some(("./lib".into(), "a.txt".into())));
+    let _ = std::fs::remove_dir_all(d.parent().unwrap());
+}
+
+// FILES-111: a submodule whose recorded commit changed, but whose files are those of its base,
+// shows no row.
+#[test]
+fn a_submodule_with_no_changed_file_shows_no_row() {
+    let d = repo("same-files");
+    let lib = d.join("lib");
+    git(&lib, &["commit", "-q", "-am", "two"]);
+    std::fs::write(lib.join("a.txt"), "one\n").unwrap();
+    git(&lib, &["commit", "-q", "-am", "back"]);
+    git(&d, &["commit", "-q", "-am", "record lib"]);
+    assert!(kinds(&changes(&d, Some("main")).unwrap()).is_empty());
     let _ = std::fs::remove_dir_all(d.parent().unwrap());
 }

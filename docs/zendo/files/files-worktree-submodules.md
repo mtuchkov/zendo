@@ -7,7 +7,7 @@ parent: "files.md"
 prev: "files-worktree-base.md"
 next: "files-worktree-recap.md"
 level: "the files of a submodule in the worktree changed view, in the delta of a file and in the worktree recap, and the commit of the submodule that they count from"
-note: "From the request of the user on 2026-12-11 (issue #169). The user approved FILES-111 to FILES-116 on 2026-12-11, and that the recap sends no text of the files that git does not track in a submodule. Implemented in zendo 0.154.0."
+note: "From the request of the user on 2026-12-11 (issue #169). The user approved FILES-111 to FILES-116 on 2026-12-11, and that the recap sends no text of the files that git does not track in a submodule. On 2026-12-11 the user approved the new text of FILES-115 (any failure of git in a submodule) and FILES-116 (no text of a file that git does not track), from the boyscout review. Implemented in zendo 0.154.0."
 ---
 
 # File tree: submodules in the worktree changed view
@@ -42,8 +42,9 @@ that git does not track in a submodule shows in the view, but its text does not 
 (User, 2026-12-11).
 
 **When a submodule cannot be read.** A submodule that is not checked out, a submodule that the
-checkout deleted, and a submodule whose repository does not have the recorded commit stay one row of
-the submodule, as before.
+checkout deleted, and a submodule whose changes git cannot list, as when its repository does not
+have the recorded commit, stay one row of the submodule, as before. The row shows that the
+submodule changed; no error shows (User, 2026-12-11).
 
 ## Architecturally significant requirements
 
@@ -80,9 +81,10 @@ repository; verifies FILES-112)
 | --------- | ---------- | ----------- | ------ |
 | FILES-113 | Ubiquitous | The system shall count the files of a submodule inside a submodule from the commit that the commit of the outer submodule at its base records. | User, 2026-12-11 |
 | FILES-114 | State      | While the merge base has no commit of a submodule, the system shall list each file of the submodule as a new file. | Design |
-| FILES-115 | Unwanted   | If a submodule is not checked out, the checkout deleted it, or its repository does not have the recorded commit, then the system shall list the submodule as one row, as for a file. | Design |
-| FILES-116 | Ubiquitous | The system shall send in the diff of the worktree recap the changes of the files of each submodule against its recorded commit. | User, 2026-12-11 |
+| FILES-115 | Unwanted   | If a submodule is not checked out, the checkout deleted it, or git cannot list its changes, as when its repository does not have the recorded commit, then the system shall list the submodule as one row, as for a file. | User, 2026-12-11 |
+| FILES-116 | Ubiquitous | The system shall send in the diff of the worktree recap the changes of the files that git tracks in each submodule against its recorded commit, and shall not send the text of a file that git does not track in a submodule. | User, 2026-12-11 |
 
 Tests that verify detailed requirements, in `src/docs/tree/submodule_tests.rs`:
-`a_submodule_that_is_not_there_stays_one_row` (FILES-115) and
-`the_recap_diff_shows_the_files_of_a_submodule` (FILES-116).
+`a_submodule_that_is_not_there_stays_one_row` (FILES-115),
+`the_recap_diff_shows_the_files_of_a_submodule` (FILES-116), and
+`a_submodule_with_no_changed_file_shows_no_row` (FILES-111).
