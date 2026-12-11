@@ -104,58 +104,82 @@ fn keeps_the_rule(watch: &FolderWatch, woke: Instant) {
     assert!(woke >= last + QUIET || woke >= first + CAP, "the look woke {:?} after the last change that it heard, {:?} after the first", woke - last, woke - first);
 }
 
-/// A burst of writes for 400 ms in the new folder `dir`: the look woke once, after the last write;
-/// an error when the machine made a quiet in the burst (`keeps_the_rule`), or held an event of the
-/// burst past the quiet time.
-fn a_burst_in(dir: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(dir).unwrap();
-    let mut watch = watching(dir);
-    let burst = writes(dir.join("a.md"), Duration::from_millis(20), Duration::from_millis(400));
-    assert!(watch.wait(WITHIN));
-    let woke = Instant::now();
-    keeps_the_rule(&watch, woke);
-    let last = burst.join().unwrap();
-    (woke >= last).then_some(()).ok_or_else(|| format!("the look woke {:?} before the last write: a quiet in the burst", last - woke))?;
-    // Once: the next wake hears only a marker after the burst.
-    quiet_before(&mut watch, &dir.join("z.md")).then_some(()).ok_or_else(|| format!("a second wake for the burst: {:?}", watch.heard_paths))
+/// The changes that a script of a test tells, and its clock: each change at its time, with no
+/// thread and no wait, so that the rule of the wake is checked on an idle and a busy machine alike.
+struct Script {
+    now: Instant,
+    changes: std::collections::VecDeque<Instant>,
 }
 
-/// Writes each 20 ms for 3 s in the new folder `dir`: the look woke at its cap, at least 800 ms
-/// after the first change that it heard, and within 2 s, a bound of a run; an error when the
-/// machine made a quiet in the writes (`keeps_the_rule`) or the wake came after the bound. The
-/// look woke by its cap when it heard a change within the quiet time before the wake. A loaded
-/// machine only makes the time to the wake longer.
-fn a_busy_folder_in(dir: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(dir).unwrap();
-    let mut watch = watching(dir);
-    let start = Instant::now();
-    let busy = writes(dir.join("b.md"), Duration::from_millis(20), Duration::from_secs(3));
-    assert!(watch.wait(WITHIN));
-    let (woke, took) = (Instant::now(), start.elapsed());
-    keeps_the_rule(&watch, woke);
-    busy.join().unwrap();
-    let (first, last) = (watch.heard[0], watch.heard[watch.heard.len() - 1]);
-    let capped = woke < last + QUIET;
-    capped.then_some(()).ok_or_else(|| "the machine made a quiet in the writes: the look woke before its cap".to_string())?;
-    assert!(woke >= first + Duration::from_millis(800), "a busy folder wakes the look at its cap, not before: {:?}", woke - first);
-    over("a busy folder wakes the look within its cap", took, Duration::from_millis(2000))
+impl Script {
+    /// A change each `every` for `long` from now.
+    fn every(every: Duration, long: Duration) -> Script {
+        let now = Instant::now();
+        let changes = (0..).map(|n| now + every * n).take_while(|at| *at < now + long).collect();
+        Script { now, changes }
+    }
 }
 
-// WRITE-16 (S75-1): a burst of changes wakes the look once, when the folder is quiet; a folder
-// that changes all the time wakes it at most about once a second.
+impl Heard for Script {
+    fn now(&self) -> Instant {
+        self.now
+    }
+
+    fn next(&mut self, until: Instant) -> Result<Option<Told>, Ended> {
+        match self.changes.front().copied() {
+            Some(at) if at <= until => {
+                self.changes.pop_front();
+                self.now = self.now.max(at);
+                Ok(Some(Told::Change { paths: Vec::new() }))
+            }
+            _ => {
+                self.now = until;
+                Ok(None)
+            }
+        }
+    }
+}
+
+// WRITE-16 (S75-1): a burst of changes wakes the look once, the quiet time after its last change.
 #[test]
 fn a_burst_wakes_the_look_once_when_it_ends() {
+    let mut script = Script::every(Duration::from_millis(20), Duration::from_millis(400));
+    let last = *script.changes.back().unwrap();
+    let woke = wake(&mut script, WITHIN, None).unwrap().expect("the burst wakes the look");
+    assert_eq!((woke.all.len(), woke.at), (20, last + QUIET), "one wake hears the whole burst, when the folder is quiet");
+    assert!(wake(&mut script, CAP, Some(woke.at)).unwrap().is_none(), "no second wake for the burst");
+}
+
+// WRITE-16 (S75-1): a folder that changes all the time wakes the look at its cap after the first
+// change that it heard.
+#[test]
+fn a_busy_folder_wakes_the_look_at_its_cap() {
+    let mut script = Script::every(Duration::from_millis(20), Duration::from_secs(3));
+    let first = script.changes[0];
+    let woke = wake(&mut script, WITHIN, None).unwrap().expect("the busy folder wakes the look");
+    assert_eq!(woke.at, first + CAP, "the cap, not the quiet time");
+}
+
+// WRITE-16 (S75-11): a change soon after a wake wakes the look a gap after that wake.
+#[test]
+fn a_change_soon_after_a_wake_waits_for_the_gap() {
+    let mut script = Script::every(Duration::from_millis(200), Duration::from_millis(300));
+    let first = wake(&mut script, WITHIN, None).unwrap().expect("the first change wakes the look");
+    let second = wake(&mut script, WITHIN, Some(first.at)).unwrap().expect("the second change wakes the look");
+    assert_eq!(second.at, first.at + GAP, "the gap after the first wake");
+}
+
+// WRITE-16 (S75-1): a burst of writes in a real folder wakes the look by the rule of its wake.
+// The times of the wake and the count of the wakes are the checks of the script above: a thread
+// of the writer that a loaded machine stops makes a real quiet in the burst.
+#[test]
+fn a_burst_in_a_folder_wakes_the_look() {
     let dir = folder("burst");
-    let mut run = 0;
-    within_three_runs_now(|| {
-        run += 1;
-        a_burst_in(&dir.join(format!("burst-{run}")))
-    });
-    let mut run = 0;
-    within_three_runs_now(|| {
-        run += 1;
-        a_busy_folder_in(&dir.join(format!("busy-{run}")))
-    });
+    let mut watch = watching(&dir);
+    let burst = writes(dir.join("a.md"), Duration::from_millis(20), Duration::from_millis(400));
+    assert!(watch.wait(WITHIN), "not within {WITHIN:?}: the burst wakes the look");
+    keeps_the_rule(&watch, Instant::now());
+    burst.join().unwrap();
 }
 
 // WRITE-16 (S75-2): a folder that was not there when the watch started is watched when it comes;
