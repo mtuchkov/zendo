@@ -42,8 +42,8 @@ pub fn decode(data: &[u32], legend: &Legend, encoding: Encoding, line: &dyn Fn(u
     let mut at = (0usize, 0u32);
     let mut text: (usize, Option<String>) = (usize::MAX, None);
     let mut out = Vec::new();
-    for t in data.chunks_exact(5) {
-        let (delta_line, delta_start, length, kind, bits) = (t[0] as usize, t[1], t[2], t[3] as usize, t[4]);
+    for &[delta_line, delta_start, length, kind, bits] in data.as_chunks::<5>().0 {
+        let (delta_line, kind) = (delta_line as usize, kind as usize);
         at = if delta_line == 0 { (at.0, at.1.saturating_add(delta_start)) } else { (at.0.saturating_add(delta_line), delta_start) };
         let Some(kind) = legend.types.get(kind) else { continue };
         if text.0 != at.0 {
