@@ -5,7 +5,7 @@ use crate::docs::notes::Note;
 use crate::docs::search::{Group, NEW_LINE, Snippet, find_all};
 
 /// The notes whose text has the query across lines, with the first lines of the matches.
-pub(super) fn search(notes: &[Note], q: &str) -> Vec<Group> {
+pub(crate) fn search(notes: &[Note], q: &str) -> Vec<Group> {
     let needle: Vec<char> = flat(&q.replace(NEW_LINE, "\n"))
         .into_iter()
         .map(|(c, _)| c)

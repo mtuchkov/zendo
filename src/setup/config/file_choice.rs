@@ -1,0 +1,99 @@
+//! The file of a change of a setting (docs/zendo/repo-config.md, docs/zendo/profile-files.md): the
+//! file that a change in zendo goes to, and the file whose value applies over the one that setup
+//! wrote.
+
+use super::UserConfig;
+use super::layers::{Sources, load_in, profile_file, text_in};
+use super::read::read_raw;
+use super::repo_file::{overrides_file, profile_overrides_file};
+use std::path::{Path, PathBuf};
+
+/// The file that a change of the setting `key` in zendo goes to: an overrides file as REPO-3 says,
+/// else the profile file of the run when it sets the setting, else the config (PROFILE-23). The
+/// files are read under their locks in `locks`, the folder of the change too (A3R-60). A file that a
+/// second zendo holds, of which this run read no whole text, gets the change, which is then refused
+/// (A3R-31, A3R-52).
+pub fn file_for_in(locks: &Path, config: &Path, sources: &Sources, key: &str) -> PathBuf {
+    // Without a config file, no file beside it in the current folder.
+    if config.as_os_str().is_empty() {
+        return PathBuf::new();
+    }
+    let profile = sources.profile.as_deref().map(|n| profile_file(config, n));
+    override_for(locks, config, sources, &[key]).or_else(|| profile.filter(|p| sets_in(locks, p, &[key]))).unwrap_or_else(|| config.to_path_buf())
+}
+
+/// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file
+/// as a whole, so the file gets the extensions that the settings of the run decline already, also
+/// those that another file declines, read under their locks in `locks` (SYNTAX-4, REPO-3). The
+/// write chooses its file first (`file_for_in`), in the same folder of locks (A3R-60).
+pub fn declined_over_run(locks: &Path, config: &Path, sources: &Sources, exts: &[String]) -> Vec<String> {
+    let mut all = load_in(locks, config, sources).cfg.highlight.and_then(|h| h.declined).unwrap_or_default();
+    all.extend(exts.iter().cloned());
+    all
+}
+
+/// The overrides file that a change of the setting at `path` in zendo goes to: the last overrides
+/// file of the run that sets it; else, when the repository file of the run sets it, the overrides
+/// file of the run, the one of the profile while a profile applies. None: no layer after the
+/// profile file sets it, so the change goes as PROFILE-23 says (REPO-3).
+pub fn override_for(locks: &Path, config: &Path, sources: &Sources, path: &[&str]) -> Option<PathBuf> {
+    if config.as_os_str().is_empty() {
+        return None;
+    }
+    let of_profile = sources.profile.as_deref().map(|n| profile_overrides_file(config, n));
+    let last = of_profile.iter().cloned().chain([overrides_file(config)]).find(|p| sets_in(locks, p, path));
+    let team = || sets(&load_in(locks, config, sources).from_repo, path);
+    last.or_else(|| team().then(|| of_profile.unwrap_or_else(|| overrides_file(config))))
+}
+
+/// The overrides file that the keys of `action` of `pane` go to: REPO-3 for the keys of the action;
+/// else, while a layer after the profile file names a keymap file, the overrides file of the run,
+/// the one of the profile while a profile applies, since `[keys]` of an overrides file goes over it.
+pub fn keys_override(locks: &Path, config: &Path, sources: &Sources, (pane, action): (&str, &str)) -> Option<PathBuf> {
+    if config.as_os_str().is_empty() {
+        return None;
+    }
+    override_for(locks, config, sources, &["keys", pane, action]).or_else(|| {
+        let of_profile = sources.profile.as_deref().map(|n| profile_overrides_file(config, n));
+        let named = of_profile.iter().cloned().chain([overrides_file(config)]).any(|p| sets_in(locks, &p, &["keymap"]));
+        let later = named || sets(&load_in(locks, config, sources).from_repo, &["keymap"]);
+        later.then(|| of_profile.unwrap_or_else(|| overrides_file(config)))
+    })
+}
+
+/// The file `p` sets the setting at `path`, or a second zendo holds it unread, so the change goes
+/// there and is refused (A3R-31, A3R-52).
+fn sets_in(locks: &Path, p: &Path, path: &[&str]) -> bool {
+    let (sets, blind) = (self::sets(&read_raw(&text_in(locks, p)).all, path), super::refuse_unread(locks, p).is_err());
+    super::chosen(locks, p, blind);
+    sets || blind
+}
+
+/// The table `t` sets the setting at `path`, as `["keys", "read", "ask"]`.
+fn sets(t: &toml::Table, path: &[&str]) -> bool {
+    match path {
+        [] => false,
+        [last] => t.contains_key(*last),
+        [first, rest @ ..] => t.get(*first).and_then(toml::Value::as_table).is_some_and(|t| sets(t, rest)),
+    }
+}
+
+/// The settings that differ from `before` to `after`.
+pub fn changed(before: &UserConfig, after: &UserConfig) -> Vec<String> {
+    let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
+    let (old, new) = (table(before), table(after));
+    let keys: std::collections::BTreeSet<&String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).collect();
+    keys.into_iter().cloned().collect()
+}
+
+/// Each setting of `keys` that a layer of the run after the file `written` sets, with the last such
+/// file: its value applies, not the one of `written` (REPO-1, REPO-12).
+pub fn winners(locks: &Path, config: &Path, sources: &Sources, written: &Path, keys: &[String]) -> Vec<(String, PathBuf)> {
+    let run = load_in(locks, config, sources);
+    let name = sources.profile.as_deref();
+    let repo = run.repo.as_ref().map(|(p, _)| p.clone()).filter(|_| !run.from_repo.is_empty());
+    let files: Vec<PathBuf> = [Some(config.to_path_buf()), name.map(|n| profile_file(config, n)), repo, Some(overrides_file(config)), name.map(|n| profile_overrides_file(config, n))].into_iter().flatten().collect();
+    let after: Vec<&PathBuf> = files.iter().skip_while(|f| f.as_path() != written).skip(1).collect();
+    let sets_key = |f: &PathBuf, k: &str| if Some(f) == run.repo.as_ref().map(|(p, _)| p) { run.from_repo.contains_key(k) } else { read_raw(&text_in(locks, f)).all.contains_key(k) };
+    keys.iter().filter_map(|k| after.iter().rev().find(|f| sets_key(f, k)).map(|f| (k.clone(), f.to_path_buf()))).collect()
+}

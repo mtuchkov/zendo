@@ -21,7 +21,7 @@ pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
         match out {
             // The music chimes, or tells that the bell rings (LOFI-13).
             AttentionOut::Call => crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Call),
-            AttentionOut::Save { config, on } => cmds.push(Cmd::SetConfig { config, profile: app.cfg.agent_env.profile.clone(), setting: Setting::Sound(on) }),
+            AttentionOut::Save { config, on } => cmds.push(Cmd::SetConfig { config, layers: app.cfg.agent_env.sources(), setting: Setting::Sound(on) }),
         }
     }
 }

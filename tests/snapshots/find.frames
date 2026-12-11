@@ -4,7 +4,7 @@ frame 100 30 cursor 6 4
 |                                                                                                    |
 |    tab   Notes   Docs   Code   All                                                                 |
 |                                                                                                    |
-|    /                                                                       recent files    [.*]    |
+|    /                                                                recent files    [.*] [rank]    |
 |                                                                                                    |
 |                                                                                                    |
 |      No recent files yet.                                                                          |
@@ -49,10 +49,12 @@ s 3 2 97 #D6D3CB #1C1E22 - Reset
 s 3 98 99 #D6D3CB #16171A - Reset
 s 4 0 1 #D6D3CB #16171A - Reset
 s 4 2 5 #E2B15B #1C1E22 - Reset
-s 4 6 75 #D6D3CB #1C1E22 - Reset
-s 4 76 87 #8B8D94 #1C1E22 - Reset
-s 4 88 91 #D6D3CB #1C1E22 - Reset
-s 4 92 95 #8B8D94 #1C1E22 - Reset
+s 4 6 68 #D6D3CB #1C1E22 - Reset
+s 4 69 80 #8B8D94 #1C1E22 - Reset
+s 4 81 84 #D6D3CB #1C1E22 - Reset
+s 4 85 88 #8B8D94 #1C1E22 - Reset
+s 4 89 89 #D6D3CB #1C1E22 - Reset
+s 4 90 95 #7FB4CA #1C1E22 BOLD Reset
 s 4 96 97 #D6D3CB #1C1E22 - Reset
 s 4 98 99 #D6D3CB #16171A - Reset
 s 5 0 1 #D6D3CB #16171A - Reset

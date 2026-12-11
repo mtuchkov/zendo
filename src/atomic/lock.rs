@@ -121,17 +121,23 @@ fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
 /// After the tries of the lock the file is read as another program reads it (FAIL-1), unless a
 /// write of zendo is halfway (S71-20).
 pub fn read(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
-    read_with(locks, path, &|_| ())
+    read_with(locks, path, &|_| (), u64::MAX)
 }
 
 /// As `read`, with `tries` tries of the shared lock, and whether a second zendo still held the
 /// lock after them: a reader that must not wait long tries the lock fewer times (A3R-20).
 pub fn read_within(locks: &Path, path: &Path, tries: u32) -> (io::Result<Vec<u8>>, bool) {
+    read_within_up_to(locks, path, tries, u64::MAX)
+}
+
+/// As `read_within`, with at most `most` bytes: a file that gives more is not read to its end, and
+/// the read fails with `FileTooLarge`, whatever its size says (FAIL-1).
+pub fn read_within_up_to(locks: &Path, path: &Path, tries: u32, most: u64) -> (io::Result<Vec<u8>>, bool) {
     let (name, real) = lock_file(locks, path);
-    let Ok(shared) = File::open(&name) else { return (read(locks, path), false) };
+    let Ok(shared) = File::open(&name) else { return (read_with(locks, path, &|_| (), most), false) };
     match take(&shared, File::try_lock_shared, tries.max(1)) {
-        Ok(()) => (read_held(shared, path), false),
-        Err(error) => (unlocked_read(path, &backup_of(&real), &|_| ()), error.kind() == io::ErrorKind::WouldBlock),
+        Ok(()) => (read_held(shared, path, most), false),
+        Err(error) => (unlocked_read(path, &backup_of(&real), &|_| (), most), error.kind() == io::ErrorKind::WouldBlock),
     }
 }
 
@@ -143,14 +149,14 @@ pub(super) enum ReadStep {
     Unlocked,
 }
 
-/// As `read`; a test runs `between` at each `ReadStep`.
-pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn(ReadStep)) -> io::Result<Vec<u8>> {
+/// As `read`, with at most `most` bytes; a test runs `between` at each `ReadStep`.
+pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn(ReadStep), most: u64) -> io::Result<Vec<u8>> {
     let (name, real) = lock_file(locks, path);
     let open = || File::open(&name).ok();
     let shared = match open() {
         Some(file) => file,
         None => {
-            let bytes = fs::read(path);
+            let bytes = read_up_to(path, most);
             between(ReadStep::NoLockFile);
             match open() {
                 None => return bytes,
@@ -159,16 +165,32 @@ pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn(ReadStep)) -
         }
     };
     match take(&shared, File::try_lock_shared, LOCK_TRIES) {
-        Ok(()) => read_held(shared, path),
-        Err(_) => unlocked_read(path, &backup_of(&real), between),
+        Ok(()) => read_held(shared, path, most),
+        Err(_) => unlocked_read(path, &backup_of(&real), between, most),
     }
 }
 
 /// The bytes of `path`, read under the shared lock that `shared` holds; the end of the read lets
 /// the lock go for every copy of the open lock file, as the end of a hold does (WRITE-17).
-fn read_held(shared: File, path: &Path) -> io::Result<Vec<u8>> {
+fn read_held(shared: File, path: &Path, most: u64) -> io::Result<Vec<u8>> {
     let _held = Held { _lock: shared };
-    fs::read(path)
+    read_up_to(path, most)
+}
+
+/// The bytes of the file `path`, at most `most` (FAIL-1).
+fn read_up_to(path: &Path, most: u64) -> io::Result<Vec<u8>> {
+    if most == u64::MAX { fs::read(path) } else { up_to(File::open(path)?, most) }
+}
+
+/// The bytes of `reader`, at most `most`: a reader that gives more fails with `FileTooLarge`, also
+/// one that never ends, as a file of the system whose size says 0, so that the read ends (FAIL-1).
+pub(super) fn up_to(reader: impl io::Read, most: u64) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    io::Read::read_to_end(&mut io::Read::take(reader, most.saturating_add(1)), &mut bytes)?;
+    if bytes.len() as u64 > most {
+        return Err(io::Error::new(io::ErrorKind::FileTooLarge, format!("it gives more than {most} bytes")));
+    }
+    Ok(bytes)
 }
 
 /// The read of a file whose lock a second zendo holds too long: the bytes count only when no
@@ -176,16 +198,16 @@ fn read_held(shared: File, path: &Path) -> io::Result<Vec<u8>> {
 /// gives the same bytes. A write of zendo makes its backup before it changes the file and removes
 /// it after, and a new file of a write is empty until its text comes, so the read did not meet a
 /// write halfway; else it fails, and the caller keeps the text that it knows (S71-23).
-fn unlocked_read(path: &Path, backup: &Path, between: &dyn Fn(ReadStep)) -> io::Result<Vec<u8>> {
+fn unlocked_read(path: &Path, backup: &Path, between: &dyn Fn(ReadStep), most: u64) -> io::Result<Vec<u8>> {
     let halfway = || fs::symlink_metadata(backup).is_ok();
     let busy = || io::Error::new(io::ErrorKind::WouldBlock, format!("{}: a second zendo writes it now: read it again later", super::name(path)));
     if halfway() {
         return Err(busy());
     }
-    let first = fs::read(path)?;
+    let first = read_up_to(path, most)?;
     between(ReadStep::Unlocked);
     // An empty file under a held lock is a new file that a write makes: it has no backup.
-    if first.is_empty() || halfway() || fs::read(path)? != first {
+    if first.is_empty() || halfway() || read_up_to(path, most)? != first {
         return Err(busy());
     }
     Ok(first)

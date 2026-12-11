@@ -1,21 +1,14 @@
-//! The search of the find panel, off the UI thread, with the search engine of ripgrep (ADR 0017):
-//! one worker walks the repository when the panel opens and searches the text of the files on the
-//! disk for each query. It keeps no copy of the text (FIND-36 to FIND-40).
-use grep_regex::{RegexMatcher, RegexMatcherBuilder};
-use grep_searcher::{BinaryDetection, SearcherBuilder, sinks::UTF8};
+//! The values of the search of the find panel that the core and the worker share (ADR 0017,
+//! ADR 0038): what to look for, the matches, and what the worker sends. The worker, with its walk
+//! and its reads of the files, is a service of the runtime; this module does no IO.
+use crate::docs::find_member::PathQuery;
+use crate::docs::find_rules::FindRules;
+use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
-use std::time::Duration;
-use tokio::sync::Notify;
+use std::sync::Arc;
 
 /// The form of a requirement ID when `project-structure.toml` sets no tag pattern (FIND-34).
 pub const DEFAULT_ID: &str = "[A-Z][A-Z0-9]*-[0-9]+";
-/// The search starts when the user stops typing for this long.
-const DEBOUNCE: Duration = Duration::from_millis(100);
-/// The most files that a walk lists.
-const MAX_FILES: usize = 100_000;
-
 /// A line with a match.
 #[derive(Clone, Debug)]
 pub struct Snippet {
@@ -41,12 +34,12 @@ pub struct Hit {
 /// What to look for in the text.
 #[derive(Clone, Debug)]
 pub enum Ask {
-    /// The query in markdown files: plain text, or a regular expression.
+    /// The query in the markdown and the code files: plain text, or a regular expression (FIND-49).
     Text { query: String, regex: bool },
     /// A tag that starts with the word, in markdown files (FIND-33).
     Tag(String),
-    /// Lines that follow one another, a `⏎` between two lines of the query, in markdown files
-    /// (FIND-20).
+    /// Lines that follow one another, a `⏎` between two lines of the query, in the markdown and the
+    /// code files (FIND-20, FIND-53).
     Lines(String),
     /// A requirement ID of one of the patterns that starts with the word, in every text file
     /// (FIND-32, FIND-34).
@@ -56,225 +49,92 @@ pub enum Ask {
 impl Ask {
     /// The expression that finds the candidate lines; the line test of `Tag` and `Id` comes after
     /// it.
-    fn source(&self) -> String {
+    pub fn source(&self) -> String {
         match self {
             Ask::Text { query, regex: true } => query.clone(),
             Ask::Text { query, .. } => regex::escape(query),
             Ask::Tag(w) => format!("#{}", regex::escape(w)),
             Ask::Id { word, .. } => regex::escape(word),
-            // The first line of the query marks the match.
-            Ask::Lines(q) => regex::escape(q.split(crate::docs::search::NEW_LINE).next().unwrap_or("").trim()),
+            // The words of the first line of the query mark the match, with any white space between.
+            Ask::Lines(q) => first_words(q).map(regex::escape).collect::<Vec<_>>().join(r"\s+"),
         }
     }
 
     /// The marks of a match in a line, without regard to letter case; None for a bad expression.
     pub fn mark(&self) -> Option<regex::Regex> {
-        regex::RegexBuilder::new(&self.source()).case_insensitive(true).build().ok()
+        let source = self.source();
+        (!source.is_empty()).then(|| regex::RegexBuilder::new(&source).case_insensitive(true).build().ok()).flatten()
     }
 
-    fn code_too(&self) -> bool {
-        matches!(self, Ask::Id { .. })
+    /// The query of the path of the files: the text of the query, none for an ID or a tag
+    /// (FIND-9, FIND-45, FIND-62).
+    pub fn path_query(&self) -> Option<PathQuery> {
+        match self {
+            Ask::Text { query, regex } => Some(PathQuery::new(query, *regex)),
+            Ask::Lines(q) => Some(PathQuery::new(q, false)),
+            Ask::Id { .. } | Ask::Tag(_) => None,
+        }
     }
-}
 
-/// Every file under the roots that git does not ignore, outside hidden folders, sorted; no backup
-/// `name~~` of zendo (WRITE-24).
-pub fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = roots
-        .iter()
-        .flat_map(|r| ignore::WalkBuilder::new(r).hidden(true).git_ignore(true).require_git(false).build().flatten())
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !crate::atomic::is_backup(e.path()))
-        .map(ignore::DirEntry::into_path)
-        .take(MAX_FILES)
-        .collect();
-    files.sort();
-    files
-}
-
-fn is_md(p: &Path) -> bool {
-    p.extension().is_some_and(|e| e == "md")
-}
-
-/// The files with a match, in parallel; None when `stop` says the search is old.
-pub fn search(files: &[PathBuf], ask: &Ask, stop: &(dyn Fn() -> bool + Sync)) -> Option<Vec<Hit>> {
-    let Some(matcher) = prefilter(ask) else { return Some(Vec::new()) };
-    let mark = ask.mark();
-    let todo: Vec<&PathBuf> = files.iter().filter(|p| ask.code_too() || is_md(p)).collect();
-    let out = Mutex::new(Vec::new());
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
-    // Each thread takes the next file, so that a folder of large files does not load one thread.
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|s| {
-        for _ in 0..threads {
-            s.spawn(|| {
-                let mut searcher = SearcherBuilder::new().binary_detection(BinaryDetection::quit(0)).line_number(true).build();
-                while let Some(p) = todo.get(next.fetch_add(1, Ordering::Relaxed)).filter(|_| !stop()) {
-                    if let Some(hit) = search_file(&mut searcher, &matcher, ask, mark.as_ref(), p) {
-                        out.lock().expect("no panic holds the lock").push(hit);
-                    }
-                }
-            });
-        }
-    });
-    (!stop()).then(|| out.into_inner().expect("no panic holds the lock"))
-}
-
-fn prefilter(ask: &Ask) -> Option<RegexMatcher> {
-    RegexMatcherBuilder::new().case_insensitive(true).build(&ask.source()).ok()
-}
-
-/// A query across lines, with the search of lines of `docs::search` on the text from the disk.
-fn search_lines(q: &str, p: &Path, mark: Option<&regex::Regex>) -> Option<Hit> {
-    let note = crate::docs::notes::load(p).ok()?;
-    let group = super::search_lines::search(std::slice::from_ref(&note), q).into_iter().next()?;
-    let snippets = group.snippets.into_iter().map(|s| snippet(s.line, &s.text, mark)).collect();
-    Some(Hit { path: p.to_path_buf(), count: group.count, exact: false, snippets })
-}
-
-fn search_file(searcher: &mut grep_searcher::Searcher, matcher: &RegexMatcher, ask: &Ask, mark: Option<&regex::Regex>, p: &Path) -> Option<Hit> {
-    if let Ask::Lines(q) = ask {
-        return search_lines(q, p, mark);
-    }
-    let mut hit = Hit { path: p.to_path_buf(), count: 0, exact: false, snippets: Vec::new() };
-    let sink = UTF8(|n, line| {
-        let line = line.trim_end_matches(['\n', '\r']);
-        let (ok, exact) = line_matches(ask, line);
-        if ok {
-            let text = matches!(ask, Ask::Text { .. });
-            hit.count += if text { mark.map_or(1, |m| m.find_iter(line).count().max(1)) } else { 1 };
-            hit.exact |= exact;
-            let title = n == 1 && line.starts_with("# ") && !matches!(ask, Ask::Tag(_));
-            if hit.snippets.len() < 2 && !title {
-                hit.snippets.push(snippet(n as usize - 1, line, mark));
-            }
-        }
-        Ok(true)
-    });
-    searcher.search_path(matcher, p, sink).ok()?;
-    (hit.count > 0).then_some(hit)
-}
-
-/// The line has a match for the ask; and for an ID, the whole ID.
-fn line_matches(ask: &Ask, line: &str) -> (bool, bool) {
-    match ask {
-        Ask::Text { .. } | Ask::Lines(_) => (true, false),
-        Ask::Tag(w) => {
-            let w = w.to_lowercase();
-            (crate::docs::notes::tags_in(line).iter().any(|t| t.to_lowercase().starts_with(&w)), false)
-        }
-        Ask::Id { word, patterns } => {
-            let w = word.to_lowercase();
-            let free = |m: &regex::Match| !line[..m.start()].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_');
-            let ids = patterns.iter().flat_map(|p| p.find_iter(line)).filter(free);
-            ids.map(|m| m.as_str().to_lowercase()).filter(|id| id.starts_with(&w)).fold((false, false), |(_, e), id| (true, e || id == w))
-        }
+    /// A mode must take the text of a file to list it by its text; an ID or a tag counts in each
+    /// mode that has the file (FIND-32, FIND-49, FIND-53).
+    pub fn text(&self) -> bool {
+        !matches!(self, Ask::Id { .. } | Ask::Tag(_))
     }
 }
 
-fn snippet(line: usize, text: &str, mark: Option<&regex::Regex>) -> Snippet {
-    let text = text.trim().trim_start_matches(['#', '-', '*', ' ']).to_string();
-    let hits = mark.map(|m| m.find_iter(&text).map(|h| (h.start(), h.end())).collect()).unwrap_or_default();
-    Snippet { line, text, hits }
+/// The words of the first line of a query across lines, without the marks of headings, quotes,
+/// lists and numbered lists, as the search of lines reads a line (FIND-20).
+pub fn first_words(q: &str) -> std::str::SplitWhitespace<'_> {
+    let numbered = |w: &str| w.strip_suffix(['.', ')']).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    // The marks stand only at the start of the line, as the search of lines reads them.
+    let mut line = q.split(crate::docs::search::NEW_LINE).next().unwrap_or("").trim_start();
+    loop {
+        let rest = line.trim_start_matches(['#', '>', '-', '*', '+', '•']).trim_start();
+        let rest = rest.split_whitespace().next().filter(|w| numbered(w)).map_or(rest, |w| rest[w.len()..].trim_start());
+        if rest.len() == line.len() {
+            return line.split_whitespace();
+        }
+        line = rest;
+    }
 }
 
-/// What the worker sends.
+/// What a search of dir asks besides its query: the mode in view (3: All), and the number of its
+/// files that make the page.
+#[derive(Clone, Debug)]
+pub struct DirAsk {
+    pub view: usize,
+    pub want: usize,
+}
+
+/// What the worker of the find panel sends.
 #[derive(Debug)]
 pub enum Out {
-    /// The files of the repository, for the search by path while the panel is open (FIND-39).
-    Files(Vec<PathBuf>),
+    /// The rules of `[find]`, read again at each walk before the files (FIND-57); `open` is the
+    /// number of the open of the panel that asked for the walk, as for `Files` and `Code`.
+    Rules { open: u64, rules: Box<FindRules> },
+    /// The files of the repository, for the search by path while the panel is open (FIND-39), with
+    /// their paths in lower case as the rules match them, made on the worker (FIND-36, FIND-56).
+    Files { open: u64, files: Arc<[PathBuf]>, lower: Vec<String> },
+    /// Which files are code, when the walk read the syntaxes (FIND-50).
+    Code { open: u64, code: CodeKinds },
     /// The matches in the text for the query with this number.
     Hits { seq: u64, hits: Vec<Hit> },
+    /// The next page of dir of the query with this number (FIND-62, FIND-66); `fill`: the number of
+    /// the `more` that asked for it, none for the first page of the query (FIND-75). A place is an
+    /// index in the order of dir: the page went from the place `from`, which the panel sent, to the
+    /// place `to`, after its last file, where the next page starts (FIND-74).
+    Page { seq: u64, fill: Option<u64>, from: usize, to: usize, paths: Vec<PathBuf>, hits: Vec<Hit>, end: bool },
 }
 
-enum Job {
-    Walk(Vec<PathBuf>),
-    Search(u64, Ask),
-}
-
-/// The worker thread of the find panel. The UI thread never waits for it.
-pub struct Worker {
-    jobs: mpsc::Sender<Job>,
-    out: mpsc::Receiver<Out>,
-    seq: Arc<AtomicU64>,
-}
-
-impl Worker {
-    /// Start the thread; `wake` tells the event loop that results are there; `walk` lists the
-    /// files of the roots: `grep::walk`, or a slow one of a test.
-    pub fn start(wake: Arc<Notify>, walk: Walk) -> Self {
-        let (jobs, rx) = mpsc::channel();
-        let (tx, out) = mpsc::channel();
-        let seq = Arc::new(AtomicU64::new(0));
-        let g = seq.clone();
-        std::thread::spawn(move || run(&rx, &tx, &g, (&wake, walk)));
-        Self { jobs, out, seq }
+/// The path of `p` as the rules match it: from the root of the repository, the first root; a file
+/// of another root, the notes repo, as `notes/…` (FIND-56).
+pub fn shown_of(roots: &[PathBuf], p: &Path) -> String {
+    let (first, rest) = roots.split_first().map_or((None, &[][..]), |(f, r)| (Some(f), r));
+    if let Some(rel) = first.and_then(|r| p.strip_prefix(r).ok()) {
+        return rel.to_string_lossy().into_owned();
     }
-
-    /// Walk the roots again: the panel opens (FIND-39).
-    pub fn walk(&self, roots: Vec<PathBuf>) {
-        let _ = self.jobs.send(Job::Walk(roots));
-    }
-
-    /// Search for the query with the number `seq`; the search of an older number stops (FIND-40).
-    pub fn search(&self, seq: u64, ask: Ask) {
-        self.seq.store(seq, Ordering::SeqCst);
-        let _ = self.jobs.send(Job::Search(seq, ask));
-    }
-
-    /// No search for now: the running one stops.
-    pub fn stop(&self, seq: u64) {
-        self.seq.store(seq, Ordering::SeqCst);
-    }
-
-    /// What the worker sent, without a wait.
-    pub fn poll(&self) -> Vec<Out> {
-        self.out.try_iter().collect()
-    }
-
-    /// Wait for the next answer, for tests and benchmarks.
-    pub fn wait(&self, timeout: Duration) -> Option<Out> {
-        self.out.recv_timeout(timeout).ok()
-    }
-}
-
-/// The walk of the files of roots.
-pub type Walk = fn(&[PathBuf]) -> Vec<PathBuf>;
-
-fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, seq: &AtomicU64, (wake, walk): (&Notify, Walk)) {
-    let mut files = Vec::new();
-    let mut pending: Option<(u64, Ask)> = None;
-    loop {
-        let job = match pending {
-            Some(_) => match jobs.recv_timeout(DEBOUNCE) {
-                Ok(j) => Some(j),
-                Err(mpsc::RecvTimeoutError::Timeout) => None,
-                Err(mpsc::RecvTimeoutError::Disconnected) => return,
-            },
-            None => match jobs.recv() {
-                Ok(j) => Some(j),
-                Err(_) => return,
-            },
-        };
-        let sent = match job {
-            Some(Job::Walk(roots)) => {
-                files = walk(&roots);
-                out.send(Out::Files(files.clone()))
-            }
-            Some(Job::Search(g, ask)) => {
-                pending = Some((g, ask));
-                continue;
-            }
-            None => {
-                let Some((g, ask)) = pending.take() else { continue };
-                let Some(hits) = search(&files, &ask, &|| seq.load(Ordering::SeqCst) != g) else { continue };
-                out.send(Out::Hits { seq: g, hits })
-            }
-        };
-        if sent.is_err() {
-            return;
-        }
-        wake.notify_one();
-    }
+    rest.iter().find_map(|r| p.strip_prefix(r).ok()).map_or_else(|| p.to_string_lossy().into_owned(), |rel| format!("notes/{}", rel.to_string_lossy()))
 }
 
 #[cfg(test)]

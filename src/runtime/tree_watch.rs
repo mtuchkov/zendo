@@ -14,7 +14,8 @@ use super::tree_watcher::Backend;
 use super::tree_watching::{Watching, Woke};
 use crate::core::app::Msg;
 use crate::docs::tree::walk::{Walk, Walked};
-use crate::docs::tree::{Scan, Scanned, Want, answer_walked, named_of, notes_folders, notes_of};
+use super::tree_git::answer_walked;
+use crate::docs::tree::{Scan, Scanned, Want, named_of, notes_folders, notes_of};
 
 /// A full walk comes at least this often while the watch works (FILES-103).
 pub(super) const FULL: Duration = Duration::from_secs(60);
@@ -153,7 +154,8 @@ impl Known {
         }
         let notes = self.notes_folders.iter().any(|dir| paths.iter().any(|p| p.starts_with(dir)));
         self.last_walk = folders.iter().cloned().collect();
-        if self.walk_again(told, sink, &folders, notes) || notes {
+        let touched: BTreeSet<PathBuf> = paths.iter().filter_map(|p| p.strip_prefix(&self.scan.root).ok()).map(Path::to_path_buf).collect();
+        if self.walk_again(told, sink, (&folders, &touched), notes) || notes {
             self.rev = next(revs);
         }
         self
@@ -164,12 +166,13 @@ impl Known {
         let known: BTreeSet<PathBuf> = self.walked.folders.iter().cloned().collect();
         let folders: BTreeSet<PathBuf> = added.iter().filter_map(|f| f.strip_prefix(&self.scan.root).ok()).filter(|f| known.contains(*f)).map(Path::to_path_buf).collect();
         let notes = added.iter().any(|f| self.notes_folders.contains(f));
-        self.walk_again(told, sink, &folders, notes);
+        self.walk_again(told, sink, (&folders, &BTreeSet::new()), notes);
     }
 
     /// Walks `folders` again, and the notes when `notes`, under the lock of the facts of the tree;
-    /// the answer goes to the core when it is new. True when the folders of the walk changed.
-    fn walk_again(&mut self, told: &ToldTree, sink: &UnboundedSender<Msg>, folders: &BTreeSet<PathBuf>, notes: bool) -> bool {
+    /// a folder whose own path is in `touched` is walked whole. The answer goes to the core when
+    /// it is new. True when the folders of the walk changed.
+    fn walk_again(&mut self, told: &ToldTree, sink: &UnboundedSender<Msg>, (folders, touched): (&BTreeSet<PathBuf>, &BTreeSet<PathBuf>), notes: bool) -> bool {
         if folders.is_empty() && !notes {
             return false;
         }
@@ -177,7 +180,7 @@ impl Known {
             if notes {
                 (self.notes_files, self.notes_folders) = (notes_of(&self.scan), notes_folders(&self.scan));
             }
-            let mut known: BTreeSet<PathBuf> = self.walked.folders.iter().cloned().collect();
+            let mut known = self.walked.known_but(touched);
             let mut changed = false;
             for folder in folders {
                 let Some(walk) = &self.walk else { break };

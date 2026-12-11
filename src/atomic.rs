@@ -17,7 +17,7 @@ pub use in_place::{Locked, in_place, is_backup};
 pub(crate) use in_place::{Step, disk};
 #[cfg(test)]
 pub(crate) use in_place::backup_of;
-pub use lock::{Held, backup_for, backup_waits, hold, lock, read, read_within, try_lock, user_locks};
+pub use lock::{Held, backup_for, backup_waits, hold, lock, read, read_within, read_within_up_to, try_lock, user_locks};
 pub use update::update;
 #[cfg(test)]
 pub(crate) use update::meet_halfway;

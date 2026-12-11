@@ -1,13 +1,13 @@
 ---
 status: "implemented"
-approved: "2026-11-17"
-revision: "2"
-date: "2026-11-17"
+approved: "2026-12-11"
+revision: "3"
+date: "2026-12-11"
 parent: "zendo.md"
-prev: "find.md"
+prev: "find-selection.md"
 next: "find-ids.md"
 level: "the modes of the find panel and the `/` key"
-note: "Design that the user decided and approved on 2026-11-17. A design for the search in the text of code and for an index comes later, in its own document. Revision 2, from the user on 2026-11-21: `/` is not a global key (KEYMAP-3); it is a key of each pane and mode that takes no text. Only the wording changed; no requirement changed. On 2026-12-01 the text of FIND-21 to 25 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Design that the user decided and approved on 2026-11-17. The search in the text of code is in find-code.md (2026-12-10); an index comes later, in its own document. Revision 2, from the user on 2026-11-21: `/` is not a global key (KEYMAP-3); it is a key of each pane and mode that takes no text. Only the wording changed; no requirement changed. On 2026-12-01 the text of FIND-21 to 25 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 3 (2026-12-10, approved by the user on 2026-12-11; the code implements it since 2026-12-11): FIND-29 is retired (FIND-49 of find-code.md takes its place); FIND-28 and FIND-30 yield to the rules of `[find]` (FIND-55); the text of Code mode links to find-code.md and find-sort.md."
 ---
 
 # Find: modes and the `/` key
@@ -24,8 +24,9 @@ The panel has four modes. Each mode sets what the panel looks for:
   age, as the notes list does.
 - **Docs**: the markdown files of the repository that are not notes, by path and by text, as
   [Find](find.md) states. With an empty query, the list shows the recent ones of them.
-- **Code**: the text files that are not markdown, by path only. With an empty query, the list shows
-  the recent ones of them.
+- **Code**: the text files that are not markdown, by path, and the code files also by text
+  ([Find: code and the rules of the modes](find-code.md)). With an empty query, the list shows the
+  recent ones of them.
 - **All**: the merge of the results of Notes, Docs and Code ([Find: search in the
   background](find-background.md)). With an empty query, the list shows all recent files.
 
@@ -40,12 +41,12 @@ modes have the colors of the other session buttons (the second accent color).
 
 ```
  tab  Notes  Docs  Code  All
- > query_                                    [.*]
+ > query_                             [.*] [rank]
 ```
 
 The button `[.*]` turns the regular expression on: see [Find: regex](find-regex.md).
 
-A full search in the text of code and an index of the code are not part of this document.
+The order of the list is in [Find: sort](find-sort.md).
 
 ## The `/` key
 
@@ -97,12 +98,13 @@ moves to `` ` `` ([File tree: actions](files/files-actions.md)).
 | FIND-25 | Ubiquitous | The system shall show the modes Notes, Docs, Code and All in one row above the query field, after the dim key hint of the action `list.next_mode`. | User, 2026-11-17 |
 | FIND-26 | Ubiquitous | The system shall show the active mode in the colors of the active agent session button, and the other modes in the colors of the other session buttons. | User, 2026-11-17 |
 | FIND-27 | Event      | When the find panel opens, the system shall show it in Docs mode. | User, 2026-11-17 |
-| FIND-28 | State      | While the panel is in Docs mode, the system shall search the markdown files of the repository that are not notes, by path and by text (FIND-9). | User, 2026-11-17 |
-| FIND-29 | State      | While the panel is in Code mode, the system shall search the text files that are not markdown by path only, and list the recent ones of them for an empty query. | User, 2026-11-17 |
-| FIND-30 | State      | While the panel is in Notes mode, the system shall search the notes by path and by text, with the notes of the notes repo (FIND-18), ask the agent for `?` (NOTE-12, NOTE-14), and list the notes by age for an empty query. | User, 2026-11-17 |
-| FIND-31 | State      | While the panel is in All mode, the system shall show the merge of the results of Notes, Docs and Code (FIND-42), and list all recent files for an empty query. | User, 2026-11-17 |
+| FIND-28 | State      | While the panel is in Docs mode, the system shall, by default (FIND-55), search the markdown files of the repository that are not notes, by path and by text (FIND-9). | User, 2026-11-17; User, 2026-12-10 |
+| FIND-30 | State      | While the panel is in Notes mode, the system shall, by default (FIND-55), search the notes by path and by text, with the notes of the notes repo (FIND-18), ask the agent for `?` (NOTE-12, NOTE-14), and list the notes by age for an empty query. | User, 2026-11-17; User, 2026-12-10 |
+| FIND-31 | State      | While the panel is in All mode, the system shall show the merge of the results of Notes, Docs and Code, each file one time (FIND-42, FIND-54), and list all recent files for an empty query. | User, 2026-11-17; User, 2026-12-10 |
 
 Tests that verify detailed requirements: `shift_tab_goes_to_the_previous_mode` (FIND-24),
 `the_modes_stand_above_the_query` (FIND-25, FIND-26), `find_opens_in_docs_mode` (FIND-27),
-`docs_mode_has_no_notes_and_no_code` (FIND-28), `code_mode_finds_by_path_only` (FIND-29),
+`docs_mode_has_no_notes_and_no_code` (FIND-28),
 `notes_mode_keeps_questions` (FIND-30), `all_mode_finds_every_kind` (FIND-31).
+
+Retired in revision 3: FIND-29 (Code mode by path only). Retired identifiers are never reused.

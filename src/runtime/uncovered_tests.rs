@@ -44,7 +44,7 @@ fn declined_write_keeps_the_rest_of_the_config() {
     let (locks, config) = (dir.join("locks"), dir.join("config.toml"));
     let before = "music = false # quiet\n\n[highlight]\n# the languages of fences\nlanguages = [\"rust\", \"toml\"]\ndeclined = [\"tf\"]\n";
     std::fs::write(&config, before).unwrap();
-    let file = crate::setup::config::layers::file_for_in(&locks, &config, None, "highlight");
+    let file = crate::setup::config::layers::file_for_in(&locks, &config, &Default::default(), "highlight");
     let declined = crate::core::app::Setting::Declined(vec!["proto".into(), "tf".into()]);
     assert_eq!(crate::setup::config::UserConfig::update(&locks, &file, |u| declined.apply(u)), Ok(()));
     let after = std::fs::read_to_string(&config).unwrap();

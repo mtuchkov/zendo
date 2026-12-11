@@ -45,11 +45,11 @@ fn doctor_asks_before_an_agent_runs_without_the_env_of_the_profile() {
 #[test]
 fn doctor_explains_each_strict_setting_with_an_error() {
     let mut o = Out::new();
-    let env = env_off(&["notes", "env"]);
+    let env = env_off(&["notes", "env", "auto_recap"]);
     check_off(&paths(env.clone(), Some("env: bad".into())), &mut o);
     assert!(o.failed);
     let text = o.text();
-    for want in ["notes: bad", "env: bad", "profiles/work.toml line 2", "[notes]", "[env]", "no agent starts"] {
+    for want in ["notes: bad", "env: bad", "auto_recap: bad", "profiles/work.toml line 2", "[notes]", "[env]", "no agent starts", "auto_recap is true or false"] {
         assert!(text.contains(want), "{want}: {text}");
     }
     // PROFILE-21: after `y`, the error says that the checks start the agent without the profile.
@@ -81,10 +81,35 @@ fn doctor_names_the_problems_of_the_profile_file() {
     std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\nagent = 5\n[notes]\npath = \"/b\n").unwrap();
     let env = config::AgentEnv { profile: Some("work".into()), off: [("agent".to_string(), "agent: off".to_string())].into(), ..Default::default() };
     let o = Out::new();
-    check_profile_file(&env, &dir.join("config.toml"), &o);
+    check_layer_files(&env, &dir.join("locks"), &dir.join("config.toml"), &o);
     let text = o.text();
     assert!(text.contains("profiles/work.toml line 1") && text.contains("width"), "{text}");
     assert!(!text.contains("agent") && !text.contains("line 4"), "the strict ones are named as off only: {text}");
+}
+
+// PROFILE-20, REPO-8, REPO-9: doctor names the problems of each layer of the run, each with its
+// file and line: the profile file, the repository file and the overrides files.
+#[test]
+fn doctor_names_the_problems_of_every_layer() {
+    let dir = crate::runtime::test_folder::own(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/off-layers-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    std::fs::create_dir_all(dir.join("overrides")).unwrap();
+    std::fs::create_dir_all(dir.join("main")).unwrap();
+    std::fs::write(dir.join("config.toml"), "").unwrap();
+    std::fs::write(dir.join("profiles/work.toml"), "width = \"wide\"\n").unwrap();
+    std::fs::write(dir.join("main/zendo.toml"), "sound = 5\nnotes = false\n").unwrap();
+    std::fs::write(dir.join("config.overrides.toml"), "\nsonud = true\n").unwrap();
+    std::fs::write(dir.join("overrides/work.toml"), "\n\nmusic = 3\n").unwrap();
+    let allowed = vec![config::repo_file::hash(b"sound = 5\nnotes = false\n")];
+    let repo = config::repo_file::RepoFile { root: dir.join("main"), home: dir.clone(), user: Some("u".into()), allowed };
+    let env = config::AgentEnv { profile: Some("work".into()), repo: Some(repo), ..Default::default() };
+    let o = Out::new();
+    check_layer_files(&env, &dir.join("locks"), &dir.join("config.toml"), &o);
+    let text = o.text();
+    for line in ["profiles/work.toml line 1", "main/zendo.toml line 1", "main/zendo.toml line 2", "config.overrides.toml line 2", "overrides/work.toml line 3"] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
 }
 
 // CMD-32, PROFILE-21: doctor keeps the answer for the profile and its error, and asks again only
