@@ -31,8 +31,9 @@ const RUN_LIMIT: Duration = Duration::from_secs(2 * WITHIN.as_secs());
 /// A text of the conflict dialog, and the line of a backup beside no valid version.
 const DIALOG: &str = "Which version stays?";
 const BLOCKED: &str = "no valid state file or backup · repair or remove state.toml~, then restart";
-/// The title of the first tile: the board has tiles.
-const TILES: &str = "╭ 1 ";
+/// The rounded corner of a tile: the board has tiles. The top tile is drawn last, so its corner
+/// shows whatever the seed; the title of one tile can be under another tile (VIEW-12).
+const TILES: &str = "╭";
 /// The status row of a board with its seed.
 const SEEDED: &str = " · click a rectangle";
 
