@@ -3,10 +3,10 @@ status: "approved"
 approved: "2026-12-10"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.150.7"
+version: "0.150.9"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests."
+note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests. Revised on 2026-12-11 after the boyscout review: EVID-31 moves out of scope, because no snapshot exists here to check, and the acceptance of the fix prompt names the rule of AGENTS.md, not EVID-31."
 ---
 
 # Milestone: visual evidence, the comments before the snapshots
@@ -18,12 +18,11 @@ request come in a later milestone.
 ## Scope
 
 In scope: EVID-5 and EVID-21, the script `.githooks/evidence-comment.sh`; the rule Visual
-evidence of `AGENTS.md`, also in the prompt of the fix of an investigation; EVID-31 as a rule
-of the critics.
+evidence of `AGENTS.md`, also in the prompt of the fix of an investigation.
 
 Out of scope: the snapshot tests, the test renderer, the step of the workflow of a pull request and
-the perception tests: EVID-1 to EVID-4, EVID-6 to EVID-17, EVID-27 to EVID-30 and EVID-32 to
-EVID-43, in a later milestone.
+the perception tests: EVID-1 to EVID-4, EVID-6 to EVID-17 and EVID-27 to EVID-43, in a later
+milestone.
 
 ## Temporary behavior
 
@@ -43,12 +42,11 @@ The milestone is accepted when these tests pass: `the_evidence_comments_hold_at_
 `each_picture_after_goes_into_one_pair`, `a_second_picture_after_of_another_case_comes_alone`,
 `a_folder_of_skipped_names_needs_no_gh`, `an_arrow_in_another_file_is_no_warning`,
 `a_stage_word_in_capitals_pairs_with_its_like`, `a_stage_word_in_title_case_pairs_with_its_like`,
-`pictures_after_alone_come_before_the_others`,
-`a_scenario_gets_one_comment_before_and_after`,
+`pictures_after_alone_come_before_the_others`, `a_scenario_gets_one_comment_before_and_after`,
 `no_picture_posts_no_comment`, `an_old_gh_posts_nothing_and_names_the_version` (EVID-5, EVID-21),
-and `the_fix_updates_the_snapshots_it_means_to_change` (the rule Visual evidence of `AGENTS.md`
-in the prompt of the fix, and the request for words of EVID-20). That test names EVID-20 in words only: `tests/traceability.rs` reads the IDs of
-`docs/zendo`, not of the milestones.
+and `the_fix_updates_the_snapshots_it_means_to_change` (the rule Visual evidence of `AGENTS.md` in
+the prompt of the fix, and the request for words of EVID-20). That test names EVID-20 in words only:
+`tests/traceability.rs` reads the IDs of `docs/zendo`, not of the milestones.
 
 ## Open items
 

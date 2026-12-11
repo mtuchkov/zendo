@@ -6,7 +6,7 @@ date: "2026-12-10"
 parent: "zendo.md"
 next: "visual-evidence-pictures.md"
 level: "what a reviewer of a change of the screen sees, and the responsibilities of the snapshots, the test renderer, the workflow and the critic"
-note: "From issue #122 and the answers of the user on 2026-12-10. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10)."
+note: "From issue #122 and the answers of the user on 2026-12-10. EVID-18 is not used; EVID-20 is in the milestone visual-evidence. Revision 2: the snapshots of the scenarios replace the evidence tests (User, 2026-12-10). Revised on 2026-12-11 after the boyscout review, with no change of a requirement: the acceptance test of the fix prompt verifies the rule of AGENTS.md, not EVID-31, and the snapshot test runs its update in a child process."
 ---
 
 # Visual evidence

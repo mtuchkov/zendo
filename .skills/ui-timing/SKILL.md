@@ -8,8 +8,8 @@ description: Use when designing or changing what the screen of zendo shows over 
 # Timing of the screen
 
 This skill gives the timing values that the design of a panel of zendo starts from. The user
-approved it on 2026-12-10. The perception tests check the values from research
-([Perception](../../docs/zendo/visual-evidence-perception.md)).
+approved it on 2026-12-10; its wording was shortened on 2026-12-11. The perception tests check the
+values from research ([Perception](../../docs/zendo/visual-evidence-perception.md)).
 
 Each value has a strength:
 
@@ -58,7 +58,8 @@ Each value has a strength:
   external process needs no stop: for a working agent, its spinner, the times of its steps (LIVE-4)
   and the pulse of its session button (LIVE-5) (the user, 2026-12-10).
 - Prefer a still hover. A mark under the mouse changes only when the mouse moves onto another
-  target, not on each cell, so that no state is shorter than 200 ms (Card, Moran and Newell 1983).
+  target, not on each cell, so that no state is shorter than 200 ms (Card, Moran and Newell 1983),
+  and a move of the mouse with no button redraws little else.
 - Scroll with the wheel as PANES-20 of [Panes](../../docs/zendo/panes/panes.md) and TERM-43 to
   TERM-45 of [Terminal mouse](../../docs/zendo/terminal/terminal-mouse.md) say.
 - Keep the place of the reader as "A still view" of
