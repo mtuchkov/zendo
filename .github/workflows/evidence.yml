@@ -21,14 +21,17 @@ env:
 jobs:
   pictures:
     runs-on: ubuntu-latest
+    # gh attaches a file to a comment only with write access to the repository (EVID-5); the
+    # token reaches only the step that attaches, and the checkout keeps no credentials.
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
     - uses: actions/checkout@v4
       with:
         ref: ${{ github.event.pull_request.head.sha }}
         fetch-depth: 0
+        persist-credentials: false
     - uses: Swatinem/rust-cache@v2
       with:
         # The cache of the tests that rust.yml saves on main: a pull request cannot read the cache
@@ -77,7 +80,7 @@ jobs:
           # A hidden mark with the checksum of the list: a run again posts the list only when it changed.
           mark="<!-- evidence-others: $(cksum < "$OUT/others.txt" | awk '{print $1}') -->"
           if ! gh pr view "$PR" --json comments -q '.comments[].body' | tr -d '\r' | grep -qxF -- "$mark"; then
-            body=$(printf 'More snapshots changed than the 20 with pictures (EVID-32):\n\n'; sed 's/^/- `/; s/$/`/' "$OUT/others.txt"; printf '\n%s\n' "$mark")
+            body=$(printf 'More snapshots changed than the 20 with pictures (EVID-32):\n\n'; awk '{ printf "- \140%s\140\n", $0 }' "$OUT/others.txt"; printf '\n%s\n' "$mark")
             gh pr comment "$PR" --body "$body"
           fi
         fi

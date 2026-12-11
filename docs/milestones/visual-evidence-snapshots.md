@@ -3,10 +3,10 @@ status: "approved"
 approved: "2026-12-11"
 date: "2026-12-11"
 parent: "visual-evidence.md"
-version: "0.153.6"
+version: "0.153.7"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #122 and the task of the user on 2026-12-11. The version is the one that the branch has when the milestone ships. The user approved EVID-45 on 2026-12-11."
+note: "From issue #122 and the task of the user on 2026-12-11. The version is the one that the branch has when the milestone ships. The user approved EVID-45 on 2026-12-11. Revised on 2026-12-11: the first run of the workflow answered the open item of `gh`."
 ---
 
 # Milestone: visual evidence, the snapshots and the pictures
@@ -94,8 +94,8 @@ run of `cargo nextest run`: about 5 %, far below 20 %. The full runs with and wi
 load of about 130, spread by more than 20 % and cannot show the difference. So each pull request
 runs all of them, and no job at night is needed.
 
-## Open items
+## Answered items
 
-| Open item | Affected | Needed from |
-| --------- | -------- | ----------- |
-| The runner `ubuntu-latest` may have `gh` older than 2.99.0. Default: the step installs the release of `gh` that it needs, checked by its checksum. | EVID-29 | The first run of the step |
+The first run of the step on 2026-12-11 answered the question of `gh`: the runner has `gh` 2.106.0,
+and `gh` attaches a file to a comment only with write access to the repository, so the workflow
+has the permission `contents: write`.

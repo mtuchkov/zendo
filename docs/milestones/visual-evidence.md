@@ -6,7 +6,7 @@ parent: "tea-architecture.md"
 version: "0.150.9"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests. Revised on 2026-12-11 after the boyscout review: EVID-31 moves out of scope, because no snapshot exists here to check, and the acceptance of the fix prompt names the rule of AGENTS.md, not EVID-31. Revised on 2026-12-11: the open item of the time of the snapshot tests is closed by the Measurement of the next milestone."
+note: "From issue #122 and the answers of the user on 2026-12-10. Revised on 2026-12-10: snapshots replace the evidence tests. Revised on 2026-12-11 after the boyscout review: EVID-31 moves out of scope, because no snapshot exists here to check, and the acceptance of the fix prompt names the rule of AGENTS.md, not EVID-31. Revised on 2026-12-11: the open item of the time of the snapshot tests is closed by the Measurement of the next milestone. Revised on 2026-12-11: the open item of `gh` is closed by the first run of the workflow."
 ---
 
 # Milestone: visual evidence, the comments before the snapshots
@@ -53,7 +53,8 @@ the prompt of the fix, and the request for words of EVID-20). That test names EV
 | Open item | Affected | Needed from |
 | --------- | -------- | ----------- |
 | Is the cost of GIF snapshots small enough to use them for more than perception tests? | EVID-35 | A measurement on the first perception tests |
-| The runner of GitHub has `gh` 2.99.0 or newer. | EVID-5 | The first pull request with pictures |
 
 The time of the snapshot tests is answered: about 5 % of a full run, so each pull request runs
-them all (the Measurement of the [next milestone](visual-evidence-snapshots.md)).
+them all (the Measurement of the [next milestone](visual-evidence-snapshots.md)). The question of
+`gh` is answered there too: the runner has `gh` 2.106.0, and the workflow needs write access to
+the repository to attach a picture.
