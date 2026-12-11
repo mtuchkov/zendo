@@ -21,7 +21,7 @@ fn running(name: &str) -> (std::path::PathBuf, App) {
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    wait(&mut a, "the first tick of Claude Code", |a| a.terminal_text(0).contains("tick 1"));
+    wait(&mut a, "the first tick of Claude Code", |a| a.terminal_printed(0).lines().any(|line| line.trim_end() == "tick 1"));
     // The mock writes the input of the "session start" hook before `tick 1`: the thread of the
     // terminal takes it at a look that begins after now (ASYNC-1). Read later, with the first
     // turn, it would open the transcript after the steps of the turn.

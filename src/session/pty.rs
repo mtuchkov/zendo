@@ -165,6 +165,11 @@ impl Cli {
         f(self.screen.lock().screen())
     }
 
+    /// The text that the program printed, with the lines that left its screen.
+    pub fn printed(&self) -> String {
+        super::screen::printed(self.screen.lock().screen_mut())
+    }
+
     /// The bytes go to the queue of the input of the program: the caller does not wait for the
     /// program to read them (S81-33).
     pub fn write(&self, bytes: &[u8]) {

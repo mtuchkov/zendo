@@ -147,7 +147,7 @@ async fn named_in_claude_code(name: &str) -> (std::path::PathBuf, App) {
     named(&mut a, 0).await;
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    tick_until(&mut a, "the first tick of Claude Code", |a| a.terminal_text(0).contains("tick 1"));
+    tick_until(&mut a, "the first tick of Claude Code", |a| a.terminal_printed(0).lines().any(|line| line.trim_end() == "tick 1"));
     (root, a)
 }
 

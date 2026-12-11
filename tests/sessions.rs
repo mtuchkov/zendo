@@ -60,7 +60,7 @@ async fn left_sessions_keep_running() {
     ctrl(&mut a, 'o');
     assert_eq!(a.agent.cli().view(), Some(0), "ctrl-o shows the Claude Code session");
     wait(&mut a, "session 1 counts", |a| counter(a, 0) >= 2);
-    assert!(a.terminal_text(0).contains("--resume s1"), "started with the session ID: {}", a.terminal_text(0));
+    assert!(a.terminal_printed(0).contains("--resume s1"), "started with the session ID: {}", a.terminal_printed(0));
     leave(&mut a);
     assert_eq!(a.agent.cli().view(), None, "alt-q goes back to zendo");
     chat_on(&mut a, 1);

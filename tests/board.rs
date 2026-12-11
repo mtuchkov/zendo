@@ -161,12 +161,12 @@ async fn assign_without_a_target_asks_the_user() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Tick until the screen of Claude Code session 0 shows `text`. The screen scrolls, so the test
-/// looks at each tick.
+/// Tick until Claude Code session 0 printed `text`. The ticks of the mock scroll the screen, so
+/// the test reads also the lines that left it: a late look still finds the text.
 async fn screen(a: &mut App, text: &str) {
     let end = Instant::now() + WITHIN;
-    while !a.terminal_text(0).contains(text) {
-        assert!(Instant::now() < end, "no {text:?} on the screen: {}", a.terminal_text(0));
+    while !a.terminal_printed(0).contains(text) {
+        assert!(Instant::now() < end, "no {text:?} in the text of the terminal: {}", a.terminal_printed(0));
         a.tick();
         tokio::time::sleep(Duration::from_millis(20)).await;
     }

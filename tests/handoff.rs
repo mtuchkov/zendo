@@ -36,7 +36,7 @@ fn answering(a: &App) -> bool {
 
 /// The arguments that the mock command line printed first, also when the screen wrapped them.
 fn args(a: &App) -> String {
-    let text: String = a.terminal_text(0).lines().collect();
+    let text: String = a.terminal_printed(0).lines().collect();
     text.split_once("mock cli:").map(|(_, rest)| rest.split("tick ").next().unwrap_or(rest).to_string()).unwrap_or_default()
 }
 

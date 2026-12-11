@@ -454,13 +454,13 @@ async fn a_fork_goes_on_in_its_own_terminal() {
     ctrl(&mut a, 'o');
     let n = view(&a).expect("the terminal of the fork shows");
     assert!(n >= zendo::core::app::SESSIONS + zendo::session::TERMINALS, "a slot of its own: {n}");
-    wait(&mut a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
-    assert!(a.terminal_text(n).contains(&format!("--resume {id}")), "{}", a.terminal_text(n));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    assert!(a.terminal_printed(n).contains(&format!("--resume {id}")), "{}", a.terminal_printed(n));
     assert_eq!(cli_mcp(&root, n)["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "0-0"]));
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert_eq!(shown(&a), "(fork 0-0)");
     send(&mut a, "hello");
-    wait(&mut a, "the question in the session", |a| a.terminal_text(n).contains("got: hello"));
+    wait(&mut a, "the question in the session", |a| a.terminal_printed(n).contains("got: hello"));
     a.stop_all();
     remove(&[&root, &dir]);
 }
@@ -474,7 +474,7 @@ async fn claude_code_gets_the_server_of_its_own_session() {
     a.open_panel();
     ctrl(&mut a, 'o');
     assert_eq!(view(&a), Some(0));
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("--resume"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("--resume"));
     assert_eq!(cli_mcp(&root, 0)["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "0"]));
     a.stop_all();
     remove(&[&root, &dir]);
@@ -504,7 +504,7 @@ async fn a_fork_in_its_terminal_does_not_close() {
     let (root, dir, mut a) = answered_fork("fork-cli-close").await;
     ctrl(&mut a, 'o');
     let n = view(&a).unwrap();
-    wait(&mut a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     alt(&mut a, 'k');
     assert_eq!(tabs(&a, 0).len(), 1);
@@ -520,7 +520,7 @@ async fn a_new_thread_waits_for_a_fork_in_its_terminal() {
     let (root, dir, mut a) = answered_fork("fork-cli-new-thread").await;
     ctrl(&mut a, 'o');
     let n = view(&a).unwrap();
-    wait(&mut a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     alt(&mut a, 'h');
     a.focus_on(Focus::Claude);
@@ -537,7 +537,7 @@ fn parent_in_claude_code(a: &mut App) -> usize {
     alt(a, 'h');
     ctrl(a, 'o');
     let n = view(a).unwrap();
-    wait(a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
+    wait(a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     n
 }
@@ -572,7 +572,7 @@ async fn a_clear_in_claude_code_closes_the_forks() {
     alt(&mut a, 'h');
     ctrl(&mut a, 'o');
     let n = view(&a).unwrap();
-    wait(&mut a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     // ctrl-l: the mock command line reports the start of a session after `/clear`.
     a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
     wait(&mut a, "the forks close", |a| tabs(a, 0).is_empty());
@@ -604,7 +604,7 @@ async fn a_clear_in_claude_code_closes_side_chats_and_changed_forks() {
     ctrl(&mut a, 'o');
     let n = view(&a).unwrap();
     assert_eq!(n, 0, "the terminal of the thread");
-    wait(&mut a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
     wait(&mut a, "the forks close", |a| tabs(a, 0).is_empty());
     assert!(root.join(".worktrees/0-0/README.txt").exists(), "the worktree stays");
@@ -633,7 +633,7 @@ async fn a_clear_for_claude_code_asks_while_a_fork_has_changes() {
     assert_eq!(info::composer(&a).input().text(), "/clear", "the first press sends nothing");
     key(&mut a, KeyCode::Enter);
     assert!(tabs(&a, 0).is_empty(), "the second press closes the fork");
-    wait(&mut a, "the /clear in the session", |a| a.terminal_text(n).contains("got: /clear"));
+    wait(&mut a, "the /clear in the session", |a| a.terminal_printed(n).contains("got: /clear"));
     a.stop_all();
     remove(&[&root, &dir]);
 }
@@ -645,10 +645,10 @@ async fn a_clear_in_a_fork_goes_to_its_terminal() {
     let (root, dir, mut a) = answered_fork("fork-clear-own-cli").await;
     ctrl(&mut a, 'o');
     let n = view(&a).unwrap();
-    wait(&mut a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     send(&mut a, "/clear");
-    wait(&mut a, "the /clear in the session", |a| a.terminal_text(n).contains("got: /clear"));
+    wait(&mut a, "the /clear in the session", |a| a.terminal_printed(n).contains("got: /clear"));
     assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the tabs of the parent stay");
     a.stop_all();
     remove(&[&root, &dir]);
@@ -662,7 +662,7 @@ async fn a_clear_for_claude_code_closes_the_forks() {
     let n = parent_in_claude_code(&mut a);
     send(&mut a, "/clear");
     assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
-    wait(&mut a, "the /clear in the session", |a| a.terminal_text(n).contains("got: /clear"));
+    wait(&mut a, "the /clear in the session", |a| a.terminal_printed(n).contains("got: /clear"));
     a.stop_all();
     remove(&[&root, &dir]);
 }
@@ -674,11 +674,11 @@ async fn a_fork_in_its_terminal_gets_the_board_there() {
     let (root, dir, mut a) = answered_fork("fork-cli-board").await;
     ctrl(&mut a, 'o');
     let n = view(&a).unwrap();
-    wait(&mut a, "the start of the session", |a| a.terminal_text(n).contains("--resume"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
     let prompts = record(&root, "mock-prompts.json").len();
     // A task: the mock command line ends at the letter q, which a question has in its tag.
     zendo::board::tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
-    wait(&mut a, "the text in the session", |a| a.terminal_text(n).contains("rebase it"));
+    wait(&mut a, "the text in the session", |a| a.terminal_printed(n).contains("rebase it"));
     assert_eq!(record(&root, "mock-prompts.json").len(), prompts, "nothing went to the fork through the agent");
     a.stop_all();
     remove(&[&root, &dir]);
@@ -843,9 +843,9 @@ async fn a_new_conversation_in_codex_closes_the_forks() {
     alt(&mut a, 'h');
     ctrl(&mut a, 'o');
     let n = view(&a).unwrap();
-    wait(&mut a, "the hooks of Codex in the arguments", |a| a.terminal_text(n).contains("hooks.SessionStart="));
+    wait(&mut a, "the hooks of Codex in the arguments", |a| a.terminal_printed(n).contains("hooks.SessionStart="));
     // The hook of the resume ran before the first tick of the mock: zendo took its message.
-    wait(&mut a, "the first tick of the session", |a| a.terminal_text(n).contains("tick 1"));
+    wait(&mut a, "the first tick of the session", |a| a.terminal_printed(n).lines().any(|line| line.trim_end() == "tick 1"));
     looked_again(&mut a, &root, n);
     assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the resume is no new conversation");
     // ctrl-n: the mock command line reports the start of a session of `/new` of Codex.

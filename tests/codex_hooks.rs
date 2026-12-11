@@ -54,10 +54,10 @@ fn config_of(root: &Path) -> zendo::core::app::Config {
     config(root)
 }
 
-/// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows the screen of
-/// session 1.
+/// Tick until `done` holds, at most `WITHIN`; the failure names `what` and shows what the program
+/// of session 1 printed, also the lines that left its screen.
 fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
-    tick_until_told(a, what, done, |a| a.terminal_text(0));
+    tick_until_told(a, what, done, |a| a.terminal_printed(0));
 }
 
 fn flash(a: &App) -> String {
@@ -81,15 +81,15 @@ async fn codex_gets_the_hooks_of_zendo() {
     let (root, config, mut a) = codex_app("codex-hooks-trusted", None);
     zendo::setup::codex_trust::record(&root.join("locks"), &config).unwrap();
     ctrl(&mut a, 'o');
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("resume s1"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("resume s1"));
     assert!(!popup(&a), "no question while the config trusts the hooks");
-    assert!(a.terminal_text(0).contains("hooks.SessionStart="), "{}", a.terminal_text(0));
+    assert!(a.terminal_printed(0).contains("hooks.SessionStart="), "{}", a.terminal_printed(0));
     // The mock command line runs the commands of the hooks of its options, as Codex does.
     typ(&mut a, "w");
     wait(&mut a, "the state waits", |a| a.agent.cli().state(0) == Some(State::Waits));
     typ(&mut a, "i");
     wait(&mut a, "the state idle", |a| a.agent.cli().state(0) == Some(State::Idle));
-    let text = a.terminal_text(0);
+    let text = a.terminal_printed(0);
     assert!(text.contains("hook ran: PermissionRequest") && text.contains("hook ran: Stop"), "{text}");
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -104,7 +104,7 @@ async fn a_popup_asks_to_trust_the_hooks_of_zendo() {
     wait(&mut a, "the question of the trust", popup);
     assert!(!a.agent.cli().running(0), "Codex waits for the answer");
     typ(&mut a, "y");
-    wait(&mut a, "the hooks in the arguments", |a| a.terminal_text(0).contains("hooks.SessionStart="));
+    wait(&mut a, "the hooks in the arguments", |a| a.terminal_printed(0).contains("hooks.SessionStart="));
     assert!(!popup(&a));
     assert!(trusted(&config));
     assert!(std::fs::read_to_string(&config).unwrap().starts_with(USER.trim_end()), "the config of the user stays");
@@ -119,8 +119,8 @@ async fn no_starts_codex_without_the_hooks() {
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
     typ(&mut a, "n");
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("resume s1"));
-    assert!(!a.terminal_text(0).contains("hooks."), "{}", a.terminal_text(0));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("resume s1"));
+    assert!(!a.terminal_printed(0).contains("hooks."), "{}", a.terminal_printed(0));
     assert_eq!(std::fs::read_to_string(&config).unwrap(), USER);
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
@@ -134,13 +134,13 @@ async fn a_record_that_fails_opens_the_review_of_codex() {
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
     typ(&mut a, "y");
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("resume s1"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("resume s1"));
     assert_eq!(std::fs::read_to_string(&config).unwrap(), "model = [\n");
-    assert!(!a.terminal_text(0).contains("hooks."), "{}", a.terminal_text(0));
+    assert!(!a.terminal_printed(0).contains("hooks."), "{}", a.terminal_printed(0));
     assert!(flash(&a).contains("could not record"), "{}", flash(&a));
     let f5 = zendo::session::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
-    wait(&mut a, "the hooks in the F5 terminal", |a| a.terminal_text(f5).contains("mock cli: -c hooks."));
+    wait(&mut a, "the hooks in the F5 terminal", |a| a.terminal_printed(f5).contains("mock cli: -c hooks."));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -156,10 +156,10 @@ async fn trust_in_codex_opens_its_review_in_f5() {
     assert!(flash(&a).contains("trust the hooks of zendo there"), "{}", flash(&a));
     let f5 = zendo::session::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
-    wait(&mut a, "the hooks in the F5 terminal", |a| a.terminal_text(f5).contains("mock cli: -c hooks."));
+    wait(&mut a, "the hooks in the F5 terminal", |a| a.terminal_printed(f5).contains("mock cli: -c hooks."));
     // The hooks of the review run without zendo: their files are none (CODEXCLI-8).
-    wait(&mut a, "the hook files of the F5 terminal", |a| a.terminal_text(f5).contains("hook files: /dev/null /dev/null"));
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("resume s1"));
+    wait(&mut a, "the hook files of the F5 terminal", |a| a.terminal_printed(f5).contains("hook files: /dev/null /dev/null"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("resume s1"));
     a.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -172,14 +172,14 @@ async fn no_is_kept_until_the_trust_changes() {
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
     typ(&mut a, "n");
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("resume s1"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("resume s1"));
     a.stop_all();
     drop(a);
     let mut b = app_on(&root, |m| m);
     ctrl(&mut b, 'o');
-    wait(&mut b, "the start of the session", |b| b.terminal_text(0).contains("resume s1"));
+    wait(&mut b, "the start of the session", |b| b.terminal_printed(0).contains("resume s1"));
     assert!(!popup(&b), "the same state: no popup");
-    assert!(!b.terminal_text(0).contains("hooks."), "{}", b.terminal_text(0));
+    assert!(!b.terminal_printed(0).contains("hooks."), "{}", b.terminal_printed(0));
     b.stop_all();
     drop(b);
     std::fs::write(&config, format!("{USER}\n[hooks.state.\"/<session-flags>/config.toml:stop:0:0\"]\ntrusted_hash = \"sha256:1\"\n")).unwrap();
@@ -212,9 +212,9 @@ async fn after_the_upgrade_of_the_top_bar_zendo_asks_what_it_skipped() {
     }
     wait(&mut b, "the trust in the config of Codex", |_| trusted(&config));
     let f5 = zendo::session::shell(0);
-    wait(&mut b, "the setup in the F5 terminal", |b| b.terminal_text(f5).contains("mock cli: setup fonts"));
+    wait(&mut b, "the setup in the F5 terminal", |b| b.terminal_printed(f5).contains("mock cli: setup fonts"));
     // The F5 shell has a terminal of its own: `zendo setup fonts` gets the one of the popup.
-    wait(&mut b, "the name of the terminal", |b| b.terminal_text(f5).contains("zendo terminal: test-term"));
+    wait(&mut b, "the name of the terminal", |b| b.terminal_printed(f5).contains("zendo terminal: test-term"));
     b.stop_all();
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -250,13 +250,13 @@ async fn a_no_goes_when_codex_trusts_the_hooks() {
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
     typ(&mut a, "n");
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("resume s1"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("resume s1"));
     a.stop_all();
     drop(a);
     zendo::setup::codex_trust::record(&root.join("locks"), &config).unwrap();
     let mut b = again(&root);
     ctrl(&mut b, 'o');
-    wait(&mut b, "the hooks in the arguments", |b| b.terminal_text(0).contains("hooks.SessionStart="));
+    wait(&mut b, "the hooks in the arguments", |b| b.terminal_printed(0).contains("hooks.SessionStart="));
     b.stop_all();
     drop(b);
     std::fs::write(&config, USER).unwrap();
@@ -290,7 +290,7 @@ async fn a_failed_record_asks_again_at_the_next_start() {
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
     typ(&mut a, "y");
-    wait(&mut a, "the start of the session", |a| a.terminal_text(0).contains("resume s1"));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("resume s1"));
     a.stop_all();
     drop(a);
     let mut b = again(&root);

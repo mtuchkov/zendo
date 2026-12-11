@@ -69,7 +69,7 @@ async fn a_claude_code_session_gets_the_server_of_its_session() {
 /// The arguments that the mock command line of session `n` printed, at most `WITHIN`.
 fn wait_args(a: &mut App, n: usize) -> String {
     wait_for("the arguments of the mock command line", || {
-        let text: String = a.terminal_text(n).lines().collect();
+        let text: String = a.terminal_printed(n).lines().collect();
         let args = text.split_once("mock cli:").map(|(_, rest)| rest.split("tick ").next().unwrap_or(rest).to_string());
         args.ok_or_else(|| {
             a.tick();
