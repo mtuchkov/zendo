@@ -27,6 +27,9 @@ part of zendo.
 | [Find: tags and IDs](find-ids.md)            | `#`: tags and requirement IDs in docs and code                |
 | [Find: background](find-background.md)       | search off the UI thread with the ripgrep crates; All merge   |
 | [Find: regex](find-regex.md)                 | `[.*]` and `alt-r` in the find panel and the tree filter      |
+| [Find: code](find-code.md)                   | the text of code, the rules of `[find]`, a file in many modes |
+| [Find: sort](find-sort.md)                   | `[rank]` and `[dir]`, `alt-o`, the limits of rank             |
+| [Find: pages](find-pages.md)                 | the order of the paths, its pages, the walk with no limit     |
 | [Notes repo](notes-repo.md)                  | Notes in a private git repo, in sync between machines         |
 | [Length](length.md)                          | The word limit, the red area, the split with Claude            |
 | [File tree](files/files.md)                  | The files of the repository and their views                   |
