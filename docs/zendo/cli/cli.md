@@ -43,7 +43,8 @@ and `zendo doctor --fix` run the same checks. For each failed check, the command
 and the fix.
 
 **Network.** `zendo setup` and `zendo doctor --fix` use the network only to install a missing
-adapter. `zendo upgrade` and the update suggestion use GitHub; the update suggestion asks GitHub at
+adapter. `zendo init` and `zendo doctor --fix` also use it to install a language server
+that the user chose (LSP-13). `zendo upgrade` and the update suggestion use GitHub; the update suggestion asks GitHub at
 most once a day (CMD-20, ADR 0023). Nothing else uses the network.
 
 ## Architecturally significant requirements

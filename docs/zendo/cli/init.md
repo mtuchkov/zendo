@@ -24,7 +24,10 @@ and commits them:
 - The zendo lines of `.gitignore`, so that git ignores `.zendo/` (STRUCT-18).
 
 [Project structure](../project-structure.md) has these requirements. Init tells the user each
-change that it makes. It writes nothing on the machine and does not call the agent.
+change that it makes. It writes nothing on the machine and does not call the agent, but for one
+thing: in a terminal, it asks for the choice of each language server that the repository needs,
+writes it into the config, and installs the server after an explicit yes ([The choice of a language
+server](../language-server-choice.md), LSP-6, LSP-7).
 
 ## Detailed requirements
 

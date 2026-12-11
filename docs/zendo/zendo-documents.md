@@ -16,6 +16,7 @@ part of zendo.
 | -------------------------------------------- | ------------------------------------------------------------- |
 | [Panes and layouts](panes/panes.md)          | The panes, the two layouts, resizing, hiding; text selection; keys, hints and help |
 | [Notes](notes.md)                            | The note pane: read mode and write mode                       |
+| [Tables](notes-tables.md)                    | Pipe tables and the tables of pandoc |
 | [Write mode](write.md)                       | The live view, hard wrap, the cursor between modes            |
 | [Say it here](say.md)                        | `ctrl-shift-s`: the agent writes an idea at a place in the note |
 | [Notes list and search](notes-list.md)       | Titles, tags, links, the notes list, search                   |
@@ -30,6 +31,8 @@ part of zendo.
 | [Notes repo](notes-repo.md)                  | Notes in a private git repo, in sync between machines         |
 | [Length](length.md)                          | The word limit, the red area, the split with Claude            |
 | [File tree](files/files.md)                  | The files of the repository and their views                   |
+| [Language servers](language-servers.md)      | Plug-ins, the life of a server, failures |
+| [The choice of a language server](language-server-choice.md) | The choice of a repository, init, doctor |
 | [Work, delta and recaps](work.md)            | Visits that count, the delta pane, recaps                     |
 | [Claude](claude.md)                          | The connection to Claude, edits                               |
 | [Agent environment](agent-env.md)            | The environment of the agents: its sources, `.envrc`, worktrees |

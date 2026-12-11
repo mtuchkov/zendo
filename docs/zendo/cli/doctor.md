@@ -32,6 +32,10 @@ itself in `project-structure.toml` (STRUCT-7, STRUCT-11, see
 It also repairs a broken font recipe in an interactive session of the agent (FONT-25, see
 [Font recipe](../fonts-recipe.md)).
 
+**Language servers.** Doctor reports the choice and the server of each language that it finds in
+the repository, and `--fix` installs only a server that the user chose
+([The choice of a language server](../language-server-choice.md), LSP-9 to LSP-11).
+
 **`--live`.** `zendo doctor --live` also sends one short prompt to Claude and shows the answer.
 
 ## Architecturally significant requirements

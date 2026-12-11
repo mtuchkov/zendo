@@ -1,0 +1,103 @@
+---
+status: "approved"
+approved: "2026-12-10"
+revision: "1"
+date: "2026-12-10"
+parent: "zendo.md"
+prev: "files/files.md"
+next: "language-server-choice.md"
+level: "language servers: which program serves which language, when a server runs, what a failed server turns off"
+note: "From the requests of the user on 2026-12-10 in chat: navigation in code as in VS Code through rust-analyzer; the support is pluggable; init and doctor find Rust code and suggest the install; the choice of the user stays for the repository, in the config, where the user can change it later, with no command of its own; doctor names a choice that is off only where cargo is found; the user approved the programs rust-analyzer and rustup, the exception to the rule of no utility for this optional feature, an install by init only after an explicit yes, and the network only for the install; a server that fails starts again at once the first time, then after one minute each time. Approved by the user on 2026-12-10 in chat."
+---
+
+# Language servers
+
+Parent: [zendo](zendo.md). What the user does with a server is in
+[Code navigation](panes/code-navigation.md). The decision is
+[ADR 0036](../architecture/decisions/0036-language-servers-as-plugins.md).
+
+A *language server* is a program that knows the code of one language: where a struct, a trait or a
+variable is defined, where it is used, and its type and documentation. zendo talks to it with the Language Server Protocol.
+zendo works fully without a language server; only code navigation, the hover and
+[comments with markdown](files/files-code-comments.md) need one (LSP-1).
+
+## Plug-ins
+
+A language is an entry of the table `[lsp]` of the config: the program of its server, the files
+that show that a repository has the language, and the command that installs the server.
+
+```toml
+[lsp.rust]                                  # built into zendo; a table here changes it
+command = ["rust-analyzer"]
+detect = ["Cargo.toml"]                     # a file of this name that git does not ignore
+install = ["rustup", "component", "add", "rust-analyzer"]
+```
+
+zendo has the entry `rust` built in. A new entry, as `[lsp.go]` with `gopls`, adds a language with
+no change of zendo (LSP-2). `[lsp]` is a setting as any other: a profile file can set it
+([The file of a profile](profile-files.md), PROFILE-11).
+
+## The choice of a repository
+
+For each language that zendo finds in a repository, the repository has a *choice*: on, off, or not
+asked yet. zendo starts no server of a language whose choice is not on (LSP-3). `zendo init` asks
+for it and writes it into the config, the user changes it there later, and `zendo doctor` reports
+it: [The choice of a language server](language-server-choice.md).
+
+## The life of a server
+
+A server starts when the user first asks it for a place in a file of its language, in the checkout
+of the active agent session: one server for each checkout, as each worktree has its own code. While
+it reads the code, it shows its progress ([Code navigation](panes/code-navigation.md)). A server that
+nobody asks for some minutes stops, and zendo keeps only a few servers at a time, so many worktrees
+do not take the memory of the machine (LSP-15). zendo stops each server when it quits.
+
+In write mode the server gets the text of the note pane, not the file on disk, so a place in a
+changed file is right before the save (LSP-17).
+
+A server that is missing or fails turns off the navigation of its language only; zendo says so once
+in the flash line, and every other part works (LSP-4). zendo starts a server that ends or stops
+answering again: the first time at once, then one minute after each next failure, for as long as
+the run lasts. Meanwhile the right end of the tab row shows when the next start comes, such as
+`rust-analyzer: starts again in 42 s` (LSP-16).
+
+## Architecturally significant requirements
+
+| ID    | Pattern    | Requirement | Source |
+| ----- | ---------- | ----------- | ------ |
+| LSP-1 | Ubiquitous | The system shall need a language server for code navigation, the hover and the comments with markdown only, and shall do every other feature without one. | User, 2026-12-10 |
+| LSP-2 | Optional   | Where the config has a table `[lsp.<lang>]`, the system shall use its program as the server of that language and its files to find the language, with no change of zendo. | User, 2026-12-10 |
+| LSP-3 | State      | While the choice of a repository for a language is not on, the system shall start no server of that language in any checkout of the repository. | User, 2026-12-10 |
+| LSP-4 | Unwanted   | If the server of a language is missing, does not answer or fails, then the system shall turn off the code navigation of that language only, say so once, and keep every other feature. | FAIL-1 |
+
+### Acceptance tests
+
+The tests use a mock language server, a program of the tests that answers the Language Server
+Protocol with fixed places.
+
+**`a_repository_with_the_choice_off_starts_no_server`** (mock agent; verifies LSP-3)
+
+- Given a repository with `Cargo.toml`, the choice of `rust` off, and the mock server as `rust`.
+- When the user opens `src/main.rs` and ctrl-clicks a name.
+- Then the mock server does not start, and zendo opens nothing.
+
+**`a_new_language_comes_from_the_config`** (mock agent; verifies LSP-1, LSP-2)
+
+- Given a config with `[lsp.toy]` whose `command` is the mock server and `detect` is `toy.json`, a
+  repository with `toy.json` and `a.toy`, and the choice of `toy` on.
+- When the user ctrl-clicks a name in `a.toy`.
+- Then zendo opens the place that the mock server gives.
+
+**`a_failed_server_turns_off_only_navigation`** (mock agent; verifies LSP-4)
+
+- Given the choice of `rust` on and a `command` that does not exist.
+- When the user ctrl-clicks a name in `src/main.rs`, then sends a question to the agent.
+- Then the flash line says once that the server is missing, and the agent gets the question.
+
+## Detailed requirements
+
+| ID     | Pattern | Requirement | Source |
+| ------ | ------- | ----------- | ------ |
+| LSP-15 | Event | When a server gets no request for some minutes, or a new server would pass the limit of servers that run at a time, the system shall stop the server that was used the longest time ago. | Design |
+| LSP-16 | Unwanted | If a server ends or stops answering, then the system shall start it again at once the first time, and one minute after each next failure, and show the time of the next start at the right end of the tab row. | User, 2026-12-10 |
+| LSP-17 | State | While a file is in write mode, the system shall give its server the text of the note pane in place of the file on disk. | Design |

@@ -5,6 +5,7 @@ revision: "1"
 date: "2026-12-03"
 parent: "panes.md"
 prev: "links.md"
+next: "code-navigation.md"
 level: "jumps inside the open document: a link to a place of it, the back button, the way back"
 note: "From the request of the user on 2026-12-03 in chat: a link to a place inside the document that is open moves there, and a clickable button at the left side of the read view leads back. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
 ---
