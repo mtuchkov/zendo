@@ -1,0 +1,123 @@
+//! The open base window: its field, the local branches, the selection and what it does now
+//! (FILES-92 to FILES-95, FILES-99).
+use super::{Label, Out};
+use crate::docs::tree::base::Ask;
+use crate::text::field::Field;
+
+/// What the window does now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Stage {
+    /// The user types and picks.
+    Pick,
+    /// Git checks this name, or fetches it from `origin`.
+    Wait { name: String, fetch: bool },
+    /// The name is no branch here: fetch it from `origin`? (FILES-94)
+    Ask(String),
+    /// What went wrong; the base stays (FILES-95, FILES-99).
+    Failed(String),
+}
+
+/// The open window.
+#[derive(Clone, Debug)]
+pub struct Window {
+    pub(super) label: Label,
+    pub(super) field: Field,
+    /// The local branches; none while git reads them.
+    pub(super) branches: Option<Vec<String>>,
+    /// Why the branches did not come (FILES-95).
+    pub(super) note: Option<String>,
+    pub(super) sel: usize,
+    /// The user moved the selection since the last change of the text (FILES-93).
+    pub(super) moved: bool,
+    pub(super) stage: Stage,
+}
+
+impl Window {
+    pub(super) fn new(label: Label) -> Self {
+        Self { label, field: Field::new(""), branches: None, note: None, sel: 0, moved: false, stage: Stage::Pick }
+    }
+
+    /// The branches that match the text, without regard to case (FILES-92).
+    pub fn rows(&self) -> Vec<&str> {
+        let text = self.field.text().trim().to_lowercase();
+        self.branches.iter().flatten().filter(|b| b.to_lowercase().contains(&text)).map(String::as_str).collect()
+    }
+
+    /// Git still reads the branches.
+    pub fn loading(&self) -> bool {
+        self.branches.is_none()
+    }
+
+    /// Why the branches did not come.
+    pub fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
+
+    pub fn selected(&self) -> usize {
+        self.sel
+    }
+
+    pub fn stage(&self) -> &Stage {
+        &self.stage
+    }
+
+    pub fn field(&self) -> &Field {
+        &self.field
+    }
+
+    pub fn dir(&self) -> &std::path::Path {
+        &self.label.dir
+    }
+
+    /// The name that enter takes (FILES-93): the typed name when it is a branch; else the selected
+    /// row when the user moved the selection or typed nothing; else, or with no row, the typed name.
+    pub(super) fn chosen(&self) -> Option<String> {
+        let text = self.field.text().trim();
+        if self.branches.iter().flatten().any(|b| b == text) {
+            return Some(text.to_string());
+        }
+        let row = (self.moved || text.is_empty()).then(|| self.rows().get(self.sel).map(|r| r.to_string())).flatten();
+        row.or_else(|| (!text.is_empty()).then(|| text.to_string()))
+    }
+
+    /// The selected row goes into the field (`tab`).
+    pub(super) fn complete(&mut self) {
+        if let Some(row) = self.rows().get(self.sel).map(|r| r.to_string()) {
+            self.field.set(&row);
+            (self.sel, self.moved) = (0, false);
+        }
+    }
+
+    /// The selection moves one row down or up.
+    pub(super) fn step(&mut self, down: bool) {
+        let rows = self.rows().len();
+        if rows == 0 {
+            return;
+        }
+        let last = rows - 1;
+        self.sel = if down { (self.sel + 1).min(last) } else { self.sel.saturating_sub(1) };
+        self.moved = true;
+    }
+
+    /// The text changed: the selection starts again at the first row.
+    pub(super) fn typed(&mut self) {
+        (self.sel, self.moved) = (0, false);
+    }
+
+    /// Git checks `name`.
+    pub(super) fn check(&mut self, name: String) -> Vec<Out> {
+        self.stage = Stage::Wait { name: name.clone(), fetch: false };
+        vec![Out::Ask(Ask::Check { root: self.label.root.clone(), dir: self.label.dir.clone(), name })]
+    }
+
+    /// Git fetches `name` from `origin`.
+    pub(super) fn fetch(&mut self, name: String) -> Out {
+        self.stage = Stage::Wait { name: name.clone(), fetch: true };
+        Out::Ask(Ask::Fetch { root: self.label.root.clone(), dir: self.label.dir.clone(), name })
+    }
+
+    /// The window waits for the check (`fetch` false) or the fetch of `name` in `dir`.
+    pub(super) fn waits(&self, dir: &std::path::Path, name: &str, fetch: bool) -> bool {
+        self.label.dir == dir && self.stage == Stage::Wait { name: name.to_string(), fetch }
+    }
+}

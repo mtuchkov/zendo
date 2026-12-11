@@ -104,6 +104,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         quit: false,
         font_tip: Default::default(),
         rekey: Default::default(),
+        base_pick: Default::default(),
         tips: crate::core::tips::Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),
         overlays: Default::default(),
         find_back: None,

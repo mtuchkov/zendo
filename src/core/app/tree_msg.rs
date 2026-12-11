@@ -55,6 +55,8 @@ pub enum Msg {
     Scroll { up: bool, n: usize },
     /// The moves that zendo made before this run come from the state (FILES-87).
     OwnMoves(Vec<(PathBuf, PathBuf)>),
+    /// The user chose the base `name` of the worktree changed view of the checkout `dir` (FILES-93).
+    SetBase { dir: PathBuf, name: String },
 }
 
 /// What the file tree tells its parent.
@@ -95,6 +97,7 @@ impl Files {
                 self.set_own_moves(moves);
                 None
             }
+            Msg::SetBase { dir, name } => self.set_base(dir, name).map(Out::Ask),
             Msg::Scanned { answer, now } => self.tree_scanned(*answer, now).then_some(Out::Changed),
             Msg::ApplyView { saved, all } => {
                 self.apply_tree_view(&saved, all);
@@ -170,7 +173,7 @@ impl Files {
                 None
             }
             // `tree_update` takes these.
-            Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::OwnMoves(_) | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
+            Msg::Scan { .. } | Msg::ScanIn { .. } | Msg::ScanAgain | Msg::OwnMoves(_) | Msg::SetBase { .. } | Msg::Scanned { .. } | Msg::ApplyView { .. } | Msg::FirstViewRow => None,
             Msg::FollowAgain | Msg::FollowCurrent | Msg::FollowAtLook | Msg::RevealCurrent | Msg::Reveal(_) | Msg::Fit { .. } => None,
         };
         out.into_iter().collect()

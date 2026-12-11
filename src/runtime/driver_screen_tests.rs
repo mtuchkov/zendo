@@ -32,13 +32,14 @@ fn the_view_calls_no_renderer() {
         a.open_file(file);
         assert!(drawn(&a, text).contains(text), "the file shows: {text}");
     }
-    // The delta pane of the note: the diff with git HEAD, where the note is new, comes with a
+    // The delta pane of the note: the diff with git HEAD (WORK-17), where the note is new, comes with a
     // command into the cache of the view, and the draw shows its rows.
     a.open_file(note);
     a.step(crate::core::work::toggle_delta);
     a.send(crate::core::app::Msg::Frame);
     a.send(crate::core::app::Msg::Frame);
     let shown = drawn(&a, "the delta pane");
-    assert!(shown.contains("vs git HEAD") && shown.contains("1 + # A"), "the delta pane shows the diff: {shown}");
+    // WORK-17: the test repository has no base for the worktree: the delta compares with git HEAD.
+    assert!(shown.contains("vs git HEAD (no worktree base") && shown.contains("1 + # A"), "the delta pane shows the diff: {shown}");
     let _ = std::fs::remove_dir_all(&root);
 }

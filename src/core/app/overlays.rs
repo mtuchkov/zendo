@@ -29,6 +29,8 @@ pub enum Overlay {
     WorktreeConfirm,
     /// The question or the field of a file action in the status bar (FILES-30).
     FilePrompt,
+    /// The base window of the worktree changed view (FILES-91).
+    BasePick,
 }
 
 /// The panel that has the keys (ACTIVE-1): the top overlay, else the pane in focus.
@@ -110,11 +112,12 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 9] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 10] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
         (Overlay::FilePrompt, app.docs.files().prompt().is_some()),
+        (Overlay::BasePick, app.base_pick.window().is_some()),
         (Overlay::Float, app.docs.writer().float().is_some()),
         (Overlay::MusicQuestion, app.music.asking),
         (Overlay::Tips, app.tips.open()),

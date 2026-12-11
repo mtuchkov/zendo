@@ -3,33 +3,10 @@
 use super::{ENGAGED, Latest, Ticket, Visit};
 use std::path::PathBuf;
 
-/// What the delta compares the note with (WORK-6).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Base {
-    /// The text at the end of your last visit that counted as work.
-    #[default]
-    LastVisit,
-    GitHead,
-    /// The last commit of the branch `main`.
-    Main,
-}
-
-impl Base {
-    /// The base that the action `delta.base` switches to.
-    pub fn next(self) -> Self {
-        match self {
-            Self::LastVisit => Self::GitHead,
-            Self::GitHead => Self::Main,
-            Self::Main => Self::LastVisit,
-        }
-    }
-
-    /// The commit whose text the delta reads: `main` for its base, else git HEAD, which also
-    /// stands in for a last visit that is not saved yet.
-    pub fn commit(self) -> Self {
-        if self == Self::Main { Self::Main } else { Self::GitHead }
-    }
-}
+#[path = "work_base.rs"]
+mod base;
+pub use base::Base;
+use base::Of;
 
 #[derive(smart_default::SmartDefault)]
 pub struct Work {
@@ -39,11 +16,13 @@ pub struct Work {
     visit: Option<Visit>,
     /// The file of the delta pane in a commit, git HEAD or `main`: the commit, its path, and its
     /// text there; none: a new file.
-    head: Latest<Option<(Base, String, Option<String>)>>,
+    head: Latest<Option<(Of, String, crate::docs::tree::base::AtBase)>>,
     /// The commit and the path whose text the model asked for last.
-    head_asked: Option<(Base, String)>,
+    head_asked: Option<(Of, String)>,
     /// The commit of the last ask, whose ticket is the one that waits.
-    head_commit: Base,
+    head_commit: Of,
+    /// The choices of the base of a worktree so far (WORK-16).
+    base_moves: u64,
     /// The texts of git HEAD that came: the identity of the last one in the key of the diff.
     head_reads: u64,
     /// The key of the input of the diff that the runtime makes now: one at a time (ASYNC-4).
@@ -127,15 +106,37 @@ impl Work {
     /// What the delta compares the note with.
     /// The text of `rel` in git HEAD, when the runtime told it: none inside for a new file.
     pub fn head_of(&self, rel: &str) -> Option<&Option<String>> {
+        self.head_read_of(rel).map(|read| &read.text)
+    }
+
+    /// What the runtime told about the base of `rel` with its text: its name, or why it is missing
+    /// (WORK-15, WORK-17).
+    pub fn head_said(&self, rel: &str) -> Option<&crate::docs::tree::base::BaseSaid> {
+        self.head_read_of(rel).map(|read| &read.said)
+    }
+
+    fn head_read_of(&self, rel: &str) -> Option<&crate::docs::tree::base::AtBase> {
+        let commit = self.of();
+        self.head.value().as_ref().filter(|(c, of, _)| *c == commit && of == rel).map(|(_, _, read)| read)
+    }
+
+    /// The commit of the base now; for the base of the worktree, with the choice that it counts
+    /// from (WORK-16).
+    fn of(&self) -> Of {
         let commit = self.delta_base.commit();
-        self.head.value().as_ref().filter(|(c, of, _)| *c == commit && of == rel).map(|(_, _, text)| text)
+        (commit, if commit == Base::Worktree { self.base_moves } else { 0 })
+    }
+
+    /// The user chose another base of a worktree: the delta reads it again (WORK-16).
+    fn base_moved(&mut self) {
+        self.base_moves += 1;
     }
 
     /// A ticket to ask for the text of `rel` in the commit of the base, git HEAD or `main`, when
     /// the model did not ask for it yet.
     /// The ask that it replaces, whose ticket comes too, is cancelled (TICKET-6).
     fn ask_head(&mut self, rel: &str) -> Option<(Ticket, Option<Ticket>)> {
-        let asked = (self.delta_base.commit(), rel.to_string());
+        let asked = (self.of(), rel.to_string());
         if self.head_asked.as_ref() == Some(&asked) {
             return None;
         }
@@ -160,8 +161,8 @@ impl Work {
         self.head_asked = None;
     }
 
-    fn head_read(&mut self, ticket: Ticket, rel: String, text: Option<String>) {
-        if self.head.resolve(ticket, Some((self.head_commit, rel, text))) {
+    fn head_read(&mut self, ticket: Ticket, rel: String, read: crate::docs::tree::base::AtBase) {
+        if self.head.resolve(ticket, Some((self.head_commit, rel, read))) {
             self.head_reads += 1;
         }
     }

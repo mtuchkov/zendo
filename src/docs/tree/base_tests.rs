@@ -1,0 +1,217 @@
+//! The base of the worktree changed view in real git repositories (FILES-91 to FILES-97, WORK-14).
+use super::*;
+use std::path::PathBuf;
+
+fn git(dir: &Path, args: &[&str]) {
+    out(dir, args);
+}
+
+/// Run git in `dir`, as a test user: its output.
+fn out(dir: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(dir).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// A folder of the test of its own; a run that stopped before leaves nothing behind.
+fn folder(name: &str) -> PathBuf {
+    let d = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-tree-base-{name}-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// A repository on `main` with `a.md`, and the branch `topic` with one more commit that changes it.
+fn repo(name: &str) -> PathBuf {
+    let d = folder(name);
+    git(&d, &["init", "-q", "-b", "main"]);
+    std::fs::write(d.join("a.md"), "# a\n").unwrap();
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-q", "-m", "one"]);
+    git(&d, &["branch", "topic"]);
+    git(&d, &["checkout", "-q", "topic"]);
+    std::fs::write(d.join("a.md"), "# a\n\ntopic\n").unwrap();
+    git(&d, &["commit", "-q", "-am", "topic"]);
+    d
+}
+
+// FILES-91, FILES-92: the window lists the local branches.
+#[test]
+fn the_local_branches_are_listed() {
+    let d = repo("list");
+    assert_eq!(branches(&d).unwrap(), ["main", "topic"]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-93, FILES-94: a local branch, a ref of a remote and a tag name a commit, as their full
+// ref; a valid branch name that names none can come from origin.
+#[test]
+fn a_name_is_a_branch_or_a_missing_branch() {
+    let d = repo("check");
+    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
+    git(&d, &["tag", "-a", "-m", "v", "v1", "main"]);
+    assert_eq!(check(&d, "main"), Found::Commit("refs/heads/main".into()));
+    assert_eq!(check(&d, "origin/main"), Found::Commit("refs/remotes/origin/main".into()));
+    assert_eq!(check(&d, "v1"), Found::Commit("refs/tags/v1".into()));
+    assert_eq!(check(&d, "elsewhere"), Found::Missing);
+    assert_eq!(check(&d, "abc123"), Found::Missing, "a short hex is a valid branch name");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-99: an option of git, a name that is no valid branch name, a rev expression and a full
+// commit id are no branch: no check of a commit and no fetch.
+#[test]
+fn a_rev_expression_or_an_invalid_name_is_no_branch() {
+    let d = repo("invalid");
+    let id = super::super::worktree::base(&d, Some("main")).unwrap();
+    for name in ["-x", "a..b", "HEAD~1", "HEAD", "@{-1}", "main^", id.as_str(), ""] {
+        assert_eq!(check(&d, name), Found::Invalid, "{name}");
+        assert!(fetch(&d, name).is_err_and(|e| e.contains("not a branch")), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-97: with no choice, a worktree counts from `main`, and the main checkout from `origin/main`
+// where it is there, else from `main` (FILES-81).
+#[test]
+fn no_choice_counts_from_main_or_origin_main() {
+    let d = repo("default");
+    git(&d, &["worktree", "add", "-q", ".worktrees/1", "-b", "agent", "topic"]);
+    assert_eq!(super::super::worktree::default_base(&d.join(".worktrees/1")), "main");
+    assert_eq!(super::super::worktree::default_base(&d), "main", "no origin/main");
+    git(&d, &["update-ref", "refs/remotes/origin/main", "main"]);
+    assert_eq!(super::super::worktree::default_base(&d), "origin/main");
+    assert_eq!(super::super::worktree::default_base(&d.join(".worktrees/1")), "main", "a worktree keeps main");
+    let names = |c: Vec<super::super::worktree::Change>| c.into_iter().map(|c| c.rel.display().to_string()).collect::<Vec<_>>();
+    assert_eq!(names(super::super::worktree::changes(&d.join(".worktrees/1"), None).unwrap()), ["a.md"]);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-94: a branch that only `origin` has is fetched into a local branch of the same name.
+// FILES-98: the fetch changes no file of the checkout, no other branch, and brings no tag.
+// FILES-95: a branch that `origin` does not have either gives the error of git.
+#[test]
+fn a_branch_of_origin_is_fetched_into_a_local_branch() {
+    let d = folder("fetch");
+    let origin = d.join("origin");
+    let clone = d.join("clone");
+    std::fs::create_dir_all(&origin).unwrap();
+    git(&origin, &["init", "-q", "-b", "main"]);
+    std::fs::write(origin.join("a.md"), "# a\n").unwrap();
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-q", "-m", "one"]);
+    git(&d, &["clone", "-q", "origin", "clone"]);
+    git(&origin, &["checkout", "-q", "-b", "far"]);
+    std::fs::write(origin.join("far.md"), "# far\n").unwrap();
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-q", "-m", "far"]);
+    git(&origin, &["tag", "t-far"]);
+    git(&origin, &["checkout", "-q", "main"]);
+    std::fs::write(origin.join("a.md"), "# a\n\nmoved on\n").unwrap();
+    git(&origin, &["commit", "-q", "-am", "main moves"]);
+    std::fs::write(clone.join("a.md"), "# a\n\nmine, not committed\n").unwrap();
+    let refs = |dir: &Path| out(dir, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+    let before = refs(&clone);
+    assert_eq!(check(&clone, "far"), Found::Missing);
+    fetch(&clone, "far").unwrap();
+    assert_eq!(check(&clone, "far"), Found::Commit("refs/heads/far".into()));
+    let after = refs(&clone);
+    let new: Vec<&str> = after.lines().filter(|l| !before.lines().any(|b| b == *l)).collect();
+    assert_eq!(new.len(), 1, "only the new branch: {new:?}");
+    assert!(new[0].starts_with("refs/heads/far "), "{new:?}");
+    assert!(before.lines().all(|b| after.lines().any(|l| l == b)), "no other ref moved: {after}");
+    assert!(!after.contains("refs/tags/"), "no tag came: {after}");
+    assert_eq!(std::fs::read_to_string(clone.join("a.md")).unwrap(), "# a\n\nmine, not committed\n");
+    assert!(!clone.join("far.md").exists(), "the checkout keeps its files");
+    assert!(!clone.join(".git/FETCH_HEAD").exists(), "no FETCH_HEAD");
+    let failed = fetch(&clone, "nowhere").unwrap_err();
+    assert!(failed.contains("nowhere"), "the error of git: {failed}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-93: the changes count from the merge base of HEAD and the chosen branch.
+#[test]
+fn the_changes_count_from_the_chosen_branch() {
+    let d = repo("changes");
+    let names = |c: Vec<super::super::worktree::Change>| c.into_iter().map(|c| c.rel.display().to_string()).collect::<Vec<_>>();
+    assert_eq!(names(super::super::worktree::changes(&d, Some("main")).unwrap()), ["a.md"]);
+    assert!(super::super::worktree::changes(&d, Some("topic")).unwrap().is_empty(), "no change against its own branch");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-93: the recap of the worktree diffs against the chosen base too.
+#[test]
+fn the_recap_diff_counts_from_the_chosen_branch() {
+    let d = repo("recap");
+    assert!(super::super::worktree::diff(&d, 100_000, Some("refs/heads/main")).contains("+topic"));
+    assert!(super::super::worktree::diff(&d, 100_000, Some("refs/heads/topic")).is_empty());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// WORK-14, WORK-15: the text of a file at the merge base of HEAD and the base, with the name of
+// the base; WORK-6: at a branch. A commit without the file gives no text.
+#[test]
+fn the_text_at_the_base_is_read() {
+    let d = repo("text");
+    let at = |rev: Rev| read_at(&d, "a.md", &rev);
+    let text = |rev: Rev| at(rev).text;
+    assert_eq!(text(Rev::MergeBase(Some("refs/heads/main".into()))).as_deref(), Some("# a\n"));
+    assert_eq!(text(Rev::MergeBase(Some("topic".into()))).as_deref(), Some("# a\n\ntopic\n"));
+    let default = at(Rev::MergeBase(None));
+    assert_eq!(default.text.as_deref(), Some("# a\n"));
+    assert_eq!(default.said, BaseSaid { base: Some("main".into()), missing: None, unread: None }, "the default base: main");
+    assert_eq!(text(Rev::Branch("main".into())).as_deref(), Some("# a\n"));
+    let none = read_at(&d, "nowhere.md", &Rev::MergeBase(None));
+    assert_eq!(none, AtBase { text: None, said: BaseSaid { base: Some("main".into()), missing: None, unread: None } }, "no file at the base");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// WORK-15, WORK-17: a branch of a base that the repository does not have is not read, with why;
+// only a commit that is there without the file gives a new file.
+#[test]
+fn a_base_branch_that_is_not_there_is_not_read() {
+    let d = repo("no-origin");
+    let read = read_at(&d, "a.md", &Rev::Branch("origin/main".into()));
+    assert_eq!(read.text, None);
+    assert!(read.said.unread.as_deref().is_some_and(|why| why.contains("origin/main")), "{read:?}");
+    let new = read_at(&d, "new.md", &Rev::Branch("main".into()));
+    assert_eq!((new.text, new.said.unread), (None, None), "a new file");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// WORK-17: with no base to find, the text is that of git HEAD, and the answer says why.
+#[test]
+fn a_missing_base_gives_the_text_of_head() {
+    let d = repo("missing");
+    git(&d, &["branch", "-m", "main", "trunk"]);
+    let read = read_at(&d, "a.md", &Rev::MergeBase(None));
+    assert_eq!(read.text.as_deref(), Some("# a\n\ntopic\n"), "the text of HEAD");
+    assert!(read.said.missing.as_deref().is_some_and(|m| m.contains("main") && !m.starts_with("fatal")), "{read:?}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// FILES-93, FILES-96, FILES-97: the tree keeps the chosen base of each checkout; without one, the
+// head names the base of the last answer of git.
+#[test]
+fn the_tree_keeps_a_base_for_each_checkout() {
+    let mut t = Tree::default();
+    assert_eq!(t.base_of(Path::new(".worktrees/1")), None);
+    t.set_base(PathBuf::from(".worktrees/1"), "refs/heads/topic".into());
+    assert_eq!(t.base_of(Path::new(".worktrees/1")), Some("refs/heads/topic"));
+    assert_eq!(t.base_name(Path::new(".worktrees/1")), Some("topic"), "the head names the branch");
+    assert_eq!(t.base_of(Path::new("")), None, "the main checkout keeps its own");
+    t.drop_changes();
+    assert_eq!(t.base_of(Path::new(".worktrees/1")), Some("refs/heads/topic"), "a new view keeps the choice");
+}
+
+// FILES-93: a new base of a checkout that the view does not show keeps the rows that show; a new
+// base of the checkout that shows lists its changes again.
+#[test]
+fn a_new_base_of_another_checkout_keeps_the_rows() {
+    let mut t = Tree { view: crate::docs::tree::View::WorktreeChanged, worktree: Some(".worktrees/1".into()), files: vec![".worktrees/1/a.md".into()], ..Tree::default() };
+    assert!(!t.set_base(".worktrees/2".into(), "refs/heads/topic".into()), "not the checkout that shows");
+    assert_eq!(t.files, [PathBuf::from(".worktrees/1/a.md")]);
+    assert_eq!(t.base_of(Path::new(".worktrees/2")), Some("refs/heads/topic"));
+    assert!(t.set_base(".worktrees/1".into(), "refs/heads/topic".into()));
+    assert!(t.files.is_empty(), "the rows of the old base go");
+}

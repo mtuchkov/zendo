@@ -19,13 +19,16 @@ pub enum Msg {
     /// The screen shows the delta: `max` is the last first row of its text, and the scroll stays
     /// in the text.
     Fit(usize),
-    /// The next base: the last visit, git HEAD or `main` (WORK-6).
+    /// The next base: the base of the worktree, the last visit, git HEAD, `main` or `origin/main`
+    /// (WORK-6).
     SwitchBase,
+    /// The user chose another base of a worktree (WORK-16).
+    BaseMoved,
     /// Ask for the text of `rel` in git HEAD, when it was not asked yet; ask again after a look.
     AskHead(String),
     HeadAgain,
     /// The text of `rel` in git HEAD came for `ticket`; none: a new file.
-    HeadRead { ticket: Ticket, rel: String, text: Option<String> },
+    HeadRead { ticket: Ticket, rel: String, read: crate::docs::tree::base::AtBase },
     /// The model asked for the diff of the input with this key; the diff came into the cache.
     AskedDiff(u64),
     /// A diff came; the cache of the view keeps the diffs with these keys. A diff failed.
@@ -88,6 +91,10 @@ impl Work {
                 self.switch_base();
                 None
             }
+            Msg::BaseMoved => {
+                self.base_moved();
+                None
+            }
             Msg::AskHead(rel) => {
                 let Some((ticket, replaced)) = self.ask_head(&rel) else { return Vec::new() };
                 return replaced.map(Out::Cancel).into_iter().chain([Out::Head { rel, ticket, commit: self.base().commit() }]).collect();
@@ -96,8 +103,8 @@ impl Work {
                 self.head_again();
                 None
             }
-            Msg::HeadRead { ticket, rel, text } => {
-                self.head_read(ticket, rel, text);
+            Msg::HeadRead { ticket, rel, read } => {
+                self.head_read(ticket, rel, read);
                 None
             }
             Msg::AskedDiff(key) => {

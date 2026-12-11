@@ -33,6 +33,7 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         Overlay::Conflict => super::conflict::conflict_rect(app, &t, screen),
         Overlay::WorktreeConfirm => super::overlays::confirm_rect(app, &t, screen),
         Overlay::FilePrompt => rows.map_or(Rect::default(), |rows| rows.status),
+        Overlay::BasePick => super::base_pick::base_pick_rect(app, screen),
         Overlay::ChipView => chat_area(rows).and_then(|chat| super::chip_view::chip_view_rect(app, chat)).unwrap_or_default(),
     }
 }

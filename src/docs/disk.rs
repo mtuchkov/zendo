@@ -138,6 +138,8 @@ pub enum Source {
     Head { root: PathBuf, rel: String },
     /// The document `doc`, from the root, in the last commit of `main` (FILES-48).
     Main { root: PathBuf, doc: String },
+    /// The file `rel`, from the root, in the commit `rev` of its checkout (WORK-6, WORK-14).
+    At { root: PathBuf, rel: String, rev: crate::docs::tree::base::Rev },
 }
 
 /// The text of the file `path`, read under its lock in `locks`, so that a write of zendo is not
@@ -149,10 +151,7 @@ fn text_of(locks: &Path, path: &Path) -> Option<String> {
 /// The text of `source`; none when there is no such file or commit. Git runs as a process; a file
 /// is read under its lock in `locks`.
 pub fn read(locks: &Path, source: &Source) -> Option<String> {
-    let show = |dir: &Path, spec: String| {
-        let out = std::process::Command::new("git").args(["show", &spec]).current_dir(dir).stderr(std::process::Stdio::null()).output().ok()?;
-        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-    };
+    let show = |dir: &Path, spec: String| show(dir, &spec);
     match source {
         Source::File(path) => text_of(locks, path),
         Source::IsFile(path) => path.is_file().then(String::new),
@@ -161,7 +160,18 @@ pub fn read(locks: &Path, source: &Source) -> Option<String> {
             None => show(root, format!("HEAD:{rel}")),
         },
         Source::Main { root, doc } => show(root, format!("main:{doc}")),
+        Source::At { root, rel, rev } => crate::docs::tree::base::at_base(root, rel, rev).text,
     }
+}
+
+/// The text of `spec` (`commit:path`) in the repository of `dir`; none when there is no such file
+/// or commit. A spec that starts with `-` would be an option of git: none.
+pub(crate) fn show(dir: &Path, spec: &str) -> Option<String> {
+    if spec.starts_with('-') {
+        return None;
+    }
+    let out = std::process::Command::new("git").args(["show", spec]).current_dir(dir).stderr(std::process::Stdio::null()).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// The last commit that changed the file `rel`, from the root: its id, date, message and diff,

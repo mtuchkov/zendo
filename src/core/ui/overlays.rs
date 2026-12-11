@@ -226,7 +226,8 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::Float if pass == super::Pass::Front => {}
             Overlay::Float => continue,
             // The chip window and the popup of a worktree belong to the screen behind a float.
-            Overlay::ChipView | Overlay::WorktreeConfirm if pass == super::Pass::Front => continue,
+            Overlay::ChipView | Overlay::WorktreeConfirm | Overlay::BasePick if pass == super::Pass::Front => continue,
+            Overlay::BasePick => super::base_pick::draw_base_pick(f, app, fr, &theme, r),
             Overlay::ChipView => draw_chip_view(f, app, fr, &theme, r),
             Overlay::WorktreeConfirm => draw_confirm(f, app, &theme, r),
             // The status bar draws the question of a file action in its line.

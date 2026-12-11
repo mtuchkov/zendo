@@ -174,6 +174,7 @@ struct Node {
     files: Vec<String>,
 }
 
+pub mod base;
 mod changes;
 mod fold;
 mod notes;

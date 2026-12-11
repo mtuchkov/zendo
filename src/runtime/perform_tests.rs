@@ -428,3 +428,13 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     let tips = crate::atomic::meet_halfway_for(&context.locks, &config, (Some(b"tip"), theirs.as_bytes()), pause, || perform(Cmd::LoadTips { config: config.clone(), profile: None }, &context));
     assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");
 }
+
+// FILES-93: the diff of the recap of a worktree comes back with the name of the base that it was
+// asked against, for the prompt of the recap.
+#[test]
+fn the_recap_diff_keeps_the_name_of_its_base() {
+    let dir = folder("recap-base");
+    let answer = one(&dir, Cmd::WorktreeDiff { root: dir.clone(), wt: "none".into(), base: Some("refs/heads/topic".into()), name: "topic".into() });
+    assert!(matches!(&answer, Msg::WorktreeDiff { name, .. } if name == "topic"), "{answer:?}");
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}

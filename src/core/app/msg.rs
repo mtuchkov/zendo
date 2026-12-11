@@ -83,6 +83,9 @@ pub enum Msg {
     OpenedOutside { target: String, failure: Option<String> },
     /// A text that the core asked for; none when there is no such file or commit.
     WasRead { why: Why, text: Option<String> },
+    /// The text of the file `rel` at a base of the delta for the read `ticket`, with what the base
+    /// was (WORK-15, WORK-17).
+    BaseRead { rel: String, ticket: Ticket, read: Box<crate::docs::tree::base::AtBase> },
     /// The answer of the open `ticket` of `path`: the note of its file, when the open read it, and
     /// the blocks of its body; no blocks: it could not be read (DOC-9). `refused`: why a file that
     /// is there could not be read, without its name (S71-21, S71-28).
@@ -131,13 +134,15 @@ pub enum Msg {
     /// The answer of the light model to one question, or its error.
     ApiAnswer { question: crate::agent::api::Question, result: Result<String, String> },
     /// The changes of a worktree, for its recap.
-    WorktreeDiff { wt: PathBuf, diff: String },
+    WorktreeDiff { wt: PathBuf, diff: String, name: String },
     /// The files of the repository, for the `@` suggestions of an agent session.
     FilesListed { session: usize, files: Vec<PathBuf> },
     /// The answer to a question about the checkouts of the forks.
     Forks(crate::core::app::forks::io::Told),
     /// The folders in a folder of the repository.
     FoldersListed { parent: String, names: Vec<PathBuf> },
+    /// What git told for the base window (FILES-91 to FILES-95).
+    Base(crate::docs::tree::base::Answer),
     /// The clipboard of the system, for the paste key: an image as a file, or text; for the
     /// chat also the files that the text names (`Dropped`).
     Clipboard { into: PasteInto, image: Option<PathBuf>, text: Option<String>, files: Option<Vec<PathBuf>> },
@@ -223,6 +228,7 @@ impl Msg {
             Msg::NotesLoaded { .. } => "NotesLoaded",
             Msg::NotesFailed { .. } => "NotesFailed",
             Msg::WasRead { .. } => "WasRead",
+            Msg::BaseRead { .. } => "BaseRead",
             Msg::LinkFound { .. } => "LinkFound",
             Msg::OpenedOutside { .. } => "OpenedOutside",
             Msg::DocumentOpened { .. } => "DocumentOpened",
@@ -249,6 +255,7 @@ impl Msg {
             Msg::FilesListed { .. } => "FilesListed",
             Msg::Forks(_) => "Forks",
             Msg::FoldersListed { .. } => "FoldersListed",
+            Msg::Base(_) => "Base",
             Msg::Clipboard { .. } => "Clipboard",
             Msg::Dropped { .. } => "Dropped",
             Msg::ScreenText { .. } => "ScreenText",

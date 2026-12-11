@@ -22,3 +22,17 @@ fn the_name_filter_closes_by_its_message() {
     f.tree_update(Msg::CloseFilter);
     assert!(!f.filtering());
 }
+
+// FILES-93: a new base asks for the scan of the changes against it at once, so that the view reads
+// them and shows no list of the old base before the next tick.
+#[test]
+fn a_new_base_asks_for_its_scan_at_once() {
+    let mut f = Files::default();
+    f.tree_update(Msg::Scan { root: "/r".into(), notes: None, worktree: Some(".worktrees/1".into()), main: false });
+    f.tree_update(Msg::PickView(View::WorktreeChanged));
+    let out = f.tree_update(Msg::SetBase { dir: ".worktrees/1".into(), name: "refs/heads/topic".into() });
+    let want = crate::docs::tree::Want::Changes { worktree: ".worktrees/1".into(), base: Some("refs/heads/topic".into()) };
+    assert!(matches!(&out[..], [Out::Ask(crate::core::app::Cmd::ScanTree(scan))] if scan.want == want), "{out:?}");
+    assert!(f.tree().scanning());
+    assert_eq!(f.tree().shown_base(), Some("topic"));
+}

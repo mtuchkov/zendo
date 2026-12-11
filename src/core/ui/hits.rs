@@ -40,7 +40,7 @@ impl Frame<'_> {
         out.extend(self.side_tabs.iter().map(|(area, key, close)| (*area, Target::SideTab(key.clone(), *close))));
         out.extend(self.tab_buttons.iter().map(|(area, i, close)| (*area, if *close { Target::TabClose(*i) } else { Target::Tab(*i) })));
         out.extend(self.back_button.map(|area| (area, Target::JumpBack)));
-        let single = [(self.upgrade_button, Target::Upgrade), (self.spec_button, Target::Spec), (self.sound_button, Target::Sound), (self.find_regex, Target::FindRegex), (self.music_button, Target::Music)];
+        let single = [(self.upgrade_button, Target::Upgrade), (self.spec_button, Target::Spec), (self.sound_button, Target::Sound), (self.find_regex, Target::FindRegex), (self.music_button, Target::Music), (self.tree_base, Target::TreeBase)];
         out.extend(single.into_iter().filter_map(|(area, target)| area.map(|area| (area, target))));
         out
     }
@@ -65,6 +65,7 @@ impl Frame<'_> {
         out.extend(self.external_answers.into_iter().flat_map(|(yes, no)| [(yes, Target::ExternalAnswer(true)), (no, Target::ExternalAnswer(false))]));
         out.extend(self.conflict_answers.into_iter().flat_map(|(keep, file)| [(keep, Target::ConflictAnswer(true)), (file, Target::ConflictAnswer(false))]));
         out.extend(self.conflict_explain.map(|button| (button, Target::ConflictExplain)));
+        out.extend(self.base_rows.iter().map(|(area, i)| (*area, Target::BaseRow(*i))));
         out.extend(self.music_answers.into_iter().flat_map(|(keep, off)| [(keep, Target::MusicAnswer(true)), (off, Target::MusicAnswer(false))]));
         out
     }

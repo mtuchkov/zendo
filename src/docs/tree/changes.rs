@@ -14,6 +14,11 @@ pub(super) struct Changes {
     pub(super) shown: Option<PathBuf>,
     /// The error of git for that worktree.
     error: Option<String>,
+    /// The base that git counted the changes of each checkout from last (FILES-96, FILES-97).
+    pub(super) known: BTreeMap<PathBuf, String>,
+    /// The base that the user chose for each checkout, from the repo root: `.worktrees/<id>`, or
+    /// the empty path for the main checkout (FILES-93).
+    pub(super) bases: BTreeMap<PathBuf, String>,
     /// The kind of the change of each file of the view, from the repo root (FILES-83).
     kinds: BTreeMap<PathBuf, ChangeKind>,
     /// The moves that zendo made, from the repo root: they pair a deleted and a new file that git
@@ -27,7 +32,7 @@ pub(super) struct Changes {
 impl Tree {
     /// Forget git: the view is another one now, or the session has no worktree.
     pub(super) fn drop_changes(&mut self) {
-        self.git = Changes { own: std::mem::take(&mut self.git.own), ..Changes::default() };
+        self.git = Changes { own: std::mem::take(&mut self.git.own), bases: std::mem::take(&mut self.git.bases), known: std::mem::take(&mut self.git.known), ..Changes::default() };
     }
 
     /// zendo moved `old` to `new`, both from the repo root (FILES-87).

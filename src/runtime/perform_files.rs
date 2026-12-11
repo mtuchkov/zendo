@@ -270,6 +270,17 @@ impl Placed {
     }
 }
 
+/// The text of a read: the text of a base of the delta comes with what the base was (WORK-15,
+/// WORK-17).
+pub(super) fn was_read(context: &Context, why: crate::core::app::Why, source: crate::docs::disk::Source) -> Msg {
+    use crate::core::app::Why;
+    use crate::docs::disk::Source;
+    match (why, source) {
+        (Why::DeltaHead(rel, ticket), Source::At { root, rel: file, rev }) => Msg::BaseRead { rel, ticket, read: Box::new(crate::docs::tree::base::at_base(&root, &file, &rev)) },
+        (why, source) => Msg::WasRead { why, text: crate::docs::disk::read(&context.locks, &source) },
+    }
+}
+
 #[cfg(test)]
 #[path = "perform_files_tests.rs"]
 mod tests;

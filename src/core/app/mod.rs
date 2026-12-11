@@ -62,6 +62,7 @@ pub(crate) mod key_hints;
 pub mod overlays;
 use overlays::Overlay;
 pub mod rekey;
+mod base_pick;
 pub mod tips;
 mod say;
 pub mod side_info;
@@ -258,6 +259,8 @@ pub struct App {
 
     /// The key button and the key float: the change of a key in place (REKEY-1).
     pub rekey: rekey::Rekey,
+    /// The name of the worktree changed view as a button, and the base window (FILES-91).
+    base_pick: crate::core::base_pick::BasePick,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).
     pub tips: tips::Tips,
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).

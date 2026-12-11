@@ -27,6 +27,10 @@ pub struct Frame<'d> {
     pub(super) tree_moves: Vec<(Rect, std::path::PathBuf)>,
     /// The letters of the view strip of the tree, or the names of its hint (FILES-73).
     pub(super) view_buttons: Vec<(Rect, crate::docs::tree::View)>,
+    /// The name of the worktree changed view in the head of the tree, and the rows of the base
+    /// window (FILES-91, FILES-92).
+    pub(super) tree_base: Option<Rect>,
+    pub(super) base_rows: Vec<(Rect, usize)>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
     /// The tabs of the second row: the key of the tab (none: the thread), and true for `×` (ASIDE-11).
     pub(super) side_tabs: Vec<(Rect, Option<String>, bool)>,
@@ -111,6 +115,7 @@ impl<'d> Frame<'d> {
         self.bg_toggle = None;
         self.new_terminal_button = None;
         self.tree_fold.clear();
+        self.tree_base = None;
     }
 
     /// The places for the mouse that each draw of the panes sets again.
@@ -147,6 +152,7 @@ impl<'d> Frame<'d> {
         self.float_buttons.clear();
         self.tip_buttons = None;
         self.find_regex = None;
+        self.base_rows.clear();
     }
 
 }

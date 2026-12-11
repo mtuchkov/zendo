@@ -135,6 +135,7 @@ pub(crate) fn tree(app: &mut App, cmds: &mut Commands, msg: TreeMsg) -> Vec<Tree
 pub(crate) fn tree_said(app: &mut App, cmds: &mut Commands, out: &TreeOut) {
     match out {
         TreeOut::View(name) => {
+            crate::core::app::base_pick::disarm(app);
             app.state.tree_view = (*name).to_string();
             crate::core::app::cmd::save_state(app, cmds);
         }

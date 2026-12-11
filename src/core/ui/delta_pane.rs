@@ -53,11 +53,8 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let diff = plan.key.and_then(|key| fr.decor().diff(key));
     let label = diff.map_or_else(|| crate::core::work::delta_base_of(app).0, |d| d.label.clone());
     let stats = diff.map(|d| format!(" · +{} −{}", d.added, d.removed)).unwrap_or_default();
-    let base_btn = format!("{} {}", app.keys.first(crate::keys::Pane::Delta, "base"), match app.docs.work().base().next() {
-        crate::core::app::Base::LastVisit => "vs last visit",
-        crate::core::app::Base::GitHead => "vs HEAD",
-        crate::core::app::Base::Main => "vs main",
-    });
+    // WORK-15: the label names the base of now; the button names the next one.
+    let base_btn = format!("{} vs {}", app.keys.first(crate::keys::Pane::Delta, "base"), app.docs.work().base().next().name());
     let room = w.saturating_sub(base_btn.width() + 1);
     let mut sub_text = format!("{label}{stats}");
     if sub_text.width() > room {

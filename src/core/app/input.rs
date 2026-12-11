@@ -2,10 +2,6 @@
 use super::*;
 use crate::keys::GlobalAct;
 
-pub fn switch_base(app: &mut App, cmds: &mut Commands) {
-    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Work(crate::core::app::WorkMsg::SwitchBase));
-}
-
 /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
 pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
     if !panes.contains(&app.focus) {
@@ -102,6 +98,7 @@ fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
         Overlay::Float => crate::core::app::float::key_float(app, cmds, k),
         Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
+        Overlay::BasePick => super::base_pick::key(app, cmds, k),
     }
 }
 
@@ -140,6 +137,7 @@ fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -
         Overlay::KeyFloat | Overlay::Float => return false,
         Overlay::Find => &[Pane::List, Pane::Field],
         Overlay::FilePrompt => &[Pane::Question, Pane::Field],
+        Overlay::BasePick => &[Pane::Question, Pane::Field, Pane::List],
         Overlay::ChipView => &[Pane::List],
         _ => &[Pane::Question],
     };

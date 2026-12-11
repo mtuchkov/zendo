@@ -34,11 +34,8 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
                 return match question {
                     Overlay::Tips => super::tips::click_tips(app, cmds, &p),
                     Overlay::KeyFloat => crate::core::app::rekey::click_key_float(app, cmds, &p),
-                    Overlay::MusicQuestion => {
-                        if let Some(keep) = p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }) {
-                            crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(keep));
-                        }
-                    }
+                    Overlay::MusicQuestion => p.find(|t| if let Target::MusicAnswer(keep) = t { Some(*keep) } else { None }).into_iter().for_each(|keep| crate::core::app::music::music_msg(app, cmds, crate::core::music::Msg::Answer(keep))),
+                    Overlay::BasePick => super::base_pick::click_window(app, cmds, &p),
                     Overlay::Conflict => super::conflict::click_conflict(app, cmds, &p),
                     _ => crate::core::app::undo::click_external_question(app, cmds, &p),
                 };
@@ -160,7 +157,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if app.picker.open() && p.on(&Target::FontButton) {
         return crate::core::app::fonts::open_font_list(app);
     }
-    if crate::core::app::rekey::click_key(app, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
+    if super::base_pick::click(app, cmds, p) || crate::core::app::rekey::click_key(app, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
         return;
     }
     focus_pane_at(app, cmds, p);
