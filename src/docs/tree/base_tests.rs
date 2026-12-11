@@ -368,3 +368,23 @@ fn a_path_listed_twice_is_not_read() {
     assert!(file_at(&d, &tree, "a.md").is_err_and(|e| e.contains("2 entries")), "{:?}", file_at(&d, &tree, "a.md"));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// WORK-17: a link at the base is no file: its target is not its text, and a link to a folder is no
+// file either; both are not read.
+#[cfg(unix)]
+#[test]
+fn a_link_at_the_base_is_not_read() {
+    let d = repo("link");
+    std::fs::create_dir_all(d.join("sub")).unwrap();
+    std::fs::write(d.join("sub/s.md"), "# s\n").unwrap();
+    std::os::unix::fs::symlink("a.md", d.join("link.md")).unwrap();
+    std::os::unix::fs::symlink("sub", d.join("linkdir")).unwrap();
+    git(&d, &["add", "-A"]);
+    git(&d, &["commit", "-q", "-m", "links"]);
+    for link in ["link.md", "linkdir"] {
+        assert!(file_at(&d, "HEAD", link).is_err_and(|e| e.contains("is a link at the base")), "{link}: {:?}", file_at(&d, "HEAD", link));
+        let read = read_head(&d, link);
+        assert!(read.text.is_none() && read.said.unread.is_some(), "{link}: {read:?}");
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}

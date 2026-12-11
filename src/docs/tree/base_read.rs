@@ -115,9 +115,15 @@ pub(super) fn file_in(dir: &Path, commit: &str, rel: &str, env: &[(&str, &std::f
         [one] => one.split_once('\t').map_or("", |(meta, _)| meta),
         _ => return Err(format!("git listed {} entries for {rel}", entries.len())),
     };
+    // Only a plain or an executable blob is a file; a link is not read, as its text would be its
+    // target; a folder or a submodule is no file.
     let mut parts = entry.split(' ');
-    let (kind, id) = (parts.nth(1), parts.next());
-    let Some(id) = id.filter(|_| kind == Some("blob")) else { return Ok(None) };
+    let (mode, kind, id) = (parts.next(), parts.next(), parts.next());
+    if mode == Some("120000") {
+        return Err(format!("{rel} is a link at the base"));
+    }
+    let file = kind == Some("blob") && matches!(mode, Some("100644" | "100755"));
+    let Some(id) = id.filter(|_| file) else { return Ok(None) };
     let bytes = crate::setup::sync::with_env(dir, &["cat-file", "blob", id], None, env, LIMIT)?;
     Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
 }
