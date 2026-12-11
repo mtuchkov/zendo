@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// The files of `src` that start a program: the programs that the file names as a text, and what
 /// zendo needs them for. A program without a name in the file, as the command of the agent, is in
 /// the reason only.
-const KNOWN: [(&str, &[&str], &str); 22] = [
+const KNOWN: [(&str, &[&str], &str); 23] = [
     ("src/main.rs", &[], "zendo itself: the new version after an upgrade"),
     ("src/agent/acp.rs", &[], "the agent of the chat: the command of `--agent-cmd`"),
     ("src/agent/api/cli.rs", &[], "claude, by its path: the name model and its login check"),
@@ -31,6 +31,7 @@ const KNOWN: [(&str, &[&str], &str); 22] = [
     ("src/text/clipboard.rs", &["pbcopy", "pbpaste", "wl-copy", "wl-paste", "xclip", "xsel", "osascript"], "the clipboard; `open` and `xdg-open`, by a variable, for a link"),
     ("src/runtime/terminal_sound.rs", &[], "afplay, by a variable: the sound of a notice on macOS"),
     ("src/lsp/programs.rs", &[], "language servers, approved by the user on 2026-12-10 (ADR 0037): the server of an entry of [lsp] with --version, and its install command; rust-analyzer and rustup by default, as data of the entry"),
+    ("src/lsp/session.rs", &[], "language servers, approved by the user on 2026-12-10 (ADR 0037): the command of an entry of [lsp], as a server of the code of a checkout"),
     ("src/bin/", &[], "the mock programs of the tests"),
 ];
 

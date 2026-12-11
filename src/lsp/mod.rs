@@ -1,11 +1,23 @@
 //! Language servers (docs/zendo/language-servers.md, docs/zendo/language-server-choice.md, ADR
-//! 0036): the entries of `[lsp]`, the choice of a repository, the languages of a checkout, and the
-//! programs of a server. A server is optional: zendo works fully without one (LSP-1).
+//! 0037): the entries of `[lsp]`, the choice of a repository, the languages of a checkout, and the
+//! programs of a server, and the client of the Language Server Protocol. A server is
+//! optional: zendo works fully without one (LSP-1).
 
+mod answers;
 pub mod choice;
+pub mod client;
+mod conn;
+mod disk;
 pub mod detect;
 pub mod entry;
+mod messages;
+pub mod position;
 pub mod programs;
+pub mod progress;
+mod queue;
+mod session;
+pub mod tokens;
+mod wire;
 
 pub use choice::{Choice, config_lines, expand, set_choice, tilde};
 pub use detect::{Bound, detected, detected_within};
