@@ -46,6 +46,7 @@ fn chat_with_rows(name: &str, n: usize) -> (std::path::PathBuf, App) {
     a.focus_on(Focus::Claude);
     let k = zendo::core::app::info::key(&a);
     (0..n).for_each(|i| a.transcript(zendo::core::transcript::Msg::Item { key: k.clone(), item: Item::Info(format!("row {i}")), now: std::time::Instant::now() }));
+    follow_out(&mut a);
     (root, a)
 }
 
@@ -184,6 +185,7 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
     let k = zendo::core::app::info::key(&a);
     let text: String = (0..300).map(|i| format!("line {i} of the answer\n\n")).collect();
     a.transcript(zendo::core::transcript::Msg::Item { key: k, item: Item::Agent(text), now: std::time::Instant::now() });
+    follow_out(&mut a);
     let screen = draw(&mut a, 140, 30);
     let b = body(&a);
     let (x, y) = at(&screen, "line 299 of");

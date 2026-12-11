@@ -47,6 +47,12 @@ fn guess(it: &Item, w: usize) -> (usize, usize) {
     }
 }
 
+/// A guess of the rows of `it` at the width `w`, with the empty row after it, by its text alone:
+/// the same whatever was counted (PANES-65).
+pub fn guessed(it: &Item, w: usize) -> usize {
+    guess(it, w).1 + 1
+}
+
 /// An entry for `it` with a guess of its rows.
 fn entry(it: &Item, stamp: u64, w: usize) -> Entry {
     let (size, count) = guess(it, w);
