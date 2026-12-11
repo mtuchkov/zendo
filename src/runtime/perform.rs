@@ -120,6 +120,8 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
         }
         Cmd::ListFiles { root, session } => vec![Msg::FilesListed { session, files: disk::repo_files(&root) }],
+        Cmd::FindUncovered { root, declined } => vec![Msg::Syntax(crate::core::syntax_ask::SyntaxMsg::Found(super::uncovered::uncovered(&root, &declined)))],
+        Cmd::LoadSyntaxes { dir } => super::syntax_watch::load(&dir),
         Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
         Cmd::Base(ask) => vec![Msg::Base(crate::docs::tree::base::perform(ask))],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),

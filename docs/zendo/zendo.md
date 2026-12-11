@@ -6,6 +6,7 @@ children:
   - "zendo-documents.md"
   - "panes/panes.md"
   - "notes.md"
+  - "notes-syntaxes.md"
   - "write.md"
   - "say.md"
   - "notes-list.md"
