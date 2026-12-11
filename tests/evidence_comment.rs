@@ -312,3 +312,14 @@ fn an_arrow_in_another_file_is_no_warning() {
     ok(&out);
     assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
 }
+
+#[test]
+fn a_stage_word_in_capitals_pairs_with_its_like() {
+    // EVID-21: `m-BEFORE.png` pairs with `m-AFTER.png`, and `m-before.png` with `m-after.png`.
+    let dir = zendo::test_folder::temp("evidence-stage-case");
+    let bin = new_gh(&dir);
+    let folder = pictures(&dir, &["m-BEFORE.png", "m-before.png", "m-after.png", "m-AFTER.png"]);
+    ok(&run(&dir, &bin, &folder, "pr", "5"));
+    let comments: Vec<Vec<String>> = calls(&dir).iter().map(|c| attached(c)).collect();
+    assert_eq!(comments, [vec!["m-BEFORE.png", "m-AFTER.png"], vec!["m-before.png", "m-after.png"]]);
+}

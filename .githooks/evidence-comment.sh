@@ -7,11 +7,12 @@
 #
 # <scenario>-before.png and <scenario>-after.png of one scenario go into one comment, the picture
 # before first; so do the two .gif pictures. Each picture before takes one picture after that no
-# other pair has, of the same extension, in the same case when one exists. A picture with "-->" in
-# its name is skipped with a message, because it would end its hidden mark. A picture before or after with no pair comes alone.
-# Each other picture goes into comments of at most 4 pictures. Each comment holds a hidden mark of
-# each picture, its name and checksum: a run again posts a picture only when its content differs
-# from the newest comment with it, and posts a pair again when one of its pictures changed.
+# other pair has, of the same extension, in the same case when one exists. The comments come in
+# passes: the pairs of one case, the pairs of mixed case, the pictures before alone, the pictures
+# after alone, then each other picture in comments of at most 4. A picture with "-->" in its name
+# is skipped with a message, because it would end its hidden mark. Each comment holds a hidden
+# mark of each picture, its name and checksum: a run again posts a picture only when its content
+# differs from the newest comment with it, and posts a pair again when one of its pictures changed.
 # No folder or no picture: no comment.
 # gh 2.99.0 or newer (`--attach`) is necessary; gh takes the repository from the clone or from
 # GH_REPO. Never waits for input.
@@ -19,6 +20,7 @@
 set -eu
 LC_ALL=C
 export LC_ALL
+cr=$(printf '\r')
 
 die() { printf 'evidence-comment: %s\n' "$*" >&2; exit 1; }
 
@@ -78,7 +80,7 @@ seen() {
 	newest=''
 	prefix="<!-- evidence: ${1##*/} "
 	while IFS= read -r line; do
-		line=${line%"$(printf '\r')"}
+		line=${line%"$cr"}
 		case $line in "$prefix"*) ;; *) continue ;; esac
 		rest=${line#"$prefix"}
 		digits=${rest%' -->'}
@@ -110,7 +112,9 @@ $1
 # The picture after for the picture before $1 that no pair has: with "exact", only the same
 # extension in the same case; with "any", the same extension in any case.
 after_of() {
-	exact="$(scenario "$1")-after.${1##*.}"
+	b=${1%.*}
+	case ${b##*-} in BEFORE) word=AFTER ;; *) word=after ;; esac
+	exact="$(scenario "$1")-$word.${1##*.}"
 	if usable "$exact" && ! taken "$exact"; then printf '%s' "$exact"; return 0; fi
 	[ "$2" = any ] || return 0
 	for g in "$(scenario "$1")"-*; do
