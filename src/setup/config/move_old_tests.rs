@@ -238,8 +238,10 @@ fn the_config_of_a_move_is_written_in_place_under_the_lock() {
     assert_eq!(read(&link), "sound = true\n", "the second link sees the config without the table");
 }
 
-// PROFILE-18, WRITE-17, A3R-1: a move while a second zendo writes the config halfway: the move
-// reads the whole text under the lock, and the setting of the second zendo stays.
+// PROFILE-18, WRITE-17, A3R-1, A3R-20: a move while a second zendo writes the config halfway: the
+// move reads the whole text under the lock, and the setting of the second zendo stays. The first
+// read of the move waits only briefly (A3R-20); the second zendo lets its lock go when the move met
+// it, not after a time, so the load of the machine does not decide the result.
 #[test]
 fn a_move_keeps_a_change_of_a_config_written_halfway() {
     let config = files("halfway", "width = 80\n[profiles.work]\nA = \"1\"\n", &[]);

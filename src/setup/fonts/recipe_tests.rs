@@ -182,3 +182,15 @@ fn a_font_write_keeps_a_change_of_a_file_written_halfway() {
     crate::atomic::meet_halfway(&locks, &conf, Some(b"theme"), theirs, || write_line(&locks, &conf, Some("font-family"), false, "font-family = \"Fira\"")).unwrap();
     assert_eq!(std::fs::read_to_string(&conf).unwrap(), "theme = light\nfont-family = \"Fira\"\n");
 }
+
+// CMD-31: the `F5` shell of zendo has a terminal of its own; zendo names the terminal of the user
+// in `ZENDO_TERMINAL` for `zendo setup fonts` there, and that name counts first.
+#[test]
+fn zendo_names_the_terminal_of_its_shell() {
+    let vars = |k: &str| match k {
+        "ZENDO_TERMINAL" => Some("wezterm".to_string()),
+        "TERM" => Some("xterm-256color".to_string()),
+        _ => None,
+    };
+    assert_eq!(terminal(&vars), "wezterm");
+}

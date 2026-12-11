@@ -50,6 +50,10 @@ pub enum Target {
     FontItem(usize),
     /// The answers of the music question: keep on (true), turn off.
     MusicAnswer(bool),
+    /// An answer of the popup of the trust of the hooks of zendo in Codex (CODEXCLI-6).
+    CodexAnswer(crate::core::codex_trust::Answer),
+    /// An answer of the popup of the font recipe: yes (true), no (CMD-31).
+    RecipeAnswer(bool),
     /// The answers of the question of a backup that waits: keep `name~~` (true), keep the file
     /// (WRITE-29, S74-12).
     ConflictAnswer(bool),

@@ -98,6 +98,10 @@ fn a_step_alone_gets_the_full_fit_before_the_draw() {
     let (w, h) = (140u16, 40u16);
     let open = |name: &str| {
         let root = repo(name, &[("docs/notes/2026-11-18-n.md", "# N\n\nthe first note\n"), ("docs/b.md", "# B\n\nthe text of the other file\n")]);
+        // The head of the file shows the minute of its last change: the two copies get one time,
+        // so two repositories written on both sides of a minute show the same frame.
+        let changed = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_795_000_000);
+        std::fs::File::options().write(true).open(root.join("docs/b.md")).unwrap().set_modified(changed).unwrap();
         let mut a = app(&root);
         a.send(Msg::Resize { width: w, height: h });
         (root, a)

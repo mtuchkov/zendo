@@ -6,7 +6,7 @@ fn fact(state: State, busy: bool) -> Fact {
 }
 
 fn command() -> Command {
-    Command { program: "claude".into(), args: vec!["--resume".into()], claude: true }
+    Command { program: "claude".into(), args: vec!["--resume".into()], claude: true, codex: None }
 }
 
 // COMMAND-1, SESSIONS-7: the model counts a session as running from its start, and asks the
