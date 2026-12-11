@@ -5,7 +5,7 @@ revision: "1"
 date: "2026-12-10"
 parent: "files.md"
 prev: "files-worktree-changes.md"
-next: "files-worktree-recap.md"
+next: "files-worktree-submodules.md"
 level: "the base branch of the worktree changed view: how the user chooses it, and the fetch of a branch that is not local"
 note: "From the request of the user on 2026-12-10, as a part of issue #104. The user approved the requirements FILES-91 to FILES-100 on 2026-12-10. Implemented in zendo 0.149.3."
 ---
@@ -13,7 +13,7 @@ note: "From the request of the user on 2026-12-10, as a part of issue #104. The 
 # File tree: the base of the worktree changed view
 
 Parent: [File tree](files.md). Previous: [Kinds of change](files-worktree-changes.md). Next:
-[Worktree recap](files-worktree-recap.md).
+[Submodules in the changed view](files-worktree-submodules.md).
 
 The worktree changed view lists the files that differ from the merge base of `HEAD` and a base
 branch (FILES-27, FILES-81). The user chooses that branch.

@@ -179,6 +179,7 @@ pub mod walk;
 mod notes;
 mod scan;
 mod sections;
+mod submodule;
 pub mod worktree;
 pub use worktree::ChangeKind;
 pub use listing::Made;
