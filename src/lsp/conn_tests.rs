@@ -2,6 +2,7 @@
 //! (part of NAV-2, NAV-7, LSP-17).
 
 use super::*;
+use crate::lsp::client::Answer;
 use crate::lsp::client::Place;
 use crate::lsp::disk::MAX_TEXT;
 use crate::lsp::queue::Queue;

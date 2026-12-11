@@ -74,7 +74,8 @@ fn overlay_mouse(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
         Overlay::ChipView => wheel_rows(p).into_iter().for_each(|by| crate::core::app::chip_keys::scroll_chip_view(app, cmds, crate::core::app::ChipMove::Rows(by))),
         // The wheel moves the list of the changes of the question of a backup (S77-3).
         Overlay::Conflict if !down => wheel_rows(p).into_iter().for_each(|by| super::conflict::scroll_conflict(app, cmds, by)),
-        Overlay::Places => super::code_nav::mouse_places(app, cmds, p),
+        // The wheel over the list of the find panel moves its selection.
+        Overlay::Find if !down && p.on(&Target::FindList) && wheel_rows(p).is_some() => crate::core::app::find::wheel_find(app, cmds, wheel_rows(p) == Some(-1)),
         Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => return false,
         _ if !down => {}
         question => click_question(app, cmds, question, p),

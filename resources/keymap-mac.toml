@@ -354,6 +354,7 @@ close_filter = ["backspace"]  # the file name filter: close it when it is empty
 # panes and view
 open = ["enter"]  # open the item
 regex = ["alt-r"]  # the find panel and the file name filter: a regular expression
+deps = ["alt-d"]  # the Symbols tab of the find panel: the symbols of the dependencies too
 
 [theme]
 # The theme list; esc goes back to the theme before.
@@ -442,3 +443,6 @@ type_definition = ["g y"]  # the definition of the type of the name under the cu
 implementations = ["g i"]  # the implementations of the trait or the method under the cursor
 references = ["g r"]  # the places that use the name under the cursor
 hover = ["K"]  # the type and the documentation of the name under the cursor
+callers = ["g c"]  # the functions that call the function under the cursor
+callees = ["g C"]  # the functions that the function under the cursor calls
+symbols = ["g s"]  # the symbols of the project whose name matches a query

@@ -16,6 +16,7 @@ pub mod programs;
 pub mod progress;
 mod queue;
 mod session;
+mod symbols;
 pub mod tokens;
 mod wire;
 

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 /// A place in a file: `line` counts from 0, as the lines of a text of zendo and of the protocol do,
 /// and `column` is a char of the line, as the cursor of zendo is. `text` is the text of the line,
-/// for the list of places (NAV-6): empty where zendo has no such line.
+/// for the Symbols tab of the find panel (NAV-6, NAV-29): empty where zendo has no such line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub path: PathBuf,

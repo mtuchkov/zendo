@@ -32,6 +32,37 @@ pub fn cursor_line(t: &Theme) -> Color {
     delta::mix(t.bg, t.fg, 0.16)
 }
 
+/// The selection color of the text, and its dim form.
+pub fn selection_bg(t: &Theme, dim: bool) -> Color {
+    delta::mix(t.bg, t.acc2, if dim { 0.21 } else { 0.42 })
+}
+
+/// The background of an occurrence of the name under the cursor: the selection color where the
+/// name is written, the dim selection color where it is read (NAV-28).
+pub fn occurrence_bg(t: &Theme, write: bool) -> Color {
+    selection_bg(t, !write)
+}
+
+/// An occurrence on the screen: its row, its chars or cells `from..to`, and whether it is written.
+pub(crate) type Mark = (usize, usize, usize, bool);
+
+/// The backgrounds of the occurrences `marks` of the row `row`, by the chars of the row: the
+/// text and its colors stay (NAV-28).
+pub(crate) fn paint_marks(l: Line<'static>, row: usize, marks: &[Mark], t: &Theme) -> Line<'static> {
+    marks.iter().filter(|m| m.0 == row).fold(l, |l, &(_, from, to, write)| paint(l, from, to, occurrence_bg(t, write)))
+}
+
+/// The chars of the cells `from..to` of a line.
+pub(crate) fn chars_of_cells(l: &Line, from: usize, to: usize) -> (usize, usize) {
+    let mut x = 0;
+    let ends: Vec<usize> = l.spans.iter().flat_map(|s| s.content.chars()).map(|c| {
+        x += crate::text::editor::char_width(c);
+        x
+    }).collect();
+    let at = |cell: usize| ends.iter().take_while(|end| **end <= cell).count();
+    (at(from), at(to))
+}
+
 /// The same line with a background on every span, across the whole width.
 pub(crate) fn tint(l: Line<'static>, bg: Color, width: usize) -> Line<'static> {
     let mut spans = l.spans.into_iter().map(|s| { let st = s.style.bg(bg); s.style(st) }).collect::<Vec<_>>();

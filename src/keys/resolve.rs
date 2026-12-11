@@ -27,6 +27,12 @@ pub fn may_type(key: &KeyEvent) -> bool {
     !matches!(key.code, KeyCode::F(_)) && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
 }
 
+/// A key that types a char where text is taken: a printable key without `ctrl` or `alt`
+/// (KEYMAP-4).
+pub fn types_text(key: &KeyEvent) -> bool {
+    matches!(key.code, KeyCode::Char(_)) && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+}
+
 /// The key without its modifiers: a key with a modifier and no action of its own does what the
 /// plain key does where text is edited (TEXT-1).
 pub fn plain(key: &KeyEvent) -> KeyEvent {

@@ -73,7 +73,7 @@ async fn a_repository_with_the_choice_off_starts_no_server() {
     assert_eq!(p.starts(), 0, "the mock did not start");
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
     assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
-    assert!(zendo::core::app::code_nav::list(&a).is_none());
+    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "no Symbols tab");
 }
 
 // LSP-1, LSP-2: a language that the config adds runs its server in a repository that has it, and a
@@ -115,7 +115,7 @@ async fn a_failed_server_turns_off_only_navigation() {
     a.tick();
     ctrl_click(&mut a, "fn main", 4);
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
-    assert!(zendo::core::app::code_nav::list(&a).is_none());
+    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "no Symbols tab");
     a.open_panel();
     a.focus_on(zendo::core::app::Focus::Claude);
     typ(&mut a, "what is in it");

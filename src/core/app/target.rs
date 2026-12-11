@@ -22,8 +22,10 @@ pub enum Target {
     /// (FILES-91, FILES-92).
     TreeBase,
     BaseRow(usize),
-    /// A row of the list of places of code navigation (NAV-6).
-    PlaceRow(usize),
+    /// A row of the list of the find panel, by its item (NAV-29).
+    FindRow(usize),
+    /// The list of the find panel, for the wheel.
+    FindList,
     /// `[→]` or `[←]` of a moved file in the worktree changed view, with the place it leads to
     /// (FILES-84 to FILES-86).
     TreeMove(PathBuf),
@@ -52,6 +54,8 @@ pub enum Target {
     Upgrade,
     /// `[.*]` of the find panel or of the filter of the tree (FIND-44, FILES-67).
     FindRegex,
+    /// `[deps]` of the Symbols tab of the find panel (NAV-37).
+    FindDeps,
     FontButton,
     FontItem(usize),
     /// The answers of the music question: keep on (true), turn off.

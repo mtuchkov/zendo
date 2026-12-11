@@ -3,7 +3,7 @@ use crate::core::app::{Focus, Mode};
 use std::path::PathBuf;
 
 fn here(doc: &str) -> Here {
-    let spot = Spot { session: 0, doc: Some(PathBuf::from(doc)), mode: Mode::Read, float: false, focus: Focus::Note, version: None };
+    let spot = Spot { session: 0, doc: Some(PathBuf::from(doc)), mode: Mode::Read, float: false, find: false, focus: Focus::Note, version: None };
     Here { spot, scroll: 0, width: 80 }
 }
 

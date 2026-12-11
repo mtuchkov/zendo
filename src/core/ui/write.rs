@@ -34,14 +34,18 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     let rel = app.docs.writer().seen(pass).file().map(|p| crate::core::app::info::rel(app, p)).unwrap_or_default();
     let marks = confusing_rows(app, &rel, (shown.line0, &shown.line_rows), shown.first + shown.body.len());
     let sel_bg = delta::mix(t.bg, t.acc2, 0.42);
+    // The occurrences of the name under the cursor have their backgrounds, by the cells of their
+    // rows (NAV-28).
+    let occurrences = crate::core::app::code_nav::occurrences::write_marks(app, spans);
     let view: Vec<Line> = (scroll..shown.total)
         .take(h)
         .map(|i| (i, line_at(i)))
         .map(|(i, l)| match lit.iter().find(|(row, ..)| *row == i) {
-            Some((_, a, b)) => paint(l, *a, *b, sel_bg),
-            None if i == vrow => tint(l, cursor_line(t), w),
+            // The selection stands over the occurrences (NAV-28).
+            Some((_, a, b)) => paint(occurrences_on(l, i, &occurrences, t), *a, *b, sel_bg),
+            None if i == vrow => occurrences_on(tint(l, cursor_line(t), w), i, &occurrences, t),
             None if marks.contains(&i) => tint(l, confusing(t), w),
-            None => l,
+            None => occurrences_on(l, i, &occurrences, t),
         })
         .collect();
     // The markup of the cursor row can make it longer than the column: it shows on the margin.
@@ -66,6 +70,15 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     if app.docs.writer().seen(pass).float().is_some() || !(app.agent.view().shown() && app.focus == Focus::Claude) {
         f.set_cursor_position((col.x + vx.min(wide.width as usize) as u16, col.y + vrow.saturating_sub(scroll) as u16));
     }
+}
+
+/// The backgrounds of the occurrences of the row `row`, whose marks count in cells (NAV-28).
+fn occurrences_on(l: Line<'static>, row: usize, cells: &[Mark], t: &Theme) -> Line<'static> {
+    let chars: Vec<Mark> = cells.iter().filter(|m| m.0 == row).map(|&(row, a, b, write)| {
+        let (from, to) = chars_of_cells(&l, a, b);
+        (row, from, to, write)
+    }).collect();
+    paint_marks(l, row, &chars, t)
 }
 
 /// Where write mode is in `area`, and what it shows: the same for `update`, which moves the view

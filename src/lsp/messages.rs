@@ -77,11 +77,11 @@ pub fn initialize(root: &Path, pid: u32) -> Value {
         "capabilities": {
             "general": {"positionEncodings": ["utf-8", "utf-16"]},
             "window": {"workDoneProgress": true},
-            "workspace": {"configuration": true, "workspaceFolders": true},
+            "workspace": {"configuration": true, "workspaceFolders": true, "symbol": {}},
             "textDocument": {
                 "synchronization": {"didSave": false, "willSave": false, "willSaveWaitUntil": false},
                 "definition": link, "typeDefinition": link, "implementation": link,
-                "references": {},
+                "references": {}, "documentHighlight": {}, "callHierarchy": {},
                 "hover": {"contentFormat": ["markdown", "plaintext"]},
                 "semanticTokens": tokens,
             },

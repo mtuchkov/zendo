@@ -8,12 +8,11 @@
 //! `Disk`: a file that it cannot read in time gives no text, and the place keeps the column of the
 //! server.
 
-use super::answers::{files, hover_text, places};
-use super::client::{Answer, Cmd, Event, Kind};
+use super::client::{Cmd, Event, Kind};
 use super::messages::{self, Incoming, kind_of, notification, request};
 use super::position::{Encoding, to_server, uri};
 use super::progress::Works;
-use super::tokens::{Legend, decode};
+use super::tokens::Legend;
 use super::wire::{Item, frame};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
@@ -29,6 +28,14 @@ enum Want {
     Places,
     Hover,
     Tokens(PathBuf),
+    /// The occurrences of a name in this file (NAV-28).
+    Occurrences(PathBuf),
+    /// The item of the function at a place: then its calls, out of it where `outgoing` (NAV-29).
+    Prepare { outgoing: bool },
+    /// The calls of the item `from`, out of it where `outgoing`.
+    Calls { outgoing: bool, from: Value },
+    /// The symbols of the project (NAV-29).
+    Symbols,
 }
 
 /// A request that waits: its ticket, what its answer becomes, and the text of its file when the
@@ -117,27 +124,44 @@ impl Conn {
                 Some(_) => self.write(&notification("textDocument/didClose", json!({"textDocument": {"uri": uri(&path)}})), Some(&path)),
                 None => Ok(()),
             },
-            Cmd::Ask { ticket, kind, path, line, column } => {
-                let text = match self.docs.get(&path) {
-                    Some((_, text)) => Some(text.clone()),
-                    None => self.disk.request(&path).await,
-                };
-                let text = text.as_deref().and_then(|t| t.lines().nth(line));
-                let character = text.map_or(column as u32, |text| to_server(text, column, self.encoding));
-                let mut params = messages::at(&path, line, character);
-                if kind == Kind::References {
-                    params["context"] = json!({"includeDeclaration": true});
-                }
-                let want = if kind == Kind::Hover { Want::Hover } else { Want::Places };
-                self.track(ticket, want, &path, (kind.method(), params))
-            }
+            Cmd::Ask { ticket, kind, path, line, column } => self.ask(ticket, kind, path, (line, column)).await,
             Cmd::Tokens { ticket, path } => {
                 let params = json!({"textDocument": {"uri": uri(&path)}});
-                self.track(ticket, Want::Tokens(path.clone()), &path, ("textDocument/semanticTokens/full", params))
+                self.track(ticket, Want::Tokens(path.clone()), Some(&path), ("textDocument/semanticTokens/full", params))
             }
+            Cmd::Calls { ticket, item, outgoing } => self.calls(ticket, item.value(), outgoing),
+            Cmd::Symbols { ticket, query, deps } => self.track(ticket, Want::Symbols, None, ("workspace/symbol", super::symbols::symbol_params(&query, deps))),
             Cmd::Cancel { ticket } => self.cancel(ticket),
             Cmd::Stop => Ok(()),
         }
+    }
+
+    /// A request at the char `column` of the line `line` of `path`, in the units of the server.
+    async fn ask(&mut self, ticket: u64, kind: Kind, path: PathBuf, (line, column): (usize, usize)) -> std::io::Result<()> {
+        let text = match self.docs.get(&path) {
+            Some((_, text)) => Some(text.clone()),
+            None => self.disk.request(&path).await,
+        };
+        let text = text.as_deref().and_then(|t| t.lines().nth(line));
+        let character = text.map_or(column as u32, |text| to_server(text, column, self.encoding));
+        let mut params = messages::at(&path, line, character);
+        if kind == Kind::References {
+            params["context"] = json!({"includeDeclaration": true});
+        }
+        let want = match kind {
+            Kind::Hover => Want::Hover,
+            Kind::Highlights => Want::Occurrences(path.clone()),
+            Kind::Callers | Kind::Callees => Want::Prepare { outgoing: kind == Kind::Callees },
+            _ => Want::Places,
+        };
+        self.track(ticket, want, Some(&path), (kind.method(), params))
+    }
+
+    /// The calls of the call item `item` for `ticket`: those out of it where `outgoing`.
+    fn calls(&mut self, ticket: u64, item: Value, outgoing: bool) -> std::io::Result<()> {
+        let method = if outgoing { "callHierarchy/outgoingCalls" } else { "callHierarchy/incomingCalls" };
+        let params = json!({"item": item});
+        self.track(ticket, Want::Calls { outgoing, from: item }, None, (method, params))
     }
 
     /// The text of a file: `didOpen` for a new file, else `didChange` with the whole text and the
@@ -153,11 +177,12 @@ impl Conn {
         Ok(())
     }
 
-    /// Sends a request for `ticket`; a request of the same ticket that waits is cancelled first.
-    fn track(&mut self, ticket: u64, want: Want, path: &Path, (method, params): (&str, Value)) -> std::io::Result<()> {
+    /// Sends a request about the file `about` for `ticket`; a request of the same ticket that
+    /// waits is cancelled first.
+    fn track(&mut self, ticket: u64, want: Want, about: Option<&Path>, (method, params): (&str, Value)) -> std::io::Result<()> {
         self.cancel(ticket)?;
-        let id = self.call_about(method, params, Some(path))?;
-        let text = self.docs.get(path).map(|(_, text)| (path.to_path_buf(), text.clone()));
+        let id = self.call_about(method, params, about)?;
+        let text = about.and_then(|path| self.docs.get(path).map(|(_, text)| (path.to_path_buf(), text.clone())));
         self.pending.insert(id, Pending { ticket, want, text });
         self.tickets.insert(ticket, id);
         Ok(())
@@ -205,44 +230,10 @@ impl Conn {
             self.bad.1.pop_front();
         }
     }
-
-    async fn answered(&mut self, id: u64, m: &Value) {
-        let Some(Pending { ticket, want, text }) = self.pending.remove(&id) else { return };
-        if self.tickets.get(&ticket) == Some(&id) {
-            self.tickets.remove(&ticket);
-        }
-        let result = &m["result"];
-        let needed = match (&want, m.get("error")) {
-            (Want::Places, None) => files(result),
-            (Want::Tokens(path), None) => vec![path.clone()],
-            _ => Vec::new(),
-        };
-        let needed = needed.into_iter().filter(|p| text.as_ref().is_none_or(|(own, _)| own != p)).collect();
-        let mut texts = self.texts(needed).await;
-        texts.extend(text);
-        let lines: HashMap<&Path, Vec<&str>> = texts.iter().map(|(p, t)| (p.as_path(), t.lines().collect())).collect();
-        let line = |path: &Path, k: usize| lines.get(path).and_then(|l| l.get(k)).map(|l| l.to_string());
-        let answer = match (m.get("error"), want) {
-            (Some(e), _) => Answer::Failed(e["message"].as_str().unwrap_or("an error without a message").to_string()),
-            (None, Want::Places) => Answer::Places(places(result, self.encoding, &line)),
-            (None, Want::Hover) => Answer::Hover(hover_text(result)),
-            (None, Want::Tokens(path)) => {
-                let data: Vec<u32> = result["data"].as_array().into_iter().flatten().filter_map(|n| n.as_u64()).map(|n| n as u32).collect();
-                Answer::Tokens(decode(&data, &self.legend, self.encoding, &|k| line(&path, k)))
-            }
-        };
-        self.emit(Event::Answer { ticket, answer });
-    }
-
-    /// The texts of `paths` as zendo has them: the text that zendo gave, else the file on disk, as
-    /// `Disk` reads it.
-    async fn texts(&self, paths: Vec<PathBuf>) -> Texts {
-        let (given, disk): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| self.docs.contains_key(p));
-        let mut out: Texts = given.into_iter().filter_map(|p| self.docs.get(&p).map(|(_, t)| (p.clone(), t.clone()))).collect();
-        out.extend(self.disk.answer(disk).await);
-        out
-    }
 }
+
+#[path = "conn_answer.rs"]
+mod answer;
 
 #[cfg(test)]
 #[path = "conn_tests.rs"]

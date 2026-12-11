@@ -186,6 +186,91 @@ async fn each_kind_of_request_asks_the_server_for_its_place() {
     assert_eq!(answer(&mut rx).await, (20, Answer::Places(vec![])), "no place");
 }
 
+// NAV-28: the occurrences of a name come in the chars of its file, each with its access.
+#[tokio::test]
+async fn the_occurrences_of_a_name_come_with_their_access() {
+    let dir = folder("highlights");
+    let main = dir.join("src/main.rs");
+    std::fs::write(&main, "fn f() { let é = 1; é += 2; g(é); }\n").unwrap();
+    let range = |from: u32| json!({"start": {"line": 0, "character": from}, "end": {"line": 0, "character": from + 2}});
+    let result = json!([{"range": range(13), "kind": 3}, {"range": range(21), "kind": 3}, {"range": range(32), "kind": 2}]);
+    let (server, mut rx) = start(&dir, json!({"answers": [fixed("textDocument/documentHighlight", "src/main.rs", (0, 13), result)]}));
+    ready(&mut rx).await;
+    server.send(ask(4, Kind::Highlights, &main, 0, 13));
+    let occ = |from: usize, access| client::Occurrence { line: 0, from, to: from + 1, access };
+    let want = vec![occ(13, client::Access::Write), occ(20, client::Access::Write), occ(30, client::Access::Read)];
+    assert_eq!(answer(&mut rx).await, (4, Answer::Occurrences(want)), "the bytes of `é` are one char");
+}
+
+/// An item of the call hierarchy of the function `name` at the line `line` of `file`.
+fn call_item(dir: &Path, name: &str, file: &str, line: u32) -> Value {
+    let range = location(dir, file, line, 3)["range"].clone();
+    json!({"name": name, "kind": 12, "detail": format!("fn {name}()"), "uri": format!("file://{}", dir.join(file).display()), "range": range, "selectionRange": range})
+}
+
+// NAV-29, NAV-33: the callers of a function come through the item of the function, each at the
+// place of its call with its own item; the item asks the next level, and the callees come the same
+// way.
+#[tokio::test]
+async fn the_calls_of_a_function_come_through_its_item() {
+    let dir = folder("calls");
+    let main = dir.join("src/main.rs");
+    std::fs::write(&main, "fn open() {}\nfn a() { open(); }\nfn b() { open(); }\n").unwrap();
+    let open = call_item(&dir, "open", "src/main.rs", 0);
+    let incoming = json!([
+        {"from": call_item(&dir, "a", "src/main.rs", 1), "fromRanges": [location(&dir, "x", 1, 9)["range"]]},
+        {"from": call_item(&dir, "b", "src/main.rs", 2), "fromRanges": [location(&dir, "x", 2, 9)["range"]]},
+    ]);
+    let outgoing = json!([{"to": open.clone(), "fromRanges": [location(&dir, "x", 1, 9)["range"]]}]);
+    let answers = [
+        fixed("textDocument/prepareCallHierarchy", "src/main.rs", (0, 3), json!([open])),
+        json!({"method": "callHierarchy/incomingCalls", "item": "open", "result": incoming}),
+        json!({"method": "callHierarchy/incomingCalls", "item": "a", "result": []}),
+        json!({"method": "callHierarchy/outgoingCalls", "item": "a", "result": outgoing}),
+    ];
+    let (server, mut rx) = start(&dir, json!({"answers": answers}));
+    ready(&mut rx).await;
+    server.send(ask(5, Kind::Callers, &main, 0, 3));
+    let (ticket, Answer::Symbols(callers)) = answer(&mut rx).await else { panic!("no symbols") };
+    let rows: Vec<(char, &str, &str, usize, usize)> = callers.iter().map(|s| (s.kind, s.name.as_str(), s.container.as_str(), s.place.line, s.place.column)).collect();
+    assert_eq!((ticket, rows), (5, vec![('F', "a", "fn a()", 1, 9), ('F', "b", "fn b()", 2, 9)]));
+    assert_eq!(callers[0].place.text, "fn a() { open(); }", "the line of the call");
+    let item = callers[0].item.clone().expect("a caller keeps its item");
+    server.send(Cmd::Calls { ticket: 6, item: item.clone(), outgoing: false });
+    assert_eq!(answer(&mut rx).await, (6, Answer::Symbols(vec![])), "nothing calls `a`");
+    server.send(Cmd::Calls { ticket: 7, item, outgoing: true });
+    let (_, Answer::Symbols(callees)) = answer(&mut rx).await else { panic!("no symbols") };
+    assert_eq!((callees[0].name.as_str(), callees[0].place.path.clone(), callees[0].place.line), ("open", main.clone(), 1), "the call in `a`");
+    server.send(ask(8, Kind::Callees, &main, 2, 0));
+    assert_eq!(answer(&mut rx).await, (8, Answer::Symbols(vec![])), "no function at the place: no call");
+}
+
+// NAV-29, NAV-37: the symbols of the project match the query; the dependencies come only with
+// their scope.
+#[tokio::test]
+async fn the_symbols_of_the_project_come_with_the_dependencies_on_demand() {
+    let dir = folder("symbols");
+    std::fs::write(dir.join("src/store.rs"), "pub struct Store;\n").unwrap();
+    let store = json!({"name": "Store", "kind": 23, "containerName": "a::store", "location": location(&dir, "src/store.rs", 0, 11)});
+    let string = json!({"name": "String", "kind": 23, "containerName": "std::string", "location": location(&dir, "std/string.rs", 3, 0)});
+    let answers = [
+        json!({"method": "workspace/symbol", "query": "sto", "scope": "workspace", "result": [store.clone()]}),
+        json!({"method": "workspace/symbol", "query": "sto", "scope": "workspaceAndDependencies", "result": [store, string]}),
+    ];
+    let (server, mut rx) = start(&dir, json!({"answers": answers}));
+    ready(&mut rx).await;
+    let names = |answer: Answer| match answer {
+        Answer::Symbols(list) => list.into_iter().map(|s| format!("{} {} {} {}", s.kind, s.name, s.container, s.place.line)).collect::<Vec<_>>(),
+        other => panic!("{other:?}"),
+    };
+    server.send(Cmd::Symbols { ticket: 9, query: "sto".into(), deps: false });
+    assert_eq!(names(answer(&mut rx).await.1), ["S Store a::store 0"]);
+    server.send(Cmd::Symbols { ticket: 9, query: "sto".into(), deps: true });
+    assert_eq!(names(answer(&mut rx).await.1), ["S Store a::store 0", "S String std::string 3"]);
+    let asked = logged(&dir, |m| m["method"] == "workspace/symbol" && m["params"]["searchScope"] == "workspaceAndDependencies").await;
+    assert_eq!(asked["params"]["searchKind"], "allSymbols");
+}
+
 // NAV-11, NAV-17: the hover of a name comes as its markdown.
 #[tokio::test]
 async fn a_hover_comes_as_markdown() {

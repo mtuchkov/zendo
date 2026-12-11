@@ -37,8 +37,6 @@ pub enum Overlay {
     CodexTrust,
     /// The question of the font recipe after the upgrade of the top bar (CMD-31).
     RecipeQuestion,
-    /// The list of the places of a name over the note pane (NAV-6).
-    Places,
 }
 
 /// The panel that has the keys (ACTIVE-1): the top overlay, else the pane in focus.
@@ -120,7 +118,7 @@ impl Overlays {
 
 /// Which overlays are open in `app` now. The state of each is in its part: the stack keeps their
 /// order.
-pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 14] {
+pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 13] {
     [
         (Overlay::ChipView, crate::core::app::info::composer(app).view().is_some()),
         (Overlay::WorktreeConfirm, app.docs.files().worktree().confirm.is_some()),
@@ -135,7 +133,6 @@ pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 14] {
         (Overlay::Conflict, app.docs.conflicts().shown().is_some()),
         (Overlay::CodexTrust, app.machine.codex.asking()),
         (Overlay::RecipeQuestion, app.machine.codex.asking_recipe()),
-        (Overlay::Places, crate::core::app::code_nav::list(app).is_some()),
     ]
 }
 

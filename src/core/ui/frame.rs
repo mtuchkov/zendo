@@ -31,8 +31,11 @@ pub struct Frame<'d> {
     /// window (FILES-91, FILES-92).
     pub(super) tree_base: Option<Rect>,
     pub(super) base_rows: Vec<(Rect, usize)>,
-    /// The rows of the list of places of code navigation (NAV-6).
-    pub(super) place_rows: Vec<(Rect, usize)>,
+    /// The rows of the list of the find panel by their items, the list, and `[deps]` (NAV-29,
+    /// NAV-37).
+    pub(super) find_rows: Vec<(Rect, usize)>,
+    pub(super) find_list: Option<Rect>,
+    pub(super) find_deps: Option<Rect>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
     /// The tabs of the second row: the key of the tab (none: the thread), and true for `×` (ASIDE-11).
     pub(super) side_tabs: Vec<(Rect, Option<String>, bool)>,
@@ -164,7 +167,8 @@ impl<'d> Frame<'d> {
         self.tip_buttons = None;
         self.find_regex = None;
         self.base_rows.clear();
-        self.place_rows.clear();
+        self.find_rows.clear();
+        (self.find_list, self.find_deps) = (None, None);
     }
 
 }

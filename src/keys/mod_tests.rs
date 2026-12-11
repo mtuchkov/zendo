@@ -316,3 +316,15 @@ fn a_sequence_where_the_user_types_starts_with_a_key_that_types_nothing() {
     assert!(!k.starts(Pane::Write, &ev(KeyCode::Char('g'), KeyModifiers::NONE)));
     assert!(!k.starts(Pane::Chat, &ev(KeyCode::Char('g'), KeyModifiers::NONE)), "a typed `g` in the chat does not wait");
 }
+
+// NAV-32, NAV-37: the default keys of the searches of code, and `alt-d` for `[deps]` of the find
+// panel, beside `alt-r` for `[.*]`.
+#[test]
+fn the_default_keys_of_the_searches_of_code() {
+    let k = Keymap::defaults();
+    let seq = |s: &str| KeySeq::parse(s).unwrap();
+    for (key, name) in [("g c", "callers"), ("g C", "callees"), ("g s", "symbols")] {
+        assert_eq!(k.owner(Pane::Code, seq(key)), Some(name), "{key}");
+    }
+    assert_eq!(k.action(Pane::List, &ev(KeyCode::Char('d'), KeyModifiers::ALT)), Some("deps"));
+}

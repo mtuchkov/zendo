@@ -6,7 +6,12 @@ use super::*;
 /// The ticket of the client for the request `number` of the kind `want`: the kinds have their own
 /// tickets, and the client of a server has one set.
 fn code(want: Want, number: u64) -> u64 {
-    number * 2 + u64::from(want == Want::Hover)
+    number * Want::ALL.len() as u64 + want.index() as u64
+}
+
+/// The kind of the request of the ticket `ticket` of the client.
+fn want_of(ticket: u64) -> Want {
+    Want::ALL[(ticket % Want::ALL.len() as u64) as usize]
 }
 
 impl Lsp {
@@ -60,14 +65,13 @@ impl Lsp {
         out.push(Out::Do(LspCmd::Send(Run { key, start: server.start }, cmd)));
     }
 
-    /// A request about the place `(line, column)` of `path` goes to its server, while the server
-    /// runs and took its first event; the request of the same kind that waits is cancelled
-    /// (TICKET-6, NAV-7).
-    pub(super) fn ask(&mut self, kind: Kind, path: PathBuf, (line, column): (usize, usize), at: Instant, out: &mut Vec<Out>) {
+    /// A request of the kind `want` about `path` goes to its server, while the server runs and
+    /// took its first event; the request of the same kind that waits is cancelled (TICKET-6,
+    /// NAV-7). `cmd` makes the command of the client from its ticket and the path.
+    pub(super) fn ask(&mut self, want: Want, path: PathBuf, at: Instant, cmd: impl FnOnce(u64, PathBuf) -> client::Cmd, out: &mut Vec<Out>) {
         let Some(key) = self.key_of(&path).filter(|k| self.servers.get(k).is_some_and(synced)) else {
             return;
         };
-        let want = Want::of(kind);
         let (ticket, old) = self.latest_mut(want).start();
         if let Some(old) = old.map(|t| code(want, t.number())) {
             self.cancel(old, out);
@@ -78,7 +82,16 @@ impl Lsp {
         };
         server.asks.insert(ticket, at);
         server.used = at;
-        out.push(Out::Do(LspCmd::Send(Run { key, start: server.start }, client::Cmd::Ask { ticket, kind, path, line, column })));
+        out.push(Out::Do(LspCmd::Send(Run { key, start: server.start }, cmd(ticket, path))));
+    }
+
+    /// A request at no place, to the server of `path`: the calls of an item, or the symbols of the
+    /// project (NAV-29, NAV-33).
+    pub(super) fn other(&mut self, path: PathBuf, other: Other, at: Instant, out: &mut Vec<Out>) {
+        match other {
+            Other::Calls { item, outgoing } => self.ask(Want::Places, path, at, |ticket, _| client::Cmd::Calls { ticket, item, outgoing }, out),
+            Other::Symbols { query, deps } => self.ask(Want::Symbols, path, at, |ticket, _| client::Cmd::Symbols { ticket, query, deps }, out),
+        }
     }
 
     /// The request of the kind `want` that waits is not wanted any more: its server forgets it,
@@ -115,7 +128,7 @@ impl Lsp {
         if let Some(server) = self.servers.get_mut(key) {
             server.asks.remove(&ticket);
         }
-        let want = if ticket % 2 == 1 { Want::Hover } else { Want::Places };
+        let want = want_of(ticket);
         let latest = self.latest_mut(want);
         let Some(waits) = latest.waiting().filter(|t| code(want, t.number()) == ticket) else {
             return;

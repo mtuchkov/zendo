@@ -165,7 +165,7 @@ acts!(
     ListAct {
         Down = "down", Up = "up",
         NextMode = "next_mode", PrevMode = "prev_mode", Rename = "rename",
-        Delete = "delete", CloseFilter = "close_filter", Open = "open", Regex = "regex",
+        Delete = "delete", CloseFilter = "close_filter", Open = "open", Regex = "regex", Deps = "deps",
     }
 );
 
@@ -212,11 +212,11 @@ acts!(
 );
 
 acts!(
-    /// The actions of code navigation (NAV-2) and the hover (NAV-12).
+    /// The actions of code navigation (NAV-2), the hover (NAV-12) and the searches of code (NAV-32).
     CodeAct {
         Definition = "definition", TypeDefinition = "type_definition",
         Implementations = "implementations", References = "references",
-        Hover = "hover",
+        Hover = "hover", Callers = "callers", Callees = "callees", Symbols = "symbols",
     }
 );
 

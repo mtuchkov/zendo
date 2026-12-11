@@ -28,6 +28,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub use super::answers::Place;
 pub use super::progress::Progress;
+pub use super::symbols::{Access, CallItem, Occurrence, Symbol};
 pub use super::tokens::Token;
 
 /// What a server needs to start.
@@ -66,6 +67,12 @@ pub enum Kind {
     /// The uses of the name, with its declaration.
     References,
     Hover,
+    /// The occurrences of the name in its file (NAV-28).
+    Highlights,
+    /// The functions that call the function (NAV-29): its item first, then its calls.
+    Callers,
+    /// The functions that the function calls (NAV-29).
+    Callees,
 }
 
 impl Kind {
@@ -76,6 +83,8 @@ impl Kind {
             Kind::Implementation => "textDocument/implementation",
             Kind::References => "textDocument/references",
             Kind::Hover => "textDocument/hover",
+            Kind::Highlights => "textDocument/documentHighlight",
+            Kind::Callers | Kind::Callees => "textDocument/prepareCallHierarchy",
         }
     }
 }
@@ -96,6 +105,12 @@ pub enum Cmd {
     Ask { ticket: u64, kind: Kind, path: PathBuf, line: usize, column: usize },
     /// The semantic tokens of a file.
     Tokens { ticket: u64, path: PathBuf },
+    /// The calls of the function of a call item that an answer gave: the functions that it calls
+    /// where `outgoing`, else those that call it (NAV-33).
+    Calls { ticket: u64, item: CallItem, outgoing: bool },
+    /// The symbols of the project whose name matches `query`, with those of the dependencies where
+    /// `deps` (NAV-29, NAV-37).
+    Symbols { ticket: u64, query: String, deps: bool },
     /// The request of `ticket` is not wanted any more: the server is told, and a late answer is
     /// dropped.
     Cancel { ticket: u64 },
@@ -111,6 +126,10 @@ pub enum Answer {
     /// The markdown of a hover; none: nothing to show.
     Hover(Option<String>),
     Tokens(Vec<Token>),
+    /// The occurrences of a name in its file (NAV-28).
+    Occurrences(Vec<Occurrence>),
+    /// The callers, the callees or the symbols of the project (NAV-29); none: no symbol.
+    Symbols(Vec<Symbol>),
     /// The server answered with an error.
     Failed(String),
 }

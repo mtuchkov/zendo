@@ -1,6 +1,7 @@
 //! Code navigation in the TUI (docs/zendo/panes/code-navigation.md, ADR 0037): a ctrl-click or an
-//! action of the pane `code` on a name opens the place that the mock language server gives, a list
-//! of places, or the way back; the tab row shows the progress of the server.
+//! action of the pane `code` on a name opens the place that the mock language server gives, more
+//! places in the Symbols tab of the find panel, or the way back; the tab row shows the progress of
+//! the server.
 mod common;
 use common::lsp::*;
 use common::*;
@@ -14,6 +15,11 @@ use zendo::runtime::Driver as App;
 fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     a.on_key(KeyEvent::new(code, modifiers));
     a.tick();
+}
+
+/// The find panel shows its Symbols tab (NAV-6).
+fn symbols_tab(a: &App) -> bool {
+    a.overlays.has(zendo::core::app::overlays::Overlay::Find) && a.docs.files().find().mode() == zendo::core::app::FindMode::Symbols
 }
 
 fn active_tab(a: &App) -> Option<String> {
@@ -37,8 +43,8 @@ async fn a_ctrl_click_on_a_name_opens_its_definition_in_a_tab() {
 }
 
 // NAV-2, NAV-6, NAV-9: each of the four actions asks the server for the place of its kind: a place
-// in another file opens in its tab, a place in the open file is a jump, and more places show in a
-// list, where `enter` opens one.
+// in another file opens in its tab, a place in the open file is a jump, and more places show in the
+// Symbols tab of the find panel, where `enter` opens one.
 #[tokio::test]
 async fn each_action_asks_the_server_for_its_place() {
     let p = mock("actions", |root| {
@@ -67,15 +73,16 @@ async fn each_action_asks_the_server_for_its_place() {
         shows(&mut a, &p.root, "src/main.rs").await;
         assert_eq!(read_cursor(&mut a), (4, 14), "back at the name after {code:?} {modifiers:?}");
     }
-    // `esc` closes the list, and nothing opens.
+    // `esc` closes the panel, and nothing opens.
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, |a| zendo::core::app::code_nav::list(a).is_some()).await;
+    until_long(&mut a, symbols_tab).await;
     key(&mut a, KeyCode::Esc);
-    assert!(zendo::core::app::code_nav::list(&a).is_none());
+    assert!(!symbols_tab(&a));
     assert_eq!(current(&a, &p.root), "src/main.rs");
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, |a| zendo::core::app::code_nav::list(a).is_some()).await;
-    let rows = draw(&mut a, 120, 30);
+    until_long(&mut a, symbols_tab).await;
+    let rows = draw(&mut a, 160, 30);
+    assert!(rows.iter().any(|r| r.contains("uses of Store")), "{rows:#?}");
     assert!(rows.iter().any(|r| r.contains("src/main.rs:5") && r.contains("let _ = Store::new();")), "{rows:#?}");
     assert!(rows.iter().any(|r| r.contains("src/store.rs:11") && r.contains("Store")), "{rows:#?}");
     key(&mut a, KeyCode::Down);
@@ -83,7 +90,7 @@ async fn each_action_asks_the_server_for_its_place() {
     a.tick();
     shows(&mut a, &p.root, "src/store.rs").await;
     assert_eq!(read_cursor(&mut a), (10, 8));
-    assert!(zendo::core::app::code_nav::list(&a).is_none(), "the list closed");
+    assert!(!symbols_tab(&a), "the panel closed");
 }
 
 // NAV-4, NAV-7: while the server of the active checkout reads the code, the right end of the tab
@@ -281,7 +288,7 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
     typ(&mut a, "a question");
     cancelled(&p, &mut a).await;
     assert_eq!((a.focus, current(&a, &p.root)), (Focus::Claude, "src/main.rs".to_string()));
-    assert!(zendo::core::app::code_nav::list(&a).is_none());
+    assert!(!symbols_tab(&a));
     a.focus_on(Focus::Note);
     dropped(&p, &mut a).await;
 }
@@ -312,7 +319,7 @@ async fn esc_in_write_mode_cancels_the_request_that_waits() {
     dropped(&p, &mut a).await;
 }
 
-/// zendo with the list of the `n` uses of `Store` that the mock gives, over `src/main.rs`.
+/// zendo with the Symbols tab of the `n` uses of `Store` that the mock gives, over `src/main.rs`.
 async fn listed(name: &str, n: u32) -> (Mock, App) {
     listed_with(name, n, "").await
 }
@@ -323,13 +330,13 @@ async fn listed_with(name: &str, n: u32, keys: &str) -> (Mock, App) {
     let mut a = ready(&p, &format!("[keys.code]\nreferences = \"shift-f12\"\n{keys}")).await;
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, |a| zendo::core::app::code_nav::list(a).is_some()).await;
+    until_long(&mut a, symbols_tab).await;
     draw(&mut a, 120, 30);
     (p, a)
 }
 
 fn selected(a: &App) -> usize {
-    zendo::core::app::code_nav::list(a).map_or(usize::MAX, |l| l.selected)
+    a.docs.files().find().sel()
 }
 
 /// A turn of the wheel or a click at the cell `(x, y)`.
@@ -345,54 +352,47 @@ fn cell_of(a: &mut App, text: &str) -> (u16, u16) {
     (rows[y][..rows[y].find(text).unwrap()].chars().count() as u16, y as u16)
 }
 
-// NAV-6: a page key moves the selection by the rows of the list, `end` and `home` to the last and
-// the first place, and a turn of the wheel by several places.
+// NAV-6: in the Symbols tab a page key moves the selection by the rows of the list, `end` and
+// `home` to the last and the first place, and a turn of the wheel by several places.
 #[tokio::test]
-async fn the_list_of_places_moves_by_pages_and_the_wheel() {
+async fn the_symbols_tab_moves_by_pages_and_the_wheel() {
     use ratatui::crossterm::event::MouseEventKind;
     let (_p, mut a) = listed("pages", 60).await;
     assert_eq!(selected(&a), 0);
     key(&mut a, KeyCode::PageDown);
     let page = selected(&a);
     assert!(page > 5, "a page of rows: {page}");
+    key(&mut a, KeyCode::PageDown);
+    key(&mut a, KeyCode::PageUp);
+    assert_eq!(selected(&a), page);
+    key(&mut a, KeyCode::PageUp);
+    assert_eq!(selected(&a), 0);
     key(&mut a, KeyCode::End);
     assert_eq!(selected(&a), 59);
-    key(&mut a, KeyCode::PageUp);
-    assert_eq!(selected(&a), 59 - page);
     key(&mut a, KeyCode::Home);
     assert_eq!(selected(&a), 0);
-    let at = cell_of(&mut a, "src/store.rs:1 ");
+    let at = cell_of(&mut a, "src/store.rs:1");
     mouse(&mut a, MouseEventKind::ScrollDown, at);
     assert!(selected(&a) > 1, "a turn moves several places: {}", selected(&a));
 }
 
-// NAV-6: a click on a row of the list opens its place, a click off the list closes it.
+// NAV-6: a click on a row of the Symbols tab opens its place, a click off the panel closes it.
 #[tokio::test]
-async fn a_click_on_a_row_opens_its_place_and_a_click_off_the_list_closes_it() {
+async fn a_click_on_a_row_opens_its_place_and_a_click_off_the_panel_closes_it() {
     use ratatui::crossterm::event::{MouseButton, MouseEventKind};
     let (p, mut a) = listed("click-list", 3).await;
-    let off = (2, 28);
+    let off = (0, 29);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), off);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), off);
-    assert!(zendo::core::app::code_nav::list(&a).is_none(), "a click off the list closes it");
+    assert!(!symbols_tab(&a), "a click off the panel closes it");
     assert_eq!(current(&a, &p.root), "src/main.rs");
     press(&mut a, KeyCode::F(12), KeyModifiers::SHIFT);
-    until_long(&mut a, |a| zendo::core::app::code_nav::list(a).is_some()).await;
-    let row = cell_of(&mut a, "src/store.rs:3 ");
+    until_long(&mut a, symbols_tab).await;
+    let row = cell_of(&mut a, "src/store.rs:3");
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), row);
     mouse(&mut a, MouseEventKind::Up(MouseButton::Left), row);
     shows(&mut a, &p.root, "src/store.rs").await;
     assert_eq!(read_cursor(&mut a), (2, 0));
-}
-
-// NAV-6, NAV-7: a global key that changes the agent session closes the list: it stands over no
-// other session.
-#[tokio::test]
-async fn the_list_closes_when_the_user_changes_the_session() {
-    let (_p, mut a) = listed("leave-list", 3).await;
-    press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
-    assert_eq!(a.state.session, 1);
-    assert!(zendo::core::app::code_nav::list(&a).is_none());
 }
 
 // code-keys.md, NAV-18: in write mode a key of `code` that write mode has keeps its action of
@@ -457,12 +457,50 @@ async fn an_action_with_no_known_place_says_so() {
     assert!(!p.log().iter().any(|m| m["method"] == "textDocument/definition"));
 }
 
-// NAV-6, KEYMAP-3: a key of `[read]` that the list takes comes before a global action with the
-// same key over the list.
+// NAV-6, KEYMAP-3: a page key of `[read]` that the find panel takes comes before a global action
+// with the same key over the panel.
 #[tokio::test]
 async fn a_read_key_of_the_list_comes_before_a_global_key() {
     let (_p, mut a) = listed_with("read-key", 60, "[keys.read]\npage_down = \"ctrl-q\"\n").await;
     press(&mut a, KeyCode::Char('q'), KeyModifiers::CONTROL);
     assert!(!a.quit, "ctrl-q pages the list and does not quit");
     assert!(selected(&a) > 1, "a page: {}", selected(&a));
+}
+
+// NAV-6: in a narrow panel the list stands over the preview, and a page key moves the selection by
+// the rows of the list, not of the preview.
+#[tokio::test]
+async fn a_page_of_a_narrow_panel_is_the_rows_of_its_list() {
+    let (_p, mut a) = listed("narrow-page", 60).await;
+    let rows = draw(&mut a, 90, 31);
+    let shown = rows.iter().filter(|r| r.contains("src/store.rs:")).count();
+    assert!(shown > 3, "{rows:#?}");
+    key(&mut a, KeyCode::PageDown);
+    assert_eq!(selected(&a), shown, "a page of the rows of the list");
+}
+
+// NAV-6, NAV-7: a global key that changes the agent session closes the Symbols tab, with the find
+// panel that code opened: its places are of the checkout of the session before.
+#[tokio::test]
+async fn the_list_closes_when_the_user_changes_the_session() {
+    let (_p, mut a) = listed("leave-list", 3).await;
+    press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
+    assert_eq!(a.state.session, 1);
+    assert!(!a.overlays.has(zendo::core::app::overlays::Overlay::Find), "the panel closed");
+    assert!(a.docs.files().find().symbols().is_none());
+    assert_eq!(a.focus, Focus::Claude, "the focus of the new session, not the one under the panel");
+}
+
+// NAV-7: the find panel that opens while a request waits cancels it: its place would open under
+// the panel.
+#[tokio::test]
+async fn the_find_panel_cancels_the_request_that_waits() {
+    let (p, mut a) = waiting("leave-find").await;
+    press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
+    assert!(a.overlays.has(zendo::core::app::overlays::Overlay::Find));
+    cancelled(&p, &mut a).await;
+    key(&mut a, KeyCode::Esc);
+    a.tick();
+    assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
+    dropped(&p, &mut a).await;
 }

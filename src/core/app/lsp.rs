@@ -6,7 +6,7 @@
 //! server stopped or failed comes as `Answer::Failed`. When the user left the document of the
 //! request, navigation drops that answer quietly, with no word in the flash line.
 use super::*;
-use crate::core::lsp::{Held, LspCmd, Msg as LspMsg, News, Out as LspOut, Seen, Shows, Want};
+use crate::core::lsp::{Held, LspCmd, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
 use crate::lsp::client::{self, Answer, Kind};
 
 /// The servers of the languages of `[lsp]` of the config `user`.
@@ -27,6 +27,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     let outs = app.lsp.update(LspMsg::Follow(seen));
     apply(app, cmds, outs);
     crate::core::app::code_nav::hover::follow(app, cmds);
+    crate::core::app::code_nav::occurrences::follow(app, cmds);
 }
 
 /// What the servers see of the app now. The location is trusted when the start went on (TRUST-2)
@@ -77,6 +78,15 @@ pub(crate) fn send(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, 
     };
     let outs = app.lsp.update(LspMsg::Ask { kind, path, line, column, at: app.now.instant });
     let asked = outs.iter().any(|out| matches!(out, LspOut::Do(LspCmd::Send(_, client::Cmd::Ask { .. }))));
+    apply(app, cmds, outs);
+    asked
+}
+
+/// A request at no place of a file, to the server of `path`: the calls of a call item, or the
+/// symbols of the project (NAV-29, NAV-33). True when the request went.
+pub(crate) fn other(app: &mut App, cmds: &mut Commands, path: PathBuf, other: Other) -> bool {
+    let outs = app.lsp.update(LspMsg::Other { path, other, at: app.now.instant });
+    let asked = outs.iter().any(|out| matches!(out, LspOut::Do(LspCmd::Send(..))));
     apply(app, cmds, outs);
     asked
 }

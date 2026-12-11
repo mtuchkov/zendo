@@ -1,5 +1,6 @@
 //! The find panel: the query field, the list, and the preview of the selected file beside the list,
-//! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13).
+//! or under it in a narrow panel (FIND-3, FIND-5, FIND-10, FIND-13); the Symbols tab has its own
+//! query line and rows (`find_symbols.rs`).
 use super::*;
 use crate::core::app::{FindItem, FindMode};
 
@@ -32,6 +33,15 @@ pub(crate) fn find_preview_size(app: &App, pass: Pass) -> (usize, usize) {
     (usize::from(text.width), usize::from(text.height))
 }
 
+/// The rows of the list on the screen, from the model alone: beside the preview, the height of the
+/// body; under it, half of it, as `draw_find` lays it at most.
+pub(crate) fn find_list_rows(app: &App, pass: Pass) -> usize {
+    let lay = layout(app, pass);
+    let col = lay.layers.iter().find(|layer| layer.overlay == crate::core::app::overlays::Overlay::Find).map_or_else(|| find_rect(lay.main()), |layer| layer.area);
+    let body = col.height.saturating_sub(5);
+    usize::from(if col.width >= SIDE_BY_SIDE { body } else { (body / 2).max(1) })
+}
+
 /// The panel in the area `col` of its layer.
 pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) {
     let pass = fr.pass;
@@ -39,6 +49,26 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     draw_modes(f, app, t, Rect { height: 1, ..col });
     let boxr = Rect { y: col.y + 1, height: 3, ..col };
     f.render_widget(Block::new().style(Style::new().bg(t.panel)), boxr);
+    let body = Rect { y: col.y + 5, height: col.height.saturating_sub(5), ..col };
+    if super::find_symbols::shows(app) {
+        fr.find_deps = super::find_symbols::draw_query_line(f, app, t, boxr);
+    } else {
+        draw_query_line(f, app, fr, t, boxr);
+    }
+    let (list, preview) = if w >= SIDE_BY_SIDE {
+        let lw = list_width(w);
+        (Rect { width: lw, ..body }, Rect { x: body.x + lw + 2, width: w.saturating_sub(lw + 2), ..body })
+    } else {
+        // A low screen gives the list at least its first row (LAYOUT-1).
+        let lh = (list_lines(app, t, w, fr.now()).len() as u16).min(body.height / 2).max(1);
+        (Rect { height: lh, ..body }, Rect { y: body.y + lh + 1, height: body.height.saturating_sub(lh + 1), ..body })
+    };
+    draw_list(f, app, fr, t, list);
+    draw_preview(f, app, (pass, fr.decor()), t, preview);
+}
+
+/// The query line of the modes that search the text: the field, its hint, and `[.*]` at its end.
+fn draw_query_line(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, boxr: Rect) {
     let q = app.docs.files().find().query().clone();
     let hint = match q.chars().next() {
         None => "recent files".to_string(),
@@ -50,17 +80,6 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
     super::field::draw_query(f, t, Rect { width: boxr.width.saturating_sub(6), ..boxr }, &q, Span::styled(hint, Style::new().fg(t.dim)));
     let row = Rect { y: boxr.y + 1, height: 1, ..boxr };
     fr.find_regex = Some(draw_regex_button(f, app.docs.files().find().regex(), app.docs.files().find().bad_regex(), t, row));
-    let body = Rect { y: col.y + 5, height: col.height.saturating_sub(5), ..col };
-    let (list, preview) = if w >= SIDE_BY_SIDE {
-        let lw = list_width(w);
-        (Rect { width: lw, ..body }, Rect { x: body.x + lw + 2, width: w.saturating_sub(lw + 2), ..body })
-    } else {
-        // A low screen gives the list at least its first row (LAYOUT-1).
-        let lh = (list_lines(app, t, w, fr.now()).len() as u16).min(body.height / 2).max(1);
-        (Rect { height: lh, ..body }, Rect { y: body.y + lh + 1, height: body.height.saturating_sub(lh + 1), ..body })
-    };
-    draw_list(f, app, t, list, fr.now());
-    draw_preview(f, app, (pass, fr.decor()), t, preview);
 }
 
 /// `[.*]` at the right end of a query line: the accent color while on, the error color for an
@@ -74,17 +93,18 @@ pub(crate) fn draw_regex_button(f: &mut Frame, on: bool, bad: bool, t: &Theme, r
 }
 
 /// The modes after the key hint `tab`, in the colors of the session buttons; the number of results
-/// of each mode, or `…` while the search runs (FIND-25, FIND-26, FIND-43).
+/// of each mode, or `…` while the search runs (FIND-25, FIND-26, FIND-43). The Symbols tab stands
+/// before All while code opened the panel, with the number of its rows (NAV-29, NAV-30).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     let find = app.docs.files().find();
     let mut spans = vec![Span::styled(format!("  {}  ", app.keys.first(crate::keys::Pane::List, "next_mode")), Style::new().fg(t.dim))];
-    for (i, m) in FindMode::ALL.iter().enumerate() {
-        let tail = if find.query().trim().is_empty() || find.query().starts_with('?') {
-            String::new()
-        } else if find.running() {
-            " …".into()
-        } else {
-            format!(" {}", find.counts()[i])
+    for m in FindMode::order(find.symbols().is_some()) {
+        let tail = match (*m, find.symbols(), FindMode::ALL.iter().position(|a| a == m)) {
+            (FindMode::Symbols, Some(tab), _) if tab.waits() => " …".into(),
+            (FindMode::Symbols, Some(tab), _) => format!(" {}", tab.rows().len()),
+            _ if find.query().trim().is_empty() || find.query().starts_with('?') => String::new(),
+            _ if find.running() => " …".into(),
+            (_, _, i) => format!(" {}", i.map_or(0, |i| find.counts()[i])),
         };
         let bg = if *m == find.mode() { t.acc } else { t.acc2 };
         spans.push(Span::styled(format!(" {}{tail} ", m.name()), Style::new().bg(bg).fg(t.bg).add_modifier(Modifier::BOLD)));
@@ -93,16 +113,17 @@ fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
     f.render_widget(Paragraph::new(Line::from(spans)), row);
 }
 
-/// The rows of the list: each file, and under a match in the text its lines; the row of the
-/// selection.
-fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, bool)> {
+/// The rows of the list, each item row with its index: each file, and under a match in the text
+/// its lines; in the Symbols tab, its symbols.
+fn list_lines(app: &App, t: &Theme, w: u16, now: crate::core::app::At) -> Vec<(Line<'static>, Option<usize>)> {
+    if super::find_symbols::shows(app) {
+        return super::find_symbols::lines(app, t, w);
+    }
     let mut lines = Vec::new();
     for (i, item) in app.docs.files().find().items().iter().enumerate() {
         let sel = i == app.docs.files().find().sel();
-        lines.push((item_row(app, t, item, sel, w as usize, now), sel));
-        for s in &item.snippets {
-            lines.push((snippet_line(s, t), false));
-        }
+        lines.push((item_row(app, t, item, sel, w as usize, now), Some(i)));
+        lines.extend(item.snippets.iter().map(|s| (snippet_line(s, t), None)));
     }
     lines
 }
@@ -150,16 +171,26 @@ fn when_label(at: chrono::DateTime<Local>, today: chrono::NaiveDate) -> String {
     at.format(fmt).to_string()
 }
 
-fn draw_list(f: &mut Frame, app: &App, t: &Theme, area: Rect, now: crate::core::app::At) {
-    let lines = list_lines(app, t, area.width, now);
-    if lines.is_empty() {
-        let empty = if app.docs.files().find().query().is_empty() { "No recent files yet." } else { "Nothing found." };
-        f.render_widget(Paragraph::new(Line::styled(format!("    {empty}"), Style::new().fg(t.dim))), area);
-        return;
+/// The list around the selection; each item row takes a click, and the list the wheel.
+fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
+    let mut lines = list_lines(app, t, area.width, fr.now());
+    fr.find_list = Some(area);
+    if lines.iter().all(|(_, item)| item.is_none()) {
+        let empty = match app.docs.files().find().query().is_empty() {
+            _ if super::find_symbols::shows(app) => super::find_symbols::empty(app),
+            true => "No recent files yet.",
+            false => "Nothing found.",
+        };
+        lines.push((Line::styled(format!("    {empty}"), Style::new().fg(t.dim)), None));
     }
-    let sel = lines.iter().position(|(_, s)| *s).unwrap_or(0);
-    let skip = (sel + 1).saturating_sub(area.height as usize);
-    f.render_widget(Paragraph::new(lines.into_iter().skip(skip).map(|(l, _)| l).collect::<Vec<_>>()), area);
+    let sel = app.docs.files().find().sel();
+    let at = lines.iter().position(|(_, item)| *item == Some(sel)).unwrap_or(0);
+    let skip = (at + 1).saturating_sub(area.height as usize);
+    let shown: Vec<(Line<'static>, Option<usize>)> = lines.into_iter().skip(skip).take(usize::from(area.height)).collect();
+    for (y, item) in shown.iter().enumerate().filter_map(|(y, (_, item))| item.map(|i| (y, i))) {
+        fr.find_rows.push((Rect { y: area.y + y as u16, height: 1, ..area }, item));
+    }
+    f.render_widget(Paragraph::new(shown.into_iter().map(|(l, _)| l).collect::<Vec<_>>()), area);
 }
 
 /// The selected file as read mode shows it; a match in the text near the top, marked (FIND-3,
@@ -179,7 +210,9 @@ fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &crate::text::de
     let mut lines: Vec<Line<'static>> = shown.lines.iter().skip(top.saturating_sub(shown.first)).take(height).cloned().collect();
     if let Some(r) = row.and_then(|r| r.checked_sub(top)).filter(|r| *r < lines.len()) {
         let mark = delta::mix(t.bg, t.acc2, 0.42);
-        lines[r] = match match_cols(&lines[r], find.mark()) {
+        // The place of a symbol shows on its whole line: a code file has no match to mark.
+        let found = find.mark().filter(|_| !super::find_symbols::shows(app));
+        lines[r] = match match_cols(&lines[r], found) {
             Some((a, b)) => paint(lines[r].clone(), a, b, mark),
             None => tint(lines[r].clone(), cursor_line(t), usize::from(inner.width)),
         };

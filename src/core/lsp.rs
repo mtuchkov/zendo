@@ -83,91 +83,31 @@ pub enum State {
 
 static OFF: State = State::Off;
 
-/// The kind of answer that a request waits for: the places of a name, or its hover. Each kind
-/// keeps only the answer of its latest request (TICKET-2).
+/// The kind of answer that a request waits for: the places of a name or its calls, its hover, its
+/// occurrences in its file, or the symbols of the project. Each kind keeps only the answer of its
+/// latest request (TICKET-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Want {
     Places,
     Hover,
+    Occurrences,
+    Symbols,
 }
 
 impl Want {
+    pub const ALL: [Want; 4] = [Want::Places, Want::Hover, Want::Occurrences, Want::Symbols];
+
     pub fn of(kind: Kind) -> Want {
-        if kind == Kind::Hover { Want::Hover } else { Want::Places }
+        match kind {
+            Kind::Hover => Want::Hover,
+            Kind::Highlights => Want::Occurrences,
+            _ => Want::Places,
+        }
     }
-}
 
-/// What the core asks of the runtime for the servers.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LspCmd {
-    /// Find the languages of `langs` whose choice is on for the repository of `checkout` and that
-    /// it has (LSP-3, LSP-8); the answer is `News::Found`.
-    Look { checkout: PathBuf, langs: Vec<Language> },
-    /// A command for the server of a start, while it runs.
-    Send(Run, client::Cmd),
-    /// Measure the free memory of the machine (LSP-15); the answer is `News::Memory`.
-    Memory,
-}
-
-/// What the runtime tells about the servers.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum News {
-    /// The languages that are on and that the checkout has.
-    Found { checkout: PathBuf, on: Vec<String> },
-    /// An event of the server of a start.
-    Event(Run, client::Event),
-    /// The free memory of the machine in bytes; none where the runtime cannot tell.
-    Memory(Option<u64>),
-}
-
-/// What the parent sees at the end of a step.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Seen {
-    pub now: Instant,
-    /// The user trusts the location of the run and `[lsp]` has no error (LSP-19, PROFILE-14).
-    pub allowed: bool,
-    /// The repository of the run: the trust of the location covers the checkouts in it (TRUST-7).
-    pub root: PathBuf,
-    /// The checkout of the active agent session; none until the start knows it.
-    pub active: Option<PathBuf>,
-    /// The document whose text zendo holds: in write mode the text of the note pane (LSP-17). A
-    /// server has only this document open: the client owns the text of an open document, so a
-    /// document that zendo holds no more reads its file on disk again.
-    pub held: Option<Held>,
-}
-
-/// The document of the note pane with the version of its text; the text only when the servers
-/// want it (`Lsp::wants_text`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Held {
-    pub path: PathBuf,
-    pub version: u64,
-    pub text: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Msg {
-    Follow(Seen),
-    News(News, Instant),
-    /// A request at the char `column` of the line `line` of `path`, at `at`.
-    Ask {
-        kind: Kind,
-        path: PathBuf,
-        line: usize,
-        column: usize,
-        at: Instant,
-    },
-    /// The request of the kind that waits is not wanted any more (NAV-7).
-    Cancel(Want),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Out {
-    Do(LspCmd),
-    /// Say it in the flash line (LSP-4).
-    Say(String),
-    /// The answer of the latest request of the kind came (`Lsp::answer`).
-    Answered(Want),
+    fn index(self) -> usize {
+        self as usize
+    }
 }
 
 /// A server of the model.
@@ -214,8 +154,8 @@ pub struct Lsp {
     counts: BTreeMap<Key, Count>,
     /// The languages whose failure the flash line told (LSP-4).
     told: BTreeSet<String>,
-    places: Latest<Option<Answer>>,
-    hover: Latest<Option<Answer>>,
+    /// The latest answer of each kind, in the order of `Want::ALL`.
+    answers: [Latest<Option<Answer>>; 4],
     /// The free memory that the runtime told last (LSP-15), and when the core asked for it.
     memory: Option<u64>,
     measured: Option<Instant>,
@@ -234,7 +174,8 @@ impl Lsp {
             Msg::News(News::Found { checkout, on }, _) => drop(self.looked.insert(checkout, Some(on))),
             Msg::News(News::Event(run, event), at) => self.event(run, event, at, &mut out),
             Msg::News(News::Memory(bytes), _) => self.memory = bytes,
-            Msg::Ask { kind, path, line, column, at } => self.ask(kind, path, (line, column), at, &mut out),
+            Msg::Ask { kind, path, line, column, at } => self.ask(Want::of(kind), path, at, |ticket, path| client::Cmd::Ask { ticket, kind, path, line, column }, &mut out),
+            Msg::Other { path, other, at } => self.other(path, other, at, &mut out),
             Msg::Cancel(want) => self.cancel_ask(want, &mut out),
         }
         out
@@ -263,17 +204,11 @@ impl Lsp {
     }
 
     fn latest(&self, want: Want) -> &Latest<Option<Answer>> {
-        match want {
-            Want::Places => &self.places,
-            Want::Hover => &self.hover,
-        }
+        &self.answers[want.index()]
     }
 
     fn latest_mut(&mut self, want: Want) -> &mut Latest<Option<Answer>> {
-        match want {
-            Want::Places => &mut self.places,
-            Want::Hover => &mut self.hover,
-        }
+        &mut self.answers[want.index()]
     }
 
     fn lang(&self, name: &str) -> Option<&Language> {
@@ -282,6 +217,8 @@ impl Lsp {
 }
 
 mod life;
+mod msgs;
+pub use msgs::{Held, LspCmd, Msg, News, Other, Out, Seen};
 mod shows;
 pub use shows::{Shows, server_name};
 mod sync;

@@ -3,7 +3,7 @@ use super::*;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
-    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()] });
+    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: vec!["/r".into()], symbols: None });
     (f, out)
 }
 
@@ -91,7 +91,79 @@ fn the_find_panel_takes_answers_only_while_open() {
     f.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item.clone()], wanted: vec!["/r/a.md".into()] });
     f.update(Msg::Close);
     let (mut f2, _) = (f, ());
-    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![] });
+    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![], symbols: None });
     let again = f2.update(Msg::Listed { counts: [1, 0, 0, 0], items: vec![item], wanted: vec!["/r/a.md".into()] });
     assert!(again.iter().any(|o| matches!(o, Out::Titles(_))), "asked again after the close: {again:?}");
+}
+
+fn symbol(name: &str, line: usize) -> crate::lsp::client::Symbol {
+    let place = crate::lsp::client::Place { path: "/r/src/store.rs".into(), line, column: 4, text: format!("struct {name};") };
+    crate::lsp::client::Symbol { kind: 'S', name: name.into(), container: "a::store".into(), place, item: None }
+}
+
+/// The panel that code opened in its Symbols tab `tab`, with the rows that the parent lists.
+fn from_code(tab: Symbols) -> (Find, Vec<Out>) {
+    let mut f = Find::default();
+    let out = f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![], symbols: Some(tab) });
+    f.update(Msg::Listed { counts: [0; 4], items: Vec::new(), wanted: Vec::new() });
+    (f, out)
+}
+
+// NAV-29, NAV-34, NAV-30: code opens the panel in its Symbols tab with its rows; `tab` goes through
+// the modes that search the text and back, the tab stays until the panel closes, and the panel
+// that opens next has its four modes only.
+#[test]
+fn the_symbols_tab_stays_until_the_panel_closes() {
+    let (mut f, _) = from_code(Symbols::found("uses of Store".into(), vec![symbol("Store", 6), symbol("Store", 9)], ("/r/src/main.rs".into(), 0)));
+    assert_eq!(f.mode(), FindMode::Symbols);
+    let rows: Vec<(String, usize)> = f.items().iter().map(|i| (i.title.clone(), i.snippets[0].line)).collect();
+    assert_eq!(rows, [("Store".to_string(), 6), ("Store".to_string(), 9)], "each row has its place");
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        f.update(Msg::Mode { back: false });
+        seen.push(f.mode());
+    }
+    assert_eq!(seen, [FindMode::All, FindMode::Notes, FindMode::Docs, FindMode::Code, FindMode::Symbols]);
+    f.update(Msg::Mode { back: true });
+    assert_eq!(f.mode(), FindMode::Code);
+    f.update(Msg::Close);
+    assert!(f.symbols().is_none(), "the tab goes when the panel closes");
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: vec![], symbols: None });
+    assert_eq!((f.mode(), FindMode::order(f.symbols().is_some())), (FindMode::Docs, &FindMode::ALL[..]));
+}
+
+// NAV-29, NAV-37: the query of the symbols of the project asks the parent as it changes, once for
+// each query; `[deps]` is off when the panel opens and asks again with the dependencies; a late
+// answer of the symbols shows in the tab.
+#[test]
+fn the_query_of_the_symbols_asks_with_the_dependencies_on_demand() {
+    let (mut f, out) = from_code(Symbols::query(("/r/src/main.rs".into(), 0)));
+    let asked = |out: &[Out]| out.iter().find_map(|o| if let Out::Symbols(a) = o { Some((a.query.clone(), a.deps)) } else { None });
+    assert_eq!(asked(&out), Some((String::new(), false)), "an empty query asks nothing of the server");
+    f.query.set("sto");
+    assert_eq!(asked(&f.update(Msg::Run)), Some(("sto".into(), false)));
+    assert!(f.symbols().is_some_and(|s| s.waits() && !s.deps()));
+    assert_eq!(asked(&f.update(Msg::Run)), None, "the same query asks once");
+    f.update(Msg::Symbols(vec![symbol("Store", 0)]));
+    assert_eq!(f.items().len(), 0, "the list is made by the parent");
+    f.update(Msg::Listed { counts: [0; 4], items: Vec::new(), wanted: Vec::new() });
+    assert_eq!(f.items().iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Store"]);
+    f.update(Msg::Mode { back: false });
+    assert_eq!((f.mode(), asked(&f.update(Msg::Deps))), (FindMode::All, None), "`[deps]` stands only in the Symbols tab");
+    assert!(f.symbols().is_some_and(|s| !s.deps()));
+    f.update(Msg::Mode { back: true });
+    assert_eq!(asked(&f.update(Msg::Deps)), Some(("sto".into(), true)));
+    f.update(Msg::Close);
+    let (f, _) = from_code(Symbols::query(("/r/src/main.rs".into(), 0)));
+    assert!(f.symbols().is_some_and(|s| !s.deps()), "off when the panel opens");
+}
+
+// NAV-29: the query line of the places that code found is no query: a change of the query asks
+// nothing of the server.
+#[test]
+fn the_places_that_code_found_ask_nothing() {
+    let (mut f, _) = from_code(Symbols::found("callers of open".into(), vec![symbol("a", 1)], ("/r/src/main.rs".into(), 0)));
+    f.query.set("x");
+    assert!(!f.update(Msg::Run).iter().any(|o| matches!(o, Out::Symbols(_))));
+    assert!(!f.update(Msg::Deps).iter().any(|o| matches!(o, Out::Symbols(_))));
 }

@@ -29,7 +29,11 @@ impl Mock {
             line["answer"] = message.get("id").cloned().unwrap_or(Value::Null);
             return self.log.line(line);
         };
-        self.log.line(json!({"method": method, "params": message["params"]}));
+        let mut line = json!({"method": method, "params": message["params"]});
+        if let Some(id) = message.get("id") {
+            line["id"] = id.clone();
+        }
+        self.log.line(line);
         match message.get("id") {
             Some(id) => self.request(id.clone(), method, &message["params"]),
             None => self.notification(method, &message["params"]),

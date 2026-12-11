@@ -103,9 +103,13 @@ async fn typing_does_not_wait_for_the_search() {
     alt(&mut a, '/');
     a.settle_find();
     for c in "needle".chars() {
-        let t = Instant::now();
+        // The time of the key on the CPU: the wall time less the wait of this thread for a CPU,
+        // so that other programs of a loaded machine do not count; a key that waits for the
+        // search would still take long here.
+        let (stalled, t) = (cpu_wait(), Instant::now());
         key(&mut a, KeyCode::Char(c));
-        assert!(t.elapsed().as_millis() < 50, "the key {c} took {:?}", t.elapsed());
+        let took = t.elapsed().saturating_sub(cpu_wait().saturating_sub(stalled));
+        assert!(took.as_millis() < 50, "the key {c} took {took:?} on the CPU");
     }
     assert_eq!(a.docs.files().find().query().text(), "needle");
     assert!(a.docs.files().find().running() && a.docs.files().find().items().is_empty(), "the text results are not there yet");
@@ -303,4 +307,12 @@ async fn the_tree_filter_takes_a_regex() {
     click_regex(&mut a);
     assert!(a.docs.files().tree().rows().is_empty(), "a click turns it off");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The time that this thread waited for a CPU: the second field of `/proc/thread-self/schedstat`,
+/// in nanoseconds; none where the file is missing.
+fn cpu_wait() -> std::time::Duration {
+    let text = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
+    let wait = text.split_whitespace().nth(1).and_then(|n| n.parse().ok()).unwrap_or(0);
+    std::time::Duration::from_nanos(wait)
 }

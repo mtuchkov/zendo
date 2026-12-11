@@ -99,6 +99,7 @@ pub(super) const LATER: &[Action] = &[
     a(List, Editing, "close_filter", "the file name filter: close it when it is empty"),
     a(List, View, "open", "open the item"),
     a(List, View, "regex", "the find panel and the file name filter: a regular expression"),
+    a(List, View, "deps", "the Symbols tab of the find panel: the symbols of the dependencies too"),
     // the theme list
     a(Theme, Navigation, "down", "the next theme"),
     a(Theme, Navigation, "up", "the theme before"),
@@ -143,4 +144,7 @@ pub(super) const LATER: &[Action] = &[
     a(Code, Navigation, "implementations", "the implementations of the trait or the method under the cursor"),
     a(Code, Navigation, "references", "the places that use the name under the cursor"),
     a(Code, Navigation, "hover", "the type and the documentation of the name under the cursor"),
+    a(Code, Navigation, "callers", "the functions that call the function under the cursor"),
+    a(Code, Navigation, "callees", "the functions that the function under the cursor calls"),
+    a(Code, Navigation, "symbols", "the symbols of the project whose name matches a query"),
 ];

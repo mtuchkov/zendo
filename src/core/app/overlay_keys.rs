@@ -8,7 +8,7 @@ use crate::keys::GlobalAct;
 /// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
 /// and of a backup (WRITE-29), the help (any key closes it), the float (FLOAT-10), the chip window
 /// (CLAUDE-50), the base window (FILES-91), the questions of the trust of Codex (CODEXCLI-6) and of
-/// the font recipe (CMD-31), the list of places (NAV-6), and the find panel and the questions of a
+/// the font recipe (CMD-31), and the find panel and the questions of a
 /// file action after a few global keys.
 pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     if global_over(app, cmds, top, &k) {
@@ -27,7 +27,6 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
         Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),
         Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
         Overlay::BasePick => crate::core::app::base_pick::key(app, cmds, k),
-        Overlay::Places => crate::core::app::code_nav::key_places(app, cmds, k),
     }
 }
 
@@ -49,7 +48,7 @@ fn key_question(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     match top {
         Overlay::WorktreeConfirm => crate::core::app::worktree::key_confirm(app, cmds, k),
         Overlay::FilePrompt => crate::core::app::files_apply::key_file_prompt(app, cmds, k),
-        _ if global == Some(GlobalAct::Quit) => {
+        _ if global == Some(GlobalAct::Quit) && !crate::core::app::find::pages(app, &k) => {
             crate::core::app::count::did(app, cmds, Pane::Global, "quit");
             quit(app, cmds);
         }
@@ -64,12 +63,11 @@ fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -
     use crate::keys::Pane;
     let own: &[Pane] = match top {
         Overlay::KeyFloat | Overlay::Float => return false,
+        Overlay::Find if crate::core::app::find::pages(app, k) => return false,
         Overlay::Find => &[Pane::List, Pane::Field],
         Overlay::FilePrompt => &[Pane::Question, Pane::Field],
         Overlay::BasePick => &[Pane::Question, Pane::Field, Pane::List],
         Overlay::ChipView => &[Pane::List],
-        // The list of places takes the keys of `[list]` and the page keys of `[read]` (NAV-6).
-        Overlay::Places => &[Pane::List, Pane::Read],
         _ => &[Pane::Question],
     };
     let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);

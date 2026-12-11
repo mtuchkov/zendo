@@ -78,7 +78,7 @@ fn a_hover_with_nothing_is_none() {
     assert_eq!(hover_text(&json!({"contents": {"kind": "markdown", "value": "  "}})), None);
 }
 
-// NAV-6: the list of the places shows the text of each line, also of a place at the column 0.
+// NAV-6: the Symbols tab shows the text of the line of each place, also of a place at the column 0.
 #[test]
 fn the_files_of_the_places_give_the_text_of_their_lines() {
     let list = json!([

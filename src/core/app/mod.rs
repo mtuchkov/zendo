@@ -124,7 +124,7 @@ pub use new::{Facts, Machine, Saved};
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
-pub use find::{Find, FindItem, FindMode, FindMsg, FindOut};
+pub use find::{Find, FindItem, FindMode, FindMsg, FindOut, SymbolsAsk, SymbolsTab};
 pub use crate::core::editor::Float;
 pub use fonts::{FontTip, Msg as FontMsg};
 pub use chat_pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
@@ -287,7 +287,7 @@ pub struct App {
     write_failed: Vec<Own>,
     /// The language servers of the checkouts (ADR 0037).
     lsp: crate::core::lsp::Lsp,
-    /// Code navigation: the request that waits and the list of places (NAV-6, NAV-7).
+    /// Code navigation: its request, its hover and its occurrences (NAV-7, NAV-11, NAV-28).
     nav: code_nav::Nav,
 }
 

@@ -34,12 +34,16 @@
 //! - `silent`: the methods that get no answer, also `initialize`.
 //! - `delay`: the milliseconds that the answer of a method waits.
 //! - `log`: a file where the mock writes one JSON line for each event: first `{"pid", "cwd"}`,
-//!   then `{"method", "params"}` for each request and notification that it gets, the message with
+//!   then `{"method", "params"}` for each request and notification that it gets, with the `id` of a
+//!   request, the message with
 //!   `"answer": <id>` for each answer of the client to a request of the mock, and `{"sent":
 //!   <method>}` after each answer of the mock.
 //! - `answers`: the result of a request: the first entry whose `method` is the method and whose
 //!   `file`, `line` and `character` are those of the request; an entry without one of them takes
-//!   any. `file` is the end of the path of the URI. A request with no entry gets `null`.
+//!   any. `file` is the end of the path of the URI. An entry may also name the `query` and the
+//!   `scope` (`searchScope`, `workspace` where the request has none) of `workspace/symbol`, and the
+//!   `item`, the name of the item of `callHierarchy/incomingCalls` and `outgoingCalls`. A request
+//!   with no entry gets `null`.
 //! - `hover`: the markdown of each hover that no entry of `answers` takes.
 //! - `progress`: after `initialized`, for each step: a `window/workDoneProgress/create` with the id
 //!   `create-<n>` and the token `work-<n>`, a `begin` with the title and the first percent, a
@@ -98,7 +102,23 @@ pub struct Fixed {
     file: Option<String>,
     line: Option<u64>,
     character: Option<u64>,
+    query: Option<String>,
+    scope: Option<String>,
+    item: Option<String>,
     result: Value,
+}
+
+impl Fixed {
+    /// The entry takes the request `method` with `params`.
+    fn fits(&self, method: &str, params: &Value) -> bool {
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or_default();
+        let at = &params["position"];
+        let same = |want: Option<u64>, got: &Value| want.is_none_or(|w| got.as_u64() == Some(w));
+        let text = |want: &Option<String>, got: Option<&str>| want.as_deref().is_none_or(|w| got == Some(w));
+        let scope = params["searchScope"].as_str().or(params.get("query").map(|_| "workspace"));
+        let place = self.file.as_ref().is_none_or(|file| uri.ends_with(&format!("/{file}"))) && same(self.line, &at["line"]) && same(self.character, &at["character"]);
+        self.method == method && place && text(&self.query, params["query"].as_str()) && text(&self.scope, scope) && text(&self.item, params["item"]["name"].as_str())
+    }
 }
 
 /// A work of the progress of the server.
@@ -138,6 +158,7 @@ impl Script {
         let mut caps = json!({
             "textDocumentSync": 1, "definitionProvider": true, "typeDefinitionProvider": true, "implementationProvider": true,
             "referencesProvider": true, "hoverProvider": true, "semanticTokensProvider": {"legend": legend, "full": true},
+            "documentHighlightProvider": true, "callHierarchyProvider": true, "workspaceSymbolProvider": true,
         });
         match self.encoding.as_deref().unwrap_or("utf-8") {
             "none" => {}
@@ -149,12 +170,7 @@ impl Script {
     /// The result of the request `method` with `params`.
     pub fn result(&self, method: &str, params: &Value) -> Value {
         let uri = params["textDocument"]["uri"].as_str().unwrap_or_default();
-        let at = &params["position"];
-        let fits = |f: &&Fixed| {
-            let same = |want: Option<u64>, got: &Value| want.is_none_or(|w| got.as_u64() == Some(w));
-            f.method == method && f.file.as_ref().is_none_or(|file| uri.ends_with(&format!("/{file}"))) && same(f.line, &at["line"]) && same(f.character, &at["character"])
-        };
-        if let Some(fixed) = self.answers.iter().find(fits) {
+        if let Some(fixed) = self.answers.iter().find(|f| f.fits(method, params)) {
             return fixed.result.clone();
         }
         match (method, &self.hover) {
