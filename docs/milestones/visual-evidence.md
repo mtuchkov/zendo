@@ -2,7 +2,7 @@
 status: "draft"
 date: "2026-12-10"
 parent: "tea-architecture.md"
-version: "0.145.16"
+version: "0.145.17"
 spec: "../zendo/visual-evidence.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
 note: "Draft from issue #122 and the answers of the user on 2026-12-10. Not reviewed by the user. EVID-20 is a proposal until the review. Revised on 2026-12-10: snapshots replace the evidence tests."
