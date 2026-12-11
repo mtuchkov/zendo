@@ -218,3 +218,13 @@ fn a_rectangle_of_frames_of_two_sizes_stays_closed() {
         assert!((MARGIN * CELL_H..(3 + MARGIN) * CELL_H).all(|y| pic.at(x1, y) == RED), "the right side of the picture of {w} columns is red");
     }
 }
+
+// EVID-7, EVID-9: each face of the font has each letter of Russian, so a Russian text shows in the
+// pictures with its glyphs, bold and italic too, and with no placeholder.
+#[test]
+fn russian_letters_have_their_glyphs() {
+    let letters: String = ('А'..='я').chain(['Ё', 'ё', '№', '«', '»', '—']).collect();
+    for face in 0..4 {
+        assert_eq!(render::missing(&letters, face), Vec::<char>::new(), "face {face}");
+    }
+}

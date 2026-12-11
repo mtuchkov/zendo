@@ -14,7 +14,7 @@ use zendo::core::app::{Focus, Msg};
 use zendo::runtime::Driver as App;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
-const TEXT: &str = "# A note\n\nThe first paragraph of the note, with a [link](b.md) and some **bold** text.\n\n- one item\n- another item\n\n```rust\nfn main() {}\n```\n";
+const TEXT: &str = "# A note\n\nThe first paragraph of the note, with a [link](b.md) and some **bold** text.\n\nПо-русски: съешь же ещё этих мягких французских булок, да выпей *чаю*.\n\n- one item\n- another item\n\n```rust\nfn main() {}\n```\n";
 
 /// The local time of each file of a scenario: the header of a file shows it to the minute, in the
 /// time zone of the machine, so the scenario fixes the time that it shows, not the instant.

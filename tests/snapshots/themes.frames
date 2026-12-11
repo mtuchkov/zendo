@@ -7,13 +7,13 @@ frame 120 30 cursor -
 |                                                                                                                        |
 |  The first paragraph of the note, with a link and some bold text.                › Ink      dark, warm    ██ ██ ██ ██  |
 |                                                                                                                        |
-|  • one item                                                                        Daylight light, cool   ██ ██ ██ ██  |
+|  По-русски: съешь же ещё этих мягких французских булок, да выпей чаю.              Daylight light, cool   ██ ██ ██ ██  |
+|                                                                                                                        |
+|  • one item                                                                        Moss     dark, soft    ██ ██ ██ ██  |
 |  • another item                                                                                                        |
-|                                                                                    Moss     dark, soft    ██ ██ ██ ██  |
+|                                                                                    Mono     high contrast ██ ██ ██ ██  |
 |   rust                                                                                                                 |
-|    fn main() {}                                                                    Mono     high contrast ██ ██ ██ ██  |
-|                                                                                                                        |
-|                                                                                                                        |
+|    fn main() {}                                                                                                        |
 |                                                                                  The note changes as you move.         |
 |                                                                                  Your choice is saved in .zendo/.      |
 |                                                                                                                        |
@@ -68,9 +68,9 @@ s 5 116 117 #7FB4CA #262A31 - Reset
 s 5 118 119 #D6D3CB #1C1E22 - Reset
 s 6 0 79 #D6D3CB #16171A - Reset
 s 6 80 119 #D6D3CB #1C1E22 - Reset
-s 7 0 1 #D6D3CB #16171A - Reset
-s 7 2 3 #8B8D94 #16171A - Reset
-s 7 4 79 #D6D3CB #16171A - Reset
+s 7 0 65 #D6D3CB #16171A - Reset
+s 7 66 68 #D6D3CB #16171A ITALIC Reset
+s 7 69 79 #D6D3CB #16171A - Reset
 s 7 80 81 #D6D3CB #1C1E22 - Reset
 s 7 82 83 #E2B15B #1C1E22 - Reset
 s 7 84 92 #D6D3CB #1C1E22 - Reset
@@ -83,11 +83,11 @@ s 7 113 114 #A84A06 #1C1E22 - Reset
 s 7 115 115 #D6D3CB #1C1E22 - Reset
 s 7 116 117 #1F6FA8 #1C1E22 - Reset
 s 7 118 119 #D6D3CB #1C1E22 - Reset
-s 8 0 1 #D6D3CB #16171A - Reset
-s 8 2 3 #8B8D94 #16171A - Reset
-s 8 4 79 #D6D3CB #16171A - Reset
+s 8 0 79 #D6D3CB #16171A - Reset
 s 8 80 119 #D6D3CB #1C1E22 - Reset
-s 9 0 79 #D6D3CB #16171A - Reset
+s 9 0 1 #D6D3CB #16171A - Reset
+s 9 2 3 #8B8D94 #16171A - Reset
+s 9 4 79 #D6D3CB #16171A - Reset
 s 9 80 81 #D6D3CB #1C1E22 - Reset
 s 9 82 83 #E2B15B #1C1E22 - Reset
 s 9 84 92 #D6D3CB #1C1E22 - Reset
@@ -101,17 +101,10 @@ s 9 115 115 #D6D3CB #1C1E22 - Reset
 s 9 116 117 #8FBF9F #1C1E22 - Reset
 s 9 118 119 #D6D3CB #1C1E22 - Reset
 s 10 0 1 #D6D3CB #16171A - Reset
-s 10 2 6 #8B8D94 #1C1E22 - Reset
-s 10 7 77 #D6D3CB #1C1E22 - Reset
-s 10 78 79 #D6D3CB #16171A - Reset
+s 10 2 3 #8B8D94 #16171A - Reset
+s 10 4 79 #D6D3CB #16171A - Reset
 s 10 80 119 #D6D3CB #1C1E22 - Reset
-s 11 0 1 #D6D3CB #16171A - Reset
-s 11 2 3 #D6D3CB #1C1E22 - Reset
-s 11 4 5 #E2B15B #1C1E22 - Reset
-s 11 6 6 #D6D3CB #1C1E22 - Reset
-s 11 7 10 #7FB4CA #1C1E22 - Reset
-s 11 11 77 #D6D3CB #1C1E22 - Reset
-s 11 78 79 #D6D3CB #16171A - Reset
+s 11 0 79 #D6D3CB #16171A - Reset
 s 11 80 81 #D6D3CB #1C1E22 - Reset
 s 11 82 83 #E2B15B #1C1E22 - Reset
 s 11 84 92 #D6D3CB #1C1E22 - Reset
@@ -125,12 +118,21 @@ s 11 115 115 #D6D3CB #1C1E22 - Reset
 s 11 116 117 #BDBDBD #1C1E22 - Reset
 s 11 118 119 #D6D3CB #1C1E22 - Reset
 s 12 0 1 #D6D3CB #16171A - Reset
-s 12 2 77 #D6D3CB #1C1E22 - Reset
+s 12 2 6 #8B8D94 #1C1E22 - Reset
+s 12 7 77 #D6D3CB #1C1E22 - Reset
 s 12 78 79 #D6D3CB #16171A - Reset
 s 12 80 119 #D6D3CB #1C1E22 - Reset
-s 13 0 79 #D6D3CB #16171A - Reset
+s 13 0 1 #D6D3CB #16171A - Reset
+s 13 2 3 #D6D3CB #1C1E22 - Reset
+s 13 4 5 #E2B15B #1C1E22 - Reset
+s 13 6 6 #D6D3CB #1C1E22 - Reset
+s 13 7 10 #7FB4CA #1C1E22 - Reset
+s 13 11 77 #D6D3CB #1C1E22 - Reset
+s 13 78 79 #D6D3CB #16171A - Reset
 s 13 80 119 #D6D3CB #1C1E22 - Reset
-s 14 0 79 #D6D3CB #16171A - Reset
+s 14 0 1 #D6D3CB #16171A - Reset
+s 14 2 77 #D6D3CB #1C1E22 - Reset
+s 14 78 79 #D6D3CB #16171A - Reset
 s 14 80 81 #D6D3CB #1C1E22 - Reset
 s 14 82 110 #8B8D94 #1C1E22 - Reset
 s 14 111 119 #D6D3CB #1C1E22 - Reset

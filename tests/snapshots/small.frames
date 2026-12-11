@@ -8,8 +8,8 @@ frame 40 12 cursor 2 2
 |  The first paragraph of the note,      |
 |  with a link and some bold text.       |
 |                                        |
-|  • one item                            |
-|  • another item                        |
+|  По-русски: съешь же ещё этих мягких   |
+|  французских булок, да выпей чаю.      |
 |────────────────────────────────────────|
 |   READ   alt-? keys   no project-struct|
 s 0 0 30 #8B8D94 #16171A - Reset
@@ -36,12 +36,10 @@ s 6 13 22 #D6D3CB #16171A - Reset
 s 6 23 26 #D6D3CB #16171A BOLD Reset
 s 6 27 39 #D6D3CB #16171A - Reset
 s 7 0 39 #D6D3CB #16171A - Reset
-s 8 0 1 #D6D3CB #16171A - Reset
-s 8 2 3 #8B8D94 #16171A - Reset
-s 8 4 39 #D6D3CB #16171A - Reset
-s 9 0 1 #D6D3CB #16171A - Reset
-s 9 2 3 #8B8D94 #16171A - Reset
-s 9 4 39 #D6D3CB #16171A - Reset
+s 8 0 39 #D6D3CB #16171A - Reset
+s 9 0 29 #D6D3CB #16171A - Reset
+s 9 30 32 #D6D3CB #16171A ITALIC Reset
+s 9 33 39 #D6D3CB #16171A - Reset
 s 10 0 39 #2A2D33 #16171A - Reset
 s 11 0 1 #D6D3CB #16171A - Reset
 s 11 2 7 #16171A #E2B15B BOLD Reset

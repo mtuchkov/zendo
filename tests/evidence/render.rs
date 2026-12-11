@@ -81,6 +81,13 @@ fn faces() -> Faces {
     Faces { faces, scale, baseline }
 }
 
+/// The characters of `text` that a face lacks: regular, bold, oblique and bold oblique, in order
+/// (EVID-9).
+pub fn missing(text: &str, face: usize) -> Vec<char> {
+    let f = faces();
+    text.chars().filter(|&c| f.faces[face].glyph_id(c).0 == 0).collect()
+}
+
 /// The picture of `frame`, with a red rectangle around `mark` (EVID-16, EVID-17); an error for a
 /// frame over the limits of EVID-15.
 pub fn draw(frame: &Frame, mark: Option<Area>) -> Result<Picture, String> {

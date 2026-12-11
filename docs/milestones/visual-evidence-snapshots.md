@@ -48,7 +48,8 @@ These crates are dev-dependencies only; the user approves them before they come 
 | `ab_glyph` 0.2 | Draws a glyph of a TrueType font into pixels, in Rust only | Apache-2.0 |
 | `png` 0.18 | Writes a PNG, in Rust only | MIT or Apache-2.0 |
 
-DejaVu Sans Mono has the box lines, the arrows, `✓`, `✗` and `⏵` that zendo draws. A cell is 8 ×
+DejaVu Sans Mono has each letter of Russian in its four faces, and the box lines, the arrows, `✓`,
+`✗` and `⏵` that zendo draws. A cell is 8 ×
 16 px, so a frame of 200 columns is 1,600 px wide (EVID-12). A character of CJK has no glyph and
 shows as the placeholder of EVID-9.
 

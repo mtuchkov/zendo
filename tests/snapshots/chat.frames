@@ -7,13 +7,13 @@ frame 120 30 cursor 86 25
 |                                                                                │                                   F5  |
 |  The first paragraph of the note, with a link and some bold text.              │   › What does the note say?           |
 |                                                                                │                                  [+]  |
-|  • one item                                                                    │  The note has one paragraph, a        |
-|  • another item                                                                │  list of two items and a block        |
-|                                                                                │  of Rust code.                        |
+|  По-русски: съешь же ещё этих мягких французских булок, да выпей чаю.          │  The note has one paragraph, a        |
+|                                                                                │  list of two items and a block        |
+|  • one item                                                                    │  of Rust code.                        |
+|  • another item                                                                │                                       |
+|                                                                                │                                       |
 |   rust                                                                         │                                       |
 |    fn main() {}                                                                │                                       |
-|                                                                                │                                       |
-|                                                                                │                                       |
 |                                                                                │                                       |
 |                                                                                │                                       |
 |                                                                                │                                       |
@@ -81,45 +81,47 @@ s 6 80 80 #2A2D33 #16171A - Reset
 s 6 81 114 #D6D3CB #1C1E22 - Reset
 s 6 115 118 #D6D3CB #1C1E22 BOLD Reset
 s 6 119 119 #D6D3CB #1C1E22 - Reset
-s 7 0 1 #D6D3CB #16171A - Reset
-s 7 2 3 #8B8D94 #16171A - Reset
-s 7 4 79 #D6D3CB #16171A - Reset
+s 7 0 65 #D6D3CB #16171A - Reset
+s 7 66 68 #D6D3CB #16171A ITALIC Reset
+s 7 69 79 #D6D3CB #16171A - Reset
 s 7 80 80 #2A2D33 #16171A - Reset
 s 7 81 95 #D6D3CB #1C1E22 - Reset
 s 7 96 108 #D6D3CB #1C1E22 BOLD Reset
 s 7 109 119 #D6D3CB #1C1E22 - Reset
-s 8 0 1 #D6D3CB #16171A - Reset
-s 8 2 3 #8B8D94 #16171A - Reset
-s 8 4 79 #D6D3CB #16171A - Reset
+s 8 0 79 #D6D3CB #16171A - Reset
 s 8 80 80 #2A2D33 #16171A - Reset
 s 8 81 119 #D6D3CB #1C1E22 - Reset
-s 9 0 79 #D6D3CB #16171A - Reset
+s 9 0 1 #D6D3CB #16171A - Reset
+s 9 2 3 #8B8D94 #16171A - Reset
+s 9 4 79 #D6D3CB #16171A - Reset
 s 9 80 80 #2A2D33 #16171A - Reset
 s 9 81 119 #D6D3CB #1C1E22 - Reset
 s 10 0 1 #D6D3CB #16171A - Reset
-s 10 2 6 #8B8D94 #1C1E22 - Reset
-s 10 7 77 #D6D3CB #1C1E22 - Reset
-s 10 78 79 #D6D3CB #16171A - Reset
+s 10 2 3 #8B8D94 #16171A - Reset
+s 10 4 79 #D6D3CB #16171A - Reset
 s 10 80 80 #2A2D33 #16171A - Reset
 s 10 81 119 #D6D3CB #1C1E22 - Reset
-s 11 0 1 #D6D3CB #16171A - Reset
-s 11 2 3 #D6D3CB #1C1E22 - Reset
-s 11 4 5 #E2B15B #1C1E22 - Reset
-s 11 6 6 #D6D3CB #1C1E22 - Reset
-s 11 7 10 #7FB4CA #1C1E22 - Reset
-s 11 11 77 #D6D3CB #1C1E22 - Reset
-s 11 78 79 #D6D3CB #16171A - Reset
+s 11 0 79 #D6D3CB #16171A - Reset
 s 11 80 80 #2A2D33 #16171A - Reset
 s 11 81 119 #D6D3CB #1C1E22 - Reset
 s 12 0 1 #D6D3CB #16171A - Reset
-s 12 2 77 #D6D3CB #1C1E22 - Reset
+s 12 2 6 #8B8D94 #1C1E22 - Reset
+s 12 7 77 #D6D3CB #1C1E22 - Reset
 s 12 78 79 #D6D3CB #16171A - Reset
 s 12 80 80 #2A2D33 #16171A - Reset
 s 12 81 119 #D6D3CB #1C1E22 - Reset
-s 13 0 79 #D6D3CB #16171A - Reset
+s 13 0 1 #D6D3CB #16171A - Reset
+s 13 2 3 #D6D3CB #1C1E22 - Reset
+s 13 4 5 #E2B15B #1C1E22 - Reset
+s 13 6 6 #D6D3CB #1C1E22 - Reset
+s 13 7 10 #7FB4CA #1C1E22 - Reset
+s 13 11 77 #D6D3CB #1C1E22 - Reset
+s 13 78 79 #D6D3CB #16171A - Reset
 s 13 80 80 #2A2D33 #16171A - Reset
 s 13 81 119 #D6D3CB #1C1E22 - Reset
-s 14 0 79 #D6D3CB #16171A - Reset
+s 14 0 1 #D6D3CB #16171A - Reset
+s 14 2 77 #D6D3CB #1C1E22 - Reset
+s 14 78 79 #D6D3CB #16171A - Reset
 s 14 80 80 #2A2D33 #16171A - Reset
 s 14 81 119 #D6D3CB #1C1E22 - Reset
 s 15 0 79 #D6D3CB #16171A - Reset
