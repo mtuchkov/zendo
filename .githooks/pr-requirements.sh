@@ -40,7 +40,8 @@ printf '%s\n' "$items" | grep -qE '[A-Z][A-Z0-9]*-[0-9]+' || fail "the section n
 
 files=$(printf '%s\n' "$items" | grep -oE 'docs/[A-Za-z0-9_./-]+\.md' | sort -u || true)
 [ -n "$files" ] || fail "the section names no specification file under docs/"
-changed=$(gh pr diff "$pr" -R "$repo" --name-only)
+# The list of files of the API goes by pages and has no limit of 300 files, as `gh pr diff` has.
+changed=$(gh api --paginate "repos/$repo/pulls/$pr/files" -q '.[].filename')
 for f in $files; do
     printf '%s\n' "$changed" | grep -qxF "$f" || fail "$f is named, but the pull request does not change it"
 done
