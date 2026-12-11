@@ -31,8 +31,18 @@ pub enum Msg {
     /// The thread `key` shows regardless of the note, until the unpin.
     Pin(String),
     Unpin,
-    /// The view shows the end of the thread.
+    /// A timer message at `now`: the scroll to the end moves, in a view of `height` rows
+    /// (PANES-60, PANES-65).
+    Follow { height: usize, now: std::time::Instant },
+    /// The view shows the end of the thread at once, with the rows that come before the next fit
+    /// (PANES-66).
     ToEnd,
+    /// An event of a replay of the history of the thread `key` comes: a view of that thread at the
+    /// end shows its end at once (PANES-66).
+    Replayed(String),
+    /// The chat pane does not show the transcript at this fit: a view at the end shows the end at
+    /// once when it shows again (PANES-66).
+    Away,
     /// Scroll by `n` rows: up is away from the end.
     Scroll { up: bool, n: usize },
     /// The wheel while the transcript has the keys: the view and the cursor move by `n` rows, as
@@ -67,6 +77,10 @@ impl ChatView {
     /// The message changes the view; the rows of the transcript are the laid rows of the thread in
     /// `threads`, which a fit asks to lay the items of its window (MODEL-7).
     pub fn update(&mut self, msg: Msg, threads: &mut Threads) -> Vec<Out> {
+        // A scroll of the user, or the keys, stop the scroll to the end (PANES-61).
+        if matches!(msg, Msg::ToEnd | Msg::Scroll { .. } | Msg::Wheel { .. } | Msg::Click { .. } | Msg::Drag { .. } | Msg::EdgeScroll(_) | Msg::Focus(true) | Msg::Key { .. } | Msg::Hide) {
+            self.follow = None;
+        }
         match msg {
             Msg::BeforeFit { hold } => self.before_fit(hold, threads),
             Msg::Fit { key, width, height, hold, now } => {
@@ -86,7 +100,16 @@ impl ChatView {
             Msg::Hide => self.shown = false,
             Msg::Pin(key) => self.pinned = Some(key),
             Msg::Unpin => self.pinned = None,
-            Msg::ToEnd => self.scroll = 0,
+            Msg::Follow { height, now } => self.follow_step(threads, height, now),
+            Msg::ToEnd => (self.scroll, self.jump) = (0, true),
+            Msg::Replayed(key) if self.freeze.key() != Some(key.as_str()) => {}
+            // The rows that come meanwhile have no reader, also during a scroll (PANES-66).
+            Msg::Replayed(_) | Msg::Away => {
+                if self.follow.take().is_some() {
+                    self.scroll = 0;
+                }
+                self.jump |= self.scroll == 0;
+            }
             Msg::Scroll { up, n } => self.scroll_by(up, n),
             other => return self.cursor(other, threads),
         }

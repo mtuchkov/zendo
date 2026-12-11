@@ -5,9 +5,9 @@ revision: "2"
 date: "2026-12-09"
 parent: "panes.md"
 prev: "selection.md"
-next: "keymap.md"
+next: "transcript-follow.md"
 level: "the selection and the cursor in the chat transcript: what they hold, and what new output does to them"
-note: "Draft from the design of the user in the chat on 2026-11-19, after a panic: the cursor of the transcript pointed past its rows. The user approved PANES-50 to PANES-58 on 2026-11-19. The decision is in ADR 0026. Implemented in zendo 0.126.0. On 2026-12-01 the text of PANES-54 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. The user approved PANES-59, the wheel while the transcript has the keys, on 2026-12-09."
+note: "Draft from the design of the user in the chat on 2026-11-19, after a panic: the cursor of the transcript pointed past its rows. The user approved PANES-50 to PANES-58 on 2026-11-19. The decision is in ADR 0026. Implemented in zendo 0.126.0. On 2026-12-01 the text of PANES-54 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. The user approved PANES-59, the wheel while the transcript has the keys, on 2026-12-09. On 2026-12-11 PANES-58 excepts the scroll to the end of PANES-60 (issue #153, decision of the user on 2026-12-10); the new text waits for the approval of the user."
 ---
 
 # Selection in the transcript
@@ -25,12 +25,13 @@ selection does not move: the keyboard cursor stays on its text. New output of th
 these rows. `↓ 12 new rows · End` then covers the last row of the chat pane, so the rows in view
 do not move. The key `bottom` (`End`, `G`) takes the new rows into the transcript and moves the cursor to the last row with text.
 
-When the agent writes into the message that was the last one when the rows froze, the frozen rows
-of that message stay as they were, and the rest of the message comes as new rows (Design).
+A message that grows after the rows froze keeps its frozen rows; the rest of it comes as new rows
+(Design).
 
 **A still view.** A view at the end of the thread follows the new rows, unless the rows are
-frozen: then it stays, and shows `↓`. A view that the user scrolled up keeps its rows, also with
-no selection and without the keys.
+frozen: then it stays, and shows `↓`. New rows scroll in
+([The transcript follows new output](transcript-follow.md)). A view that the user scrolled up keeps
+its rows, also with no selection or keys.
 
 **A drag at the edge.** A drag of the mouse with the pointer on the top or the bottom row of the
 pane, or beyond it, scrolls the transcript, also while the pointer does not move. The selection
@@ -82,7 +83,7 @@ PANES-52)
 | PANES-54 | Event    | When the user runs the action `transcript.bottom` while new output waits, the system shall add the new rows to the transcript and move the cursor to the last row with text. | User, 2026-11-19 |
 | PANES-55 | Event    | When the chat pane shows another thread, the system shall drop the frozen rows and the selection, and put the cursor on the last row with text. | Design |
 | PANES-56 | Event    | When the width of the chat pane changes, or the user opens or closes a step, the system shall freeze the new rows and drop the selection; the cursor shall go to the last row with text after a new width, and stay on the step after `o`. | User, 2026-11-19 (width); Design (step) |
-| PANES-58 | State    | While the view of the transcript is not at its end, the system shall keep the same rows in view when rows come or go below them. | User, 2026-11-19 |
+| PANES-58 | State    | While the view of the transcript is not at its end and not in the scroll of PANES-60, the system shall keep the same rows in view when rows come or go below them. | User, 2026-11-19 |
 | PANES-57 | Unwanted | If the agent writes into the message that was the last one when the rows froze, then the system shall keep its frozen rows as they were and show the rest of the message as new rows. | Design |
 | PANES-59 | State    | While the transcript has the keys, when the user turns the mouse wheel over the chat pane, the system shall move the view and the cursor of the transcript together, as in read mode, and a selection made with the keys shall grow with the cursor. | User, 2026-12-09; PANES-14 |
 

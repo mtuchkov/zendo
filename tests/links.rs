@@ -352,6 +352,7 @@ fn agent_says(root: &Path, text: &str) -> App {
     a.on_agent(Event::Text { key: session_key(0), text: text.into() });
     a.on_agent(Event::TurnEnd { key: session_key(0), stop: "end_turn".into() });
     a.tick();
+    follow_out(&mut a);
     draw(&mut a, 160, 40);
     a
 }

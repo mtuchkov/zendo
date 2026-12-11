@@ -141,6 +141,10 @@ impl Agent {
                 if !matches!(msg, crate::core::transcript::Msg::Fit { .. } | crate::core::transcript::Msg::Settle { .. }) {
                     self.view.update(crate::core::app::ViewMsg::Keep, &mut self.threads);
                 }
+                // A replay of the history does not scroll in (PANES-66).
+                if let crate::core::transcript::Msg::Replay { key, .. } = &msg {
+                    self.view.update(crate::core::app::ViewMsg::Replayed(key.clone()), &mut self.threads);
+                }
                 crate::core::transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, now, out));
             }
             Msg::Hold(msg) => {
