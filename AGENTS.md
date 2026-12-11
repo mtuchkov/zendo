@@ -129,6 +129,18 @@ Rules:
 - Each test shall be able to run in parallel with every other test. A test shall not change state
   that tests share: the environment variables of the process, the current directory, or a path
   that another test uses. A test shall keep its files in a folder of its own.
+- A test shall not depend on time: it shall pass or fail the same way on an idle and on a busy
+  machine.
+  - A test shall not sleep to let another thread or process get somewhere before it acts or
+    asserts. It shall wait for a signal from that point: a channel, a barrier, or a test hook
+    where the other side waits, such as `atomic::on_first_pause`.
+  - A test shall not sleep before it asserts that something did not happen yet. It shall assert
+    the state that holds the thing back, such as a held lock or a thread that waits at a known
+    point, or count the steps.
+  - A test may poll a condition with a short sleep between tries only when its deadline is far
+    above the normal time and the test says what it waits for.
+  - A bound on the time of a run is a performance requirement: the test shall run at most three
+    times, one after the other, and the first run within the bound counts.
 - The agent shall verify each change with `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`.
 - The `dev` and `test` builds have no debug information (`[profile.dev]` in `Cargo.toml`): the
   build folder of a full check is 7 GB in place of 30 to 40 GB, and the link of the test programs
