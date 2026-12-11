@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "approved"
 approved: "2026-12-10"
 revision: "2"
 date: "2026-12-10"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "language-servers.md"
 next: "work.md"
 level: "the choice of a repository for a language server: where it is kept, how init writes it, how the user changes it, what doctor reports, the install"
-note: "Split from language-servers.md to keep each document within two pages. From the requests of the user on 2026-12-10 in chat: init and doctor find Rust code and suggest the install; the choice stays for the repository and the user can change it later; the config is enough, with no command of its own; doctor names a choice that is off only where cargo is found; init installs only after an explicit yes; doctor --fix installs only after an earlier yes; the network only for the install. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): doctor names `zendo init` or the line of the config as the fix of a choice that is not asked yet, and `zendo doctor --fix` only for a missing server, because `--fix` asks no question (CMD-15); it waits for the review of the user."
+note: "Split from language-servers.md to keep each document within two pages. From the requests of the user on 2026-12-10 in chat: init and doctor find Rust code and suggest the install; the choice stays for the repository and the user can change it later; the config is enough, with no command of its own; doctor names a choice that is off only where cargo is found; init installs only after an explicit yes; doctor --fix installs only after an earlier yes; the network only for the install. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): doctor names `zendo init` or the line of the config as the fix of a choice that is not asked yet, and `zendo doctor --fix` only for a missing server, because `--fix` asks no question (CMD-15). The user approved revision 2 on 2026-12-10 in chat."
 ---
 
 # The choice of a language server

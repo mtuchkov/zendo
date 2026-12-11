@@ -1,5 +1,5 @@
 ---
-status: "draft"
+status: "approved"
 approved: "2026-12-10"
 revision: "2"
 date: "2026-12-10"
@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "files/files.md"
 next: "language-server-choice.md"
 level: "language servers: which program serves which language, when a server runs, what a failed server turns off"
-note: "From the requests of the user on 2026-12-10 in chat: navigation in code as in VS Code through rust-analyzer; the support is pluggable; init and doctor find Rust code and suggest the install; the choice of the user stays for the repository, in the config, where the user can change it later, with no command of its own; doctor names a choice that is off only where cargo is found; the user approved the programs rust-analyzer and rustup, the exception to the rule of no utility for this optional feature, an install by init only after an explicit yes, and the network only for the install; a server that fails starts again at once the first time, then after one minute each time. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): the key `extensions` of an entry names the files of the language, so that a language of the config, as `[lsp.toy]`, knows its files; it waits for the review of the user. Also in revision 2: a language server runs code of the repository, so it needs the trust of the folder (LSP-19), from the review of the code of stage 1; it waits for the review of the user."
+note: "From the requests of the user on 2026-12-10 in chat: navigation in code as in VS Code through rust-analyzer; the support is pluggable; init and doctor find Rust code and suggest the install; the choice of the user stays for the repository, in the config, where the user can change it later, with no command of its own; doctor names a choice that is off only where cargo is found; the user approved the programs rust-analyzer and rustup, the exception to the rule of no utility for this optional feature, an install by init only after an explicit yes, and the network only for the install; a server that fails starts again at once the first time, then after one minute each time. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): the key `extensions` of an entry names the files of the language, so that a language of the config, as `[lsp.toy]`, knows its files. Also in revision 2: a language server runs code of the repository, so it needs the trust of the folder (LSP-19), from the review of the code of stage 1. The user approved revision 2 on 2026-12-10 in chat."
 ---
 
 # Language servers
