@@ -15,7 +15,7 @@ fn tmpdir(name: &str) -> PathBuf {
 }
 
 async fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-    tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("timeout").expect("closed")
+    tokio::time::timeout(common::WITHIN, rx.recv()).await.expect("not within WITHIN: the next event of the agent").expect("closed")
 }
 
 fn mock() -> String {

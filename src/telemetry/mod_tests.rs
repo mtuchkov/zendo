@@ -259,8 +259,9 @@ fn a_write_that_hangs_is_due_in_the_future() {
     t.record(event("copy", Some(2)));
     t.tick(t.sent + Duration::from_millis(100));
     assert!(t.sent + Duration::from_millis(100) < Instant::now(), "one interval after the write is in the past");
+    let asked = Instant::now();
     let due = t.due().expect("the open write keeps the log due");
-    assert!(due >= Instant::now(), "due {:?} before now", Instant::now().saturating_duration_since(due));
+    assert!(due >= asked, "due {:?} before the ask", asked.saturating_duration_since(due));
     drop(hold_tx);
     let _ = std::fs::remove_dir_all(&dir);
 }

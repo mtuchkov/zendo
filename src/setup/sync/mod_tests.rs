@@ -156,19 +156,19 @@ fn syncer_commits_on_its_own_and_at_exit() {
     crate::testing::wait_until("the syncer is synced", || s.state() == State::Synced);
     std::fs::write(dir.join("two.md"), "# two\n").unwrap();
     assert_eq!(s.finish(), State::Synced);
-    let log = git(&base.join("remote.git"), &["log", "--format=%s", "main"], Duration::from_secs(5)).unwrap();
+    let log = git(&base.join("remote.git"), &["log", "--format=%s", "main"], crate::testing::WITHIN).unwrap();
     assert!(log.lines().count() >= 2 && log.lines().all(|l| l == "notes: a ~"), "{log}");
     let _ = std::fs::remove_dir_all(&base);
 }
 
 /// True when the branch `main` of the remote has the file `path`.
 fn in_remote(base: &Path, path: &str) -> bool {
-    git(&base.join("remote.git"), &["ls-tree", "-r", "--name-only", "main"], Duration::from_secs(5)).is_ok_and(|files| files.lines().any(|f| f == path))
+    git(&base.join("remote.git"), &["ls-tree", "-r", "--name-only", "main"], crate::testing::WITHIN).is_ok_and(|files| files.lines().any(|f| f == path))
 }
 
 /// True when the last commit of the repo `repo` has the file `path`.
 fn committed(repo: &Path, path: &str) -> bool {
-    git(repo, &["ls-tree", "-r", "--name-only", "HEAD"], Duration::from_secs(5)).is_ok_and(|files| files.lines().any(|f| f == path))
+    git(repo, &["ls-tree", "-r", "--name-only", "HEAD"], crate::testing::WITHIN).is_ok_and(|files| files.lines().any(|f| f == path))
 }
 
 /// One note in the folder of machine `a`, and a worker for that folder.
@@ -182,7 +182,7 @@ fn worker_with_a_note(name: &str) -> (PathBuf, PathBuf, Worker) {
 }
 
 fn pushed(base: &Path) -> usize {
-    git(&base.join("remote.git"), &["log", "--format=%s", "main"], Duration::from_secs(5)).map_or(0, |l| l.lines().count())
+    git(&base.join("remote.git"), &["log", "--format=%s", "main"], crate::testing::WITHIN).map_or(0, |l| l.lines().count())
 }
 
 // NOTESREP-15: while another zendo holds the sync lock, the interval passes without a commit and
@@ -272,7 +272,7 @@ fn a_large_output_does_not_hang_git() {
     sh(&base, &["init", "-q"]);
     let big = "a line of a large file\n".repeat(20_000);
     std::fs::write(base.join("big.txt"), &big).unwrap();
-    let limit = Duration::from_secs(5);
+    let limit = crate::testing::WITHIN;
     let hash = git(&base, &["hash-object", "-w", "big.txt"], limit).unwrap();
     // The bound on the time of git: the first of three runs within it counts.
     crate::testing::within_three_runs_now(|| {

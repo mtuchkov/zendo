@@ -378,14 +378,20 @@ fn a_long_run_of_equal_lines_asks_at_once() {
     let equal = vec!["same"; 20_000];
     let (base, mut mine, mut theirs) = (equal.join("\n"), equal.clone(), equal.clone());
     (mine[0], theirs[19_999]) = ("mine", "theirs");
-    let start = std::time::Instant::now();
-    assert_eq!(merge3_edits(&base, &mine.join("\n"), &theirs.join("\n")), None);
-    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
+    let (mine, theirs) = (mine.join("\n"), theirs.join("\n"));
     let note: Vec<String> = (0..5_000).map(|i| if i % 4 == 3 { String::new() } else { format!("line {i} of the note") }).collect();
     let change = |at: usize, tag: &str| note.iter().enumerate().map(|(i, l)| if i % 100 == at { format!("{l} {tag}") } else { l.clone() }).collect::<Vec<_>>().join("\n");
-    let start = std::time::Instant::now();
-    assert!(merge3_edits(&note.join("\n"), &change(5, "m"), &change(55, "t")).is_some());
-    assert!(start.elapsed() < std::time::Duration::from_secs(5), "{:?}", start.elapsed());
+    let (note, ours, others) = (note.join("\n"), change(5, "m"), change(55, "t"));
+    // Bounds on the time of a run: the first of at most three runs within them counts (AGENTS.md,
+    // Tests).
+    crate::testing::within_three_runs_now(|| {
+        let start = std::time::Instant::now();
+        assert_eq!(merge3_edits(&base, &mine, &theirs), None);
+        crate::testing::over("the run of equal lines", start.elapsed(), std::time::Duration::from_secs(2))?;
+        let start = std::time::Instant::now();
+        assert!(merge3_edits(&note, &ours, &others).is_some());
+        crate::testing::over("the note with 50 changes a side", start.elapsed(), std::time::Duration::from_secs(5))
+    });
 }
 
 // WRITE-12 (S74-33): a text too large for the tables, with a change on each side every three

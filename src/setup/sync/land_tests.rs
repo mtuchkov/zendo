@@ -4,7 +4,8 @@ use super::*;
 use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 
-const T: Duration = Duration::from_secs(10);
+/// The limit of a git of a test that ends: far above its time, also on a loaded machine.
+const T: Duration = crate::testing::WITHIN;
 
 /// A bare remote and two clones `a` and `b` with a first commit of `a/~/x.md` and `a/~/gone.md`,
 /// and the folder of the lock files of the test `name`; an earlier run leaves nothing. The config

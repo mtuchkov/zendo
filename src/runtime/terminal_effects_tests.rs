@@ -25,7 +25,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let mut terminal: Vec<u8> = Vec::new();
     run_to(&executor, vec![Cmd::Escape("\x1b[1m".into()), Cmd::Copy("hello world".into()), Cmd::Ring], &mut terminal, silent);
     assert_eq!(String::from_utf8_lossy(&terminal), "\x1b[1m\x1b]52;c;aGVsbG8gd29ybGQ=\x07\x07", "written before `run_to` returns");
-    let answer = tokio::time::timeout(std::time::Duration::from_secs(10), answers.recv()).await;
+    let answer = tokio::time::timeout(crate::testing::WITHIN, answers.recv()).await;
     assert!(matches!(&answer, Ok(Some(Msg::Wrote { failure: Some(command), .. })) if command == "Copy(\"hello world\")"), "the tool of the system gets the copy: {answer:?}");
     drop(executor);
     assert!(answers.try_recv().is_err(), "no other command went to the executor");

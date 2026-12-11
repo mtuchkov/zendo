@@ -10,7 +10,6 @@ use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
 use zendo::runtime::Driver as App;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::agent::{self, AgentHandle, Cmd, Event};
 use zendo::core::app::session_key;
@@ -24,7 +23,7 @@ fn tmpdir(name: &str) -> PathBuf {
 }
 
 async fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-    tokio::time::timeout(Duration::from_secs(20), rx.recv()).await.expect("timeout").expect("closed")
+    tokio::time::timeout(WITHIN, rx.recv()).await.expect("not within WITHIN: the next event of the agent").expect("closed")
 }
 
 /// The events up to the first that `done` takes, that one last.

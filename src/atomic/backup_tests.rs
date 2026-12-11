@@ -225,7 +225,7 @@ fn with_no_links_the_backup_comes_by_a_rename() {
 fn the_look_of_a_busy_file_does_not_wait() {
     let (path, locks) = file("try-fast");
     let _held = lock(&locks, &path).unwrap();
-    let start = std::time::Instant::now();
+    let before = crate::atomic::pauses();
     assert!(try_lock(&locks, &path).unwrap().is_none());
-    assert!(start.elapsed() < std::time::Duration::from_millis(15), "{:?}", start.elapsed());
+    assert_eq!(crate::atomic::pauses(), before, "the look paused for a second try");
 }

@@ -62,8 +62,8 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err());
     sources.sync(&[], &mut Record::default());
-    std::fs::write(root.join("docs/b.md"), "# B\n").unwrap();
-    // The sources keep one sender: the thread of the source ended.
+    // The sources keep one sender: the thread of the source ended, and no message came before
+    // the end; a look that began before the stop told nothing, as nothing changed.
     ended(&inbox, 1);
     assert!(inbox.try_recv().is_err(), "the subscription is gone: its source is quiet");
     let _ = std::fs::remove_dir_all(&root);
@@ -113,8 +113,8 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     let Some(Msg::TreeScanned(second)) = next(&mut inbox, WITHIN) else { panic!("a new file is a change") };
     assert_eq!(second.files.len(), 2);
     *watched.lock().unwrap() = None;
-    std::fs::write(root.join("docs/c.md"), "# C\n").unwrap();
-    // The thread of the source held the only sender: it ended.
+    // The thread of the source held the only sender: it ended, and no message came before the
+    // end; a scan that began before the stop told nothing, as nothing changed.
     ended(&inbox, 0);
     assert!(inbox.try_recv().is_err(), "the subscription is gone: its source is quiet");
     let _ = std::fs::remove_dir_all(&root);

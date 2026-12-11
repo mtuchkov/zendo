@@ -46,8 +46,7 @@ fn each_test_has_a_number_of_its_own() {
 // the first one still uses.
 #[test]
 fn a_second_run_of_a_test_waits_for_the_first() {
-    use std::sync::mpsc::{RecvTimeoutError, channel};
-    use std::time::Duration;
+    use std::sync::mpsc::{TryRecvError, channel};
     let name = "a test of the lock";
     let (held, end) = (channel(), channel::<()>());
     let first = std::thread::Builder::new().name(name.into()).spawn(move || {
@@ -65,11 +64,14 @@ fn a_second_run_of_a_test_waits_for_the_first() {
         let dir = temp("zendo-test-lock");
         got.0.send(dir.join("in use").exists()).unwrap();
     });
-    assert_eq!(got.1.recv_timeout(Duration::from_millis(300)), Err(RecvTimeoutError::Timeout), "the second run waits");
+    // The lock of the folder holds the second run back: it waits for that lock, so it has sent
+    // nothing.
+    crate::testing::wait_until("the second run waits for the lock of the folder", || crate::testing::lock_waits(&lock_of(&dir)));
+    assert_eq!(got.1.try_recv(), Err(TryRecvError::Empty), "the second run waits");
     assert!(dir.join("in use").exists(), "the files of the first run stay while it runs");
     end.0.send(()).unwrap();
     first.unwrap().join().unwrap();
-    assert_eq!(got.1.recv_timeout(Duration::from_secs(30)), Ok(false), "the second run goes on after the first, in a clean folder");
+    assert_eq!(got.1.recv_timeout(crate::testing::WITHIN), Ok(false), "the second run goes on after the first, in a clean folder");
     second.unwrap().join().unwrap();
 }
 

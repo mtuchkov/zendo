@@ -71,7 +71,7 @@ async fn a_slow_write_of_a_frame_is_a_record() {
     let write = |number, millis| crate::runtime::frames::Written { number, shows: 0, took: Duration::from_millis(millis) };
     written(&mut app, &executor, &mut writes, write(1, 20), chrono::Utc::now());
     (2..14).for_each(|number| written(&mut app, &executor, &mut writes, write(number, 150), chrono::Utc::now()));
-    let _ = executor.finish(Duration::from_secs(2));
+    let _ = executor.finish(WITHIN);
     let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert_eq!(records.len(), 10, "{records:?}");
     assert_eq!((records[0]["frame"].as_u64(), records[0]["micros"].as_u64()), (Some(2), Some(150_000)));
@@ -113,7 +113,7 @@ async fn a_slow_write_at_the_exit_is_a_record() {
     begins.recv_timeout(WITHIN).expect("the write of the frame begins");
     screen.finish(&mut app, &executor, Duration::from_millis(150));
     assert!(gate.open(), "the exit does not wait for the terminal");
-    let _ = executor.finish(Duration::from_secs(2));
+    let _ = executor.finish(WITHIN);
     let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "slow_frame_write").collect();
     assert_eq!(records.len(), 1, "{records:?}");
     assert_eq!((records[0]["frame"].as_u64(), records[0]["ended"].as_bool()), (Some(1), Some(false)), "{records:?}");
@@ -133,7 +133,7 @@ async fn the_frame_shows_the_frame_message_of_its_draw() {
     let mut screen = Screen::new(Terminal::new(TestBackend::new(40, 10)).unwrap(), std::io::sink(), crate::runtime::frames::Hold::EachFrame);
     for _ in 0..2 {
         draw(&mut screen, &mut app, &executor, Redraw::Messages).expect("a frame");
-        let written = tokio::time::timeout(Duration::from_secs(5), screen.reports.recv()).await.expect("the write").expect("a report");
+        let written = tokio::time::timeout(WITHIN, screen.reports.recv()).await.expect("not within WITHIN: the report of the write").expect("a report");
         assert_eq!(written.shows, crate::core::app::count::frames(&app), "the count of the frame messages, this one too");
     }
     assert_eq!(crate::core::app::count::frames(&app), 2);
@@ -156,7 +156,7 @@ async fn the_writes_of_one_minute_are_one_digest_of_their_times() {
     written(&mut app, &executor, &mut writes, write(1, 30), minute);
     written(&mut app, &executor, &mut writes, write(2, 120), minute + chrono::Duration::seconds(20));
     written(&mut app, &executor, &mut writes, write(3, 90), minute + chrono::Duration::seconds(60));
-    let _ = executor.finish(Duration::from_secs(2));
+    let _ = executor.finish(WITHIN);
     let records: Vec<serde_json::Value> = crate::telemetry::read(&dir).into_iter().filter(|line| line["kind"] == "frame_writes").collect();
     let means = |record: &serde_json::Value| record["centroids"].as_array().map(|cs| cs.iter().filter_map(|c| c[0].as_f64()).collect::<Vec<f64>>()).unwrap_or_default();
     assert_eq!(records.len(), 2, "{records:?}");

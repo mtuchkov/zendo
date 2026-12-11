@@ -185,7 +185,7 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
     // WRITE-7, WRITE-3, FAIL-1: the write fails during the exit: zendo stays open, says so, and
     // keeps the text not saved; a second quit leaves.
     let (mut app, executor, mut answers) = quitting("fails\n");
-    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await;
+    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
     let said = app.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
     assert!(said.contains("not saved") && said.contains("quit again"), "{said}");
@@ -193,7 +193,7 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
     cmds.into_iter().for_each(|c| executor.run(c));
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::write_doc(app, cmds, PathBuf::from("/exit/a.md"), "fails\n".into()));
     cmds.into_iter().for_each(|c| executor.run(c));
-    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await;
+    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Ends, "the second quit leaves");
 }
 
@@ -202,18 +202,18 @@ async fn a_later_exit_stops_again_for_a_new_failure() {
     // WRITE-7, WRITE-3 (S76-3): after a stop, the user goes on and writes a new text; the next exit
     // whose write fails stops again.
     let (mut app, executor, mut answers) = quitting("fails\n");
-    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await;
+    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
     let path = PathBuf::from("/exit/a.md");
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::write_doc(app, cmds, path.clone(), "fails, with more\n".into()));
     cmds.into_iter().for_each(|c| executor.run(c));
-    let answer = tokio::time::timeout(Duration::from_secs(5), answers.recv()).await.unwrap().unwrap();
+    let answer = tokio::time::timeout(WITHIN, answers.recv()).await.expect("not within WITHIN: the answer of the write").expect("the answers of the executor");
     crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     let ((), cmds) = crate::core::app::step::run(&mut app, crate::core::app::input::quit);
     cmds.into_iter().for_each(|c| executor.run(c));
     let ((), cmds) = crate::core::app::step::run(&mut app, |app, cmds| crate::core::app::files::write_doc(app, cmds, path.clone(), "fails, with more\n".into()));
     cmds.into_iter().for_each(|c| executor.run(c));
-    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await;
+    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays, "the text changed since the stop: its failure stops the exit again");
 }
 
@@ -237,7 +237,7 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     }
     key(&mut app, KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
     assert!(app.quit, "the quit key of the float quits");
-    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await;
+    let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
     assert!(app.docs.writer().float().is_some(), "the float stays open");
     assert!(app.docs.writer().editor().text().contains("fails") && app.docs.writer().editor().dirty, "{:?}", app.docs.writer().editor().text());
@@ -273,7 +273,7 @@ async fn the_exit_stays_before_the_steps_of_the_quit() {
     // WRITE-7, FAIL-1 (S76-6, S76-8 X9): a write that fails at the exit keeps zendo open before
     // the steps of the quit stop anything.
     let (mut app, mut executor, mut answers) = quitting("fails\n");
-    let (exit, settled, _) = exit_now(&mut app, &mut executor, &mut answers, Duration::from_secs(5)).await;
+    let (exit, settled, _) = exit_now(&mut app, &mut executor, &mut answers, WITHIN).await;
     assert_eq!(exit, Exit::Stays);
     assert_eq!(settled, 0, "the steps of the quit did not run");
 }
@@ -312,16 +312,16 @@ async fn the_stop_of_the_exit_is_for_each_document() {
     // it again; a write of b.md that ends does not clear the stop of a.md, whose same text then
     // leaves.
     let (mut app, executor, mut answers) = quitting("fails\n");
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await.0, Left::Stays);
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Stays);
     quit(&mut app, &executor);
     write_of(&mut app, &executor, "b.md", "fails too\n");
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await.0, Left::Stays, "b.md stops the exit too");
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Stays, "b.md stops the exit too");
     write_of(&mut app, &executor, "b.md", "ok\n");
-    let answer = tokio::time::timeout(Duration::from_secs(5), answers.recv()).await.unwrap().unwrap();
+    let answer = tokio::time::timeout(WITHIN, answers.recv()).await.expect("not within WITHIN: the answer of the write of b.md").expect("the answers of the executor");
     crate::core::app::step::update(&mut app, answer, crate::runtime::clock::now()).into_iter().for_each(|c| executor.run(c));
     quit(&mut app, &executor);
     write_of(&mut app, &executor, "a.md", "fails\n");
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_secs(5)).await.0, Left::Ends, "the stop of a.md stays");
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Ends, "the stop of a.md stays");
 }
 
 #[tokio::test]
@@ -351,7 +351,7 @@ async fn exit_settled(app: &mut App, executor: &mut Executor, answers: &mut Unbo
         cmds.into_iter().for_each(|c| executor.run(c));
         quits
     };
-    exit(app, executor, answers, std::time::Instant::now() + Duration::from_secs(5), (step, settle), |_: &mut App, _: &Executor| {}).await
+    exit(app, executor, answers, std::time::Instant::now() + WITHIN, (step, settle), |_: &mut App, _: &Executor| {}).await
 }
 
 #[tokio::test]
@@ -659,7 +659,7 @@ async fn a_held_move_is_named_when_the_move_before_it_ended() {
     // held behind it never went to the runtime, and the exit names only that one.
     let (mut app, mut executor, mut answers) = quitting_with_moves(&[("p.md", "q.md"), ("q.md", "r.md")]);
     assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_millis(100)).await.0, Left::Ends);
-    let why = end(&mut app, &mut executor, Duration::from_secs(5), |_: &mut App, _: &Executor| {}).expect("the exit names the held move");
+    let why = end(&mut app, &mut executor, WITHIN, |_: &mut App, _: &Executor| {}).expect("the exit names the held move");
     assert!(why.contains("the move of /exit/q.md to /exit/r.md") && !why.contains("p.md"), "{why}");
     assert!(!why.contains("backup"), "{why}");
 }

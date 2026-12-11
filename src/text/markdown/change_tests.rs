@@ -49,14 +49,19 @@ fn the_run_of_pairs_in_order_is_one_pass() {
         let run = increasing(pairs.clone());
         (start.elapsed(), run)
     };
-    let (mut pass, mut search) = (std::time::Duration::MAX, std::time::Duration::MAX);
-    for _ in 0..3 {
-        let (took, run) = time(&in_order);
-        assert_eq!(run, in_order);
-        pass = pass.min(took);
-        search = search.min(time(&moved).0);
-    }
-    assert!(pass * 4 < search, "the pass took {pass:?}, the search {search:?}");
+    // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
+    // Tests). Each run takes the shortest of three of each, one after the other, so that a burst
+    // of load meets both.
+    crate::testing::within_three_runs_now(|| {
+        let (mut pass, mut search) = (std::time::Duration::MAX, std::time::Duration::MAX);
+        for _ in 0..3 {
+            let (took, run) = time(&in_order);
+            assert_eq!(run, in_order);
+            pass = pass.min(took);
+            search = search.min(time(&moved).0);
+        }
+        (pass * 4 < search).then_some(()).ok_or_else(|| format!("the pass took {pass:?}, the search {search:?}"))
+    });
 }
 
 // DOC-19 (S81-47): a line that moved from the end to the start is out of the order of the other
