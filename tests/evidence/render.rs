@@ -190,9 +190,9 @@ fn cursor(pic: &mut Picture, x: u16, y: u16) {
 }
 
 /// A red line of 2 px on the outer 2 px of the cells around `m`, one cell outside the cells that
-/// changed (EVID-16): it may cover the edge pixels of the neighbouring cells, such as an
-/// underline, a cursor bar or a line of a box, never a cell that changed. The margin holds it at the edge of the frame
-/// (EVID-17).
+/// changed (EVID-16): it may cover the edge pixels of the neighbouring cells, such as an underline,
+/// a cursor bar or a line of a box, never a cell that changed. The margin holds it at the edge of
+/// the frame (EVID-17).
 fn rectangle(pic: &mut Picture, m: Area) {
     let (left, top) = origin(m.x0, m.y0);
     let (right, bottom) = origin(m.x1 + 1, m.y1 + 1);

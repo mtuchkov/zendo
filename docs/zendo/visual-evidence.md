@@ -101,7 +101,8 @@ the change, replaced by the snapshots).
 **`the_workflow_draws_and_attaches_the_changed_snapshots`** (source check; verifies EVID-29,
 EVID-45)
 
-- Given `.github/workflows/evidence.yml`. When the test reads it.
+- Given `.github/workflows/evidence.yml`.
+- When the test reads it.
 - Then it draws and attaches the changed snapshots, and attaches none for a fork.
 
 **`the_fix_updates_the_snapshots_it_means_to_change`** (source check; verifies EVID-31)
