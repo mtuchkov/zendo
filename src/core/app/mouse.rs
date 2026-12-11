@@ -13,8 +13,9 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         app.tab_run.update(TabMsg::End);
     }
     // The top overlay takes the mouse: only its buttons count, also where they lie outside the
-    // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12). A click on
-    // its background, off its layer, is a click off it (MOUSE-5, PANES-47).
+    // float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12, FILES-91,
+    // CODEXCLI-6, CMD-31). A click on its background, off its layer, is a click off it (MOUSE-5,
+    // PANES-47).
     let down = p.kind == MouseEventKind::Down(MouseButton::Left);
     if let Some(top) = app.overlays.top() {
         let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
