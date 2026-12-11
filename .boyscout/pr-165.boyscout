@@ -1,0 +1,143 @@
+pr = 165
+reviewed = "fb2a297838a346ce402fc2a3dc2495c9b88825cd"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md Commits: the section Requirement changes"
+where = "the description of pull request 165"
+summary = "The section did not name the new temporary rule EVID-44 and the end of EVID-20."
+fix = "Add an item for each to the section."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: tests name the requirements that they verify"
+where = "tests/snapshots.rs:65"
+summary = "The scenario tests and the test of the snapshot text named no requirement."
+fix = "Name EVID-27, EVID-28 and EVID-30 at each test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "low"
+rule = "docs/guides/templates/milestone.md: the version that ships the milestone"
+where = "docs/milestones/visual-evidence-snapshots.md:6"
+summary = "The version of the milestone was the one of its first draft."
+fix = "Set the version of the last commit of the pull request."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = ".skills/git-commit/SKILL.md: a body for a large change"
+where = "commits 8ac43435, 1ef1c211 and 9ac90545"
+summary = "Three commits of several files have only a header."
+fix = "Write a body; only a rewrite of the pushed history could add it."
+outcome = "skipped"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "high"
+rule = "AGENTS.md Commits: merge main into the branch"
+where = "commit 6a56ae8f"
+summary = "The merge of main had one parent: a stash during the merge dropped its second one."
+fix = "Merge main again with two parents; take the text of main where the branch made no change."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "medium"
+rule = "VERSION.md: the version is above main"
+where = "docs/milestones/visual-evidence-snapshots.md:6"
+summary = "The version of the milestone was below main after main moved."
+fix = "Set the version of the last commit after the merge."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Documentation: the note holds any explanation"
+where = "docs/milestones/visual-evidence.md:9"
+summary = "The note did not say that the open item of the time of the snapshots is closed."
+fix = "Add the revision to the note."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Code: no copied blocks"
+where = "src/text/markdown/mod_tests.rs:230"
+summary = "Two tests of BUDGET-1 held the same block that times the renders."
+fix = "Move it into one helper."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "requirements"
+severity = "medium"
+rule = "project-structure.toml: .boyscout"
+where = ".boyscout/pr-164.boyscout"
+summary = "The merge of one parent left a review file that main had deleted."
+fix = "Delete it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Tests: a test does not depend on time"
+where = "tests/find.rs:153"
+summary = "The test of the row of find compared the time of the row with the clock after the open, and failed when the minute or the day changed."
+fix = "Check that the recorded time lies between the clock before and after the open, and draw at that time."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Commits: each change has its own message and version"
+where = "commit 30d4cd8e"
+summary = "The merge of main held a fix of a test that no conflict needed."
+fix = "Make the fix of the test in commits of its own."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "low"
+rule = "docs/guides/templates/milestone.md: the version that ships the milestone"
+where = "docs/milestones/visual-evidence-snapshots.md:6"
+summary = "The version of the milestone was older than the branch after the merge of main."
+fix = "Set the version of the last commit of the pull request."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md Documentation: documents agree with the decision of the user"
+where = "docs/milestones/visual-evidence.md:58"
+summary = "The milestone still said that the workflow needs write access to attach a picture."
+fix = "Say that a second workflow attaches the pictures with the token of the owner."
+outcome = "fixed"
