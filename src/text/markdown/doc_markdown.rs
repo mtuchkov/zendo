@@ -27,8 +27,13 @@ struct Scan {
 
 /// The columns of the indent of the text `text`, a tab four of them; none for a blank text.
 fn columns(text: &str) -> Option<usize> {
-    let lead = text.chars().take_while(|c| c.is_whitespace()).map(|c| if c == '\t' { 4 } else { 1 }).sum();
+    let lead = text.chars().take_while(|c| c.is_whitespace()).map(width).sum();
     (!text.trim().is_empty()).then_some(lead)
+}
+
+/// The columns of the char `c` in an indent: four of a tab, one of any other.
+fn width(c: char) -> usize {
+    if c == '\t' { 4 } else { 1 }
 }
 
 /// The text `text` with no more than `n` columns of its indent.
@@ -36,7 +41,7 @@ fn dedent(text: &str, n: usize) -> &str {
     let mut cols = 0;
     let mut stop = |c: char| {
         let past = cols >= n || !c.is_whitespace();
-        cols += if c == '\t' { 4 } else { 1 };
+        cols += width(c);
         past
     };
     &text[text.char_indices().find(|(_, c)| stop(*c)).map_or(text.len(), |(i, _)| i)..]
@@ -57,7 +62,7 @@ impl Scan {
         let code = (!self.fence && !table && (opens || goes_on)).then_some(need);
         let prose = code.is_none() && !blank && !self.fence && !table;
         if let Some(rest) = bullet(text.trim_start()).filter(|_| prose) {
-            self.list = Some(text.chars().count() - rest.chars().count());
+            self.list = Some(text[..text.len() - rest.len()].chars().map(width).sum());
         } else if prose && self.blank && !text.starts_with([' ', '\t']) {
             self.list = None;
         }

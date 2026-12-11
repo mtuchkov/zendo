@@ -210,3 +210,14 @@ fn a_multiline_table_with_an_empty_first_cell_stays_a_table() {
     assert_eq!(text.iter().filter(|t| t.starts_with("│ ┌")).count(), 1, "{text:#?}");
     assert!(text.iter().any(|t| t.contains("The uses.")) && text.last().is_some_and(|t| t.starts_with("│ └")), "{text:#?}");
 }
+
+// FILES-118: the indent of the text of an item counts a tab as four columns, as the indent of code
+// does: a line indented less than four columns past the text of the item is no code, and one
+// indented four columns past it is.
+#[test]
+fn the_indent_of_an_item_counts_its_tabs_as_columns() {
+    let r = comment(&["/// - item", "///\t- inner", "///", "///\t\tmore of *the* item"]);
+    assert!(r.code.iter().all(|c| !c), "eight columns, the inner item needs ten: {:#?}", texts(&r));
+    let r = comment(&["/// - item", "///\t- inner", "///", "///\t\t\tlet a = 1;"]);
+    assert_eq!(r.code.last(), Some(&true), "{:#?}", texts(&r));
+}
