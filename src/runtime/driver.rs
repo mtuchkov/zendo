@@ -59,7 +59,7 @@ impl Driver {
     /// gets them from the system. The settings are read under the locks of the context (A3R-82).
     pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
         let context = Context::new(config.root.clone());
-        let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, config.agent_env.profile.as_deref()).cfg;
+        let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
         crate::text::highlight::init(user.highlight.as_ref());
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);

@@ -3,7 +3,7 @@ use super::*;
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
-    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
     (f, out)
 }
 
@@ -91,7 +91,7 @@ fn the_find_panel_takes_answers_only_while_open() {
     f.update(Msg::Listed { counts: [1, 0, 0, 0], cut: [false; 4], items: vec![item.clone()], wanted: vec!["/r/a.md".into()] });
     f.update(Msg::Close);
     let (mut f2, _) = (f, ());
-    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec![], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec![], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
     let again = f2.update(Msg::Listed { counts: [1, 0, 0, 0], cut: [false; 4], items: vec![item], wanted: vec!["/r/a.md".into()] });
     assert!(again.iter().any(|o| matches!(o, Out::Titles(_))), "asked again after the close: {again:?}");
 }
@@ -101,7 +101,7 @@ fn the_find_panel_takes_answers_only_while_open() {
 fn an_older_walk_does_not_count() {
     let (mut f, _) = opened("");
     f.update(Msg::Close);
-    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
     let old = f.update(Msg::Found { out: grep::Out::Files { open: 1, files: vec!["/r/old.md".into()] }, open: true });
     assert!(old.is_empty() && f.files().is_none(), "the files of the first open");
     f.update(Msg::Found { out: grep::Out::Files { open: 2, files: vec!["/r/new.md".into()] }, open: true });
@@ -127,7 +127,7 @@ fn the_order_comes_with_the_rules_of_the_open() {
     f.update(Msg::Found { out: grep::Out::Rules { open: f.opened, rules: dir() }, open: true });
     assert_eq!(f.order(), Order::Rank, "the switch of the user stays in this open");
     f.update(Msg::Close);
-    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), None) });
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
     assert_eq!(f.order(), Order::Dir, "the next open");
 }
 

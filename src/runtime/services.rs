@@ -166,7 +166,7 @@ impl Services {
         let (wake, walk) = (self.wake.clone(), self.walk);
         let finder = self.finder.get_or_insert_with(|| Worker::start(wake, walk));
         match find {
-            FindCmd::Walk { roots, notes, plugins, config, profile, open } => finder.walk((roots, notes, plugins, open), Some(crate::docs::grep::Settings { locks: self.locks.clone(), config, profile })),
+            FindCmd::Walk { roots, notes, plugins, config, layers, open } => finder.walk((roots, notes, plugins, open), Some(crate::docs::grep::Settings { locks: self.locks.clone(), config, layers })),
             FindCmd::Search { seq, ask, dir } => finder.search(seq, ask, dir),
             FindCmd::More { seq, view, want } => finder.more(seq, view, want),
             FindCmd::Stop { seq } => finder.stop(seq),

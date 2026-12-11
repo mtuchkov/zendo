@@ -14,7 +14,7 @@ pub enum Msg {
     /// with the notes folders,
     /// the folder of the syntax plugins `plugins`, and the config file and the profile of the
     /// settings (FIND-1, FIND-34, FIND-39, FIND-57).
-    Open { seed: String, patterns: Vec<regex::Regex>, roots: (Vec<PathBuf>, Vec<PathBuf>), plugins: PathBuf, settings: (PathBuf, Option<String>) },
+    Open { seed: String, patterns: Vec<regex::Regex>, roots: (Vec<PathBuf>, Vec<PathBuf>), plugins: PathBuf, settings: (PathBuf, crate::setup::config::layers::Sources) },
     /// `esc`: the panel closes.
     Close,
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
@@ -76,14 +76,14 @@ pub enum Out {
 impl Find {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Open { seed, patterns, roots: (roots, notes), plugins, settings: (config, profile) } => {
+            Msg::Open { seed, patterns, roots: (roots, notes), plugins, settings: (config, layers) } => {
                 self.query.set(&seed);
                 (self.mode, self.files, self.hits, self.id_patterns) = (FindMode::Docs, None, Vec::new(), patterns);
                 (self.order, self.switched) = (self.rules.order(), false);
                 self.forget_pages();
                 self.opened += 1;
                 self.forget_meta();
-                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, notes, plugins, config, profile, open: self.opened })];
+                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, notes, plugins, config, layers, open: self.opened })];
                 out.extend(self.run());
                 out
             }

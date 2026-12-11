@@ -15,7 +15,7 @@ fn a_find_command_goes_to_the_find_service() {
     assert!(services.poll().is_empty(), "no service runs yet");
     let other = Cmd::LoadStructure { root: root.clone() };
     assert!(matches!(services.take(other), Some(Cmd::LoadStructure { .. })));
-    assert!(services.take(Cmd::Find(FindCmd::Walk { roots: vec![root.clone()], notes: Vec::new(), plugins: root.join("no-plugins"), config: root.join("zendo-config.toml"), profile: None, open: 1 })).is_none());
+    assert!(services.take(Cmd::Find(FindCmd::Walk { roots: vec![root.clone()], notes: Vec::new(), plugins: root.join("no-plugins"), config: root.join("zendo-config.toml"), layers: Default::default(), open: 1 })).is_none());
     let Some(Msg::Found(Out::Files { files, .. })) = std::iter::from_fn(|| services.wait(Duration::from_secs(10))).find(|m| !matches!(m, Msg::Found(Out::Rules { .. }))) else { panic!("the files of the walk") };
     assert_eq!(files, vec![root.join("docs/a.md")]);
     let ask = Ask::Text { query: "needle".into(), regex: false };

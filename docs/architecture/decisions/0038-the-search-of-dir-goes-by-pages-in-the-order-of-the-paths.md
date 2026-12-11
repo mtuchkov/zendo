@@ -1,5 +1,6 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 date: "2026-12-11"
 note: "Supersedes parts of ADR 0017 for the order dir only; the order rank keeps the mechanism of ADR 0017."
 sources:

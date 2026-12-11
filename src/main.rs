@@ -56,10 +56,9 @@ fn parse() -> Result<Run> {
             run_env(&user, &cwd, home.as_deref(), a.profile.as_deref(), cmd)?
         }
     };
-    // The settings of the run: the profile file over the config (PROFILE-11).
-    if let Some(p) = &env.profile {
-        config::layers::use_profile(p);
-    }
+    // The settings of the run: the profile file, the repository file and the overrides files over
+    // the config (PROFILE-11, REPO-1).
+    config::layers::use_sources(env.sources());
     let run = UserConfig::load();
     // A settings file that a second zendo holds: the run has the text read before, or the defaults;
     // the trust question named the config already (A3R-23, A3R-32).
@@ -231,9 +230,9 @@ async fn open_app(cfg: Config) -> Result<(App, zendo::runtime::terminal::Start)>
     } else {
         0
     };
-    // The config is the one read before the screen (CORE-6): the profile file over the config
-    // (PROFILE-11).
-    let user = zendo::setup::config::layers::load(&cfg.user_config, cfg.agent_env.profile.as_deref()).cfg;
+    // The config is the one read before the screen (CORE-6): the files of the run over the config
+    // (PROFILE-11, REPO-1).
+    let user = zendo::setup::config::layers::load_run(&cfg.user_config, &cfg.agent_env.sources()).cfg;
     zendo::text::highlight::init(user.highlight.as_ref());
     let connect = !cfg.offline;
     let fonts = (zendo::setup::fonts::search_dirs(), zendo::setup::fonts::recipe::path(), zendo::setup::fonts::recipe::current_terminal());

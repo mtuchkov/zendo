@@ -86,7 +86,7 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
 /// `paths` with the errors of the strict settings of the files as they are now: a save of setup can
 /// fix one (PROFILE-20).
 pub(super) fn with_saved(paths: &Paths, config: &Path) -> Paths {
-    let run = config::layers::load(config, paths.env.profile.as_deref());
+    let run = config::layers::load_run(config, &paths.env.sources());
     let env = config::AgentEnv { off: config::layers::off_messages(&run, config), ..paths.env.clone() };
     Paths { env, ..paths.clone() }
 }

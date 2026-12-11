@@ -65,8 +65,8 @@ pub enum Cmd {
     /// Ring the bell of the terminal (ATTN-1).
     Ring,
     /// Read from the config file whether the user wants the tips (TIPS-7).
-    /// `profile`: the profile of the run, whose file goes over the config (PROFILE-11).
-    LoadTips { config: PathBuf, profile: Option<String> },
+    /// `layers`: the files of the run over the config (PROFILE-11, REPO-1).
+    LoadTips { config: PathBuf, layers: crate::setup::config::layers::Sources },
     /// Send the stop signal to the process group `pgid`, or the kill signal with `force`.
     StopGroup { pgid: u32, force: bool, label: String },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
@@ -147,18 +147,19 @@ pub enum Cmd {
     /// (PROFILE-23).
     SetConfig { config: PathBuf, profile: Option<String>, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
-    WriteKeys { config: PathBuf, profile: Option<String>, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+    /// `layers`: the files of the run over the config, whose keymap it reads (REPO-1).
+    WriteKeys { config: PathBuf, layers: crate::setup::config::layers::Sources, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
 }
 
 /// What the find panel asks of its service.
 #[derive(Clone, Debug)]
 pub enum FindCmd {
     /// Walk the files of the roots again, and read the syntaxes of the plugins of the folder and
-    /// the rules of `[find]` of the settings of `config` and `profile` again: the panel opens
-    /// (FIND-39, FIND-57).
+    /// the rules of `[find]` of the settings of `config` and the files of `layers` over it again:
+    /// the panel opens (FIND-39, FIND-57, REPO-1).
     /// `open` numbers the open of the panel, so that the answers of an older walk do not count;
     /// `notes` are the notes folders, for the modes of the files of dir (FIND-62).
-    Walk { roots: Vec<PathBuf>, notes: Vec<PathBuf>, plugins: PathBuf, config: PathBuf, profile: Option<String>, open: u64 },
+    Walk { roots: Vec<PathBuf>, notes: Vec<PathBuf>, plugins: PathBuf, config: PathBuf, layers: crate::setup::config::layers::Sources, open: u64 },
     /// Search for the query with the number `seq`, in dir by pages; the search of an older number
     /// stops (FIND-40, FIND-62).
     Search { seq: u64, ask: crate::docs::grep::Ask, dir: Option<crate::docs::grep::DirAsk> },

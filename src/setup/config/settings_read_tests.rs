@@ -62,9 +62,9 @@ fn the_layers_wait_for_a_write_halfway() {
     std::fs::create_dir_all(profile.parent().unwrap()).unwrap();
     std::fs::write(&profile, "music = true\n").unwrap();
     let theirs: &[u8] = b"width = 80\nagent = \"codex\"\n";
-    let run = crate::atomic::meet_halfway_for(&locks, &path, (Some(b"# mine\nwid"), theirs), HALFWAY, || super::super::layers::load_in(&locks, &path, Some("work")));
+    let run = crate::atomic::meet_halfway_for(&locks, &path, (Some(b"# mine\nwid"), theirs), HALFWAY, || super::super::layers::load_in(&locks, &path, &super::super::layers::Sources::of_profile(Some("work"))));
     assert_eq!((run.cfg.width, run.cfg.agent.as_deref(), run.cfg.music), (Some(80), Some("codex"), Some(true)));
-    let run = crate::atomic::meet_halfway_for(&locks, &profile, (Some(b"mus"), b"music = false\n"), HALFWAY, || super::super::layers::load_in(&locks, &path, Some("work")));
+    let run = crate::atomic::meet_halfway_for(&locks, &profile, (Some(b"mus"), b"music = false\n"), HALFWAY, || super::super::layers::load_in(&locks, &path, &super::super::layers::Sources::of_profile(Some("work"))));
     assert_eq!((run.cfg.width, run.cfg.music), (Some(80), Some(false)));
 }
 

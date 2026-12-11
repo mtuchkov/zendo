@@ -30,12 +30,12 @@ pub enum Out {
 }
 
 /// Where the walk reads the rules of `[find]`: the folder of the locks, the config file and the
-/// profile of the run (FIND-57).
+/// files of the run over it (FIND-57, REPO-1).
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub locks: PathBuf,
     pub config: PathBuf,
-    pub profile: Option<String>,
+    pub layers: crate::setup::config::layers::Sources,
 }
 
 enum Job {
@@ -110,7 +110,7 @@ pub type Walk = fn(&[PathBuf]) -> Vec<PathBuf>;
 
 /// The rules of `[find]` of the layers of the settings, read again at each walk (FIND-57).
 fn find_rules(s: &Settings) -> FindRules {
-    FindRules::of(&crate::setup::config::layers::load_in(&s.locks, &s.config, s.profile.as_deref()).cfg.find.unwrap_or_default())
+    FindRules::of(&crate::setup::config::layers::load_in(&s.locks, &s.config, &s.layers).cfg.find.unwrap_or_default())
 }
 
 /// The path of `p` as the rules match it: from the root of the repository, the first root; a file

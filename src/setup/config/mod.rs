@@ -13,7 +13,9 @@ mod notes;
 mod paths;
 mod profile;
 mod read;
+pub mod repo_file;
 mod scan;
+mod stack;
 mod settings_read;
 mod sizes;
 pub mod trust;
@@ -31,7 +33,6 @@ pub use profile::*;
 pub use read::Problem;
 pub(crate) use settings_read::{chosen, read_settings, refuse_blind, refuse_unread};
 pub use settings_read::{held_notices, untold_notices};
-
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -55,6 +56,9 @@ pub struct UserConfig {
     /// The folders that a user trusts, each with the folders in it (TRUST-3, TRUST-9).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trusted_dirs: Vec<trust::Trust>,
+    /// The answers of a user about the repository files (REPO-5, REPO-6).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repo_consents: Vec<repo_file::Consent>,
     /// Node.js uses the CA certificates of the system: `zendo setup` saves it when the npm registry
     /// works only with them (ENV-5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -152,9 +156,9 @@ impl UserConfig {
     }
 
     pub fn load() -> Self {
-        // PROFILE-11: the profile file of the run over the config.
-        match layers::run_profile() {
-            Some(p) => layers::load(&config_path(), Some(p)).cfg,
+        // PROFILE-11, REPO-1: the files of the run over the config.
+        match layers::run_sources() {
+            Some(s) => layers::load_run(&config_path(), s).cfg,
             None => Self::load_from(&config_path()),
         }
     }
