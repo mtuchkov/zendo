@@ -208,12 +208,13 @@ fn the_tree_keeps_a_base_for_each_checkout() {
 // base of the checkout that shows lists its changes again.
 #[test]
 fn a_new_base_of_another_checkout_keeps_the_rows() {
-    let mut t = Tree { view: crate::docs::tree::View::WorktreeChanged, worktree: Some(".worktrees/1".into()), files: vec![".worktrees/1/a.md".into()], ..Tree::default() };
+    let mut t = Tree { view: crate::docs::tree::View::WorktreeChanged, worktree: Some(".worktrees/1".into()), ..Tree::default() };
+    t.listing.set(vec![".worktrees/1/a.md".into()], Vec::new());
     assert_eq!(t.set_base(".worktrees/2".into(), "refs/heads/topic".into()), Some(false), "not the checkout that shows");
-    assert_eq!(t.files, [PathBuf::from(".worktrees/1/a.md")]);
+    assert_eq!(t.files(), [PathBuf::from(".worktrees/1/a.md")]);
     assert_eq!(t.base_of(Path::new(".worktrees/2")), Some("refs/heads/topic"));
     assert_eq!(t.set_base(".worktrees/1".into(), "refs/heads/topic".into()), Some(true));
-    assert!(t.files.is_empty(), "the rows of the old base go");
+    assert!(t.files().is_empty(), "the rows of the old base go");
     assert_eq!(t.set_base(".worktrees/1".into(), "refs/heads/topic".into()), None, "the base already");
 }
 

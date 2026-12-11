@@ -65,6 +65,7 @@ pub struct Frame<'d> {
     /// `[.*]` of the find panel or of the filter of the tree (FIND-44, FILES-67).
     pub(super) find_regex: Option<Rect>,
     pub(super) music_answers: Option<(Rect, Rect)>,
+    pub(super) watch_limit_answers: Option<Vec<(Rect, crate::core::watch_limit::Answer)>>,
     /// The answers of the popup of the trust of the hooks of zendo in Codex (CODEXCLI-6).
     pub(super) codex_answers: Vec<(Rect, crate::core::codex_trust::Answer)>,
     /// The answers of the popup of the font recipe (CMD-31).
@@ -144,6 +145,7 @@ impl<'d> Frame<'d> {
         self.tree_moves.clear();
         self.view_buttons.clear();
         (self.font_button, self.external_answers, self.music_answers, self.conflict_answers, self.conflict_explain, self.float, self.recipe_answers) = (None, None, None, None, None, None, None);
+        self.watch_limit_answers = None;
         self.font_items.clear();
         self.codex_answers.clear();
         self.layers.clear();

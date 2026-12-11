@@ -1,7 +1,8 @@
 //! The scans of the file tree. A scan is a value: the tree says which files it needs, the runtime
 //! walks the disk or asks git away from the UI loop, and the tree takes the answer only if it
 //! still waits for it (ADR 0009, ADR 0028, FILES-79).
-use super::worktree::{Change, changes, text_files};
+use super::walk::{Walk, Walked};
+use super::worktree::{Change, changes};
 use super::*;
 
 /// What the tree needs from the disk for its view.
@@ -39,66 +40,62 @@ pub struct Scanned {
     /// The paths of `scan.named` that are files.
     pub named_files: Vec<PathBuf>,
     pub changes: Option<Result<Vec<Change>, String>>,
+    /// The folder tree and the lower-case paths of the text and the worktree views, made away
+    /// from the UI loop (BUDGET-1).
+    pub made: Made,
     /// The base that the changes count from: the chosen one, or the default (FILES-96).
     pub against: Option<String>,
 }
 
-/// Does a scan: it reads the disk and can run git, so it runs away from the UI loop.
+/// Does a scan, with what the view makes of its files: it reads the disk and can run git, so it
+/// runs away from the UI loop.
 pub fn perform(scan: Scan) -> Scanned {
-    let notes_files = scan.notes.as_deref().map(notes_in).unwrap_or_default();
-    let (mut files, mut dirs, mut changed, mut against) = (Vec::new(), Vec::new(), None, None);
-    match &scan.want {
-        Want::Under { under, text } => (files, dirs) = walk_under(&scan.root, under, *text),
-        Want::Text { worktree } => (files, dirs) = walk(&scan.root, worktree.as_deref()),
-        Want::Worktree { worktree: Some(wt) } => files = text_files(&scan.root.join(wt)).into_iter().map(|p| wt.join(p)).collect(),
-        Want::Worktree { worktree: None } => {}
+    answer(scan).with_made()
+}
+
+/// Does a scan, without what the view makes of its files: what a source compares with its last
+/// answer.
+pub fn answer(scan: Scan) -> Scanned {
+    answer_walked(scan, false).0
+}
+
+/// Does a scan, without what the view makes of its files, with the walk and what it found: the
+/// folders that a watch follows (FILES-102). The changed view walks its worktree only when
+/// `folders` asks for them.
+pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walked)>) {
+    let walk = Walk::of(&scan).filter(|_| folders || !matches!(scan.want, Want::Changes { .. }));
+    let walked = walk.as_ref().map(Walk::all);
+    let (changed, against) = match &scan.want {
         Want::Changes { worktree, base } => {
             let dir = scan.root.join(worktree);
-            against = Some(base.clone().unwrap_or_else(|| super::worktree::default_base(&dir).to_string()));
-            changed = Some(changes(&dir, base.as_deref()));
+            (Some(changes(&dir, base.as_deref())), Some(base.clone().unwrap_or_else(|| super::worktree::default_base(&dir).to_string())))
         }
-    }
-    let named_files = scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect();
-    Scanned { scan, files, dirs, notes_files, named_files, changes: changed, against }
+        _ => (None, None),
+    };
+    let (files, dirs) = match (&walk, &walked) {
+        (Some(walk), Some(walked)) if changed.is_none() => (walked.files.clone(), walk.dirs(walked)),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let found = Scanned { notes_files: notes_of(&scan), named_files: named_of(&scan), files, dirs, changes: changed, made: Made::default(), against, scan };
+    (found, walk.zip(walked))
 }
 
-/// The markdown files under `under`, and with `text` the other text files and the folders.
-fn walk_under(root: &Path, under: &Path, text: bool) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    let walk = ignore::WalkBuilder::new(under).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(true).build();
-    for entry in walk.flatten() {
-        let p = entry.path();
-        let Ok(rel) = p.strip_prefix(root) else { continue };
-        if text && entry.file_type().is_some_and(|t| t.is_dir()) && !rel.as_os_str().is_empty() {
-            dirs.push(rel.to_path_buf());
-        }
-        let md = p.extension().is_some_and(|e| e == "md");
-        if entry.file_type().is_some_and(|t| t.is_file()) && (md || text && is_text(p)) && !crate::atomic::is_backup(p) {
-            files.push(rel.to_path_buf());
-        }
-    }
-    files.sort();
-    (files, dirs)
+/// The markdown files of the notes folder of `scan`, relative to it (FILES-25).
+pub fn notes_of(scan: &Scan) -> Vec<PathBuf> {
+    scan.notes.as_deref().map(notes_in).unwrap_or_default()
 }
 
-/// The text files and the folders under the root, or under the worktree `wt` in it.
-fn walk(root: &Path, wt: Option<&Path>) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let dir = wt.map_or_else(|| root.to_path_buf(), |w| root.join(w));
-    let walk = ignore::WalkBuilder::new(&dir).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(wt.is_none()).build();
-    let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    for e in walk.flatten() {
-        let Ok(rel) = e.path().strip_prefix(root) else { continue };
-        if rel.as_os_str().is_empty() {
-            continue;
-        }
-        match e.file_type() {
-            Some(t) if t.is_dir() && wt.is_none() => dirs.push(rel.to_path_buf()),
-            Some(t) if t.is_file() && is_text(e.path()) && !crate::atomic::is_backup(rel) => files.push(rel.to_path_buf()),
-            _ => {}
-        }
-    }
-    files.sort();
-    (files, dirs)
+/// The notes folder of `scan` and the folders in it, which a watch follows; hidden ones are
+/// skipped.
+pub fn notes_folders(scan: &Scan) -> Vec<PathBuf> {
+    let Some(dir) = scan.notes.as_deref() else { return Vec::new() };
+    let walk = ignore::WalkBuilder::new(dir).hidden(true).require_git(false).build();
+    walk.flatten().filter(|e| e.file_type().is_some_and(|t| t.is_dir())).map(ignore::DirEntry::into_path).collect()
+}
+
+/// The paths of the structure that are files now.
+pub fn named_of(scan: &Scan) -> Vec<PathBuf> {
+    scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect()
 }
 
 /// The markdown files of the notes folder `dir`, relative to it; hidden files are skipped.
@@ -127,7 +124,7 @@ impl Tree {
         self.ask(root, Want::Under { under: under.to_path_buf(), text: self.view == View::Text })
     }
 
-    fn want(&self, root: &Path) -> Want {
+    pub(super) fn want(&self, root: &Path) -> Want {
         // FILES-79: the text views open each file to see that it is text.
         if self.view == View::Text || self.view == View::Worktree && self.worktree.is_some() {
             return Want::Text { worktree: self.worktree.clone().filter(|_| self.view == View::Worktree) };
@@ -148,16 +145,16 @@ impl Tree {
             Want::Under { .. } => {}
             Want::Text { .. } => {
                 if self.shown_text.as_ref() != Some(&scan.want) {
-                    (self.files, self.dirs) = (Vec::new(), Vec::new());
+                    self.listing.set(Vec::new(), Vec::new());
                 }
                 self.drop_changes();
                 self.deleted.clear();
             }
-            Want::Worktree { .. } => self.dirs.clear(),
+            Want::Worktree { .. } => self.listing.dirs_mut().clear(),
             Want::Changes { worktree, .. } => {
-                self.dirs.clear();
+                self.listing.dirs_mut().clear();
                 if self.git.shown.as_ref() != Some(worktree) {
-                    self.files.clear();
+                    self.listing.files_mut().clear();
                     self.deleted.clear();
                     self.drop_changes();
                 }
@@ -179,26 +176,28 @@ impl Tree {
             return false;
         }
         self.pending = None;
-        let Scanned { scan, files, dirs, notes_files, named_files, changes, against } = answer;
+        let Scanned { scan, files, dirs, notes_files, named_files, changes, made, against } = answer;
         self.named_files = named_files.into_iter().collect();
         match scan.want {
             Want::Under { under, .. } => {
                 let all = under != scan.root;
-                self.files = files.into_iter().filter(|rel| all || self.view != View::Docs || self.docs.is_match(rel)).collect();
-                self.dirs = dirs;
+                let files = files.into_iter().filter(|rel| all || self.view != View::Docs || self.docs.is_match(rel)).collect();
+                self.listing.set(files, dirs);
                 self.drop_changes();
                 self.notes_files = notes_files;
             }
             Want::Text { .. } if self.want(&scan.root) != scan.want => return false,
             Want::Text { .. } => {
-                (self.files, self.dirs) = (files, dirs);
+                self.listing.set_made(files, dirs, made);
                 self.shown_text = Some(scan.want);
                 self.notes_files = notes_files;
             }
             Want::Worktree { .. } => {
                 self.drop_changes();
                 self.deleted.clear();
-                self.files = files;
+                // The worktree view has no folders (`ask`); `made` has no tree of the folders.
+                let dirs = std::mem::take(self.listing.dirs_mut());
+                self.listing.set_made(files, dirs, made);
             }
             Want::Changes { worktree, base } => {
                 // An answer for another base than the chosen one is old (FILES-93).
@@ -252,18 +251,18 @@ impl Tree {
     pub(super) fn found(&self, q: &str) -> Vec<Row> {
         if self.find_regex {
             let Ok(re) = regex::RegexBuilder::new(q).case_insensitive(true).build() else { return Vec::new() };
-            let rows = self.files.iter().filter(|f| re.is_match(&f.to_string_lossy()));
+            let rows = self.listing.files().iter().filter(|f| re.is_match(&f.to_string_lossy()));
             return rows.map(|f| Row { rel: f.clone(), name: f.display().to_string(), depth: 0, kind: Kind::File, section: false }).collect();
         }
         let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
+        let lower = self.listing.lower();
         let mut hits: Vec<(std::cmp::Reverse<usize>, &PathBuf)> = self
-            .files
+            .listing
+            .files()
             .iter()
-            .filter_map(|f| {
-                let path = f.to_string_lossy().to_lowercase();
-                let name = f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-                words.iter().all(|w| path.contains(w.as_str())).then(|| (std::cmp::Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()), f))
-            })
+            .zip(lower.iter())
+            .filter(|(_, (path, _))| words.iter().all(|w| path.contains(w.as_str())))
+            .map(|(f, (_, name))| (std::cmp::Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()), f))
             .collect();
         hits.sort();
         hits.into_iter().map(|(_, f)| Row { rel: f.clone(), name: f.display().to_string(), depth: 0, kind: Kind::File, section: false }).collect()

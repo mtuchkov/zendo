@@ -179,21 +179,8 @@ impl Tree {
     pub(super) fn worktree_rows(&self) -> Vec<Row> {
         let wt = if self.view == View::WorktreeChanged { self.changes_dir() } else { self.worktree.clone() };
         let Some(wt) = wt.as_deref() else { return Vec::new() };
-        let files: Vec<PathBuf> = self.files.iter().filter_map(|f| f.strip_prefix(wt).ok().map(Path::to_path_buf)).collect();
-        self.tree_rows(&files, &[], wt, 0)
+        self.listing.bare().at(wt).map(|n| n.rows(&self.opened, wt, 0)).unwrap_or_default()
     }
-}
-
-/// The text files of a worktree, from it, in path order; its own `.gitignore` holds.
-pub(super) fn text_files(dir: &Path) -> Vec<PathBuf> {
-    let walk = ignore::WalkBuilder::new(dir).hidden(true).git_ignore(true).git_global(true).git_exclude(true).require_git(false).parents(false).build();
-    let mut out: Vec<PathBuf> = walk
-        .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && is_text(e.path()) && !crate::atomic::is_backup(e.path()))
-        .filter_map(|e| e.path().strip_prefix(dir).ok().map(Path::to_path_buf))
-        .collect();
-    out.sort();
-    out
 }
 
 #[cfg(test)]

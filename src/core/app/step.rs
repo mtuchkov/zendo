@@ -40,6 +40,8 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     // Each group takes its messages and gives the others back.
     let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
     debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
+    // The fit and the draw read the rows of the tree as the message left them (BUDGET-1).
+    settle_tree(app, cmds);
     // An overlay that the message opened goes on top; one that it closed leaves (OVERLAY-3).
     let open = overlays::open_now(app);
     app.overlays.update(overlays::Msg::Follow(open.to_vec()));
@@ -77,11 +79,17 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::core::app::at_keys::ask_folders(app, &mut cmds);
     crate::core::work::ask_delta_head(app, &mut cmds);
     crate::core::app::files_apply::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskHashes));
+    settle_tree(app, &mut cmds);
     let mut out = cmds.into_vec();
     let mut board = Commands::default();
     crate::core::app::events::agent_msg(app, &mut board, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
     out.extend(board.into_vec());
     out
+}
+
+/// The tree makes what its view needs of the files and its rows, when they changed (BUDGET-1).
+fn settle_tree(app: &mut App, cmds: &mut Commands) {
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Settle));
 }
 
 /// The input of the user, the clock, and the events of the agent.
@@ -142,6 +150,8 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NoteOutside { path, disk } => crate::core::app::files::note_outside(app, cmds, path, disk),
         Msg::Backup { path, found } => crate::core::app::conflict::backup_found(app, cmds, path, found),
         Msg::WatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of {why} did not start: changes show within a second")),
+        Msg::TreeWatchFailed(why) => crate::core::app::info::flash(app, format!("the watch of the folders of the tree did not start ({why}): changes show within 5 seconds")),
+        Msg::TreeWatchLimit { folders, limit } => crate::core::app::watch_limit::watch_limit_msg(app, cmds, crate::core::watch_limit::Msg::Heard { folders, limit, at: app.now.instant }),
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),

@@ -95,7 +95,7 @@ impl Files {
     /// The answer to a scan of the tree (ADR 0009). True when the rows changed. The first rows
     /// of the view select the open file.
     pub(super) fn tree_scanned(&mut self, answer: Scanned, now: Instant) -> bool {
-        let first = self.tree.files.is_empty();
+        let first = self.tree.files().is_empty();
         let changed = self.tree.scanned(answer, now);
         if changed && first {
             self.reveal_current();

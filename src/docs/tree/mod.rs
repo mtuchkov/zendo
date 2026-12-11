@@ -6,8 +6,9 @@
 
 use crate::docs::structure::Structure;
 use globset::{Glob, GlobMatcher};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 pub const DOCS_GLOB: &str = "**/docs/**";
@@ -78,7 +79,7 @@ impl View {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     /// Repo-relative path of the file or folder.
     pub rel: PathBuf,
@@ -93,11 +94,14 @@ pub struct Tree {
     pub view: View,
     /// The project structure, when the repo has one.
     pub structure: Option<Structure>,
-    pub files: Vec<PathBuf>,
+    /// The files and the folders of the last scan, and the folder tree made of them.
+    listing: Listing,
+    /// The rows of the last call of `rows`, with what they were made of.
+    shown: shown::Shown,
     /// The repo root of the last scan.
     pub root: PathBuf,
     /// The folders and main materials that are open; each one starts closed (FILES-56).
-    pub opened: BTreeSet<PathBuf>,
+    opened: fold::Opened,
     pub sel: usize,
     pub scroll: usize,
     pub scanned: Option<Instant>,
@@ -105,8 +109,6 @@ pub struct Tree {
     pub named_files: BTreeSet<PathBuf>,
     /// The last scan that the tree asked for.
     watched: Option<Scan>,
-    /// The folders of the repository, in the text view.
-    pub dirs: Vec<PathBuf>,
     /// The rows of the Notes view: the heads and the notes by age (FILES-69).
     pub notes_view: Vec<Row>,
     /// Until when the hint of the view strip shows (FILES-74).
@@ -141,15 +143,15 @@ impl Default for Tree {
         Self {
             view: View::Docs,
             structure: None,
-            files: Vec::new(),
+            listing: Listing::default(),
+            shown: None,
             root: PathBuf::new(),
-            opened: BTreeSet::new(),
+            opened: fold::Opened::default(),
             sel: 0,
             scroll: 0,
             scanned: None,
             named_files: BTreeSet::new(),
             watched: None,
-            dirs: Vec::new(),
             find: None,
             find_regex: false,
             notes_view: Vec::new(),
@@ -168,21 +170,20 @@ impl Default for Tree {
     }
 }
 
-#[derive(Default)]
-struct Node {
-    dirs: BTreeMap<String, Node>,
-    files: Vec<String>,
-}
-
 pub mod base;
 mod changes;
 mod fold;
+mod listing;
+mod shown;
+pub mod walk;
 mod notes;
 mod scan;
 mod sections;
 pub mod worktree;
 pub use worktree::ChangeKind;
-pub use scan::{Scan, Scanned, Want, is_text, perform};
+pub use listing::Made;
+use listing::{Listing, Node};
+pub use scan::{Scan, Scanned, Want, answer, answer_walked, is_text, named_of, notes_folders, notes_of, perform};
 pub use sections::section_id;
 
 impl Tree {
@@ -228,7 +229,7 @@ impl Tree {
 
     /// Visible rows: folders first, then files; folder chains with one child are joined (`docs/notes`).
     /// In the structure view, the main materials come first, in the order of the file.
-    pub fn rows(&self) -> Vec<Row> {
+    fn make_rows(&self) -> Vec<Row> {
         if let Some(q) = self.find.as_deref().filter(|q| !q.trim().is_empty()) {
             return self.found(q);
         }
@@ -241,51 +242,14 @@ impl Tree {
         let mut out = self.notes_rows();
         match self.structured() {
             Some(st) => out.extend(self.section_rows(st)),
-            None => out.extend(self.tree_rows(&self.files, &self.dirs, Path::new(""), 0)),
+            None => out.extend(self.listing.full().rows(&self.opened, Path::new(""), 0)),
         }
         out
     }
 
-    fn tree_rows(&self, files: &[PathBuf], dirs: &[PathBuf], at: &Path, depth: usize) -> Vec<Row> {
-        let mut root = Node::default();
-        for d in dirs {
-            d.iter().fold(&mut root, |node, part| node.dirs.entry(part.to_string_lossy().into_owned()).or_default());
-        }
-        for f in files {
-            let mut node = &mut root;
-            let parts: Vec<String> = f.iter().map(|c| c.to_string_lossy().into_owned()).collect();
-            let (name, dirs) = parts.split_last().expect("a file has a name");
-            for d in dirs {
-                node = node.dirs.entry(d.clone()).or_default();
-            }
-            node.files.push(name.clone());
-        }
-        let mut out = Vec::new();
-        self.flatten(&root, at.to_path_buf(), depth, &mut out);
-        out
-    }
-
-    fn flatten(&self, node: &Node, at: PathBuf, depth: usize, out: &mut Vec<Row>) {
-        for (name, child) in &node.dirs {
-            // Join folders that hold only one folder.
-            let mut name = name.clone();
-            let mut rel = at.join(&name);
-            let mut child = child;
-            while child.files.is_empty() && child.dirs.len() == 1 {
-                let (n, c) = child.dirs.iter().next().expect("one child");
-                name = format!("{name}/{n}");
-                rel = rel.join(n);
-                child = c;
-            }
-            let open = self.opened.contains(&rel);
-            out.push(Row { rel: rel.clone(), name, depth, kind: Kind::Dir { open }, section: false });
-            if open {
-                self.flatten(child, rel, depth + 1, out);
-            }
-        }
-        for f in &node.files {
-            out.push(Row { rel: at.join(f), name: f.clone(), depth, kind: Kind::File, section: false });
-        }
+    /// The files of the last scan, from the repository root.
+    pub fn files(&self) -> &[PathBuf] {
+        self.listing.files()
     }
 }
 

@@ -169,7 +169,7 @@ impl Asked {
             Asked::Board((offset, file), again) => Msg::Board(Box::new(crate::core::app::BoardNews { file, offset, again, ..Default::default() })),
             // The tree waits for the answer of its scan: no rows, and the failure where the
             // changes of a worktree show theirs.
-            Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)), against: None })),
+            Asked::Scan(scan) => Msg::TreeScanned(Box::new(Scanned { scan, files: Vec::new(), dirs: Vec::new(), notes_files: Vec::new(), named_files: Vec::new(), changes: Some(Err(error)), made: Default::default(), against: None })),
             _ => return None,
         })
     }

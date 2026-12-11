@@ -84,14 +84,14 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
 /// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
 /// and of a backup (WRITE-29), the help (any key closes it), the float (FLOAT-10), the chip window
 /// (CLAUDE-50), the base window (FILES-91), the questions of the trust of Codex (CODEXCLI-6) and of
-/// the font recipe (CMD-31), and the find panel and the questions of a file action after a few
-/// global keys.
+/// the font recipe (CMD-31), and the find panel and the questions of a file action after a few global keys.
 fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     if global_over(app, cmds, top, &k) {
         return;
     }
     match top {
         Overlay::MusicQuestion => super::music::key_music(app, cmds, &k),
+        Overlay::WatchLimit => super::watch_limit::key_watch_limit(app, cmds, &k),
         Overlay::CodexTrust | Overlay::RecipeQuestion => crate::core::app::cli::codex_keys::key(app, cmds, top, &k),
         Overlay::Tips => super::tips::key_tips(app, cmds, &k),
         Overlay::KeyFloat => crate::core::app::rekey::key_key_float(app, cmds, k),

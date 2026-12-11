@@ -64,6 +64,7 @@ use overlays::Overlay;
 pub mod rekey;
 mod base_pick;
 pub mod tips;
+pub mod watch_limit;
 mod say;
 pub mod side_info;
 pub(crate) mod side_chat;
@@ -236,7 +237,6 @@ pub struct App {
     pub agent: crate::core::agent::Agent,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
     pub keys: crate::keys::Keymap,
-
     /// The run of `tab`s (CLAUDE-36).
     pub tab_run: TabRun,
     /// The width of the text column from the config, when the repository sets none.
@@ -256,7 +256,8 @@ pub struct App {
     pub music: crate::music::Music,
     /// The font list of the theme picker (FONT-34 to FONT-38).
     pub font_tip: FontTip,
-
+    /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
+    watch_limit: crate::core::watch_limit::WatchLimit,
     /// The key button and the key float: the change of a key in place (REKEY-1).
     pub rekey: rekey::Rekey,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).
@@ -278,8 +279,7 @@ pub struct App {
     /// The input that waits for an answer of the runtime.
     held: held::Held,
     link_wait: link_open::LinkWait,
-    /// The read of the file of the latest click on a step, and the view of the click (INTER-9,
-    /// TICKET-1, S81-74, A5R-40).
+    /// The read of the file of the latest click on a step, and its view (INTER-9, TICKET-1, S81-74, A5R-40).
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,

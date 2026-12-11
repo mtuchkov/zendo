@@ -59,7 +59,7 @@ fn changed_view(root: &Path) -> App {
     let mut a = app(root);
     a.toggle_tree();
     a.step(|app, cmds| zendo::core::app::tree::show_tree_view(app, cmds, View::WorktreeChanged));
-    settle(&mut a, |a| !a.docs.files().tree().files.is_empty());
+    settle(&mut a, |a| !a.docs.files().tree().files().is_empty());
     a
 }
 
@@ -79,7 +79,7 @@ fn settle(a: &mut App, done: impl Fn(&App) -> bool) {
 }
 
 fn files(a: &App) -> Vec<String> {
-    a.docs.files().tree().files.iter().map(|p| p.display().to_string()).collect()
+    a.docs.files().tree().files().iter().map(|p| p.display().to_string()).collect()
 }
 
 /// Two clicks on the name of the view in the head of the tree, and the local branches in the window.

@@ -167,7 +167,7 @@ impl Tree {
         if !shows {
             return Some(false);
         }
-        self.files.clear();
+        self.listing.files_mut().clear();
         self.deleted.clear();
         self.drop_changes();
         self.pending = None;

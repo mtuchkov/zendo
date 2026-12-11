@@ -62,8 +62,7 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
     }
 }
 
-/// The area of the help in `area`: as high as its longest column, one column wide for each 72
-/// chars, at the center.
+/// The area of the help in `area`: as high as its longest column, one column wide for each 72 chars, at the center.
 pub(super) fn help_rect(app: &App, t: &Theme, area: Rect) -> Rect {
     let (cols, footer) = help_parts(app, t, area.height);
     let h = (cols.iter().map(Vec::len).max().unwrap_or(0) + footer.len() + 1) as u16;
@@ -234,6 +233,7 @@ pub(super) fn draw_overlays(f: &mut Frame, app: &App, fr: &mut Cache, lay: &Scre
             Overlay::FilePrompt => {}
             Overlay::Conflict => (fr.conflict_answers, fr.conflict_explain) = super::conflict::draw_conflict(f, app, &theme, r),
             Overlay::MusicQuestion => fr.music_answers = question(f, &theme, r, " lofi music ", &music_question(app), answers(app, "keep on", "turn off")),
+            Overlay::WatchLimit => fr.watch_limit_answers = super::watch_limit::draw_watch_limit(f, app, &theme, r),
             Overlay::Tips => super::tips::draw_tips(f, app, fr, &theme, r),
             Overlay::CodexTrust => fr.codex_answers = super::codex_trust::draw(f, app, &theme, r),
             Overlay::RecipeQuestion => fr.recipe_answers = question(f, &theme, r, " font ", &recipe_question(app), answers(app, "yes", "no")),

@@ -36,6 +36,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
                     Overlay::Tips => super::tips::click_tips(app, cmds, &p),
                     Overlay::KeyFloat => crate::core::app::rekey::click_key_float(app, cmds, &p),
                     Overlay::MusicQuestion => crate::core::app::music::click_music(app, cmds, &p),
+                    Overlay::WatchLimit => super::watch_limit::click_watch_limit(app, cmds, &p),
                     Overlay::BasePick => super::base_pick::click_window(app, cmds, &p),
                     Overlay::Conflict => super::conflict::click_conflict(app, cmds, &p),
                     Overlay::CodexTrust | Overlay::RecipeQuestion => crate::core::app::cli::codex_keys::click(app, cmds, &p),

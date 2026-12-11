@@ -13,7 +13,7 @@ pub struct TreePlan {
     pub body: Rect,
     pub foot_area: Rect,
     pub foot: Vec<Line<'static>>,
-    pub rows: Vec<Row>,
+    pub rows: std::rc::Rc<[Row]>,
 }
 
 pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
@@ -21,10 +21,11 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
     // FILES-68: the strip of view letters on the left edge; the hint stands over the tree.
     let inner = Rect { x: area.x + super::tree_strip::STRIP_W, y: area.y, width: area.width.saturating_sub(super::tree_strip::STRIP_W + 1), height: area.height };
     let w = inner.width as usize;
-    let foot = if app.docs.files().tree().view.is_worktree() { worktree_foot(app, t, w) } else { tree_foot(app, t, w) };
+    let rows = app.docs.files().tree().rows();
+    let foot = if app.docs.files().tree().view.is_worktree() { worktree_foot(app, t, w) } else { tree_foot(app, t, w, &rows) };
     let foot_h = if foot.is_empty() { 0 } else { foot.len() as u16 + 1 };
     let [head, tools, body, foot_area] = Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Min(1), Constraint::Length(foot_h)]).areas(inner);
-    TreePlan { inner, head, tools, body, foot_area, foot, rows: app.docs.files().tree().rows() }
+    TreePlan { inner, head, tools, body, foot_area, foot, rows }
 }
 
 pub(crate) fn draw_tree(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
@@ -46,7 +47,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         lines.extend(foot);
         f.render_widget(Paragraph::new(lines), foot_area);
     }
-    tree_head(f, app, fr, t, head);
+    tree_head(f, app, fr, t, head, rows.len());
     // FILES-77: the Notes view has no folders to open.
     if app.docs.files().tree().find.is_none() && app.docs.files().tree().view != View::Notes {
         fold_buttons(f, fr, t, Rect { x: tools.right().saturating_sub(7), width: 7, ..tools });
@@ -100,10 +101,9 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
 }
 
 /// The footer: what the selected item is, and the start of its rules for Claude.
-fn tree_foot(app: &App, t: &Theme, w: usize) -> Vec<Line<'static>> {
+fn tree_foot(app: &App, t: &Theme, w: usize, rows: &[Row]) -> Vec<Line<'static>> {
     let dim = Style::new().fg(t.dim);
-    let rows_now = app.docs.files().tree().rows();
-    let picked = rows_now.get(app.docs.files().tree().sel.min(rows_now.len().saturating_sub(1))).map(|r| r.rel.clone());
+    let picked = rows.get(app.docs.files().tree().sel.min(rows.len().saturating_sub(1))).map(|r| r.rel.clone());
     let mut foot: Vec<Line> = Vec::new();
     let (Some(st), Some(rel)) = (app.docs.files().tree().structure.as_ref(), picked.as_ref()) else { return foot };
     let fw = w.saturating_sub(2);
@@ -138,11 +138,10 @@ fn worktree_foot(app: &App, t: &Theme, w: usize) -> Vec<Line<'static>> {
 }
 
 /// The head line: the project and the view, or the file name filter while it is on.
-fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect) {
+fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect, n: usize) {
     let dim = Style::new().fg(t.dim);
     let w = head.width as usize;
     if let Some(q) = app.docs.files().tree().find.clone() {
-        let n = app.docs.files().tree().rows().len();
         let count = if q.trim().is_empty() { format!("{}esc", app.keys.hint(crate::keys::Pane::List, "open", " open · ")) } else { format!("{n} · esc") };
         let room = (w.saturating_sub(9 + count.width())).max(1);
         // A long filter shows its end; the cursor stays in the field.
@@ -166,7 +165,7 @@ fn tree_head(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, head: Rect) {
     }
     let label = match app.docs.files().tree().structured() {
         Some(st) => format!("{} · {}", st.project.name.clone().unwrap_or_else(|| "PROJECT".into()).to_uppercase(), st.main().count()),
-        None => format!("FILES · {}", app.docs.files().tree().files.len()),
+        None => format!("FILES · {}", app.docs.files().tree().files().len()),
     };
     let name = view_name(app);
     let key = format!(" · {}", app.keys.first(crate::keys::Pane::Tree, "view"));

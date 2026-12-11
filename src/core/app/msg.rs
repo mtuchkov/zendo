@@ -67,6 +67,12 @@ pub enum Msg {
     /// The watch of the folders of the documents did not start, for this reason: the look of
     /// each second goes on (FAIL-1, S75-7).
     WatchFailed(String),
+    /// The limit of the watches of the user stopped the watch of the folders of the tree: the
+    /// number of its folders, and the limit where the system tells it (FILES-104).
+    TreeWatchLimit { folders: usize, limit: Option<u64> },
+    /// The watch of the folders of the tree did not start, for this reason: the tree walks at its
+    /// interval (FAIL-1).
+    TreeWatchFailed(String),
     /// What the runtime found at the file `path` and its backup, or did with them (WRITE-23).
     Backup { path: PathBuf, found: crate::core::app::conflicts::Found },
     /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
@@ -225,6 +231,8 @@ impl Msg {
             Msg::NoteOutside { .. } => "NoteOutside",
             Msg::Backup { .. } => "Backup",
             Msg::WatchFailed(_) => "WatchFailed",
+            Msg::TreeWatchLimit { .. } => "TreeWatchLimit",
+            Msg::TreeWatchFailed(_) => "TreeWatchFailed",
             Msg::QuestionNotSent { .. } => "QuestionNotSent",
             Msg::NotePlaced { .. } => "NotePlaced",
             Msg::NotesLoaded { .. } => "NotesLoaded",
