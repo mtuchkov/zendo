@@ -8,14 +8,18 @@ use crate::keys::{Key, KeySpec, Pane};
 use std::path::{Path, PathBuf};
 
 /// Write `keys` as the keys of `action` of `pane`; an empty list is no key. Only the line of the
-/// action changes. `profile`: the profile file of the run; `locks`: the folder of the lock files of
-/// the writes (WRITE-17). Returns the file that changed.
-pub fn write_keys(locks: &Path, cfg: &Path, profile: Option<&Path>, pane: Pane, action: &str, keys: &[Key]) -> Result<PathBuf, String> {
+/// action changes. `over`: the overrides file that REPO-3 names; `profile`: the profile file of the
+/// run; `locks`: the folder of the lock files of the writes (WRITE-17). Returns the file that changed.
+pub fn write_keys(locks: &Path, cfg: &Path, (over, profile): (Option<&Path>, Option<&Path>), pane: Pane, action: &str, keys: &[Key]) -> Result<PathBuf, String> {
     // Without a config file, no keymap file beside it in the current folder.
     if cfg.as_os_str().is_empty() {
         return Err("no config file".into());
     }
     let specs: Vec<String> = keys.iter().map(Key::spec).collect();
+    let put = |file: &Path| UserConfig::update(locks, file, |u| drop(u.keys.entry(pane.name().into()).or_default().insert(action.into(), KeySpec::Many(specs.clone())))).map(|()| file.to_path_buf());
+    if let Some(file) = over {
+        return put(file);
+    }
     // `[keys]` goes over a keymap file, and the profile over the config: the file that gives the
     // action its keys now gets the new ones.
     let sets = |u: &UserConfig| u.keys.get(pane.name()).is_some_and(|m| m.contains_key(action));
@@ -26,8 +30,7 @@ pub fn write_keys(locks: &Path, cfg: &Path, profile: Option<&Path>, pane: Pane, 
     over.iter().try_for_each(|(p, _)| super::refuse_unread(locks, p)).and_then(|()| super::refuse_unread(locks, cfg))?;
     let in_keys = over.as_ref().filter(|(_, o)| sets(o)).map(|(p, _)| *p).or(sets(&user).then_some(cfg));
     if let Some(file) = in_keys {
-        UserConfig::update(locks, file, |u| drop(u.keys.entry(pane.name().into()).or_default().insert(action.into(), KeySpec::Many(specs))))?;
-        return Ok(file.to_path_buf());
+        return put(file);
     }
     if let Some(file) = over.and_then(|(_, o)| o.keymap_path()) {
         return edit_file(locks, &file, pane, action, &specs).map(|()| file);

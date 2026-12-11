@@ -18,7 +18,7 @@ pub fn music_msg(app: &mut App, cmds: &mut Commands, msg: MusicMsg) {
                 // The key that plays the music again comes from the keymap (KEYMAP-11).
                 let again = how.then(|| format!("; {}[music] plays it", app.keys.hint(crate::keys::Pane::Global, "music", " or ")));
                 let setting = Setting::Music { on, word: word + again.as_deref().unwrap_or_default() };
-                cmds.push(Cmd::SetConfig { config: app.music.config.clone(), profile: app.cfg.agent_env.profile.clone(), setting });
+                cmds.push(Cmd::SetConfig { config: app.music.config.clone(), layers: app.cfg.agent_env.sources(), setting });
             }
             MusicOut::Ask(ask) => cmds.music.push(Cmd::Music(ask)),
         }

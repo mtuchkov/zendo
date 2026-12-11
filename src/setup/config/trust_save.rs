@@ -11,23 +11,38 @@ use toml_edit::{Document, Item, Table, Value};
 const KEY: &str = "trusted_dirs";
 const BOM: char = '\u{feff}';
 
-/// A new record: its folder, its user and its time.
-struct Record<'a>(&'a str, &'a str, &'a str);
+/// A new record of the list `key`: its fields, each a text, as its folder, its user and its time.
+pub(super) struct Record<'a> {
+    pub key: &'static str,
+    pub fields: Vec<(&'static str, &'a str)>,
+}
 
 impl Record<'_> {
-    fn fields(&self) -> [(&'static str, String); 3] {
-        [("dir", self.0), ("user", self.1), ("since", self.2)].map(|(k, v)| (k, quoted(v)))
+    fn fields(&self) -> Vec<(&'static str, String)> {
+        self.fields.iter().map(|(k, v)| (*k, quoted(v))).collect()
     }
 
     /// `{ dir = "…", user = "…", since = "…" }`
     fn inline(&self) -> String {
-        format!("{{ {} }}", self.fields().map(|(k, v)| format!("{k} = {v}")).join(", "))
+        format!("{{ {} }}", self.fields().iter().map(|(k, v)| format!("{k} = {v}")).collect::<Vec<_>>().join(", "))
     }
 
     /// The lines of a `[[trusted_dirs]]` table.
     fn table(&self, nl: &str) -> String {
-        format!("[[{KEY}]]{nl}{}", self.fields().map(|(k, v)| format!("{k} = {v}{nl}")).concat())
+        format!("[[{}]]{nl}{}", self.key, self.fields().iter().map(|(k, v)| format!("{k} = {v}{nl}")).collect::<String>())
     }
+
+    /// The value `v` of the list is this record.
+    fn is(&self, v: &toml::Value) -> bool {
+        self.fields.iter().all(|(k, text)| v.get(*k) == Some(&toml::Value::from(*text)))
+    }
+}
+
+/// `text` with `record` at the end of its list, in the form of the list, and no other change; None
+/// when zendo cannot put it in so (TRUST-5, REPO-5).
+pub(super) fn insert(text: &str, record: &Record) -> Option<String> {
+    let list = written(text, record.key)?;
+    with_record(text, &list, record)
 }
 
 /// Add a record of `user` for each of `folders` to `trusted_dirs` in the config file `path`, with
@@ -58,10 +73,10 @@ fn with_records(path: &Path, before: &str, folders: &[PathBuf], user: &str) -> R
         return Ok(None);
     }
     // zendo and a TOML reader read the same list, else a record of the file would not count.
-    let mut written = written(&text).filter(|w| values(&list).is_some_and(|read| same_list(&read, w))).ok_or_else(unread)?;
+    let mut written = written(&text, KEY).filter(|w| values(&list).is_some_and(|read| same_list(&read, w))).ok_or_else(unread)?;
     for dir in &new {
-        text = with_record(&text, &written, &Record(dir, user, &since)).ok_or_else(unread)?;
-        written = self::written(&text).ok_or_else(unread)?;
+        text = with_record(&text, &written, &Record { key: KEY, fields: vec![("dir", dir), ("user", user), ("since", &since)] }).ok_or_else(unread)?;
+        written = self::written(&text, KEY).ok_or_else(unread)?;
     }
     // zendo reads the new text as the old one with the new records at the end of the list: else
     // it would ask and add a record at every start, or a text of the file would become settings.
@@ -107,10 +122,10 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", text.chars().map(char_of).collect::<String>())
 }
 
-/// The list `trusted_dirs` of the file `text`, as a TOML reader reads it. None for a file with an
+/// The list `key` of the file `text`, as `trusted_dirs`, as a TOML reader reads it. None for a file with an
 /// error, or with another value than a list there. One byte order mark can stand at the start.
-fn written(text: &str) -> Option<Vec<toml::Value>> {
-    let list = body(text).parse::<toml::Table>().ok()?.remove(KEY).unwrap_or_else(|| toml::Value::Array(Vec::new()));
+fn written(text: &str, key: &str) -> Option<Vec<toml::Value>> {
+    let list = body(text).parse::<toml::Table>().ok()?.remove(key).unwrap_or_else(|| toml::Value::Array(Vec::new()));
     list.as_array().cloned()
 }
 
@@ -119,7 +134,7 @@ fn body(text: &str) -> &str {
     text.strip_prefix(BOM).unwrap_or(text)
 }
 
-/// `text` with `record` at the end of its list `trusted_dirs`, which holds `list`. None when the
+/// `text` with `record` at the end of its list, as `trusted_dirs`, which holds `list`. None when the
 /// new text is not the old settings with the one new record: zendo then changes nothing.
 fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<String> {
     // The spans of the document count from the first char after a byte order mark.
@@ -127,7 +142,8 @@ fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<Stri
     let start = text.len() - body.len();
     let nl = if body.find('\n').is_some_and(|i| body[..i].ends_with('\r')) { "\r\n" } else { "\n" };
     let doc = Document::parse(body).ok()?;
-    let mut puts = match doc.get(KEY) {
+    let key = record.key;
+    let mut puts = match doc.get(key) {
         Some(Item::Value(Value::Array(array))) => into_list(body, array, record, nl)?,
         Some(Item::ArrayOfTables(tables)) => {
             let last = tables.iter().last()?;
@@ -135,9 +151,9 @@ fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<Stri
             vec![after_line(body, from, nl, &record.table(nl), headers(doc.as_table()).into_iter().filter(|h| *h > from).min())]
         }
         Some(_) => return None,
-        None if body.is_empty() => vec![(0, format!("{CONFIG_HEAD}{KEY} = [{}]{nl}", record.inline()))],
+        None if body.is_empty() => vec![(0, format!("{CONFIG_HEAD}{key} = [{}]{nl}", record.inline()))],
         None => {
-            let line = format!("{KEY} = [{}]{nl}", record.inline());
+            let line = format!("{key} = [{}]{nl}", record.inline());
             let first = headers(doc.as_table()).into_iter().min();
             match root_values(doc.as_table()).into_iter().max() {
                 // After the last setting that stands before the first table.
@@ -151,10 +167,9 @@ fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<Stri
     puts.iter().for_each(|(at, put)| out.insert_str(*at, put));
     // The new text is the old settings with one more record, else zendo keeps the old text.
     let (old, mut new) = (body.parse::<toml::Table>().ok()?, out.parse::<toml::Table>().ok()?);
-    let now = new.remove(KEY)?.as_array()?.clone();
-    let (dir, user) = (toml::Value::from(record.0), toml::Value::from(record.1));
-    let added = now.len() == list.len() + 1 && same_list(&now[..list.len()], list) && now.last().is_some_and(|r| r.get("dir") == Some(&dir) && r.get("user") == Some(&user));
-    let rest = old.iter().filter(|(k, _)| *k != KEY).count() == new.len() && new.iter().all(|(k, v)| old.get(k).is_some_and(|w| same(v, w)));
+    let now = new.remove(key)?.as_array()?.clone();
+    let added = now.len() == list.len() + 1 && same_list(&now[..list.len()], list) && now.last().is_some_and(|r| record.is(r));
+    let rest = old.iter().filter(|(k, _)| *k != key).count() == new.len() && new.iter().all(|(k, v)| old.get(k).is_some_and(|w| same(v, w)));
     (added && rest).then(|| format!("{}{out}", &text[..start]))
 }
 
@@ -219,7 +234,12 @@ fn line_end(body: &str, at: usize) -> usize {
 
 /// `put` for the place after the line of `at`: with a line end before it when that line has none.
 fn with_line_end(body: &str, at: usize, nl: &str, put: String) -> String {
-    if body[at..].contains('\n') { put } else { format!("{nl}{put}") }
+    if body[at..].contains('\n') {
+        return put;
+    }
+    // The last line of the file: the new line goes after it, and the file keeps no line end at its
+    // end when it had none.
+    format!("{nl}{}", put.strip_suffix(nl).unwrap_or(&put))
 }
 
 /// The start of the comment lines that stand on the table header at `header`, without a line
@@ -246,7 +266,9 @@ fn after_line(body: &str, from: usize, nl: &str, table: &str, next: Option<usize
             let blank = body[..at].ends_with(&format!("{nl}{nl}"));
             (at, format!("{}{table}{nl}", if blank { "" } else { nl }))
         }
-        None => (body.len(), format!("{}{nl}{table}", if body.ends_with('\n') { "" } else { nl })),
+        None if body.ends_with('\n') => (body.len(), format!("{nl}{table}")),
+        // The file keeps no line end at its end when it had none.
+        None => (body.len(), format!("{nl}{nl}{}", table.strip_suffix(nl).unwrap_or(table))),
     }
 }
 
@@ -261,6 +283,6 @@ fn new_list(body: &str, first: Option<usize>, nl: &str, line: String) -> (usize,
         }
         Some((_, at)) => (at, format!("{line}{nl}")),
         None if body.ends_with('\n') => (body.len(), line),
-        None => (body.len(), format!("{nl}{line}")),
+        None => (body.len(), format!("{nl}{}", line.strip_suffix(nl).unwrap_or(&line))),
     }
 }

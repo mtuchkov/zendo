@@ -57,6 +57,11 @@ impl Screen<'_> {
         self.0.place_of(&Target::FindRegex)
     }
 
+    /// The order button of the find panel (FIND-59).
+    pub fn find_order(&self) -> Option<Rect> {
+        self.0.place_of(&Target::FindOrder)
+    }
+
     pub fn key_targets(&self) -> Vec<(Rect, crate::core::app::rekey::KeyTarget)> {
         self.0.places(|t| if let Target::Key(key) = t { Some(*key) } else { None })
     }

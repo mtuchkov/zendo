@@ -1,20 +1,20 @@
 ---
 status: "implemented"
-approved: "2026-11-17"
-revision: "1"
-date: "2026-11-17"
+approved: "2026-12-11"
+revision: "2"
+date: "2026-12-11"
 parent: "zendo.md"
 prev: "find-background.md"
-next: "notes-repo.md"
+next: "find-code.md"
 level: "the regex button of the find panel and of the filter of the file tree"
-note: "Design that the user decided and approved on 2026-11-17. On 2026-12-01 the text of FIND-44 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Design that the user decided and approved on 2026-11-17. On 2026-12-01 the text of FIND-44 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 (2026-12-10, approved by the user on 2026-12-11; the code implements it since 2026-12-11): `[.*]` stands before the order button of find-sort.md; FIND-44 says after the query."
 ---
 
 # Find: regex
 
 The find panel is in [Find](find.md), its modes in [Find: modes](find-modes.md).
 
-The button `[.*]` stands at the end of the query line. A click on it or `alt-r` turns the regular
+The button `[.*]` stands after the query, before the order button ([Find: sort](find-sort.md)). A click on it or `alt-r` turns the regular
 expression on or off. While it is on, the query is a regular expression (the syntax of ripgrep),
 for the path and for the text, without regard to letter case; the button has the accent color.
 While it is off, the query is plain words, as before. A query that starts with `#` or `?` keeps its
@@ -24,14 +24,14 @@ The filter of the file tree has the same button (FILES-67).
 
 ```
  tab  Notes  Docs  Code  All
- > config.*(json|toml)                       [.*]
+ > config.*(json|toml)                [.*] [rank]
 ```
 
 ## Architecturally significant requirements
 
 | ID      | Pattern    | Requirement | Source |
 | ------- | ---------- | ----------- | ------ |
-| FIND-44 | Event      | When the user clicks `[.*]` at the end of the query line or runs the action `list.regex` in the find panel, the system shall turn the regular expression on or off, and run the search again. | User, 2026-11-17 |
+| FIND-44 | Event      | When the user clicks `[.*]` after the query or runs the action `list.regex` in the find panel, the system shall turn the regular expression on or off, and run the search again. | User, 2026-11-17 |
 | FIND-45 | State      | While the regular expression is on, the system shall match the query as a regular expression in the path and in the text, without regard to letter case, except a query that starts with `#` or `?`. | User, 2026-11-17 |
 
 ### Acceptance tests

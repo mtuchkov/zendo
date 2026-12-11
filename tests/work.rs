@@ -128,6 +128,32 @@ async fn no_auto_recap_while_the_user_is_active() {
     assert!(a.agent.jobs().free());
 }
 
+// WORK-18, WORK-2, WORK-9: with `auto_recap = false` in the settings, a file that the user worked
+// on and changed gets no recap while Claude and the user are idle, and still gets one on request.
+#[tokio::test]
+async fn auto_recap_off_keeps_the_recap_on_request() {
+    let root = repo("auto-off");
+    std::fs::write(root.join("zendo-config.toml"), "music = false\nauto_recap = false\n").unwrap();
+    let mut a = app(&root);
+    a.step(zendo::core::app::chat::ensure_agent);
+    until(&mut a, "the agent is ready", |a| a.agent.link().ready()).await;
+    a.step(|app, cmds| zendo::core::work::interact(app, cmds, ENGAGED));
+    std::fs::write(root.join(REL), "# Event log\n\n- a\n- WHEN x, the log shall y.\n").unwrap();
+    a.reload();
+    a.agent_msg(zendo::core::agent::Msg::Jobs(zendo::core::jobs::Msg::Recaps(zendo::core::recaps::Msg::Input(Instant::now() - Duration::from_secs(120)))));
+    // A recap starts in the step of a tick, and the commands of each step are done at once: the
+    // test counts the steps.
+    for _ in 0..10 {
+        a.tick();
+    }
+    assert!(a.agent.jobs().free());
+    assert!(a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_none(), "no recap while idle");
+
+    a.step(zendo::core::work::recap::recap_now);
+    until(&mut a, "the recap on request", |a| a.state.files.get(REL).and_then(|f| f.recap.as_ref()).is_some()).await;
+    assert!(!a.state.files[REL].recap.as_ref().unwrap().auto, "the recap on request");
+}
+
 // WORK-13: ctrl-r twice asks for a review; the summary shows at the top and the confusing line is
 // marked until another file opens; zendo does not keep it.
 #[tokio::test]

@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-11-17"
 date: "2026-11-17"
-note: "ADR 0028 changes the mechanism: the worker thread and its poll become a command and a subscription of the runtime (ASYNC-3, SUB-2), and the number of a query becomes a ticket (TICKET-1). The decisions for the user stay: the search does not stall the UI and uses the ripgrep crates."
+note: "ADR 0028 changes the mechanism: the worker thread and its poll become a command and a subscription of the runtime (ASYNC-3, SUB-2), and the number of a query becomes a ticket (TICKET-1). The decisions for the user stay: the search does not stall the UI and uses the ripgrep crates. Since 2026-12-11 find-code.md changes what the worker searches (the text of code files, FIND-49) and how the files go into the modes (the rules of `[find]`, FIND-53, FIND-55, read again at each open, FIND-57); ADR 0038 supersedes parts of this record for the order dir. Since 2026-12-11 the worker lives in `src/runtime/find/` and `src/docs/grep.rs` holds only its values (Boyscout review of PR 171)."
 sources:
   - "The user, 2026-11-17: the search shall not block the UI thread; files change often, so no cache between searches; measure first; use ripgrep as a crate."
   - "../../zendo/find-background.md (FIND-36 to FIND-43)"
@@ -77,7 +77,7 @@ Accepted by the user on 2026-11-17:
 
 ## Verification
 
-- The tests of `src/docs/grep_tests.rs`, `tests/find_search.rs` and `tests/find_modes.rs`:
+- The tests of `src/runtime/find/mod_tests.rs`, `tests/find_search.rs` and `tests/find_modes.rs`:
   `typing_does_not_wait_for_the_search`, `a_late_result_of_an_old_query_does_not_show`,
   `one_search_fills_every_mode`, `a_changed_file_is_found_without_a_new_open`.
 - A benchmark of the implementation on 2026-11-17, release build, 2 cores, files in the page cache:

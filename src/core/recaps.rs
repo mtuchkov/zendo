@@ -29,6 +29,8 @@ pub struct Recaps {
     auto: Vec<Instant>,
     /// The time of the last key or click: recaps wait until the user is idle.
     last_input: Option<Instant>,
+    /// The settings turn the automatic recaps off (WORK-18).
+    auto_off: bool,
 }
 
 /// A message of the recaps.
@@ -38,6 +40,8 @@ pub enum Msg {
     Ask { rel: String, in_work: bool, offline: bool },
     /// A key or a click came at this time.
     Input(Instant),
+    /// The settings turn the automatic recaps off: a recap comes only on request (WORK-18).
+    AutoOff,
     /// Something changed that can give a file a new text: the rest after "no file" ends.
     Stir,
     /// The agent is free and idle: the next recap can start.
@@ -82,6 +86,10 @@ impl Recaps {
                 self.last_input = Some(at);
                 None
             }
+            Msg::AutoOff => {
+                self.auto_off = true;
+                None
+            }
             Msg::Stir => {
                 self.rested = None;
                 None
@@ -110,13 +118,13 @@ impl Recaps {
     }
 
     /// The time at which an automatic recap can start: the user is idle long enough, the rest
-    /// after "no file" is over, and the hour has room.
-    pub fn auto_at(&self, now: Instant) -> Instant {
+    /// after "no file" is over, and the hour has room. None while they are off (WORK-18).
+    pub fn auto_at(&self, now: Instant) -> Option<Instant> {
         let idle = self.last_input.map_or(now, |at| at + IDLE);
         let rest = self.rested.map_or(now, |at| at + AUTO_REST);
         let full = self.auto.len() >= AUTO_PER_HOUR;
         let room = self.auto.iter().min().filter(|_| full).map_or(now, |first| *first + Duration::from_secs(3600));
-        idle.max(rest).max(room)
+        (!self.auto_off).then(|| idle.max(rest).max(room))
     }
 
     /// The recap that the user asked for first, else an automatic one when the user is idle long
@@ -129,7 +137,7 @@ impl Recaps {
         self.auto.retain(|t| now.saturating_duration_since(*t) < Duration::from_secs(3600));
         let rests = self.rested.is_some_and(|t| now.saturating_duration_since(t) < AUTO_REST);
         let idle = self.last_input.is_none_or(|at| now.saturating_duration_since(at) >= IDLE);
-        (!rests && idle && self.auto.len() < AUTO_PER_HOUR).then_some(Out::Auto)
+        (!self.auto_off && !rests && idle && self.auto.len() < AUTO_PER_HOUR).then_some(Out::Auto)
     }
 
     /// The recap starts, when the agent still has time for it. Else the one that the user asked
