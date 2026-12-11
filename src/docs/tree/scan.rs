@@ -65,21 +65,6 @@ pub fn answer(scan: Scan) -> Scanned {
     Scanned { scan, files, dirs, notes_files, named_files, changes: changed, made: Made::default() }
 }
 
-impl Scanned {
-    /// The answer with what its view makes of the files as the scan found them: the text view the
-    /// tree of the files and the folders, a worktree view the tree of the files; both the
-    /// lower-case paths (BUDGET-1). The docs view filters the files first, and the changed view
-    /// has a few: the tree makes them.
-    pub fn with_made(mut self) -> Scanned {
-        self.made = match &self.scan.want {
-            Want::Text { worktree: None } => Made::text(&self.files, &self.dirs),
-            Want::Text { worktree: Some(_) } | Want::Worktree { .. } => Made::worktree(&self.files),
-            Want::Under { .. } | Want::Changes { .. } => Made::default(),
-        };
-        self
-    }
-}
-
 /// The markdown files under `under`, and with `text` the other text files and the folders.
 fn walk_under(root: &Path, under: &Path, text: bool) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let (mut files, mut dirs) = (Vec::new(), Vec::new());

@@ -2,7 +2,7 @@
 //! lower-case paths of the file name filter. The scan makes them for the text and the worktree
 //! views, away from the UI loop; `update` makes the rest once for each change of the files or the
 //! folders, not each frame (BUDGET-1, MODEL-3).
-use super::{Kind, Row};
+use super::{Kind, Row, Scanned, Want};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -38,6 +38,21 @@ impl Made {
     /// What the worktree view needs of `files`.
     pub fn worktree(files: &[PathBuf]) -> Made {
         Made { bare: Some(Node::new(files, &[])), lower: Some(lower(files)), full: None }
+    }
+}
+
+impl Scanned {
+    /// The answer with what its view makes of the files as the scan found them: the text view the
+    /// tree of the files and the folders, a worktree view the tree of the files; both the
+    /// lower-case paths (BUDGET-1). The docs view filters the files first, and the changed view
+    /// has a few: the tree makes them.
+    pub fn with_made(mut self) -> Scanned {
+        self.made = match &self.scan.want {
+            Want::Text { worktree: None } => Made::text(&self.files, &self.dirs),
+            Want::Text { worktree: Some(_) } | Want::Worktree { .. } => Made::worktree(&self.files),
+            Want::Under { .. } | Want::Changes { .. } => Made::default(),
+        };
+        self
     }
 }
 

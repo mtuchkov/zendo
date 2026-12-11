@@ -481,3 +481,19 @@ fn a_structure_without_main_materials_needs_the_full_tree() {
     let t = Tree { view: View::Structure, structure: Some(toml::from_str("[[entry]]\npath = \"docs\"\nmain = true\n").unwrap()), ..Default::default() };
     assert!(t.need().bare && !t.need().full);
 }
+
+// BUDGET-1: a reveal of a file whose folders are open already makes no new rows.
+#[test]
+fn a_reveal_in_open_folders_keeps_the_rows() {
+    let mut t = Tree { view: View::Text, ..Default::default() };
+    t.listing.set(vec!["a/b.rs".into(), "a/c/d.rs".into()], vec!["a".into(), "a/c".into()]);
+    t.expand_all();
+    t.settle();
+    let open = t.rows();
+    t.reveal(Path::new("a/c/d.rs"));
+    t.settle();
+    assert!(Rc::ptr_eq(&open, &t.rows()), "the same rows");
+    t.toggle(Path::new("a/c"));
+    t.settle();
+    assert!(!Rc::ptr_eq(&open, &t.rows()), "a closed folder makes new rows");
+}

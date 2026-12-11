@@ -62,23 +62,31 @@ impl std::ops::Deref for Opened {
 
 impl Opened {
     pub fn insert(&mut self, folder: PathBuf) -> bool {
-        self.rev += 1;
-        self.set.insert(folder)
+        let new = self.set.insert(folder);
+        self.count(new)
     }
 
     pub fn remove(&mut self, folder: &Path) -> bool {
-        self.rev += 1;
-        self.set.remove(folder)
+        let gone = self.set.remove(folder);
+        self.count(gone)
     }
 
     pub fn extend(&mut self, folders: impl IntoIterator<Item = PathBuf>) {
-        self.rev += 1;
+        let before = self.set.len();
         self.set.extend(folders);
+        self.count(self.set.len() != before);
     }
 
     pub fn clear(&mut self) {
-        self.rev += 1;
+        let any = !self.set.is_empty();
         self.set.clear();
+        self.count(any);
+    }
+
+    /// A change counts only when the set changed: a reveal of an open folder makes no new rows.
+    fn count(&mut self, changed: bool) -> bool {
+        self.rev += u64::from(changed);
+        changed
     }
 
     /// The number of changes.
