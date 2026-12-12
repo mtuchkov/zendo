@@ -16,7 +16,31 @@ fn repo(name: &str, files: &[&str]) -> PathBuf {
         std::fs::write(root.join(f), "text\n").unwrap();
     }
     std::fs::write(root.join(".gitignore"), "build/\n").unwrap();
+    flushed(&root);
     root
+}
+
+/// Waits until the system told a watch of its own the change of a mark that the test makes after
+/// the files of `root`, beside it: then the changes of the files have their place in the events of
+/// the system. FSEvents of macOS tells a watch that starts the changes that it did not tell yet,
+/// and a change of the setup in the burst of a test, such as of `.gitignore`, would change what
+/// the burst walks.
+fn flushed(root: &Path) {
+    use notify::Watcher as _;
+    let beside = PathBuf::from(format!("{}-flush", root.display()));
+    let _ = std::fs::remove_dir_all(&beside);
+    std::fs::create_dir_all(&beside).unwrap();
+    let beside = beside.canonicalize().unwrap();
+    let (tell, heard) = std::sync::mpsc::channel();
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| drop(tell.send(event.map(|e| e.paths).unwrap_or_default()))).unwrap();
+    watcher.watch(&beside, notify::RecursiveMode::NonRecursive).unwrap();
+    let mark = beside.join("mark");
+    std::fs::write(&mark, "mark\n").unwrap();
+    let end = std::time::Instant::now() + WITHIN;
+    while !heard.recv_timeout(end.saturating_duration_since(std::time::Instant::now())).is_ok_and(|paths| paths.contains(&mark)) {
+        assert!(std::time::Instant::now() < end, "not within {WITHIN:?}: the watch hears {}", mark.display());
+    }
+    let _ = std::fs::remove_dir_all(&beside);
 }
 
 /// The source of the tree of the text view of `root`, on a thread of its own.
