@@ -1,13 +1,13 @@
 ---
-status: "approved"
-approved: "2026-12-10"
-revision: "2"
+status: "implemented"
+approved: "2026-12-11"
+revision: "3"
 date: "2026-12-10"
 parent: "zendo.md"
 prev: "language-servers.md"
 next: "work.md"
 level: "the choice of a repository for a language server: where it is kept, how init writes it, how the user changes it, what doctor reports, the install"
-note: "Split from language-servers.md to keep each document within two pages. From the requests of the user on 2026-12-10 in chat: init and doctor find Rust code and suggest the install; the choice stays for the repository and the user can change it later; the config is enough, with no command of its own; doctor names a choice that is off only where cargo is found; init installs only after an explicit yes; doctor --fix installs only after an earlier yes; the network only for the install. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): doctor names `zendo init` or the line of the config as the fix of a choice that is not asked yet, and `zendo doctor --fix` only for a missing server, because `--fix` asks no question (CMD-15). The user approved revision 2 on 2026-12-10 in chat."
+note: "Split from language-servers.md to keep each document within two pages. From the requests of the user on 2026-12-10 in chat: init and doctor find Rust code and suggest the install; the choice stays for the repository and the user can change it later; the config is enough, with no command of its own; doctor names a choice that is off only where cargo is found; init installs only after an explicit yes; doctor --fix installs only after an earlier yes; the network only for the install. Approved by the user on 2026-12-10 in chat. Revision 2 (2026-12-10): doctor names `zendo init` or the line of the config as the fix of a choice that is not asked yet, and `zendo doctor --fix` only for a missing server, because `--fix` asks no question (CMD-15). The user approved revision 2 on 2026-12-10 in chat. Revision 3: on 2026-12-11 the user approved in chat that LSP-12 writes the choice into the file that a write of the entry goes to, with no list of the layers of the settings. Implemented in zendo 0.163.2."
 ---
 
 # The choice of a language server
@@ -47,8 +47,8 @@ change counts at the next start of zendo. zendo has no command of its own for it
 - **`zendo doctor --fix`** installs a missing server only where the choice is on: it asks no
   question (CMD-15, LSP-11).
 
-**The write.** Init writes the choice into the profile file of the run when that file sets the
-entry of the language, else into the config (PROFILE-23). It changes only the list of the choice
+**The write.** Init writes the choice into the file of the settings that a write of the entry of
+the language goes to (PROFILE-23, REPO-3). It changes only the list of the choice
 and keeps every other line, also the comments (CMD-19). If it cannot write the file, it says so,
 and the choice stays not asked (LSP-12, LSP-18).
 
@@ -66,7 +66,7 @@ server (LSP-14).
 | LSP-9  | Event   | When the user runs `zendo doctor` in a repository with a language whose choice is not asked or whose server is missing while the choice is on, the system shall report it with its fix. | User, 2026-12-10 |
 | LSP-10 | Event   | When the user runs `zendo doctor` in a repository with a language whose choice is off, the system shall show one line that names the setting of the choice, and no failure; where it finds no file of the language, it shall show nothing of it. | User, 2026-12-10 |
 | LSP-11 | Event   | When the user runs `zendo doctor --fix`, the system shall install a missing server only for a language whose choice is on. | User, 2026-12-10; CMD-15 |
-| LSP-12 | Event   | When the system records a choice, the system shall write it into the profile file of the run if that file sets the entry of the language, else into the config, and keep every other line. | PROFILE-23; CMD-19 |
+| LSP-12 | Event   | When the system records a choice, the system shall write it into the file of the settings that a write of the entry of the language goes to, and keep every other line. | PROFILE-23; REPO-3; CMD-19; User, 2026-12-11 |
 | LSP-13 | Ubiquitous | The system shall use the network for a language server only to install it. | ZENDO-5 |
 | LSP-14 | Unwanted | If the install of a server fails, then the system shall show the output of the install command and keep the choice. | Design |
 | LSP-18 | Unwanted | If the system cannot write the choice, then the system shall say so and leave the choice not asked. | FAIL-2 |

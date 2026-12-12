@@ -201,7 +201,7 @@ async fn choosing_a_session_starts_the_server_of_its_checkout() {
     assert_eq!(zendo::core::app::lsp::subs(&a).count(), 2);
 }
 
-// The end of zendo stops each server: no process of the mock is left.
+// LSP-24: the end of zendo stops each server: no process of the mock is left.
 #[tokio::test]
 async fn the_end_of_zendo_stops_its_servers() {
     let p = Mock::new("quit", json!({}));

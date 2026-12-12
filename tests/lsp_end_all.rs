@@ -21,8 +21,8 @@ fn runs(pid: u32) -> bool {
     stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
 }
 
-// A server that ignores its stop and the end of its input, with a program of its own, ends with
-// its group when zendo ends the servers before it starts the new version.
+// LSP-24: a server that ignores its stop and the end of its input, with a program of its own, ends
+// with its group when zendo ends the servers before it starts the new version.
 #[tokio::test]
 async fn end_all_ends_the_groups_of_the_servers() {
     let dir = zendo::runtime::test_folder::temp("zendo-lsp-end-all");

@@ -6,7 +6,7 @@ parent: "zendo.md"
 prev: "write.md"
 next: "notes-list.md"
 level: "say it here: the agent turns an idea into text at a place in the note"
-note: "Draft. Not reviewed by the user. On 2026-12-11 the user asked in chat to drop the line that names the place a second time, and to send in a code file the code around the mark with a task for code in place of the task of a document (NOTE-44). On 2026-12-01 the text of NOTE-25 and 26 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Draft: the user reviewed only the text of NOTE-44 (2026-12-11), not the whole document. On 2026-12-11 the user asked in chat to drop the line that names the place a second time, and to send in a code file the code around the mark with a task for code in place of the task of a document (NOTE-44). On 2026-12-01 the text of NOTE-25 and 26 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-11 the user approved in chat the text of NOTE-44."
 ---
 
 # Say it here

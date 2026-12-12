@@ -400,7 +400,7 @@ async fn a_server_that_cannot_start_ends() {
     assert!(reason.contains("is not there"), "{reason}");
 }
 
-// ADR 0037: a stop while the server has not answered initialize ends it at once.
+// LSP-24, ADR 0037: a stop while the server has not answered initialize ends it at once.
 #[tokio::test]
 async fn a_stop_while_initialize_waits_ends_the_server() {
     let dir = folder("stop-at-start");
@@ -442,8 +442,8 @@ async fn a_stop_ends_the_server_and_its_process() {
     assert!(rustix::process::test_kill_process(pid).is_err(), "the process of the server is gone and reaped");
 }
 
-// ADR 0037 (zendo stops each server when it quits): a dropped handle stops its server, and the
-// programs that the server started end with it.
+// LSP-24, ADR 0037: a dropped handle stops its server, and the programs that the server started
+// end with it.
 #[tokio::test]
 async fn a_dropped_handle_stops_its_server() {
     let dir = folder("drop");
@@ -456,7 +456,7 @@ async fn a_dropped_handle_stops_its_server() {
     ends(child);
 }
 
-// ADR 0037: a stop ends the programs that the server started, as cargo check.
+// LSP-24, ADR 0037: a stop ends the programs that the server started, as cargo check.
 #[tokio::test]
 async fn a_stop_ends_the_programs_of_the_server() {
     let dir = folder("stop-group");
@@ -468,8 +468,8 @@ async fn a_stop_ends_the_programs_of_the_server() {
     ends(child);
 }
 
-// ADR 0037 (zendo stops each server when it quits): the end of the runtime of zendo ends the
-// server and the programs that it started.
+// LSP-24, ADR 0037: the end of the runtime of zendo ends the server and the programs that it
+// started.
 #[test]
 fn the_end_of_the_runtime_ends_the_programs_of_the_server() {
     let dir = folder("runtime-drop");
@@ -504,8 +504,8 @@ async fn a_server_that_reads_no_more_stops_within_the_limit() {
     assert!(!runs(pid), "the server is gone");
 }
 
-// ADR 0037: the server gets the end of its input at a stop, so a server that ignores exit ends by
-// itself.
+// LSP-24, ADR 0037: the server gets the end of its input at a stop, so a server that ignores exit
+// ends by itself.
 #[tokio::test]
 async fn a_server_gets_the_end_of_its_input() {
     let dir = folder("eof");
