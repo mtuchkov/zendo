@@ -85,8 +85,9 @@ fn the_locks_of_a_checkout_are_in_one_folder() {
             let dir = std::env::temp_dir().join(format!("zendo-test-lock-place-{:016x}", tag()));
             // A lock beside the folder that an older run of the test left.
             let _ = std::fs::remove_file(format!("{}.lock", dir.display()));
-            assert_eq!(temp("zendo-test-lock-place"), dir);
-            (dir.clone(), lock_of(&dir))
+            let real = real_parent(dir.clone());
+            assert_eq!(temp("zendo-test-lock-place"), real);
+            (dir, lock_of(&real))
         })
         .unwrap()
         .join()

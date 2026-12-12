@@ -47,8 +47,11 @@ pub fn tag() -> u64 {
 
 /// `path` belongs to the test of this thread. At the first call for the path the test waits for a
 /// run of the same test in another process to end, and removes what an interrupted earlier run left
-/// there; the end of the test removes the path.
+/// there; the end of the test removes the path. It gives the path in the real folder of its parent:
+/// the temporary folder of macOS, `/var/folders/…`, is a link to `/private/var/folders/…`, and
+/// zendo names some files by their real path.
 pub fn own(path: PathBuf) -> PathBuf {
+    let path = real_parent(path);
     let new = TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get_or_insert_default().insert(path.clone());
     if new {
         let lock = lock(&path);
@@ -57,6 +60,12 @@ pub fn own(path: PathBuf) -> PathBuf {
         let _ = OWNED.try_with(|owned| owned.0.borrow_mut().push((path.clone(), lock)));
     }
     path
+}
+
+/// `path` in the real folder of its parent, when the parent is there.
+fn real_parent(path: PathBuf) -> PathBuf {
+    let real = path.parent().and_then(|p| p.canonicalize().ok()).zip(path.file_name()).map(|(p, name)| p.join(name));
+    real.unwrap_or(path)
 }
 
 /// The folder of the locks of the tests of this checkout, in the temporary folder of the system
