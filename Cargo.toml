@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.163.8"
+version = "0.163.9"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -23,7 +23,11 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 similar = { version = "3.2.1", features = ["inline"] }
 syntect = { version = "5.3.0", default-features = false, features = ["default-syntaxes", "parsing", "regex-fancy", "yaml-load"] }
-tokio = { version = "1.54.1", features = ["full"] }
+# Only the parts of tokio that zendo uses (#192): `rt-multi-thread` for `#[tokio::main]`, the
+# multi-thread tests and `Runtime::new`; `macros` for `#[tokio::main]`, `#[tokio::test]` and
+# `select!`; `sync` for the channels and `Notify`; `time` for the timeouts and sleeps; `process` and
+# `io-util` for the language servers and `zendo doctor`.
+tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
 toml = "1.2.1"
 toml_edit = "0.25.19"
 unicode-width = "0.2.3"
