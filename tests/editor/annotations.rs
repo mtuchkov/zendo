@@ -2,7 +2,7 @@
 //! source in the geometry of the model, which a source of annotations fills. No real source runs
 //! yet: the fake source of these tests answers the ask of the core with a message.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under};

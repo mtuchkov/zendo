@@ -2,7 +2,7 @@
 //! write-conflicts.md, WRITE-23 of file-writes.md): the runtime of the test on real files, each
 //! test in a repository of its own.
 
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::crossterm::event::KeyCode;

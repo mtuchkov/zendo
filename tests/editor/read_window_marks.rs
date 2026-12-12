@@ -2,7 +2,7 @@
 //! the first row (DOC-10): the line numbers of a code file, the confusing rows of a review, the
 //! selection in a table and a plain selection over many rows land on the rows of their lines.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;

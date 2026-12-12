@@ -1,7 +1,7 @@
 //! A new note and the files that are on the disk already (NOTE-35): the model knows only the
 //! notes that it loaded, so the runtime gives a new note a free file name.
 
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::crossterm::event::KeyCode;

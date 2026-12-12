@@ -1,7 +1,7 @@
 //! The highlight of code is decoration in the cache of the view (DOC-3, DOC-6, TICKET-9): the
 //! geometry of a document does not need it, a command makes it away from the loop of the UI
 //! (ASYNC-4), and the view shows plain code until it comes.
-mod common;
+use crate::common;
 use common::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;

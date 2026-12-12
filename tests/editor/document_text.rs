@@ -1,7 +1,7 @@
 //! One text of the open document for read mode and write mode (DOC-1, DOC-2; plan 6.1 (b)): the
 //! note pane holds the document in read mode too, and the read view shows that text.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{Focus, Msg};

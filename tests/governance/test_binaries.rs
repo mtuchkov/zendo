@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// The folders of `tests/` that are a test program, with a `main.rs`. The list only grows: a new
 /// program goes into it, and a folder with no `main.rs` (`common`, `snapshots`) is no program.
-const PROGRAMS: [&str; 5] = ["chat", "code_nav", "evidence", "find", "governance"];
+const PROGRAMS: [&str; 6] = ["chat", "code_nav", "editor", "evidence", "find", "governance"];
 
 /// The programs that stay alone: `lsp_end_all` ends every language server of its process,
 /// `project_structure` is the quick check of the pre-commit hook, `write_mode_copies` sets the
@@ -16,20 +16,18 @@ const ALONE: [&str; 4] = ["lsp_end_all", "project_structure", "write_mode_copies
 
 /// The files that Refactor 1.2 and 1.3 still move into a program. The list only shrinks: a file that
 /// moves or goes leaves it in the same change.
-const TO_MOVE: [&str; 80] = [
-    "active_panel", "activity", "annotations", "attention", "background", "box_keys", "branch",
-    "cli_messages", "core_messages", "decoration", "delta_pane", "dev_scripts", "doc_tabs",
-    "doctor_fix", "document_text", "driver_draw", "file_watch", "float", "fonts_tip", "forks",
-    "handoff", "help_keys", "interactivity", "jumps", "key_change", "key_hints", "keymap_cli",
-    "keymap_hints", "layout", "links", "links_terminal", "lofi", "mcp", "new_note",
-    "note_to_spec", "notes_repo", "page_moves", "pane_click", "pane_drag", "program_terminal",
-    "read_window_marks", "rename", "responsiveness", "selection_keys", "session_input",
-    "session_names", "sessions", "side_panels", "start", "tab_waits", "table_selection",
-    "tea_demo_terminal", "telemetry", "templates", "terminal", "terminal_mouse",
-    "terminal_output", "text_input", "tips", "tree_fold", "tree_open", "tree_scroll",
-    "tree_start", "tree_text", "tree_views", "ui_flows", "undo", "upgrade_button", "usage",
-    "user_config", "view", "wakes", "watch_limit", "work", "worktree", "worktree_base",
-    "worktree_moves", "worktree_submodules", "write_conflicts", "write_keys",
+const TO_MOVE: [&str; 64] = [
+    "active_panel", "activity", "attention", "background", "box_keys", "branch", "cli_messages",
+    "core_messages", "dev_scripts", "doc_tabs", "doctor_fix", "driver_draw", "file_watch",
+    "fonts_tip", "forks", "handoff", "help_keys", "interactivity", "jumps", "key_change",
+    "key_hints", "keymap_cli", "keymap_hints", "layout", "links", "links_terminal", "lofi",
+    "mcp", "page_moves", "pane_click", "pane_drag", "program_terminal", "rename",
+    "responsiveness", "session_input", "session_names", "sessions", "side_panels", "start",
+    "tab_waits", "tea_demo_terminal", "telemetry", "terminal", "terminal_mouse",
+    "terminal_output", "tips", "tree_fold", "tree_open", "tree_scroll", "tree_start",
+    "tree_text", "tree_views", "ui_flows", "upgrade_button", "usage", "user_config", "view",
+    "wakes", "watch_limit", "work", "worktree", "worktree_base", "worktree_moves",
+    "worktree_submodules",
 ];
 
 /// The stems of the `.rs` files at the top of `tests/`.
