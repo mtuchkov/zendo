@@ -1,4 +1,5 @@
 use super::*;
+use super::super::state::tests::{codex_options, shared};
 use agent_client_protocol::v1::schema::{SessionConfigOptionCategory, SessionConfigSelectOption};
 
 fn command(name: &str) -> Command {
@@ -78,29 +79,6 @@ fn no_value_or_an_unknown_value_shows_the_values() {
     assert!(text.contains("extreme") && text.contains("`low`") && text.contains("`high`"), "{text}");
 }
 
-fn shared() -> (Shared, UnboundedReceiver<Event>) {
-    let (events, rx) = unbounded_channel();
-    let s = Shared {
-        events,
-        keys: Mutex::new(HashMap::new()),
-        answers: Mutex::new(HashMap::new()),
-        replies: Mutex::new(HashMap::new()),
-        next: AtomicU64::new(1),
-        loading: Mutex::new(None),
-        commands: Mutex::new(None),
-        settings: Mutex::new(HashMap::new()),
-        listed: Mutex::new(Vec::new()),
-        read_only: Mutex::new(std::collections::HashSet::new()),
-        forks: Mutex::new(std::collections::HashSet::new()),
-    };
-    (s, rx)
-}
-
-fn codex_options() -> Vec<SessionConfigOption> {
-    let models = vec![SessionConfigSelectOption::new("gpt-5.5", "GPT 5.5")];
-    vec![SessionConfigOption::select("model", "Model", "gpt-5.5", models).category(SessionConfigOptionCategory::Model)]
-}
-
 // AGENTSET-2: before the agent lists its commands, zendo cannot know that the agent has no `/model`,
 // so the command goes to the agent and zendo lists none of its own.
 #[test]
@@ -124,9 +102,9 @@ fn a_session_without_options_takes_the_listed_settings() {
     s.options(&SessionId::new("with"), &codex_options());
     s.options(&SessionId::new("loaded"), &[]);
     assert!(matches!(s.intercept(&SessionId::new("loaded"), "/model gpt-5.5"), Some(Action::Set { .. })));
-    assert_eq!(s.listed.lock().unwrap().len(), 1, "a session without options keeps the list");
+    assert_eq!(s.state().listed.len(), 1, "a session without options keeps the list");
     s.forget(&SessionId::new("with"));
-    assert!(s.settings.lock().unwrap().is_empty());
+    assert!(s.state().settings.is_empty());
 }
 
 // AGENTSET-6: `/models` shows the ID and the name of each model, also where the agent lists a
