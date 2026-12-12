@@ -164,17 +164,17 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::NotePlaced { asked, at } => crate::core::app::files_apply::note_placed(app, cmds, &asked, &at),
         Msg::NotesLoaded { ticket, notes, gone, busy } => crate::core::app::files::notes_loaded(app, cmds, ticket, notes, &gone, busy),
         Msg::NotesFailed { ticket, error } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::LoadFailed { ticket, error })),
-        Msg::WasRead { why: Why::Peek(other, ticket), text } => crate::core::app::version::peeked(app, cmds, other, ticket, text),
+        Msg::WasRead { why, text } => was_read(app, cmds, why, text),
         Msg::BaseRead { rel, ticket, read } => crate::core::work::head_read(app, cmds, (rel, ticket), *read),
-        Msg::DocumentOpened { ticket, path, read, kept, refused: None } => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
-        Msg::DocumentOpened { ticket, path, refused: Some(why), .. } => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),
+        Msg::DocumentOpened { ticket, path, read, kept, refused } => match refused {
+            None => crate::core::app::files_open::document_opened(app, cmds, ticket, path, read, kept),
+            Some(why) => crate::core::app::files_open::open_refused(app, cmds, ticket, path, why),
+        },
         Msg::LargeOpened { ticket, path, budget } => crate::core::app::read::large::opened(app, cmds, ticket, path, budget),
         Msg::Annotated(answer) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Annotated(answer))),
         Msg::LinkFound { ticket, or, opening } => crate::core::app::link_open::link_found(app, cmds, ticket, or, opening),
         Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
-        Msg::WasRead { why: Why::Tab(path), text } => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),
         Msg::TabsWhose { session, ticket, files, facts, rules } => crate::core::app::note_tabs::colors::whose_found(app, cmds, session, crate::core::tabs::whose::Msg::Found { ticket, files, facts, rules }),
-        Msg::WasRead { why: Why::Step { place, line, output, ticket }, text } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
         Msg::Syntax(msg) => crate::core::app::syntax_question::syntax_msg(app, cmds, msg),
@@ -237,6 +237,17 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         other => return Some(other),
     }
     None
+}
+
+/// The text of a read, to what it was read for. The runtime answers the read of the head of the
+/// delta with `BaseRead`: a plain text of it has no handler, and goes to the fallback.
+fn was_read(app: &mut App, cmds: &mut Commands, why: Why, text: Option<String>) {
+    match why {
+        Why::Peek(other, ticket) => crate::core::app::version::peeked(app, cmds, other, ticket, text),
+        Why::Tab(path) => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),
+        Why::Step { place, line, output, ticket } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
+        why @ Why::DeltaHead(..) => crate::core::app::unhandled::unhandled(app, cmds, &Msg::WasRead { why, text }),
+    }
 }
 
 /// FAIL-1: a write of a file of zendo that fails shows once, until a write passes again.
