@@ -59,4 +59,4 @@ impl Shared {
 
 #[cfg(test)]
 #[path = "state_tests.rs"]
-mod tests;
+pub(super) mod tests;

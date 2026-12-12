@@ -1,9 +1,10 @@
 use super::*;
 use crate::testing::waits::WITHIN;
+use state::tests::shared;
 
 async fn end_of(link: impl Future<Output = Result<(), agent_client_protocol::Error>> + Send + 'static) -> Event {
-    let (events, mut rx) = unbounded_channel();
-    watch(Arc::new(Shared::new(events)), link);
+    let (s, mut rx) = shared();
+    watch(Arc::new(s), link);
     let event = tokio::time::timeout(WITHIN, rx.recv()).await.unwrap_or_else(|_| panic!("not within {WITHIN:?}: the event of the end of the link"));
     event.expect("the link ended with no event to the app")
 }

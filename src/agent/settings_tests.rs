@@ -1,4 +1,5 @@
 use super::*;
+use super::super::state::tests::{codex_options, shared};
 use agent_client_protocol::v1::schema::{SessionConfigOptionCategory, SessionConfigSelectOption};
 
 fn command(name: &str) -> Command {
@@ -76,17 +77,6 @@ fn no_value_or_an_unknown_value_shows_the_values() {
     assert!(text.contains("GPT 5.5") && text.contains("`gpt-5.4-mini`"), "{text}");
     let Some(Action::Say(text)) = intercept("/effort extreme", &[], &s) else { panic!("unknown: a text") };
     assert!(text.contains("extreme") && text.contains("`low`") && text.contains("`high`"), "{text}");
-}
-
-fn shared() -> (Shared, UnboundedReceiver<Event>) {
-    let (events, rx) = unbounded_channel();
-    let s = Shared::new(events);
-    (s, rx)
-}
-
-fn codex_options() -> Vec<SessionConfigOption> {
-    let models = vec![SessionConfigSelectOption::new("gpt-5.5", "GPT 5.5")];
-    vec![SessionConfigOption::select("model", "Model", "gpt-5.5", models).category(SessionConfigOptionCategory::Model)]
 }
 
 // AGENTSET-2: before the agent lists its commands, zendo cannot know that the agent has no `/model`,

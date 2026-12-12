@@ -2,12 +2,14 @@ use super::*;
 use agent_client_protocol::v1::schema::{SessionConfigOptionCategory, SessionConfigSelectOption};
 use super::super::settings::Action;
 
-fn codex_options() -> Vec<SessionConfigOption> {
+/// The model option of the Codex adapter, of the category `model`.
+pub(in crate::agent) fn codex_options() -> Vec<SessionConfigOption> {
     let models = vec![SessionConfigSelectOption::new("gpt-5.5", "GPT 5.5")];
     vec![SessionConfigOption::select("model", "Model", "gpt-5.5", models).category(SessionConfigOptionCategory::Model)]
 }
 
-fn shared() -> (Shared, UnboundedReceiver<Event>) {
+/// A `Shared` and the receiver of its events.
+pub(in crate::agent) fn shared() -> (Shared, UnboundedReceiver<Event>) {
     let (events, rx) = unbounded_channel();
     let s = Shared::new(events);
     (s, rx)
