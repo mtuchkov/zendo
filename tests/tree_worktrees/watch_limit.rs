@@ -1,7 +1,7 @@
 //! The question of the limit of the watches of the tree (docs/zendo/files/files-watch.md): it
 //! shows when the limit stops the watch, and an answer types its command in the F5 terminal.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;

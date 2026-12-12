@@ -2,7 +2,7 @@
 //! (FILES-91 to FILES-97, WORK-6, WORK-14 to WORK-16), in a real git repository with a worktree for
 //! agent session 1.
 
-mod common;
+use crate::common;
 use common::rekey::{click, find, frame, screen};
 use common::{app, key, tick_until_told, typ, wait_for};
 use ratatui::crossterm::event::KeyCode;

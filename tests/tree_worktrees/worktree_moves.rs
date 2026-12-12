@@ -1,7 +1,7 @@
 //! The kinds of change in the worktree changed view, and the way between the places of a moved
 //! file (FILES-83 to FILES-87), in a real git repository with a worktree for agent session 1.
 
-mod common;
+use crate::common;
 use common::{app, draw, tick_until};
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};

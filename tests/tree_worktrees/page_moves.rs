@@ -2,7 +2,7 @@
 //! rows that the move reaches before the move (DOC-25), so no row is skipped and the cursor lands
 //! on the line of the whole render.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::KeyCode;
 use zendo::core::app::{Focus, Msg};

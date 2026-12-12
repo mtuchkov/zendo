@@ -2,7 +2,7 @@
 //! of a change from outside (write-conflicts.md): the runtime of the test on real files, each test
 //! in a repository of its own. The look of the test is the event of the fake disk.
 
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::crossterm::event::KeyCode;

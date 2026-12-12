@@ -2,7 +2,7 @@
 //! real git repository with a worktree for agent session 1; agent session 0 works in the main
 //! checkout (SESSIONS-23).
 
-mod common;
+use crate::common;
 use common::{app, ask_slow_in, draw, key, select_open_document, tick_until, until};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};

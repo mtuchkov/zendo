@@ -1,6 +1,6 @@
 //! A long file tree: with every folder open, the keys and the wheel reach each row.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseEvent, MouseEventKind};
 use zendo::core::app::{Focus, Target};

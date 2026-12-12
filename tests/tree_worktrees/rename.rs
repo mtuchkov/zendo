@@ -1,6 +1,6 @@
 //! A rename of a document that is open: what the document has follows it to the new name.
 
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::crossterm::event::KeyCode;

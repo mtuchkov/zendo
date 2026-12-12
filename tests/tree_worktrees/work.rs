@@ -1,6 +1,6 @@
 //! Visits, delta and recaps through the app, with the mock agent and no terminal.
 
-mod common;
+use crate::common;
 
 use common::until;
 use zendo::core::app::{Config, ENGAGED, Mode};

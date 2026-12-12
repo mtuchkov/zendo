@@ -1,7 +1,7 @@
 //! Forks: a child zendo session of a thread, in its own worktree, that its parent knows and talks to
 //! (FORK, forks.md and forks-talk.md).
 
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

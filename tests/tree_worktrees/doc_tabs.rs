@@ -1,6 +1,6 @@
 //! The tabs of the note pane (docs/zendo/panes/tabs.md): a link opens a tab, a second open shows
 //! it, each agent session has its own tabs, and the keys and a click change the active tab.
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
