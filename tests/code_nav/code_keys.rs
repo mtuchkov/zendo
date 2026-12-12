@@ -1,7 +1,7 @@
 //! The keys of code (docs/zendo/panes/code-keys.md): in a code file whose language server is on,
 //! the keys of the pane `code` come first in read mode, as `g d` for the definition; the status bar
 //! shows the keys that can follow the first key of a sequence.
-mod common;
+use crate::common;
 use common::lsp::*;
 use common::*;
 use ratatui::crossterm::event::KeyCode;

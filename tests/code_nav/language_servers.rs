@@ -3,7 +3,7 @@
 //! its end. The tests run zendo with the mock agent and the mock language server, named
 //! `rust-analyzer` by a link, in a repository of their own; the config names the mock and its
 //! script in `[lsp.rust]`.
-mod common;
+use crate::common;
 use common::lsp::*;
 use common::*;
 use ratatui::crossterm::event::KeyCode;

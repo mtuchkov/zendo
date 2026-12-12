@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// The folders of `tests/` that are a test program, with a `main.rs`. The list only grows: a new
 /// program goes into it, and a folder with no `main.rs` (`common`, `snapshots`) is no program.
-const PROGRAMS: [&str; 2] = ["evidence", "governance"];
+const PROGRAMS: [&str; 3] = ["code_nav", "evidence", "governance"];
 
 /// The programs that stay alone: `lsp_end_all` ends every language server of its process,
 /// `project_structure` is the quick check of the pre-commit hook, `write_mode_copies` sets the
@@ -16,21 +16,20 @@ const ALONE: [&str; 4] = ["lsp_end_all", "project_structure", "write_mode_copies
 
 /// The files that Refactor 1.2 and 1.3 still move into a program. The list only shrinks: a file that
 /// moves or goes leaves it in the same change.
-const TO_MOVE: [&str; 111] = [
+const TO_MOVE: [&str; 103] = [
     "acp_mock", "active_panel", "activity", "agent_env", "agent_names", "annotations",
     "attention", "background", "board", "box_keys", "branch", "chat_flows", "chat_history",
-    "chat_queue", "chat_tools", "chip_view", "cli_messages", "code_comments", "code_hover",
-    "code_keys", "code_navigation", "code_search", "codex_hooks", "core_messages", "decoration",
-    "delta_pane", "dev_scripts", "doc_tabs", "doctor_fix", "document_text", "driver_draw",
-    "file_watch", "find", "find_code", "find_list", "find_modes", "find_pages", "find_rules",
-    "find_search", "find_selection", "find_sort", "float", "fonts_tip", "forks", "handoff",
-    "help_keys", "history", "interactivity", "jumps", "key_change", "key_hints", "keymap_cli",
-    "keymap_hints", "language_servers", "layout", "links", "links_terminal", "lofi",
-    "lsp_client", "mcp", "new_note", "note_to_spec", "notes_repo", "page_moves", "pane_click",
-    "pane_drag", "program_terminal", "read_window_marks", "rename", "responsiveness",
-    "selection_keys", "session_input", "session_names", "sessions", "side_chats", "side_panels",
-    "start", "tab_waits", "table_selection", "tea_demo_terminal", "telemetry", "templates",
-    "terminal", "terminal_mouse", "terminal_output", "text_input", "tips", "transcript_follow",
+    "chat_queue", "chat_tools", "chip_view", "cli_messages", "codex_hooks", "core_messages",
+    "decoration", "delta_pane", "dev_scripts", "doc_tabs", "doctor_fix", "document_text",
+    "driver_draw", "file_watch", "find", "find_code", "find_list", "find_modes", "find_pages",
+    "find_rules", "find_search", "find_selection", "find_sort", "float", "fonts_tip", "forks",
+    "handoff", "help_keys", "interactivity", "jumps", "key_change", "key_hints", "keymap_cli",
+    "keymap_hints", "layout", "links", "links_terminal", "lofi", "mcp", "new_note",
+    "note_to_spec", "notes_repo", "page_moves", "pane_click", "pane_drag", "program_terminal",
+    "read_window_marks", "rename", "responsiveness", "selection_keys", "session_input",
+    "session_names", "sessions", "side_chats", "side_panels", "start", "tab_waits",
+    "table_selection", "tea_demo_terminal", "telemetry", "templates", "terminal",
+    "terminal_mouse", "terminal_output", "text_input", "tips", "transcript_follow",
     "transcript_frames", "transcript_selection", "tree_fold", "tree_open", "tree_scroll",
     "tree_start", "tree_text", "tree_views", "ui_flows", "undo", "upgrade_button", "usage",
     "user_config", "view", "wakes", "watch_limit", "work", "worktree", "worktree_base",

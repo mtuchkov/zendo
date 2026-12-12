@@ -2,7 +2,7 @@
 //! action of the pane `code` on a name opens the place that the mock language server gives, more
 //! places in the Symbols tab of the find panel, or the way back; the tab row shows the progress of
 //! the server.
-mod common;
+use crate::common;
 use common::lsp::*;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

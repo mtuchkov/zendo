@@ -1,7 +1,7 @@
 //! The navigation history of an agent session (docs/zendo/panes/history.md): links, code
 //! navigation and opens are moves; `read.jump_back` and `read.jump_forward` walk them through
 //! documents, notes and code, and each agent session has its own history.
-mod common;
+use crate::common;
 use common::lsp::*;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

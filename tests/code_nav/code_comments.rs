@@ -1,7 +1,7 @@
 //! Comments with markdown in a code file (docs/zendo/files/files-code-comments.md, ADR 0037): in
 //! read mode, the comments that the mock language server marks as documentation render as markdown
 //! in the code; with the server off every comment stays as it is.
-mod common;
+use crate::common;
 use common::lsp::*;
 use common::*;
 use ratatui::buffer::Buffer;

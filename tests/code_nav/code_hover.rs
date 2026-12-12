@@ -1,7 +1,7 @@
 //! The hover in code (docs/zendo/panes/code-hover.md, ADR 0037): a pause of the mouse pointer on a
 //! name, or `K`, shows the type and the documentation that the mock language server gives, over the
 //! code; a move off the name, a key or the wheel over the code hides it.
-mod common;
+use crate::common;
 use common::lsp::*;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};

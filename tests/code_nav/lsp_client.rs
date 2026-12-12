@@ -2,7 +2,7 @@
 //! handshake, the four requests of navigation, the hover, the progress, the text of zendo, the
 //! cancel, the failures and the stop. Each test has a folder of its own with its script.
 
-mod common;
+use crate::common;
 use common::{wait_for_async, wait_until};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};

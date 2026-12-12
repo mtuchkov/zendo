@@ -2,7 +2,7 @@
 //! (docs/zendo/panes/code-occurrences.md), against the mock language server: the uses, the calls
 //! and the symbols of the project in the Symbols tab of the find panel, and the backgrounds of the
 //! occurrences of the name under the cursor.
-mod common;
+use crate::common;
 use common::lsp::*;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
