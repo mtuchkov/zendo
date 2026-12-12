@@ -215,8 +215,8 @@ fn whole_big_text(blob: &[u8]) -> bool {
 // again and again, 10 ms after the last write, while the sync commits in a loop until it made 25
 // commits, about the rounds of the five seconds that the loop ran before. No git dies by a signal
 // or meets the write halfway, each commit holds one whole text of the note, and no
-// `.git/index.lock` stays. Each write writes a text of its own, so a run commits nothing at most
-// every other run, however many writes come between two runs: 100 runs give at least 50 commits.
+// `.git/index.lock` stays. Each write writes a text of its own, so at most two runs in a row
+// commit nothing, however many writes come between two runs: 100 runs give at least 34 commits.
 #[test]
 fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
     let (base, repo, locks) = notes_repo("in-place-loop");
@@ -235,9 +235,11 @@ fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
         };
         std::thread::spawn(move || (0..).take_while(|_| !stop.load(Ordering::Relaxed)).map(write).filter(Result::is_err).count())
     };
-    // Each run starts after a write that the last run did not see. A write that ended during the
-    // last run can be in its commit already, so this run may commit nothing; the run after it then
-    // waits for a write that no commit holds. At most 100 runs.
+    // Each run starts after the count of a write that the last run did not see. The count of a
+    // write comes after its text, so a run can commit a text whose count comes only later: the
+    // next run can start on the count of an older write, the run after it on that late count, and
+    // both commit nothing. The run after them waits for the count of a newer write, a text that no
+    // commit holds. At most 100 runs.
     let mut runs: Vec<Result<bool, String>> = Vec::new();
     let mut seen = written.load(Ordering::Relaxed);
     while runs.iter().filter(|run| **run == Ok(true)).count() < 25 {
