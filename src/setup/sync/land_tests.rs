@@ -582,6 +582,8 @@ fn a_conflict_keeps_the_text_of_this_machine() {
 
 // NOTESREP-3, FAIL-6 (B4B-101): a note whose name is not UTF-8 changed on both machines. The
 // commands of the message work, and a note with the text of the other machine ends the conflict.
+// The file system of macOS (APFS) takes no name that is not UTF-8: the test runs elsewhere.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_conflict_on_a_name_that_is_not_utf8_has_working_steps() {
     use std::os::unix::ffi::OsStrExt;
