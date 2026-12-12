@@ -14,8 +14,8 @@ const PROGRAMS: [&str; 6] = ["chat", "code_nav", "editor", "evidence", "find", "
 /// global allocator, and `zz_scan` is a manual benchmark.
 const ALONE: [&str; 4] = ["lsp_end_all", "project_structure", "write_mode_copies", "zz_scan"];
 
-/// The files that Refactor 1.2 and 1.3 still move into a program. The list only shrinks: a file that
-/// moves or goes leaves it in the same change.
+/// The files that Refactor 1.3 still moves into a program. The list only shrinks: a file that moves
+/// or goes leaves it in the same change.
 const TO_MOVE: [&str; 64] = [
     "active_panel", "activity", "attention", "background", "box_keys", "branch", "cli_messages",
     "core_messages", "dev_scripts", "doc_tabs", "doctor_fix", "driver_draw", "file_watch",
@@ -60,6 +60,11 @@ fn unknown_programs(tests: &Path, known: &[&str]) -> Vec<String> {
     found
 }
 
+/// The programs of `known` that have no `main.rs` in a folder of their own in `tests`.
+fn missing_programs(tests: &Path, known: &[&str]) -> Vec<String> {
+    known.iter().filter(|p| !tests.join(p).join("main.rs").is_file()).map(|p| (*p).to_string()).collect()
+}
+
 /// The `.rs` files of the program folder `program`, its children too, that no file of the folder
 /// declares with `mod <name>;` or `#[path = "..."]`. `main.rs` is the root of the program.
 fn undeclared(program: &Path) -> Vec<PathBuf> {
@@ -81,7 +86,8 @@ fn undeclared(program: &Path) -> Vec<PathBuf> {
 
 /// The `.rs` files of `dir` and of its child folders.
 fn rs_files(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).flat_map(|p| if p.is_dir() { rs_files(&p) } else { vec![p] }).filter(|p| p.extension().is_some_and(|x| x == "rs")).collect()
+    let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}; a program of PROGRAMS needs its folder tests/<program>/ with a main.rs", dir.display()));
+    entries.flatten().map(|e| e.path()).flat_map(|p| if p.is_dir() { rs_files(&p) } else { vec![p] }).filter(|p| p.extension().is_some_and(|x| x == "rs")).collect()
 }
 
 /// A module that a file declares: the file of its `#[path]`, or its name.
@@ -189,6 +195,21 @@ fn an_unlisted_program_folder_is_found() {
 fn each_program_folder_of_tests_is_listed() {
     let new = unknown_programs(&tests_dir(), &PROGRAMS);
     assert!(new.is_empty(), "folders of tests/ with a main.rs that are not in PROGRAMS of tests/governance/test_binaries.rs: add each to PROGRAMS (the list only grows), or move its files into a module of a listed program: {new:?}");
+}
+
+// Issue #183: a program of the list with no folder, or with a folder that has no `main.rs`, is
+// found; a program with a `main.rs` is not.
+#[test]
+fn a_listed_program_with_no_main_rs_is_found() {
+    let dir = fixture("missing", &[("known/main.rs", ""), ("empty/a.rs", "")]);
+    assert_eq!(missing_programs(&dir, &["known", "empty", "gone"]), ["empty", "gone"]);
+}
+
+// Issue #183: each program of the list `PROGRAMS` has its folder in `tests/` with a `main.rs`.
+#[test]
+fn each_listed_program_has_a_main_rs() {
+    let missing = missing_programs(&tests_dir(), &PROGRAMS);
+    assert!(missing.is_empty(), "programs of PROGRAMS in tests/governance/test_binaries.rs with no tests/<program>/main.rs: a program needs its folder with a main.rs: {missing:?}");
 }
 
 // Issue #183: a file of a program that no `mod` line and no `#[path]` declares is found, also in a
