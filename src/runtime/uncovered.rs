@@ -24,6 +24,11 @@ enum Seen {
 /// hidden file, a file without an extension and a file of data do not count. Outside a repository,
 /// none: a folder such as the home folder has no language of its own (SYNTAX-1, SYNTAX-12).
 pub fn uncovered(root: &Path, declined: &[String]) -> Vec<String> {
+    uncovered_with(root, declined, crate::text::highlight::knows)
+}
+
+/// `uncovered` with `knows`, which tells whether a syntax covers an extension.
+fn uncovered_with(root: &Path, declined: &[String], knows: impl Fn(&str) -> bool) -> Vec<String> {
     if !crate::repo::is_repo(root) {
         return Vec::new();
     }
@@ -31,7 +36,7 @@ pub fn uncovered(root: &Path, declined: &[String]) -> Vec<String> {
     let mut seen: BTreeMap<String, Seen> = BTreeMap::new();
     for rel in crate::docs::disk::repo_files(root) {
         let Some(ext) = rel.extension().map(|e| e.to_string_lossy().to_lowercase()) else { continue };
-        let now = *seen.entry(ext.clone()).or_insert_with(|| if declined.contains(&ext) || DATA.contains(&ext.as_str()) || crate::text::highlight::knows(&ext) { Seen::Skip } else { Seen::Binary(0) });
+        let now = *seen.entry(ext.clone()).or_insert_with(|| if declined.contains(&ext) || DATA.contains(&ext.as_str()) || knows(&ext) { Seen::Skip } else { Seen::Binary(0) });
         if let Seen::Binary(tries) = now {
             let next = if crate::docs::tree::is_text(&root.join(&rel)) { Seen::Text } else if tries + 1 >= TRIES { Seen::Skip } else { Seen::Binary(tries + 1) };
             seen.insert(ext, next);

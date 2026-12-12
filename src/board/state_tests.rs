@@ -1,8 +1,9 @@
 //! Posts and leases (BOARD-13 to BOARD-19, BOARD-29 to BOARD-35).
 
-use super::super::tests::{beat, fresh, other};
+use super::super::tests::{T0, beat, fresh, other, stopped};
 use super::super::tools::call;
-use super::super::{Event, End, now_ms};
+use super::super::{Event, End, HEARTBEAT_MS};
+use std::sync::atomic::Ordering;
 use serde_json::json;
 
 fn posts(c: &super::super::tools::Ctx) -> serde_json::Value {
@@ -10,10 +11,10 @@ fn posts(c: &super::super::tools::Ctx) -> serde_json::Value {
 }
 
 // BOARD-13, BOARD-29: a post shows to a session of another repository, also after a restart: the
-// journal holds it.
+// journal holds it. The clock of the test stands: the heartbeat stays fresh on a slow machine.
 #[test]
 fn a_post_shows_in_another_repository() {
-    let a = fresh("post-repos", 2);
+    let (a, _) = stopped("post-repos", 2);
     beat(&a);
     call(&a, "post", &json!({ "resource": "port:5220", "text": "dev server" })).unwrap().unwrap();
     let mut b = other(&a, 1);
@@ -57,11 +58,29 @@ fn the_end_of_the_thread_ends_its_posts() {
 // returns for how long.
 #[test]
 fn a_lease_without_a_heartbeat_is_expired_with_its_age() {
-    let a = fresh("post-age", 2);
+    let (a, time) = stopped("post-age", 2);
     call(&a, "post", &json!({ "resource": "port:2", "text": "x" })).unwrap().unwrap();
+    time.store(T0 + 7_000, Ordering::SeqCst);
     let v = posts(&a);
     assert_eq!(v["posts"][0]["lease_live"], false, "no zendo beats");
-    assert!(v["posts"][0]["expired_for_seconds"].is_u64());
+    assert_eq!(v["posts"][0]["expired_for_seconds"], 7, "since the post");
+    let _ = std::fs::remove_dir_all(a.journal.dir());
+}
+
+// BOARD-31, BOARD-32: the lease is live while the last heartbeat is at most `HEARTBEAT_MS` old, and
+// expired after that, with its age from the heartbeat: a test whose heartbeat has the time of the
+// wall clock fails on a machine that takes longer than that between the beat and the look.
+#[test]
+fn a_lease_expires_when_the_heartbeat_is_too_old() {
+    let (a, time) = stopped("post-beat-age", 2);
+    beat(&a);
+    call(&a, "post", &json!({ "resource": "port:5", "text": "x" })).unwrap().unwrap();
+    time.store(T0 + HEARTBEAT_MS, Ordering::SeqCst);
+    assert_eq!(posts(&a)["posts"][0]["lease_live"], true, "a heartbeat of the limit");
+    time.store(T0 + HEARTBEAT_MS + 1_000, Ordering::SeqCst);
+    let v = posts(&a);
+    assert_eq!(v["posts"][0]["lease_live"], false, "a heartbeat older than the limit");
+    assert_eq!(v["posts"][0]["expired_for_seconds"], 6, "since the heartbeat");
     let _ = std::fs::remove_dir_all(a.journal.dir());
 }
 
@@ -69,7 +88,7 @@ fn a_lease_without_a_heartbeat_is_expired_with_its_age() {
 // later renewal does not bring the post back.
 #[test]
 fn a_dead_post_can_be_tombstoned() {
-    let a = fresh("post-tomb", 2);
+    let (a, _) = stopped("post-tomb", 2);
     beat(&a);
     let p = call(&a, "post", &json!({ "resource": "port:3", "text": "x" })).unwrap().unwrap()["id"].as_str().unwrap().to_string();
     let b = other(&a, 1);
@@ -86,12 +105,12 @@ fn a_dead_post_can_be_tombstoned() {
 // BOARD-30: an expiry, then a renewal after a restart: the lease is live again.
 #[test]
 fn a_renewal_after_an_expiry_makes_the_lease_live() {
-    let a = fresh("post-renew", 2);
+    let (a, _) = stopped("post-renew", 2);
     beat(&a);
     let p = call(&a, "post", &json!({ "resource": "port:4", "text": "x" })).unwrap().unwrap()["id"].as_str().unwrap().to_string();
     a.journal.append(&[Event::Expired { post: p.clone() }]).unwrap();
-    assert!(!a.journal.state().post(&p).unwrap().lease(now_ms(), Some(now_ms())).live);
+    assert!(!a.journal.state().post(&p).unwrap().lease(T0, Some(T0)).live);
     a.journal.append(&[Event::Renewed { post: p.clone() }]).unwrap();
-    assert!(a.journal.state().post(&p).unwrap().lease(now_ms(), Some(now_ms())).live);
+    assert!(a.journal.state().post(&p).unwrap().lease(T0, Some(T0)).live);
     let _ = std::fs::remove_dir_all(a.journal.dir());
 }

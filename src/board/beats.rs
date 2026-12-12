@@ -1,7 +1,7 @@
 //! The heartbeats of the zendo processes: each writes `zendo-<pid>.json` with its repository, the
 //! time and the state of its sessions, about each second (ADR 0021).
 
-use super::{HEARTBEAT_MS, Journal, now_ms};
+use super::{HEARTBEAT_MS, Journal};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -53,6 +53,6 @@ impl Journal {
 
     /// A zendo process of `repo` beats now.
     pub fn alive(&self, repo: &str) -> bool {
-        self.last_beat(repo).is_some_and(|at| now_ms().saturating_sub(at) <= HEARTBEAT_MS)
+        self.last_beat(repo).is_some_and(|at| self.now().saturating_sub(at) <= HEARTBEAT_MS)
     }
 }

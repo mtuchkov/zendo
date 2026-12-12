@@ -1,4 +1,4 @@
-use super::super::tests::{fresh, other};
+use super::super::tests::{beat, fresh, other, stopped};
 use super::super::tools::{Ctx, call};
 use super::*;
 use crate::testing::waits::{Stepped, WITHIN, stepped};
@@ -7,13 +7,6 @@ use serde_json::json;
 /// A watch that the end of zendo ends; its timeout only ends a watch that the test does not end.
 fn watch(c: &Ctx, for_id: Option<String>) -> Watch {
     Watch { journal: c.journal.clone(), repo: c.repo.clone(), session: c.session, for_id, timeout: Some(WITHIN), poll: Duration::from_millis(50) }
-}
-
-/// The heartbeat of this process for the repository of `c`, fresh for the whole test: its time
-/// is `WITHIN` ahead, so that a slow machine does not end the watch.
-fn beat(c: &Ctx) {
-    let at = now_ms() + u64::try_from(WITHIN.as_millis()).unwrap();
-    c.journal.beat(&super::super::Beat { pid: std::process::id(), repo: c.repo.clone(), at, sessions: Vec::new() }).unwrap();
 }
 
 /// Runs the watch on a thread that stops after each look at the journal, and waits for its first
@@ -44,7 +37,7 @@ fn end<T>(c: &Ctx, h: Stepped<T>) -> T {
 // each, and claims them as watched, so zendo does not deliver them again.
 #[test]
 fn a_watch_prints_a_message_during_the_turn() {
-    let c3 = fresh("watch", 3);
+    let (c3, _) = stopped("watch", 3);
     beat(&c3);
     call(&c3, "ask", &json!({ "to": "session:2", "text": "one" })).unwrap().unwrap();
     let h = run(watch(&other(&c3, 2), None));
@@ -61,7 +54,7 @@ fn a_watch_prints_a_message_during_the_turn() {
 // BOARD-22: when zendo ends, the last line of the watch names the reason, and the watch exits.
 #[test]
 fn a_watch_ends_with_a_reason() {
-    let c = fresh("watch-end", 2);
+    let (c, _) = stopped("watch-end", 2);
     beat(&c);
     let h = run(watch(&c, None));
     let (lines, code) = end(&c, h);
@@ -85,7 +78,7 @@ fn a_watch_without_zendo_ends_at_once() {
 // BOARD-23: `--for` prints the response and exits after the first answer.
 #[test]
 fn a_watch_for_a_response_ends_after_it() {
-    let c3 = fresh("watch-for", 3);
+    let (c3, _) = stopped("watch-for", 3);
     beat(&c3);
     let q = call(&c3, "ask", &json!({ "to": "session:2", "text": "which commit?" })).unwrap().unwrap()["id"].as_str().unwrap().to_string();
     let h = run(watch(&c3, Some(q.clone())));
@@ -102,7 +95,7 @@ fn a_watch_for_a_response_ends_after_it() {
 // BOARD-24: the watch names a channel of the session that closes.
 #[test]
 fn a_watch_names_a_closed_channel() {
-    let c3 = fresh("watch-closed", 3);
+    let (c3, _) = stopped("watch-closed", 3);
     beat(&c3);
     let q = call(&c3, "ask", &json!({ "to": "session:2", "text": "q", "reply_to": "oci" })).unwrap().unwrap()["id"].as_str().unwrap().to_string();
     c3.journal.claim(&q, 2, How::Delivered);
@@ -117,7 +110,7 @@ fn a_watch_names_a_closed_channel() {
 // BOARD-27: two watches of one session both print a message; the session takes it once.
 #[test]
 fn two_watches_print_a_message_once_each() {
-    let c3 = fresh("watch-two", 3);
+    let (c3, _) = stopped("watch-two", 3);
     beat(&c3);
     let c2 = other(&c3, 2);
     let (a, b) = (run(watch(&c2, None)), run(watch(&c2, None)));

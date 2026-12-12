@@ -2,7 +2,7 @@
 //! BOARD-19, BOARD-29 to BOARD-34).
 
 use super::tools::{Ctx, Out, write};
-use super::{Event, Post, PostState, State, new_id, now_ms, proc_start};
+use super::{Event, Post, PostState, State, new_id, proc_start};
 use crate::core::app::SESSIONS;
 use serde_json::{Value, json};
 
@@ -102,7 +102,7 @@ pub fn post_json(st: &PostState, beat: Option<u64>, now: u64) -> Value {
 
 fn posts(ctx: &Ctx) -> Value {
     let st = ctx.journal.state();
-    let now = now_ms();
+    let now = ctx.journal.now();
     let beat = |p: &PostState| ctx.journal.last_beat(&p.post.repo);
     json!({
         "posts": st.live_posts().map(|p| post_json(p, beat(p), now)).collect::<Vec<_>>(),
@@ -117,7 +117,7 @@ fn tombstone(ctx: &Ctx, id: Option<&str>) -> Out {
     let beat_of = |repo: &str| ctx.journal.last_beat(repo);
     write(ctx, |st: &State| {
         let p = st.post(&id).filter(|p| p.end.is_none()).ok_or("not found")?;
-        if p.lease(now_ms(), beat_of(&p.post.repo)).live {
+        if p.lease(ctx.journal.now(), beat_of(&p.post.repo)).live {
             return Err("the lease of this post is live: its owner is alive".into());
         }
         let mut ev = Vec::new();

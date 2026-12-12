@@ -14,11 +14,46 @@ pub struct Journal {
     dir: PathBuf,
     /// The size over which a write compacts the journal.
     limit: u64,
+    /// The time of the lines that it appends, and of the leases and the heartbeats that it judges.
+    clock: Clock,
+}
+
+/// The clock of a journal: the time of the system, or in a unit test a time that the test sets, so
+/// that the test does not depend on how fast the machine runs.
+#[derive(Clone, Debug, Default)]
+pub(crate) enum Clock {
+    #[default]
+    System,
+    /// Milliseconds since the Unix epoch: the time stays until the test stores another.
+    #[cfg(test)]
+    Set(std::sync::Arc<std::sync::atomic::AtomicU64>),
+}
+
+impl Clock {
+    /// The time now, in milliseconds since the Unix epoch.
+    pub(crate) fn now(&self) -> u64 {
+        match self {
+            Clock::System => now_ms(),
+            #[cfg(test)]
+            Clock::Set(at) => at.load(std::sync::atomic::Ordering::SeqCst),
+        }
+    }
 }
 
 impl Journal {
     pub fn at(dir: impl Into<PathBuf>) -> Journal {
-        Journal { dir: dir.into(), limit: COMPACT_BYTES }
+        Journal { dir: dir.into(), limit: COMPACT_BYTES, clock: Clock::System }
+    }
+
+    /// The same journal with the clock `clock`.
+    #[cfg(test)]
+    pub(crate) fn with_clock(self, clock: Clock) -> Journal {
+        Journal { clock, ..self }
+    }
+
+    /// The time now on the clock of the journal.
+    pub fn now(&self) -> u64 {
+        self.clock.now()
     }
 
     /// The same journal, compacted over `limit` bytes.
@@ -45,7 +80,7 @@ impl Journal {
 
     /// Append `events` with the time now.
     pub fn append(&self, events: &[Event]) -> std::io::Result<Vec<Line>> {
-        let at = now_ms();
+        let at = self.now();
         self.append_lines(&events.iter().cloned().map(|ev| Line { at, ev }).collect::<Vec<_>>())
     }
 
@@ -57,7 +92,7 @@ impl Journal {
     /// Under the lock: fold the whole journal, let `decide` choose the events to append, and append
     /// them. A check and its write are one step, so two writers cannot both win (BOARD-28).
     pub fn transact<E>(&self, decide: impl FnOnce(&State) -> Result<Vec<Event>, E>) -> std::io::Result<Result<Vec<Line>, E>> {
-        let at = now_ms();
+        let at = self.now();
         self.transact_lines(|st| decide(st).map(|ev| ev.into_iter().map(|ev| Line { at, ev }).collect()))
     }
 
@@ -81,7 +116,7 @@ impl Journal {
         f.write_all(body.as_bytes())?;
         f.flush()?;
         if text.len() as u64 + body.len() as u64 > self.limit {
-            self.compact_locked(now_ms())?;
+            self.compact_locked(self.now())?;
         }
         Ok(Ok(lines))
     }

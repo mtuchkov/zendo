@@ -9,10 +9,10 @@ fn uncovered_extensions_skip_binary_known_and_declined() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("api")).unwrap();
     std::fs::write(root.join("api/run.log"), "started\n").unwrap();
-    // The syntaxes of the test: no plugin of the home folder. nextest runs each test in a process
-    // of its own, where the syntaxes are its own.
-    std::fs::create_dir_all(root.join(".syntaxes")).unwrap();
-    crate::runtime::syntax_load::init(None, &root.join(".syntaxes"));
+    // The syntaxes of the test, its own: the syntaxes of zendo with no plugin, and no load of
+    // another test changes them.
+    let syntaxes = crate::text::syntaxes::Syntaxes::new();
+    let uncovered = |root: &std::path::Path, declined: &[String]| uncovered_with(root, declined, |ext| syntaxes.knows(ext));
     std::fs::write(root.join("api/a.proto"), "syntax = \"proto3\";\n").unwrap();
     std::fs::write(root.join("api/B.PROTO"), "message B {}\n").unwrap();
     std::fs::write(root.join("b.rs"), "fn main() {}\n").unwrap();

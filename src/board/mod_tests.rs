@@ -18,8 +18,20 @@ pub(crate) fn fresh(name: &str, s: usize) -> tools::Ctx {
     c
 }
 
+/// A time of the clock of a test: 2027-01-15, in milliseconds since the Unix epoch.
+pub(crate) const T0: u64 = 1_800_000_000_000;
+
+/// `fresh` with a clock that stands at `T0` until the test stores another time: a heartbeat or a
+/// lease of the test does not expire while the test runs, however slow the machine.
+pub(crate) fn stopped(name: &str, s: usize) -> (tools::Ctx, std::sync::Arc<std::sync::atomic::AtomicU64>) {
+    let c = fresh(name, s);
+    let time = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(T0));
+    (tools::Ctx { journal: c.journal.with_clock(journal::Clock::Set(std::sync::Arc::clone(&time))), ..c }, time)
+}
+
+/// The heartbeat of this process for the repository of `c`, at the time of the clock of its journal.
 pub(crate) fn beat(c: &tools::Ctx) {
-    c.journal.beat(&Beat { pid: std::process::id(), repo: c.repo.clone(), at: now_ms(), sessions: Vec::new() }).unwrap();
+    c.journal.beat(&Beat { pid: std::process::id(), repo: c.repo.clone(), at: c.journal.now(), sessions: Vec::new() }).unwrap();
 }
 
 // ADR 0021: the start time tells this process from another process with the same id.
