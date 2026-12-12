@@ -61,6 +61,12 @@ impl Services {
         });
     }
 
+    /// The agent process stops: its commands end, and its exit comes as its last message. A step
+    /// of the test driver only: the program ends the agent only for a command of the core.
+    pub(super) fn stop_agent(&mut self) {
+        self.agent = None;
+    }
+
     fn agent(&mut self, command: Cmd) -> Option<Cmd> {
         match command {
             Cmd::StartAgent { command, env, root, log } => {

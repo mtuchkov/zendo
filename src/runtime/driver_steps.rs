@@ -142,6 +142,13 @@ impl Driver {
         self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
     }
 
+    /// The agent process stops, as when it ends by itself: its exit comes through the inbox,
+    /// after its other events. A test that fakes the exit while the process runs gets a second
+    /// exit later, when the next start of the agent ends the old process.
+    pub fn stop_agent(&mut self) {
+        self.services.stop_agent();
+    }
+
     /// Bytes for the program of slot `n`.
     pub fn term_write(&mut self, n: usize, bytes: &[u8]) {
         self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::Write { n, bytes: bytes.to_vec() }));
