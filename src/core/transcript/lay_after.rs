@@ -36,8 +36,9 @@ fn row_of(parts: Vec<Part>) -> Row {
     Row { places, ..Row::of(pieces) }
 }
 
-/// The phase of a spinner that has turned for `e`.
-fn spin(e: Duration) -> &'static str {
+/// The phase of a spinner that has turned for `e`: also the one of a language server on the tab
+/// row (NAV-4).
+pub(crate) fn spin(e: Duration) -> &'static str {
     SPIN[(e.as_millis() / 300) as usize % 4]
 }
 

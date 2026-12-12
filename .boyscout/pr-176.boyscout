@@ -1,0 +1,353 @@
+pr = 176
+reviewed = "31e98ba08a3164baf80f0f247c511fa9c5bee33f"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Issues; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "tea"
+severity = "medium"
+rule = "CORE-1"
+where = "src/lsp/client.rs:185"
+summary = "The values that the core uses and the IO of the client (start, Server, end_all) were in one module."
+fix = "Keep the values in src/lsp/client.rs; move the IO to src/runtime/lsp_client.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "tea"
+severity = "medium"
+rule = "CORE-1"
+where = "src/docs/link_find.rs:96"
+summary = "The resolve of a link canonicalized paths in a module whose Opening the core holds."
+fix = "Move the IO of links to src/runtime/link_resolve.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "tea"
+severity = "medium"
+rule = "CORE-1"
+where = "src/docs/disk.rs:87"
+summary = "The look of the disk read metadata in src/docs."
+fix = "Perform the look in src/runtime/disk_look.rs; Look and Seen stay values."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "tea"
+severity = "low"
+rule = "CORE-1"
+where = "src/docs/tree/walk.rs:154"
+summary = "The walk read the metadata of folders in docs::tree, which holds the tree model."
+fix = "Move the walk to src/runtime/tree_walk.rs."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "tea"
+severity = "low"
+rule = "CORE-1, MODEL-2"
+where = "src/lsp/choice.rs:47"
+summary = "The choice of a language canonicalized paths through model data."
+fix = "Make the choice pure; resolve the paths in the runtime and in setup."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "tea"
+severity = "low"
+rule = "CORE-2, CORE-3"
+where = "src/runtime/lsp_servers.rs:47"
+summary = "The runtime chose the limits of the handshake and the stop."
+fix = "Keep the limits in the core and carry them in Wanted."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "tea"
+severity = "low"
+rule = "CORE-3"
+where = "src/runtime/tab_whose.rs:71"
+summary = "The runtime decided the color class of a tab."
+fix = "The runtime returns the facts of the disk; the core maps them to the class."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "tea"
+severity = "low"
+rule = "COMP-2"
+where = "src/core/app/code_nav_model.rs:5"
+summary = "The navigation model named types of its parent and escaped the neighbor check."
+fix = "Move it to src/core/nav with a Spot of its own."
+outcome = "fixed"
+
+[[finding]]
+id = "B-9"
+part = "tea"
+severity = "low"
+rule = "COMP-1"
+where = "src/core/app/key_seq.rs:46"
+summary = "The state of the key sequences was a root field changed by free functions."
+fix = "Make the sequences a component with its model, messages and update."
+outcome = "fixed"
+
+[[finding]]
+id = "B-10"
+part = "tea"
+severity = "low"
+rule = "CORE-3"
+where = "src/runtime/lsp_servers.rs:150"
+summary = "The runtime applied the choice of a language."
+fix = "The runtime returns the facts of the look; the core chooses, and looks only for languages with a folder on."
+outcome = "fixed"
+
+[[finding]]
+id = "B-11"
+part = "tea"
+severity = "low"
+rule = "CORE-1"
+where = "tests/core_source.rs:26"
+summary = "The check of pure models left out the value modules of src/lsp."
+fix = "Add them to MODELS."
+outcome = "fixed"
+
+[[finding]]
+id = "B-12"
+part = "requirements"
+severity = "medium"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/language-server-choice.md:69"
+summary = "LSP-12 named the profile file or the config after the merge of overrides files."
+fix = "The user approved LSP-12 and LSP-2 with no list of layers."
+outcome = "fixed"
+
+[[finding]]
+id = "B-13"
+part = "requirements"
+severity = "medium"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/say.md:40"
+summary = "The text of NOTE-44 waited for the review of the user."
+fix = "The user approved the text; the note says so."
+outcome = "fixed"
+
+[[finding]]
+id = "B-14"
+part = "requirements"
+severity = "medium"
+rule = "Requirements"
+where = "docs/zendo/language-servers.md:51"
+summary = "The stop of servers at quit and upgrade had no requirement."
+fix = "The user approved LSP-24; its seven tests name it."
+outcome = "fixed"
+
+[[finding]]
+id = "B-15"
+part = "requirements"
+severity = "medium"
+rule = "Visual evidence"
+where = "tests/snapshots.rs:65"
+summary = "New panels and states had no snapshot scenario."
+fix = "Add the scenarios code-hover, code-symbols, server-tab-row, doc-comment, pandoc-table, tab-colors and code-occurrences; EVID-44 words in the description."
+outcome = "fixed"
+
+[[finding]]
+id = "B-16"
+part = "requirements"
+severity = "low"
+rule = "VERSION.md"
+where = "Cargo.toml:3"
+summary = "A user-visible change got a PATCH version."
+fix = "Raise MINOR at the next commit (0.163.0)."
+outcome = "fixed"
+
+[[finding]]
+id = "B-17"
+part = "requirements"
+severity = "low"
+rule = "Issues"
+where = "issue #168, issue #174"
+summary = "The issues were created with no type and no priority."
+fix = "Triage set Bug P2 and Feature P2; checked and kept, the user was told."
+outcome = "fixed"
+
+[[finding]]
+id = "B-18"
+part = "requirements"
+severity = "low"
+rule = "Commits"
+where = "PR #176 description"
+summary = "The pull request did not close #150."
+fix = "Close #157, #114 and #150 in the description."
+outcome = "fixed"
+
+[[finding]]
+id = "B-19"
+part = "requirements"
+severity = "low"
+rule = "Documentation and requirement authority"
+where = "AGENTS.md:201"
+summary = "A rule on flaky tests contradicted the rule on defects of main."
+fix = "The user decided: fix a defect in the pull request of the task; the line on flaky tests goes."
+outcome = "fixed"
+
+[[finding]]
+id = "B-20"
+part = "requirements"
+severity = "low"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/language-servers.md:2"
+summary = "The specifications of the feature stayed approved."
+fix = "Set them implemented."
+outcome = "fixed"
+
+[[finding]]
+id = "B-21"
+part = "requirements"
+severity = "low"
+rule = "Tests"
+where = "src/lsp/disk_tests.rs:8"
+summary = "The fake slow reader slept 6 s."
+fix = "Block it on a signal of the test."
+outcome = "fixed"
+
+[[finding]]
+id = "B-22"
+part = "requirements"
+severity = "low"
+rule = "Code"
+where = "src/core/lsp/sync.rs:43"
+summary = "A nested loop in sync_docs."
+fix = "One flat pass with flat_map."
+outcome = "fixed"
+
+[[finding]]
+id = "B-23"
+part = "requirements"
+severity = "low"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/language-server-choice.md:2"
+summary = "The spec was implemented before its LSP-12 matched the code."
+fix = "Keep it approved until the user approved LSP-12."
+outcome = "fixed"
+
+[[finding]]
+id = "B-24"
+part = "requirements"
+severity = "low"
+rule = "Tests"
+where = "src/lsp/disk_tests.rs:60"
+summary = "Two tests checked time in a single run."
+fix = "Assert the cut with no time, or run under the three-run rule."
+outcome = "fixed"
+
+[[finding]]
+id = "B-25"
+part = "requirements"
+severity = "low"
+rule = "Visual evidence"
+where = "tests/snapshots.rs:65"
+summary = "The occurrence backgrounds had no scenario."
+fix = "Add the scenario code-occurrences."
+outcome = "fixed"
+
+[[finding]]
+id = "B-26"
+part = "requirements"
+severity = "medium"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/language-servers.md:51"
+summary = "The document went over 1,000 words."
+fix = "Shorten the prose of the life of a server."
+outcome = "fixed"
+
+[[finding]]
+id = "B-27"
+part = "requirements"
+severity = "low"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/say.md:9"
+summary = "The note said not reviewed and approved at once."
+fix = "Say that the user reviewed only the text of NOTE-44."
+outcome = "fixed"
+
+[[finding]]
+id = "B-28"
+part = "requirements"
+severity = "low"
+rule = "Documentation and requirement authority"
+where = "docs/zendo/language-servers.md:54"
+summary = "The short prose of LSP-4 dropped the missing server."
+fix = "Name a missing or failed server, and zendo as the one that says so."
+outcome = "fixed"
+
+[[finding]]
+id = "B-29"
+part = "tea"
+severity = "low"
+rule = "CORE-3"
+where = "src/runtime/services.rs:65"
+summary = "Services::stop_agent of the fix of a flaky test was pub: any runtime code could end the agent with no command of the core."
+fix = "Make it pub(super) and say that it is a step of the test driver only."
+outcome = "fixed"
+
+[[finding]]
+id = "B-30"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Defects that the agent finds"
+where = ".boyscout/pr-175.boyscout:1"
+summary = "The commit of the fix of a flaky test also deleted an evidence file of main."
+fix = "Keep the fix in a commit of its own; delete the file in the commit of this evidence."
+outcome = "fixed"
+
+[[finding]]
+id = "B-31"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/panes/keymap.md:10"
+summary = "The note of an approved document still said that its requirements were not reviewed."
+fix = "Drop the words of the old review state."
+outcome = "fixed"
+
+[[finding]]
+id = "B-32"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/panes/panes.md:29"
+summary = "The note of an approved document still said that a revision waits for the approval of the user."
+fix = "Drop the words of the old review state."
+outcome = "fixed"
+
+[[finding]]
+id = "B-33"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/panes/tabs.md:10"
+summary = "The note of an approved document still said that revision 2 waits for the review of the user."
+fix = "Drop the words of the old review state."
+outcome = "fixed"
+
+[[finding]]
+id = "B-34"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/cli/cli.md:17"
+summary = "A space was missing after a sentence of the note."
+fix = "Add the space."
+outcome = "fixed"

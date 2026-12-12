@@ -8,7 +8,8 @@
 //! ```
 //!
 //! A key is a name with modifiers (`j`, `J`, `+`, `ctrl-b`, `shift-down`, `enter`, `pageup`, `f1`…)
-//! and `Key::parse` lists them. The keys of a pane come first, then the global keys. While text is
+//! and `Key::parse` lists them; a key of the keymap can be a sequence of two keys with a space,
+//! as `g d` (`KeySeq`, NAV-19). The keys of a pane come first, then the global keys. While text is
 //! selected where the user writes, the keys of `[selection]` come before both.
 
 mod act;
@@ -17,12 +18,14 @@ mod free;
 mod legacy;
 mod key;
 mod pane;
+mod seq;
 
 pub use act::*;
 pub use actions::*;
 pub use free::*;
 pub use key::*;
 pub use pane::*;
+pub use seq::*;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde::{Deserialize, Serialize};
@@ -65,8 +68,8 @@ pub type KeyConfig = BTreeMap<String, BTreeMap<String, KeySpec>>;
 
 #[derive(Clone, Debug, Default)]
 pub struct Keymap {
-    by_key: HashMap<(Pane, Key), &'static str>,
-    keys: HashMap<(Pane, &'static str), Vec<Key>>,
+    by_key: HashMap<(Pane, KeySeq), &'static str>,
+    keys: HashMap<(Pane, &'static str), Vec<KeySeq>>,
     /// The terminal has no kitty keyboard protocol: ctrl-shift-k comes as ctrl-k.
     pub legacy: bool,
 }
@@ -91,6 +94,10 @@ impl Keymap {
             map.keys.insert((act.pane, act.name), keys);
         }
         map.by_key = owners(&map, &custom, &mut problems);
+        map.over_read(&custom, &mut problems);
+        // An action lists only the keys that do it: the help and the hints show no dead key.
+        let by_key = &map.by_key;
+        map.keys.iter_mut().for_each(|((pane, name), keys)| keys.retain(|k| by_key.get(&(*pane, *k)) == Some(name)));
         (map, problems)
     }
 
@@ -101,19 +108,20 @@ impl Keymap {
     /// The action of this key in this pane; else the global action.
     pub fn action(&self, pane: Pane, k: &KeyEvent) -> Option<&'static str> {
         let key = Key::from_event(k);
-        let exact = self.by_key.get(&(pane, key)).or_else(|| self.by_key.get(&(Pane::Global, key))).copied();
+        let exact = self.by_key.get(&(pane, key.into())).or_else(|| self.by_key.get(&(Pane::Global, key.into()))).copied();
         exact.or_else(|| self.shifted(pane, key)).or_else(|| self.shifted(Pane::Global, key))
     }
 
     /// The action of this key in this pane only.
     pub fn local(&self, pane: Pane, k: &KeyEvent) -> Option<&'static str> {
         let key = Key::from_event(k);
-        self.by_key.get(&(pane, key)).copied().or_else(|| self.shifted(pane, key))
+        self.by_key.get(&(pane, key.into())).copied().or_else(|| self.shifted(pane, key))
     }
 
-    /// The keys of an action, for the help: `j ↓`.
+    /// The keys of an action, for the help: `j · ↓`; a space stands only inside a sequence, as
+    /// `g g · home` (NAV-19).
     pub fn label(&self, pane: Pane, name: &str) -> String {
-        self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).map(|(_, ks)| ks.iter().map(Key::label).collect::<Vec<_>>().join(" ")).unwrap_or_default()
+        self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).map(|(_, ks)| ks.iter().map(KeySeq::label).collect::<Vec<_>>().join(KEYS_APART)).unwrap_or_default()
     }
 
     /// The first key of an action, for a hint or a message; `None` when the action has no key
@@ -134,18 +142,28 @@ impl Keymap {
     }
 
     /// The action of a key in one pane, without the global keys and the legacy keys.
-    pub fn owner(&self, pane: Pane, key: Key) -> Option<&'static str> {
+    pub fn owner(&self, pane: Pane, key: KeySeq) -> Option<&'static str> {
         self.by_key.get(&(pane, key)).copied()
     }
 
+    /// The keys of one pane that collide with `key`, with their actions: the same key, a key alone
+    /// that is the first key of the sequence `key`, or a sequence that starts with the key `key`
+    /// (NAV-19).
+    pub fn colliding(&self, pane: Pane, key: KeySeq) -> Vec<(KeySeq, &'static str)> {
+        let mut all: Vec<(KeySeq, &'static str)> = self.by_key.iter().filter(|((p, k), _)| *p == pane && k.collides(&key)).map(|((_, k), n)| (*k, *n)).collect();
+        // The same key first, then in the order of the labels: the same answer each time.
+        all.sort_by_key(|(k, _)| (*k != key, k.label()));
+        all
+    }
+
     /// All keys of an action, the first first.
-    pub fn keys_of(&self, pane: Pane, name: &str) -> Vec<Key> {
+    pub fn keys_of(&self, pane: Pane, name: &str) -> Vec<KeySeq> {
         self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).map(|(_, ks)| ks.clone()).unwrap_or_default()
     }
 
     /// The first key of an action, for the status bar.
     pub fn first(&self, pane: Pane, name: &str) -> String {
-        self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).and_then(|(_, ks)| ks.first()).map(Key::label).unwrap_or_default()
+        self.keys.iter().find(|((p, n), _)| *p == pane && *n == name).and_then(|(_, ks)| ks.first()).map(KeySeq::label).unwrap_or_default()
     }
 }
 
@@ -179,31 +197,35 @@ fn unknown_actions(layer: &str, cfg: &KeyConfig) -> Vec<String> {
 
 /// The keys that a layer gives an action: None when it gives none, or none that parse; an empty
 /// list is no key (REKEY-29).
-fn parse_keys(cfg: &KeyConfig, act: &Action, layer: &str, problems: &mut Vec<String>) -> Option<Vec<Key>> {
+fn parse_keys(cfg: &KeyConfig, act: &Action, layer: &str, problems: &mut Vec<String>) -> Option<Vec<KeySeq>> {
     let list = cfg.get(act.pane.name()).and_then(|m| m.get(act.name))?.list();
-    let keys: Vec<Key> = list
+    let keys: Vec<KeySeq> = list
         .iter()
-        .filter_map(|s| Key::parse(s).map_err(|e| problems.push(format!("[{layer}.{}] {}: {e}", act.pane.name(), act.name))).ok())
+        .filter_map(|s| KeySeq::parse(s).and_then(|k| sequence_in(act.pane, k)).map_err(|e| problems.push(format!("[{layer}.{}] {}: {e}", act.pane.name(), act.name))).ok())
         .collect();
     (list.is_empty() || !keys.is_empty()).then_some(keys)
 }
 
 /// Which action a key does in each pane. A key goes to the first action that has it; a key that the
-/// user set goes to the user's action. Two actions of one layer with one key are a problem.
-fn owners(map: &Keymap, custom: &std::collections::HashSet<(Pane, &'static str)>, problems: &mut Vec<String>) -> HashMap<(Pane, Key), &'static str> {
-    let mut owner: HashMap<(Pane, Key), (&'static str, bool)> = HashMap::new();
+/// user set goes to the user's action. Two actions of one layer with one key are a problem, and so
+/// are a key alone and a sequence that starts with it (NAV-19).
+fn owners(map: &Keymap, custom: &std::collections::HashSet<(Pane, &'static str)>, problems: &mut Vec<String>) -> HashMap<(Pane, KeySeq), &'static str> {
+    let mut owner: HashMap<(Pane, KeySeq), (&'static str, bool)> = HashMap::new();
     for act in ACTIONS {
         let mine = custom.contains(&(act.pane, act.name));
         for k in &map.keys[&(act.pane, act.name)] {
-            match owner.get(&(act.pane, *k)) {
-                Some((other, other_mine)) if *other_mine || !mine => {
-                    if mine == *other_mine {
-                        problems.push(format!("[{}] {}: {} is also the key of {other}", act.pane.name(), act.name, k.label()));
-                    }
+            let others: Vec<(KeySeq, &'static str, bool)> = owner.iter().filter(|((p, o), _)| *p == act.pane && o.collides(k)).map(|((_, o), (n, m))| (*o, *n, *m)).collect();
+            // The keys of the user win over the defaults; else the first action keeps its key.
+            if others.iter().all(|(_, _, other_mine)| mine && !other_mine) {
+                for (o, _, _) in &others {
+                    owner.remove(&(act.pane, *o));
                 }
-                _ => {
-                    owner.insert((act.pane, *k), (act.name, mine));
-                }
+                owner.insert((act.pane, *k), (act.name, mine));
+                continue;
+            }
+            for (o, other, _) in others.iter().filter(|(_, _, other_mine)| *other_mine == mine) {
+                let why = if o == k { format!("{} is also the key of {other}", k.label()) } else { format!("{} and {} of {other} start with the same key", k.label(), o.label()) };
+                problems.push(format!("[{}] {}: {why}", act.pane.name(), act.name));
             }
         }
     }

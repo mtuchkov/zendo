@@ -6,10 +6,14 @@ use crate::docs::grep::{self, Hit};
 
 #[path = "find_msg.rs"]
 pub(crate) mod find_msg;
+#[path = "find_symbols.rs"]
+pub(crate) mod find_symbols;
 #[path = "find_pages.rs"]
 mod find_pages;
 #[path = "find_rank.rs"]
 mod find_rank;
+#[path = "find_moves.rs"]
+mod find_moves;
 
 /// The most recent files that zendo keeps for a repository.
 pub(crate) const RECENT: usize = 50;
@@ -99,6 +103,8 @@ pub struct Find {
     meta: std::collections::HashMap<PathBuf, (String, bool)>,
     /// The files of the list whose title the model asked for.
     asked: std::collections::BTreeSet<PathBuf>,
+    /// The Symbols tab, while the panel that code opened is open (NAV-29, NAV-30).
+    symbols: Option<find_symbols::Symbols>,
 }
 
 impl Find {

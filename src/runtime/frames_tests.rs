@@ -400,3 +400,97 @@ fn the_end_of_a_writer_whose_terminal_went_back_writes_nothing() {
     assert_eq!(ended(false).last(), Some(&"show"), "the end of the terminal shows the cursor");
     assert!(!ended(true).contains(&"show"), "nothing after the way back");
 }
+
+/// The start of each write of a terminal and the end of its flush, once the flush came.
+type Spans = Arc<Mutex<Vec<(Instant, Option<Instant>)>>>;
+
+/// A terminal whose write takes `wait`, with the times of its calls: each `size`, which the writer
+/// asks before it starts a write, and the span of each write, from the start of `draw` to the end
+/// of `flush`. The start of each write is told on `entered`.
+struct Timed {
+    inner: TestBackend,
+    wait: Duration,
+    sizes: Arc<Mutex<Vec<Instant>>>,
+    spans: Spans,
+    entered: mpsc::Sender<()>,
+}
+
+impl Backend for Timed {
+    type Error = <TestBackend as Backend>::Error;
+
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+        self.spans.lock().unwrap().push((Instant::now(), None));
+        let _ = self.entered.send(());
+        std::thread::sleep(self.wait);
+        self.inner.draw(content)
+    }
+    fn hide_cursor(&mut self) -> Result<(), Self::Error> {
+        self.inner.hide_cursor()
+    }
+    fn show_cursor(&mut self) -> Result<(), Self::Error> {
+        self.inner.show_cursor()
+    }
+    fn get_cursor_position(&mut self) -> Result<Position, Self::Error> {
+        self.inner.get_cursor_position()
+    }
+    fn set_cursor_position<P: Into<Position>>(&mut self, position: P) -> Result<(), Self::Error> {
+        self.inner.set_cursor_position(position)
+    }
+    fn clear(&mut self) -> Result<(), Self::Error> {
+        self.inner.clear()
+    }
+    fn clear_region(&mut self, clear_type: ClearType) -> Result<(), Self::Error> {
+        self.inner.clear_region(clear_type)
+    }
+    fn size(&self) -> Result<Size, Self::Error> {
+        self.sizes.lock().unwrap().push(Instant::now());
+        self.inner.size()
+    }
+    fn window_size(&mut self) -> Result<WindowSize, Self::Error> {
+        self.inner.window_size()
+    }
+    fn flush(&mut self) -> Result<(), Self::Error> {
+        let flushed = self.inner.flush();
+        if let Some(span) = self.spans.lock().unwrap().last_mut() {
+            span.1 = Some(Instant::now());
+        }
+        flushed
+    }
+}
+
+#[test]
+fn the_time_of_a_write_is_the_write_itself() {
+    // FRAME-5, FRAME-9: the time of a write runs from before the terminal gets the frame to after
+    // its flush. It holds neither the wait of the frame in the slot (frame 2 waits while frame 1
+    // is written) nor the time since the write before (frame 3 comes after a pause). The bounds
+    // are times of the same write, so a loaded machine moves them together.
+    let (sizes, spans) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(Vec::new())));
+    let (entered, enters) = mpsc::channel();
+    let backend = Timed { inner: TestBackend::new(2, 1), wait: Duration::from_millis(30), sizes: Arc::clone(&sizes), spans: Arc::clone(&spans), entered };
+    let (tell, told) = mpsc::channel();
+    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), std::io::sink(), (Given::default(), Hold::EachFrame), move |w| {
+        let _ = tell.send((w, Instant::now()));
+    });
+    let wait = Duration::from_secs(30);
+    let shown = Instant::now();
+    writer.show(lines("f1"), None, 1);
+    enters.recv_timeout(wait).expect("the write of frame 1 starts");
+    writer.show(lines("f2"), None, 2);
+    let mut written = vec![told.recv_timeout(wait).expect("frame 1"), told.recv_timeout(wait).expect("frame 2")];
+    std::thread::sleep(Duration::from_millis(50));
+    writer.show(lines("f3"), None, 3);
+    written.push(told.recv_timeout(wait).expect("frame 3"));
+    writer.finish();
+    assert_eq!(written.iter().map(|(w, _)| w.number).collect::<Vec<_>>(), [1, 2, 3]);
+    let (sizes, spans) = (sizes.lock().unwrap(), spans.lock().unwrap());
+    let mut after = shown;
+    for (k, (w, told)) in written.iter().enumerate() {
+        // The first `size` after the write before is the one that the writer asks before it starts.
+        let asked = *sizes.iter().find(|size| **size >= after).expect("the writer asks the size");
+        let (entered, flushed) = spans[k];
+        let flushed = flushed.expect("the write ends with a flush");
+        assert!(w.took <= told.duration_since(asked), "frame {}: {:?} is longer than the write, {:?}", w.number, w.took, told.duration_since(asked));
+        assert!(w.took >= flushed.duration_since(entered), "frame {}: {:?} is shorter than the terminal took, {:?}", w.number, w.took, flushed.duration_since(entered));
+        after = *told;
+    }
+}

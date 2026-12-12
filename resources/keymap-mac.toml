@@ -7,7 +7,9 @@
 #
 # A key: `j`, `J`, `+`, `ctrl-b`, `alt-i`, `shift-down`, `ctrl-shift-h`, `alt-shift-left`, `enter`,
 # `esc`, `tab`, `space`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`,
-# `pageup`, `pagedown`, `f1`…`f12`. The keys of a pane come first, then the global keys.
+# `pageup`, `pagedown`, `f1`…`f12`; or a sequence of two keys with a space, as `g d`: after its first
+# key the status bar shows the keys that can follow, and `esc` drops it. A key alone cannot be the
+# first key of a sequence of the same pane. The keys of a pane come first, then the global keys.
 # `[selection]` holds the keys while text is selected where you write (the note in write mode, the
 # chat input): they come before the keys of the pane, so there a letter key does not type.
 # `zendo doctor` reports unknown panes, actions and keys, and a key of two actions in one pane.
@@ -59,10 +61,13 @@ left = ["h", "left"]  # cursor left
 right = ["l", "right"]  # cursor right
 page_down = ["space", "pagedown"]  # page down
 page_up = ["b", "pageup"]  # page up
-top = ["g", "home"]  # top
+top = ["g g", "home"]  # top
 bottom = ["G", "end"]  # bottom
 next_note = ["]"]  # next note
 prev_note = ["["]  # previous note
+jump_back = ["alt-left", "ctrl-o"]  # back to the place before: through documents, notes and code
+jump_forward = ["alt-right"]  # forward to the place after a step back
+follow_link = ["g d"]  # open the link under the cursor
 
 # text selection
 select = ["v"]  # start / stop a selection
@@ -77,7 +82,6 @@ copy = ["y", "ctrl-c"]  # copy the selection
 # editing
 write = ["i"]  # write here
 open_link = ["enter"]  # open the link under the cursor; elsewhere write here
-jump_back = ["alt-left"]  # back to the place before the last jump in the document
 new = ["n"]  # new note
 
 # features
@@ -350,6 +354,7 @@ close_filter = ["backspace"]  # the file name filter: close it when it is empty
 # panes and view
 open = ["enter"]  # open the item
 regex = ["alt-r"]  # the find panel and the file name filter: a regular expression
+deps = ["alt-d"]  # the Symbols tab of the find panel: the symbols of the dependencies too
 sort = ["alt-s"]  # the find panel: the order rank or dir
 
 [theme]
@@ -426,3 +431,19 @@ confirm = ["enter"]  # turn a checkbox on or off, or run a tool
 
 # panes and view
 back = ["esc"]  # back to the input
+
+[code]
+# Code navigation in a code file whose language server runs: these keys come before the keys of
+# read mode, so `g d` there is the definition, not the link, and `K` the hover, not a selection up
+# (shift-up still selects); in write mode only a key with ctrl or alt, or a function key, so that
+# typing stays. read.jump_back (ctrl-o, alt-left) leads back.
+
+# navigation
+definition = ["g d", "f12"]  # the definition of the name under the cursor
+type_definition = ["g y"]  # the definition of the type of the name under the cursor
+implementations = ["g i"]  # the implementations of the trait or the method under the cursor
+references = ["g r"]  # the places that use the name under the cursor
+hover = ["K"]  # the type and the documentation of the name under the cursor
+callers = ["g c"]  # the functions that call the function under the cursor
+callees = ["g C"]  # the functions that the function under the cursor calls
+symbols = ["g s"]  # the symbols of the project whose name matches a query

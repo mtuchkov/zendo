@@ -132,3 +132,17 @@ fn a_heading_has_the_slug_of_github() {
     assert_eq!(slug("The plan: step 2 (draft)"), "the-plan-step-2-draft");
     assert_eq!(slug("Über  große_Dinge"), "über--große_dinge");
 }
+
+// FILES-122: a link to a name gives the char of the name; a link to a web address or a path, or a
+// char out of a link, gives none.
+#[test]
+fn a_link_to_a_name_gives_the_char_of_the_name() {
+    let text = "/// See [`Note`], [Store] and [the note](crate::Note), [docs](docs/notes.md).";
+    let at = |s: &str| text.find(s).map(|b| text[..b].chars().count()).expect("in the text");
+    assert_eq!(name_at(text, at("[`Note`]")), Some(at("Note`]")));
+    assert_eq!(name_at(text, at("Note`]") + 2), Some(at("Note`]")));
+    assert_eq!(name_at(text, at("Store")), Some(at("Store")));
+    assert_eq!(name_at(text, at("the note")), Some(at("crate::Note")));
+    assert_eq!(name_at(text, at("[docs]") + 1), None, "a path");
+    assert_eq!(name_at(text, at("See")), None);
+}

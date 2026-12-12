@@ -469,7 +469,7 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
     // the next look of the source is new to it, whatever the source told before.
     assert!(look.number > before && watched(&core) == Some(look.number), "the look of the core {}, the source {before} and then {:?}", look.number, watched(&core));
     sources.sync(&zendo::core::app::sub::subscriptions(&core), &mut NoScreens);
-    let seen = zendo::docs::disk::look(&look);
+    let seen = zendo::runtime::disk_look::look(&look);
     assert_eq!(seen.notes.0, 2);
     let commands = zendo::core::app::step::update(&mut core, Msg::DiskSeen(Box::new(seen)), clock::now());
     let commands = loads_after(&mut core, commands);

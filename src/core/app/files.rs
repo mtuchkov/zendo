@@ -179,7 +179,7 @@ pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
 
 pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> crate::docs::disk::Look {
     let (notes, open) = app.docs.files().look_at();
-    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), number: app.docs.files().last_look() }
+    crate::docs::disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: crate::core::app::branch::named_paths(app), stamp: crate::core::app::note_tabs::colors::rule_files(app), number: app.docs.files().last_look() }
 }
 
 /// A path came on the screen that no look has told about, or whose branch none has told:

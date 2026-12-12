@@ -1,7 +1,7 @@
-//! Looks at the disk beside the documents themselves: whether the notes changed, which checkouts
-//! are there and on which branch, the structure file, and which files differ from a known text.
-//! Each function here reads the disk, so the runtime calls it away from the UI loop (ADR 0028).
-use super::notes::{git_branch, git_moved};
+//! Looks at the disk beside the documents themselves: what a look asks and what it found (`Look`,
+//! `Seen`: the runtime does the look, `runtime::disk_look`), the structure file, and which files
+//! differ from a known text. Each function here reads the disk, so the runtime calls it away from
+//! the UI loop (ADR 0028).
 use super::structure::{self, Structure};
 use super::tree::worktree;
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,6 +22,8 @@ pub struct Look {
     pub sessions: usize,
     /// The paths that the screen names: the look tells which ones are not there.
     pub exist: Vec<PathBuf>,
+    /// The files to stamp: the rules of git that the colors of the tabs depend on (TABS-22).
+    pub stamp: Vec<PathBuf>,
     /// The number of the look, which its answer has too: the core tells an answer that is
     /// older than one that it has, and the answer to a look that it asked for (TICKET-1).
     pub number: u64,
@@ -60,45 +62,10 @@ pub struct Seen {
     pub prompt: Option<String>,
     /// When the head of git moved last, in the checkout of the open document, else of the root.
     pub git: Option<SystemTime>,
+    /// Each file of `stamp`, with when it changed last and how long it is; none: not there.
+    pub stamps: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
     /// The number of the look that this is the answer to.
     pub number: u64,
-}
-
-pub fn look(look: &Look) -> Seen {
-    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
-    let entries: Vec<std::fs::DirEntry> = std::fs::read_dir(&look.notes).map(|dir| dir.flatten().collect()).unwrap_or_default();
-    let notes: Vec<Option<SystemTime>> = entries.iter().filter(|e| e.path().extension().is_some_and(|x| x == "md")).map(|e| e.metadata().and_then(|m| m.modified()).ok()).collect();
-    let open = look.open.as_deref().and_then(modified);
-    Seen {
-        repo: crate::repo::is_repo(&look.root),
-        structure: modified(&look.root.join(structure::FILE)),
-        notes: (notes.len(), notes.iter().copied().chain([open]).max().flatten()),
-        backups: backups(&entries, look.open.as_deref()),
-        open: look.open.clone().map(|path| (path.clone(), path.exists())),
-        branches: look.branches.iter().map(|path| (path.clone(), git_branch(path))).collect(),
-        worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),
-        absent: look.exist.iter().filter(|path| !path.exists()).cloned().collect(),
-        prompt: std::fs::read_to_string(crate::setup::state::prompt_file(&look.root)).ok(),
-        git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
-        number: look.number,
-    }
-}
-
-/// The files whose backup `name~~` is there, with their stamps: of the entries of the notes
-/// folder, and of the open document `open`, whose backup is beside the file that a link names
-/// (WRITE-24, WRITE-28, S71-27, W72-5).
-fn backups(entries: &[std::fs::DirEntry], open: Option<&Path>) -> BTreeMap<PathBuf, Stamp> {
-    use std::os::unix::ffi::OsStrExt;
-    let file_of = |backup: PathBuf| backup.as_os_str().as_bytes().strip_suffix(b"~~").map(|file| PathBuf::from(std::ffi::OsStr::from_bytes(file)));
-    let notes = entries.iter().map(std::fs::DirEntry::path).filter(|p| crate::atomic::is_backup(p)).filter_map(file_of);
-    let open = open.filter(|p| std::fs::symlink_metadata(crate::atomic::backup_for(p)).is_ok()).map(Path::to_path_buf);
-    notes.chain(open).map(|file| (file.clone(), stamp(&file))).collect()
-}
-
-/// When `file` and its backup changed last, and how long they are.
-fn stamp(file: &Path) -> Stamp {
-    let of = |path: &Path| std::fs::metadata(path).ok().map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
-    Stamp { file: of(file), backup: of(&crate::atomic::backup_for(file)) }
 }
 
 /// The structure file of `root` as it is now.

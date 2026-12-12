@@ -35,7 +35,7 @@ fn visible_of(app: &App) -> crate::core::app::Visible {
     let height = usize::from(crate::core::ui::read_area(app, area).1.height);
     let lead = crate::core::editor::JUMP_LEAD;
     let (line, lead) = match app.docs.files().place() {
-        Some(Place::Line(line) | Place::LinkLine(line) | Place::Row(line) | Place::Step { line, .. }) => (*line, lead),
+        Some(Place::Line(line) | Place::LinkLine(line) | Place::Row(line) | Place::Step { line, .. } | Place::Name { line, .. }) => (*line, lead),
         Some(Place::At { scroll, row, text, .. }) => (text.map_or(*row, |(line, _)| line), row.saturating_sub(*scroll)),
         None => (0, 0),
     };
@@ -151,6 +151,8 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
         // A row of a large document is its line.
         Some(Place::Row(row)) if large.is_some() => crate::core::app::read::large::to(app, cmds, None, row),
         Some(Place::At { scroll, row, text, .. }) if large.is_some() => crate::core::app::read::large::to(app, cmds, Some(scroll), text.map_or(row, |(line, _)| line)),
+        Some(Place::Name { line, .. }) if large.is_some() => crate::core::app::read::large::to(app, cmds, None, line),
+        Some(Place::Name { line, column }) => to_name(app, cmds, line, column),
         Some(Place::Row(row)) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Jump(row))),
         // A line past the end of the file opens at the last line, and says so (INTER-15); a link
         // names a line that the file never had (LINK-10).
@@ -186,6 +188,19 @@ fn step_label(out: &StepOutput) -> String {
         1 => format!("{CHAT_MARK} {} · 1 line", out.title),
         n => format!("{CHAT_MARK} {} · {n} lines", out.title),
     }
+}
+
+/// The reader goes to the char `column` of the source line `line`, both from 0: the place of a
+/// name that code navigation found (NAV-2).
+fn to_name(app: &mut App, cmds: &mut Commands, line: usize, column: usize) {
+    if !to_line(app, cmds, line, NEVER) {
+        return;
+    }
+    let shown = crate::core::app::fit::shown(app, Pass::Front);
+    let Some(note) = crate::core::app::info::note(app) else { return };
+    let src = crate::core::ui::doc_lines(app, Pass::Front, note);
+    let (row, col) = cursor_map::source_to_shown_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], (line, column));
+    crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Reader(crate::core::editor::read::Msg::Place { row, col }));
 }
 
 /// The reader goes to the row of the source line `line`, or to the last row with a message that

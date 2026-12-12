@@ -414,6 +414,10 @@ fn an_action_gets_the_time_to_its_frame() {
     keys.flush().unwrap();
     until("the program ends", &screen, || child.try_wait().unwrap().is_some());
     let data = dir.join("data/zendo");
+    // The program has ended, and the thread of its writer with it: waiting longer (`read_when`)
+    // cannot bring a batch that the exit did not write. The exit writes its batch within its
+    // limit of 1 s (TELEM-9), which a heavy load of the machine can miss; the test reads what
+    // the exit wrote, as a user finds it.
     let events = zendo::telemetry::read(&data);
     assert!(events.iter().any(|event| event["wait_ms"].is_u64()), "an action with its wait: {events:?}");
     let _ = std::fs::remove_dir_all(dir);

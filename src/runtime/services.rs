@@ -30,6 +30,8 @@ pub struct Services {
     pub telemetry: crate::telemetry::Telemetry,
     /// The player of the lofi music, with its audio thread.
     player: crate::music::Player,
+    /// The language servers of the checkouts (ADR 0037).
+    servers: super::lsp_servers::Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
     locks: PathBuf,
 }
@@ -42,7 +44,8 @@ impl Services {
         let player = crate::music::Player::telling(Arc::new(move |open| drop(told.send(Msg::MusicOutput(open)))));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
-        Self { sink, wake: terms.changed.clone(), finder: None, walk: super::find::walk, agent: None, terms, telemetry: Default::default(), player, locks }
+        let servers = super::lsp_servers::Servers::new(sink.clone());
+        Self { sink, wake: terms.changed.clone(), finder: None, walk: super::find::walk, agent: None, terms, telemetry: Default::default(), player, servers, locks }
     }
 
     /// An agent process that runs: its commands go to it, and its events come as messages.
@@ -56,6 +59,12 @@ impl Services {
                 }
             }
         });
+    }
+
+    /// The agent process stops: its commands end, and its exit comes as its last message. A step
+    /// of the test driver only: the program ends the agent only for a command of the core.
+    pub(super) fn stop_agent(&mut self) {
+        self.agent = None;
     }
 
     fn agent(&mut self, command: Cmd) -> Option<Cmd> {
@@ -110,6 +119,8 @@ impl Services {
     /// exit (S81-53), and the log of the actions is written (TELEM-9).
     pub fn finish(&mut self, until: std::time::Instant) {
         self.terms.finish(until);
+        // The language servers get their stop and take no time of the exit.
+        self.servers.finish();
         self.telemetry.finish_until(until);
     }
 
@@ -166,6 +177,10 @@ impl Services {
                 self.player.ask(ask);
                 return None;
             }
+            Cmd::Lsp(crate::core::lsp::LspCmd::Send(run, command)) => {
+                self.servers.send(&run, command);
+                return None;
+            }
             other => other,
         };
         let Cmd::Find(find) = command else { return Some(command) };
@@ -180,6 +195,11 @@ impl Services {
             FindCmd::Close { seq } => finder.close(seq),
         }
         None
+    }
+
+    /// The language servers follow the subscriptions `wanted` of the core (SUB-2).
+    pub fn servers(&mut self, wanted: &[crate::core::app::Sub]) {
+        self.servers.sync(wanted);
     }
 
     /// The messages that the services have now, without a wait.

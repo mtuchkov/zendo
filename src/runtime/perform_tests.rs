@@ -553,14 +553,14 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
 // the repository file and the config stay.
 #[test]
 fn a_change_of_a_team_key_goes_into_the_overrides() {
-    use crate::keys::{Key, Pane};
+    use crate::keys::{KeySeq, Pane};
     use crate::setup::config::repo_file::overrides_file;
     let dir = folder("team-keys");
     let config = dir.join("config.toml");
     let text = "[keys.read]\nask = [\"alt-a\"]\n";
     let layers = team(&dir, text, None);
     std::fs::write(&config, "tips = true\n").unwrap();
-    let key = Key::parse("alt-x").unwrap();
+    let key = KeySeq::parse("alt-x").unwrap();
     let target = crate::core::app::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
     let got = perform(Cmd::WriteKeys { config: config.clone(), layers, target, keys: vec![key], word: "ask".into() }, &context(&dir));
     assert!(matches!(&got[..], [Msg::KeysWritten { result: Ok(_), .. }]), "{got:?}");
@@ -574,14 +574,14 @@ fn a_change_of_a_team_key_goes_into_the_overrides() {
 // keymap file; the keymap file of the team and the config stay.
 #[test]
 fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
-    use crate::keys::{Key, Pane};
+    use crate::keys::{KeySeq, Pane};
     use crate::setup::config::repo_file::overrides_file;
     let dir = folder("team-keymap");
     let config = dir.join("config.toml");
     std::fs::write(dir.join("team.toml"), "[read]\nask = [\"alt-a\"]\n").unwrap();
     let layers = team(&dir, &format!("keymap = \"{}\"\n", dir.join("team.toml").display()), None);
     std::fs::write(&config, "tips = true\n").unwrap();
-    let key = Key::parse("alt-x").unwrap();
+    let key = KeySeq::parse("alt-x").unwrap();
     let target = crate::core::app::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
     let got = perform(Cmd::WriteKeys { config: config.clone(), layers, target, keys: vec![key], word: "ask".into() }, &context(&dir));
     assert!(matches!(&got[..], [Msg::KeysWritten { result: Ok(_), .. }]), "{got:?}");

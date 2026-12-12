@@ -10,7 +10,7 @@ type Item = String;
 
 fn key() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9_]{0,5}".prop_filter("no key of zendo or of the tables of the test", |k| {
-        let taken = ["sound", "music", "width", "agent", "notes", "profiles", "trusted_dirs", "name_models", "keys", "env", "stats", "usage", "keymap", "system_ca", "highlight"];
+        let taken = ["sound", "music", "width", "agent", "notes", "profiles", "trusted_dirs", "name_models", "keys", "env", "stats", "usage", "keymap", "system_ca", "highlight", "lsp"];
         !taken.contains(&k.as_str()) && !["dir", "user", "since", "meta", "a", "path", "machine", "claude", "sync_seconds"].contains(&k.as_str())
     })
 }
@@ -230,7 +230,7 @@ proptest! {
             3 => new.notes = None,
             _ => new.music = None,
         }
-        let after = String::from_utf8(super::write::edit_bytes(text.as_bytes(), &old, &new)).unwrap();
+        let after = String::from_utf8(super::write::edit_bytes(text.as_bytes(), &old, &new).unwrap()).unwrap();
         let (read, now) = read_text(&after);
         prop_assert_eq!(toml::Value::try_from(&read).unwrap(), toml::Value::try_from(&new).unwrap(), "{}\n---\n{}", text, after);
         // A save adds no problem; the removal of a table takes a typo in it along.

@@ -1,17 +1,18 @@
 ---
-status: "draft"
-revision: "2"
-date: "2026-12-03"
+status: "approved"
+approved: "2026-12-11"
+revision: "3"
+date: "2026-12-10"
 parent: "panes.md"
 prev: "side-panels.md"
-next: "links.md"
+next: "tab-colors.md"
 level: "the tabs of the note pane: what a tab holds, when a tab opens and closes, the tabs of each agent session"
-note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2 (request of the user on 2026-12-03): a tab is a container: the active tab holds what the note pane shows, also a preview of the tree, and the tab row shows also one tab (TABS-4, TABS-5); at most 12 tabs (TABS-17); the marks of the tab row are buttons (TABS-18). Revision 2 also: a `×` closes a tab (TABS-20), and the inactive tabs have the color of the inactive buttons of the agent sessions (TABS-5). Revision 2 waits for the review of the user."
+note: "From the request of the user on 2026-12-03 in chat: document tabs in the main view; a link opens its document in a tab; tabs belong to one agent session; a repeated open shows the tab that is open; a tab of a file outside the repository has a danger color, a new color of the theme. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3. Revision 2 (request of the user on 2026-12-03): a tab is a container: the active tab holds what the note pane shows, also a preview of the tree, and the tab row shows also one tab (TABS-4, TABS-5); at most 12 tabs (TABS-17); the marks of the tab row are buttons (TABS-18). Revision 2 also: a `×` closes a tab (TABS-20), and the inactive tabs have the color of the inactive buttons of the agent sessions (TABS-5). Revision 3 (request of the user on 2026-12-10 in chat): the colors of a tab move to tab-colors.md, with a file of another checkout in red (TABS-21, issue #150) and the new foreign color (TABS-22, TABS-23). The user approved revision 3 on 2026-12-10 in chat. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Tabs of the note pane
 
-Parent: [Panes and layouts](panes.md). Next: [Links](links.md). The decision is
+Parent: [Panes and layouts](panes.md). Next: [Tab colors](tab-colors.md). The decision is
 [ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md).
 
 The note pane keeps a row of *tabs* at its top. A tab is a container: it holds a document and its
@@ -19,9 +20,8 @@ place, the first row on the screen and the cursor. The active tab holds what the
 the file tree, also its preview, find and the notes list put their document into it (TABS-4). A link
 opens a new tab, at most 12 (TABS-1, TABS-17).
 
-**Tab row.** Each tab shows its file name and a close button `×`: the active tab on the accent
-color, the others as the inactive buttons of the agent sessions, a file outside the repository on
-the danger color. `‹` and `›` lead to hidden tabs. `alt-.` and `alt-,` show the next and the
+**Tab row.** Each tab shows its file name and a close button `×`, in the colors of
+[Tab colors](tab-colors.md). `‹` and `›` lead to hidden tabs. `alt-.` and `alt-,` show the next and the
 previous tab, and `alt-w` closes the active one.
 
 **Sessions.** Each agent session (`F6` to `F10`) has its own tabs, in the version of its checkout,
@@ -58,8 +58,6 @@ The tests are in `tests/doc_tabs.rs`.
 | ------ | ---------- | ----------- | ------ |
 | TABS-4 | Event      | When the user opens a document from the file tree, also in its preview, from find or from the notes list, the system shall put it into the active tab, or make the tab that holds it active, and show its name in the tab row at once. | User, 2026-12-03 |
 | TABS-5 | Ubiquitous | The system shall show a row of tabs at the top of the note pane, also with one tab, with the file name of each tab, the active tab on the accent color and the other tabs on the second accent, as the buttons of the agent sessions that the chat does not show. | User, 2026-12-03 |
-| TABS-6 | Ubiquitous | The system shall show a tab of a file outside the checkout of the session and outside the notes folder in the danger color of the theme: as its background while the tab is active, as its ink while it is not. | User, 2026-12-03 |
-| TABS-7 | Ubiquitous | The system shall define a danger color in each theme. | User, 2026-12-03 |
 | TABS-8 | Event      | When the user runs the action `global.next_tab` or `global.prev_tab`, or clicks a tab, the system shall make that tab active and show its document at its place. | User, 2026-12-03 |
 | TABS-9 | Event      | When the user runs the action `global.close_tab`, the system shall close the active tab and make its neighbour active, unless it is the last tab of the session. | Design |
 | TABS-10 | Ubiquitous | The system shall give the actions `global.next_tab`, `global.prev_tab` and `global.close_tab` default keys with a modifier. | User, 2026-12-03 |

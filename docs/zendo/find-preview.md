@@ -27,7 +27,8 @@ Design: where the panel is narrower than 100 chars, the preview stands under the
 `up` and `down`, `ctrl-j` and `ctrl-k` move the selection; `tab` and `shift-tab` change the mode ([Find: modes](find-modes.md)); letters type into
 the query. `enter` opens the selected file in the note pane in read mode, at the line of the match, or
 searches more on a row that searches more ([Find: sort](find-sort.md)).
-`esc` closes the panel and changes nothing. These keys are fixed, as in the search box today.
+`esc` closes the panel and changes nothing. These keys are fixed, as in the search box today. The
+mouse and `PageUp` and `PageDown` are in [Find: mouse and pages](find-list.md).
 
 ## Architecturally significant requirements
 

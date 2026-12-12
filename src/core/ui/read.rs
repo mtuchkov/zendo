@@ -123,11 +123,13 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let marks = confusing_rows(app, &crate::core::app::info::rel(app, &note.path), (shown.line0, &shown.line_rows), shown.end);
     let w = col.width as usize;
     let table = if active { table_of(app, pass) } else { None };
+    // The occurrences of the name under the cursor have their backgrounds (NAV-28).
+    let occurrences = if active { crate::core::app::code_nav::occurrences::read_marks(app, pass) } else { Vec::new() };
     // The rows of the screen, from the window (DOC-10).
     let view: Vec<Line> = (scroll..(scroll + h).min(shown.rows().end))
         .filter_map(|i| Some((i, shown.lines.get(i.checked_sub(shown.first)?)?.clone())))
         .map(|(i, l)| (i, if marks.contains(&i) { tint(l, confusing(t), w) } else { l }))
-        .map(|(i, l)| if active { mark_row(app.docs.writer().seen(pass).view(), &shown, t, i, l, w, table.as_ref()) } else { l })
+        .map(|(i, l)| if active { mark_row(app.docs.writer().seen(pass).view(), &shown, t, i, l, w, (table.as_ref(), &occurrences)) } else { l })
         .collect();
     f.render_widget(Paragraph::new(view), col);
     if code {
@@ -236,9 +238,11 @@ fn draw_no_notes(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
     f.render_widget(Paragraph::new(msg), Rect { y, height: col.height.saturating_sub(y - col.y), ..col });
 }
 
-/// The cursor line and the selection on one row; `table` is the selection in a table (PANES-34).
-fn mark_row(view: &crate::core::editor::Reader, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>, width: usize, table: Option<&InTable>) -> Line<'static> {
+/// The cursor line, the occurrences of the name under the cursor (NAV-28) and the selection over
+/// them on one row; `table` is the selection in a table (PANES-34).
+fn mark_row(view: &crate::core::editor::Reader, shown: &ReadShown, t: &Theme, i: usize, l: Line<'static>, width: usize, (table, occurrences): (Option<&InTable>, &[Mark])) -> Line<'static> {
     let l = if i == view.row() { tint(l, cursor_line(t), width) } else { l };
+    let l = paint_marks(l, i, occurrences, t);
     if let Some((r, first, text)) = table {
         return match i.checked_sub(*first).and_then(|k| r.chars(text, k)) {
             Some((a, b)) => paint(l, a, b, delta::mix(t.bg, t.acc2, 0.42)),

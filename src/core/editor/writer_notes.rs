@@ -4,7 +4,7 @@
 //! from one field for the life of the writer, so that a new document of the same file never takes
 //! a ticket again; an ask whose document goes away ends with it (D28-9).
 use super::Writer;
-use crate::core::editor::{Annotated, Moved};
+use crate::core::editor::{Annotated, Comments, Moved};
 use crate::core::shared::{Latest, Ticket};
 
 /// The ask of annotations that waits, with the version of the text that it is for.
@@ -42,6 +42,26 @@ impl Writer {
         }
         let moved = d.annotate(answer.annotations);
         self.annotations_moved(&moved);
+    }
+
+    /// The comments of documentation of the document of the note pane, for the version of its text
+    /// that the server read, or none, which clears them (FILES-119, FILES-120). When the rows move,
+    /// the screen holds to the text of its top row, and the cursor and the other end of the
+    /// selection to their lines (FILES-124, DOC-21).
+    pub(in crate::core::editor) fn commented(&mut self, comments: Comments) {
+        let Some(d) = self.document.as_mut().filter(|d| d.path() == comments.path && (comments.version.is_none() || d.version() == comments.version)) else { return };
+        let (head, v) = (d.head_rows(), &self.view);
+        let places = {
+            let place = |r: usize| r.checked_sub(head).and_then(|r| d.kept().place_of_row(r));
+            (place(v.scroll()), place(v.row()), v.anchor().map(|a| (place(a.0), a.0)))
+        };
+        let Some((from, to)) = d.comment(comments).keys else { return };
+        let kept = d.kept();
+        let row = |place: Option<(usize, isize)>, old: usize| place.and_then(|p| kept.row_of_place(p)).map_or(old, |r| head + r);
+        let (top, cursor, anchor) = places;
+        let (scroll, now, other) = (row(top, v.scroll()), row(cursor, v.row()), anchor.map(|(p, old)| row(p, old)));
+        self.view.rows_moved(scroll, now, other);
+        self.view.rekey(from, to);
     }
 
     /// The document of the note pane goes, or is another one: the ask for it ends (TICKET-7).

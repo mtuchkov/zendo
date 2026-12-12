@@ -5,9 +5,15 @@ fn did(t: &mut Tabs, msg: Msg) -> bool {
     t.update(msg) == Out::Changed
 }
 
-/// The jump that the way back of `path` takes.
-fn back(t: &mut Tabs, path: &str) -> Option<Jump> {
-    if let Out::Back(jump) = t.update(Msg::Back(path.into())) { Some(jump) } else { None }
+/// The place where back goes from `here`, with no document gone.
+fn back(t: &mut Tabs, here: Option<LastDoc>) -> Option<LastDoc> {
+    if let Out::Went(went) = t.update(Msg::Go { forward: false, here, gone: Default::default() }) { went.to.map(|v| v.place) } else { None }
+}
+
+/// A move of the history from `from` to the line `line`, from 1, of `to`.
+fn go_to(t: &mut Tabs, from: LastDoc, to: &str, line: u32) {
+    let to = LastDoc { path: to.into(), text: Some((line as usize - 1, 0)), ..LastDoc::default() };
+    t.update(Msg::Move { from: Some(from), to, landed: Some(line) });
 }
 
 /// The tabs after the state file kept them and a start read them.
@@ -98,27 +104,35 @@ fn an_active_index_past_the_end_is_the_last_tab() {
 }
 
 #[test]
-fn jumps_go_back_one_at_a_time_and_do_not_stay() {
-    // JUMP-2, JUMP-4, JUMP-5
+fn the_history_goes_back_one_step_at_a_time_and_stays() {
+    // JUMP-2, JUMP-4, HIST-3, HIST-6: the button stands at the line of the last move that is left,
+    // and the history stays after a restart, with the tabs.
     let mut t = tabs(&["a"], 0);
-    let jump = |row, line| Jump { back: LastDoc { path: "a".into(), row, ..LastDoc::default() }, line };
-    t.update(Msg::Jump(jump(1, 10)));
-    t.update(Msg::Jump(jump(9, 20)));
-    assert_eq!(t.last_jump("a").map(|j| j.line), Some(20));
-    assert_eq!(back(&mut t, "a").map(|j| j.back.row), Some(9));
-    assert_eq!(t.last_jump("a").map(|j| j.line), Some(10));
-    assert!(t.last_jump("b").is_none());
+    let at = |row| LastDoc { path: "a".into(), row, ..LastDoc::default() };
+    go_to(&mut t, at(1), "a", 10);
+    go_to(&mut t, at(9), "a", 20);
+    assert_eq!(t.history().landing("a"), Some(20));
     let kept = restarted(&t);
-    assert!(kept.last_jump("a").is_none(), "no jump after a restart");
+    assert_eq!(kept.history(), t.history(), "the history stays after a restart");
+    assert_eq!(back(&mut t, Some(at(19))).map(|d| d.row), Some(9));
+    assert_eq!(t.history().landing("a"), Some(10));
+    assert!(t.history().landing("b").is_none());
 }
 
 #[test]
-fn a_rename_keeps_the_jumps() {
-    // JUMP-5, TABS-14
+fn a_rename_changes_the_places_of_the_history() {
+    // HIST-8, TABS-14 (B4B-223, B4B-244): the places of a file, and of a file in a renamed folder,
+    // follow the rename; a folder `docs/fx` beside it keeps its name.
     let mut t = tabs(&["a"], 0);
-    t.update(Msg::Jump(Jump { back: LastDoc { path: "a".into(), ..LastDoc::default() }, line: 4 }));
+    go_to(&mut t, LastDoc { path: "a".into(), ..LastDoc::default() }, "a", 4);
     t.update(Msg::Rename { old: "a".into(), new: "z".into() });
-    assert_eq!(t.last_jump("z").map(|j| (j.line, j.back.path.as_str())), Some((4, "z")));
+    assert_eq!(t.history().landing("z"), Some(4));
+    let mut t = Tabs::default();
+    go_to(&mut t, LastDoc { path: "docs/fx/a.md".into(), ..LastDoc::default() }, "docs/f/a.md", 10);
+    t.update(Msg::Rename { old: "docs/f".into(), new: "docs/g".into() });
+    assert!(t.history().landing("docs/f/a.md").is_none(), "the old name has no way back");
+    assert_eq!(t.history().landing("docs/g/a.md"), Some(10));
+    assert_eq!(back(&mut t, None).map(|d| d.path), Some("docs/fx/a.md".to_string()));
 }
 
 #[test]
@@ -212,16 +226,16 @@ fn the_cross_of_a_copy_closes_the_copy() {
 }
 
 #[test]
-fn the_jumps_of_a_file_in_a_renamed_folder_follow_it() {
-    // TABS-14, JUMP-2 (B4B-223, B4B-244): the way back of a file in the folder `docs/f` goes on
-    // after the rename of the folder to `docs/g`, under the new name; a folder `docs/fx` beside it
-    // keeps its name.
-    let mut t = Tabs::default();
-    let jump = |path: &str, line| Jump { back: LastDoc { path: path.into(), ..LastDoc::default() }, line };
-    t.update(Msg::Jump(jump("docs/f/a.md", 10)));
-    t.update(Msg::Jump(jump("docs/fx/a.md", 20)));
-    t.update(Msg::Rename { old: "docs/f".into(), new: "docs/g".into() });
-    assert!(t.last_jump("docs/f/a.md").is_none(), "the old name has no way back");
-    assert_eq!(t.last_jump("docs/g/a.md").map(|j| (j.back.path.as_str(), j.line)), Some(("docs/g/a.md", 10)));
-    assert_eq!(t.last_jump("docs/fx/a.md").map(|j| j.line), Some(20));
+fn a_definition_in_another_tab_leads_back_to_the_tab_of_the_name() {
+    // NAV-3, HIST-3, HIST-8: back from the document of a definition leads to the place of the name
+    // in another document, one step at a time, and follows a rename of either document.
+    let mut t = tabs(&["src/main.rs", "src/store.rs"], 1);
+    let from = LastDoc { path: "src/main.rs".into(), row: 3, col: 8, ..LastDoc::default() };
+    go_to(&mut t, from, "src/store.rs", 7);
+    assert_eq!(t.history().landing("src/store.rs"), Some(7));
+    assert!(t.history().landing("src/main.rs").is_none(), "the button stands in the document of the definition");
+    t.update(Msg::Rename { old: "src/main.rs".into(), new: "src/app.rs".into() });
+    let place = back(&mut t, None).expect("the way back");
+    assert_eq!((place.path.as_str(), place.row, place.col), ("src/app.rs", 3, 8));
+    assert!(back(&mut t, None).is_none());
 }

@@ -5,7 +5,7 @@ revision: "1"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "find-preview.md"
-next: "find-modes.md"
+next: "find-list.md"
 level: "the selection as the query of the find panel, and a query across lines"
 note: "Split from find.md revision 6 on 2026-12-11 by the decision of the user, with FIND-19 and FIND-20 unchanged."
 ---

@@ -14,12 +14,31 @@ use std::path::{Path, PathBuf};
 /// second zendo holds, of which this run read no whole text, gets the change, which is then refused
 /// (A3R-31, A3R-52).
 pub fn file_for_in(locks: &Path, config: &Path, sources: &Sources, key: &str) -> PathBuf {
+    file_for_path_in(locks, config, sources, &[key])
+}
+
+/// As `file_for_in`, for the setting at `path` in the tables of a file, as `["lsp", "rust"]`: the
+/// profile file of the run when it sets the table `[lsp.rust]` (LSP-12, PROFILE-23, REPO-3).
+pub fn file_for_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&str]) -> PathBuf {
     // Without a config file, no file beside it in the current folder.
     if config.as_os_str().is_empty() {
         return PathBuf::new();
     }
     let profile = sources.profile.as_deref().map(|n| profile_file(config, n));
-    override_for(locks, config, sources, &[key]).or_else(|| profile.filter(|p| sets_in(locks, p, &[key]))).unwrap_or_else(|| config.to_path_buf())
+    override_for(locks, config, sources, path).or_else(|| profile.filter(|p| sets_in(locks, p, path))).unwrap_or_else(|| config.to_path_buf())
+}
+
+/// The file that gives the run the setting at `path`, as `["lsp", "rust", "off"]`: the last layer
+/// of the run that sets it, from the overrides of the profile, the overrides, the repository file
+/// and the profile file down to the config (REPO-1). It only reads, for a report.
+pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&str]) -> PathBuf {
+    let run = load_in(locks, config, sources);
+    let name = sources.profile.as_deref();
+    let repo = run.repo.as_ref().map(|(p, _)| p.clone());
+    // The repository file counts with the settings that the run took from it (REPO-6, REPO-8).
+    let sets_path = |f: &PathBuf| if Some(f) == repo.as_ref() { sets(&run.from_repo, path) } else { sets(&read_raw(&text_in(locks, f)).all, path) };
+    let layers = [name.map(|n| profile_overrides_file(config, n)), Some(overrides_file(config)), repo.clone(), name.map(|n| profile_file(config, n))];
+    layers.into_iter().flatten().find(sets_path).unwrap_or_else(|| config.to_path_buf())
 }
 
 /// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file

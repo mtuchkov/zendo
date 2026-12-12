@@ -220,6 +220,23 @@ pub fn repo_folders(root: &Path, main: &Path) -> Vec<PathBuf> {
     std::iter::once(main.to_path_buf()).chain(outside).collect()
 }
 
+/// What zendo says when `user` does not trust the location of `dir`, as `A is not trusted`; none
+/// when the user trusts it. The location is the one of `run_env` (TRUST-7); `home` is the home
+/// folder. It asks nothing: for a command without the question, as `zendo init` (TRUST-3, LSP-19).
+pub fn location_untrusted(cfg: &UserConfig, dir: &Path, home: Option<&Path>, user: Option<&str>) -> Option<String> {
+    let dir = real(dir);
+    let known = home.is_some_and(|h| h.is_absolute() && std::fs::canonicalize(h).is_ok());
+    let home = home.map_or_else(|| dir.clone(), real);
+    let folders = checkout(&dir).map_or_else(|| vec![dir.clone()], |(root, main)| repo_folders(&root, &main));
+    let missing = untrusted(cfg, &folders, &home, user.filter(|_| known));
+    (!missing.is_empty()).then(|| not_trusted(&missing))
+}
+
+/// The user of the run, whose records of the trust count (TRUST-9).
+pub fn user_name() -> Option<String> {
+    ["USER", "LOGNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+}
+
 /// The folders of `folders` that `user` does not trust: no record of the user holds the folder
 /// or a folder above it (TRUST-3, TRUST-9).
 pub fn untrusted(cfg: &UserConfig, folders: &[PathBuf], home: &Path, user: Option<&str>) -> Vec<PathBuf> {

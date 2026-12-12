@@ -5,7 +5,7 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use zendo::core::agent::Msg as AgentMsg;
-use zendo::core::app::jumps::last_jump;
+use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::{Focus, Mode, ViewMsg};
 use zendo::core::editor::Msg as EditorMsg;
 use zendo::runtime::Driver as App;
@@ -103,8 +103,8 @@ async fn jumps_go_back_one_at_a_time() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-// JUMP-3: a heading of another document opens in its tab at the heading, without a back button;
-// a heading that does not exist is said (LINK-11).
+// JUMP-3, HIST-2: a heading of another document opens in its tab at the heading, a move of the
+// history whose back button stands at the heading; a heading that does not exist is said (LINK-11).
 #[tokio::test]
 async fn a_heading_of_another_document_opens_at_the_heading() {
     let root = scratch("other");
@@ -112,7 +112,7 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     ctrl_click(&mut a, "it", 0);
     assert!(a.docs.files().current().unwrap().ends_with("docs/a.md"));
     assert_eq!(cursor_row(&mut a), "Assignment");
-    assert!(button(&mut a).is_none());
+    assert!(button(&mut a).is_some_and(|(_, row)| row.contains("Assignment")), "{:?}", button(&mut a));
     ctrl_click(&mut a, "nothing", 2);
     assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("#nothing is not found")));
     let _ = std::fs::remove_dir_all(&root);

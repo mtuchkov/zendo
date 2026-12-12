@@ -56,10 +56,11 @@ acts!(
     ReadAct {
         Down = "down", Up = "up", Left = "left", Right = "right", PageDown = "page_down",
         PageUp = "page_up", Top = "top", Bottom = "bottom", NextNote = "next_note",
-        PrevNote = "prev_note", Select = "select", SelectDown = "select_down",
+        PrevNote = "prev_note", JumpBack = "jump_back", JumpForward = "jump_forward",
+        FollowLink = "follow_link", Select = "select", SelectDown = "select_down",
         SelectUp = "select_up", SelectLeft = "select_left", SelectRight = "select_right",
         SelectWordLeft = "select_word_left", SelectWordRight = "select_word_right", Copy = "copy",
-        Write = "write", OpenLink = "open_link", JumpBack = "jump_back", New = "new", Ask = "ask", AddToChat = "add_to_chat", Say = "say",
+        Write = "write", OpenLink = "open_link", New = "new", Ask = "ask", AddToChat = "add_to_chat", Say = "say",
         Split = "split", ToSpec = "to_spec", Recap = "recap", RecapToggle = "recap_toggle",
         Review = "review", PeekMain = "peek_main", PeekDisk = "peek_disk", Chat = "chat",
         Delta = "delta", Tree = "tree", Notes = "notes", Theme = "theme",
@@ -164,7 +165,7 @@ acts!(
     ListAct {
         Down = "down", Up = "up",
         NextMode = "next_mode", PrevMode = "prev_mode", Rename = "rename",
-        Delete = "delete", CloseFilter = "close_filter", Open = "open", Regex = "regex",
+        Delete = "delete", CloseFilter = "close_filter", Open = "open", Regex = "regex", Deps = "deps",
         Sort = "sort",
     }
 );
@@ -208,6 +209,15 @@ acts!(
     /// The actions of the tip menu (TIPS-3, TIPS-5).
     TipAct {
         Ok = "ok", Toggle = "toggle",
+    }
+);
+
+acts!(
+    /// The actions of code navigation (NAV-2), the hover (NAV-12) and the searches of code (NAV-32).
+    CodeAct {
+        Definition = "definition", TypeDefinition = "type_definition",
+        Implementations = "implementations", References = "references",
+        Hover = "hover", Callers = "callers", Callees = "callees", Symbols = "symbols",
     }
 );
 
@@ -268,7 +278,7 @@ act_of_panes!(
     Global: GlobalAct, Read: ReadAct, Write: WriteAct, Chat: ChatAct, Selected: SelectedAct,
     Field: FieldAct, Transcript: TranscriptAct, Tree: TreeAct, Delta: DeltaAct,
     Session: SessionAct, List: ListAct, Theme: ThemeAct, Question: QuestionAct, Date: DateAct,
-    Chip: ChipAct, Tip: TipAct, Tools: ToolsAct,
+    Chip: ChipAct, Tip: TipAct, Tools: ToolsAct, Code: CodeAct,
 );
 
 #[cfg(test)]

@@ -9,6 +9,8 @@ mod envrc;
 mod file_choice;
 mod keys_write;
 pub mod layers;
+pub mod lsp_choice;
+mod lsp_write;
 pub mod parts;
 mod merge;
 pub mod move_old;
@@ -28,9 +30,10 @@ mod write;
 
 pub use change::{failure, left_backup, left_backups};
 pub(crate) use change::{change_file, change_in_folder};
-pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, main_checkout, select_profile};
+pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, init_env, main_checkout, profile_of, select_profile};
 pub use envrc::read_envrc;
 pub use keys_write::write_keys;
+pub use lsp_write::write_choice;
 pub use notes::{Notes, NotesRepo};
 pub use paths::*;
 pub use profile::*;
@@ -117,6 +120,10 @@ pub struct UserConfig {
     /// one of the config (PROFILE-22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<Notes>,
+    /// The language servers: an entry for each language, over the built-in entries, with the
+    /// choice of each repository (docs/zendo/language-servers.md, LSP-2, LSP-8).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lsp: BTreeMap<String, crate::lsp::Entry>,
 }
 
 const CONFIG_HEAD: &str = "# zendo config. `zendo setup` writes it, and you can edit it.\n\n";
@@ -206,7 +213,7 @@ impl UserConfig {
             let mut cfg = Self::of_bytes(bytes);
             let before = cfg.copy();
             change(&mut cfg);
-            Ok(Some(change::with_head(path, bytes, cfg.edited(bytes, &before))))
+            Ok(Some(change::with_head(path, bytes, cfg.edited(bytes, &before)?)))
         })
     }
 
@@ -215,7 +222,7 @@ impl UserConfig {
     /// text is read and written under the lock of the file in `locks` (WRITE-17, ADR 0029).
     pub fn save_changes(&self, locks: &Path, path: &Path, before: &Self) -> Result<(), String> {
         change::no_file(path)?;
-        change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before))))
+        change::change_in_folder(locks, path, |bytes| Ok(Some(self.edited(bytes, before)?)))
     }
 
     /// The settings of the file text `bytes`; the defaults for no file.
@@ -225,10 +232,10 @@ impl UserConfig {
 
     /// The file text `bytes` (none: no file) with the settings that differ from `before`: only
     /// their lines change (CMD-19); a new file gets its head comment first.
-    pub(super) fn edited(&self, bytes: Option<&[u8]>, before: &Self) -> Vec<u8> {
+    pub(super) fn edited(&self, bytes: Option<&[u8]>, before: &Self) -> Result<Vec<u8>, String> {
         match bytes {
             Some(bytes) => write::edit_bytes(bytes, before, self),
-            None => [CONFIG_HEAD.as_bytes(), &write::edit_bytes(&[], before, self)].concat(),
+            None => Ok([CONFIG_HEAD.as_bytes(), &write::edit_bytes(&[], before, self)?].concat()),
         }
     }
 

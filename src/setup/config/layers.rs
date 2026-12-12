@@ -9,7 +9,7 @@ use super::stack::stack;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub use super::file_choice::{changed, declined_over_run, file_for_in, keys_override, override_for, winners};
+pub use super::file_choice::{changed, declined_over_run, file_for_in, file_for_path_in, file_of_path_in, keys_override, override_for, winners};
 pub use super::repo_file::Sources;
 
 pub use super::parts::OWN;
@@ -89,6 +89,7 @@ pub fn off_messages(run: &Layered, config: &Path) -> BTreeMap<String, String> {
         "system_ca" => "no certificates of the system are added",
         "name_models" => "nothing names a session, a note or an image",
         "hint_models" => "no key hint comes",
+        "lsp" => "no language server starts",
         "auto_recap" => "no recap comes while you are idle",
         "repo_consents" => "no repository file has the consent of the user",
         _ => "the setting is off",
@@ -118,8 +119,8 @@ pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserCon
     if path.as_os_str().is_empty() {
         return Err("no config file".into());
     }
-    let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
-    let (new, changed) = (table(after), changed(before, after));
+    let table = |c: &UserConfig| toml::Table::try_from(c).map_err(|e| format!("the settings have no TOML form: {e}"));
+    let (new, changed) = (table(after)?, changed(before, after));
     super::change_in_folder(locks, path, |file| {
         // A setting whose lines do not read, or a table that becomes a value, goes as a whole, but
         // its comments (CMD-27).
@@ -129,7 +130,7 @@ pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserCon
             if whole.is_empty() { b.to_vec() } else { super::move_old::cut_settings(b, &whole) }
         });
         let own = UserConfig::of_bytes(bytes.as_deref());
-        let mut mine = table(&own);
+        let mut mine = table(&own)?;
         for k in &changed {
             match new.get(k) {
                 Some(v) => drop(mine.insert(k.clone(), v.clone())),
@@ -137,7 +138,7 @@ pub fn save_into(locks: &Path, path: &Path, before: &UserConfig, after: &UserCon
             }
         }
         let mine: UserConfig = toml::Value::Table(mine).try_into().map_err(|e: toml::de::Error| e.to_string())?;
-        Ok(Some(mine.edited(bytes.as_deref(), &own)))
+        Ok(Some(mine.edited(bytes.as_deref(), &own)?))
     })
 }
 

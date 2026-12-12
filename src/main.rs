@@ -48,9 +48,11 @@ fn parse() -> Result<Run> {
         "doctor" if a.with_agent && !a.fix => bail!("--agent needs --fix\n\n{HELP}"),
         _ => {}
     }
-    // `zendo init` reads no `.envrc` and starts no agent, so it needs no agent environment.
+    // `zendo init` reads no `.envrc` and starts no agent, so it needs no agent environment; it
+    // needs the profile of the run, for the choice of a language server (LSP-12, PROFILE-23).
     let env = match a.sub {
-        "upgrade" | "keymap" | "init" => config::AgentEnv::default(),
+        "upgrade" | "keymap" => config::AgentEnv::default(),
+        "init" => config::init_env(&user, a.profile.as_deref(), &cwd, home.as_deref().unwrap_or(Path::new("/")), &config::config_path(), config::trust::user_name().as_deref()),
         sub => {
             let cmd = config::trust::Command { checks: matches!(sub, "doctor" | "setup"), saves: sub != "doctor" || a.fix };
             run_env(&user, &cwd, home.as_deref(), a.profile.as_deref(), cmd)?
@@ -118,7 +120,7 @@ fn run_env(user: &UserConfig, dir: &Path, home: Option<&Path>, profile: Option<&
     let mut input = stdin.lock();
     let terminal = (stdin.is_terminal() && err.is_terminal()).then_some(config::trust::Terminal { input: &mut input, out: &mut err });
     // TRUST-9: the trust belongs to the user of the run.
-    let name = ["USER", "LOGNAME"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()));
+    let name = config::trust::user_name();
     let who = config::trust::Owner { config: &config::config_path(), locks: &zendo::atomic::user_locks(), home, user: name.as_deref() };
     config::trust::run_env(user, who, dir, profile, cmd, terminal).map_err(anyhow::Error::msg)
 }
@@ -260,6 +262,8 @@ fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
 
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.
 async fn upgrade_and_restart(exe: Option<PathBuf>) {
+    // The new version and an exit take the place of this process with no end of its runtime.
+    zendo::runtime::lsp_client::end_all();
     if !doctor::upgrade(false, zendo::setup::exe::dev_build(), false).await {
         std::process::exit(1);
     }

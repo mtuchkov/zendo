@@ -161,6 +161,18 @@ pub fn init(paths: &Paths, agent_flag: Option<String>) -> bool {
         o.ok("repo", "the repository is up to date");
     }
     apply(&paths.locks, changes, &mut o);
+    // LSP-6, LSP-7: a question needs a terminal to answer in and to ask on; without one, init
+    // waits for no input.
+    // A profile that is not there: init goes on without it, and records no choice (PROFILE-3).
+    paths.env.problems.iter().for_each(|p| o.warn("profile", p));
+    let terminal = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    let mut ask = lsp::ask_in_terminal;
+    let asker = match (paths.env.problems.is_empty(), terminal) {
+        (false, _) => lsp::Asker::NoProfile,
+        (true, true) => lsp::Asker::Terminal(&mut ask),
+        (true, false) => lsp::Asker::NoTerminal,
+    };
+    lsp::init_lsp(&lsp::Place::of(paths), asker, &crate::lsp::System, &mut o);
     println!();
     !o.failed
 }

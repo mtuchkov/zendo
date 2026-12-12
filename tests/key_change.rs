@@ -5,10 +5,10 @@
 mod common;
 use common::rekey::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::keys::{Key, Pane};
+use zendo::keys::{KeySeq, Pane};
 
-fn key(s: &str) -> Key {
-    Key::parse(s).unwrap()
+fn key(s: &str) -> KeySeq {
+    KeySeq::parse(s).unwrap()
 }
 
 /// REKEY-1, REKEY-30: a click makes a button, the focus moves it back, a click on the button opens
@@ -74,7 +74,7 @@ fn a_suggested_key_is_taken() {
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     let k = a.rekey.float().unwrap().suggestions()[0];
-    a.on_key(KeyEvent::new(k.code, mods(k)));
+    a.on_key(KeyEvent::new(k.first.code, mods(k.first)));
     assert!(a.rekey.float().is_none());
     assert_eq!(a.keys.keys_of(Pane::Global, "toggle_tree")[0], k);
 }
@@ -140,4 +140,44 @@ fn a_key_in_the_help_opens_the_float() {
     frame(&mut a);
     let f = a.rekey.float().expect("the float");
     assert_eq!((f.target().pane, f.target().action), (Pane::Global, "toggle_tree"));
+}
+
+/// NAV-19, REKEY-2, REKEY-16: the float takes a sequence of two keys: after the first key of a
+/// sequence of the pane it waits for the second key, and the keymap file gets both, with a space.
+#[test]
+fn the_float_takes_a_sequence_of_two_keys() {
+    let (root, mut a) = app_with("rekey-sequence");
+    press(&mut a, KeyCode::F(1), KeyModifiers::NONE);
+    let buf = frame(&mut a);
+    let at = find(&buf, "g g", None).unwrap_or_else(|| panic!("g g in the help: {}", screen(&buf)));
+    click(&mut a, at);
+    frame(&mut a);
+    click(&mut a, at);
+    frame(&mut a);
+    let f = a.rekey.float().expect("the float");
+    assert_eq!((f.target().pane, f.target().action, f.target().key), (Pane::Read, "top", key("g g")));
+    press(&mut a, KeyCode::Char('g'), KeyModifiers::NONE);
+    let s = screen(&frame(&mut a));
+    assert!(a.rekey.float().is_some() && s.contains("g … press the second key of the sequence"), "{s}");
+    press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
+    assert!(a.rekey.float().is_none(), "the float closes");
+    let text = std::fs::read_to_string(root.join("keymap.toml")).unwrap();
+    assert!(text.contains("\"g t\""), "{text}");
+    assert_eq!(a.keys.first(Pane::Read, "top"), "g t");
+}
+
+/// NAV-38, REKEY-3: the float of a global key waits for no second key, though `g` starts sequences
+/// of read mode: a sequence is no key of `[global]`, and `g` is one key there, which types text.
+#[test]
+fn the_float_of_a_global_key_waits_for_no_second_key() {
+    let (root, mut a) = app_with("rekey-global-sequence");
+    let before = std::fs::read_to_string(root.join("keymap.toml")).unwrap();
+    open_float(&mut a);
+    press(&mut a, KeyCode::Char('g'), KeyModifiers::NONE);
+    let s = screen(&frame(&mut a));
+    let f = a.rekey.float().expect("the float stays");
+    assert!(!s.contains("press the second key"), "{s}");
+    assert!(f.message().is_some_and(|m| m.contains("types text")), "{:?}", f.message());
+    press(&mut a, KeyCode::Char('d'), KeyModifiers::NONE);
+    assert_eq!(std::fs::read_to_string(root.join("keymap.toml")).unwrap(), before, "no `g d` in the keymap file");
 }

@@ -437,7 +437,7 @@ fn update(k: &mut Kept, before: &[(String, Mark)], text: &str, (width, limit): (
 }
 
 fn line() -> impl Strategy<Value = String> {
-    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "|---|", "> quote", "---", "#tag #other", "  - [ ] nested task", "* star", "- - -", "> - quoted item", "## heading", "1. numbered **bold**", "```rust", "/* a comment", "the end */", "let x = 1;"]).prop_map(str::to_string)
+    prop::sample::select(vec!["", "", "# Title", "prose that wraps at a narrow width of the column", "- item", "```", "code", "| a |", "|---|", "> quote", "---", "#tag #other", "  - [ ] nested task", "* star", "- - -", "> - quoted item", "## heading", "1. numbered **bold**", "```rust", "/* a comment", "the end */", "let x = 1;", "--- ---", "a  b", "Table: x"]).prop_map(str::to_string)
 }
 
 /// The geometry of a whole code file in the language `lang`, rendered at once.

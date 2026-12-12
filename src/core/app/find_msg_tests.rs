@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn opened(seed: &str) -> (Find, Vec<Out>) {
     let mut f = Find::default();
-    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
+    let out = f.update(Msg::Open { seed: seed.into(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), symbols: None });
     (f, out)
 }
 
@@ -114,9 +114,112 @@ fn the_find_panel_takes_answers_only_while_open() {
     f.update(Msg::Listed { counts: [1, 0, 0, 0], cut: [false; 4], items: vec![item.clone()], wanted: vec!["/r/a.md".into()], last: None });
     f.update(Msg::Close);
     let (mut f2, _) = (f, ());
-    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec![], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
+    f2.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec![], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), symbols: None });
     let again = f2.update(Msg::Listed { counts: [1, 0, 0, 0], cut: [false; 4], items: vec![item], wanted: vec!["/r/a.md".into()], last: None });
     assert!(again.iter().any(|o| matches!(o, Out::Titles(_))), "asked again after the close: {again:?}");
+}
+
+fn symbol(name: &str, line: usize) -> crate::lsp::client::Symbol {
+    let place = crate::lsp::client::Place { path: "/r/src/store.rs".into(), line, column: 4, text: format!("struct {name};") };
+    crate::lsp::client::Symbol { kind: 'S', name: name.into(), container: "a::store".into(), place, item: None }
+}
+
+/// The panel that code opened in its Symbols tab `tab`, with the rows that the parent lists.
+fn from_code(tab: Symbols) -> (Find, Vec<Out>) {
+    let mut f = Find::default();
+    let out = f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec![], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), symbols: Some(Box::new(tab)) });
+    f.update(Msg::Listed { counts: [0; 4], cut: [false; 4], items: Vec::new(), wanted: Vec::new(), last: None });
+    (f, out)
+}
+
+// NAV-29, NAV-34, NAV-30: code opens the panel in its Symbols tab with its rows; `tab` goes through
+// the modes that search the text and back, the tab stays until the panel closes, and the panel
+// that opens next has its four modes only.
+#[test]
+fn the_symbols_tab_stays_until_the_panel_closes() {
+    let (mut f, _) = from_code(Symbols::found("uses of Store".into(), vec![symbol("Store", 6), symbol("Store", 9)], ("/r/src/main.rs".into(), 0)));
+    assert_eq!(f.mode(), FindMode::Symbols);
+    let rows: Vec<(String, usize)> = f.items().iter().map(|i| (i.title.clone(), i.snippets[0].line)).collect();
+    assert_eq!(rows, [("Store".to_string(), 6), ("Store".to_string(), 9)], "each row has its place");
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        f.update(Msg::Mode { back: false });
+        seen.push(f.mode());
+    }
+    assert_eq!(seen, [FindMode::All, FindMode::Notes, FindMode::Docs, FindMode::Code, FindMode::Symbols]);
+    f.update(Msg::Mode { back: true });
+    assert_eq!(f.mode(), FindMode::Code);
+    f.update(Msg::Close);
+    assert!(f.symbols().is_none(), "the tab goes when the panel closes");
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec![], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), symbols: None });
+    assert_eq!((f.mode(), FindMode::order(f.symbols().is_some())), (FindMode::Docs, &FindMode::ALL[..]));
+}
+
+// NAV-29, NAV-37: the query of the symbols of the project asks the parent as it changes, once for
+// each query; `[deps]` is off when the panel opens and asks again with the dependencies; a late
+// answer of the symbols shows in the tab.
+#[test]
+fn the_query_of_the_symbols_asks_with_the_dependencies_on_demand() {
+    let (mut f, out) = from_code(Symbols::query(("/r/src/main.rs".into(), 0)));
+    let asked = |out: &[Out]| out.iter().find_map(|o| if let Out::Symbols(a) = o { Some((a.query.clone(), a.deps)) } else { None });
+    assert_eq!(asked(&out), Some((String::new(), false)), "an empty query asks nothing of the server");
+    f.query.set("sto");
+    assert_eq!(asked(&f.update(Msg::Run)), Some(("sto".into(), false)));
+    assert!(f.symbols().is_some_and(|s| s.waits() && !s.deps()));
+    assert_eq!(asked(&f.update(Msg::Run)), None, "the same query asks once");
+    f.update(Msg::Symbols(vec![symbol("Store", 0)]));
+    assert_eq!(f.items().len(), 0, "the list is made by the parent");
+    f.update(Msg::Listed { counts: [0; 4], cut: [false; 4], items: Vec::new(), wanted: Vec::new(), last: None });
+    assert_eq!(f.items().iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Store"]);
+    f.update(Msg::Mode { back: false });
+    assert_eq!((f.mode(), asked(&f.update(Msg::Deps))), (FindMode::All, None), "`[deps]` stands only in the Symbols tab");
+    assert!(f.symbols().is_some_and(|s| !s.deps()));
+    f.update(Msg::Mode { back: true });
+    assert_eq!(asked(&f.update(Msg::Deps)), Some(("sto".into(), true)));
+    f.update(Msg::Close);
+    let (f, _) = from_code(Symbols::query(("/r/src/main.rs".into(), 0)));
+    assert!(f.symbols().is_some_and(|s| !s.deps()), "off when the panel opens");
+}
+
+// NAV-29: the query line of the places that code found is no query: a change of the query asks
+// nothing of the server.
+#[test]
+fn the_places_that_code_found_ask_nothing() {
+    let (mut f, _) = from_code(Symbols::found("callers of open".into(), vec![symbol("a", 1)], ("/r/src/main.rs".into(), 0)));
+    f.query.set("x");
+    assert!(!f.update(Msg::Run).iter().any(|o| matches!(o, Out::Symbols(_))));
+    assert!(!f.update(Msg::Deps).iter().any(|o| matches!(o, Out::Symbols(_))));
+}
+
+/// The panel with the list `items`, each with `snippets` lines of its snippet.
+fn listed_with(n: usize, snippets: usize) -> Find {
+    let (mut f, _) = opened("parser");
+    let snippet = |line| grep::Snippet { line, text: String::new(), hits: Vec::new() };
+    let items = (0..n).map(|i| FindItem { path: format!("/r/{i}.md").into(), title: String::new(), at: None, snippets: (0..snippets).map(snippet).collect(), path_hits: vec![] }).collect();
+    f.update(Msg::Listed { counts: [n, 0, 0, 0], cut: [false; 4], items, wanted: Vec::new(), last: None });
+    f
+}
+
+// FIND-80, FIND-81: a page step moves by the results whose rows fit in the rows of the list: a
+// result with two lines of its snippet takes three rows, so a page of 10 rows moves by three
+// results; a result of one row moves by ten; at least one result, and within the list.
+#[test]
+fn a_page_counts_the_rows_of_each_result() {
+    let mut f = listed_with(30, 2);
+    f.update(Msg::Page { down: true, rows: 10 });
+    assert_eq!(f.sel, 3, "three results of three rows");
+    f.update(Msg::Page { down: true, rows: 10 });
+    f.update(Msg::Page { down: false, rows: 10 });
+    assert_eq!(f.sel, 3, "up as down");
+    f.update(Msg::Page { down: true, rows: 2 });
+    assert_eq!(f.sel, 4, "a result taller than the page: one step");
+    let mut f = listed_with(30, 0);
+    f.update(Msg::Page { down: true, rows: 10 });
+    assert_eq!(f.sel, 10);
+    f.update(Msg::Page { down: true, rows: 100 });
+    assert_eq!(f.sel, 29, "within the list");
+    f.update(Msg::Page { down: false, rows: 100 });
+    assert_eq!(f.sel, 0);
 }
 
 // FIND-39, FIND-57: the answers of the walk of an earlier open of the panel do not count.
@@ -124,7 +227,7 @@ fn the_find_panel_takes_answers_only_while_open() {
 fn an_older_walk_does_not_count() {
     let (mut f, _) = opened("");
     f.update(Msg::Close);
-    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), symbols: None });
     let old = f.update(Msg::Found { out: grep::Out::Files { open: 1, files: vec![std::path::PathBuf::from("/r/old.md")].into(), lower: vec!["old.md".into()] }, open: true });
     assert!(old.is_empty() && f.files().is_none(), "the files of the first open");
     f.update(Msg::Found { out: grep::Out::Files { open: 2, files: vec![std::path::PathBuf::from("/r/new.md")].into(), lower: vec!["new.md".into()] }, open: true });
@@ -150,7 +253,7 @@ fn the_order_comes_with_the_rules_of_the_open() {
     f.update(Msg::Found { out: grep::Out::Rules { open: f.opened, rules: dir() }, open: true });
     assert_eq!(f.order(), Order::Rank, "the switch of the user stays in this open");
     f.update(Msg::Close);
-    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()) });
+    f.update(Msg::Open { seed: String::new(), patterns: default_ids(), roots: (vec!["/r".into()], vec!["/r/docs/notes".into()]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), symbols: None });
     assert_eq!(f.order(), Order::Dir, "the next open");
 }
 
@@ -355,4 +458,49 @@ fn a_page_from_an_old_place_is_dropped() {
     f.update(Msg::Listed { counts: [0, 3, 0, 3], cut: [false; 4], items: vec![item("/r/a.md"), item("/r/b.md"), item("/r/c.md")], wanted: vec![], last: Some("/r/c.md".into()) });
     f.update(Msg::Move { down: true });
     assert!(matches!(&f.update(Msg::More)[..], [Out::Cmd(FindCmd::More { place: 4, .. })]), "the next page from the new place");
+}
+
+/// The panel in rank with two rows in Docs, where a limit left out matches: the row that searches
+/// more stands below them (FIND-63).
+fn cut_in_rank() -> Find {
+    let (mut f, _) = opened("parser");
+    f.update(Msg::Listed { counts: [0, 2, 0, 2], cut: [false, true, false, true], items: vec![item("/r/a.md"), item("/r/b.md")], wanted: vec![], last: Some("/r/b.md".into()) });
+    assert!(f.more());
+    f
+}
+
+// FIND-63, FIND-78: a step of the wheel or a click reaches the row that searches more below the
+// last row, and no row below it.
+#[test]
+fn a_step_reaches_the_row_that_searches_more() {
+    let mut f = cut_in_rank();
+    f.update(Msg::Step(2));
+    assert!(f.on_more());
+    f.update(Msg::Step(5));
+    assert_eq!(f.sel, 2, "no row below the row that searches more");
+}
+
+// FIND-63, FIND-80: `PageDown` from the last row lands on the row that searches more.
+#[test]
+fn a_page_from_the_last_row_lands_on_the_row_that_searches_more() {
+    let mut f = cut_in_rank();
+    f.update(Msg::Move { down: true });
+    assert_eq!(f.sel, 1);
+    f.update(Msg::Page { down: true, rows: 10 });
+    assert!(f.on_more());
+}
+
+// NAV-30, FIND-59: the key of the order does nothing in the Symbols tab, which has no order; in a
+// mode that searches the text it switches the order.
+#[test]
+fn the_order_key_does_nothing_in_the_symbols_tab() {
+    let (mut f, _) = from_code(Symbols::query(("/r/src/main.rs".into(), 0)));
+    f.query.set("sto");
+    f.update(Msg::Run);
+    let order = f.order();
+    assert!(f.update(Msg::Sort).is_empty(), "no search again");
+    assert_eq!(f.order(), order);
+    f.update(Msg::Mode { back: false });
+    assert!(!f.update(Msg::Sort).is_empty());
+    assert_ne!(f.order(), order);
 }

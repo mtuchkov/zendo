@@ -1,6 +1,14 @@
 //! Key input: the dispatch to the pane in focus.
 use super::*;
+use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::keys::GlobalAct;
+
+/// The first key of the sequence that waits in the pane that gets the keys, and the keys that can
+/// follow it with their actions: the status bar shows them (NAV-19).
+pub fn seq_follows(app: &App) -> Option<(crate::keys::Key, Vec<(crate::keys::Key, &'static str)>)> {
+    let pane = key_pane(app);
+    app.key_seq.follows(&app.keys, pane, crate::core::app::code_nav::layer(app, pane))
+}
 
 /// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
 pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
@@ -33,11 +41,15 @@ pub(crate) fn next_pane(app: &mut App) {
 /// A key, before the commit of the changes of the editors (`undo.rs`). The active panel takes
 /// it: the top overlay, else the screen of the panes (ACTIVE-1, OVERLAY-2, KEYMAP-2).
 pub(super) fn key_in(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    if key_comes(app, cmds, &k) {
+    // The sequence that waits goes on only with a key of the pane where it waits; any other key
+    // drops it (NAV-19).
+    app.key_seq.update(KeySeqMsg::Came, &app.keys);
+    // A key closes the hover in code; `esc` does nothing else then (NAV-14).
+    if super::code_nav::hover::key(app, cmds, &k) || key_comes(app, cmds, &k) {
         return;
     }
     match overlays::active(app) {
-        overlays::Panel::Overlay(top) => key_overlay(app, cmds, top, k),
+        overlays::Panel::Overlay(top) => overlay_keys::key_overlay(app, cmds, top, k),
         overlays::Panel::Pane(_) => key_screen(app, cmds, k),
     }
 }
@@ -78,83 +90,6 @@ pub fn key_pane(app: &App) -> crate::keys::Pane {
     } else {
         Pane::Read
     }
-}
-
-/// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the
-/// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
-/// and of a backup (WRITE-29), the help (any key closes it), the float (FLOAT-10), the chip window
-/// (CLAUDE-50), the base window (FILES-91), the questions of the trust of Codex (CODEXCLI-6) and of
-/// the font recipe (CMD-31), and the find panel and the questions of a file action after a few global keys.
-fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
-    if global_over(app, cmds, top, &k) {
-        return;
-    }
-    match top {
-        Overlay::MusicQuestion => super::music::key_music(app, cmds, &k),
-        Overlay::WatchLimit => super::watch_limit::key_watch_limit(app, cmds, &k),
-        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => crate::core::app::cli::codex_keys::key(app, cmds, top, &k),
-        Overlay::Tips => super::tips::key_tips(app, cmds, &k),
-        Overlay::KeyFloat => crate::core::app::rekey::key_key_float(app, cmds, k),
-        Overlay::ExternalQuestion => crate::core::app::undo::key_external_question(app, cmds, k),
-        Overlay::Conflict => crate::core::app::conflict::key_conflict(app, cmds, k),
-        Overlay::Help => app.overlays.update(overlays::Msg::Close(Overlay::Help)),
-        Overlay::Float => crate::core::app::float::key_float(app, cmds, k),
-        Overlay::ChipView => crate::core::app::chip_keys::key_chip_view(app, cmds, k),
-        Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
-        Overlay::BasePick => super::base_pick::key(app, cmds, k),
-    }
-}
-
-/// A key for the find panel or a question of a file action: the float, the music and the find
-/// panel open over them, and the help shows the keys (FLOAT-14, FIND-15); `quit` quits from the
-/// find panel; the other keys are theirs.
-fn key_question(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
-    use crate::keys::Pane;
-    let opens = |act: GlobalAct| matches!(act, GlobalAct::NewNote | GlobalAct::Music) || act == GlobalAct::Find && !app.overlays.has(Overlay::Find);
-    if let Some(act) = global_of(app, &k).filter(|act| opens(*act)) {
-        global_key(app, cmds, act, Pane::Global);
-        return;
-    }
-    let global = app.keys.get::<GlobalAct>(&k);
-    if global == Some(GlobalAct::Help) {
-        crate::core::app::count::did(app, cmds, Pane::Global, "help");
-        return open_help(app, help_pane_now(app));
-    }
-    match top {
-        Overlay::WorktreeConfirm => crate::core::app::worktree::key_confirm(app, cmds, k),
-        Overlay::FilePrompt => crate::core::app::files_apply::key_file_prompt(app, cmds, k),
-        _ if global == Some(GlobalAct::Quit) => {
-            crate::core::app::count::did(app, cmds, Pane::Global, "quit");
-            quit(app, cmds);
-        }
-        _ => crate::core::app::find::key_find(app, cmds, k),
-    }
-}
-
-/// KEYMAP-3: a global action whose key has `ctrl` or `alt` works over an overlay that has no
-/// action of its own for the key (KEYMAP-2); the key float (REKEY-2) and the float (FLOAT-10,
-/// `key_float`) keep their keys. The help closes as with any key. True when it ran.
-fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -> bool {
-    use crate::keys::Pane;
-    let own: &[Pane] = match top {
-        Overlay::KeyFloat | Overlay::Float => return false,
-        Overlay::Find => &[Pane::List, Pane::Field],
-        Overlay::FilePrompt => &[Pane::Question, Pane::Field],
-        Overlay::BasePick => &[Pane::Question, Pane::Field, Pane::List],
-        Overlay::ChipView => &[Pane::List],
-        _ => &[Pane::Question],
-    };
-    let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-    let Some(act) = global_of(app, k).filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some())) else { return false };
-    if top == Overlay::Help {
-        app.overlays.update(overlays::Msg::Close(Overlay::Help));
-        // The key of the help closes it, as any key does (PANES-47).
-        if act == GlobalAct::Help {
-            return true;
-        }
-    }
-    let pane = help_pane_now(app);
-    global_key(app, cmds, act, pane)
 }
 
 /// What any key ends: `m` or `u` held in read mode, a run of `alt-o` or `tab`, a mouse
@@ -221,7 +156,15 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         return crate::core::app::tree::key_tree_find(app, cmds, k);
     }
     let pane = key_pane(app);
-    if crate::core::app::date_keys::date_key(app, cmds, pane, &k) || crate::core::app::selection::selection_key(app, cmds, pane, &k) {
+    // A sequence of two keys comes before the keys alone of the pane (NAV-19).
+    let (served, takes) = (super::code_nav::layer(app, pane), super::code_nav::layer_takes(app, pane, &k));
+    match app.key_seq.update(KeySeqMsg::Key { pane, served, takes, key: k }, &app.keys) {
+        Seq::None => {}
+        Seq::Act(Pane::Code, name) => return crate::keys::CodeAct::of(name).into_iter().for_each(|act| super::code_nav::run(app, cmds, pane, act)),
+        Seq::Act(_, name) => return dispatch(app, cmds, pane, k, Some(name)),
+        Seq::Waits | Seq::Dropped => return,
+    }
+    if crate::core::app::date_keys::date_key(app, cmds, pane, &k) || crate::core::app::selection::selection_key(app, cmds, pane, &k) || super::code_nav::code_key(app, cmds, pane, &k) {
         return;
     }
     // The action of the panel comes first, then the global one (KEYMAP-2).
@@ -232,21 +175,26 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     {
         return;
     }
-    crate::core::app::count::did_some(app, cmds, pane, local.map(crate::keys::Act::name));
-    let keys = &app.keys;
+    dispatch(app, cmds, pane, k, local.map(crate::keys::Act::name));
+}
+
+/// The key `k` goes to the panel `pane` with the action of the name `name` of the pane, or none.
+fn dispatch(app: &mut App, cmds: &mut Commands, pane: crate::keys::Pane, k: KeyEvent, name: Option<&'static str>) {
+    use crate::keys::Pane;
+    crate::core::app::count::did_some(app, cmds, pane, name);
     match pane {
-        Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, keys.get(&k)),
-        Pane::Tools => crate::core::app::chip_keys::tools::key_tools(app, cmds, keys.get(&k)),
-        Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, keys.get(&k)),
-        Pane::Delta => crate::core::app::modes::key_delta(app, cmds, keys.get(&k)),
-        Pane::Tree => crate::core::app::tree::key_tree(app, cmds, keys.get(&k)),
-        Pane::Write => crate::core::app::write::key_write(app, cmds, k, keys.get(&k)),
-        _ => crate::core::app::read::key_read(app, cmds, keys.get(&k)),
+        Pane::Chat => crate::core::app::chat_keys::key_panel(app, cmds, k, name.and_then(crate::keys::ChatAct::of)),
+        Pane::Tools => crate::core::app::chip_keys::tools::key_tools(app, cmds, name.and_then(crate::keys::ToolsAct::of)),
+        Pane::Transcript => crate::core::app::transcript_keys::key_transcript(app, cmds, name.and_then(crate::keys::TranscriptAct::of)),
+        Pane::Delta => crate::core::app::modes::key_delta(app, cmds, name.and_then(crate::keys::DeltaAct::of)),
+        Pane::Tree => crate::core::app::tree::key_tree(app, cmds, name.and_then(crate::keys::TreeAct::of)),
+        Pane::Write => crate::core::app::write::key_write(app, cmds, k, name.and_then(crate::keys::WriteAct::of)),
+        _ => crate::core::app::read::key_read(app, cmds, name.and_then(crate::keys::ReadAct::of)),
     }
 }
 
 /// The global action of a key; not `find` for a `/` that types (FIND-22, FIND-23).
-fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
+pub(super) fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
     app.keys.get::<crate::keys::GlobalAct>(k).filter(|a| *a != GlobalAct::Find || !slash_types(app, k))
 }
 
@@ -292,9 +240,12 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: crate::k
 }
 
 /// The pane whose keys the help shows: the pane in focus, or only the global keys.
-fn help_pane_now(app: &App) -> crate::keys::Pane {
+pub(super) fn help_pane_now(app: &App) -> crate::keys::Pane {
     if app.overlays.has(Overlay::Find) || app.picker.open() {
         return crate::keys::Pane::Global;
     }
     key_pane(app)
 }
+
+#[path = "overlay_keys.rs"]
+mod overlay_keys;

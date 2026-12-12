@@ -1,11 +1,11 @@
 ---
 status: "implemented"
-approved: "2026-12-10"
-revision: "1"
+approved: "2026-12-11"
+revision: "2"
 date: "2026-12-10"
 parent: "files.md"
 level: "how the file tree follows the changes on the disk, and the question of the limit of the watches"
-note: "Draft from the decisions of the user of 2026-12-10: watches without recursion, no check in `zendo doctor`, and a question with the command in the F5 terminal when the limit of the watches stops the watch. The mechanism is in ADR 0036. Approved by the user on 2026-12-10 with the defaults of FILES-108 to FILES-110 and the new text of FILES-79. Implemented in zendo 0.150.0. The IDs were FILES-91 to FILES-100 in the approved text; files-worktree-base.md took those numbers first on main, so these requirements are FILES-101 to FILES-110 with the same text (2026-12-11)."
+note: "Draft from the decisions of the user of 2026-12-10: watches without recursion, no check in `zendo doctor`, and a question with the command in the F5 terminal when the limit of the watches stops the watch. The mechanism is in ADR 0036. Approved by the user on 2026-12-10 with the defaults of FILES-108 to FILES-110 and the new text of FILES-79. Implemented in zendo 0.150.0. The IDs were FILES-91 to FILES-100 in the approved text; files-worktree-base.md took those numbers first on main, so these requirements are FILES-101 to FILES-110 with the same text (2026-12-11). Revision 2 (request of the user on 2026-12-11 in chat): after lost events, the folders whose watches went get them again (FILES-117), from the review of the fix of a folder that came back. The user approved the text of FILES-117 on 2026-12-11 in chat."
 ---
 
 # File tree: the watch of the disk
@@ -81,7 +81,10 @@ Another failure of the watch, such as a file system that tells no changes, follo
 | FILES-108 | Event | When the user answers not now, the system shall not ask the question of the limit again until zendo starts again. | Design |
 | FILES-109 | Event | When the limit of the watches grows to the number of folders of the tree or above, the system shall start the watch again, without a restart of zendo. | Design |
 | FILES-110 | Ubiquitous | The system shall propose as the new limit the least power of two that is at least the limit plus twice the number of folders of the tree. | Design |
+| FILES-117 | Event | When a watch loses events, as when the queue of the events of the system runs over, the system shall walk the whole tree and add again the watch of each folder whose watch the system dropped, so that the next change of such a folder shows within the time of FILES-101. | User, 2026-12-11 |
 
 Tests that verify detailed requirements: `the_question_names_the_limit_and_the_folders`
 (FILES-105, FILES-110), `an_answer_types_the_command_in_f5` (FILES-106, FILES-107),
-`not_now_asks_no_more` (FILES-108), `a_higher_limit_starts_the_watch_again` (FILES-109).
+`not_now_asks_no_more` (FILES-108), `a_higher_limit_starts_the_watch_again` (FILES-109),
+`a_lost_event_watches_again_the_folders_whose_watch_went` and
+`the_full_walk_after_a_lost_event_watches_the_dropped_folders` (FILES-117).

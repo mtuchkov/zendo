@@ -9,29 +9,9 @@ use crate::docs::tree::Tree;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-/// A place in the open document for the reader.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Place {
-    /// A row of the screen text.
-    Row(usize),
-    /// A line of the source.
-    Line(usize),
-    /// The line of a step, with the output that the step kept: past the end of the file, the
-    /// chip window shows it (INTER-15).
-    Step { line: usize, output: Option<StepOutput> },
-    /// A line of the source that a link names (LINK-10).
-    LinkLine(usize),
-    /// A place of the screen, and the place of the cursor in the text (DOC-4): the first rows of
-    /// a known width put the cursor on it.
-    At { scroll: usize, row: usize, col: usize, text: Option<(usize, usize)> },
-}
-
-/// The output that a step kept, with the title of the step (ACT-16, INTER-15).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct StepOutput {
-    pub title: String,
-    pub lines: Vec<String>,
-}
+#[path = "files_place.rs"]
+mod place;
+pub use place::{Place, StepOutput};
 
 #[derive(smart_default::SmartDefault)]
 pub struct Files {
@@ -105,6 +85,10 @@ pub struct Files {
     today: chrono::NaiveDate,
     /// When the head of git moved last, as the last look found it.
     git: Option<SystemTime>,
+    /// The answers of the walks of the tree that came: a walk follows the rules of git too.
+    tree_walks: u64,
+    /// The stamps of the files of the rules of git, as the last look found them (TABS-22).
+    rule_stamps: Vec<(PathBuf, Option<(SystemTime, u64)>)>,
     /// No documents came yet: the newest note of the first ones is the open document.
     first: bool,
     /// `m` or `u` held in read mode: the version of `main` or of the disk (FILES-45, FILES-47).

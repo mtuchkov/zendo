@@ -33,7 +33,7 @@ fn a_modal_layer_covers_the_elements_under_it() {
     fr.session_buttons.push((Rect::new(78, 2, 2, 1), 0));
     fr.cover();
     fr.layers.push((Overlay::Help, Rect::new(10, 2, 60, 20)));
-    let key = crate::core::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "help", key: crate::keys::Key::parse("f1").unwrap() };
+    let key = crate::core::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "help", key: crate::keys::KeySeq::parse("f1").unwrap() };
     fr.key_targets.push((Rect::new(14, 5, 6, 1), key));
     let hits = fr.hits();
     let targets: Vec<&Target> = hits.iter().map(|(_, target)| target).collect();

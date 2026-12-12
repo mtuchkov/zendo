@@ -62,7 +62,10 @@ pub fn tree_activate(app: &mut App, cmds: &mut Commands, focus_note: bool) {
         Picked::Nothing => {}
         Picked::Deleted => crate::core::app::info::flash(app, "deleted in the worktree: it does not open"),
         Picked::File(rel) => {
-            crate::core::app::files::open_file(app, cmds, app.cfg.root.join(rel));
+            // An open from the tree is a move of the history (HIST-2).
+            let (from, path) = (crate::core::app::jumps::here(app), app.cfg.root.join(rel));
+            crate::core::app::files::open_file(app, cmds, path.clone());
+            crate::core::app::jumps::opened(app, cmds, from, &path, None);
             if focus_note {
                 app.focus = Focus::Note;
             }
@@ -108,7 +111,9 @@ pub(crate) fn key_tree_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         FilterKey::Done => {}
         FilterKey::Act(act) => crate::core::app::worktree::tree_act(app, cmds, act),
         FilterKey::Open(rel) => {
-            crate::core::app::files::open_file(app, cmds, app.cfg.root.join(&rel));
+            let (from, path) = (crate::core::app::jumps::here(app), app.cfg.root.join(&rel));
+            crate::core::app::files::open_file(app, cmds, path.clone());
+            crate::core::app::jumps::opened(app, cmds, from, &path, None);
             tree(app, cmds, TreeMsg::Reveal(rel));
             app.focus = Focus::Note;
         }

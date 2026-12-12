@@ -1,8 +1,10 @@
 //! The watches of the folders of the tree for its source (ADR 0036): which folders have a watch,
 //! the stop at the limit of the watches and the start again when the limit grew (FILES-104,
-//! FILES-109), and the wait for a burst of changes (FILES-101).
+//! FILES-109), the watches again after lost events (FILES-117), and the wait for a burst of changes
+//! (FILES-101).
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::ops::Bound;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
@@ -20,7 +22,8 @@ pub(super) enum Woke {
     Quiet,
     /// Events were lost, or the watcher ended: only a full walk knows what changed.
     Lost,
-    Paths(BTreeSet<PathBuf>),
+    /// The changed paths, and the ones of them whose watches the watcher dropped.
+    Paths { paths: BTreeSet<PathBuf>, dropped: BTreeSet<PathBuf> },
 }
 
 /// The watches of the folders of the tree.
@@ -34,11 +37,14 @@ pub(super) struct Watching {
     limited: Option<Option<u64>>,
     /// A failure other than the limit was told (FAIL-1).
     told: bool,
+    /// Events were lost since the last full walk: among them may be removals and moves away for
+    /// which the watcher dropped watches that `watched` still lists (FILES-117).
+    lost: bool,
 }
 
 impl Watching {
     pub fn new(backend: Backend) -> Self {
-        Self { backend, on: None, watched: BTreeSet::new(), followed: None, limited: None, told: false }
+        Self { backend, on: None, watched: BTreeSet::new(), followed: None, limited: None, told: false, lost: false }
     }
 
     /// The watch works.
@@ -57,7 +63,11 @@ impl Watching {
 
     /// Watch `folders` from now on: the fact for the core when the watch stops, and the folders
     /// that got a watch now. After the limit, the watch starts again only when the limit grew.
-    pub fn follow(&mut self, folders: &BTreeSet<PathBuf>) -> (Option<Msg>, Vec<PathBuf>) {
+    /// When `whole`, `folders` come from a full walk: after lost events each of them gets its watch
+    /// again (FILES-117), after the watches of the folders that went end, so that a watch that
+    /// holds the inode of a folder moved to another path ends first. A folder that kept its watch
+    /// keeps one watch: inotify adds the mask to the watch of the inode, which the limit counted.
+    pub fn follow(&mut self, folders: &BTreeSet<PathBuf>, whole: bool) -> (Option<Msg>, Vec<PathBuf>) {
         if self.limited.is_some() && !self.may_start_again(|| folders.len()) {
             return (None, Vec::new());
         }
@@ -71,8 +81,10 @@ impl Watching {
         let Some((watcher, _)) = self.on.as_mut() else { return (None, Vec::new()) };
         self.watched.difference(folders).for_each(|gone| watcher.unwatch(gone));
         self.watched.retain(|f| folders.contains(f));
+        let renew = whole && std::mem::take(&mut self.lost);
+        let todo: Vec<PathBuf> = if renew { folders.iter().cloned().collect() } else { folders.difference(&self.watched).cloned().collect() };
         let (mut added, mut failure) = (Vec::new(), None);
-        for folder in folders.difference(&self.watched).cloned().collect::<Vec<_>>() {
+        for folder in todo {
             match watcher.watch(&folder) {
                 Ok(()) => added.push(folder),
                 Err(Refused::Limit) => return (self.stop(folders.len()), Vec::new()),
@@ -85,12 +97,14 @@ impl Watching {
         (failure.and_then(|why| self.fail(why)), added)
     }
 
-    /// The folders of `paths` that had a watch lose it: a folder that went and came again in a
-    /// burst gets a new watch at the next `follow`.
-    pub fn forget(&mut self, paths: &BTreeSet<PathBuf>) {
-        let before = self.watched.len();
-        self.watched.retain(|f| !paths.contains(f));
-        if self.watched.len() != before {
+    /// The folders `folders` and the folders under them lose their watch: a folder that came in
+    /// the place of another one, or whose watch the watcher dropped, gets a new watch at the next
+    /// `follow`, and so does each folder in it.
+    pub fn forget<'a>(&mut self, folders: impl IntoIterator<Item = &'a PathBuf>) {
+        // The folders under a folder come right after it in path order.
+        let gone: Vec<PathBuf> = folders.into_iter().flat_map(|p| self.watched.range::<Path, _>((Bound::Included(p.as_path()), Bound::Unbounded)).take_while(move |f| f.starts_with(p))).cloned().collect();
+        for folder in &gone {
+            self.watched.remove(folder);
             self.followed = None;
         }
     }
@@ -127,13 +141,19 @@ impl Watching {
             let Ok(more) = heard.recv_timeout(QUIET.min(left)) else { break };
             all.push(more);
         }
-        let mut paths = BTreeSet::new();
+        let (mut paths, mut dropped) = (BTreeSet::new(), BTreeSet::new());
         for heard in all {
             match heard {
-                Heard::Lost => return Woke::Lost,
-                Heard::Paths(more) => paths.extend(more),
+                Heard::Lost => {
+                    self.lost = true;
+                    return Woke::Lost;
+                }
+                Heard::Paths { paths: more, dropped: drops } => {
+                    dropped.extend(more.iter().filter(|_| drops).cloned());
+                    paths.extend(more);
+                }
             }
         }
-        Woke::Paths(paths)
+        Woke::Paths { paths, dropped }
     }
 }

@@ -91,23 +91,19 @@ fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
 /// The rows of the help in columns for an area of `height` rows, and its footer.
 fn help_parts(app: &App, t: &Theme, height: u16) -> (Vec<Vec<Row>>, Vec<Line<'static>>) {
     use crate::keys::Pane;
-    let mut groups = help_section(t, app.key_help.pane());
-    // Where the user writes, the keys while text is selected (PANES-39).
-    if matches!(app.key_help.pane(), Pane::Write | Pane::Chat) {
-        let mut sel = help_section(t, Pane::Selected);
-        sel[0].insert(0, Row::Text(Line::raw("")));
-        groups.append(&mut sel);
-    }
-    // Where a one-line field takes keys: find and search (the global help), the tree filter (TEXT-11).
-    if matches!(app.key_help.pane(), Pane::Global | Pane::Tree) {
-        let mut field = help_section(t, Pane::Field);
-        field[0].insert(0, Row::Text(Line::raw("")));
-        groups.append(&mut field);
-    }
-    if app.key_help.pane() != Pane::Global {
-        let mut global = help_section(t, Pane::Global);
-        global[0].insert(0, Row::Text(Line::raw("")));
-        groups.append(&mut global);
+    let pane = app.key_help.pane();
+    // While the pane `code` applies, its keys come above the keys of the mode (NAV-21).
+    let code = matches!(pane, Pane::Read | Pane::Write) && crate::core::app::code_nav::applies(app);
+    let mut groups = if code { help_section(t, Pane::Code) } else { Vec::new() };
+    // Where the user writes, the keys while text is selected (PANES-39); where a one-line field
+    // takes keys: find and search (the global help), the tree filter (TEXT-11).
+    let more = [(true, pane), (matches!(pane, Pane::Write | Pane::Chat), Pane::Selected), (matches!(pane, Pane::Global | Pane::Tree), Pane::Field), (pane != Pane::Global, Pane::Global)];
+    for (_, each) in more.into_iter().filter(|(on, _)| *on) {
+        let mut section = help_section(t, each);
+        if !groups.is_empty() {
+            section[0].insert(0, Row::Text(Line::raw("")));
+        }
+        groups.append(&mut section);
     }
     let dim = Style::new().fg(t.dim);
     let package = concat!("zendo ", env!("CARGO_PKG_VERSION"));

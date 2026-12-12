@@ -22,8 +22,12 @@ pub struct Theme {
     pub acc3: Color,
     pub add: Color,
     pub del: Color,
-    /// A tab of a file outside the repository and the notes (TABS-6, TABS-7).
+    /// A tab of a file outside the checkout and the notes, also of another checkout (TABS-6, TABS-7,
+    /// TABS-21).
     pub danger: Color,
+    /// A tab of a file that the checkout holds but does not own: git ignores it, or a submodule
+    /// holds it (TABS-22, TABS-23).
+    pub foreign: Color,
     /// The colors of file extensions in the file tree.
     pub ext: Ext,
 }
@@ -79,6 +83,7 @@ pub const THEMES: [Theme; 4] = [
         add: hex(0x8FBF8F),
         del: hex(0xE0937F),
         danger: hex(0xFF5A5F),
+        foreign: hex(0xE07BD0),
         ext: Ext { doc: hex(0x7FB4CA), code: hex(0xE2B15B), config: hex(0xB89BD6), script: hex(0x8FBF8F), web: hex(0xE0937F), other: hex(0x8B8D94) },
     },
     Theme {
@@ -97,6 +102,7 @@ pub const THEMES: [Theme; 4] = [
         add: hex(0x2E6B3A),
         del: hex(0xA63D2A),
         danger: hex(0xC4122F),
+        foreign: hex(0xA3369A),
         ext: Ext { doc: hex(0x1F6FA8), code: hex(0xA84A06), config: hex(0x6B4BA6), script: hex(0x2E6B3A), web: hex(0xA63D2A), other: hex(0x5E646E) },
     },
     Theme {
@@ -115,6 +121,7 @@ pub const THEMES: [Theme; 4] = [
         add: hex(0x9CCB9C),
         del: hex(0xE0937F),
         danger: hex(0xFF6A5A),
+        foreign: hex(0xD883C8),
         ext: Ext { doc: hex(0x8FBF9F), code: hex(0xD9A65A), config: hex(0xB3A1D0), script: hex(0x9CCB9C), web: hex(0xE0937F), other: hex(0x84907F) },
     },
     Theme {
@@ -133,6 +140,7 @@ pub const THEMES: [Theme; 4] = [
         add: hex(0xEDEDED),
         del: hex(0x9A9A9A),
         danger: hex(0xFF4D4D),
+        foreign: hex(0xE87AD9),
         ext: Ext { doc: hex(0xEDEDED), code: hex(0xFFFFFF), config: hex(0xBDBDBD), script: hex(0xD4D4D4), web: hex(0xC8C8C8), other: hex(0x9A9A9A) },
     },
 ];
@@ -163,6 +171,7 @@ const ON_SAND: Theme = Theme {
     add: hex(0x2E6B3A),
     del: hex(0xA03A27),
     danger: hex(0xC01A1A),
+    foreign: hex(0x93307F),
     ext: Ext { doc: hex(0x1D6496), code: hex(0x9A4305), config: hex(0x6B4BA6), script: hex(0x2E6B3A), web: hex(0xA03A27), other: hex(0x5F584C) },
 };
 
@@ -184,6 +193,7 @@ const ON_UMBER: Theme = Theme {
     add: hex(0x8FBF8F),
     del: hex(0xE0937F),
     danger: hex(0xFF6B5E),
+    foreign: hex(0xE08AD0),
     ext: Ext { doc: hex(0x7FB4CA), code: hex(0xE2B15B), config: hex(0xB89BD6), script: hex(0x8FBF8F), web: hex(0xE0937F), other: hex(0xA49C8C) },
 };
 

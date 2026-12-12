@@ -154,7 +154,9 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     button(&mut keys, file, true, true);
     taken("a ctrl-press on a link to a file");
     button(&mut keys, file, true, false);
-    until("the file opens in a tab at line 40", &screen, || shows("b.rs ×") && shows("40 fn g40() {}"));
+    // The open is a move of the history: the back button stands on the number of line 40 (JUMP-1,
+    // HIST-2).
+    until("the file opens in a tab at line 40", &screen, || shows("b.rs ×") && shows("↩  fn g40() {}") && shows("41 fn g41() {}"));
     assert_eq!(opened(), "https://example.com/faq\n", "a file opens in a tab, not in the program of the system");
     let _ = child.kill();
     let _ = std::fs::remove_dir_all(&dir);

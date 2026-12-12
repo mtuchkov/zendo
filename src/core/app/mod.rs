@@ -1,5 +1,4 @@
 //! Application state and key handling. Drawing is in `ui`.
-
 pub(crate) mod after;
 mod at_keys;
 pub mod attention;
@@ -11,6 +10,7 @@ pub mod steps;
 pub(crate) mod branch;
 pub mod chat;
 pub(crate) mod cmd;
+mod app_config;
 mod task;
 mod commands;
 mod msg;
@@ -90,6 +90,8 @@ mod writes;
 pub(crate) mod conflicts;
 pub mod conflict;
 mod docs_calls;
+pub mod lsp;
+pub mod code_nav;
 pub use crate::core::chat_input::{ComposerMsg, ComposerOut};
 pub use writes::writes_msg::{LogsMsg, Msg as WritesMsg, Out as WritesOut, logs_update};
 pub use work::work_msg::{Msg as WorkMsg, Out as WorkOut};
@@ -113,6 +115,7 @@ pub use effect::Effect;
 pub use commands::Commands;
 pub use cmd::{Cmd, FileOp, FindCmd, Own, PasteInto, Refusal, Setting, Visible, Why, Wrap};
 pub use task::Task;
+pub use app_config::Config;
 pub use sub::Sub;
 pub use target::{Pointed, Target, Under};
 pub use crate::core::terms_io::{TermCmd, Terminals};
@@ -124,7 +127,7 @@ pub use new::{Facts, Machine, Saved};
 pub(crate) use new::NOTES as WAITS_FOR_NOTES;
 pub use files_state::new::new_text;
 pub use files_state::tree_keys::{FilterKey, Picked};
-pub use find::{Find, FindItem, FindMode, FindMsg, FindOut};
+pub use find::{Find, FindItem, FindMode, FindMsg, FindOut, SymbolsAsk, SymbolsTab};
 pub use crate::core::editor::Float;
 pub use fonts::{FontTip, Msg as FontMsg};
 pub use chat_pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
@@ -175,37 +178,6 @@ pub enum Focus {
     Claude,
 }
 
-#[derive(Default)]
-pub struct Config {
-    pub root: PathBuf,
-    pub notes_dir: PathBuf,
-    pub agent: String,
-    /// The variables of the agents and their profile (ENV-1, PROFILE-1).
-    pub agent_env: crate::setup::config::AgentEnv,
-    /// Started with --offline: no Claude in this run.
-    pub offline: bool,
-    /// The private notes repo, when it is on and `--notes` did not override it.
-    pub notes_repo: Option<crate::setup::config::NotesRepo>,
-    /// The error of the `notes` of the run: no note opens, saves or syncs (PROFILE-14, PROFILE-16).
-    pub notes_off: Option<String>,
-    /// The config file of the user that the app reads and writes: `~/.zendo/config.toml`, a file
-    /// of its own in a test.
-    pub user_config: PathBuf,
-    /// The programs of the terminals: none takes the ones of the system and of the agent.
-    pub programs: crate::core::shared::Programs,
-}
-
-impl Config {
-    /// The key of the threads in `.zendo/db.json`: the agent command, with the profile when there is
-    /// one, so that each profile has threads of its own (PROFILE-4, PROFILE-6).
-    pub fn threads_key(&self) -> String {
-        match &self.agent_env.profile {
-            Some(p) => format!("{} --profile {p}", self.agent),
-            None => self.agent.clone(),
-        }
-    }
-}
-
 /// `new::init` makes the one model of a run from its config (CORE-6): it has no `Default`.
 pub struct App {
     /// The identity of this app among the apps of the process, from the runtime: the key of a
@@ -225,7 +197,6 @@ pub struct App {
     /// The theme picker and the theme that shows (PANES-15).
     pub picker: crate::core::picker::ThemePicker,
     pub state: State,
-
     /// The check for a newer zendo, and the upgrade at the quit.
     pub update: Update,
     /// The help of the keys: its pane, the keymap file, the problems of the keymap.
@@ -240,6 +211,8 @@ pub struct App {
     pub keys: crate::keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).
     pub tab_run: TabRun,
+    /// The first key of a sequence of two keys, while it waits for the second (NAV-19).
+    key_seq: crate::core::key_seq::KeySeq,
     /// The width of the text column from the config, when the repository sets none.
     width_default: u16,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
@@ -286,6 +259,10 @@ pub struct App {
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
+    /// The language servers of the checkouts (ADR 0037).
+    lsp: crate::core::lsp::Lsp,
+    /// Code navigation: its request, its hover and its occurrences (NAV-7, NAV-11, NAV-28).
+    nav: code_nav::Nav,
 }
 
 pub const ALL_KEY: &str = "(all notes)";

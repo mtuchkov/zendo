@@ -1,6 +1,6 @@
 use super::*;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
-use crate::runtime::tree_watching::Watching;
+use crate::runtime::tree_watching::{Watching, Woke};
 use std::sync::mpsc::Sender;
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::within_three_runs_now;
@@ -61,7 +61,7 @@ struct Fake {
     events: Option<Sender<Heard>>,
 }
 
-static FAKES: [Mutex<Option<Fake>>; 5] = [Mutex::new(None), Mutex::new(None), Mutex::new(None), Mutex::new(None), Mutex::new(None)];
+static FAKES: [Mutex<Option<Fake>>; 9] = [const { Mutex::new(None) }; 9];
 
 struct FakeWatcher<const N: usize>;
 
@@ -69,7 +69,8 @@ impl<const N: usize> Watcher for FakeWatcher<N> {
     fn watch(&mut self, folder: &Path) -> Result<(), Refused> {
         let mut fake = FAKES[N].lock().unwrap();
         let fake = fake.as_mut().unwrap();
-        if fake.watched.len() as u64 >= fake.limit {
+        // As inotify: a folder watched already keeps its one watch, which the limit counts once.
+        if !fake.watched.contains(folder) && fake.watched.len() as u64 >= fake.limit {
             return Err(Refused::Limit);
         }
         fake.watched.insert(folder.to_path_buf());
@@ -99,7 +100,7 @@ fn with_fake<const N: usize, T>(read: impl FnOnce(&mut Fake) -> T) -> T {
 
 /// The folders that the watches of the system of the test `N` watch, in the order of the calls:
 /// each test watches a folder of its own.
-static SPIED: [Mutex<Vec<PathBuf>>; 2] = [Mutex::new(Vec::new()), Mutex::new(Vec::new())];
+static SPIED: [Mutex<Vec<PathBuf>>; 4] = [const { Mutex::new(Vec::new()) }; 4];
 
 /// The watches of the system, which tell the test each folder that they watch.
 struct Spy<const N: usize>(Box<dyn Watcher>);
@@ -235,6 +236,144 @@ fn a_change_walks_only_its_folders() {
     assert_eq!(got.iter().rev().find_map(files), Some(vec!["docs/b.md".to_string(), "src/main.rs".to_string(), "src/new.rs".to_string()]));
 }
 
+/// The paths `paths` under `root`.
+fn under(root: &Path, paths: &[&str]) -> BTreeSet<PathBuf> {
+    paths.iter().map(|p| root.join(p)).collect()
+}
+
+// FILES-101, FILES-103: `mv c c_old && mkdir -p c/in && echo > c/in/y.md`: the watch of the root
+// tells `c` and `c_old` alone. The new `c` shows what it has, not what the old one had, and its
+// folders and the ones of `c_old` get their watches again.
+#[test]
+fn a_folder_moved_away_and_made_again_shows_what_it_has() {
+    let root = repo("moved", &["c/in/x.md"]);
+    let (k, told, mut inbox, sink) = known(&root, None);
+    std::fs::rename(root.join("c"), root.join("c_old")).unwrap();
+    std::fs::create_dir_all(root.join("c/in")).unwrap();
+    std::fs::write(root.join("c/in/y.md"), "y\n").unwrap();
+    let k = k.change(&told, &sink, &under(&root, &["c", "c_old"]), (Duration::from_secs(5), &mut 1));
+    assert_eq!(k.renewed, [root.join("c"), root.join("c_old")]);
+    let want = vec!["c/in/y.md".to_string(), "c_old/in/x.md".to_string()];
+    let got = until(&mut inbox, Duration::from_secs(1), |m| files(m).as_ref() == Some(&want));
+    assert_eq!(got.iter().rev().find_map(files), Some(want), "{got:?}");
+}
+
+// FILES-101, FILES-103: `rm -r c && mkdir -p c/in && echo > c/in/z.md`, where the tree knows `c/in`
+// empty: the watches tell `c` and `c/in`, and the file of the new `c/in` shows.
+#[test]
+fn a_known_empty_folder_made_again_shows_its_files() {
+    let root = repo("empty", &["c/in/x.md"]);
+    std::fs::remove_file(root.join("c/in/x.md")).unwrap();
+    let (k, told, mut inbox, sink) = known(&root, None);
+    std::fs::remove_dir_all(root.join("c")).unwrap();
+    std::fs::create_dir_all(root.join("c/in")).unwrap();
+    std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+    let k = k.change(&told, &sink, &under(&root, &["c", "c/in"]), (Duration::from_secs(5), &mut 1));
+    assert_eq!(k.renewed, [root.join("c")]);
+    let want = vec!["c/in/z.md".to_string()];
+    let got = until(&mut inbox, Duration::from_secs(1), |m| files(m).as_ref() == Some(&want));
+    assert_eq!(got.iter().rev().find_map(files), Some(want), "{got:?}");
+}
+
+// FILES-103: `chmod` and `touch` of `c` leave it the same folder on the disk: the change walks the
+// root alone, not all under `c`, and no folder gets its watch again.
+#[test]
+fn a_touched_folder_keeps_its_watches() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = repo("touched", &["c/in/x.md"]);
+    let (k, told, _inbox, sink) = known(&root, None);
+    std::fs::set_permissions(root.join("c"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::File::open(root.join("c")).unwrap().set_modified(std::time::SystemTime::now()).unwrap();
+    let k = k.change(&told, &sink, &under(&root, &["c"]), (Duration::from_secs(5), &mut 1));
+    assert_eq!((k.last_walk, k.renewed), (vec![PathBuf::new()], Vec::new()));
+}
+
+// FILES-101: the folders under a folder that came in the place of another one lose their watch
+// with it, and no other folder does: the next follow watches them again.
+#[test]
+fn the_folders_under_a_folder_made_again_get_a_new_watch() {
+    let mut watching = Watching::new(fake::<5>(100));
+    let folders: BTreeSet<PathBuf> = ["/r", "/r/a", "/r/a/b", "/r/ab", "/r/c"].into_iter().map(PathBuf::from).collect();
+    watching.follow(&folders, false);
+    watching.forget(&[PathBuf::from("/r/a")]);
+    let (_, added) = watching.follow(&folders, false);
+    assert_eq!(added, [PathBuf::from("/r/a"), PathBuf::from("/r/a/b")]);
+}
+
+// FILES-101: a burst tells all its paths, and as dropped only the paths of the events that drop
+// their watches: a removal and a move away, not a new folder or the end of a move.
+#[test]
+fn a_burst_drops_only_the_watches_of_the_paths_that_went() {
+    let mut watching = Watching::new(fake::<6>(100));
+    watching.follow(&BTreeSet::from([PathBuf::from("/r")]), false);
+    let heard = [(vec!["/r/gone"], true), (vec!["/r/new"], false), (vec!["/r/from"], true), (vec!["/r/to"], false)];
+    with_fake::<6, _>(|f| {
+        let tell = f.events.as_ref().unwrap();
+        heard.iter().for_each(|(paths, dropped)| tell.send(Heard::Paths { paths: paths.iter().map(PathBuf::from).collect(), dropped: *dropped }).unwrap());
+    });
+    let Woke::Paths { paths, dropped } = watching.wait(Duration::from_secs(1)) else { panic!("the paths of the burst") };
+    let set = |p: &[&str]| p.iter().map(PathBuf::from).collect::<BTreeSet<_>>();
+    assert_eq!((paths, dropped), (set(&["/r/from", "/r/gone", "/r/new", "/r/to"]), set(&["/r/from", "/r/gone"])));
+}
+
+/// Waits at most 2 seconds, a bound of a run, until the tree shows `want`: the error of a run over
+/// it tells what the tree showed.
+fn shows(inbox: &mut UnboundedReceiver<Msg>, want: &[&str]) -> Result<(), String> {
+    let want: Vec<String> = want.iter().map(|f| f.to_string()).collect();
+    let got = until(inbox, Duration::from_secs(2), |m| files(m).as_ref() == Some(&want));
+    (got.iter().rev().find_map(files) == Some(want)).then_some(()).ok_or_else(|| format!("not within 2 seconds: {got:?}"))
+}
+
+/// The source of the tree of a new `root` with `c/in/x.md`, with the watches of the system of the
+/// test `N`, after its first walk and the watches of the root, `c` and `c/in`.
+fn watched_c<const N: usize>(root: &Path) -> UnboundedReceiver<Msg> {
+    let mut inbox = source(root, Duration::from_secs(30), spied::<N>());
+    until(&mut inbox, WITHIN, |m| files(m).is_some());
+    [root.to_path_buf(), root.join("c"), root.join("c/in")].iter().for_each(|folder| watches::<N>(folder, 1));
+    inbox
+}
+
+// FILES-101: `mv c c_old && mkdir -p c/in && echo > c/in/y.md` in one burst: the tree shows the
+// new folders, and they get their watches, so a later file in `c/in` shows too. Each file shows
+// within 2 seconds, a bound of a run: a run over it runs again.
+#[test]
+fn a_folder_moved_away_and_made_again_keeps_its_watch() {
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let root = repo(&format!("moved-watch-{run}"), &["c/in/x.md"]);
+        let mut inbox = watched_c::<2>(&root);
+        std::fs::rename(root.join("c"), root.join("c_old")).unwrap();
+        std::fs::create_dir_all(root.join("c/in")).unwrap();
+        std::fs::write(root.join("c/in/y.md"), "y\n").unwrap();
+        shows(&mut inbox, &["c/in/y.md", "c_old/in/x.md"])?;
+        watches::<2>(&root.join("c/in"), 2);
+        std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+        shows(&mut inbox, &["c/in/y.md", "c/in/z.md", "c_old/in/x.md"])
+    });
+}
+
+// FILES-101: `mv c tmp && mv tmp c`: `c` is the same folder on the disk, but the watcher drops the
+// watches of `c` and of the folders under it when `c` moves away; they get their watches again,
+// so a later file in `c/in` shows. Each file shows within 2 seconds, a bound of a run: a run over
+// it runs again.
+#[test]
+fn a_folder_moved_back_keeps_its_watch() {
+    let mut run = 0;
+    within_three_runs_now(|| {
+        run += 1;
+        let root = repo(&format!("back-{run}"), &["c/in/x.md"]);
+        let mut inbox = watched_c::<3>(&root);
+        std::fs::rename(root.join("c"), root.join("tmp")).unwrap();
+        std::fs::rename(root.join("tmp"), root.join("c")).unwrap();
+        std::fs::write(root.join("m.md"), "m\n").unwrap();
+        shows(&mut inbox, &["c/in/x.md", "m.md"])?;
+        watches::<3>(&root.join("c/in"), 2);
+        std::fs::write(root.join("c/in/z.md"), "z\n").unwrap();
+        shows(&mut inbox, &["c/in/x.md", "c/in/z.md", "m.md"])
+    });
+}
+
 // FILES-101, FILES-103: a folder that another takes the place of is walked whole: the files of a
 // folder renamed onto an empty one show at once, as a full walk shows them.
 #[test]
@@ -292,4 +431,44 @@ fn the_changed_view_asks_git_at_each_interval() {
 fn no_count_of_the_folders_without_a_limit() {
     let watching = Watching::new(fake::<4>(10));
     assert!(!watching.may_start_again(|| panic!("counted without a limit")));
+}
+
+// FILES-117, FILES-104: lost events hide the removals and the moves away for which the watcher
+// dropped watches, and `Watching` still lists those folders. The full walk after the loss watches
+// each of its folders again, once for each loss; a folder that kept its watch keeps one watch, so
+// the limit does not stop the watch.
+#[test]
+fn a_lost_event_watches_again_the_folders_whose_watch_went() {
+    let mut watching = Watching::new(fake::<7>(3));
+    let folders: BTreeSet<PathBuf> = ["/r", "/r/a", "/r/b"].into_iter().map(PathBuf::from).collect();
+    watching.follow(&folders, false);
+    with_fake::<7, _>(|f| {
+        f.watched.remove(Path::new("/r/a"));
+        f.events.as_ref().unwrap().send(Heard::Lost).unwrap();
+    });
+    assert!(matches!(watching.wait(Duration::from_secs(1)), Woke::Lost));
+    let (_, added) = watching.follow(&folders, false);
+    assert!(added.is_empty(), "only the folders of a full walk get their watches again: {added:?}");
+    let (msg, added) = watching.follow(&folders, true);
+    assert!(msg.is_none(), "{msg:?}");
+    assert_eq!((added.len(), with_fake::<7, _>(|f| f.watched.clone())), (3, folders.clone()));
+    let (_, again) = watching.follow(&folders, true);
+    assert!(again.is_empty(), "once for each loss: {again:?}");
+}
+
+// FILES-117: after a lost event the full walk gives the watch again to a folder whose watch the
+// watcher dropped while the source still listed it.
+#[test]
+fn the_full_walk_after_a_lost_event_watches_the_dropped_folders() {
+    let root = repo("renew", &["a.md", "src/main.rs"]);
+    let src = root.join("src");
+    let mut inbox = source(&root, Duration::from_millis(200), fake::<8>(1_000));
+    until(&mut inbox, WITHIN, |m| files(m).is_some());
+    let watched = || with_fake::<8, _>(|f| f.watched.contains(&src));
+    wait_until("the first follow watches src", watched);
+    with_fake::<8, _>(|f| {
+        f.watched.remove(&src);
+        f.events.as_ref().unwrap().send(Heard::Lost).unwrap();
+    });
+    wait_until("the full walk after the loss watches src again", watched);
 }

@@ -15,6 +15,7 @@ fn fix(k: &str) -> &'static str {
         "auto_recap" => "auto_recap is true or false",
         "profile_dirs" => "each line of [profile_dirs] is \"<folder>\" = \"<profile>\"",
         "profiles" => "each line of [profiles.<name>] is NAME = \"value\"",
+        "lsp" => "each [lsp.<lang>] has command, extensions and detect, lists of texts; on and off are lists of folders; options is a table of JSON values",
         _ => "fix the line by hand",
     }
 }

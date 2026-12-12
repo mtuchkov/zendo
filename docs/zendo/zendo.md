@@ -1,11 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "4"
 date: "2026-11-21"
 children:
   - "zendo-documents.md"
   - "panes/panes.md"
   - "notes.md"
+  - "notes-tables.md"
   - "notes-syntaxes.md"
   - "write.md"
   - "say.md"
@@ -14,6 +16,7 @@ children:
   - "find.md"
   - "find-preview.md"
   - "find-selection.md"
+  - "find-list.md"
   - "find-modes.md"
   - "find-ids.md"
   - "find-background.md"
@@ -24,6 +27,8 @@ children:
   - "notes-repo.md"
   - "length.md"
   - "files/files.md"
+  - "language-servers.md"
+  - "language-server-choice.md"
   - "work.md"
   - "claude.md"
   - "agent-env.md"
@@ -90,7 +95,7 @@ children:
   - "telemetry.md"
   - "internals/internals.md"
 level: "what zendo is, its parts, and the qualities that hold for all parts"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. Revision 2, from the user on 2026-11-21: zendo does not wait for Claude at the start, and the status bar shows when Claude does not answer (ZENDO-2 changed); the list of the documents moved to zendo-documents.md, to keep this document within two pages. Revision 3, from the user on 2026-11-30: zendo takes a folder for a git repository by the rules of git (ZENDO-8, ZENDO-9); the user approved these two requirements. Revision 4, from the user on 2026-12-10: each agent gets every feature that ACP and the agent allow, and each deviation is documented (ZENDO-10); the user approved this requirement."
+note: "Rewrite of the reference of zendo 0.9.1. Revision 2, from the user on 2026-11-21: zendo does not wait for Claude at the start, and the status bar shows when Claude does not answer (ZENDO-2 changed); the list of the documents moved to zendo-documents.md, to keep this document within two pages. Revision 3, from the user on 2026-11-30: zendo takes a folder for a git repository by the rules of git (ZENDO-8, ZENDO-9); the user approved these two requirements. Revision 4, from the user on 2026-12-10: each agent gets every feature that ACP and the agent allow, and each deviation is documented (ZENDO-10); the user approved this requirement. The user approved this document on 2026-12-11 in chat."
 ---
 
 # zendo

@@ -46,7 +46,9 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
     // The documents of the tabs, in the checkout of their session (TABS-19).
     let tab = |n: usize, d: &crate::setup::state::LastDoc| root.join(app.docs.files().worktree_of(n).unwrap_or_default()).join(&d.path);
     let tabs = app.docs.all_tabs().flat_map(|(n, tabs)| tabs.docs().iter().map(move |d| tab(n, d)));
-    let mut paths: Vec<PathBuf> = chips.chain(recent).chain(docs).chain(tabs).collect();
+    // The documents of the navigation history: a look tells which are gone (HIST-7).
+    let places = app.docs.all_tabs().flat_map(|(n, tabs)| tabs.history().places().0.iter().map(move |v| tab(n, &v.place)));
+    let mut paths: Vec<PathBuf> = chips.chain(recent).chain(docs).chain(tabs).chain(places).collect();
     paths.sort();
     paths.dedup();
     paths

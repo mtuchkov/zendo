@@ -2,8 +2,8 @@
 //! again from the block that it changed, and stops at the first block that is the same as before
 //! (DOC-15, DOC-16, DOC-18), or at the end of the screen and the margin, after which the blocks
 //! are not current (DOC-10, DOC-17); a resize wraps each block again, up to the limit. In a code
-//! file a block is a line (DOC-8). No block holds a highlight of code: the view takes it from its
-//! cache (DOC-3).
+//! file a block is a line, or a comment of documentation (DOC-8, FILES-125). No block holds a
+//! highlight of code but such a comment: the view takes it from its cache (DOC-3, ADR 0039).
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
@@ -55,6 +55,9 @@ mod code;
 mod notes;
 pub use notes::Annotation;
 
+#[path = "kept_docs.rs"]
+mod docs;
+
 #[path = "kept_offsets.rs"]
 mod offsets;
 #[cfg(test)]
@@ -99,7 +102,9 @@ impl Block {
     /// Whether the state at the start of the block is the one at the end of `before`: both are
     /// rendered, at any width, since the state does not depend on the width (DOC-17).
     fn follows(&self, before: &Block) -> bool {
-        self.known() && before.known() && self.at == before.end && self.fenced == before.fenced_end
+        // A block of a code file has the state of its kind (DOC-8).
+        let carried = !self.at.is_code();
+        self.known() && before.known() && (!carried || self.at == before.end) && self.fenced == before.fenced_end
     }
 
     /// Whether the block, at the line `line` of `src`, is the part `part` with the state `at` and
@@ -135,8 +140,8 @@ impl Spared for Block {
 /// The blocks of a document at a width.
 #[derive(Clone, Debug)]
 pub struct Kept {
-    /// The state of the parse at the start of the document. In a code file, each line is a block,
-    /// wrapped with no markup (DOC-8).
+    /// The state of the parse at the start of the document. In a code file, each line of code is a
+    /// block, wrapped with no markup (DOC-8).
     first: Parse,
     /// The language of a code file and the text of its lines in chunks, with the hash of each,
     /// made again for the chunks that a change touched, and the identity of the document, for the
@@ -175,12 +180,14 @@ pub struct Kept {
     /// The annotations above the blocks, and the changes of the lines so far (DOC-19, DOC-24).
     notes: notes::Notes,
     edits: u64,
+    /// The comments of documentation of a code file (FILES-119).
+    docs: docs::Docs,
 }
 
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         let first = Parse::start(skip_title).light();
-        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), fences: Vec::new(), offsets: Offsets::new(), pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0 }
+        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), fences: Vec::new(), offsets: Offsets::new(), pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0, docs: docs::Docs::default() }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
@@ -223,8 +230,10 @@ impl Kept {
         if self.rekeyed(&change, width, limit) {
             return;
         }
-        let owned = self.own_changed(&change);
+        let walked = self.widened(&change, &lines);
+        let owned = self.own_changed(&walked);
         self.shift_notes(&change, &lines);
+        self.shift_docs(&change, &lines);
         self.refence(&change, &lines);
         self.src.splice(change.same()..change.old_end, lines);
         self.rehash(&change);
@@ -232,9 +241,9 @@ impl Kept {
         let mut out = std::mem::take(&mut self.blocks);
         self.begin(out.len(), width != self.width);
         self.pass.owned = owned;
-        self.skim_before(&change);
+        self.skim_before(&walked);
         (self.width, self.changed) = (width, 0);
-        self.walk_change(&src, &change, &mut out, limit);
+        self.walk_change(&src, &walked, &mut out, limit);
         if limit.is_none() {
             self.rewrap(&src, &mut out, 0, usize::MAX);
         }
@@ -258,6 +267,7 @@ impl Kept {
     /// The walk from the block `from` of `out`, and the first block that is not current after it.
     fn resume(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, from: usize, limit: Option<usize>) -> Option<usize> {
         let stale = self.stale;
+        let from = self.comment_head(out, from);
         self.changed = self.changed.min(from);
         let first = self.walk_from(from);
         let (k, old) = match self.walk(src, change, out, from, limit) {

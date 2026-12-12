@@ -45,6 +45,9 @@ pub struct Driver {
     pub(super) passed: std::time::Duration,
     /// The time of the last message: a test sends no message before it (S81-84).
     pub(super) last: Option<std::time::Instant>,
+    /// The clock of the machine when a test stopped the clock of the driver: then only `pass`
+    /// moves it.
+    pub(super) frozen: Option<At>,
 }
 
 impl Driver {
@@ -58,13 +61,14 @@ impl Driver {
     /// `new` on the machine `machine` of the test: its fonts and its message board, as a start
     /// gets them from the system. The settings are read under the locks of the context (A3R-82).
     pub fn on_machine(config: Config, machine: crate::core::app::Machine) -> anyhow::Result<Self> {
-        let context = Context::new(config.root.clone());
+        // No rule of the global gitignore of the machine changes a test (TABS-22).
+        let context = Context { global_ignore: false, ..Context::new(config.root.clone()) };
         let user = crate::setup::config::layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
         crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
         let at = clock::now();
         let (app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = tokio::sync::mpsc::unbounded_channel();
-        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None };
+        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), passed: std::time::Duration::ZERO, last: None, frozen: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -131,6 +135,10 @@ impl Driver {
                 waiting.extend(crate::core::app::step::update(&mut self.app, msg, at));
             }
         }
+        // The language servers follow the model after its commands, as after a step of the loop
+        // (SUB-2); their events come through the inbox.
+        self.services
+            .servers(&crate::core::app::lsp::subs(&self.app).collect::<Vec<_>>());
     }
 
     /// One frame, at the time of now.
@@ -230,7 +238,7 @@ impl Driver {
         self.settle();
         let look = crate::core::app::sub::subscriptions(&self.app).into_iter().find_map(|sub| if let crate::core::app::Sub::Disk(look) = sub { Some(look) } else { None });
         if let Some(look) = look {
-            self.send(Msg::DiskSeen(Box::new(crate::docs::disk::look(&look))));
+            self.send(Msg::DiskSeen(Box::new(super::disk_look::look(&look))));
         }
     }
 
@@ -264,19 +272,6 @@ impl Driver {
     /// Take what the find service has now.
     pub fn poll_find(&mut self) {
         self.services.poll().into_iter().for_each(|msg| self.send(msg));
-    }
-
-    /// Wait until the walk and the search of the find panel end, at most 30 s, far above their
-    /// time; a test that waits longer fails, and says what it waited for.
-    pub fn settle_find(&mut self) {
-        self.settle();
-        let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while crate::core::app::find::find_list::finding(&self.app) {
-            assert!(std::time::Instant::now() < end, "not within 30 s: the end of the walk and the search of the find panel");
-            if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
-                self.send(msg);
-            }
-        }
     }
 
     pub fn edge_scroll(&mut self) {

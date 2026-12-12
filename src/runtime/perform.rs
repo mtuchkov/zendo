@@ -1,11 +1,9 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
-
 use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own, Setting};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
-
 use super::perform_files as files;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
@@ -27,11 +25,13 @@ pub struct Context {
     pub decor: std::sync::Arc<std::sync::Mutex<crate::text::decor::Decor>>,
     /// A file longer than this opens from its windows, not read whole (A6b draft); a test lowers it.
     pub large: u64,
+    /// The global gitignore of the user counts for the tab colors (TABS-22); a test driver: off.
+    pub global_ignore: bool,
 }
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: crate::text::windows::BUDGET }
+        Self { locks: root.join(".zendo").join("locks"), root, opener: crate::text::clipboard::open_outside, placed: Default::default(), decor: Default::default(), large: crate::text::windows::BUDGET, global_ignore: true }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -141,7 +141,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         }
         // The program gives a look and a scan to their sources (`Executor::run`); the driver of the
         // tests, which has no source thread, does them here.
-        Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(disk::look(&look)))],
+        Cmd::LookAtDisk(look) => vec![Msg::DiskSeen(Box::new(super::disk_look::look(&look)))],
         Cmd::LoadStructure { root } => vec![Msg::StructureLoaded(Box::new(disk::load_structure(&root)))],
         Cmd::HashFiles { ticket, root, known } => vec![Msg::FilesMarked { ticket, marks: disk::changed_files(&root, &context.locks, &known) }],
         Cmd::HashNote { body } => vec![Msg::NoteHashed { hash: crate::docs::notes::hash_text(&body), body }],
@@ -175,7 +175,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
         }
-        Cmd::Board(crate::core::board_link::Cmd { dir, at, asks, .. }) => vec![Msg::Board(Box::new(board(&dir, at, asks)))],
+        Cmd::Board(crate::core::board_link::Cmd { dir, at, asks, .. }) => vec![Msg::Board(Box::new(super::perform_board::board(&dir, at, asks)))],
         Cmd::LookAtFonts { dirs, recipes, terminal } => vec![fonts_seen(&dirs, &recipes, &terminal)],
         Cmd::SetFont { recipes, terminal, family, name } => {
             let result = set_font(&context.locks, &recipes, &terminal, &family);
@@ -187,6 +187,8 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::ApiFound { names: find(names), hints: find(hints) }]
         }
         Cmd::CheckApi(api) => vec![Msg::ApiChecked(Some(api).filter(crate::agent::api::Api::usable))],
+        Cmd::Lsp(command) => super::lsp_servers::perform(command),
+        Cmd::TabsWhose { session, ticket, files } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
         Cmd::AskApi { api, question, prompt, image } => {
             let result = crate::agent::api::ask(&api, &question, &prompt, image.as_deref());
             vec![Msg::ApiAnswer { question, result }]
@@ -215,32 +217,6 @@ fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path:
     let user = config::layers::load_in(locks, config, layers).cfg;
     let (keys, problems) = user.keymap_in(locks);
     KeysNow { path, keys, problems, file: user.keymap.clone() }
-}
-
-/// Do what the model asks of the journal of the message board, in its order, and read the
-/// journal from the place `at` that the model read to (ADR 0021).
-fn board(dir: &std::path::Path, at: (u64, u64), asks: Vec<crate::core::app::BoardAsk>) -> crate::core::app::BoardNews {
-    use crate::core::app::BoardAsk;
-    use crate::board::{How, Journal};
-    let journal = Journal::at(dir);
-    let mut won = Vec::new();
-    for ask in asks {
-        match ask {
-            // The read at the end is the poll.
-            BoardAsk::Poll => {}
-            BoardAsk::Claim(claims) => {
-                let mine = |(session, ids): (usize, Vec<String>)| (session, ids.into_iter().filter(|id| journal.claim(id, session, How::Delivered)).collect::<Vec<_>>());
-                won.extend(claims.into_iter().map(mine).filter(|(_, ids)| !ids.is_empty()));
-            }
-            BoardAsk::Append(events) => drop(journal.append(&events)),
-            BoardAsk::Land { session, ids } => journal.land(&ids, session),
-            BoardAsk::Unbeat => journal.unbeat(std::process::id()),
-        }
-    }
-    let (file, len) = journal.stamp();
-    let reset = file != at.1 || len < at.0;
-    let (lines, offset) = journal.read_from(if reset { 0 } else { at.0 });
-    crate::core::app::BoardNews { file, offset, reset, lines, won, again: Vec::new() }
 }
 
 /// The fonts on the machine, and the recipe of the terminal (FONT-34).

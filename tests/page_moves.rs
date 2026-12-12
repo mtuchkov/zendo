@@ -549,6 +549,7 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
     }
     let made = a.docs.writer().geometries();
     key(&mut a, KeyCode::Char('g'));
+    key(&mut a, KeyCode::Char('g'));
     let made = a.docs.writer().geometries() - made;
     let read = landed(&mut a);
     key(&mut a, KeyCode::Char('i'));
@@ -557,7 +558,7 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
     (vec![read, write], made)
 }
 
-// DOC-4, DOC-25, BUDGET-1 (C5, D27-5): `g` right after a step to a line far down makes at most one
+// DOC-4, DOC-25, BUDGET-1 (C5, D27-5): `g g` (HIST-5) right after a step to a line far down makes at most one
 // geometry, and lands on the line and the row of `g` after page ups to the top, in read mode and
 // after `i` in write mode (A6R-10: the count of geometries is a bound, not an exact number).
 #[tokio::test]

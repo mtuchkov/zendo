@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "2"
 date: "2026-11-30"
 parent: "zendo.md"
 prev: "panes/panes.md"
-next: "notes-syntaxes.md"
+next: "notes-tables.md"
 level: "the note pane: read mode and write mode"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30."
+note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of NOTE-5, 6, 17 and 18 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 2 adds NOTE-36, whose text the user gave on 2026-11-30. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Notes
@@ -27,7 +28,8 @@ the chat. Every key comes from the keymap
 
 `ctrl-shift-s` or `alt-s` asks the agent to write an idea into the note: see [Say it here](say.md).
 
-Tables show with solid borders and fit the pane. The body rows of a table alternate two backgrounds
+Tables show with solid borders and fit the pane; zendo reads the table forms of pandoc too
+([Tables](notes-tables.md)). The body rows of a table alternate two backgrounds
 of the same tone: the page color and a color a small step from it. Code blocks and front matter show with syntax
 colors: `sh`, `rust`, `java`, `python`, `go`, `yaml` and `json` are on; other languages are plugins, and
 [Syntaxes](notes-syntaxes.md) says how zendo gets them.

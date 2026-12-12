@@ -45,6 +45,7 @@ static PYTHON: LazyLock<Regex> = LazyLock::new(|| re(r#""([^"]+)", line (\d+)"#)
 static PATH: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"([\w.\-+@~/]+)({REF})?")));
 static TARGET: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^(.+?)({REF})?$")));
 static DIGITS: LazyLock<Regex> = LazyLock::new(|| re(r"\d+"));
+static NAME: LazyLock<Regex> = LazyLock::new(|| re(r"\[(?:`?([A-Za-z_][\w:]*(?:\(\))?!?)`?|[^\]\[]*)\](?:\(([^)\s]*)\))?"));
 
 /// The candidate links that cover the char `col` of `text`, best first.
 pub fn links_at(text: &str, col: usize) -> Vec<Found> {
@@ -184,6 +185,21 @@ fn line_ref(r: &str) -> (Option<u32>, Option<u32>) {
 
 fn path(p: &str, line: Option<u32>, col: Option<u32>) -> Target {
     Target::Path { path: p.to_string(), line, col }
+}
+
+/// A link to a name in a comment of documentation, `[Note]`, `` [`Note`] `` or
+/// `[the note](crate::Note)`, at the char `col` of `text`: the char where the name starts, where a
+/// language server finds its definition (FILES-122). A link to a web address or a path is no link
+/// to a name.
+pub fn name_at(text: &str, col: usize) -> Option<usize> {
+    let chars = |b: usize| text[..b].chars().count();
+    let found = NAME.captures_iter(text).find(|c| c.get(0).is_some_and(|m| (chars(m.start())..chars(m.end())).contains(&col)))?;
+    let name = match found.get(2) {
+        Some(target) if target.as_str().contains(['/', '.', '#']) => return None,
+        Some(target) if !target.as_str().is_empty() => target,
+        _ => found.get(1)?,
+    };
+    Some(chars(name.start()))
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ pub(super) fn code_pieces(logicals: &[Logical], open: Option<&Fence>) -> (Pieces
     let mut out = front_pieces(logicals);
     let mut put = |idx: &mut dyn Iterator<Item = usize>, rows: Option<Rows>| out.extend(idx.zip(rows.into_iter().flatten()));
     let n = logicals.len();
-    let is_fence = |k: &usize| !logicals[*k].verbatim && logicals[*k].text.trim_start().starts_with("```");
+    let is_fence = |k: &usize| !logicals[*k].verbatim && super::fence::is_fence(&logicals[*k].text);
     let mut first = open.cloned();
     let mut at = 0;
     loop {
@@ -51,8 +51,12 @@ pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
 }
 
 /// The lines `src` of a code file: their rows as in the render of the whole file, with no
-/// highlight, which the view takes from its cache (DOC-3, DOC-8, DOC-16).
+/// highlight, which the view takes from its cache (DOC-3, DOC-8, DOC-16); the lines of a comment of
+/// documentation as one text of markdown (FILES-119, FILES-125).
 pub(super) fn code_lines(src: &[(String, Mark)], width: usize, at: Parse) -> (Inked, Parse) {
+    if at.doc.is_some() {
+        return super::doc_comment::render(src, width, at);
+    }
     let lines: Vec<String> = src.iter().map(|(l, _)| l.clone()).collect();
     (crate::text::code::rows(&lines, None, width), at)
 }

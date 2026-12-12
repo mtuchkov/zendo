@@ -23,6 +23,19 @@ pub fn wait_for<T>(what: &str, mut attempt: impl FnMut() -> Result<T, String>) -
     }
 }
 
+/// `wait_for` in a task: it awaits 10 ms between the tries, so that the other tasks of the runtime
+/// of the test run.
+pub async fn wait_for_async<T>(what: &str, mut attempt: impl FnMut() -> Result<T, String>) -> T {
+    let end = Instant::now() + WITHIN;
+    loop {
+        match attempt() {
+            Ok(done) => return done,
+            Err(told) => assert!(Instant::now() < end, "not within {WITHIN:?}: {what}\n{told}"),
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 /// Waits until `done` holds, trying again each 10 ms, at most `WITHIN`; the failure names `what`.
 pub fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     wait_for(what, || if done() { Ok(()) } else { Err(String::new()) });

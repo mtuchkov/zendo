@@ -139,7 +139,7 @@ fn without(now: Instant, stalled: Duration) -> Instant {
 /// The time that this thread waited for a CPU since it started, as Linux counts it; none where
 /// the system does not tell it.
 #[cfg(test)]
-fn stalled() -> Duration {
+pub(crate) fn stalled() -> Duration {
     wait_of(&std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default())
 }
 

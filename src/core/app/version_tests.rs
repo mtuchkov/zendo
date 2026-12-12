@@ -59,3 +59,13 @@ fn a_rename_of_a_folder_changes_the_last_documents_under_it() {
     let last = |n: usize| app.state.session_docs.get(&n).map(|d| d.path.clone());
     assert_eq!((last(0).as_deref(), last(1).as_deref()), (Some("docs/g/a.md"), Some("docs/fx/a.md")));
 }
+
+// TABS-14, B4A-1: the checkout of a session holds a file also when its path goes through `.` or
+// `..`: the path names the file.
+#[test]
+fn a_checkout_holds_a_path_through_dot_dot() {
+    let mut app = crate::core::app::new::tests::app();
+    app.cfg.root = PathBuf::from("/r");
+    assert!(holds(&app, 0, Path::new("/r/docs/../docs/a.md")));
+    assert!(holds(&app, 0, Path::new("/r/docs/./a.md")));
+}

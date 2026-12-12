@@ -1,7 +1,6 @@
-//! The target of a link on the disk (docs/zendo/panes/links.md, ADR 0031): the parser gives the
-//! candidates at the cursor, and the first whose target exists opens: a file, a note, a heading of
-//! a markdown file, a web address. The runtime calls this; the core reads no file.
-use crate::text::link_ref::{Found, Target};
+//! The target of a link (docs/zendo/panes/links.md, ADR 0031): what a link opens, where its targets
+//! are, and the headings of a markdown text. The parser gives the candidates at the cursor, and the
+//! runtime opens the first whose target exists (`runtime::link_resolve`); the core reads no file.
 use std::path::{Path, PathBuf};
 
 /// What a link opens.
@@ -23,45 +22,9 @@ pub struct Bases<'a> {
     pub doc: Option<&'a Path>,
 }
 
-/// The first candidate whose target exists: a path in the first folder that has it, a note, a
-/// heading, a web address. Where none exists, the target of the first explicit link is missing
-/// (LINK-3, LINK-7, LINK-11, JUMP-3).
-pub fn resolve(found: &[Found], b: &Bases) -> Option<Opening> {
-    let hit = found.iter().find_map(|f| match &f.target {
-        Target::Url(u) => Some(Opening::Url(u.clone())),
-        Target::Note(n) => note_file(b.notes, n).map(|p| Opening::File(p, None)),
-        Target::Path { path, line, .. } => find_file(path, b.dirs, b.home).map(|p| Opening::File(p, *line)),
-        Target::Heading { path, slug } => {
-            let p = if path.is_empty() { b.doc.map(Path::to_path_buf) } else { find_file(path, b.dirs, b.home) }?;
-            heading_line(&p, slug).map(|l| Opening::File(p, Some(l)))
-        }
-    });
-    hit.or_else(|| found.iter().find(|f| f.explicit).map(|f| Opening::Missing(label(&f.target))))
-}
-
-/// The line, from 1, of the heading of the markdown `file` with the slug, as GitHub finds it: a
-/// second heading of the same name has `-1`, `%20` is a space; a `#` line in a code block or in the
-/// front matter is none (JUMP-3).
-fn heading_line(file: &Path, slug: &str) -> Option<u32> {
-    if file.extension().is_none_or(|e| e != "md") {
-        return None;
-    }
-    let want = slug.replace("%20", "-");
-    let text = std::fs::read_to_string(file).ok()?;
-    let mut seen = std::collections::HashMap::<String, usize>::new();
-    let line = headings(&text).find_map(|(i, h)| {
-        let base = crate::text::link_ref::slug(h);
-        let n = seen.entry(base.clone()).or_default();
-        let s = if *n == 0 { base } else { format!("{base}-{n}") };
-        *n += 1;
-        (s == want).then_some(i)
-    })?;
-    Some(line as u32 + 1)
-}
-
 /// The headings of a markdown text, by line index, without the `#` marks around them; not in a
 /// code block or in the front matter.
-fn headings(text: &str) -> impl Iterator<Item = (usize, &str)> {
+pub fn headings(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let front = if text.starts_with("---\n") { text.lines().skip(1).position(|l| l == "---").map_or(0, |e| e + 2) } else { 0 };
     let mut fence: Option<&str> = None;
     text.lines().enumerate().skip(front).filter_map(move |(i, l)| {
@@ -76,34 +39,3 @@ fn headings(text: &str) -> impl Iterator<Item = (usize, &str)> {
         (fence.is_none() && mark.is_none() && h.len() < t.len() && h.starts_with(' ')).then(|| (i, h.trim().trim_end_matches('#')))
     })
 }
-
-/// The file of a path: from home, absolute, or in the first base that has it.
-fn find_file(path: &str, bases: &[PathBuf], home: Option<&Path>) -> Option<PathBuf> {
-    let p = match path.strip_prefix("~/") {
-        Some(rest) => vec![home?.join(rest)],
-        None if Path::new(path).is_absolute() => vec![PathBuf::from(path)],
-        None => bases.iter().map(|b| b.join(path)).collect(),
-    };
-    p.into_iter().find(|p| p.is_file())
-}
-
-/// The note whose file name ends with `name` (NOTE-11), the first by name. A backup `name~~` of
-/// zendo is no note (WRITE-24, S73-4).
-fn note_file(notes: &Path, name: &str) -> Option<PathBuf> {
-    let mut all: Vec<PathBuf> = std::fs::read_dir(notes).ok()?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| !crate::atomic::is_backup(p)).collect();
-    all.sort();
-    all.into_iter().find(|p| p.is_file() && p.file_stem().is_some_and(|s| s.to_string_lossy().ends_with(name)))
-}
-
-fn label(t: &Target) -> String {
-    match t {
-        Target::Url(u) => u.clone(),
-        Target::Note(n) => format!("[[{n}]]"),
-        Target::Path { path, .. } => path.clone(),
-        Target::Heading { path, slug } => format!("{path}#{slug}"),
-    }
-}
-
-#[cfg(test)]
-#[path = "link_find_tests.rs"]
-mod tests;

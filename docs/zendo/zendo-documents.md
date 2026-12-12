@@ -1,10 +1,11 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "1"
 date: "2026-11-21"
 parent: "zendo.md"
 level: "the list of the documents of the specification, with the topic of each"
-note: "Split from zendo.md on 2026-11-21, on the request of the user, to keep each document within two pages. It holds no requirement."
+note: "Split from zendo.md on 2026-11-21, on the request of the user, to keep each document within two pages. It holds no requirement. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Documents of the specification
@@ -16,6 +17,7 @@ part of zendo.
 | -------------------------------------------- | ------------------------------------------------------------- |
 | [Panes and layouts](panes/panes.md)          | The panes, the two layouts, resizing, hiding; text selection; keys, hints and help |
 | [Notes](notes.md)                            | The note pane: read mode and write mode                       |
+| [Tables](notes-tables.md)                    | Pipe tables and pandoc tables |
 | [Write mode](write.md)                       | The live view, hard wrap, the cursor between modes            |
 | [Say it here](say.md)                        | `ctrl-shift-s`: the agent writes an idea at a place in the note |
 | [Notes list and search](notes-list.md)       | Titles, tags, links, the notes list, search                   |
@@ -25,6 +27,7 @@ part of zendo.
 | [Find](find.md)                              | `alt-/`: recent files, search                                 |
 | [Find: preview](find-preview.md)             | preview, keys                                                 |
 | [Find: selection](find-selection.md)         | selection as query                                            |
+| [Find: mouse and pages](find-list.md)        | Click, wheel, `PageUp`/`PageDown`              |
 | [Find: modes](find-modes.md)                 | Notes, Docs, Code and All modes; `tab`; the `/` key           |
 | [Find: tags and IDs](find-ids.md)            | `#`: tags and requirement IDs in docs and code                |
 | [Find: background](find-background.md)       | search off the UI thread with the ripgrep crates; All merge   |
@@ -35,6 +38,8 @@ part of zendo.
 | [Notes repo](notes-repo.md)                  | Notes in a private git repo, in sync between machines         |
 | [Length](length.md)                          | The word limit, the red area, the split with Claude            |
 | [File tree](files/files.md)                  | The files of the repository and their views                   |
+| [Language servers](language-servers.md)      | Plug-ins, server life, failures |
+| [The choice of a language server](language-server-choice.md) | Init and doctor |
 | [Work, delta and recaps](work.md)            | Visits that count, the delta pane, recaps                     |
 | [Claude](claude.md)                          | The connection to Claude, edits                               |
 | [Agent environment](agent-env.md)            | The environment of the agents: its sources, `.envrc`, worktrees |
@@ -51,14 +56,14 @@ part of zendo.
 | [Sessions](sessions.md)                      | Claude Code sessions in the background, more than one at a time |
 | [Hand-off during a turn](handoff.md)         | `ctrl-o` while the chat answers: wait, or stop and continue    |
 | [Claude Code messages in the chat](cli-messages.md) | The prompts and answers of a running Claude Code session in its chat |
-| [Activity of a Claude Code session](cli-activity.md) | The status line, steps, checklist and questions of a Claude Code session in its chat, from its hooks |
+| [Activity of a Claude Code session](cli-activity.md) | Status line, steps, checklist and questions of a Claude Code session, from its hooks |
 | [Codex in its terminal](codex-cli.md) | `ctrl-o` with Codex: `codex resume` in a terminal of zendo, its state from the terminal |
-| [Back to the agent](back-to-the-agent.md) | A quiet Claude Code session that the user left goes back to the chat agent through ACP |
+| [Back to the agent](back-to-the-agent.md) | A quiet Claude Code session goes back to the chat agent through ACP |
 | [zendo session](zendo-session.md)            | What a zendo session is, its id, and what zendo tells its agent |
 | [Message board](board.md)                    | The emergency channel between zendo sessions: channels, questions, tasks, limits |
 | [Posts](board-posts.md)                      | Posts about shared resources to all sessions of the machine   |
 | [Leases](board-leases.md)                    | The lease of a post, its age, the restart, and the tombstone of a dead post |
-| [Watch the board](board-watch.md)            | `zendo board watch`: the messages of a session during its turn, for the Monitor of Claude Code |
+| [Watch the board](board-watch.md)            | `zendo board watch`: messages during a turn, for the Monitor of Claude Code |
 | [Chat](chat.md)                              | The chat input: chips, attachments, `@` file suggestions        |
 | [Model and effort](chat-settings.md)          | `/model` and `/effort`: the settings of the agent session from the chat input |
 | [Chips of the chat input](chat-chips.md)     | The chip window, images                                        |
@@ -71,7 +76,7 @@ part of zendo.
 | [A status line that is alive](live-status.md) | The thought, the waits of the agent, and the pulse in the status line |
 | [Interactivity of the chat](interactivity.md) | Steer a turn, open a step, the next question, the mode |
 | [Background processes](background.md)        | That background processes of the agent still run, which ones, their end, their stop |
-| [Terminal](terminal/terminal.md)             | Shell blocks in the chat, the `F5` and `[>]` terminals in the chat pane, their output for the agent |
+| [Terminal](terminal/terminal.md)             | Shell blocks, the `F5` and `[>]` terminals, their output for the agent |
 | [Attention](attention.md)                    | The bell and the blinking button when a turn ends; `[sound]`   |
 | [Project structure](project-structure.md)    | `project-structure.toml`: use and repair                      |
 | [Commands](cli/cli.md)                       | Install, `zendo setup`, `zendo init`, `zendo doctor`, `zendo upgrade` |
@@ -81,8 +86,8 @@ part of zendo.
 | [Tips](tips.md)                              | The tip menu at start and the tip in the status bar              |
 | [Failure default](failures.md)               | What zendo does when a dependency fails, for every feature       |
 | [Responsiveness of actions](responsiveness.md) | The time that the user waits for the result of each action, measured in one place |
-| [Telemetry log](telemetry.md)                | The events of the actions in rolling files in the data folder, for a later analytics service |
-| [Internals of the TUI](internals/internals.md) | The core and the runtime of the TUI: one specification for each chapter of the zendo book |
+| [Telemetry log](telemetry.md)                | The events of the actions in rolling files, for later analytics |
+| [Internals of the TUI](internals/internals.md) | The core and the runtime: one specification per chapter of the book |
 | [The tea demo](tea-demo/tea-demo.md)                 | `zendo tea-demo`: the example of the architecture of the book |
 | [Visual evidence](visual-evidence.md) | Snapshots of the screen, and pictures of each change |
 | [Visual evidence: the pictures](visual-evidence-pictures.md) | What one picture holds |

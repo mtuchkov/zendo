@@ -18,6 +18,17 @@ pub struct Annotated {
     pub annotations: Vec<Annotation>,
 }
 
+/// The comments of documentation of the code file `path` from its language server: their lines in
+/// the version `version` of the text that the server read, or none, which clears them, and the
+/// rows of the view from the top that must be current (DOC-10, FILES-119, FILES-120).
+#[derive(Clone, Debug)]
+pub struct Comments {
+    pub path: std::path::PathBuf,
+    pub version: Option<u64>,
+    pub lines: Vec<std::ops::Range<usize>>,
+    pub rows: std::ops::Range<usize>,
+}
+
 /// What new annotations changed in the rows of the body: the old row after each annotation that
 /// changed its size and the rows that it gained (DOC-21); and the key of the rows before and now,
 /// when read mode made its rows again.
@@ -48,6 +59,17 @@ impl Document {
     pub(in crate::core::editor) fn annotate(&mut self, annotations: Vec<Annotation>) -> Moved {
         let shifts = self.kept.annotate(annotations);
         self.reannotated(shifts)
+    }
+
+    /// The comments of documentation `comments`: their lines render again up to the end of the rows
+    /// that must be current, and read mode makes its rows again (FILES-119, FILES-124).
+    pub(in crate::core::editor) fn comment(&mut self, comments: Comments) -> Moved {
+        let head = self.head.len();
+        let rows = comments.rows.start.saturating_sub(head)..comments.rows.end.saturating_sub(head);
+        if !self.kept.comment(comments.lines, comments.version, Some(rows)) {
+            return Moved::default();
+        }
+        self.reannotated(Vec::new())
     }
 
     /// The annotations changed, and moved the rows by `shifts`: read mode makes its rows again,

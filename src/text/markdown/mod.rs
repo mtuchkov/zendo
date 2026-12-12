@@ -5,6 +5,7 @@
 mod blocks;
 mod change;
 mod code;
+mod doc_comment;
 mod fence;
 mod inline;
 mod kept;
@@ -14,6 +15,12 @@ mod split;
 pub(crate) use split::{rendered, renders};
 mod starts;
 mod table;
+mod table_dash;
+mod table_draw;
+mod table_find;
+mod table_grid;
+mod table_line;
+pub(crate) use table_line::table_line;
 mod themed;
 mod wrap;
 

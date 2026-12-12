@@ -2,6 +2,7 @@
 //! and closes, steps through its modes and rows, and asks the worker for the query (ADR 0017). The
 //! parent makes the lists from the documents, loads the preview, and gives back the screen that
 //! the panel stood over (COMP-7).
+use super::find_symbols::{Ask as SymbolsAsk, Msg as SymbolsMsg, Symbols};
 use super::{Find, FindItem, FindMode};
 use crate::core::app::{FindCmd, Note, Ticket};
 use crate::docs::grep::{self, Ask};
@@ -11,16 +12,25 @@ use std::path::PathBuf;
 #[derive(Debug)]
 pub enum Msg {
     /// The panel opens with the query `seed`, the ID forms `patterns`, the folders `roots` to walk
-    /// with the notes folders,
-    /// the folder of the syntax plugins `plugins`, and the config file and the profile of the
-    /// settings (FIND-1, FIND-34, FIND-39, FIND-57).
-    Open { seed: String, patterns: Vec<regex::Regex>, roots: (Vec<PathBuf>, Vec<PathBuf>), plugins: PathBuf, settings: (PathBuf, crate::setup::config::layers::Sources) },
+    /// with the notes folders, the folder of the syntax plugins `plugins`, and the config file and
+    /// the profile of the settings (FIND-1, FIND-34, FIND-39, FIND-57); from code, in its Symbols
+    /// tab (NAV-29).
+    Open { seed: String, patterns: Vec<regex::Regex>, roots: (Vec<PathBuf>, Vec<PathBuf>), plugins: PathBuf, settings: (PathBuf, crate::setup::config::layers::Sources), symbols: Option<Box<Symbols>> },
     /// `esc`: the panel closes.
     Close,
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
     Mode { back: bool },
     /// The next or the previous row.
     Move { down: bool },
+    /// The selection moves by this many rows, within the list: the wheel, a click.
+    Step(isize),
+    /// `PageUp` or `PageDown`: the selection moves by a page of the `rows` that the list shows
+    /// (FIND-80).
+    Page { down: bool, rows: usize },
+    /// The symbols of the project that the server gave for the latest query (NAV-29).
+    Symbols(Vec<crate::lsp::client::Symbol>),
+    /// `[deps]`: the symbols of the dependencies on or off (NAV-37).
+    Deps,
     /// `[.*]`: the regular expression on or off (FIND-44).
     Regex,
     /// The order button or `list.sort`: the other order (FIND-59).
@@ -72,38 +82,37 @@ pub enum Out {
     Recent(PathBuf),
     /// What a key did in the query.
     Typed(crate::text::field::Typed),
+    /// Ask the server for the symbols of the project (NAV-29, NAV-37).
+    Symbols(SymbolsAsk),
 }
 
 impl Find {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Open { seed, patterns, roots: (roots, notes), plugins, settings: (config, layers) } => {
-                self.query.set(&seed);
-                (self.mode, self.id_patterns, self.roots) = (FindMode::Docs, patterns, (roots.clone(), notes.clone()));
-                self.forget_walk();
-                self.search_for(None, false);
-                (self.order, self.switched) = (self.rules.order(), false);
-                self.opened += 1;
-                let mut out = vec![Out::Cmd(FindCmd::Walk { roots, notes, plugins, config, layers, open: self.opened })];
-                out.extend(self.run());
-                out
-            }
+            Msg::Open { seed, patterns, roots, plugins, settings, symbols } => self.open((&seed, patterns), (roots, plugins, settings), symbols.map(|tab| *tab)),
             Msg::Close => self.close(),
             Msg::Mode { back } => {
                 // The list of the new mode fills its page in dir (`listed`, FIND-75); a page that
                 // the old mode asked for stops and selects nothing in the new one.
-                (self.mode, self.sel, self.page_after) = (self.mode.step(back), 0, None);
+                (self.mode, self.sel, self.page_after) = (self.mode.step_in(back, FindMode::order(self.symbols.is_some())), 0, None);
                 self.leave_mode().into_iter().chain([Out::List]).collect()
             }
-            Msg::Move { down } => {
-                let last = (self.items.len() + usize::from(self.more())).saturating_sub(1);
-                self.sel = if down { (self.sel + 1).min(last) } else { self.sel.saturating_sub(1) };
-                self.preview_next()
+            Msg::Move { down } => self.step(if down { 1 } else { -1 }),
+            Msg::Step(by) => self.step(by),
+            Msg::Page { down, rows } => self.step(self.page(down, rows)),
+            Msg::Symbols(rows) => {
+                self.tab(SymbolsMsg::Came(rows));
+                vec![Out::List]
             }
+            // `[deps]` stands only in the Symbols tab (NAV-37).
+            Msg::Deps if self.mode == FindMode::Symbols => self.tab(SymbolsMsg::Deps).into_iter().collect(),
+            Msg::Deps => Vec::new(),
             Msg::Regex => {
                 self.regex = !self.regex;
                 self.run()
             }
+            // The Symbols tab has no order: the key changes nothing there (NAV-30).
+            Msg::Sort if self.mode == FindMode::Symbols => Vec::new(),
             Msg::Sort => self.sort(self.order.other()),
             Msg::More if self.on_more() => self.open_more(),
             Msg::More => Vec::new(),
@@ -165,10 +174,11 @@ impl Find {
         self.preview_next()
     }
 
-    /// `esc`: the panel closes, the search stops, and the files and the matches go (FIND-12; ADR 0038).
+    /// `esc`: the panel closes, the search stops, and the files, the matches and the Symbols tab go
+    /// (FIND-12, NAV-34; ADR 0038).
     fn close(&mut self) -> Vec<Out> {
         self.seq += 1;
-        (self.items, self.running) = (Vec::new(), false);
+        (self.items, self.running, self.symbols) = (Vec::new(), false, None);
         self.forget_walk();
         let mut out = vec![Out::Back, Out::Cmd(FindCmd::Close { seq: self.seq })];
         out.extend(self.preview_next());
@@ -182,18 +192,22 @@ impl Find {
         // The row that searches more stays selected when the list grows (FIND-70); below no row it
         // is the first row, and the first file takes its place.
         let on_more = self.on_more() && !self.items.is_empty();
+        let symbols = self.mode == FindMode::Symbols;
+        let items = if symbols { self.symbol_items() } else { items };
         (self.counts, self.cut, self.items) = (counts, cut, items);
         let last = (self.items.len() + usize::from(self.more())).saturating_sub(1);
         self.sel = if on_more { last } else { self.sel.min(last) };
         self.select_page(!wanted.is_empty());
         let wanted: Vec<PathBuf> = wanted.into_iter().filter(|path| self.asked.insert(path.clone())).collect();
         let titles = (!wanted.is_empty()).then_some(Out::Titles(wanted));
-        titles.into_iter().chain(self.preview_next()).chain(self.fill_mode()).collect()
+        // The Symbols tab has no pages of dir.
+        let fill = if symbols { Vec::new() } else { self.fill_mode() };
+        titles.into_iter().chain(self.preview_next()).chain(fill).collect()
     }
 
     /// The preview follows the selected row: the file is read, and the last preview shows until
     /// it comes. No row: no preview.
-    fn preview_next(&mut self) -> Vec<Out> {
+    pub(in crate::core::app::find::model) fn preview_next(&mut self) -> Vec<Out> {
         // The size of the preview comes with the first fit of the screen: the read waits for it.
         let Some(size) = self.size else { return Vec::new() };
         let wanted = self.items.get(self.sel).map(|item| (item.path.clone(), item.snippets.first().map_or(0, |s| s.line)));
@@ -215,14 +229,15 @@ impl Find {
 
     /// The search by path now, the search in the text on the worker; a regular expression that
     /// does not compile keeps the results of the last valid query (FIND-37, FIND-46).
-    fn run(&mut self) -> Vec<Out> {
+    pub(in crate::core::app::find::model) fn run(&mut self) -> Vec<Out> {
+        let symbols = self.tab(SymbolsMsg::Query(self.query.trim().to_string()));
         let ask = self.ask();
         self.bad_regex = matches!(&ask, Some(Ask::Text { query, regex: true }) if regex::Regex::new(query).is_err());
         if self.bad_regex {
-            return Vec::new();
+            return symbols.into_iter().collect();
         }
         let blank = self.query.trim().is_empty();
-        self.search(ask, blank)
+        symbols.into_iter().chain(self.search(ask, blank)).collect()
     }
 
     /// Search for `ask` from the first row; `blank`: the query is empty.

@@ -125,3 +125,13 @@ fn col_at_finds_the_char_under_the_pointer() {
     assert_eq!(col_at("日本語", 2), 1, "a wide char takes two columns");
     assert_eq!(col_at("", 3), 0);
 }
+
+// NAV-1: the char under a column of a row; none past the end of its text, where `col_at` clamps.
+#[test]
+fn the_char_at_a_column_is_none_past_the_end() {
+    assert_eq!(char_at("ab 漢c  ", 0), Some(0));
+    assert_eq!(char_at("ab 漢c  ", 4), Some(3), "a wide char takes two columns");
+    assert_eq!(char_at("ab 漢c  ", 5), Some(4));
+    assert_eq!(char_at("ab 漢c  ", 6), None, "the spaces at the end are no text");
+    assert_eq!(col_at("ab 漢c  ", 9), 4, "`col_at` clamps to the last char");
+}

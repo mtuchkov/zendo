@@ -14,13 +14,15 @@ struct Change {
     value: Option<toml::Value>,
 }
 
-fn table(cfg: &UserConfig) -> toml::Table {
-    toml::Table::try_from(cfg).unwrap_or_default()
+/// The settings as TOML; an error that says why where they have no TOML form, as a JSON null in
+/// the options of a server (FAIL-2).
+fn table(cfg: &UserConfig) -> Result<toml::Table, String> {
+    toml::Table::try_from(cfg).map_err(|e| format!("the settings have no TOML form: {e}"))
 }
 
 /// A copy of `cfg`, to compare with after a change.
 pub fn copy(cfg: &UserConfig) -> UserConfig {
-    toml::Value::Table(table(cfg)).try_into().unwrap_or_default()
+    table(cfg).ok().and_then(|t| toml::Value::Table(t).try_into().ok()).unwrap_or_default()
 }
 
 /// `a` and `b` are the same value. A `nan` is equal to a `nan`, also in a list and in a table, so
@@ -64,16 +66,16 @@ fn changes(old: &toml::Table, new: &toml::Table, path: &[String], out: &mut Vec<
 /// The file `bytes` with the settings that differ from `old` to `new` (CMD-19). A file without an
 /// error changes through `toml_edit`, which keeps the comments and the format; a file with one
 /// changes line by line.
-pub fn edit_bytes(bytes: &[u8], old: &UserConfig, new: &UserConfig) -> Vec<u8> {
+pub fn edit_bytes(bytes: &[u8], old: &UserConfig, new: &UserConfig) -> Result<Vec<u8>, String> {
     let mut list = Vec::new();
-    changes(&table(old), &table(new), &[], &mut list);
+    changes(&table(old)?, &table(new)?, &[], &mut list);
     if list.is_empty() {
-        return bytes.to_vec();
+        return Ok(bytes.to_vec());
     }
     // A byte order mark stays the first char of the file: the edit is of the text after it.
     const BOM: &[u8] = "\u{feff}".as_bytes();
     if let Some(rest) = bytes.strip_prefix(BOM) {
-        return [BOM, &edit_bytes(rest, old, new)].concat();
+        return Ok([BOM, &edit_bytes(rest, old, new)?].concat());
     }
     let crlf = bytes.windows(2).any(|w| w == b"\r\n");
     let lf = if crlf { replace(bytes, b"\r\n", b"\n") } else { bytes.to_vec() };
@@ -82,7 +84,7 @@ pub fn edit_bytes(bytes: &[u8], old: &UserConfig, new: &UserConfig) -> Vec<u8> {
         Some(doc) => edit_doc(doc, &list).into_bytes(),
         None => edit_lines(&lf, &list),
     };
-    if crlf { replace(&out, b"\n", b"\r\n") } else { out }
+    Ok(if crlf { replace(&out, b"\n", b"\r\n") } else { out })
 }
 
 fn replace(bytes: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {

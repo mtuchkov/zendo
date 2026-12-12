@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub mod claude;
+pub mod lsp;
 pub mod rekey;
 pub mod waits;
 
@@ -90,7 +91,7 @@ pub fn app(root: &Path) -> App {
 pub fn on_branch(app: &mut App, branch: &str) {
     let look = zendo::core::app::sub::subscriptions(app).into_iter().find_map(|sub| if let zendo::core::app::Sub::Disk(look) = sub { Some(look) } else { None }).expect("the look of the disk");
     let branches = vec![(app.cfg.root.clone(), Some(branch.to_string()))];
-    app.send(zendo::core::app::Msg::DiskSeen(Box::new(zendo::docs::disk::Seen { branches, ..zendo::docs::disk::look(&look) })));
+    app.send(zendo::core::app::Msg::DiskSeen(Box::new(zendo::docs::disk::Seen { branches, ..zendo::runtime::disk_look::look(&look) })));
 }
 
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
@@ -155,7 +156,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     app.focus_on(zendo::core::app::Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
-    let send = app.keys.keys_of(zendo::keys::Pane::Chat, "send").first().copied().expect("a send key");
+    let send = app.keys.keys_of(zendo::keys::Pane::Chat, "send").first().copied().expect("a send key").first;
     let modifiers = [(send.ctrl, KeyModifiers::CONTROL), (send.alt, KeyModifiers::ALT), (send.shift, KeyModifiers::SHIFT)].into_iter().filter(|(on, _)| *on).fold(KeyModifiers::NONE, |all, (_, m)| all | m);
     let asked = asked.unwrap_or_else(|| app.now().instant);
     app.input(ratatui::crossterm::event::Event::Key(KeyEvent::new(send.code, modifiers)), asked);
@@ -183,6 +184,16 @@ pub async fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
     while !done(app) {
         assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
         app.tick();
+        app.next_message(Duration::from_millis(50)).await;
+    }
+}
+
+/// Feed the events until `done` holds, at most `WITHIN`; `done` may act on the app first, as a look
+/// at the disk, a tick or a draw. The failure names `what`.
+pub async fn until_mut(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool) {
+    let end = Instant::now() + WITHIN;
+    while !done(app) {
+        assert!(Instant::now() < end, "not within {WITHIN:?}: {what}");
         app.next_message(Duration::from_millis(50)).await;
     }
 }

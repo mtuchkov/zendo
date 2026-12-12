@@ -81,7 +81,8 @@ async fn typed_text_is_not_counted() {
     assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
-    let events = zendo::telemetry::read(&data);
+    // The exit waits for the write only up to its limit; the writer may end it later (TELEM-9).
+    let events = zendo::telemetry::read_when(&data, Duration::from_secs(30), |events| !events.is_empty());
     let text = format!("{events:?}");
     let of = |pane: &str| events.iter().filter(|e| e["pane"] == pane).count();
     assert_eq!((of("read"), events.iter().filter(|e| e["action"] == "write").count()), (1, 1), "{text}");
@@ -140,7 +141,7 @@ async fn the_hints_do_not_depend_on_the_counts() {
         alt(&mut b, 'b');
     }
     b.end_telemetry();
-    assert_eq!(zendo::telemetry::read(&data2).len(), 250, "the log of b");
+    assert_eq!(zendo::telemetry::read_when(&data2, Duration::from_secs(30), |events| events.len() >= 250).len(), 250, "the log of b");
     let (sa, sb) = (draw(&mut a, 120, 40), draw(&mut b, 120, 40));
     assert_eq!(sa.last(), sb.last(), "the status bar");
     key(&mut a, KeyCode::F(1));

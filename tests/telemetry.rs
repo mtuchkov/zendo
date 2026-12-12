@@ -27,7 +27,8 @@ async fn an_action_becomes_one_event() {
     draw(&mut a, 140, 30);
     a.drawn_at(t0 + Duration::from_millis(10));
     a.end_telemetry();
-    let events = zendo::telemetry::read(&data);
+    // The exit waits for the write only up to its limit; the writer may end it later (TELEM-9).
+    let events = zendo::telemetry::read_when(&data, Duration::from_secs(30), |events| !events.is_empty());
     assert_eq!(events.len(), 1, "{events:?}");
     let e = &events[0];
     assert_eq!((e["pane"].as_str(), e["action"].as_str(), e["trigger"].as_str(), e["wait_ms"].as_u64()), (Some("read"), Some("add_to_chat"), Some("key"), Some(10)), "{e}");

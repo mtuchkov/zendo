@@ -6,7 +6,7 @@ impl Driver {
     /// The time of now on the clock of the driver: the clock of the machine and the time that the
     /// test let pass, so that the messages of a test only go forward (S81-60).
     pub fn now(&self) -> At {
-        let at = clock::now();
+        let at = self.frozen.unwrap_or_else(clock::now);
         let instant = (at.instant + self.passed).max(self.last.unwrap_or(at.instant));
         At { instant, local: at.local + chrono::Duration::from_std(instant - at.instant).unwrap_or_default() }
     }
@@ -23,6 +23,12 @@ impl Driver {
     pub fn input(&mut self, event: ratatui::crossterm::event::Event, read: std::time::Instant) {
         let msg = crate::runtime::terminal::message(event, &mut self.terminal.mouse);
         self.send_at(msg, clock::at(read));
+    }
+
+    /// The clock of the driver stops: from now on only `pass` moves it, so that a test of a time,
+    /// as a pause of the pointer, does not depend on how fast the machine runs it.
+    pub fn freeze(&mut self) {
+        self.frozen = Some(clock::now());
     }
 
     /// The test lets `time` pass: each later message has a later time, and one timer message
@@ -81,6 +87,19 @@ impl Driver {
         self.perform(commands, at);
     }
 
+    /// Wait until the walk and the search of the find panel end, at most 30 s, far above their
+    /// time; a test that waits longer fails, and says what it waited for.
+    pub fn settle_find(&mut self) {
+        self.settle();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while crate::core::app::find::find_list::finding(&self.app) {
+            assert!(std::time::Instant::now() < end, "not within 30 s: the end of the walk and the search of the find panel");
+            if let Some(msg) = self.services.wait(std::time::Duration::from_millis(50)) {
+                self.send(msg);
+            }
+        }
+    }
+
     /// The input thread read the next input event at `read`: its message has that time (RESP-1).
     pub fn input_at(&mut self, read: std::time::Instant) {
         self.read = Some(read);
@@ -121,6 +140,13 @@ impl Driver {
     /// Each terminal stops, as at the quit (SESSIONS-6).
     pub fn stop_all(&mut self) {
         self.agent_msg(crate::core::agent::Msg::TermIo(crate::core::terms_io::Msg::StopAll));
+    }
+
+    /// The agent process stops, as when it ends by itself: its exit comes through the inbox,
+    /// after its other events. A test that fakes the exit while the process runs gets a second
+    /// exit later, when the next start of the agent ends the old process.
+    pub fn stop_agent(&mut self) {
+        self.services.stop_agent();
     }
 
     /// Bytes for the program of slot `n`.

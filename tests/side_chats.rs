@@ -390,15 +390,24 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     let side = info::key(&a);
     common::until(&mut a, "the answer of the side chat", |a| answered(a, &side)).await;
     let old = a.agent.threads().get(&side).unwrap().session.clone().unwrap();
-    a.on_agent(zendo::agent::Event::Exited { text: "agent stopped".into() });
+    // The process stops for real: an exit that the test fakes while it runs comes a second time
+    // when the next question starts a new agent and so ends the old process, and that late exit
+    // takes the new fork of the side chat away.
+    a.stop_agent();
+    common::until(&mut a, "the exit of the agent", |a| a.agent.link().down().is_some()).await;
     assert_eq!(a.agent.sides().of(0).len(), 1, "the side chat stays");
     assert_eq!(info::key(&a), side);
     send(&mut a, "and now");
-    common::until(&mut a, "the new session of the side chat", |a| a.agent.threads().get(&side).is_some_and(|t| t.busy.is_none() && t.session.as_ref().is_some_and(|s| *s != old))).await;
+    let asked = |a: &App| a.agent.threads().get(&side).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(q) if q == "and now")));
+    common::until(&mut a, "the answer of the new session of the side chat", |a| asked(a) && answered(a, &side) && a.agent.threads().get(&side).is_some_and(|t| t.session.as_ref().is_some_and(|s| *s != old) && matches!(t.items.iter().last(), Some(Item::Agent(_))))).await;
+    assert!(a.agent.link().running(), "the new agent runs: {:?}", a.agent.link().down());
+    assert!(info::composer(&a).input().is_empty(), "the question went: {:?}", info::composer(&a).input().text());
     let forks = record(&root, "mock-forks.json");
     assert_eq!(forks.last().unwrap()["parent"], old.as_str(), "the side chat forks its own session: {forks:?}");
     let prompts = record(&root, "mock-prompts.json");
-    assert_eq!(prompts.last().unwrap()["mode"], "read-only", "{prompts:?}");
+    let last = prompts.last().unwrap();
+    assert!(last["text"].as_str().is_some_and(|t| t.ends_with("and now")), "the question goes to the new fork: {prompts:?}");
+    assert_eq!(last["mode"], "read-only", "{prompts:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

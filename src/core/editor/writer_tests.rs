@@ -91,3 +91,34 @@ fn a_change_to_another_file_ends_the_ask() {
     update(&mut w, Msg::Annotated(Box::new(late)));
     assert_eq!(w.document().map(|d| d.kept().annotations().len()), Some(0), "the late answer is dropped");
 }
+
+/// The places of one comment of documentation, its lines `lines`.
+fn one(lines: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
+    std::iter::once(lines).collect()
+}
+
+// FILES-124, DOC-21: when the places of the comments of documentation come after the file shows,
+// the comments render and the top row of the screen keeps its text; the places of another version
+// of the text, or of another file, change nothing (FILES-120).
+#[test]
+fn the_places_of_comments_keep_the_top_row() {
+    use crate::core::editor::{Comments, DocumentBody, DocumentChange, Msg, update};
+    let lines: Vec<String> = (0..120).map(|i| if (45..58).contains(&i) { format!("/// {}", "**ab** ".repeat(13)) } else { format!("let x{i} = {i};") }).collect();
+    let mut w = Writer::default();
+    w.hold(&lines.join("\n"), "/r/a.rs".into());
+    let change = DocumentChange { key: 1, path: "/r/a.rs".into(), src: Vec::new(), body: Some(DocumentBody { stamp: 1, held: true, plain: false }), width: 50, head: vec![], limit: None, live: None };
+    update(&mut w, Msg::Document(Box::new(change)));
+    let top = w.document().expect("a document").kept().row_of_line(60);
+    w.view_mut().rows_moved(top, top + 2, None);
+    let text = |w: &Writer, row: usize| w.document().and_then(|d| d.geometry().text.get(row).cloned());
+    let (before, version) = (text(&w, top), w.document().and_then(|d| d.version()));
+    assert_eq!(before.as_deref(), Some("let x60 = 60;"));
+    let comments = |path: &str, version: Option<u64>| Msg::Comments(Box::new(Comments { path: path.into(), version, lines: one(45..58), rows: 40..100 }));
+    update(&mut w, comments("/r/a.rs", version.map(|v| v + 1)));
+    update(&mut w, comments("/r/b.rs", version));
+    assert_eq!((w.view().scroll(), text(&w, 45).as_deref().map(|t| t.starts_with("///"))), (top, Some(true)), "nothing changed");
+    update(&mut w, comments("/r/a.rs", version));
+    assert_ne!(w.view().scroll(), top, "the rows above the screen moved");
+    assert_eq!(text(&w, w.view().scroll()), before, "the top row keeps its text");
+    assert_eq!(text(&w, w.view().row()).as_deref(), Some("let x62 = 62;"), "the cursor keeps its line");
+}

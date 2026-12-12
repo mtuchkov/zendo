@@ -1,7 +1,7 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::*;
-use crate::keys::Key;
+use crate::keys::KeySeq;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
 /// (docs/milestones/tea-architecture.md) adds the commands of one kind of IO.
@@ -154,7 +154,11 @@ pub enum Cmd {
     SetConfig { config: PathBuf, layers: crate::setup::config::layers::Sources, setting: Setting },
     /// Write the keys of one action, and read the keymap again (REKEY-2).
     /// `layers`: the files of the run over the config, whose keymap it reads (REPO-1).
-    WriteKeys { config: PathBuf, layers: crate::setup::config::layers::Sources, target: rekey::KeyTarget, keys: Vec<Key>, word: String },
+    WriteKeys { config: PathBuf, layers: crate::setup::config::layers::Sources, target: rekey::KeyTarget, keys: Vec<KeySeq>, word: String },
+    /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
+    Lsp(crate::core::lsp::LspCmd),
+    /// Tell whose file each tab of `files` of agent session `session` shows (TABS-21, TABS-22).
+    TabsWhose { session: usize, ticket: Ticket, files: crate::core::tabs::whose::Files },
 }
 
 /// What the find panel asks of its service.
@@ -238,38 +242,6 @@ pub enum Own {
     Logs,
 }
 
-/// The wrap of a document that opens: the column of prose, or the code pane `columns` wide with
-/// the code width `width`, whose gutter needs the number of lines of the text (DOC-8, DOC-9).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wrap {
-    Prose(usize),
-    Code { columns: u16, width: u16 },
-}
-
-/// The part of a document that its open renders (DOC-9): the screen of `height` rows and the
-/// margin, around the source line `line` where the open goes, the top for 0, with `lead` rows of
-/// the screen above it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Visible {
-    pub line: usize,
-    pub lead: usize,
-    pub height: usize,
-}
-
-impl Wrap {
-    /// The width of the text of `text` in the read view.
-    pub fn width(self, text: &str) -> usize {
-        match self {
-            Wrap::Prose(width) => width,
-            Wrap::Code { columns, width } => usize::from(crate::core::ui::code_column(ratatui::layout::Rect::new(0, 0, columns, 1), width, text.lines().count()).1.width),
-        }
-    }
-
-    pub fn code(self) -> bool {
-        matches!(self, Wrap::Code { .. })
-    }
-}
-
 /// The saved state changed: the runtime writes it.
 pub(crate) fn save_state(app: &mut App, cmds: &mut Commands) {
     cmds.push(Cmd::Write { file: Own::State, text: app.state.text().into() });
@@ -280,6 +252,10 @@ pub(crate) mod own_text;
 
 #[path = "cmd_order.rs"]
 mod order;
+
+#[path = "cmd_wrap.rs"]
+mod wrap;
+pub use wrap::{Visible, Wrap};
 
 #[path = "cmd_setting.rs"]
 mod setting;

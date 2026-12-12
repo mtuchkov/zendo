@@ -91,17 +91,6 @@ fn the_file_of_a_chip_opens_as_text_or_outside() {
 
 // ZENDO-8: the look takes a folder for a repository only as git does: an empty `.git` folder is
 // no repository.
-#[test]
-fn the_look_sees_a_repository_as_git_does() {
-    let root = repo("look-repo");
-    let seen = |root: &Path| look(&Look { root: root.to_path_buf(), notes: root.join("docs/notes"), ..Look::default() }).repo;
-    assert!(seen(&root), "a repository of git");
-    let empty = root.join("empty");
-    std::fs::create_dir_all(empty.join(".git")).unwrap();
-    assert!(!seen(&empty), "an empty .git folder");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // WRITE-17, WRITE-11 (S71-3): the reads of zendo of a document, the read of a file, the load of
 // the notes, the input of a recap and the hash of the changed files, wait for a write of zendo
 // that is halfway, and get the new text.
@@ -134,58 +123,9 @@ fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
 // WRITE-24, WRITE-17 (S71-27): the look counts no backup `name~~` as a note: it names the files
 // whose backup is there, of the notes and of the open document, so that the core tells the end of
 // a write of a second zendo; the `name~` of another editor is neither.
-#[test]
-fn the_look_tells_the_backups_apart_from_the_notes() {
-    let root = repo("look-backups");
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-    std::fs::write(root.join("docs/notes/a.md"), "# a\n").unwrap();
-    std::fs::write(root.join("docs/plan.md"), "# plan\n").unwrap();
-    let open = Some(root.join("docs/plan.md"));
-    let seen = |root: &Path| look(&Look { root: root.to_path_buf(), notes: root.join("docs/notes"), open: open.clone(), ..Look::default() });
-    let before = seen(&root);
-    assert!(before.backups.is_empty());
-    std::fs::write(root.join("docs/notes/a.md~"), "emacs").unwrap();
-    std::fs::write(root.join("docs/notes/a.md~~"), "# a\n").unwrap();
-    std::fs::write(root.join("docs/notes/gone.md~~"), "# gone\n").unwrap();
-    std::fs::write(root.join("docs/plan.md~~"), "# plan\n").unwrap();
-    let during = seen(&root);
-    assert_eq!(during.notes, before.notes, "no backup is a note");
-    let files: Vec<PathBuf> = ["docs/notes/a.md", "docs/notes/gone.md", "docs/plan.md"].iter().map(|f| root.join(f)).collect();
-    assert_eq!(during.backups.into_keys().collect::<Vec<_>>(), files);
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // WRITE-28: the stamp of a backup changes when its file changes, so that a look tells it.
-#[test]
-fn the_stamp_of_a_backup_follows_its_file() {
-    let root = repo("look-stamps");
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-    std::fs::write(root.join("docs/notes/a.md"), "# a\n").unwrap();
-    std::fs::write(root.join("docs/notes/a.md~~"), "# a\n").unwrap();
-    let seen = || look(&Look { root: root.clone(), notes: root.join("docs/notes"), ..Look::default() }).backups;
-    let before = seen();
-    assert_eq!(before.len(), 1);
-    std::fs::write(root.join("docs/notes/a.md"), "# a changed\n").unwrap();
-    assert_ne!(seen(), before, "a longer file has another stamp");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // WRITE-23 (W72-5): the backup of an open document that is a link is beside the file that the
 // link names: the look finds it.
-#[test]
-fn the_look_finds_the_backup_of_a_linked_open_document() {
-    let root = repo("look-link-backup");
-    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
-    std::fs::create_dir_all(root.join("away")).unwrap();
-    std::fs::write(root.join("away/plan.md"), "# plan\n").unwrap();
-    std::os::unix::fs::symlink(root.join("away/plan.md"), root.join("docs/plan.md")).unwrap();
-    std::fs::write(root.join("away/plan.md~~"), "# plan\n").unwrap();
-    let open = Some(root.join("docs/plan.md"));
-    let seen = look(&Look { root: root.clone(), notes: root.join("docs/notes"), open, ..Look::default() });
-    assert_eq!(seen.backups.into_keys().collect::<Vec<_>>(), [root.join("docs/plan.md")]);
-    let _ = std::fs::remove_dir_all(&root);
-}
-
 // WRITE-24: the files of the repository that a message can name have no backup `name~~` of zendo.
 #[test]
 fn the_files_of_the_repository_have_no_backup_of_zendo() {
@@ -198,3 +138,6 @@ fn the_files_of_the_repository_have_no_backup_of_zendo() {
     assert_eq!(files, [PathBuf::from("docs/a.md"), PathBuf::from("docs/b.md~")]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TABS-22: the look stamps each file that it lists to stamp: when it changed last and how long it
+// is, or none where it is not there; an edit of the same file gives another stamp.

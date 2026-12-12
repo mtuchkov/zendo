@@ -31,6 +31,11 @@ pub struct Frame<'d> {
     /// window (FILES-91, FILES-92).
     pub(super) tree_base: Option<Rect>,
     pub(super) base_rows: Vec<(Rect, usize)>,
+    /// The rows of the list of the find panel by their items, the list, and `[deps]` (NAV-29,
+    /// NAV-37).
+    pub(super) find_rows: Vec<(Rect, usize)>,
+    pub(super) find_list: Option<Rect>,
+    pub(super) find_deps: Option<Rect>,
     pub(super) session_buttons: Vec<(Rect, usize)>,
     /// The tabs of the second row: the key of the tab (none: the thread), and true for `×` (ASIDE-11).
     pub(super) side_tabs: Vec<(Rect, Option<String>, bool)>,
@@ -39,6 +44,8 @@ pub struct Frame<'d> {
     pub(super) tab_buttons: Vec<(Rect, usize, bool)>,
     /// The back button of a jump inside a document (JUMP-1).
     pub(super) back_button: Option<Rect>,
+    /// The hover in code with its border: the pointer on it keeps it (NAV-14).
+    pub(super) hover: Option<Rect>,
     pub(super) play_buttons: Vec<(Rect, String)>,
     /// The names and the `×` of the background line, and their process groups (BG-3, BG-8).
     pub(super) bg_buttons: Vec<(Rect, u32, bool)>,
@@ -135,7 +142,7 @@ impl<'d> Frame<'d> {
         self.chip_rects.clear();
         self.transcript_chips.clear();
         self.tab_buttons.clear();
-        self.back_button = None;
+        (self.back_button, self.hover) = (None, None);
     }
 
     /// A modal layer covers the screen: no element drawn so far gets the mouse. Each cell names
@@ -164,6 +171,8 @@ impl<'d> Frame<'d> {
         self.tip_buttons = None;
         (self.find_regex, self.find_order) = (None, None);
         self.base_rows.clear();
+        self.find_rows.clear();
+        (self.find_list, self.find_deps) = (None, None);
     }
 
 }

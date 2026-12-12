@@ -44,8 +44,13 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
 
 /// The area of the chat pane, while it is on the screen.
 fn chat_area(rows: Option<&Rows>) -> Option<Rect> {
+    pane_area(rows, Focus::Claude)
+}
+
+/// The area of the pane `focus`, while it is on the screen.
+fn pane_area(rows: Option<&Rows>, focus: Focus) -> Option<Rect> {
     match &rows?.body {
-        Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == Focus::Claude).map(|(_, area)| *area),
+        Body::Panes(panes) => panes.iter().find(|(pane, _)| *pane == focus).map(|(_, area)| *area),
     }
 }
 

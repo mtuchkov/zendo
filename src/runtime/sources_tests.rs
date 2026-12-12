@@ -14,7 +14,7 @@ static LOOKS: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
 /// The look at the disk of the program, counted in `LOOKS[N]`.
 fn counted<const N: usize>(look: &Look) -> Seen {
     LOOKS[N].fetch_add(1, Ordering::SeqCst);
-    crate::docs::disk::look(look)
+    super::super::disk_look::look(look)
 }
 
 /// Waits until the disk source of the test `N` ended a look after now: it starts a look after

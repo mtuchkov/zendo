@@ -1,0 +1,249 @@
+//! The model of the hover in code (docs/zendo/panes/code-hover.md, NAV-11 to NAV-17): where the
+//! mouse pointer rests and since when, the request of the hover that waits, and the hover that
+//! shows. The root reads the screen and asks the server (`code_hover.rs`); the view draws the
+//! hover (`ui/code_hover.rs`).
+use crate::text::ink::Row;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// Where the user is and what takes the keys: the agent session, the document on the screen,
+/// write mode or read mode of the note pane, the float of a new note, the pane in focus, and in
+/// write mode the version of the text. A hover, and a request of navigation that waits, count only
+/// while it stays (NAV-7, NAV-14).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub session: usize,
+    pub doc: Option<PathBuf>,
+    /// The note pane is in write mode.
+    pub writes: bool,
+    pub float: bool,
+    /// The find panel is open: a place that comes would open under it (NAV-7).
+    pub find: bool,
+    pub focus: Focused,
+    /// The version of the text of the editor in write mode: an edit ends the request, whose place
+    /// counts in the text before it.
+    pub version: Option<u64>,
+}
+
+/// The pane in focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Focused {
+    Tree,
+    Note,
+    Delta,
+    Claude,
+}
+
+/// How long the pointer rests on a name before its hover is asked (NAV-11).
+pub const PAUSE: Duration = Duration::from_millis(500);
+
+/// A name on the screen: its source line, its chars `from..to` in the line, and where it starts on
+/// the screen: the row of the rows of the mode, and the cell of the text column.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Name {
+    pub line: usize,
+    pub from: usize,
+    pub to: usize,
+    pub row: usize,
+    pub x: u16,
+}
+
+/// The name under the char `column` of the source line `line`, whose text is `text`, at the row
+/// `row` and the cell `x`: a run of letters, digits and `_`, or the one char that is no space; none
+/// on a space or past the end of the line.
+pub fn name_of(text: &str, line: usize, column: usize, row: usize, x: u16) -> Option<Name> {
+    let chars: Vec<char> = text.chars().collect();
+    let c = *chars.get(column).filter(|c| !c.is_whitespace())?;
+    let word = |c: &char| c.is_alphanumeric() || *c == '_';
+    let (from, to) = match word(&c) {
+        true => (column - chars[..column].iter().rev().take_while(|c| word(c)).count(), column + chars[column..].iter().take_while(|c| word(c)).count()),
+        false => (column, column + 1),
+    };
+    let before: usize = chars[from..column].iter().map(|c| crate::text::editor::char_width(*c)).sum();
+    Some(Name { line, from, to, row, x: x.saturating_sub(before as u16) })
+}
+
+/// Where the user is: the place of code navigation, the scroll and the width of the text. A
+/// change moves the names on the screen, so the hover goes (NAV-14).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Here {
+    pub spot: Spot,
+    pub scroll: usize,
+    pub width: usize,
+}
+
+/// The pointer rests on a name since `since`; `asked`: its pause is over, and the hover is asked
+/// or will not be.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Rest {
+    name: Name,
+    column: usize,
+    since: Instant,
+    asked: bool,
+    at: Here,
+}
+
+/// The request of a hover that waits: for the name of the pointer or of the cursor.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Asked {
+    name: Name,
+    pointer: bool,
+    at: Here,
+}
+
+/// The rows of a hover with no theme, and the cells of its widest row (MODEL-7).
+pub type Laid = (Vec<Row>, usize);
+
+/// The hover that shows: its rows, under or over its name, and the first row that shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub name: Name,
+    pub rows: Vec<Row>,
+    pub width: usize,
+    pub scroll: usize,
+    /// The pointer asked it: it goes when the pointer leaves the name and the hover (NAV-14).
+    pub pointer: bool,
+    at: Here,
+}
+
+/// The hover in code.
+#[derive(Clone, Debug, Default)]
+pub struct Hover {
+    rest: Option<Rest>,
+    asked: Option<Asked>,
+    shown: Option<Shown>,
+}
+
+/// A message of the hover.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Msg {
+    /// The pointer moved: onto the name `on` at the char `column` of its line, or off any name;
+    /// `over`: onto the hover. The time is `now` (NAV-11, NAV-14, NAV-16).
+    Moved { on: Option<(Name, usize)>, over: bool, now: Instant, at: Here },
+    /// The time is `now`: a pause that is over asks its hover once (NAV-11).
+    Due(Instant),
+    /// The request of the hover of `name` went, from the pointer or the cursor (NAV-12).
+    Asked { name: Name, pointer: bool, at: Here },
+    /// The answer of the server: its rows, or nothing to show (NAV-15).
+    Answer(Option<Laid>, Here),
+    /// A key, a click or a turn of the wheel over the code: the hover goes, and the pause of the
+    /// pointer is spent (NAV-14).
+    Close,
+    /// The user is here now: a hover, a request or a pause of another place goes (NAV-14).
+    Follow(Here),
+    /// The wheel over the hover, whose text shows this many rows: this many rows up or down
+    /// (NAV-13).
+    Scroll(isize, usize),
+}
+
+/// What the hover tells its parent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Out {
+    Done,
+    /// The pause on this name, at the char of its line, is over: ask its hover.
+    Ask(Name, usize),
+    /// The request that waited is not wanted any more: the parent cancels it at its server.
+    Cancelled,
+}
+
+impl Hover {
+    pub fn update(&mut self, msg: Msg) -> Out {
+        match msg {
+            Msg::Moved { on, over, now, at } => return self.moved(on, over, now, at),
+            Msg::Due(now) => return self.due(now),
+            Msg::Asked { name, pointer, at } => self.asked = Some(Asked { name, pointer, at }),
+            Msg::Answer(text, here) => self.answer(text, &here),
+            Msg::Close => return self.close(),
+            Msg::Follow(here) => return self.follow(&here),
+            Msg::Scroll(by, height) => self.shown.iter_mut().for_each(|s| s.scroll = s.scroll.saturating_add_signed(by).min(s.rows.len().saturating_sub(height))),
+        }
+        Out::Done
+    }
+
+    pub fn shown(&self) -> Option<&Shown> {
+        self.shown.as_ref()
+    }
+
+    /// The hover shows, waits for its answer, or waits for the end of a pause.
+    pub fn busy(&self) -> bool {
+        self.shown.is_some() || self.asked.is_some() || self.rest.as_ref().is_some_and(|r| !r.asked)
+    }
+
+    /// No pause, spent or not, no request and no hover: a move off the text changes nothing.
+    pub fn idle(&self) -> bool {
+        self.shown.is_none() && self.asked.is_none() && self.rest.is_none()
+    }
+
+    /// The time at which the pause of the pointer is over, while it is not yet asked (NAV-11).
+    pub fn due_at(&self) -> Option<Instant> {
+        self.rest.as_ref().filter(|r| !r.asked).map(|r| r.since + PAUSE)
+    }
+
+    /// The pointer on the hover keeps it; off the name of a hover of the pointer, the hover goes;
+    /// on another name a new pause starts; a request of the pointer for a name that it left ends
+    /// (NAV-14, NAV-16).
+    fn moved(&mut self, on: Option<(Name, usize)>, over: bool, now: Instant, at: Here) -> Out {
+        if over && self.shown.is_some() {
+            return Out::Done;
+        }
+        let on_it = |name: &Name| on.as_ref().is_some_and(|(n, _)| n == name);
+        if self.shown.as_ref().is_some_and(|s| s.pointer && !on_it(&s.name)) {
+            self.shown = None;
+        }
+        let left = self.asked.as_ref().is_some_and(|a| a.pointer && !on_it(&a.name));
+        if !self.rest.as_ref().is_some_and(|r| on_it(&r.name) && r.at == at) {
+            self.rest = on.map(|(name, column)| Rest { name, column, since: now, asked: false, at });
+        }
+        self.drop_asked(left)
+    }
+
+    fn due(&mut self, now: Instant) -> Out {
+        match self.rest.as_mut().filter(|r| !r.asked && now >= r.since + PAUSE) {
+            Some(rest) => {
+                rest.asked = true;
+                Out::Ask(rest.name.clone(), rest.column)
+            }
+            None => Out::Done,
+        }
+    }
+
+    /// The answer shows where it was asked; an empty one shows nothing (NAV-15, NAV-16).
+    fn answer(&mut self, laid: Option<Laid>, here: &Here) {
+        let Some(asked) = self.asked.take().filter(|a| a.at == *here) else { return };
+        if let Some((rows, width)) = laid.filter(|(rows, _)| !rows.is_empty()) {
+            self.shown = Some(Shown { name: asked.name, rows, width, scroll: 0, pointer: asked.pointer, at: asked.at });
+        }
+    }
+
+    fn close(&mut self) -> Out {
+        self.shown = None;
+        if let Some(rest) = &mut self.rest {
+            rest.asked = true;
+        }
+        let waits = self.asked.is_some();
+        self.drop_asked(waits)
+    }
+
+    fn follow(&mut self, here: &Here) -> Out {
+        if self.shown.as_ref().is_some_and(|s| s.at != *here) {
+            self.shown = None;
+        }
+        if self.rest.as_ref().is_some_and(|r| r.at != *here) {
+            self.rest = None;
+        }
+        let left = self.asked.as_ref().is_some_and(|a| a.at != *here);
+        self.drop_asked(left)
+    }
+
+    fn drop_asked(&mut self, drop: bool) -> Out {
+        if !drop {
+            return Out::Done;
+        }
+        self.asked = None;
+        Out::Cancelled
+    }
+}
+
+#[cfg(test)]
+#[path = "hover_tests.rs"]
+mod tests;

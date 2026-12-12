@@ -123,17 +123,22 @@ fn fix_without_claude_does_not_call_the_agent() {
     assert_eq!(std::fs::read_to_string(root.join("project-structure.toml")).unwrap(), "[[entry]\npath = docs\n");
 }
 
-// CMD-14: `zendo doctor` without `--fix` creates and changes no file, and names `zendo doctor --fix`.
+// CMD-14, LSP-9: `zendo doctor` without `--fix` creates and changes no file, and names `zendo doctor
+// --fix`; a language with no choice is a warning, and the config does not change.
 #[test]
 fn doctor_writes_no_file() {
     let (root, home) = repo("read-only");
     std::fs::create_dir_all(home.join(".claude")).unwrap();
+    std::fs::write(root.join("Cargo.toml"), "[package]\n").unwrap();
+    let config = std::fs::read_to_string(home.join(".zendo/config.toml")).unwrap();
     let (ok, out) = doctor(&root, &home, &[]);
     assert!(ok, "{out}");
     for f in zendo_files(&root, &home) {
         assert!(!f.exists(), "{} · {out}", f.display());
     }
     assert!(out.contains("zendo doctor --fix"), "{out}");
+    assert!(out.contains("rust-analyzer: no choice for this repository yet"), "{out}");
+    assert_eq!(std::fs::read_to_string(home.join(".zendo/config.toml")).unwrap(), config);
 }
 
 // CMD-15, STRUCT-16 to STRUCT-18, SESSIONS-22: `zendo doctor --fix` repairs the repository and the
@@ -170,6 +175,54 @@ fn init_prepares_the_repository_only() {
     assert!(files[..3].iter().all(|f| f.exists()) && !files[3].exists(), "{out}");
     assert!(out.contains("project-structure.toml") && out.contains("CLAUDE.md") && out.contains(".gitignore"), "{out}");
     assert!(zendo::setup::doctor::structure_problem(&root).is_none());
+}
+
+// LSP-7: without a terminal, `zendo init` prints the line of the config that sets the choice of a
+// language, records nothing, and waits for no input.
+#[test]
+fn init_without_a_terminal_prints_the_choice() {
+    let (root, home) = repo("init-lsp");
+    std::fs::write(root.join("Cargo.toml"), "[package]\n").unwrap();
+    let config = std::fs::read_to_string(home.join(".zendo/config.toml")).unwrap();
+    let (ok, out) = zendo(&root, &home, &["init"]);
+    assert!(ok, "{out}");
+    assert!(out.contains("[lsp.rust]") && out.contains("on = [") && out.contains("No one can answer here"), "{out}");
+    assert_eq!(std::fs::read_to_string(home.join(".zendo/config.toml")).unwrap(), config);
+}
+
+// LSP-8, LSP-12, PROFILE-2, PROFILE-23: `zendo init` reads the choice through the profile of the
+// folder: a profile file that sets the choice off leaves nothing to ask.
+#[test]
+fn init_reads_the_choice_through_the_profile_of_the_folder() {
+    let (root, home) = repo("init-profile");
+    std::fs::write(root.join("Cargo.toml"), "[package]\n").unwrap();
+    let main = std::fs::canonicalize(&root).unwrap();
+    let config = home.join(".zendo/config.toml");
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, format!("{text}[profile_dirs]\n\"{}\" = \"work\"\n", main.display())).unwrap();
+    std::fs::create_dir_all(home.join(".zendo/profiles")).unwrap();
+    std::fs::write(home.join(".zendo/profiles/work.toml"), format!("[lsp.rust]\noff = [\"{}\"]\n", main.display())).unwrap();
+    let (ok, out) = zendo(&root, &home, &["init"]);
+    assert!(ok, "{out}");
+    assert!(!out.contains("[lsp.rust]") && !out.contains("no choice for this repository"), "{out}");
+}
+
+// CMD-16, PROFILE-3, LSP-7: a profile of `[profile_dirs]` whose file is not there does not stop
+// `zendo init`: it prepares the repository, names the problem, and records no choice of a language
+// server, as the file of the choice is not known.
+#[test]
+fn init_goes_on_without_a_profile_that_is_not_there() {
+    let (root, home) = repo("init-no-profile");
+    std::fs::write(root.join("Cargo.toml"), "[package]\n").unwrap();
+    let main = std::fs::canonicalize(&root).unwrap();
+    let config = home.join(".zendo/config.toml");
+    let text = format!("{}[profile_dirs]\n\"{}\" = \"gone\"\n", std::fs::read_to_string(&config).unwrap(), main.display());
+    std::fs::write(&config, &text).unwrap();
+    let (ok, out) = zendo(&root, &home, &["init"]);
+    assert!(ok, "{out}");
+    assert!(root.join("project-structure.toml").exists(), "{out}");
+    assert!(out.contains("no profile `gone`") && out.contains("[lsp.rust]"), "{out}");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), text);
 }
 
 // CMD-16, CMD-2, ZENDO-8, ZENDO-9: outside a repository, `zendo init` says so and fails, and

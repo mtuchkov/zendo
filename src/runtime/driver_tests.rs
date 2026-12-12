@@ -35,3 +35,33 @@ fn the_start_of_the_driver_reads_under_the_locks_of_its_context() {
     assert!(crate::setup::config::held_notices().iter().any(|n| n.contains(&path)), "the config is held");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// S81-60: a frozen clock of the driver stands still while the machine runs; only `pass` moves it.
+#[test]
+fn a_frozen_clock_moves_only_when_the_test_lets_time_pass() {
+    let root = crate::test_folder::temp("zendo-driver-frozen");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    d.freeze();
+    let at = d.now().instant;
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert_eq!(d.now().instant, at, "the clock stands still");
+    d.pass(std::time::Duration::from_millis(200));
+    assert_eq!(d.now().instant, at + std::time::Duration::from_millis(200));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+// TABS-22: the program reads the global gitignore of the user for the colors of the tabs; the
+// driver of the tests does not, so a rule of the developer's machine changes no test.
+#[test]
+fn the_driver_reads_no_global_gitignore() {
+    let root = crate::test_folder::temp("zendo-driver-global-ignore");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    assert!(super::Context::new(root.clone()).global_ignore, "the program");
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    assert!(!Driver::new(config).unwrap().context.global_ignore, "the driver of the tests");
+    let _ = std::fs::remove_dir_all(&root);
+}

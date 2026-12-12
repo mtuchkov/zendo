@@ -14,6 +14,8 @@ pub enum Region {
     Note,
     Delta,
     Panel,
+    /// The hover of a name in code (NAV-11).
+    Hover,
 }
 
 /// The char of `row` under column `x` of the screen; past the end of the text, its last char.
@@ -25,6 +27,15 @@ pub fn col_at(row: &str, x: usize) -> usize {
         w <= x
     });
     under.count().min(text.chars().count().saturating_sub(1))
+}
+
+/// The index of the char under the column `x` of `row`; none past the end of its text.
+pub fn char_at(row: &str, x: usize) -> Option<usize> {
+    let mut w = 0;
+    row.trim_end().chars().position(|c| {
+        w += unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
+        w > x
+    })
 }
 
 /// A mouse selection in one region. The model holds it in the coordinates of its region, whose

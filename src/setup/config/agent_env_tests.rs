@@ -195,3 +195,42 @@ fn node_options_with_a_replacement_char_are_a_text() {
     assert_eq!(env.vars.get("NODE_OPTIONS").map(String::as_str), Some("--title=a\u{fffd}b --use-system-ca"));
     assert!(env.problems.is_empty(), "{:?}", env.problems);
 }
+
+// PROFILE-2, LSP-12: a run that reads no `.envrc`, as `zendo init`, has the profile of the folder
+// of its main checkout, also in a worktree, and the one of `--profile` over it.
+#[test]
+fn a_run_without_an_agent_has_the_profile_of_the_main_checkout() {
+    let t = fresh("profile-of");
+    let dir = |p: &str| {
+        std::fs::create_dir_all(t.join(p)).unwrap();
+        t.join(p)
+    };
+    dir("plain/.git/objects");
+    dir("plain/.git/refs");
+    dir("plain/.git/worktrees/wt");
+    std::fs::write(t.join("plain/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(t.join("plain/.git/worktrees/wt/HEAD"), "ref: refs/heads/wt\n").unwrap();
+    std::fs::write(t.join("plain/.git/worktrees/wt/commondir"), "../..\n").unwrap();
+    let wt = dir("wt");
+    std::fs::write(wt.join(".git"), format!("gitdir: {}\n", t.join("plain/.git/worktrees/wt").display())).unwrap();
+    let cfg = config(&format!("[profiles.work]\nA = \"1\"\n[profiles.home]\nA = \"2\"\n[profile_dirs]\n\"{}\" = \"work\"\n", t.join("plain").display()));
+    assert_eq!(profile_of(&cfg, None, &wt, &t, Path::new("")), Ok(Some("work".into())));
+    assert_eq!(profile_of(&cfg, Some("home"), &wt, &t, Path::new("")), Ok(Some("home".into())));
+    assert_eq!(profile_of(&cfg, None, &t, &t, Path::new("")), Ok(None));
+}
+
+// LSP-19, TRUST-3: `zendo init` asks no question about the trust, but knows whether the user
+// trusts the location: a record of the user for the folder, or none.
+#[test]
+fn init_knows_the_trust_of_the_location() {
+    let t = fresh("init-trust");
+    let repo = t.join("repo");
+    crate::repo::tests::make_repo(&repo);
+    let trusted = config(&format!("trusted_dirs = [{{ dir = \"{}\", user = \"u\" }}]\n", t.display()));
+    let env = init_env(&trusted, None, &repo, &t, Path::new(""), Some("u"));
+    assert_eq!(env.untrusted, None);
+    let env = init_env(&trusted, None, &repo, &t, Path::new(""), Some("other"));
+    assert!(env.untrusted.as_deref().is_some_and(|s| s.contains("is not trusted")), "{env:?}");
+    let env = init_env(&UserConfig::default(), None, &repo, &t, Path::new(""), Some("u"));
+    assert!(env.untrusted.is_some());
+}

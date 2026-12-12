@@ -1,175 +1,175 @@
-//! Tables with solid borders that fit the width, the body rows striped.
+//! Tables with solid borders that fit the width, the body rows striped (NOTE-2, NOTE-34): each form
+//! of table, read into one model (`table_find.rs`), is drawn here the same way (NOTE-46).
+use super::table_find::{Model, Part, find};
 use super::*;
+use std::ops::Range;
+
+pub(super) use super::table_find::is_separator;
 
 /// How far the stripe of a table row goes from the page color to the text color (NOTE-34).
 pub const TABLE_STRIPE: f32 = 0.05;
 
 pub(super) struct Table {
     pub(super) lines: Vec<Row>,
-    /// For each source row of the table (separator included), its first rendered row.
+    /// For each source line of the table, its first rendered row.
     pub(super) rows: Vec<usize>,
+    /// For each rendered row, the source line of the table and the char where it starts.
+    pub(super) starts: Vec<Option<(usize, usize)>>,
 }
 
-pub(super) fn is_separator(t: &str) -> bool {
-    let t = t.trim();
-    t.starts_with('|') && t.contains('-') && t.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
-}
-
-pub(super) fn cells(t: &str) -> Vec<String> {
-    let t = t.trim();
-    let t = t.strip_prefix('|').unwrap_or(t);
-    let t = t.strip_suffix('|').unwrap_or(t);
-    let mut out = vec![String::new()];
-    let mut esc = false;
-    for c in t.chars() {
-        match c {
-            '\\' if !esc => esc = true,
-            '|' if !esc => out.push(String::new()),
-            c => {
-                if esc && c != '|' {
-                    out.last_mut().expect("one cell").push('\\');
-                }
-                out.last_mut().expect("one cell").push(c);
-                esc = false;
-            }
+/// The table of the lines `src`, which hold one table from their first line, drawn at `width`;
+/// in write mode the line `raw` and the other lines of its row show as source (NOTE-30, NOTE-51).
+/// `every_line`: each source line gets a row at least, as a line of a comment needs (FILES-121).
+/// None when they hold no table, or when it does not fit even with narrow columns.
+pub(super) fn table_at(src: &[&str], fence: bool, width: usize, raw: Option<usize>, every_line: bool) -> Option<Table> {
+    let m = find(src, 0, fence)?;
+    let canvas = super::table_draw::Canvas::new(&m, width, every_line)?;
+    let mut t = Table { lines: Vec::new(), rows: vec![0; m.parts.len()], starts: Vec::new() };
+    let body = |p: &Part| !matches!(p, Part::Caption | Part::Skip);
+    let first = m.parts.iter().position(body)?;
+    let last = m.parts.iter().rposition(body)?;
+    let (mut deferred, mut top) = (false, 0);
+    let units = units(&m.parts);
+    let shown = raw.map_or(0..0, |r| raw_lines(&units, r));
+    for (range, part) in units {
+        if range.start == first {
+            top = t.lines.len();
         }
-    }
-    out.into_iter().map(|c| c.trim().to_string()).collect()
-}
-
-/// A markdown table that starts at logical `i`: drawn with solid borders, the cells wrapped to fit
-/// the width. None when it is not a table, or when it does not fit even with narrow columns.
-pub(super) fn table_at(logicals: &[Logical], i: usize, width: usize, raw: Option<usize>) -> Option<(usize, Table)> {
-    let row_ok = |k: usize| logicals.get(k).is_some_and(|l| !l.verbatim && l.text.trim_start().starts_with('|'));
-    if !row_ok(i) || !logicals.get(i + 1).is_some_and(|l| is_separator(&l.text)) {
-        return None;
-    }
-    let mut end = i + 2;
-    while row_ok(end) {
-        end += 1;
-    }
-    let align: Vec<char> = cells(&logicals[i + 1].text)
-        .iter()
-        .map(|c| match (c.starts_with(':'), c.ends_with(':')) {
-            (true, true) => 'c',
-            (false, true) => 'r',
-            _ => 'l',
-        })
-        .collect();
-    let body: Vec<Vec<String>> = std::iter::once(i).chain(i + 2..end).map(|k| cells(&logicals[k].text)).collect();
-    let cols = body.iter().map(Vec::len).max().unwrap_or(0).max(align.len());
-    if cols == 0 {
-        return None;
-    }
-    let base = Ink::of(Hue::Fg);
-    let head = base.bold();
-    let spans = |r: usize, c: usize| -> Vec<Piece> {
-        let text = body[r].get(c).cloned().unwrap_or_default();
-        inline(&text, if r == 0 { head } else { base })
-    };
-    let natural: Vec<usize> = (0..cols).map(|c| (0..body.len()).map(|r| width_of(&spans(r, c))).max().unwrap_or(0).max(1)).collect();
-    let w = fit_columns(natural, width)?;
-    let border = Ink::of(Hue::Dim);
-    let rule = |l: &str, m: &str, r: &str| {
-        let mid: Vec<String> = w.iter().map(|n| "─".repeat(n + 2)).collect();
-        Row::of(vec![piece(format!("{l}{}{r}", mid.join(m)), border)])
-    };
-    let mut lines = vec![rule("┌", "┬", "┐")];
-    let mut rows = Vec::new();
-    for r in 0..body.len() {
-        rows.push(lines.len());
-        // In write mode, the row with the cursor shows its source.
-        let at = if r == 0 { i } else { i + 1 + r };
-        if raw == Some(at) {
-            lines.extend(raw_inked(&logicals[at].text, width));
+        if range.start == first && part != Part::Top {
+            t.push(canvas.rule(None, Some(0)), None);
+        }
+        let line = t.lines.len();
+        range.clone().for_each(|k| t.rows[k] = line);
+        if shown.contains(&range.start) {
+            range.clone().for_each(|k| t.raw(src[k], k, width));
+        } else if part == Part::Caption && range.start < first && !every_line {
+            deferred = true;
         } else {
-            let wrapped: Vec<Vec<Vec<Piece>>> = (0..cols).map(|c| wrap_with(spans(r, c), w[c], "", "")).collect();
-            let h = wrapped.iter().map(Vec::len).max().unwrap_or(1).max(1);
-            for k in 0..h {
-                let mut out = vec![piece("│", border)];
-                for c in 0..cols {
-                    let cell = trim_cell(wrapped[c].get(k).cloned().unwrap_or_default());
-                    out.extend(align_cell(cell, w[c], align.get(c).copied()));
-                    out.push(piece("│", border));
-                }
-                lines.push(Row::of(striped(out, r)));
-            }
+            t.part(&canvas, &m, range.clone(), part);
         }
-        if r == 0 {
-            rows.push(lines.len());
-            if raw == Some(i + 1) {
-                lines.extend(raw_inked(&logicals[i + 1].text, width));
-            } else {
-                lines.push(rule("├", "┼", "┤"));
-            }
+        // The row of dashes under a head with no body starts at the bottom border, but when it shows
+        // as source (NOTE-30).
+        if range.end - 1 == last && part != Part::Bottom {
+            let start = (part == Part::Head && !shown.contains(&range.start)).then_some((range.start, 0));
+            t.push(canvas.rule(m.bands.checked_sub(1), None), start);
         }
     }
-    lines.push(rule("└", "┴", "┘"));
-    Some((end, Table { lines, rows }))
+    if deferred {
+        // The caption before the table shows under it; its line starts at the top border that no
+        // line of the source draws, so that the starts of the rows keep the order of the source
+        // (NOTE-30, NOTE-32). A top border of its own keeps its start, and the caption has none.
+        if t.starts[top].is_none() {
+            t.starts[top] = Some((0, 0));
+        }
+        canvas.caption().into_iter().for_each(|row| t.push(row, None));
+    }
+    Some(t)
 }
 
-/// Source row `r` of a table (0 is the head): the second body row and each other row after it get
-/// the stripe background (NOTE-34). A piece with its own background, such as inline code, keeps it.
-fn striped(mut pieces: Vec<Piece>, r: usize) -> Vec<Piece> {
-    if r != 0 && r.is_multiple_of(2) {
-        pieces.iter_mut().filter(|p| p.1.ink.bg == Hue::None).for_each(|p| p.1.ink.bg = Hue::Stripe);
-    }
-    pieces
-}
-
-/// Column widths that fit the width: the widest column gives up a char at a time, down to 3.
-fn fit_columns(natural: Vec<usize>, width: usize) -> Option<Vec<usize>> {
-    let cols = natural.len();
-    let frame = cols + 1 + 2 * cols;
-    if width < frame + 3 * cols {
-        return None;
-    }
-    let mut w = natural;
-    while w.iter().sum::<usize>() + frame > width {
-        let (k, _) = w.iter().enumerate().max_by_key(|(_, v)| **v).expect("columns");
-        if w[k] <= 3 {
-            break;
-        }
-        w[k] -= 1;
-    }
-    Some(w)
-}
-
-/// A wrapped row of a cell without the spaces at its ends: they would make it wider than its column.
-fn trim_cell(mut cell: Vec<Piece>) -> Vec<Piece> {
-    // A wrapped row can end in a space.
-    while let Some(last) = cell.last_mut() {
-        let t = last.0.trim_end().to_string();
-        if t.is_empty() {
-            cell.pop();
-            continue;
-        }
-        last.0 = t;
-        break;
-    }
-    // And a wrapped row can start with the pad space of inline code.
-    while let Some(first) = cell.first_mut() {
-        let t = first.0.trim_start().to_string();
-        if t.is_empty() {
-            cell.remove(0);
-            continue;
-        }
-        first.0 = t;
-        break;
-    }
-    cell
-}
-
-/// The cell padded to its column, aligned left, right or center.
-fn align_cell(cell: Vec<Piece>, width: usize, align: Option<char>) -> Vec<Piece> {
-    let gap = width.saturating_sub(width_of(&cell));
-    let (before, after) = match align {
-        Some('r') => (gap, 0),
-        Some('c') => (gap / 2, gap - gap / 2),
-        _ => (0, gap),
+/// The source lines that show as source in write mode with the cursor on the line `r`: its run,
+/// with the borders or the blank lines right around a row of cells, and the blank line between a
+/// caption and its table, so that the cursor reaches each line (NOTE-30, NOTE-51).
+fn raw_lines(units: &[(Range<usize>, Part)], r: usize) -> Range<usize> {
+    let Some(k) = units.iter().position(|(range, _)| range.contains(&r)) else { return r..r + 1 };
+    let (range, part) = &units[k];
+    let around: &[Part] = match part {
+        Part::Band(_) => &[Part::Gap],
+        Part::Caption => &[Part::Skip],
+        _ => &[],
     };
-    let mut out = vec![piece(" ".repeat(1 + before), Ink::default())];
-    out.extend(cell);
-    out.push(piece(" ".repeat(after + 1), Ink::default()));
+    let near = |i: Option<usize>| i.and_then(|i| units.get(i)).filter(|(_, p)| around.contains(p)).map(|(range, _)| range.clone());
+    near(k.checked_sub(1)).map_or(range.start, |r| r.start)..near(Some(k + 1)).map_or(range.end, |r| r.end)
+}
+
+/// The runs of the source lines of a table with the same part: a row of cells, a border, a caption.
+fn units(parts: &[Part]) -> Vec<(Range<usize>, Part)> {
+    let mut out: Vec<(Range<usize>, Part)> = Vec::new();
+    for (k, &p) in parts.iter().enumerate() {
+        match out.last_mut() {
+            Some((r, q)) if *q == p && !matches!(p, Part::Gap | Part::Skip) => r.end = k + 1,
+            _ => out.push((k..k + 1, p)),
+        }
+    }
     out
 }
+
+/// The row of each source line, the start of each row, and the row and the words of each source
+/// line, of a render.
+type Placed<'a> = (&'a mut Vec<usize>, &'a mut Vec<Option<(usize, usize)>>, &'a mut Vec<(usize, usize)>);
+
+impl Table {
+    /// The table at the end of the rows `out`, the table of the logical lines `logicals` that start
+    /// at the source lines `firsts`: the row of each source line, the start of each row, and the
+    /// words of each source line at its row, counted in the source, so that they are the same at
+    /// each width, where the table fits or not (DOC-17). The count of its lines.
+    pub(super) fn put(self, out: &mut Vec<Row>, (rows, starts, words): Placed, logicals: &[Logical], firsts: &[usize]) -> usize {
+        let at = out.len();
+        starts.resize(at, None);
+        starts.extend(self.starts.iter().map(|s| s.map(|(k, ch)| (firsts[k], ch))));
+        rows.extend(self.rows.iter().map(|row| at + row));
+        words.extend(self.rows.iter().zip(logicals).map(|(row, l)| (at + row, count_words(&l.text))));
+        out.extend(self.lines);
+        self.rows.len()
+    }
+
+    fn push(&mut self, row: Row, start: Option<(usize, usize)>) {
+        self.lines.push(row);
+        self.starts.push(start);
+    }
+
+    /// The source line `text`, the line `k` of the table, as it is: wrapped as the editor wraps it.
+    fn raw(&mut self, text: &str, k: usize, width: usize) {
+        self.rows[k] = self.lines.len();
+        let starts = crate::text::editor::wrap_line(text, width).into_iter().map(|(a, _)| Some((k, a)));
+        self.lines.extend(raw_inked(text, width));
+        self.starts.extend(starts);
+    }
+
+    /// The rows of the part `part` of the source lines `range` of the table `m`.
+    fn part(&mut self, canvas: &super::table_draw::Canvas, m: &Model, range: Range<usize>, part: Part) {
+        let start = Some((range.start, 0));
+        let at = self.lines.len();
+        match part {
+            Part::Top => self.push(canvas.rule(None, Some(0)), start),
+            // A head with no body ends at the bottom border under it.
+            Part::Head if band_after(m, range.start).is_none() => {}
+            Part::Head => self.push(canvas.rule(band_before(m, range.start), band_after(m, range.start)), start),
+            Part::Bottom => self.push(canvas.rule(m.bands.checked_sub(1), None), start),
+            Part::Gap if canvas.every_line => self.push(canvas.rule(band_before(m, range.start), band_after(m, range.start)), start),
+            Part::Skip if canvas.every_line => self.push(Row::default(), start),
+            Part::Band(b) => canvas.band(b).into_iter().enumerate().for_each(|(i, row)| self.push(row, (i == 0).then_some((range.start, 0)))),
+            Part::Caption => canvas.caption().into_iter().enumerate().for_each(|(i, row)| self.push(row, (i == 0).then_some((range.start, 0)))),
+            Part::Gap | Part::Skip => {}
+        }
+        // In a comment each line of a row starts a row of its own (FILES-121).
+        if canvas.every_line && matches!(part, Part::Band(_)) {
+            range.clone().enumerate().for_each(|(i, k)| self.rows[k] = (at + i).min(self.lines.len().saturating_sub(1)));
+        }
+    }
+}
+
+/// The row of cells over the line `k` of the table.
+fn band_before(m: &Model, k: usize) -> Option<usize> {
+    m.parts[..k].iter().rev().find_map(|p| if let Part::Band(b) = p { Some(*b) } else { None })
+}
+
+/// The row of cells under the line `k` of the table.
+fn band_after(m: &Model, k: usize) -> Option<usize> {
+    m.parts[k..].iter().find_map(|p| if let Part::Band(b) = p { Some(*b) } else { None })
+}
+
+/// The lines of the logical lines `logicals` from `i` that hold a table, as text.
+pub(super) fn lines_of(logicals: &[Logical], range: Range<usize>) -> Vec<&str> {
+    logicals[range].iter().map(|l| l.text.as_str()).collect()
+}
+
+/// The rows of the lines `text` of a cell with blocks at `width`: a note with no colors of code.
+pub(super) fn block_rows(text: &[String], width: usize) -> Vec<Row> {
+    let src: Vec<(String, Mark)> = text.iter().map(|l| (l.clone(), Mark::None)).collect();
+    let at = split::Parse { front: false, colors: false, ..split::Parse::start(false) };
+    split::render_logicals(&join(&src, false, false), &src, width, &at, (None, false), HashMap::new()).0.lines
+}
+
+#[cfg(test)]
+#[path = "table_tests.rs"]
+mod tests;

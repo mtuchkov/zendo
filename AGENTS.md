@@ -278,9 +278,8 @@ Rules:
   defect.
 - IF a test fails and passes on a new run, THEN the agent shall not take the new run as the fix:
   the test passes only by chance.
-- IF the defect is outside the change of the task, THEN the agent shall fix it on a branch of its
-  own and in a pull request of its own. WHERE zendo runs the session, the agent shall make the fix
-  in the worktree that the rules of the session give.
+- IF the defect is outside the change of the task, THEN the agent shall fix it in the pull request
+  of the task, in a commit of its own that names the defect and its cause.
 - IF the fix needs a decision or an approval of the user that a rule of this file or of the zendo
   session names, THEN the agent shall ask the user before it makes the fix.
 - IF the user defers the fix, or the agent cannot find the cause of the defect, THEN the agent shall

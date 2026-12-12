@@ -12,9 +12,12 @@ mod codex_trust;
 mod conflict;
 pub(crate) mod cli;
 mod code_pane;
+pub(crate) mod code_hover;
 mod delta_pane;
 mod field;
 mod find;
+mod find_query;
+mod find_symbols;
 mod float;
 pub mod frame;
 mod hits;
@@ -36,6 +39,7 @@ mod rekey;
 mod screen;
 mod side_tabs;
 mod status;
+mod status_seq;
 mod tab_row;
 mod back_button;
 mod tips;
@@ -60,7 +64,7 @@ use code_pane::*;
 pub(crate) use code_pane::code_column;
 pub use delta_pane::*;
 use find::*;
-pub(crate) use find::find_preview_size;
+pub(crate) use find::{find_list_rows, find_preview_size};
 pub use float::float_rect;
 use float::*;
 use frame::Frame as Cache;
@@ -182,6 +186,7 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
             draw_panes(f, app, fr, &t, panes);
             tab_row::draw_tabs(f, app, fr, &t, rows.tabs);
             back_button::draw_back(f, app, fr, &t);
+            code_hover::draw_hover(f, app, fr, &t);
         }
     }
     // The theme picker is a side panel at the right of the note (SIDE-1).

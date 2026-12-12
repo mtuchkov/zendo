@@ -72,6 +72,16 @@ pub struct Machine {
     pub ask_again: Vec<String>,
 }
 
+/// The buttons and floats save their settings in the config file (LOFI-8, ATTN-8, TIPS-7); the
+/// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
+fn settings_file(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
+    app.music.config.clone_from(&app.cfg.user_config);
+    app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
+    crate::core::app::find::start_rules(app, cmds, user);
+    start_recaps(app, cmds, user, at);
+    log_trust(app, cmds);
+}
+
 /// TRUST-10: the records of the trust that zendo found, in the log of the repository.
 fn log_trust(app: &App, cmds: &mut Commands) {
     if !app.cfg.agent_env.trusted.is_empty() {
@@ -138,12 +148,11 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         link_wait: Default::default(),
         step_read: Default::default(),
         write_failed: Vec::new(),
+        lsp: crate::core::app::lsp::of_config(user),
+        nav: Default::default(),
+        key_seq: crate::core::key_seq::KeySeq::default(),
     };
-    app.music.config.clone_from(&app.cfg.user_config);
-    app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
-    crate::core::app::find::start_rules(&mut app, cmds, user);
-    start_recaps(&mut app, cmds, user, at);
-    log_trust(&app, cmds);
+    settings_file(&mut app, cmds, user, at);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     cmds.push(Cmd::FindApi { kind, names: name_model, hints: user.hint_model(kind), env: app.cfg.agent_env.vars.clone() });
     crate::core::app::files::reload(&mut app, cmds);
@@ -186,7 +195,10 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     state.tree_view.clear();
     state.tree_all = false;
     app.picker.update(crate::core::picker::Msg::Show(theme::index_of(&state.theme)));
+    crate::core::app::note_tabs::clean_keys(app, &mut state);
     app.state = *state;
+    // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).
+    crate::core::app::note_tabs::colors::tabs_go(app, cmds);
     app.docs.update(crate::core::docs::Msg::TabsLoaded(app.state.session_tabs.clone()));
     app.docs.update(crate::core::docs::Msg::Logs(LogsMsg::Loaded(crate::core::app::writes::writes_msg::SavedLogs(logs))));
     let drafts = app.state.drafts.clone();
@@ -197,6 +209,12 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     crate::core::app::files::look_now(app, cmds);
     crate::core::app::tree::load_structure(app, cmds);
     crate::core::app::forks::restore_forks(app, cmds);
+}
+
+/// The first look at the disk with the saved state came: the start knows the agent session and its
+/// worktree.
+pub(crate) fn knows_session(app: &App) -> bool {
+    app.start_waits & DISK == 0
 }
 
 /// The first documents came.

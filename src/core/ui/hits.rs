@@ -10,6 +10,7 @@ impl Frame<'_> {
         let mut out: Vec<(Rect, Target)> = Vec::new();
         out.extend(self.pane_rects.iter().map(|(pane, area)| (*area, Target::Pane(*pane))));
         out.extend(self.regions.iter().map(|(region, area)| (*area, Target::Region(*region))));
+        out.extend(self.hover.map(|area| (area, Target::Hover)));
         out.extend(self.tree_rows.iter().map(|(area, row)| (*area, Target::TreeRow(*row))));
         out.extend(self.tree_fold.iter().map(|(area, open)| (*area, Target::TreeFold(*open))));
         out.extend(self.tree_moves.iter().map(|(area, to)| (*area, Target::TreeMove(to.clone()))));
@@ -40,7 +41,7 @@ impl Frame<'_> {
         out.extend(self.side_tabs.iter().map(|(area, key, close)| (*area, Target::SideTab(key.clone(), *close))));
         out.extend(self.tab_buttons.iter().map(|(area, i, close)| (*area, if *close { Target::TabClose(*i) } else { Target::Tab(*i) })));
         out.extend(self.back_button.map(|area| (area, Target::JumpBack)));
-        let single = [(self.upgrade_button, Target::Upgrade), (self.spec_button, Target::Spec), (self.sound_button, Target::Sound), (self.find_regex, Target::FindRegex), (self.find_order, Target::FindOrder), (self.music_button, Target::Music), (self.tree_base, Target::TreeBase)];
+        let single = [(self.upgrade_button, Target::Upgrade), (self.spec_button, Target::Spec), (self.sound_button, Target::Sound), (self.find_regex, Target::FindRegex), (self.find_deps, Target::FindDeps), (self.find_order, Target::FindOrder), (self.music_button, Target::Music), (self.tree_base, Target::TreeBase)];
         out.extend(single.into_iter().filter_map(|(area, target)| area.map(|area| (area, target))));
         out
     }
@@ -66,6 +67,8 @@ impl Frame<'_> {
         out.extend(self.conflict_answers.into_iter().flat_map(|(keep, file)| [(keep, Target::ConflictAnswer(true)), (file, Target::ConflictAnswer(false))]));
         out.extend(self.conflict_explain.map(|button| (button, Target::ConflictExplain)));
         out.extend(self.base_rows.iter().map(|(area, i)| (*area, Target::BaseRow(*i))));
+        out.extend(self.find_list.map(|area| (area, Target::FindList)));
+        out.extend(self.find_rows.iter().map(|(area, i)| (*area, Target::FindRow(*i))));
         out.extend(self.music_answers.into_iter().flat_map(|(keep, off)| [(keep, Target::MusicAnswer(true)), (off, Target::MusicAnswer(false))]));
         out.extend(self.watch_limit_answers.iter().flatten().map(|(area, answer)| (*area, Target::WatchLimitAnswer(*answer))));
         out.extend(self.codex_answers.iter().map(|(area, answer)| (*area, Target::CodexAnswer(*answer))));

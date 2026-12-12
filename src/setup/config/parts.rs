@@ -43,7 +43,8 @@ impl Parts {
 pub const OWN: [&str; 10] = ["width", "sound", "music", "keys", "keymap", "highlight", "tips", "stats", "usage", "find"];
 
 /// The strict settings that a profile file can set (PROFILE-14).
-pub const STRICT: [&str; 7] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env", "auto_recap"];
+/// `lsp` is strict: its entries start programs (ADR 0037).
+pub const STRICT: [&str; 8] = ["agent", "system_ca", "name_models", "hint_models", "notes", "env", "auto_recap", "lsp"];
 
 /// The settings of the user, which a profile file and an overrides file do not set (PROFILE-13,
 /// REPO-8).
@@ -160,10 +161,12 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
     parts
 }
 
-/// A setting that the config reads alone.
+/// A setting that the config reads alone. An entry of `[lsp]` that lacks a key that a language
+/// needs is an error of `lsp` (LSP-2).
 pub(super) fn check(k: &str, v: toml::Value) -> Result<toml::Value, String> {
     let one = toml::Table::from_iter([(k.to_string(), v.clone())]);
-    toml::Value::Table(one).try_into::<UserConfig>().map(|_| v).map_err(|e| e.message().trim().to_string())
+    let cfg = toml::Value::Table(one).try_into::<UserConfig>().map_err(|e| e.message().trim().to_string())?;
+    crate::lsp::problem(&cfg.lsp).map_or(Ok(v), Err)
 }
 
 /// A variable of the agents: a text, or a number or `true` or `false` as its text.

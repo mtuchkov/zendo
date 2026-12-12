@@ -51,7 +51,7 @@ fn the_config_changes_keys_and_reports_problems() {
     assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('+'), KeyModifiers::NONE)), None, "the custom keys replace the defaults");
     assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('j'), KeyModifiers::CONTROL)), Some("select_down"));
     assert_eq!(problems.len(), 3, "{problems:?}");
-    assert_eq!(k.label(Pane::Read, "down"), "j ↓");
+    assert_eq!(k.label(Pane::Read, "down"), "j · ↓");
 }
 
 // NOTE-17, NOTE-18, NOTE-25, PANES: the ctrl-shift keys work in read mode and in write mode.
@@ -81,7 +81,7 @@ fn the_default_keymap_file_names_every_action() {
     let file: KeyConfig = toml::from_str(DEFAULT_KEYMAP).expect("the default keymap parses");
     for a in ACTIONS {
         let keys = file.get(a.pane.name()).and_then(|m| m.get(a.name)).unwrap_or_else(|| panic!("{}.{} is not in the keymap file", a.pane.name(), a.name));
-        assert!(!keys.list().is_empty());
+        assert!(!keys.list().is_empty(), "{}.{} has no key", a.pane.name(), a.name);
     }
     let (_, problems) = Keymap::new(Some(&file), &KeyConfig::new());
     assert!(problems.is_empty(), "{problems:?}");
@@ -196,4 +196,135 @@ fn the_old_session_numbers_get_a_problem() {
     let new: KeyConfig = toml::from_str("[global]\nsession_0 = \"f6\"\nsession_1 = \"f7\"\n").unwrap();
     let (_, problems) = Keymap::new(None, &new);
     assert!(problems.is_empty(), "{problems:?}");
+}
+
+// NAV-9: `F12` is the default key of `code.definition`, and no other action of `code` or of the
+// panes under it has it.
+#[test]
+fn f12_opens_the_definition() {
+    let k = Keymap::defaults();
+    let f12 = ev(KeyCode::F(12), KeyModifiers::NONE);
+    assert_eq!(k.action(Pane::Code, &f12), Some("definition"));
+    for pane in [Pane::Read, Pane::Write, Pane::Global] {
+        assert_eq!(k.action(pane, &f12), None, "{pane:?}");
+    }
+}
+
+// NAV-19, NAV-39: a key of the keymap can be a sequence of two keys with a space; a key alone and
+// a sequence that starts with it in one pane are a problem, and the key of the user wins over the
+// sequences of the defaults.
+#[test]
+fn a_key_can_be_a_sequence_of_two_keys() {
+    let g = Key::parse("g").unwrap();
+    assert_eq!(KeySeq::parse("g d").map(|s| s.spec()), Ok("g d".to_string()));
+    assert_eq!(KeySeq::parse("ctrl-k  ctrl-c").map(|s| s.label()), Ok("^k ^c".to_string()));
+    assert!(KeySeq::parse("g d x").is_err(), "two keys at most");
+    let cfg: KeyConfig = toml::from_str("[tree]\ntop = [\"g g\"]\nbottom = [\"g\"]\n").unwrap();
+    let (_, problems) = Keymap::new(None, &cfg);
+    assert!(problems.iter().any(|p| p.contains("start with the same key")), "{problems:?}");
+    let cfg: KeyConfig = toml::from_str("[read]\ntop = [\"g\"]\n").unwrap();
+    let (k, problems) = Keymap::new(None, &cfg);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('g'), KeyModifiers::NONE)), Some("top"));
+    assert!(!k.begins(Pane::Read, g) && k.follows(Pane::Read, g).is_empty(), "the `g` of the user takes the place of `g d` and `g g`");
+    let d = Keymap::defaults();
+    assert_eq!(d.action(Pane::Read, &ev(KeyCode::Char('g'), KeyModifiers::NONE)), None, "`g` alone starts a sequence");
+    let names: Vec<(String, &str)> = d.follows(Pane::Read, g).into_iter().map(|(k, n)| (k.label(), n)).collect();
+    assert_eq!(names, [("g".to_string(), "top"), ("d".to_string(), "follow_link")], "the keys that can follow, in the order of the help");
+}
+
+// NAV-20, HIST-5, NAV-9, JUMP-6: the default keys of `code` and of the history; `K` is the hover in
+// `code` and stays select up in `read`, and no other action of the panes under `code` has the new
+// keys.
+#[test]
+fn the_default_keys_of_code_and_of_the_history() {
+    let k = Keymap::defaults();
+    let seq = |s: &str| KeySeq::parse(s).unwrap();
+    for (key, name) in [("g d", "definition"), ("f12", "definition"), ("g y", "type_definition"), ("g i", "implementations"), ("g r", "references"), ("K", "hover")] {
+        assert_eq!(k.owner(Pane::Code, seq(key)), Some(name), "{key}");
+    }
+    for (key, name) in [("g g", "top"), ("g d", "follow_link"), ("alt-left", "jump_back"), ("ctrl-o", "jump_back"), ("alt-right", "jump_forward")] {
+        assert_eq!(k.owner(Pane::Read, seq(key)), Some(name), "{key}");
+    }
+    assert_eq!(k.first(Pane::Read, "jump_back"), "alt-←");
+    assert_eq!(k.action(Pane::Read, &ev(KeyCode::Char('K'), KeyModifiers::NONE)), Some("select_up"));
+    assert_eq!(k.action(Pane::Code, &ev(KeyCode::Char('K'), KeyModifiers::NONE)), Some("hover"));
+    // ctrl-o hands the chat over to Claude Code only in the chat; alt-left and alt-right move a word
+    // only where the user writes.
+    assert_eq!(k.action(Pane::Chat, &ev(KeyCode::Char('o'), KeyModifiers::CONTROL)), Some("handoff"));
+    assert_eq!(k.owner(Pane::Global, seq("ctrl-o")), None);
+    assert_eq!(k.action(Pane::Write, &ev(KeyCode::Left, KeyModifiers::ALT)), Some("word_left"));
+    assert_eq!(k.owner(Pane::Global, seq("alt-right")), None);
+    assert_eq!(k.action(Pane::Transcript, &ev(KeyCode::Char('g'), KeyModifiers::NONE)), Some("top"), "the panes with no sequence keep `g`");
+}
+
+// PANES-25, NAV-19: without the kitty keyboard protocol the second key of a sequence with ctrl and
+// shift comes without shift, and still ends the sequence.
+#[test]
+fn a_sequence_works_without_the_kitty_protocol() {
+    let cfg: KeyConfig = toml::from_str("[read]\nask = [\"ctrl-k ctrl-shift-a\"]\n").unwrap();
+    let (mut k, problems) = Keymap::new(None, &cfg);
+    assert!(problems.is_empty(), "{problems:?}");
+    k.legacy = true;
+    let first = Key::parse("ctrl-k").unwrap();
+    assert!(k.starts(Pane::Read, &ev(KeyCode::Char('k'), KeyModifiers::CONTROL)));
+    assert_eq!(k.then(Pane::Read, first, &ev(KeyCode::Char('a'), KeyModifiers::CONTROL)), Some("ask"));
+}
+
+// NAV-39, NAV-18, NAV-19: a keymap from before with `g` alone for `read.top` takes the place of the
+// sequences of the defaults that start with `g`, also those of `code` over read mode; the help and
+// the hints list no dead key. Where both keys are of the user, `code` hides the key in a code file,
+// and that is a problem.
+#[test]
+fn a_key_alone_of_the_user_wins_over_the_sequences_of_the_defaults() {
+    let seq = |s: &str| KeySeq::parse(s).unwrap();
+    let old: KeyConfig = toml::from_str("[read]\ntop = [\"g\", \"home\"]\n").unwrap();
+    let (k, problems) = Keymap::new(Some(&old), &KeyConfig::new());
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(k.owner(Pane::Code, seq("g d")), None, "`g d` of code would hide `g` in a code file");
+    assert_eq!(k.keys_of(Pane::Code, "definition"), [seq("f12")], "no dead key in the help");
+    assert!(k.keys_of(Pane::Read, "follow_link").is_empty() && k.label(Pane::Read, "follow_link").is_empty());
+    assert!(!k.begins(Pane::Code, seq("g").first));
+    let both: KeyConfig = toml::from_str("[read]\ntop = \"g\"\n[code]\ndefinition = \"g d\"\n").unwrap();
+    let (k, problems) = Keymap::new(None, &both);
+    assert!(problems.iter().any(|p| p.contains("[read] top") && p.contains("g d of code.definition")), "{problems:?}");
+    assert_eq!(k.owner(Pane::Code, seq("g d")), Some("definition"));
+}
+
+// NAV-38, NAV-19: a sequence works in the panes of the screen and in `code`; in `[global]`, `[selection]`
+// and the boxes over the screen it is a problem, and no key.
+#[test]
+fn a_sequence_where_it_cannot_work_is_a_problem() {
+    let cfg: KeyConfig = toml::from_str("[global]\nhelp = [\"g h\", \"f1\"]\n[list]\ndown = \"g j\"\n[tree]\nsearch = \"g s\"\n").unwrap();
+    let (k, problems) = Keymap::new(None, &cfg);
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(problems.iter().all(|p| p.contains("a sequence of two keys works only in read, write, chat")), "{problems:?}");
+    assert_eq!(k.keys_of(Pane::Global, "help"), [KeySeq::parse("f1").unwrap()]);
+    assert_eq!(k.owner(Pane::Tree, KeySeq::parse("g s").unwrap()), Some("search"));
+}
+
+// NAV-38, NAV-27: where the user types, write mode and the chat, a sequence needs a first key that
+// types nothing; else each typed `g` would wait, and the keymap reports it.
+#[test]
+fn a_sequence_where_the_user_types_starts_with_a_key_that_types_nothing() {
+    let cfg: KeyConfig = toml::from_str("[write]\nbold = [\"g b\", \"ctrl-b\"]\nitalic = \"ctrl-k i\"\n[chat]\nclear = \"enter x\"\nnew_thread = \"g d\"\n").unwrap();
+    let (k, problems) = Keymap::new(None, &cfg);
+    assert_eq!(problems.len(), 3, "{problems:?}");
+    assert!(problems.iter().all(|p| p.contains("types text")), "{problems:?}");
+    assert_eq!(k.keys_of(Pane::Write, "bold"), [KeySeq::parse("ctrl-b").unwrap()]);
+    assert_eq!(k.owner(Pane::Write, KeySeq::parse("ctrl-k i").unwrap()), Some("italic"));
+    assert!(!k.starts(Pane::Write, &ev(KeyCode::Char('g'), KeyModifiers::NONE)));
+    assert!(!k.starts(Pane::Chat, &ev(KeyCode::Char('g'), KeyModifiers::NONE)), "a typed `g` in the chat does not wait");
+}
+
+// NAV-32, NAV-37: the default keys of the searches of code, and `alt-d` for `[deps]` of the find
+// panel, beside `alt-r` for `[.*]`.
+#[test]
+fn the_default_keys_of_the_searches_of_code() {
+    let k = Keymap::defaults();
+    let seq = |s: &str| KeySeq::parse(s).unwrap();
+    for (key, name) in [("g c", "callers"), ("g C", "callees"), ("g s", "symbols")] {
+        assert_eq!(k.owner(Pane::Code, seq(key)), Some(name), "{key}");
+    }
+    assert_eq!(k.action(Pane::List, &ev(KeyCode::Char('d'), KeyModifiers::ALT)), Some("deps"));
 }

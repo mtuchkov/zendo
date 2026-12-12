@@ -74,7 +74,7 @@ fn key_drawn(a: &mut App, code: KeyCode) {
 fn the_highlight_moves_nothing() {
     for (path, body) in [(NOTE, fences()), (CODE, long_rust(3_000))] {
         let (root, mut a) = opened("decor-moves-nothing", path, &body);
-        for code in [KeyCode::Char('g'), KeyCode::PageDown, KeyCode::Char('G'), KeyCode::Char('g'), KeyCode::Char('i'), KeyCode::PageDown] {
+        for code in [KeyCode::Home, KeyCode::PageDown, KeyCode::Char('G'), KeyCode::Home, KeyCode::Char('i'), KeyCode::PageDown] {
             key(&mut a, code);
             let before = geometry(&a);
             let plain = cells(&a, Decor::none());

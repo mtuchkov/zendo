@@ -22,6 +22,10 @@ pub enum Target {
     /// (FILES-91, FILES-92).
     TreeBase,
     BaseRow(usize),
+    /// A row of the list of the find panel, by its item (NAV-29).
+    FindRow(usize),
+    /// The list of the find panel, for the wheel.
+    FindList,
     /// `[→]` or `[←]` of a moved file in the worktree changed view, with the place it leads to
     /// (FILES-84 to FILES-86).
     TreeMove(PathBuf),
@@ -50,6 +54,8 @@ pub enum Target {
     Upgrade,
     /// `[.*]` of the find panel or of the filter of the tree (FIND-44, FILES-67).
     FindRegex,
+    /// `[deps]` of the Symbols tab of the find panel (NAV-37).
+    FindDeps,
     /// The order button of the find panel (FIND-59).
     FindOrder,
     FontButton,
@@ -91,6 +97,8 @@ pub enum Target {
     TabClose(usize),
     /// The back button of a jump inside a document (JUMP-2).
     JumpBack,
+    /// The hover in code with its border (NAV-14).
+    Hover,
 }
 
 /// An element under the pointer: the position of the pointer inside it, and its size.

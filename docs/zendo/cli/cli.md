@@ -1,5 +1,6 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "2"
 date: "2026-11-14"
 parent: "../zendo.md"
@@ -13,7 +14,7 @@ children:
   - "upgrade.md"
   - "config-errors.md"
 level: "the commands around zendo and the job of each one: setup, init, doctor, upgrade"
-note: "Draft. Revision 2 splits commands.md into this parent and one child for each command, from the requests of the user on 2026-11-14. The user approved CMD-17, CMD-18 and CMD-19 on 2026-11-15; the rest is not reviewed by the user, and its requirement IDs are proposals until the user reviews this document."
+note: "Revision 2 splits commands.md into this parent and one child for each command, from the requests of the user on 2026-11-14. The user approved CMD-17, CMD-18 and CMD-19 on 2026-11-15, and this document on 2026-12-11 in chat."
 ---
 
 # Commands
@@ -43,7 +44,8 @@ and `zendo doctor --fix` run the same checks. For each failed check, the command
 and the fix.
 
 **Network.** `zendo setup` and `zendo doctor --fix` use the network only to install a missing
-adapter. `zendo upgrade` and the update suggestion use GitHub; the update suggestion asks GitHub at
+adapter. `zendo init` and `zendo doctor --fix` also use it to install a language server
+that the user chose (LSP-13). `zendo upgrade` and the update suggestion use GitHub; the update suggestion asks GitHub at
 most once a day (CMD-20, ADR 0023). Nothing else uses the network.
 
 ## Architecturally significant requirements

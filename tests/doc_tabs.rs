@@ -793,3 +793,289 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
     assert_eq!(saved_tabs(a, &root), ["docs/a.md", "docs/g/x.md", "docs/g/y.md"], "the state file has the new paths");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A repository of `scratch` with files that its checkout holds but does not own, and a file of
+/// another checkout in it: `target/gen.md`, which git ignores, as each `*.gen.md`; `sub/s.md` of a submodule, whose
+/// `.git` file points into `.git/modules/sub`; and `nested/n.md` of a worktree, whose `.git` file
+/// points into `.git/worktrees/nested`.
+fn with_others(name: &str) -> PathBuf {
+    let d = scratch(name);
+    let files = [
+        (".gitignore", "/target\n*.gen.md\n"),
+        ("target/gen.md", "# Gen\n"),
+        (".git/modules/sub/HEAD", "ref: refs/heads/main\n"),
+        ("sub/.git", "gitdir: ../.git/modules/sub\n"),
+        ("sub/s.md", "# S\n"),
+        (".git/worktrees/nested/commondir", "../..\n"),
+        ("nested/.git", "gitdir: ../.git/worktrees/nested\n"),
+        ("nested/n.md", "# N\n"),
+    ];
+    for (p, text) in files {
+        let path = d.join("repo").join(p);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    d
+}
+
+/// The ink and the background of the tab `name` in the tab row, and the theme.
+fn tab_colors(a: &mut App, name: &str) -> (ratatui::style::Color, ratatui::style::Color) {
+    let mut t = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+    t.draw(|f| a.draw(f)).unwrap();
+    let buf = t.backend().buffer().clone();
+    let row: String = (0..120).map(|x| buf[(x, 1)].symbol()).collect();
+    let at = row.find(&format!(" {name}")).unwrap_or_else(|| panic!("the tab {name}: {row}"));
+    let x = row[..at].chars().count() as u16 + 1;
+    (buf[(x, 1)].fg, buf[(x, 1)].bg)
+}
+
+// TABS-22, TABS-23: a tab of a file that git ignores, or of a file of a submodule, has the foreign
+// color: as its background while it is active, as its ink while it is not; a tab of the checkout
+// keeps the plain colors.
+#[tokio::test]
+async fn a_tab_of_an_ignored_file_or_of_a_submodule_has_the_foreign_color() {
+    let d = with_others("foreign");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(root.join("target/gen.md"), None);
+    a.tick();
+    assert!(current(&a).ends_with("target/gen.md"));
+    assert_eq!(tab_colors(&mut a, "gen.md").1, theme.foreign, "the active tab of an ignored file");
+    a.open_in_tab(root.join("sub/s.md"), None);
+    a.tick();
+    assert_eq!(tab_colors(&mut a, "s.md").1, theme.foreign, "the active tab of a file of a submodule");
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg), "the inactive tab of an ignored file");
+    assert_eq!(tab_colors(&mut a, "a.md").1, theme.acc2, "a tab of the checkout");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-21: a tab of a file of another checkout has the danger color, also when the folder of that
+// checkout is in the checkout of the session: a worktree is no submodule.
+#[tokio::test]
+async fn a_tab_of_a_file_of_another_checkout_has_the_danger_color() {
+    let d = with_others("other-checkout");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(root.join("nested/n.md"), None);
+    a.tick();
+    assert!(current(&a).ends_with("nested/n.md"));
+    assert_eq!(tab_colors(&mut a, "n.md").1, theme.danger, "the active tab");
+    alt(&mut a, ',');
+    assert_eq!(tab_colors(&mut a, "n.md"), (theme.danger, theme.bg), "the inactive tab");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-13, TABS-22: the tabs of a restart ask again whose files they show: an ignored file keeps
+// the foreign color.
+#[tokio::test]
+async fn the_foreign_color_stays_after_a_restart() {
+    let d = with_others("foreign-restart");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.open_in_tab(root.join("target/gen.md"), None);
+    a.tick();
+    alt(&mut a, ',');
+    drop(a);
+    let mut a = app(&root);
+    a.tick();
+    let theme = *zendo::core::app::info::theme(&a);
+    assert_eq!(tabs(&a).0, ["docs/a.md", "target/gen.md"]);
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg), "the inactive tab of an ignored file");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-14, TABS-22: a tab whose file gets a name that git ignores takes the foreign color.
+#[tokio::test]
+async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
+    let d = with_others("foreign-rename");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    assert_eq!(tab_colors(&mut a, "b.md").1, theme.acc, "the active tab of the checkout");
+    a.files(zendo::core::app::FilesMsg::Tree { act: zendo::core::app::TreeAct::File(Some("docs/b.md".into()), 'r'), works: false });
+    for _ in 0..20 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "b.gen.md");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert!(root.join("docs/b.gen.md").is_file(), "the file has its new name");
+    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/b.gen.md"]);
+    assert_eq!(tab_colors(&mut a, "b.gen.md").1, theme.foreign, "the active tab of the renamed file");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-6, TABS-22: a path through `..` gives the tab of its file: in the checkout the key of the
+// file and its color, out of the repository the danger color.
+#[tokio::test]
+async fn a_tab_of_a_path_through_dot_dot_has_the_color_of_its_file() {
+    let d = with_others("dot-dot");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(root.join("docs/../target/gen.md"), None);
+    a.tick();
+    assert_eq!(tabs(&a).0, ["docs/a.md", "target/gen.md"]);
+    assert_eq!(tab_colors(&mut a, "gen.md").1, theme.foreign, "an ignored file");
+    a.open_in_tab(root.join("docs/../../outside.md"), None);
+    a.tick();
+    assert_eq!(tab_colors(&mut a, "outside.md").1, theme.danger, "a file out of the repository");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-6, FILES-49: a note of a notes folder outside the repository keeps the plain colors.
+#[tokio::test]
+async fn a_tab_of_a_notes_folder_outside_the_repository_has_the_plain_colors() {
+    let d = with_others("notes-outside");
+    let root = d.join("repo");
+    std::fs::create_dir_all(d.join("notes")).unwrap();
+    std::fs::write(d.join("notes/n.md"), "# Note\n").unwrap();
+    let mut a = App::new(zendo::core::app::Config { notes_dir: d.join("notes"), ..config(&root) }).unwrap();
+    a.open_file(root.join("docs/a.md"));
+    a.tick();
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(d.join("notes/n.md"), None);
+    a.tick();
+    assert!(current(&a).ends_with("notes/n.md"));
+    assert_eq!(tab_colors(&mut a, "n.md").1, theme.acc, "the active tab of a note");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-21, SPEC-11: a note that shows as it is from the worktree of another session, as the note
+// of a spec task, has the danger color, though its key is a path of the checkout.
+#[tokio::test]
+async fn a_note_shown_as_it_is_from_another_checkout_has_the_danger_color() {
+    let d = with_others("as-is");
+    let root = d.join("repo");
+    for (p, text) in [(".git/worktrees/1/commondir", "../..\n"), (".worktrees/1/.git", "gitdir: ../../.git/worktrees/1\n"), (".worktrees/1/docs/notes/spec.md", "# Spec\n")] {
+        std::fs::create_dir_all(root.join(p).parent().unwrap()).unwrap();
+        std::fs::write(root.join(p), text).unwrap();
+    }
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    let note = root.join(".worktrees/1/docs/notes/spec.md");
+    a.files(zendo::core::app::FilesMsg::KeepAsIs(note.clone()));
+    a.open_file(note);
+    a.tick();
+    assert!(current(&a).ends_with(".worktrees/1/docs/notes/spec.md"), "{}", current(&a));
+    assert_eq!(tab_colors(&mut a, "spec.md").1, theme.danger, "the active tab");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-22: the class follows the disk: a tab of an ignored file whose file goes and comes back
+// takes the foreign color again when a look finds it.
+#[tokio::test]
+async fn the_class_follows_the_disk() {
+    let d = with_others("disk");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(root.join("target/gen.md"), None);
+    a.tick();
+    alt(&mut a, ',');
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
+    std::fs::remove_file(root.join("target/gen.md")).unwrap();
+    a.look();
+    a.tick();
+    assert_eq!(tabs(&a).0, ["docs/a.md", "target/gen.md"], "the inactive tab stays");
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.bg, theme.acc2), "a file that is not there tells nothing");
+    std::fs::write(root.join("target/gen.md"), "# Gen\n").unwrap();
+    a.look();
+    a.tick();
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg), "the file came back");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-4, TABS-22: while the float is open, the tab row shows the document behind it in its active
+// tab, though no tab holds it yet: that tab has the color of its file too. The screen behind the
+// float is dim, so the test reads the class that the tab row draws.
+#[tokio::test]
+async fn a_tab_behind_the_float_has_the_color_of_its_file() {
+    let d = with_others("float");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    a.step(zendo::core::app::float::open_float);
+    a.open_file(root.join("target/gen.md"));
+    a.tick();
+    assert!(a.docs.writer().float().is_some(), "the float stays");
+    assert!(draw(&mut a, 120, 30)[1].starts_with(" gen.md "), "the tab row shows the document behind the float");
+    assert_eq!(tabs(&a).0, ["docs/a.md"], "no tab holds it yet");
+    let whose = zendo::core::app::note_tabs::colors::whose(&a, "target/gen.md");
+    assert_eq!(whose, zendo::core::tabs::whose::Whose::Foreign, "the active tab behind the float");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-22: an edit of `.gitignore` shows in the colors after the walk of the tree that it starts:
+// a tab of a file that git ignores no more has the plain colors.
+#[tokio::test]
+async fn a_rule_of_git_that_goes_takes_the_foreign_color_away() {
+    let d = with_others("rule-goes");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(root.join("target/gen.md"), None);
+    a.tick();
+    alt(&mut a, ',');
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
+    // The source of the tree, which runs while the tree shows, walks the whole tree again after a
+    // change of the rules of git.
+    a.step(zendo::core::app::tree::toggle_tree);
+    a.tick();
+    std::fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
+    let walks = a.docs.files().tree_walks();
+    a.tree(zendo::core::app::TreeMsg::ScanAgain);
+    a.tick();
+    assert!(a.docs.files().tree_walks() > walks, "the walk came");
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.bg, theme.acc2), "git ignores the file no more");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-1, TABS-2, TABS-13: tabs that a state file keeps with `.` or `..` in their paths take the
+// path of their file at the start: two tabs of one file are one, and a link to it shows that tab.
+#[tokio::test]
+async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
+    let d = scratch("saved-dot-dot");
+    let root = d.join("repo");
+    saved(&root, |s| {
+        let doc = |path: &str| zendo::setup::state::LastDoc { path: path.into(), ..Default::default() };
+        let docs = vec![doc("docs/a.md"), doc("docs/x/../b.md"), doc("docs/./b.md")];
+        s.session_tabs.insert(0, zendo::setup::doc_tabs::Tabs { docs, active: 2, ..Default::default() });
+        s.session_docs.insert(0, doc("docs/x/../b.md"));
+    });
+    let mut a = app(&root);
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1), "one tab of b.md, the active one");
+    assert_eq!(a.state.session_docs.get(&0).map(|d| d.path.as_str()), Some("docs/b.md"));
+    a.open_in_tab(root.join("docs/b.md"), None);
+    a.tick();
+    assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1), "the link shows the tab");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+// TABS-22: with the tree hidden, an edit of the `.gitignore` that a tab depends on shows in the
+// colors once a look stamps the edited file: a tab of a file that git ignores no more is plain.
+#[tokio::test]
+async fn an_edit_of_a_rule_file_shows_with_the_tree_hidden() {
+    let d = with_others("rule-edit");
+    let root = d.join("repo");
+    let mut a = on_a(&root);
+    let theme = *zendo::core::app::info::theme(&a);
+    a.open_in_tab(root.join("target/gen.md"), None);
+    a.tick();
+    alt(&mut a, ',');
+    a.look();
+    a.tick();
+    assert!(!a.state.tree, "the tree is hidden");
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
+    let walks = a.docs.files().tree_walks();
+    std::fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
+    a.look();
+    a.tick();
+    assert_eq!(a.docs.files().tree_walks(), walks, "no walk of the tree");
+    assert_eq!(tab_colors(&mut a, "gen.md"), (theme.bg, theme.acc2), "git ignores the file no more");
+    let _ = std::fs::remove_dir_all(&d);
+}

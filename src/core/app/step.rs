@@ -82,6 +82,8 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     crate::core::work::ask_delta_head(app, &mut cmds);
     crate::core::app::files_apply::docs_msg(app, &mut cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::AskHashes));
     settle_tree(app, &mut cmds);
+    crate::core::app::lsp::follow(app, &mut cmds);
+    crate::core::app::note_tabs::colors::follow_whose(app, &mut cmds);
     let mut out = cmds.into_vec();
     let mut board = Commands::default();
     crate::core::app::events::agent_msg(app, &mut board, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Send));
@@ -118,7 +120,10 @@ fn on_input(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         }
         Msg::Paste(text) => crate::core::app::undo::on_paste(app, cmds, text),
         Msg::Pointer(pointed) => crate::core::app::undo::on_mouse(app, cmds, pointed),
-        Msg::Focus(focused) => crate::core::app::attention::on_focus(app, cmds, focused),
+        Msg::Focus(focused) => {
+            crate::core::app::code_nav::hover::focus(app, cmds, focused);
+            crate::core::app::attention::on_focus(app, cmds, focused);
+        }
         Msg::Resize { width, height } => (app.screen, app.sized) = (ratatui::layout::Size::new(width, height), true),
         Msg::Keyboard { legacy } => app.keys.legacy = legacy,
         Msg::Agent(event) => crate::core::app::events::on_agent(app, cmds, event),
@@ -166,6 +171,7 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::LinkFound { ticket, or, opening } => crate::core::app::link_open::link_found(app, cmds, ticket, or, opening),
         Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
         Msg::WasRead { why: Why::Tab(path), text } => crate::core::app::note_tabs::tab_read(app, cmds, &path, text.is_some()),
+        Msg::TabsWhose { session, ticket, files, facts, rules } => crate::core::app::note_tabs::colors::whose_found(app, cmds, session, crate::core::tabs::whose::Msg::Found { ticket, files, facts, rules }),
         Msg::WasRead { why: Why::Step { place, line, output, ticket }, text } => crate::core::app::steps::step_read(app, cmds, (place, line, output, ticket), text.is_some()),
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),
@@ -225,6 +231,7 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::ApiFound { names, hints } => crate::core::app::new::api_found(app, cmds, names, hints),
         Msg::ApiChecked(api) => crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::Api(api))),
         Msg::ApiAnswer { question, result } => crate::core::work::names::api_answer(app, cmds, question, result),
+        Msg::Lsp(news) => crate::core::app::lsp::lsp_news(app, cmds, news),
         other => return Some(other),
     }
     None

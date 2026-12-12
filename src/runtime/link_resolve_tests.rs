@@ -116,3 +116,26 @@ fn a_heading_is_found_as_github_finds_it() {
     assert_eq!(at("[x](src/g.md#not-heading)"), Some(Opening::Missing("src/g.md#not-heading".into())));
     assert_eq!(at("[x](src/c.toml#same)"), Some(Opening::Missing("src/c.toml#same".into())));
 }
+
+// LINK-2, TABS-6: a path through `..` names the file that the disk resolves, also through a linked
+// folder: the real file, in the spelling of its base where a base holds it, else its real path.
+#[cfg(unix)]
+#[test]
+fn a_path_through_a_linked_folder_and_dot_dot_names_the_real_file() {
+    let d = crate::runtime::test_folder::temp("zendo-link-find-linked");
+    let _ = std::fs::remove_dir_all(&d);
+    let root = d.join("repo");
+    for (p, text) in [("repo/docs/x.md", "# Decoy\n"), ("repo/deep/x.md", "# Deep\n"), ("other/x.md", "# Other\n")] {
+        std::fs::create_dir_all(d.join(p).parent().unwrap()).unwrap();
+        std::fs::write(d.join(p), text).unwrap();
+    }
+    std::fs::create_dir_all(d.join("repo/deep/sub")).unwrap();
+    std::fs::create_dir_all(d.join("other/sub")).unwrap();
+    std::os::unix::fs::symlink(d.join("other/sub"), root.join("docs/out")).unwrap();
+    std::os::unix::fs::symlink(root.join("deep/sub"), root.join("docs/in")).unwrap();
+    let bases = [root.join("docs"), root.clone()];
+    assert_eq!(find_file("out/../x.md", &bases, None), Some(std::fs::canonicalize(d.join("other/x.md")).unwrap()), "out of the repository");
+    assert_eq!(find_file("in/../x.md", &bases, None), Some(root.join("deep/x.md")), "in the repository, in its spelling");
+    assert_eq!(find_file("../docs/x.md", &bases, None), Some(root.join("docs/x.md")), "with no link");
+    let _ = std::fs::remove_dir_all(&d);
+}

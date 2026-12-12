@@ -11,7 +11,15 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Ticket(u64);
 
-#[derive(Debug, Default)]
+impl Ticket {
+    /// The number of the ticket, for a service that names its requests by numbers, as a language
+    /// server does; a number makes no ticket, so `resolve` stays the only way in.
+    pub fn number(self) -> u64 {
+        self.0
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Latest<T> {
     value: T,
     waiting: Option<Ticket>,

@@ -4,7 +4,7 @@ approved: "2026-12-03"
 revision: "1"
 date: "2026-12-03"
 parent: "panes.md"
-prev: "tabs.md"
+prev: "tab-colors.md"
 next: "jumps.md"
 level: "links in the note pane and in the transcript: what counts as a link, how the user opens it, where it opens"
 note: "From the request of the user on 2026-12-03 in chat: a ctrl-click on a link opens the document or the note in a tab, at its line when the link has one; a plain click keeps placing the cursor; enter opens the link under the cursor in read mode, ctrl-enter in write mode; external URLs open in the program of the system (approved by the user); the most common forms of line references count, a path only when its file is found. Approved by the user on 2026-12-03. Implemented in zendo 0.138.3."
@@ -12,7 +12,7 @@ note: "From the request of the user on 2026-12-03 in chat: a ctrl-click on a lin
 
 # Links
 
-Parent: [Panes and layouts](panes.md). Before: [Tabs of the note pane](tabs.md). Next: [Jumps](jumps.md). The decision is
+Parent: [Panes and layouts](panes.md). Before: [Tab colors](tab-colors.md). Next: [Jumps](jumps.md). The decision is
 [ADR 0031](../../architecture/decisions/0031-tabs-of-a-session-and-links-found-on-demand.md).
 
 **What is a link.** zendo finds a link in the text of the line under the pointer or the cursor,
@@ -52,7 +52,7 @@ float of a new note opens no link (LINK-13).
 
 ### Acceptance tests
 
-The tests are in `tests/links.rs`, and the unit tests in `src/docs/link_find_tests.rs`.
+The tests are in `tests/links.rs`, and the unit tests in `src/runtime/link_resolve_tests.rs`.
 
 **`a_ctrl_click_opens_the_file_at_its_line`** (mock agent; verifies LINK-1, LINK-2)
 
@@ -93,4 +93,4 @@ The tests are in `tests/links.rs`, and the unit tests in `src/docs/link_find_tes
 | LINK-13 | State      | While the float of a new note is open, the system shall open no link on `ctrl-enter` and say that links open from the note pane. | Design |
 
 Tests that verify detailed requirements are in `tests/links.rs`, `tests/jumps.rs`, `tests/tab_waits.rs`,
-`src/text/link_ref_tests.rs` and `src/docs/link_find_tests.rs`; each test names its requirements.
+`src/text/link_ref_tests.rs` and `src/runtime/link_resolve_tests.rs`; each test names its requirements.

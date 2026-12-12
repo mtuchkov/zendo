@@ -235,23 +235,7 @@ fn a_quote_with_a_long_url_renders_its_starts_near_the_read_time() {
     let word = format!("> {image}\n");
     for text in [link, word] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs of each mode, one mode
-        // after the other, so that a burst of load meets both: a loaded machine makes a run
-        // longer, never shorter, and a render that is not linear is long in each run. A bound on
-        // time counts the first of at most three tries (AGENTS.md, Tests).
-        let once = |live: bool| {
-            let started = std::time::Instant::now();
-            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-            started.elapsed()
-        };
-        crate::testing::within_three_runs_now(|| {
-            let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
-            for _ in 0..5 {
-                read = read.min(once(false));
-                live = live.min(once(true));
-            }
-            if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
-        });
+        live_near_read(&src);
     }
 }
 
@@ -295,23 +279,7 @@ fn a_long_quote_with_links_renders_its_starts_near_the_read_time() {
     let ends = "> See the spec ([Undo and redo](../../zendo/panes/text-input/undo.md)).\n> The note in write mode is a file. More words here and there to wrap.\n> As said (TERM-24). The end.\n".repeat(1000);
     for text in [links, ends] {
         let src = plain(&text);
-        // The time is the point of the test. The shortest of five runs of each mode, one mode
-        // after the other, so that a burst of load meets both: a loaded machine makes a run
-        // longer, never shorter, and a render that is not linear is long in each run. A bound on
-        // time counts the first of at most three tries (AGENTS.md, Tests).
-        let once = |live: bool| {
-            let started = std::time::Instant::now();
-            let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-            started.elapsed()
-        };
-        crate::testing::within_three_runs_now(|| {
-            let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
-            for _ in 0..5 {
-                read = read.min(once(false));
-                live = live.min(once(true));
-            }
-            if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
-        });
+        live_near_read(&src);
     }
 }
 
@@ -348,15 +316,29 @@ fn the_rows_of_a_code_line_start_at_their_chars() {
 fn a_long_code_block_renders_its_starts_near_the_read_time() {
     let text = format!("```\n{}```\n", (0..16000).map(|n| format!("let x{n} = {n};\n")).collect::<String>());
     let src = plain(&text);
-    let time = |live: bool| {
-        let started = std::time::Instant::now();
-        let _ = if live { render_live(&src, 80, &THEMES[0], None) } else { render(&src, 80, &THEMES[0], true) };
-        started.elapsed()
-    };
-    // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
-    // Tests).
+    live_near_read(&src);
+}
+
+/// The time of `f` on the CPU: the time of the wall less the wait of the thread for a CPU, so that
+/// other programs of a loaded machine do not count (as `runtime::budget::without_stalls` does).
+fn on_cpu(f: impl FnOnce()) -> std::time::Duration {
+    let (stalled, started) = (crate::runtime::budget::stalled(), std::time::Instant::now());
+    f();
+    started.elapsed().saturating_sub(crate::runtime::budget::stalled().saturating_sub(stalled))
+}
+
+/// BUDGET-1: the render of write mode (live) of `src` takes at most four times the render of read
+/// mode and 20 ms. The time is the point of the test: each run is counted on the CPU, and a try
+/// takes the shortest of five runs of each mode, one mode after the other, so that a burst of load
+/// meets both; a live render that is not near linear is long in each run. A bound on time counts
+/// the first of at most three tries (AGENTS.md, Tests).
+fn live_near_read(src: &[(String, Mark)]) {
     crate::testing::within_three_runs_now(|| {
-        let (read, live) = (time(false), time(true));
+        let (mut read, mut live) = (std::time::Duration::MAX, std::time::Duration::MAX);
+        for _ in 0..5 {
+            read = read.min(on_cpu(|| drop(render(src, 80, &THEMES[0], true))));
+            live = live.min(on_cpu(|| drop(render_live(src, 80, &THEMES[0], None))));
+        }
         if live < read * 4 + std::time::Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
     });
 }

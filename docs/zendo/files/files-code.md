@@ -5,7 +5,7 @@ revision: "1"
 date: "2026-11-14"
 parent: "files.md"
 prev: "files-actions.md"
-next: "files-worktree.md"
+next: "files-code-comments.md"
 level: "how a file that is not markdown shows in the note pane"
 note: "Split from files.md revision 2 (user, 2026-11-14). No requirement changed. On 2026-12-01 the user approved the new text of FILES-22 and 23: a requirement names the action of the keymap, not its key."
 ---
@@ -19,7 +19,8 @@ wide (`alt-=` and `alt--` change it), wrapped, with line numbers. A wrapped line
 its first row only. Write mode shows code the same way, does not break long lines, and keeps the
 indent on `enter`.
 
-The text view of the tree, which lists these files, is in [Views](files-views.md).
+The text view of the tree, which lists these files, is in [Views](files-views.md). Read mode renders a
+comment with markdown as a note: [Comments with markdown](files-code-comments.md).
 
 ## Detailed requirements
 
