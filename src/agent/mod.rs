@@ -9,12 +9,14 @@ mod fork;
 mod model;
 mod sessions;
 mod settings;
+mod state;
 mod questions;
 mod tool_events;
 pub use questions::{Pick, Question};
 
 use acp::*;
 use sessions::*;
+use state::*;
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
@@ -224,19 +226,7 @@ type Answer = Box<dyn FnOnce(Option<String>) + Send>;
 pub fn spawn(command: String, env: BTreeMap<String, String>, cwd: PathBuf, log: Option<PathBuf>) -> (AgentHandle, UnboundedReceiver<Event>) {
     let (tx, rx) = unbounded_channel();
     let (etx, erx) = unbounded_channel();
-    let shared = Arc::new(Shared {
-        events: etx,
-        keys: Mutex::new(HashMap::new()),
-        answers: Mutex::new(HashMap::new()),
-        replies: Mutex::new(HashMap::new()),
-        next: AtomicU64::new(1),
-        loading: Mutex::new(None),
-        commands: Mutex::new(None),
-        settings: Mutex::new(HashMap::new()),
-        listed: Mutex::new(Vec::new()),
-        read_only: Mutex::new(std::collections::HashSet::new()),
-        forks: Mutex::new(std::collections::HashSet::new()),
-    });
+    let shared = Arc::new(Shared::new(etx));
     tokio::spawn(async move {
         let s = shared.clone();
         let text = match run(command, env, cwd, log, rx, shared).await {

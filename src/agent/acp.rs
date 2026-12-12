@@ -1,42 +1,6 @@
 //! The ACP connection: one background task that talks to the agent process.
 use super::*;
 
-pub(super) struct Shared {
-    pub(super) events: UnboundedSender<Event>,
-    /// Session id → note key.
-    pub(super) keys: Mutex<HashMap<String, String>>,
-    pub(super) answers: Mutex<HashMap<u64, Answer>>,
-    /// The open questions of the agent and their replies (ACT-4).
-    pub(super) replies: Mutex<HashMap<u64, super::questions::Reply>>,
-    pub(super) next: AtomicU64,
-    /// While a session is loading, its replayed messages carry this key.
-    pub(super) loading: Mutex<Option<String>>,
-    /// The slash commands that the agent listed.
-    /// `None` until the agent sends its list.
-    pub(super) commands: Mutex<Option<Vec<Command>>>,
-    /// Session id → its settings of the model and of the effort (AGENTSET-1).
-    pub(super) settings: Mutex<HashMap<String, Vec<super::settings::Setting>>>,
-    /// The settings of the last session that the agent opened: zendo lists commands for them.
-    pub(super) listed: Mutex<Vec<super::settings::Setting>>,
-    /// The read-only forks, also closed ones: zendo answers no to each of their permissions (ASIDE-2).
-    pub(super) read_only: Mutex<std::collections::HashSet<String>>,
-    /// The thread keys of forks: a fork that is gone never comes back as a new session (ASIDE-2).
-    pub(super) forks: Mutex<std::collections::HashSet<String>>,
-}
-
-impl Shared {
-    pub(super) fn key_of(&self, id: &SessionId) -> String {
-        let id = id.0.to_string();
-        if let Some(k) = self.keys.lock().unwrap().get(&id) {
-            return k.clone();
-        }
-        self.loading.lock().unwrap().clone().unwrap_or(id)
-    }
-    pub(super) fn emit(&self, e: Event) {
-        let _ = self.events.send(e);
-    }
-}
-
 pub(super) fn kind_name(k: &ToolKind) -> String {
     format!("{k:?}").to_lowercase()
 }
@@ -53,7 +17,7 @@ pub(super) async fn run(
     if let Some(path) = log {
         let file = Arc::new(Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(path).ok()));
         agent = agent.with_debug(move |line, dir| {
-            if let Some(f) = file.lock().unwrap().as_mut() {
+            if let Some(f) = file.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
                 // The local time of each line dates a stuck turn.
                 let _ = writeln!(f, "{} {dir:?} {line}", chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3f"));
             }
@@ -80,7 +44,7 @@ pub(super) async fn run(
                 let title = f.title.clone().unwrap_or_else(|| "use a tool".into());
                 // Policy: zendo never lets the agent run shell commands, nor a read-only fork
                 // change anything (ASIDE-2).
-                if matches!(f.kind, Some(ToolKind::Execute)) || s.read_only.lock().unwrap().contains(&*req.session_id.0) {
+                if matches!(f.kind, Some(ToolKind::Execute)) || s.state().read_only.contains(&*req.session_id.0) {
                     s.emit(Event::Blocked { key, title });
                     return responder.respond(RequestPermissionResponse::new(outcome(reject_option(&req))));
                 }
@@ -90,7 +54,7 @@ pub(super) async fn run(
                 let answer: Answer = Box::new(move |option: Option<String>| {
                     let _ = responder.respond(RequestPermissionResponse::new(outcome(option.map(Into::into))));
                 });
-                s.answers.lock().unwrap().insert(request, answer);
+                s.state().answers.insert(request, answer);
                 s.emit(Event::Permission { key, request, title, kind, diffs, choices });
                 Ok(())
             },
@@ -110,7 +74,7 @@ pub(super) async fn run(
 /// A session update: the text, thoughts and tool calls of a turn, or the replay of a loaded thread.
 fn on_notification(s: &Shared, n: SessionNotification) {
     let key = s.key_of(&n.session_id);
-    let replaying = s.loading.lock().unwrap().is_some();
+    let replaying = s.state().loading.is_some();
     match n.update {
         SessionUpdate::AvailableCommandsUpdate(u) => return s.agent_commands(commands_of(u)),
         SessionUpdate::ConfigOptionUpdate(u) => return s.options(&n.session_id, &u.config_options),
@@ -263,12 +227,15 @@ async fn serve(cx: agent_client_protocol::v1::ConnectionTo<Agent>, shared: Arc<S
                 }
             }
             Cmd::Answer { request, option } => {
-                if let Some(answer) = shared.answers.lock().unwrap().remove(&request) {
+                // Taken out first: the answer runs with no lock held.
+                let answer = shared.state().answers.remove(&request);
+                if let Some(answer) = answer {
                     answer(option);
                 }
             }
             Cmd::Reply { request, picks } => {
-                if let Some(reply) = shared.replies.lock().unwrap().remove(&request) {
+                let reply = shared.state().replies.remove(&request);
+                if let Some(reply) = reply {
                     reply(picks);
                 }
             }

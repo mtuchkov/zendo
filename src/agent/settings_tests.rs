@@ -80,19 +80,7 @@ fn no_value_or_an_unknown_value_shows_the_values() {
 
 fn shared() -> (Shared, UnboundedReceiver<Event>) {
     let (events, rx) = unbounded_channel();
-    let s = Shared {
-        events,
-        keys: Mutex::new(HashMap::new()),
-        answers: Mutex::new(HashMap::new()),
-        replies: Mutex::new(HashMap::new()),
-        next: AtomicU64::new(1),
-        loading: Mutex::new(None),
-        commands: Mutex::new(None),
-        settings: Mutex::new(HashMap::new()),
-        listed: Mutex::new(Vec::new()),
-        read_only: Mutex::new(std::collections::HashSet::new()),
-        forks: Mutex::new(std::collections::HashSet::new()),
-    };
+    let s = Shared::new(events);
     (s, rx)
 }
 
@@ -124,9 +112,9 @@ fn a_session_without_options_takes_the_listed_settings() {
     s.options(&SessionId::new("with"), &codex_options());
     s.options(&SessionId::new("loaded"), &[]);
     assert!(matches!(s.intercept(&SessionId::new("loaded"), "/model gpt-5.5"), Some(Action::Set { .. })));
-    assert_eq!(s.listed.lock().unwrap().len(), 1, "a session without options keeps the list");
+    assert_eq!(s.state().listed.len(), 1, "a session without options keeps the list");
     s.forget(&SessionId::new("with"));
-    assert!(s.settings.lock().unwrap().is_empty());
+    assert!(s.state().settings.is_empty());
 }
 
 // AGENTSET-6: `/models` shows the ID and the name of each model, also where the agent lists a
