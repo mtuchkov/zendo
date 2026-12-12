@@ -48,7 +48,7 @@ fn each_timer_has_a_test_of_its_wake() {
     let tested = [
         ("rewrap", "a_new_width_while_a_document_loads_wakes_for_its_wrap"),
         ("settle", "the_steps_after_a_burst_of_messages_run_at_a_wake"),
-        ("edge", "a_drag_at_the_edge_scrolls_at_its_wakes (tests/transcript_selection.rs)"),
+        ("edge", "a_drag_at_the_edge_scrolls_at_its_wakes (tests/chat/transcript_selection.rs)"),
         ("flash", "the_core_waits_for_a_time_only_while_something_is_due (tests/core_messages.rs)"),
         ("autosave", "the_core_waits_for_a_time_only_while_something_is_due (tests/core_messages.rs)"),
         ("drafts", "a_draft_of_the_chat_is_saved_at_a_wake"),
@@ -60,12 +60,12 @@ fn each_timer_has_a_test_of_its_wake() {
         ("tree hint", "the_end_of_the_view_hint_is_a_wake (tests/tree_views.rs)"),
         ("quiet", "a_turn_with_no_news_wakes_when_it_gets_quiet"),
         ("status room", "a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes (tests/activity.rs)"),
-        ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/write_conflicts.rs)"),
-        ("language server", "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/language_servers.rs)"),
-        ("hover", "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_hover.rs)"),
-        ("occurrences", "the_occurrences_of_a_name_have_a_background (tests/code_search.rs)"),
+        ("saving", "a_write_that_runs_shows_in_the_status_bar (tests/editor/write_conflicts.rs)"),
+        ("language server", "a_server_that_fails_starts_again_at_once_then_after_a_minute (tests/code_nav/language_servers.rs)"),
+        ("hover", "a_pause_on_a_name_shows_its_hover_and_a_move_hides_it (tests/code_nav/code_hover.rs)"),
+        ("occurrences", "the_occurrences_of_a_name_have_a_background (tests/code_nav/code_search.rs)"),
         ("syntaxes", "the_question_waits_for_a_pause_of_the_keys (src/core/app/syntax_question_tests.rs)"),
-        ("follow", "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/transcript_follow.rs)"),
+        ("follow", "a_long_answer_scrolls_to_the_end_at_its_wakes (tests/chat/transcript_follow.rs)"),
     ];
     // These need a turn of the agent that runs: no test waits for their wake yet.
     let open = ["hold", "recap", "name"];

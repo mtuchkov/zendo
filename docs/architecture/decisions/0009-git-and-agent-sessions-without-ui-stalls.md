@@ -78,5 +78,5 @@ Proposal, not yet accepted:
 - `the_changed_view_selects_the_open_file_when_git_answers` and
   `a_reveal_while_git_reads_selects_the_file_in_the_new_rows` in `tests/worktree.rs`: the selection
   goes to the open file when git answers.
-- `replaced_and_forgotten_sessions_are_closed` in `tests/acp_mock.rs`: the mock agent gets
+- `replaced_and_forgotten_sessions_are_closed` in `tests/chat/acp_mock.rs`: the mock agent gets
   `session/close` for a replaced and for a forgotten session.

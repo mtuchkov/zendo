@@ -7,7 +7,7 @@ parent: "text-input.md"
 prev: "date-selector.md"
 next: "undo-documents.md"
 level: "undo and redo in every input: the keys, the loglets, where zendo keeps them"
-note: "Written from the requests of the user on 2026-11-18; revision 2 moved the changes from outside to their own document; revision 3 moved all of the documents to undo-documents.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/undo.rs pass. On 2026-12-01 the text of UNDO-1 and 7 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Written from the requests of the user on 2026-11-18; revision 2 moved the changes from outside to their own document; revision 3 moved all of the documents to undo-documents.md. Approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/undo.rs pass. On 2026-12-01 the text of UNDO-1 and 7 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Undo and redo
@@ -79,8 +79,8 @@ of its own: a paste, a cut, a mark, `enter`.
 
 Tests that verify detailed requirements: the tests of `src/text/ot_tests.rs`,
 `src/text/loglet_tests.rs`, `src/text/editor/history_tests.rs` and `src/setup/logs_tests.rs`
-(UNDO-2, UNDO-3, UNDO-7 to UNDO-9), and in `tests/undo.rs`: `undo_moves_the_cursor_to_the_change`
-(UNDO-8), `undo_keys_are_in_the_keymap` (UNDO-10).
+(UNDO-2, UNDO-3, UNDO-7 to UNDO-9), and in `tests/editor/undo.rs`:
+`undo_moves_the_cursor_to_the_change` (UNDO-8), `undo_keys_are_in_the_keymap` (UNDO-10).
 
 ## Open points
 

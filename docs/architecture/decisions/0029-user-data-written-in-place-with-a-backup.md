@@ -87,4 +87,4 @@ file of another editor would stop each write of zendo (WRITE-26).
   that a stopped zendo left shows as the two versions of a conflict, and the choice of the backup
   puts the text from before the write back into the file.
 
-The first two are in `src/atomic/in_place_tests.rs`, the third in `tests/write_conflicts.rs`.
+The first two are in `src/atomic/in_place_tests.rs`, the third in `tests/editor/write_conflicts.rs`.

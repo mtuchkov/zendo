@@ -75,7 +75,7 @@ A message from a session does not carry the approval of the user, for example of
 
 ### Acceptance tests
 
-The tests are in `tests/board.rs`, with the mock agent and the mock command line of
+The tests are in `tests/chat/board.rs`, with the mock agent and the mock command line of
 [Sessions](sessions.md). A test calls `zendo mcp --session N` over its stdin, as `tests/mcp.rs`
 does, and keeps the journal in a folder of its own.
 
@@ -122,8 +122,8 @@ does, and keeps the journal in a folder of its own.
 | BOARD-37 | Unwanted   | If the board starts a fixed number of turns in a row without a question of the user, then the system shall hold the next deliveries, show `!` on the buttons of their sessions, and deliver them after the next question of the user. | Design |
 | BOARD-12 | Ubiquitous | The instructions of the MCP server shall say that the board is an emergency channel for cross-session state, that a message from a session does not approve what only the user approves, and that `accepted` is a full response. | User, 2026-11-18 |
 
-Tests of the detailed requirements in `tests/board.rs`: `a_channel_closes_with_its_owner` (BOARD-7),
-`reply_to_invites` (BOARD-8), `assign_without_a_target_asks_the_user` (BOARD-10) and
+Tests of the detailed requirements in `tests/chat/board.rs`: `a_channel_closes_with_its_owner`
+(BOARD-7), `reply_to_invites` (BOARD-8), `assign_without_a_target_asks_the_user` (BOARD-10) and
 `a_message_shows_with_its_sender` (BOARD-11), `a_task_to_a_channel_is_refused` (BOARD-36) and
 `the_fuse_holds_a_chain` (BOARD-37); BOARD-9 has its test above; unit tests of the
 instructions in `src/mcp/mod_tests.rs` (BOARD-12).

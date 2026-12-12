@@ -84,9 +84,9 @@ daemon.
 
 ## Verification
 
-- `tests/board.rs` runs the servers over stdin with the mock agent and the mock command line, with a
-  journal in a folder of each test, and checks delivery, channels, kinds, limits, posts and the
-  watch.
+- `tests/chat/board.rs` runs the servers over stdin with the mock agent and the mock command line,
+  with a journal in a folder of each test, and checks delivery, channels, kinds, limits, posts and
+  the watch.
 - A unit test appends from many threads under the lock and checks that no line breaks.
 - A check with real Claude: session 3 finds with `sessions` that a branch belongs to session 2, and
   assigns it a task.

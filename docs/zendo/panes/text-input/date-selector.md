@@ -7,7 +7,7 @@ parent: "text-input.md"
 prev: "text-formatting.md"
 next: "undo.md"
 level: "the date selector of the rich editors: how it starts, its keys, how it ends"
-note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/text_input.rs pass. On 2026-12-01 the text of TEXT-16 and 17 (the actions of `date` are new: the keys of the date selector are not in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
+note: "Written from the requests of the user on 2026-11-17 and 2026-11-18; approved by the user on 2026-11-18. The code implements the requirements; the acceptance tests in tests/editor/text_input.rs pass. On 2026-12-01 the text of TEXT-16 and 17 (the actions of `date` are new: the keys of the date selector are not in the keymap yet) changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01."
 ---
 
 # Date selector

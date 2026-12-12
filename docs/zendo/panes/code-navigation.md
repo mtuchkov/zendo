@@ -67,7 +67,7 @@ on a name does what it did before (LSP-3, LSP-4).
 
 ### Acceptance tests
 
-The tests are in `tests/code_navigation.rs` and use the mock language server of
+The tests are in `tests/code_nav/code_navigation.rs` and use the mock language server of
 [Language servers](../language-servers.md).
 
 **`a_ctrl_click_on_a_name_opens_its_definition_in_a_tab`** (mock agent; verifies NAV-1, NAV-3)

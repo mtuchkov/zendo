@@ -67,8 +67,8 @@ CLAUDE-37, CLAUDE-38)
 - Then the mock `claude` gets the image in base64, and the chip shows `Image: <name>` of its answer.
 
 **`the_api_titles_the_note_after_three_lines`** and
-**`closing_the_float_titles_the_note_through_the_api`** (mock `claude`, in `tests/float.rs`; verify
-NAMES-15, FLOAT-18, FLOAT-19)
+**`closing_the_float_titles_the_note_through_the_api`** (mock `claude`, in `tests/editor/float.rs`;
+verify NAMES-15, FLOAT-18, FLOAT-19)
 
 - Given a Claude agent and a mock `claude` that answers `TITLE: <title>`.
 - When the float has three lines, or closes with one line.
