@@ -65,3 +65,21 @@ fn the_driver_reads_no_global_gitignore() {
     assert!(!Driver::new(config).unwrap().context.global_ignore, "the driver of the tests");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TICKET-8: in the program a cancel sets the abort handle of the task of its request, and the
+// executor takes it before `perform`. The driver of the tests does each command at once, so no
+// task waits when a cancel comes: the driver takes the cancel too, and it does not reach
+// `perform` (issue #186).
+#[test]
+fn a_cancel_in_the_driver_does_nothing_and_does_not_reach_perform() {
+    let root = crate::test_folder::temp("zendo-driver-cancel");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let at = d.now();
+    // `perform` takes no cancel: it refuses one with a panic, which the driver does not catch.
+    d.perform(vec![crate::core::app::Cmd::Cancel(crate::core::app::Task::Preview, ticket)], at);
+    let _ = std::fs::remove_dir_all(&root);
+}
