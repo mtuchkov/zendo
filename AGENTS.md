@@ -44,7 +44,7 @@ The project structure is the set of top-level folders, the folders of `docs/`, a
 
 - The agent shall limit each architecture or design document that it writes or revises to two pages,
   about 1,000 words.
-- `tests/doc_limits.rs` checks in `cargo test` the documents of `docs/zendo` and `docs/milestones`:
+- `tests/governance/doc_limits.rs` checks in `cargo test` the documents of `docs/zendo` and `docs/milestones`:
   at most 1,000 words after the front matter, and each requirement starts with the word of its
   pattern. The gaps that exist are counted in `tests/doc-limits-baseline.toml`; WHEN the agent
   closes a gap, the agent shall lower the number in the same commit.
@@ -99,20 +99,20 @@ Rules:
 - A source file shall have at most 300 lines, and a function at most 70 lines.
 - Unit tests shall live in a `*_tests.rs` file beside the code that they test, not inline. A test
   file can be longer than 300 lines.
-- `tests/code_size.rs` checks these limits in `cargo test`. Clippy checks the length and the
+- `tests/governance/code_size.rs` checks these limits in `cargo test`. Clippy checks the length and the
   cognitive complexity of each function (`clippy.toml`); CI runs
   `cargo clippy --all-targets -- -D warnings`.
 - WHEN the agent refactors code to fit the limits, the agent shall reduce the cyclomatic complexity:
   fewer branches and less nesting in each function, not only shorter functions.
 - The agent shall prefer iterators, from the standard library or its own, to nested loops.
-- The agent shall write user data only with `zendo::atomic` (FAIL-2). `tests/user_data_writes.rs`
+- The agent shall write user data only with `zendo::atomic` (FAIL-2). `tests/governance/user_data_writes.rs`
   checks it in `cargo test`; a file of `src` that writes a file of zendo itself is in its list
   `OWN`, with the reason.
 - zendo shall need no utility: a program that the user must install for a feature of zendo to
   work. zendo shall do its work in its own code: for example, it shall read and parse a file
   itself, not through a program.
 - The agent shall not make zendo start a program that zendo does not start already, unless the
-  user approves that program directly. `tests/external_programs.rs` checks it in `cargo test`: a
+  user approves that program directly. `tests/governance/external_programs.rs` checks it in `cargo test`: a
   file of `src` that starts a program is in its list `KNOWN`, with the programs that it names and
   the reason.
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
@@ -145,7 +145,7 @@ zendo is built as a core that decides and a runtime that does
   core shall name no key but `esc`: keys come from the actions of the keymap (KEYMAP-5).
 - A test of a component shall give its model and a message, and check its model, its commands and
   its out-messages, with no other component (COMP-4).
-- `tests/core_source.rs`, `tests/core_update.rs` and `tests/core-baseline.toml` check a part of
+- `tests/governance/core_source.rs`, `tests/governance/core_update.rs` and `tests/core-baseline.toml` check a part of
   these rules. The agent shall not raise a number of the baseline, and shall lower it in the same
   commit WHEN it removes an old pattern.
 - IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
@@ -205,7 +205,7 @@ zendo is built as a core that decides and a runtime that does
   its own, where `#[serial]` has no effect.
 - Each test that writes files or changes shared state, parallel or sequential, shall start with a
   setup step that removes what an interrupted earlier run of the test left behind.
-- `tests/traceability.rs` checks the links between the specifications in `docs/zendo` and the tests,
+- `tests/governance/traceability.rs` checks the links between the specifications in `docs/zendo` and the tests,
   in `cargo test`:
   - Each architecturally significant requirement of a specification with the status `implemented`
     or `completed` shall be named in at least one test.
@@ -241,7 +241,7 @@ zendo is built as a core that decides and a runtime that does
 - A handoff shall state what is done, what is next, and what the next agent has to watch.
 - The last commit of the work shall delete the handoff and the notes of its branch: `main` shall
   hold no handoff.
-- `tests/handoffs.rs` checks in `cargo test` that the folder is empty on `main` and in a pull
+- `tests/governance/handoffs.rs` checks in `cargo test` that the folder is empty on `main` and in a pull
   request to `main`.
 
 ## Book
@@ -258,7 +258,7 @@ zendo is built as a core that decides and a runtime that does
   A reviewer is a person or an agent with a new context that did not write the change.
 - The reviewer shall record the review in the front matter of the file: the date, the
   number of passes, the result, and the hash of the whole file with an empty `hash` field.
-- `tests/book_review.rs` checks in `cargo test` that the hash in each review is the hash of the
+- `tests/governance/book_review.rs` checks in `cargo test` that the hash in each review is the hash of the
   current file. An edit after the review, also an edit of the review data, fails the test.
 
 ## Defects that the agent finds
@@ -331,7 +331,7 @@ Rules:
   gives keys and events to the core as messages and compares the frames that the view draws with
   the snapshot as text
   ([Visual evidence](docs/zendo/visual-evidence.md)). A new scenario goes into
-  `tests/snapshots.rs` and its list `SCENARIOS`.
+  `tests/evidence/snapshots.rs` and its list `SCENARIOS`.
 - WHEN a change alters what the screen shows on purpose, the agent shall update the snapshots of
   that change with `ZENDO_UPDATE_SNAPSHOTS=1` and shall commit them. The agent shall not update a
   snapshot that the change does not explain: a failing snapshot test then shows a defect.
