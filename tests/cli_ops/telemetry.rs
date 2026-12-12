@@ -1,7 +1,7 @@
 //! Telemetry log (docs/zendo/telemetry.md): each action of the keymap becomes one event of the log
 //! in the data folder, and nothing sends the log out of the machine.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;

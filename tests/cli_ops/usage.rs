@@ -2,7 +2,7 @@
 //! log with its pane, its action and its trigger, at the place where it runs; zendo never reads the
 //! log.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::PathBuf;
