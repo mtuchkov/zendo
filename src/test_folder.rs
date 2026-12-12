@@ -85,9 +85,35 @@ fn lock_of(path: &Path) -> PathBuf {
 fn lock(path: &Path) -> Option<File> {
     let name = lock_of(path);
     std::fs::create_dir_all(locks()).ok()?;
-    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(name).ok()?;
-    file.lock().ok()?;
-    Some(file)
+    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&name).ok()?;
+    match file.try_lock() {
+        Ok(()) => Some(file),
+        Err(std::fs::TryLockError::WouldBlock) => wait_for(file, name),
+        Err(std::fs::TryLockError::Error(_)) => None,
+    }
+}
+
+/// The lock files that a thread of this process found held by another run and waits for.
+static WAITING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Takes the lock `file` at `name`, which another run holds, when that run lets it go; while the
+/// thread waits, `waits_for` tells it.
+fn wait_for(file: File, name: PathBuf) -> Option<File> {
+    let waiting = || WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    waiting().push(name.clone());
+    let locked = file.lock();
+    let mut list = waiting();
+    if let Some(i) = list.iter().position(|w| *w == name) {
+        list.swap_remove(i);
+    }
+    locked.ok().map(|()| file)
+}
+
+/// True while a thread of this process waits for the lock file `lock`, which another run holds:
+/// the lock holds the thread back.
+#[cfg(test)]
+fn waits_for(lock: &Path) -> bool {
+    WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|w| w == lock)
 }
 
 /// The path `name` with the number of the test in the temporary folder of the system, owned by

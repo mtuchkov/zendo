@@ -108,36 +108,26 @@ async fn a_change_of_a_gone_terminal_changes_nothing() {
 
 /// The process `pid` is gone: no entry, or a zombie that its waiter reaps.
 fn gone(pid: u32) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat")).map_or(true, |stat| stat.rsplit(')').next().is_some_and(|rest| rest.trim_start().starts_with('Z')))
+    !crate::procs::runs(pid)
 }
 
-/// The signals that wait for the process `pid` and that it does not ignore: the bits of `SigPnd`
-/// and `ShdPnd` of its status that are not in `SigIgn`, less the signals whose default is to do
-/// nothing (SIGCHLD, SIGCONT, SIGURG, SIGWINCH). A signal of `kill` or `killpg`, as the end
-/// sends, waits in `ShdPnd` of the process until it ends and is reaped: a signal of `tkill` to
-/// one thread would wait only in `SigPnd` of that thread, and could go unseen here.
-fn pending(pid: u32) -> u64 {
-    const HARMLESS: u64 = 1 << (17 - 1) | 1 << (18 - 1) | 1 << (23 - 1) | 1 << (28 - 1);
-    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
-    let mask = |name: &str| status.lines().find_map(|line| line.strip_prefix(name)).and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok()).unwrap_or(0);
-    (mask("SigPnd:") | mask("ShdPnd:")) & !mask("SigIgn:") & !HARMLESS
-}
-
-/// The process `pid` is gone, or a kill waits for it: a kill that the end sent has landed (see
-/// `pending`). A killed process goes one way only: alive with the kill waiting, a zombie with the
-/// kill waiting, then reaped and gone. So the kill is looked at first and the end second: in the
-/// other order, a process that its new parent reaps between the two looks is neither.
+/// The process `pid` is gone within `WITHIN`: a kill that the end sent lands.
 fn killed(pid: u32) -> bool {
-    const KILL: u64 = 1 << (9 - 1);
-    pending(pid) & KILL != 0 || gone(pid)
+    let until = std::time::Instant::now() + crate::testing::waits::WITHIN;
+    while !gone(pid) && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    gone(pid)
 }
 
-/// A terminal whose shell ignores the hang-up and keeps a loop running; its pid.
+/// A terminal whose shell ignores the hang-up and keeps a loop running; its pid. The shell writes
+/// a mark after its trap, so the test knows that it ignores the hang-up.
 fn stubborn(s: &mut Sessions, dir: &std::path::Path, i: usize) -> u32 {
     s.open_shell(i, dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
-    s.write(shell(i), b"trap '' HUP; while :; do sleep 0.1; done\r");
+    let mark = dir.join(format!("stubborn-{i}"));
+    s.write(shell(i), format!("trap '' HUP; echo $$ > {}; while :; do sleep 0.1; done\r", mark.display()).as_bytes());
     let pid = s.cli(shell(i)).and_then(Cli::pid).expect("a shell");
-    assert!(ignores_the_hang_up(pid), "the shell ignores the hang-up");
+    assert_eq!(pid_in(&mark), pid, "the shell ignores the hang-up");
     pid
 }
 
@@ -174,10 +164,10 @@ fn the_end_kills_the_foreground_command_of_a_terminal() {
     let pid_file = dir.join("job.pid");
     s.open_shell(2, &dir, (Some("/bin/sh".into()), &Default::default()), None, (10, 60)).unwrap();
     crate::testing::waits::wait_until("the prompt of the shell", || !s.text(shell(2)).trim().is_empty());
-    let job = format!("sh -c 'echo $$ > {}; trap \"\" HUP; while :; do sleep 0.1; done'\r", pid_file.display());
+    // The command writes its pid after its trap: then it ignores the hang-up.
+    let job = format!("sh -c 'trap \"\" HUP; echo $$ > {}; while :; do sleep 0.1; done'\r", pid_file.display());
     s.write(shell(2), job.as_bytes());
     let job = pid_in(&pid_file);
-    assert!(ignores_the_hang_up(job), "the command ignores the hang-up");
     s.finish(std::time::Instant::now() + Duration::from_millis(500));
     let left = !killed(job);
     if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(job).unwrap_or(0)).filter(|_| left) {
@@ -187,49 +177,64 @@ fn the_end_kills_the_foreground_command_of_a_terminal() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A process of the test in a session and a group of its own, as a program of the system that is
-/// no program of zendo; its pid.
-fn stranger() -> std::process::Child {
+/// A shell script of the test, a witness: it answers SIGUSR1 with the file `<$1>.answer`, and
+/// writes its pid to `<$1>.pid` once its trap is set. It runs `sleep 1` in a loop.
+const WITNESS: &str = "trap 'echo > \"$1.answer\"' USR1\necho $$ > \"$1.pid\"\nwhile :; do sleep 1; done\n";
+
+/// The witness script in `dir`, and the base of the files of the witness `name`.
+fn witness(dir: &std::path::Path, name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let script = dir.join("witness.sh");
+    std::fs::write(&script, WITNESS).unwrap();
+    (script, dir.join(name))
+}
+
+/// A witness of the test in a session and a group of its own, as a program of the system that is
+/// no program of zendo; it has set its trap.
+fn stranger(dir: &std::path::Path) -> (std::process::Child, std::path::PathBuf) {
     use std::os::unix::process::CommandExt;
-    let mut sleep = std::process::Command::new("sleep");
-    sleep.arg("1000");
+    let (script, base) = witness(dir, "stranger");
+    let mut sh = std::process::Command::new("sh");
+    sh.arg(script).arg(&base).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     // SAFETY: `setsid` is async-signal-safe; the closure allocates nothing.
     unsafe {
-        sleep.pre_exec(|| rustix::process::setsid().map(drop).map_err(std::io::Error::from));
+        sh.pre_exec(|| rustix::process::setsid().map(drop).map_err(std::io::Error::from));
     }
-    sleep.spawn().expect("a process of the test")
+    let child = sh.spawn().expect("a process of the test");
+    assert_eq!(pid_in(&base.with_extension("pid")), child.id(), "the stranger set its trap");
+    (child, base)
 }
 
-/// True when the process `pid` ignores the hang-up, within `WITHIN`: the pid file of a `nohup` child
-/// is written at its fork, and `nohup` sets the hang-up aside only later. An end before that kills
-/// the child, so a test waits for it (the bit of SIGHUP in `SigIgn` of its status).
-fn ignores_the_hang_up(pid: u32) -> bool {
+/// True when the witness `pid` with the files at `base` answers SIGUSR1: no signal that would end
+/// it came before, as a kill or a hang-up of the end, which were sent before the end returned.
+/// Such a signal ends the process before it can answer: Linux ends a process at once at a signal
+/// that kills it, and macOS takes the lower signals first, all of them below SIGUSR1. False when
+/// the process ends first, or does not answer within `WITHIN`.
+fn answers(pid: u32, base: &std::path::Path) -> bool {
+    let answer = base.with_extension("answer");
+    let _ = std::fs::remove_file(&answer);
+    let Some(id) = rustix::process::Pid::from_raw(i32::try_from(pid).unwrap_or(0)) else { return false };
+    let _ = rustix::process::kill_process(id, rustix::process::Signal::USR1);
     let until = std::time::Instant::now() + crate::testing::waits::WITHIN;
-    while !crate::testing::waits::ignores_hang_up(pid) && std::time::Instant::now() < until {
+    while !answer.exists() && !gone(pid) && std::time::Instant::now() < until {
         std::thread::sleep(Duration::from_millis(10));
     }
-    crate::testing::waits::ignores_hang_up(pid)
-}
-
-/// The process `pid` is there, not a zombie, and no signal that would end it waits for it: the
-/// signals of the end are sent before it returns, so one that the end sent shows at once (see
-/// `pending`). The signals are looked at before the end, for the reason of `killed`.
-fn alive(pid: u32) -> bool {
-    pending(pid) == 0 && !gone(pid)
+    answer.exists()
 }
 
 // SESSIONS-19 (S81-100): the end does not kill the group of a program that its waiter reaped: an
 // unrelated process that has the same id now survives.
 #[test]
 fn the_end_kills_no_group_of_a_reaped_program() {
-    let mut other = stranger();
+    let dir = folder("reaped-group");
+    let (mut other, base) = stranger(&dir);
     let mut s = Sessions::default();
     s.stopped.push(stops::Stopped { pid: Some(other.id()), master: None, foreground: None, reaped: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)) });
     s.finish(std::time::Instant::now());
-    let survived = alive(other.id());
+    let survived = answers(other.id(), &base);
     let _ = other.kill();
     let _ = other.wait();
     assert!(survived, "the end killed a group that is not the program's any more");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // SESSIONS-19, C46 (S81-100, S81-82): a child that the program put out of the hang-up in its own
@@ -237,14 +242,14 @@ fn the_end_kills_no_group_of_a_reaped_program() {
 #[test]
 fn a_nohup_child_of_the_program_survives_the_end() {
     let dir = folder("nohup-child");
-    let pid_file = dir.join("child.pid");
-    let script = format!("nohup sleep 1000 >/dev/null 2>&1 & echo $! > {}; exec sleep 1000", pid_file.display());
+    let (witness, base) = witness(&dir, "child");
+    // The witness writes its pid after `nohup` set the hang-up aside and `sh` set its trap.
+    let script = format!("nohup sh {} {} >/dev/null 2>&1 & exec sleep 1000", witness.display(), base.display());
     let mut s = Sessions::default();
     s.slots[0] = Some(Cli::of_script(&script));
-    let child = pid_in(&pid_file);
-    assert!(ignores_the_hang_up(child), "nohup set its child out of the hang-up");
+    let child = pid_in(&base.with_extension("pid"));
     s.finish(std::time::Instant::now() + Duration::from_secs(2));
-    let survived = alive(child);
+    let survived = answers(child, &base);
     if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)) {
         let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
     }
@@ -257,14 +262,13 @@ fn a_nohup_child_of_the_program_survives_the_end() {
 #[test]
 fn the_kill_of_a_program_spares_its_nohup_child() {
     let dir = folder("nohup-child-of-a-live-program");
-    let pid_file = dir.join("child.pid");
-    let script = format!("trap '' HUP; nohup sleep 1000 >/dev/null 2>&1 & echo $! > {}; exec sleep 1000", pid_file.display());
+    let (witness, base) = witness(&dir, "child");
+    let script = format!("trap '' HUP; nohup sh {} {} >/dev/null 2>&1 & exec sleep 1000", witness.display(), base.display());
     let mut s = Sessions::default();
     s.slots[0] = Some(Cli::of_script(&script));
-    let child = pid_in(&pid_file);
-    assert!(ignores_the_hang_up(child), "nohup set its child out of the hang-up");
+    let child = pid_in(&base.with_extension("pid"));
     s.finish(std::time::Instant::now());
-    let survived = alive(child);
+    let survived = answers(child, &base);
     if let Some(pid) = rustix::process::Pid::from_raw(i32::try_from(child).unwrap_or(0)) {
         let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
     }
@@ -276,15 +280,17 @@ fn the_kill_of_a_program_spares_its_nohup_child() {
 // the end does not kill it.
 #[test]
 fn the_end_kills_no_foreground_group_of_another_session() {
-    let mut other = stranger();
+    let dir = folder("foreground-of-another-session");
+    let (mut other, base) = stranger(&dir);
     let mut s = Sessions::default();
     let foreground = i32::try_from(other.id()).ok();
     s.stopped.push(stops::Stopped { pid: Some(std::process::id()), master: None, foreground, reaped: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)) });
     s.finish(std::time::Instant::now());
-    let survived = alive(other.id());
+    let survived = answers(other.id(), &base);
     let _ = other.kill();
     let _ = other.wait();
     assert!(survived, "the end killed a group of another session");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // SESSIONS-19 (S81-81): a stop whose program and groups are all gone keeps no id: a later end does
@@ -309,18 +315,21 @@ fn the_end_kills_no_reaped_pid() {
     use std::os::unix::process::CommandExt;
     let dir = folder("reaped-pid");
     let job_file = dir.join("job.pid");
+    let (witness, base) = witness(&dir, "leader");
     let mut sh = std::process::Command::new("sh");
-    sh.args(["-c", &format!("set -m; sleep 1000 & echo $! > {}; exec sleep 1000", job_file.display())]);
+    sh.args(["-c", &format!("set -m; sleep 1000 & echo $! > {}; exec sh {} {}", job_file.display(), witness.display(), base.display())]);
+    sh.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     // SAFETY: `setsid` is async-signal-safe; the closure allocates nothing.
     unsafe {
         sh.pre_exec(|| rustix::process::setsid().map(drop).map_err(std::io::Error::from));
     }
     let mut leader = sh.spawn().expect("a process of the test");
     let job = i32::try_from(pid_in(&job_file)).unwrap();
+    assert_eq!(pid_in(&base.with_extension("pid")), leader.id(), "the leader set its trap");
     let mut s = Sessions::default();
     s.stopped.push(stops::Stopped { pid: Some(leader.id()), master: None, foreground: Some(job), reaped: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)) });
     s.finish(std::time::Instant::now());
-    let (survived, job_gone) = (alive(leader.id()), killed(u32::try_from(job).unwrap()));
+    let (survived, job_gone) = (answers(leader.id(), &base), killed(u32::try_from(job).unwrap()));
     let _ = leader.kill();
     let _ = leader.wait();
     if let Some(pid) = rustix::process::Pid::from_raw(job) {

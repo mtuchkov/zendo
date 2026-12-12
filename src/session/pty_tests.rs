@@ -212,11 +212,15 @@ fn changes_until(changes: &std::sync::mpsc::Receiver<(u64, super::super::watch::
 // terminal.
 #[test]
 fn a_stop_does_not_wait_for_the_program() {
+    let dir = folder("zendo-pty-stop");
+    let mark = dir.join("ignores");
     // The bound on the time of the stop: the first of three runs within it counts.
     crate::testing::within_three_runs_now(|| {
-        let (cli, changes) = told("trap '' HUP; sleep 1000", 7, None);
+        let _ = std::fs::remove_file(&mark);
+        // The program writes the mark after its trap: then it ignores the hang-up.
+        let (cli, changes) = told(&format!("trap '' HUP; echo > '{}'; sleep 1000", mark.display()), 7, None);
         let pid = cli.pid().expect("a program");
-        crate::testing::waits::wait_until("the program ignores the hang-up", || crate::testing::waits::ignores_hang_up(pid));
+        crate::testing::waits::wait_until("the program ignores the hang-up", || mark.exists());
         // The time of this thread without its waits for a CPU, as for the paste above.
         crate::runtime::budget::without_stalls();
         let start = crate::runtime::budget::start();

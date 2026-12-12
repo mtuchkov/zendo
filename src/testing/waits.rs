@@ -1,6 +1,6 @@
 //! The waits of a unit test for another thread or process (AGENTS.md, Tests): a poll with a
-//! deadline far above its normal time, a signal, the steps of a job that pauses, and the looks at
-//! the processes and the locks of the system. The tests of the core name none of them: the core
+//! deadline far above its normal time, a signal, the steps of a job that pauses, and a fifo where
+//! another thread or process waits. The tests of the core name none of them: the core
 //! has no thread and does no IO (`tests/governance/core_source.rs`).
 use std::time::Instant;
 
@@ -134,30 +134,6 @@ impl<T> Stepped<T> {
         drop((gate, met));
         thread.join().unwrap()
     }
-}
-
-/// True when a thread of this process waits for a lock of the file `lock`: the lock holds it back.
-/// It reads the list of the locks of the system, `/proc/locks` of Linux (the tests and CI run on
-/// Linux): a waiter is a line `N: -> FLOCK ADVISORY WRITE <pid> <major>:<minor>:<inode> ...`,
-/// with the pid of this process and the device and the inode of the file. On btrfs the device
-/// of a file is the one of its subvolume, which `/proc/locks` does not show: the tests run on
-/// ext4 and xfs.
-pub(crate) fn lock_waits(lock: &std::path::Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    let Ok(file) = std::fs::metadata(lock) else { return false };
-    let (dev, pid) = (file.dev(), std::process::id().to_string());
-    // The major and the minor number of a device number of Linux.
-    let (major, minor) = (((dev >> 8) & 0xfff) | ((dev >> 32) & !0xfff), (dev & 0xff) | ((dev >> 12) & 0xffff_ff00));
-    let place = format!("{major:02x}:{minor:02x}:{}", file.ino());
-    let locks = std::fs::read_to_string("/proc/locks").unwrap_or_default();
-    locks.lines().map(|line| line.split_whitespace().collect::<Vec<_>>()).any(|words| words.get(1) == Some(&"->") && words.get(5) == Some(&pid.as_str()) && words.get(6) == Some(&place.as_str()))
-}
-
-/// True when the process `pid` ignores the hang-up now: the bit of SIGHUP in `SigIgn` of its
-/// status.
-pub(crate) fn ignores_hang_up(pid: u32) -> bool {
-    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
-    status.lines().find_map(|line| line.strip_prefix("SigIgn:")).and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok()).is_some_and(|mask| mask & 1 == 1)
 }
 
 /// A fifo at `path`, made with the mode `rw-------`: a gate where another thread or process
