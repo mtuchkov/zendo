@@ -103,21 +103,32 @@ fn the_look_starts_from_the_folder_that_the_load_read() {
 // NOTE-21: an app that starts while the first app of the process loads the syntaxes highlights
 // with the languages of the config of the first, not with the syntaxes of zendo that a draw before
 // the install takes: the install in the middle of a draw left a code block with no colors. The
-// syntaxes are global to the process: nextest runs each test in a process of its own.
+// test gives `init_in` a setup and a load of its own, so it touches no syntaxes of the process.
 #[test]
 fn a_later_init_returns_with_the_syntaxes_of_the_first() {
-    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-init-{}", crate::runtime::test_folder::tag())));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = PathBuf::from("plugins");
+    let setup = Mutex::new(None);
+    let loads: Mutex<Vec<Option<Vec<String>>>> = Mutex::new(Vec::new());
     let ruby = Config { languages: Some(vec!["ruby".into()]), ..Config::default() };
-    let first = {
-        let dir = dir.clone();
-        std::thread::spawn(move || init(Some(&ruby), &dir))
-    };
-    crate::testing::waits::wait_until("the first init takes the setup", || SETUP.lock().unwrap_or_else(|e| e.into_inner()).is_some());
-    init(None, &dir);
-    let on = crate::text::syntaxes::engine().on.clone();
-    first.join().unwrap();
-    assert!(on.contains("Ruby") && !on.contains("Rust"), "a later init returns with the syntaxes of the first: {on:?}");
-    let _ = std::fs::remove_dir_all(&dir);
+    let (started, first_loads) = std::sync::mpsc::channel();
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let record = |cfg: Option<&Config>, _: &Path| loads.lock().unwrap().push(cfg.and_then(|c| c.languages.clone()));
+    let (setup, dir) = (&setup, dir.as_path());
+    let seen = std::thread::scope(|s| {
+        let ruby = &ruby;
+        s.spawn(move || init_in(setup, Some(ruby), dir, move |cfg, dir| {
+            started.send(()).unwrap();
+            wait.recv().unwrap();
+            record(cfg, dir);
+        }));
+        first_loads.recv().unwrap();
+        let later = s.spawn(|| {
+            init_in(setup, None, dir, record);
+            loads.lock().unwrap().clone()
+        });
+        assert!(matches!(setup.try_lock(), Err(std::sync::TryLockError::WouldBlock)), "the setup stays locked while the first init loads");
+        go.send(()).unwrap();
+        later.join().unwrap()
+    });
+    assert_eq!(seen, [Some(vec!["ruby".to_string()])], "a later init returns after the load of the first, and loads nothing of its own");
 }

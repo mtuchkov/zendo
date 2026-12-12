@@ -47,10 +47,16 @@ pub(crate) fn build(cfg: Option<&Config>, dir: &Path) -> Engine {
 /// the process, returns with them too, and draws no frame with the syntaxes of zendo that the
 /// install replaces in the middle of the draw (a code block with no colors).
 pub fn init(cfg: Option<&Config>, dir: &Path) {
-    let mut setup = SETUP.lock().unwrap_or_else(|e| e.into_inner());
+    init_in(&SETUP, cfg, dir, load_with);
+}
+
+/// `init` with the setup `setup` and the load `load`: the first call takes the setup and loads
+/// while it holds it, and a later call waits for that load and loads nothing.
+fn init_in(setup: &Mutex<Option<Option<Config>>>, cfg: Option<&Config>, dir: &Path, load: impl FnOnce(Option<&Config>, &Path)) {
+    let mut setup = setup.lock().unwrap_or_else(|e| e.into_inner());
     if setup.is_none() {
         *setup = Some(cfg.cloned());
-        load_with(cfg, dir);
+        load(cfg, dir);
     }
 }
 
