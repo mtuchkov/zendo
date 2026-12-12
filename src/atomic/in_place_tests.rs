@@ -110,8 +110,8 @@ fn the_backup_has_the_group_of_the_file() {
     let file = d.join("note.md");
     fs::write(&file, "one").unwrap();
     let mine = fs::metadata(&file).unwrap().gid();
-    let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let groups: Vec<u32> = status.lines().find_map(|l| l.strip_prefix("Groups:")).unwrap_or_default().split_whitespace().filter_map(|g| g.parse().ok()).collect();
+    // The groups of the user, from the system on Linux and on macOS.
+    let groups: Vec<u32> = rustix::process::getgroups().unwrap_or_default().into_iter().map(rustix::process::Gid::as_raw).collect();
     let Some(other) = groups.into_iter().find(|g| *g != mine).filter(|g| std::os::unix::fs::chown(&file, None, Some(*g)).is_ok()) else {
         eprintln!("the user has no second group: the test has nothing to check");
         return;
