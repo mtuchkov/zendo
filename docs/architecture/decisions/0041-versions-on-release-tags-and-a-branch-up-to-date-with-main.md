@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-12"
 date: "2026-12-11"
-note: "From issue #181 and the plan v12 of issue #177. Measured on main at 0.163.8 (31f37065). Each row of the decision table holds a default until the user chooses."
+note: "From issue #181 and the plan v12 of issue #177. Measured on main at 0.163.8 (31f37065). On 2026-12-12 the user approved the defaults of the decision table in chat, with the plan of issue #177."
 sources:
   - "VERSION.md"
   - "AGENTS.md (Commits, Boyscout review)"
@@ -59,8 +60,7 @@ The first-parent commits of `main` in the 60 days before 2026-12-11. The history
 
 ## Decision
 
-Proposed, not accepted: the defaults of the table, until the user chooses one option in each row.
-With the defaults:
+The user chose the default of each row of the table:
 
 - When the user releases zendo, one commit shall raise the version in `Cargo.toml` and
   `Cargo.lock`, and the tag `v<MAJOR.MINOR.PATCH>` of the same version shall name that commit.

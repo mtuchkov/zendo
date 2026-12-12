@@ -1,11 +1,12 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-12"
 date: "2026-12-11"
 version: "0.163.12"
 parent: "tea-architecture.md"
 spec: "../zendo/internals/internals.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #179 and the plan v12 of issue #177. The numbers are from main at 0.163.8 (31f37065). The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes."
+note: "From issue #179 and the plan v12 of issue #177. The numbers are from main at 0.163.8 (31f37065). On 2026-12-12 the user approved the document with the plan of issue #177, and the default of each open item. The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes."
 ---
 
 # Milestone: the structural refactor
@@ -52,7 +53,7 @@ tests (62 s):
 | 3 + 2    | 10.7 | 10.8 | 2.3  | 114  | 1.2  | 118  | 2.1  |
 | 13       | 4.1  | 4.7  | 0.7  | 113  | 1.7  | 119  | 3.0  |
 
-Recommended: the 13 programs, faster than 3 for one test, plus `lsp_end_all` alone: under
+Chosen: the 13 programs, faster than 3 for one test, plus `lsp_end_all` alone: under
 `cargo test` it stops the language servers of its whole program. `project_structure` stays alone
 (2.3 s inside `governance`). `target/` stays below 10 GB, so `debug = "line-tables-only"` comes
 back.
@@ -108,12 +109,13 @@ item has an issue: the layout in `step.rs` (#160), the features of `tokio`, the 
 
 ## Open items
 
-| Open item | Affected | Needed from |
-| --------- | -------- | ----------- |
-| Does the grouping of `Msg` and `Cmd` by owner need a decision record of its own? Default: no; this document names the difference and points to ADR 0028. | Phase 2 | User |
-| The two temporary requirements have no ID. Default: none; the test of the fallback names this document. | Refactor 2.0 | User |
-| How long the list of the top-level files of `tests/` stays. Default: the condition of the table. | Phase 1 | User |
-| The number of test programs. | Phase 1 | User |
+None. On 2026-12-12 the user chose the default of each item:
+
+- The grouping of `Msg` and `Cmd` by owner needs no decision record of its own: this document names
+  the difference and points to ADR 0028.
+- The two temporary requirements get no ID: the test of the fallback names this document.
+- The list of the top-level files of `tests/` stays until the condition of the table holds.
+- `tests/` builds 13 test programs, with `lsp_end_all` alone.
 
 ## Completion record
 

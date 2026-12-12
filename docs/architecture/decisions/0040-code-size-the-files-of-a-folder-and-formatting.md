@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-12"
 date: "2026-12-11"
-note: "From issue #180 and the plan v12 of issue #177. Measured on a copy of main at 0.163.8 (31f37065) with rustfmt 1.11.0 and clippy 0.1.100 of Rust 1.100.1. Each row of the decision table holds a default until the user chooses."
+note: "From issue #180 and the plan v12 of issue #177. Measured on a copy of main at 0.163.8 (31f37065) with rustfmt 1.11.0 and clippy 0.1.100 of Rust 1.100.1. On 2026-12-12 the user approved the defaults of the decision table in chat, with the plan of issue #177."
 sources:
   - "AGENTS.md (Code)"
   - "tests/code_size.rs, clippy.toml, Cargo.toml [lints.clippy]"
@@ -65,8 +66,7 @@ The pinned version is a recent stable release, not the `rust-version = "1.89"` o
 
 ## Decision
 
-Proposed, not accepted: the defaults of the table, until the user chooses one option in each row.
-With the defaults:
+The user chose the default of each row of the table:
 
 - The code-size check shall count lines of code: a non-test file of `src/` shall have at most 300,
   and a function at most 70.
