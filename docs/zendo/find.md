@@ -91,5 +91,5 @@ Tests that verify detailed requirements: `the_row_shows_title_path_and_time` (FI
 `a_tree_preview_is_not_recent` and `a_note_from_the_float_is_recent` (FIND-6), `a_deleted_file_is_not_recent` (FIND-7),
 `a_rename_keeps_the_recent_place` (FIND-8), `a_query_finds_paths_then_text` (FIND-9),
 `hash_finds_a_tag_in_docs` and `notes_mode_keeps_questions` (FIND-14),
-`alt_slash_opens_find_over_a_full_screen_session` in `tests/terminal.rs` (FIND-15), `ignored_files_are_not_searched`
+`alt_slash_opens_find_over_a_full_screen_session` in `tests/sessions_term/terminal.rs` (FIND-15), `ignored_files_are_not_searched`
 (FIND-16), and `a_query_finds_the_notes_of_the_notes_repo` (FIND-18).

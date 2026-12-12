@@ -47,8 +47,8 @@ gives the exit code, and a new prompt ends a command whose end mark got lost.
 
 ### Acceptance tests
 
-The tests are in `tests/terminal_output.rs`. They use `bash` with a `.bashrc` that sends the marks
-as the shell with marks, and `/bin/sh` as the shell without marks.
+The tests are in `tests/sessions_term/terminal_output.rs`. They use `bash` with a `.bashrc` that
+sends the marks as the shell with marks, and `/bin/sh` as the shell without marks.
 
 **`alt_o_puts_the_result_into_the_input_and_does_not_send_it`** (terminal check; verifies TERM-23, TERM-24, TERM-25, TERM-26)
 
@@ -92,7 +92,7 @@ as the shell with marks, and `/bin/sh` as the shell without marks.
 Tests that verify detailed requirements: `alt_o_again_goes_through_the_terminals`,
 `a_command_that_runs_gives_output_that_is_not_complete`, `no_result_puts_nothing`,
 `a_long_output_keeps_the_last_500_lines`, `bash_starts_as_it_is`, `zsh_starts_as_it_is` and
-`fish_starts_as_it_is` in `tests/terminal_output.rs` (TERM-28 to TERM-33, TERM-77);
+`fish_starts_as_it_is` in `tests/sessions_term/terminal_output.rs` (TERM-28 to TERM-33, TERM-77);
 `a_c_mark_without_d_ends_when_the_terminal_is_quiet`, `a_b_mark_without_c_ends_when_the_terminal_is_quiet`,
 `an_a_mark_in_the_output_ends_the_command`, `a_b_mark_in_the_output_ends_the_command` and
 `marks_without_c_end_a_quiet_command_and_a_late_d_gives_the_exit_code` in

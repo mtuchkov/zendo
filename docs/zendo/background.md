@@ -69,8 +69,8 @@ terminals (SESSIONS-6): stop them, or leave them running. The default answer sto
 
 ### Acceptance tests
 
-Tests: `tests/background.rs`, with the mock agent and the mock command line. Each test starts real
-child processes in a folder of its own.
+Tests: `tests/sessions_term/background.rs`, with the mock agent and the mock command line. Each test
+starts real child processes in a folder of its own.
 
 **`a_background_process_shows_after_the_turn`** (mock agent; verifies BG-1, BG-2)
 
@@ -103,7 +103,7 @@ child processes in a folder of its own.
 - Then zendo stops the process and quits.
 
 Detailed tests: `the_mark_opens_the_list_of_all_processes` (BG-11) and
-`a_process_without_room_shows_as_more` (BG-12) in `tests/background.rs`;
+`a_process_without_room_shows_as_more` (BG-12) in `tests/sessions_term/background.rs`;
 `a_group_without_a_shell_does_not_count` (BG-5) in `src/procs/procs_tests.rs`;
 `the_tree_is_read_only_around_commands` (BG-13) in `src/app/background_tests.rs`;
 `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `src/procs/linux_tests.rs`.

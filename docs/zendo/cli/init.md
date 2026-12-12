@@ -37,7 +37,7 @@ server](../language-server-choice.md), LSP-6, LSP-7).
 | CMD-16 | Event   | When the user runs `zendo init` in a repository, the system shall bring the state of the repository to the version of zendo (STRUCT-16 to STRUCT-18) and tell the user each change. | User, 2026-11-14 |
 
 Tests that verify detailed requirements: `init_prepares_the_repository_only` and
-`init_outside_a_repository_fails` (CMD-16), in `tests/doctor_fix.rs`.
+`init_outside_a_repository_fails` (CMD-16), in `tests/cli_ops/doctor_fix.rs`.
 
 ## Open points
 

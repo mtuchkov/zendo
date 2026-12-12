@@ -48,7 +48,7 @@ the status line shows it. `shift-tab` in the chat input changes to the next mode
 
 ### Acceptance tests
 
-Tests: `tests/interactivity.rs`, with the mock agent.
+Tests: `tests/ui_panes/interactivity.rs`, with the mock agent.
 
 **`a_question_during_a_turn_steers_it`** (mock agent; verifies INTER-1)
 

@@ -57,8 +57,9 @@ terminals get no name.
 
 ### Acceptance tests
 
-The tests are in `tests/session_names.rs`, with the mock agent and the mock command line of
-[Sessions](../sessions.md). The mock agent gives the same list of names to each question for a name.
+The tests are in `tests/sessions_term/session_names.rs`, with the mock agent and the mock command
+line of [Sessions](../sessions.md). The mock agent gives the same list of names to each question for
+a name.
 
 **`the_first_agent_message_names_the_session`** (mock agent; verifies NAMES-1, NAMES-5, NAMES-6,
 NAMES-9)
@@ -109,4 +110,5 @@ mock command line; verify NAMES-4)
 | NAMES-9  | Ubiquitous | The system shall get a name without a message in the thread of the agent session. | Design |
 | NAMES-13 | Unwanted   | If the agent has no model of the name in the config, or the config names none, then the system shall get the name from the default model of the agent. | Design |
 
-Tests of NAMES-7 and NAMES-6 in `tests/session_names.rs`: `the_bottom_line_shows_the_name`.
+Tests of NAMES-7 and NAMES-6 in `tests/sessions_term/session_names.rs`:
+`the_bottom_line_shows_the_name`.

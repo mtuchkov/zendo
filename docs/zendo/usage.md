@@ -53,7 +53,7 @@ The event of an action holds its pane, its action and its trigger. The events ar
 
 ### Acceptance tests
 
-**`an_action_counts_under_its_pane_name_and_trigger`** (integration test in `tests/usage.rs`; verifies USAGE-1)
+**`an_action_counts_under_its_pane_name_and_trigger`** (integration test in `tests/cli_ops/usage.rs`; verifies USAGE-1)
 
 - Given a note in read mode with a selection.
 - When the user does `add_to_chat` two times with its key and one time with the mouse, and presses
@@ -61,7 +61,8 @@ The event of an action holds its pane, its action and its trigger. The events ar
 - Then the log holds three events of `read.add_to_chat`, two with the trigger `key` and one with
   `mouse`, and one event of the global action under `global` with `key`.
 
-**`the_hints_do_not_depend_on_the_counts`** (integration test in `tests/usage.rs`; verifies USAGE-6)
+**`the_hints_do_not_depend_on_the_counts`** (integration test in `tests/cli_ops/usage.rs`; verifies
+USAGE-6)
 
 - Given one empty data folder and one with a telemetry log that holds many events.
 - When zendo starts with each of them on a terminal of 120×40.
@@ -75,8 +76,8 @@ The event of an action holds its pane, its action and its trigger. The events ar
 | USAGE-8  | Ubiquitous | The system shall count nothing that is not an action of the keymap: typed text, keys that go to a session or a terminal, keys of a box or a list. | User, 2026-11-14 |
 
 Tests that verify detailed requirements: `a_count_has_the_pane_the_action_and_the_trigger`
-(USAGE-7), `only_actions_of_the_keymap_count` and `typed_text_is_not_counted` in `tests/usage.rs`
-(USAGE-8).
+(USAGE-7), `only_actions_of_the_keymap_count` and `typed_text_is_not_counted` in
+`tests/cli_ops/usage.rs` (USAGE-8).
 
 Retired in revision 6: USAGE-2, USAGE-3, USAGE-4, USAGE-5, USAGE-9, USAGE-10, USAGE-11, USAGE-12, USAGE-13, USAGE-14, USAGE-15.
 

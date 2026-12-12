@@ -60,7 +60,7 @@ for them, only the check of the text of the base remains.
 - When the executor does the command.
 - Then the file has the content of the different program, and the conflict message comes.
 
-**`a_change_from_outside_reloads_a_saved_document`** (scenario test, `tests/file_watch.rs`; verifies WRITE-11)
+**`a_change_from_outside_reloads_a_saved_document`** (scenario test, `tests/tree_worktrees/file_watch.rs`; verifies WRITE-11)
 
 - Given an open note with no unsaved changes.
 - When the fake disk sends the event that the file changed, with new content.

@@ -57,7 +57,7 @@ The chat of a running Claude Code session shows the same activity from its hooks
 
 ### Acceptance tests
 
-Tests: `tests/activity.rs`, with the mock agent.
+Tests: `tests/sessions_term/activity.rs`, with the mock agent.
 
 **`the_status_line_names_the_step_that_runs`** (mock agent; verifies ACT-1, ACT-7)
 

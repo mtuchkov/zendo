@@ -45,7 +45,7 @@ type into any terminal.
 
 ### Acceptance tests
 
-The tests are in `tests/terminal.rs`. They put answers with ` ```sh ` blocks into the thread, and use
+The tests are in `tests/sessions_term/terminal.rs`. They put answers with ` ```sh ` blocks into the thread, and use
 `/bin/sh` as the shell.
 
 **`f5_puts_the_block_into_the_shell_and_does_not_run_it`** (terminal check; verifies TERM-1, TERM-2, TERM-5, TERM-12)
@@ -84,6 +84,7 @@ The tests are in `tests/terminal.rs`. They put answers with ` ```sh ` blocks int
 | TERM-10 | Event      | When the user clicks the play button of a shell block, the system shall do what the action `global.terminal` does. | Design |
 | TERM-11 | Event      | When the user runs the action `global.terminal` outside a shell block, or in another pane, while no terminal is on the screen, the system shall show the `F5` terminal; in a terminal, the action goes to the next terminal (TERM-52). | User, 2026-11-12; User, 2026-11-17 |
 
-Tests that verify detailed requirements: `play_button_and_terminal_buttons` in `tests/terminal.rs`
-(TERM-8, TERM-11, TERM-14), `shell_blocks_are_shell_fences_and_prompt_blocks` and
-`a_prompt_block_gives_only_the_commands` in `src/text/shell_tests.rs` (TERM-7, TERM-9).
+Tests that verify detailed requirements: `play_button_and_terminal_buttons` in
+`tests/sessions_term/terminal.rs` (TERM-8, TERM-11, TERM-14),
+`shell_blocks_are_shell_fences_and_prompt_blocks` and `a_prompt_block_gives_only_the_commands` in
+`src/text/shell_tests.rs` (TERM-7, TERM-9).

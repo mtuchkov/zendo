@@ -76,8 +76,8 @@ A message from a session does not carry the approval of the user, for example of
 ### Acceptance tests
 
 The tests are in `tests/chat/board.rs`, with the mock agent and the mock command line of
-[Sessions](sessions.md). A test calls `zendo mcp --session N` over its stdin, as `tests/mcp.rs`
-does, and keeps the journal in a folder of its own.
+[Sessions](sessions.md). A test calls `zendo mcp --session N` over its stdin, as
+`tests/cli_ops/mcp.rs` does, and keeps the journal in a folder of its own.
 
 **`a_task_reaches_the_inbox_once`** (mock agent; verifies BOARD-1, BOARD-2)
 

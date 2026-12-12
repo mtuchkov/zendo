@@ -75,5 +75,5 @@ zendo takes options 2 and 3.
 
 ## Verification
 
-The acceptance tests of `tabs.md` and `links.md`, in `tests/doc_tabs.rs` and `tests/links.rs`, and
-the unit tests of the parser.
+The acceptance tests of `tabs.md` and `links.md`, in `tests/tree_worktrees/doc_tabs.rs` and
+`tests/ui_panes/links.rs`, and the unit tests of the parser.

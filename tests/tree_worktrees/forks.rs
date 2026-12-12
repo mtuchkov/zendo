@@ -1,0 +1,856 @@
+//! Forks: a child zendo session of a thread, in its own worktree, that its parent knows and talks to
+//! (FORK, forks.md and forks-talk.md).
+
+use crate::common;
+
+use common::*;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use zendo::core::app::{CHAT_KEY, Focus, Item, Pass, info};
+use zendo::runtime::Driver as App;
+use zendo::board::ids;
+use zendo::board::tools::Ctx;
+use zendo::board::{Beat, Journal, SessionInfo};
+
+/// A board folder of its own for each test.
+fn board_dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("zendo-test-forks-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn ctx(dir: &PathBuf, session: usize) -> Ctx {
+    Ctx { journal: Journal::at(dir), repo: "/r".into(), session, exe: "/opt/zendo".into(), choose_for: std::time::Duration::ZERO }
+}
+
+/// The answers of the MCP server of `session` to `lines`.
+fn talk(session: usize, ctx: Option<&Ctx>, lines: &[Value]) -> Vec<Value> {
+    let input: String = lines.iter().map(|l| format!("{l}\n")).collect();
+    let mut out = Vec::new();
+    zendo::mcp::serve_with(input.as_bytes(), &mut out, session, ctx).unwrap();
+    String::from_utf8(out).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+}
+
+fn call(id: u32, method: &str, params: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
+}
+
+fn instructions(session: usize, ctx: &Ctx) -> String {
+    talk(session, Some(ctx), &[call(1, "initialize", json!({}))])[0]["result"]["instructions"].as_str().unwrap().to_string()
+}
+
+// FORK-4, FORK-12: a session hears that the user may open forks of it; a fork hears of its parent,
+// its worktree and the commit to make it from; both may talk freely on the board.
+#[test]
+fn the_instructions_tell_of_forks_and_free_talk() {
+    let dir = board_dir("instructions");
+    let c = ctx(&dir, 2);
+    let parent = instructions(2, &c);
+    assert!(parent.contains("may open forks of this session") && parent.contains(".worktrees/2-<n>"), "{parent}");
+    assert!(parent.contains("talk freely"), "{parent}");
+    let fork = ids::fork(2, 0);
+    let child = instructions(fork, &ctx(&dir, fork));
+    assert!(child.contains("you are zendo session 2-0, a fork of zendo session 2"), "{child}");
+    assert!(child.contains("<worktree>.worktrees/2-0</worktree>"), "{child}");
+    assert!(child.contains("git -C .worktrees/2 rev-parse HEAD"), "{child}");
+    assert!(child.contains("talk freely") && child.contains("session:2"), "{child}");
+    assert!(child.contains("board watch --session 2-0"), "{child}");
+    assert!(!child.contains("{{"), "{child}");
+    let main_fork = instructions(ids::fork(0, 1), &ctx(&dir, ids::fork(0, 1)));
+    assert!(main_fork.contains("git -C . rev-parse HEAD"), "a fork of session 0 starts from the main checkout: {main_fork}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// FORK-17: the tool `session` of a fork returns its id and the id of its parent.
+#[test]
+fn the_session_tool_of_a_fork_names_its_parent() {
+    let r = talk(ids::fork(1, 3), None, &[call(1, "tools/call", json!({ "name": "session", "arguments": {} }))]);
+    let text: Value = serde_json::from_str(r[0]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text, json!({ "zendo_session_id": "1-3", "parent": 1 }));
+}
+
+// FORK-3: `children` lists the open forks of the session from the heartbeat of zendo.
+#[test]
+fn children_lists_the_forks_of_the_session() {
+    let dir = board_dir("children");
+    let c = ctx(&dir, 0);
+    let info = |id: usize, name: &str| SessionInfo { id, name: name.into(), state: "idle".into() };
+    let sessions = vec![info(0, "main"), info(ids::fork(0, 0), "parser"), info(ids::fork(0, 1), "lexer"), info(ids::fork(1, 0), "other")];
+    c.journal.beat(&Beat { pid: std::process::id(), repo: "/r".into(), at: zendo::board::now_ms(), sessions }).unwrap();
+    let r = talk(0, Some(&c), &[call(1, "tools/call", json!({ "name": "children", "arguments": {} }))]);
+    let text: Value = serde_json::from_str(r[0]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let ids: Vec<&str> = text["children"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["0-0", "0-1"], "{text}");
+    assert_eq!(text["children"][0]["worktree"], ".worktrees/0-0");
+    assert_eq!(text["children"][0]["inbox"], "session:0-0");
+    assert_eq!(text["children"][1]["name"], "lexer");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// FORK-18: a message of the board reaches a fork at `session:<id>`.
+#[test]
+fn a_fork_has_an_inbox_on_the_board() {
+    let dir = board_dir("inbox");
+    let fork = ids::fork(0, 0);
+    let ask = call(1, "tools/call", json!({ "name": "ask", "arguments": { "to": "session:0-0", "text": "which parser?" } }));
+    let r = talk(0, Some(&ctx(&dir, 0)), &[ask]);
+    assert_eq!(r[0]["result"]["isError"], false, "{r:?}");
+    let st = ctx(&dir, fork).journal.state();
+    let m = &st.msgs[0].1;
+    assert_eq!(st.recipients(m, &|_| true), vec![fork]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- Forks in the app ----
+
+const NOTE: &str = "docs/notes/2026-12-03-parser.md";
+
+fn mock_cli() -> zendo::session::Command {
+    zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["--resume".into()], claude: true, codex: None }
+}
+
+/// The app of `root` whose mock agent records forks and prompts, with the board in `dir` and the
+/// mock command line for the terminals.
+fn app_on(root: &Path, dir: &Path) -> App {
+    let machine = zendo::core::app::Machine { board: Some((dir.to_path_buf(), zendo::board::repo_of(root))), ..zendo::runtime::machine() };
+    let mut cfg = zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(mock_cli()), ..Default::default() }, ..config(root) };
+    cfg.agent_env.vars.insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
+    App::on_machine(cfg, machine).unwrap()
+}
+
+/// A repository with one file, an app whose mock agent records forks and prompts, and a board of
+/// its own.
+fn fork_app(name: &str) -> (PathBuf, PathBuf, App) {
+    // No note: a question goes without a file, so the mock agent asks for no edit.
+    let root = repo(name, &[("README.txt", "x\n")]);
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    let dir = board_dir(name);
+    let a = app_on(&root, &dir);
+    (root, dir, a)
+}
+
+fn record(root: &Path, name: &str) -> Vec<Value> {
+    std::fs::read_to_string(root.join(".zendo").join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn send(a: &mut App, q: &str) {
+    a.focus_on(Focus::Claude);
+    typ(a, q);
+    key(a, KeyCode::Enter);
+}
+
+fn answered(a: &App, key: &str) -> bool {
+    a.agent.threads().get(key).is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))
+}
+
+async fn ask_in(a: &mut App, key: &str, q: &str) {
+    let before = a.agent.threads().get(key).map_or(0, |t| t.items.len());
+    send(a, q);
+    until(a, "the next answer of the fork", |a| answered(a, key) && a.agent.threads().get(key).is_some_and(|t| t.items.len() > before + 1)).await;
+}
+
+fn alt(a: &mut App, c: char) {
+    a.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT));
+}
+
+fn shown(a: &App) -> String {
+    info::key(a)
+}
+
+/// The keys of the tabs of agent session `s`.
+fn tabs(a: &App, s: usize) -> Vec<String> {
+    a.agent.sides().of(s).iter().map(|x| x.key().to_string()).collect()
+}
+
+/// The MCP server of zendo session `session` on the board of `a`.
+fn server(a: &App, session: usize) -> Ctx {
+    Ctx { journal: Journal::at(a.agent.board().dir().clone().unwrap()), repo: a.agent.board().repo().clone(), session, exe: "zendo".into(), choose_for: std::time::Duration::ZERO }
+}
+
+fn flash(a: &App) -> String {
+    a.status.flash().as_ref().map(|(m, _)| m.clone()).unwrap_or_default()
+}
+
+fn remove(dirs: &[&Path]) {
+    dirs.iter().for_each(|d| drop(std::fs::remove_dir_all(d)));
+}
+
+// FORK-1, FORK-7, FORK-11: `/fork` makes a child zendo session with its own MCP server and worktree,
+// and its first question carries the boundary; no number goes twice.
+#[tokio::test]
+async fn a_fork_is_a_child_session_in_its_own_worktree() {
+    let (root, dir, mut a) = fork_app("fork-child");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork try the other parser");
+    assert_eq!(shown(&a), "(fork 0-0)");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    alt(&mut a, 'h');
+    assert_eq!(shown(&a), CHAT_KEY);
+    send(&mut a, "/fork try the other parser");
+    assert_eq!(shown(&a), "(fork 0-1)");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-1)")).await;
+    let forks = record(&root, "mock-forks.json");
+    let args: Vec<Value> = forks.iter().map(|f| f["mcp_servers"][0]["args"].clone()).collect();
+    assert_eq!(args, [json!(["mcp", "--session", "0-0"]), json!(["mcp", "--session", "0-1"])], "{forks:?}");
+    let prompts = record(&root, "mock-prompts.json");
+    for (f, id) in forks.iter().zip(["0-0", "0-1"]) {
+        let p = prompts.iter().find(|p| p["session"] == f["id"]).unwrap_or_else(|| panic!("{prompts:?}"));
+        assert!(p["text"].as_str().unwrap().starts_with(&format!("You are now zendo session {id}")), "{p}");
+        assert_eq!(p["mode"], "default", "a fork is not read-only");
+    }
+    remove(&[&root, &dir]);
+}
+
+// FORK-10: an edit of a fork in its worktree goes at once; one outside it is a question to the user.
+#[tokio::test]
+async fn a_fork_asks_for_an_edit_outside_its_worktree() {
+    let (root, dir, mut a) = fork_app("fork-edit");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    let fork = shown(&a);
+    until(&mut a, "the answer of the fork", |a| answered(a, &fork)).await;
+    let inside = root.join(".worktrees/0-0/docs/notes/2026-12-03-parser.md");
+    std::fs::create_dir_all(inside.parent().unwrap()).unwrap();
+    std::fs::write(&inside, "# Parser\n\n- reads tabs\n").unwrap();
+    // The question names the file, as a question about the open note does.
+    let ask_file = |a: &mut App, p: &Path| {
+        let scope = info::scope(a, Pass::Front);
+        let q = format!("edit\nNote file: {}\nQuestion: add a line", p.display());
+        a.step(|app, cmds| zendo::core::app::chat::ask(app, cmds, q, scope));
+    };
+    let before = a.agent.threads().get(&fork).unwrap().items.len();
+    ask_file(&mut a, &inside);
+    until(&mut a, "the next answer of the fork", |a| answered(a, &fork) && a.agent.threads().get(&fork).is_some_and(|t| t.items.len() > before + 1)).await;
+    assert_ne!(std::fs::read_to_string(&inside).unwrap(), "# Parser\n\n- reads tabs\n", "the edit in the worktree went at once");
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std::fs::write(root.join(NOTE), "# Parser\n\n- reads tabs\n").unwrap();
+    ask_file(&mut a, &root.join(NOTE));
+    until(&mut a, "a question of the agent", |a| a.agent.threads().get(&fork).is_some_and(|t| t.asking().is_some())).await;
+    let ask = a.agent.threads().get(&fork).unwrap().asking().unwrap().clone();
+    assert!(ask.request >= 1 << 61 && ask.questions[0].text.contains("outside its worktree"), "{ask:?}");
+    assert_eq!(std::fs::read_to_string(root.join(NOTE)).unwrap(), "# Parser\n\n- reads tabs\n", "the edit outside waits for the user");
+    remove(&[&root, &dir]);
+}
+
+// FORK-5: a fork comes back after a restart, shows its messages, and goes on with its session.
+#[tokio::test]
+async fn forks_come_back_after_a_restart() {
+    let (root, dir, mut a) = fork_app("fork-restart");
+    a.switch_session(1);
+    ask_in(&mut a, "(chat 2)", "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 1-0)")).await;
+    let id = a.agent.threads().get("(fork 1-0)").unwrap().session.clone().unwrap();
+    drop(a);
+    let mut b = app_on(&root, &dir);
+    b.switch_session(1);
+    assert_eq!(tabs(&b, 1), ["(fork 1-0)"]);
+    alt(&mut b, 'l');
+    assert_eq!(shown(&b), "(fork 1-0)");
+    until(&mut b, "the replayed history", |b| b.agent.threads().get("(fork 1-0)").is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Agent(s) if s.contains("replayed"))))).await;
+    ask_in(&mut b, "(fork 1-0)", "again").await;
+    let prompts = record(&root, "mock-prompts.json");
+    assert_eq!(prompts.last().unwrap()["session"], id.as_str(), "{prompts:?}");
+    remove(&[&root, &dir]);
+}
+
+// FORK-2, FORK-16: the parent hears of the start and the end of a fork with its next question, and
+// no turn starts for it.
+#[tokio::test]
+async fn the_parent_hears_of_its_fork() {
+    let (root, dir, mut a) = fork_app("fork-tell");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork try the lexer");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    alt(&mut a, 'h');
+    let turns = record(&root, "mock-prompts.json").len();
+    let lines = |a: &App| a.agent.threads().get(CHAT_KEY).unwrap().items.iter().filter(|i| matches!(i, Item::Info(t) if t.contains("fork 0-0"))).count();
+    assert_eq!(lines(&a), 0, "no turn and no line yet");
+    ask_in(&mut a, CHAT_KEY, "what next").await;
+    let prompts = record(&root, "mock-prompts.json");
+    assert_eq!(prompts.len(), turns + 1, "the notice started no turn of its own");
+    let text = prompts.last().unwrap()["text"].as_str().unwrap().to_string();
+    assert!(text.contains("from zendo · fork 0-0: started with the question: try the lexer") && text.contains(".worktrees/0-0"), "{text}");
+    assert!(a.agent.threads().get(CHAT_KEY).unwrap().items.iter().any(|i| matches!(i, Item::Info(t) if t.starts_with("from zendo · fork 0-0"))));
+    alt(&mut a, 'l');
+    alt(&mut a, 'k');
+    assert!(tabs(&a, 0).is_empty());
+    ask_in(&mut a, CHAT_KEY, "and now").await;
+    let text = record(&root, "mock-prompts.json").last().unwrap()["text"].as_str().unwrap().to_string();
+    assert!(text.contains("fork 0-0: closed"), "{text}");
+    remove(&[&root, &dir]);
+}
+
+// FORK-4, FORK-18: a fork and its parent talk on the board: a question of the fork reaches the
+// thread of the parent with its label, and the answer goes back to the fork.
+#[tokio::test]
+async fn a_fork_and_its_parent_talk_on_the_board() {
+    let (root, dir, mut a) = fork_app("fork-talk");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    let fork = server(&a, ids::fork(0, 0));
+    zendo::board::tools::call(&fork, "ask", &json!({ "to": "session:0", "text": "which parser?" })).unwrap().unwrap();
+    until(&mut a, "the message of the fork in the chat", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0-0") && u.contains("which parser?"))))).await;
+    let parent = server(&a, 0);
+    zendo::board::tools::call(&parent, "ask", &json!({ "to": "session:0-0", "text": "the new one" })).unwrap().unwrap();
+    until(&mut a, "the message of the chat in the fork", |a| a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0 ·") && u.contains("the new one"))))).await;
+    remove(&[&root, &dir]);
+}
+
+/// Run git in `dir`; the test fails when git fails.
+fn git(dir: &Path, args: &[&str]) {
+    let out = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args).current_dir(dir).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+/// A real git repository with one committed file.
+fn git_repo(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("zendo-test-forks-git-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    git(&root, &["init", "-q"]);
+    std::fs::write(root.join("README.txt"), "x\n").unwrap();
+    std::fs::write(root.join(".gitignore"), ".zendo/\n.worktrees/\n").unwrap();
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-q", "-m", "first"]);
+    root
+}
+
+// HISTORY-12: a new thread asks first while the checkout of the session has changes that are not
+// committed; the second press starts it.
+#[tokio::test]
+async fn a_new_thread_asks_while_the_checkout_has_changes() {
+    let root = git_repo("new-thread");
+    let mut a = app(&root);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    std::fs::write(root.join("README.txt"), "changed\n").unwrap();
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert!(flash(&a).contains("not committed"), "{}", flash(&a));
+    assert!(a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.session.is_some()), "the thread stays");
+    ctrl(&mut a, 'n');
+    assert!(a.agent.threads().get(CHAT_KEY).is_none_or(|t| t.session.is_none()), "the second press starts a new thread");
+    remove(&[&root]);
+}
+
+// FORK-19, FORK-8: closing a fork whose worktree has changes that are not committed asks first;
+// the second press closes it, and the worktree stays.
+#[tokio::test]
+async fn closing_a_fork_with_changes_asks_first() {
+    let root = git_repo("close-fork");
+    let mut a = app(&root);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
+    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    alt(&mut a, 'k');
+    assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
+    assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
+    alt(&mut a, 'k');
+    assert!(tabs(&a, 0).is_empty());
+    assert!(root.join(".worktrees/0-0/README.txt").exists(), "the worktree stays");
+    remove(&[&root]);
+}
+
+// FORK-21, FORK-8: a new thread of the parent closes its forks; they do not come back after a
+// restart.
+#[tokio::test]
+async fn a_new_thread_closes_the_forks() {
+    let (root, dir, mut a) = fork_app("fork-new-thread");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    alt(&mut a, 'h');
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
+    drop(a);
+    let b = app_on(&root, &dir);
+    assert!(tabs(&b, 0).is_empty(), "the fork does not come back: {:?}", tabs(&b, 0));
+    remove(&[&root, &dir]);
+}
+
+// FORK-21, HISTORY-10: `/new` that waits for the end of the turn of the parent closes the forks
+// when the user sends it, after the check, not later without one.
+#[tokio::test]
+async fn a_queued_new_thread_closes_the_forks_at_once() {
+    let (root, dir, mut a) = answered_fork("fork-queued-new").await;
+    alt(&mut a, 'h');
+    send(&mut a, "second");
+    assert!(a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.busy.is_some()), "the turn runs");
+    send(&mut a, "/new");
+    assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
+    until(&mut a, "the end of each turn and queue", |a| a.agent.threads().values().all(|t| t.busy.is_none() && t.queue.is_empty())).await;
+    assert!(tabs(&a, 0).is_empty());
+    remove(&[&root, &dir]);
+}
+
+// FORK-21, FORK-19, HISTORY-12: `/new` in the parent asks first while the worktree of a fork has
+// changes that are not committed; the second press closes the fork and starts the new thread.
+#[tokio::test]
+async fn a_new_thread_asks_while_a_fork_has_changes() {
+    let root = git_repo("new-thread-fork");
+    let mut a = app(&root);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
+    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    alt(&mut a, 'h');
+    send(&mut a, "/new");
+    assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
+    assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
+    assert!(a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.session.is_some()), "the thread stays");
+    key(&mut a, KeyCode::Enter);
+    assert!(tabs(&a, 0).is_empty(), "the second press closes the fork");
+    assert!(a.agent.threads().get(CHAT_KEY).is_none_or(|t| t.session.is_none()), "and starts a new thread");
+    assert!(root.join(".worktrees/0-0/README.txt").exists(), "the worktree stays");
+    remove(&[&root]);
+}
+
+/// The MCP config that the terminal of slot `n` got.
+fn cli_mcp(root: &Path, n: usize) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(root.join(format!(".zendo/sessions/{}.mcp.json", n + 1))).unwrap()).unwrap()
+}
+
+/// Tick until `done` holds, at most `WITHIN`; the failure names `what`.
+fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+    tick_until(a, what, done);
+}
+
+/// The slot of the terminal that shows on the full screen.
+fn view(a: &App) -> Option<usize> {
+    a.agent.cli().view()
+}
+
+/// A fork of session 0 that answered once, in an app with the mock command line.
+async fn answered_fork(name: &str) -> (PathBuf, PathBuf, App) {
+    let (root, dir, mut a) = fork_app(name);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    (root, dir, a)
+}
+
+// FORK-20, SESSIONS-4: `ctrl-o` in a fork continues it in Claude Code in a terminal of its own, with
+// the MCP server of the fork; a question of the chat of the fork goes there while it runs.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fork_goes_on_in_its_own_terminal() {
+    let (root, dir, mut a) = answered_fork("fork-cli").await;
+    let id = a.agent.threads().get("(fork 0-0)").unwrap().session.clone().unwrap();
+    ctrl(&mut a, 'o');
+    let n = view(&a).expect("the terminal of the fork shows");
+    assert!(n >= zendo::core::app::SESSIONS + zendo::session::TERMINALS, "a slot of its own: {n}");
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    assert!(a.terminal_printed(n).contains(&format!("--resume {id}")), "{}", a.terminal_printed(n));
+    assert_eq!(cli_mcp(&root, n)["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "0-0"]));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    assert_eq!(shown(&a), "(fork 0-0)");
+    send(&mut a, "hello");
+    wait(&mut a, "the question in the session", |a| a.terminal_printed(n).contains("got: hello"));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// SESSIONS-21: Claude Code of agent session 0 gets the MCP server of zendo session 0, as its chat
+// does.
+#[tokio::test(flavor = "multi_thread")]
+async fn claude_code_gets_the_server_of_its_own_session() {
+    let (root, dir, mut a) = fork_app("cli-session-0");
+    a.transcript(zendo::core::transcript::Msg::Session { key: CHAT_KEY.into(), id: "s1".into(), resumed: false });
+    a.open_panel();
+    ctrl(&mut a, 'o');
+    assert_eq!(view(&a), Some(0));
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(0).contains("--resume"));
+    assert_eq!(cli_mcp(&root, 0)["mcpServers"]["zendo"]["args"], json!(["mcp", "--session", "0"]));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-7: a session that used every number of a fork gets no fork, and the user hears why.
+#[tokio::test]
+async fn no_fork_when_no_number_is_left() {
+    let root = repo("fork-numbers", &[("README.txt", "x\n")]);
+    let dir = board_dir("fork-numbers");
+    let key = format!("{}/0", config(&root).threads_key());
+    saved(&root, |s| {
+        s.fork_numbers.insert(key, 99);
+    });
+    std::fs::create_dir_all(root.join(".worktrees/0-99")).unwrap();
+    let mut a = app_on(&root, &dir);
+    a.open_panel();
+    send(&mut a, "/fork go");
+    assert!(tabs(&a, 0).is_empty());
+    assert!(flash(&a).contains("no number is left"), "{}", flash(&a));
+    remove(&[&root, &dir]);
+}
+
+// FORK-8, FORK-20: a fork that runs in its terminal does not close; the user ends it there first.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fork_in_its_terminal_does_not_close() {
+    let (root, dir, mut a) = answered_fork("fork-cli-close").await;
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    alt(&mut a, 'k');
+    assert_eq!(tabs(&a, 0).len(), 1);
+    assert!(flash(&a).contains("end it there first"), "{}", flash(&a));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-21, FORK-20: a new thread of the parent does not start while its fork runs in its terminal,
+// as the fork does not close then.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_thread_waits_for_a_fork_in_its_terminal() {
+    let (root, dir, mut a) = answered_fork("fork-cli-new-thread").await;
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    alt(&mut a, 'h');
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
+    assert!(flash(&a).contains("fork 0-0 runs in its terminal"), "{}", flash(&a));
+    assert!(a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.session.is_some()), "the thread stays");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+/// Agent session 0 of `a` goes on in Claude Code in its terminal, and the chat shows again.
+fn parent_in_claude_code(a: &mut App) -> usize {
+    alt(a, 'h');
+    ctrl(a, 'o');
+    let n = view(a).unwrap();
+    wait(a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    n
+}
+
+// FORK-21, HISTORY-11, SESSIONS-4: `/new` and `chat.new_thread` while the thread of the parent runs
+// in Claude Code do not go, start no new thread and close no fork.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_thread_that_does_not_go_keeps_the_forks() {
+    let (root, dir, mut a) = answered_fork("fork-new-in-cli").await;
+    parent_in_claude_code(&mut a);
+    let id = a.agent.threads().get(CHAT_KEY).and_then(|t| t.session.clone());
+    send(&mut a, "/new");
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
+    assert_eq!(info::composer(&a).input().text(), "/new", "`/new` stays in the input");
+    key(&mut a, KeyCode::Esc);
+    a.focus_on(Focus::Claude);
+    let open_in = |a: &App| a.agent.threads().get(CHAT_KEY).map_or(0, |t| t.items.iter().filter(|i| matches!(i, Item::Info(t) if t.contains("open in"))).count());
+    let before = open_in(&a);
+    ctrl(&mut a, 'n');
+    assert_eq!(open_in(&a), before + 1, "the chat says that the session is open in Claude Code");
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
+    assert_eq!(a.agent.threads().get(CHAT_KEY).and_then(|t| t.session.clone()), id, "the thread stays");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-22, ASIDE-24: `/clear` typed in Claude Code closes the forks of its thread when its hook
+// tells zendo, with no question.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_in_claude_code_closes_the_forks() {
+    let (root, dir, mut a) = answered_fork("fork-clear-in-cli").await;
+    alt(&mut a, 'h');
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    // ctrl-l: the mock command line reports the start of a session after `/clear`.
+    a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
+    wait(&mut a, "the forks close", |a| tabs(a, 0).is_empty());
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-22, ASIDE-24: `/clear` typed in Claude Code closes the side chats of its thread too, and a
+// fork whose worktree has changes that are not committed, without a question: zendo learns of it
+// only after Claude Code cleared the conversation.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_in_claude_code_closes_side_chats_and_changed_forks() {
+    let root = git_repo("clear-cli-side");
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    let dir = board_dir("clear-cli-side");
+    let mut a = app_on(&root, &dir);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    alt(&mut a, 'h');
+    send(&mut a, "/side what now");
+    until(&mut a, "two tabs", |a| tabs(a, 0).len() == 2).await;
+    git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
+    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    while shown(&a) != CHAT_KEY {
+        alt(&mut a, 'h');
+    }
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    assert_eq!(n, 0, "the terminal of the thread");
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL));
+    wait(&mut a, "the forks close", |a| tabs(a, 0).is_empty());
+    assert!(root.join(".worktrees/0-0/README.txt").exists(), "the worktree stays");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-23, FORK-19: `/clear` in the chat of a thread that runs in Claude Code asks first while the
+// worktree of a fork has changes; the second press closes the fork and sends `/clear` there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_for_claude_code_asks_while_a_fork_has_changes() {
+    let root = git_repo("clear-cli-fork");
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    let dir = board_dir("clear-cli-fork");
+    let mut a = app_on(&root, &dir);
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    git(&root, &["worktree", "add", "-q", ".worktrees/0-0", "-b", "fork-0-0"]);
+    std::fs::write(root.join(".worktrees/0-0/README.txt"), "changed\n").unwrap();
+    let n = parent_in_claude_code(&mut a);
+    send(&mut a, "/clear");
+    assert!(flash(&a).contains("`.worktrees/0-0` has changes that are not committed"), "{}", flash(&a));
+    assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
+    assert_eq!(info::composer(&a).input().text(), "/clear", "the first press sends nothing");
+    key(&mut a, KeyCode::Enter);
+    assert!(tabs(&a, 0).is_empty(), "the second press closes the fork");
+    wait(&mut a, "the /clear in the session", |a| a.terminal_printed(n).contains("got: /clear"));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-23, FORK-20: `/clear` in the tab of a fork that runs in its terminal goes to its Claude Code;
+// it is no new thread of the parent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_in_a_fork_goes_to_its_terminal() {
+    let (root, dir, mut a) = answered_fork("fork-clear-own-cli").await;
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
+    send(&mut a, "/clear");
+    wait(&mut a, "the /clear in the session", |a| a.terminal_printed(n).contains("got: /clear"));
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the tabs of the parent stay");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-23, FORK-21: `/clear` for Claude Code with clean checkouts closes the forks at once and goes
+// to Claude Code.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clear_for_claude_code_closes_the_forks() {
+    let (root, dir, mut a) = answered_fork("fork-clear-clean").await;
+    let n = parent_in_claude_code(&mut a);
+    send(&mut a, "/clear");
+    assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
+    wait(&mut a, "the /clear in the session", |a| a.terminal_printed(n).contains("got: /clear"));
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-18, FORK-20, BOARD-8: a fork that runs in its terminal gets the messages of the board there,
+// not in its chat through the agent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fork_in_its_terminal_gets_the_board_there() {
+    let (root, dir, mut a) = answered_fork("fork-cli-board").await;
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, "the start of the session", |a| a.terminal_printed(n).contains("--resume"));
+    let prompts = record(&root, "mock-prompts.json").len();
+    // A task: the mock command line ends at the letter q, which a question has in its tag.
+    zendo::board::tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
+    wait(&mut a, "the text in the session", |a| a.terminal_printed(n).contains("rebase it"));
+    assert_eq!(record(&root, "mock-prompts.json").len(), prompts, "nothing went to the fork through the agent");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-20, HANDOFF-1: `ctrl-o` on a fork that answers waits for the end of its turn, then starts
+// its terminal.
+#[tokio::test(flavor = "multi_thread")]
+async fn ctrl_o_on_a_busy_fork_waits_for_its_turn() {
+    let (root, dir, mut a) = answered_fork("fork-cli-hold").await;
+    send(&mut a, "slow");
+    assert!(a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.busy.is_some()));
+    ctrl(&mut a, 'o');
+    assert!(a.agent.hold().is_some() && view(&a).is_none(), "the view waits for the turn of the fork");
+    until(&mut a, "the session view", |a| view(a).is_some()).await;
+    let n = view(&a).unwrap();
+    assert!(n >= zendo::core::app::SESSIONS + zendo::session::TERMINALS, "{n}");
+    a.stop_all();
+    remove(&[&root, &dir]);
+}
+
+// FORK-13: a fork whose first question waits for the turn of its parent does not stay busy when
+// the agent stops; the question goes back into its input.
+#[tokio::test]
+async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
+    let (root, dir, mut a) = fork_app("fork-wait");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "slow");
+    send(&mut a, "/fork go on");
+    assert_eq!(shown(&a), "(fork 0-0)");
+    assert!(a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::Info(s) if s.contains("waits")))));
+    a.on_agent(zendo::agent::Event::Exited { text: "agent stopped".into() });
+    assert!(a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.busy.is_none()));
+    assert_eq!(info::composer(&a).input().text(), "go on");
+    remove(&[&root, &dir]);
+}
+
+/// Session 0 sends `q` from its chat; the commands of the send wait, as while the runtime works on
+/// them, until the user went to session 2, whose thread has the session `s2`.
+fn send_then_switch(a: &mut App, q: &str) -> Vec<zendo::core::app::Cmd> {
+    a.transcript(zendo::core::transcript::Msg::Session { key: zendo::core::app::session_key(2), id: "s2".into(), resumed: false });
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    typ(a, q);
+    let at = a.now();
+    let cmds = a.commands_of(zendo::core::app::Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), at);
+    assert!(cmds.iter().any(|c| matches!(c, zendo::core::app::Cmd::Forks(_))), "the runtime is asked first: {cmds:?}");
+    a.switch_session(2);
+    cmds
+}
+
+/// The thread of session 2 kept its session, and got no question.
+fn session_2_untouched(a: &App) {
+    let t = a.agent.threads().get(&zendo::core::app::session_key(2)).expect("the thread of session 2");
+    assert_eq!(t.session.as_deref(), Some("s2"), "the thread of session 2 stays");
+    assert!(!t.items.iter().any(|i| matches!(i, Item::User(_))), "no question went to session 2");
+}
+
+/// The input of agent session `n`.
+fn input_of(a: &App, n: usize) -> String {
+    a.agent.chat().composer(n).input().text().to_string()
+}
+
+// HISTORY-12: the answer of the check of the checkout of session 0 comes after the user went to
+// session 2: `/new` starts no thread there, and the text goes back into the input of session 0.
+#[tokio::test]
+async fn a_new_thread_answered_after_a_switch_stays_in_its_session() {
+    let root = git_repo("new-after-switch");
+    let mut a = app(&root);
+    let cmds = send_then_switch(&mut a, "/new x");
+    a.perform_now(cmds);
+    session_2_untouched(&a);
+    assert_eq!(input_of(&a, 0), "/new x");
+    assert!(flash(&a).contains("do it again"), "{}", flash(&a));
+    remove(&[&root]);
+}
+
+// FORK-7, FORK-6: the number of a fork of session 0 comes after the user went to session 2: no
+// fork opens, the question goes nowhere else, and no number is used.
+#[tokio::test]
+async fn a_fork_answered_after_a_switch_stays_in_its_session() {
+    let (root, dir, mut a) = fork_app("fork-after-switch");
+    let cmds = send_then_switch(&mut a, "/fork go");
+    a.perform_now(cmds);
+    session_2_untouched(&a);
+    assert!(tabs(&a, 0).is_empty() && tabs(&a, 2).is_empty());
+    assert_eq!(input_of(&a, 0), "/fork go");
+    assert!(a.state.fork_numbers.is_empty(), "{:?}", a.state.fork_numbers);
+    remove(&[&root, &dir]);
+}
+
+// FORK-1, FORK-18: a message of the board to a fork that has no question yet forks the thread of
+// its parent first: the fork keeps the history of the thread.
+#[tokio::test]
+async fn a_board_message_to_an_empty_fork_forks_the_thread() {
+    let (root, dir, mut a) = fork_app("fork-board-empty");
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    let parent = a.agent.threads().get(CHAT_KEY).unwrap().session.clone().unwrap();
+    alt(&mut a, 'f');
+    assert_eq!(shown(&a), "(fork 0-0)");
+    zendo::board::tools::call(&server(&a, 0), "assign", &json!({ "to": "session:0-0", "text": "rebase it" })).unwrap().unwrap();
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    let forks = record(&root, "mock-forks.json");
+    assert_eq!(forks.len(), 1, "{forks:?}");
+    assert_eq!(forks[0]["parent"], parent.as_str(), "the fork copies the thread: {forks:?}");
+    let prompts = record(&root, "mock-prompts.json");
+    let to_fork = prompts.iter().find(|p| p["text"].as_str().is_some_and(|t| t.contains("rebase it"))).unwrap_or_else(|| panic!("{prompts:?}"));
+    assert_eq!(to_fork["session"], forks[0]["id"], "{prompts:?}");
+    remove(&[&root, &dir]);
+}
+
+// HISTORY-12: the second press confirms the new thread of its own session only: after the first
+// press in session 0, a press in session 2, whose worktree has changes too, asks again.
+#[tokio::test]
+async fn a_second_press_in_another_session_asks_again() {
+    let root = git_repo("press-other-session");
+    git(&root, &["worktree", "add", "-q", ".worktrees/2", "-b", "session-2"]);
+    std::fs::write(root.join("README.txt"), "changed\n").unwrap();
+    std::fs::write(root.join(".worktrees/2/README.txt"), "changed\n").unwrap();
+    let mut a = app(&root);
+    a.transcript(zendo::core::transcript::Msg::Session { key: zendo::core::app::session_key(2), id: "s2".into(), resumed: false });
+    a.open_panel();
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert!(flash(&a).contains("the main checkout has changes"), "{}", flash(&a));
+    a.switch_session(2);
+    a.focus_on(Focus::Claude);
+    ctrl(&mut a, 'n');
+    assert!(flash(&a).contains("`.worktrees/2` has changes"), "{}", flash(&a));
+    session_2_untouched(&a);
+    remove(&[&root]);
+}
+
+/// The app of `fork_app` with the mock command line as Codex, whose config trusts the hooks of
+/// zendo, and a fork of session 0 that answered once.
+async fn codex_fork(name: &str) -> (PathBuf, PathBuf, App) {
+    let root = repo(name, &[("README.txt", "x\n")]);
+    std::fs::create_dir_all(root.join(".zendo")).unwrap();
+    std::fs::create_dir_all(root.join("locks")).unwrap();
+    let home = root.join("codex-home");
+    zendo::setup::codex_trust::record(&root.join("locks"), &home.join("config.toml")).unwrap();
+    let dir = board_dir(name);
+    let codex = zendo::session::Command { program: env!("CARGO_BIN_EXE_zendo-mock-cli").into(), args: vec!["resume".into()], claude: false, codex: Some(false) };
+    let machine = zendo::core::app::Machine { board: Some((dir.clone(), zendo::board::repo_of(&root))), codex: Some(home), locks: root.join("locks"), ..zendo::runtime::machine() };
+    let mut cfg = zendo::core::app::Config { programs: zendo::core::app::Programs { handoff: Some(codex), ..Default::default() }, ..config(&root) };
+    cfg.agent_env.vars.insert("ZENDO_MOCK_RECORD_PROMPTS".into(), "1".into());
+    let mut a = App::on_machine(cfg, machine).unwrap();
+    a.open_panel();
+    ask_in(&mut a, CHAT_KEY, "first").await;
+    send(&mut a, "/fork go");
+    until(&mut a, "the answer of the fork", |a| answered(a, "(fork 0-0)")).await;
+    (root, dir, a)
+}
+
+// FORK-22, CODEXCLI-5: in Codex, the resume of its thread closes no fork, and `/new`, which its
+// hook tells as a new conversation, closes the forks of the thread.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_conversation_in_codex_closes_the_forks() {
+    let (root, dir, mut a) = codex_fork("fork-codex-new").await;
+    alt(&mut a, 'h');
+    ctrl(&mut a, 'o');
+    let n = view(&a).unwrap();
+    wait(&mut a, "the hooks of Codex in the arguments", |a| a.terminal_printed(n).contains("hooks.SessionStart="));
+    // The hook of the resume ran before the first tick of the mock: zendo took its message.
+    wait(&mut a, "the first tick of the session", |a| a.terminal_printed(n).lines().any(|line| line.trim_end() == "tick 1"));
+    looked_again(&mut a, &root, n);
+    assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the resume is no new conversation");
+    // ctrl-n: the mock command line reports the start of a session of `/new` of Codex.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL));
+    wait(&mut a, "the forks close", |a| tabs(a, 0).is_empty());
+    a.stop_all();
+    remove(&[&root, &dir]);
+}

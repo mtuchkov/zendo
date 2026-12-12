@@ -71,4 +71,4 @@ counts as not persisted, and its question comes again in a popup when zendo star
 | CMD-15 | Event   | When the user runs `zendo doctor --fix`, the system shall do each repair that needs no agent and no answer of the user, on the machine and in the repository, and report each file that it changes; the record of the trust of the hooks of zendo in the Codex config asks the user (CODEXCLI-10, CODEXCLI-11). | User, 2026-11-14; User, 2026-12-10 |
 
 Tests that verify detailed requirements: `doctor_fix_repairs_the_repository_and_the_machine` and
-`fix_without_claude_does_not_call_the_agent` (CMD-15), in `tests/doctor_fix.rs`.
+`fix_without_claude_does_not_call_the_agent` (CMD-15), in `tests/cli_ops/doctor_fix.rs`.

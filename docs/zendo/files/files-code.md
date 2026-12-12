@@ -31,5 +31,5 @@ comment with markdown as a note: [Comments with markdown](files-code-comments.md
 | FILES-23 | Ubiquitous | The system shall show a code file in write mode as in read mode, shall not break its long lines, and shall give a new line the indent of the line before it. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `a_whole_file_uses_every_language_that_zendo_knows` and
-`tests/tree_text.rs` (FILES-21 to FILES-23), `a_long_line_wraps_and_each_row_knows_where_it_starts`
-(FILES-22).
+`tests/tree_worktrees/tree_text.rs` (FILES-21 to FILES-23),
+`a_long_line_wraps_and_each_row_knows_where_it_starts` (FILES-22).

@@ -51,7 +51,7 @@ and stays after a restart of zendo. How a fork closes is in [Forks: close](forks
 
 ### Acceptance tests
 
-The **mock agent** can copy a session. The tests are in `tests/forks.rs`.
+The **mock agent** can copy a session. The tests are in `tests/tree_worktrees/forks.rs`.
 
 **`a_fork_is_a_child_session_in_its_own_worktree`** (mock agent; verifies FORK-1, FORK-7, FORK-11)
 

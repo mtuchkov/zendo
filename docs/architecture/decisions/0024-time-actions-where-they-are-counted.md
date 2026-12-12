@@ -70,9 +70,9 @@ action to the measurements.
 
 ## Verification
 
-`actions_hold_no_measurement_code` in `tests/responsiveness.rs` lists the files that use the
-measurements or mark the input and the draw, and checks the one call in the hook and the marks in
-the loop. `every_action_gets_a_time` checks the times of
+`actions_hold_no_measurement_code` in `tests/ui_panes/responsiveness.rs` lists the files that use
+the measurements or mark the input and the draw, and checks the one call in the hook and the marks
+in the loop. `every_action_gets_a_time` checks the times of
 real keys through the app; `an_action_waits_for_the_work_that_it_started` checks the wait for a turn
 of the agent; `the_time_starts_at_the_read_of_the_event` checks the time in the queue. The unit
 tests check the queue of questions, two inputs before one draw, a new search, and the exit.

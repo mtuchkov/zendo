@@ -40,8 +40,8 @@ key of that terminal, usually `shift` or `option`, as for zendo itself.
 
 ### Acceptance tests
 
-The tests are in `tests/terminal_mouse.rs`, with `/bin/sh` as the shell. Each test runs two times:
-with the terminal in the chat pane, and on the full screen.
+The tests are in `tests/sessions_term/terminal_mouse.rs`, with `/bin/sh` as the shell. Each test
+runs two times: with the terminal in the chat pane, and on the full screen.
 
 **`a_program_in_the_chat_pane_gets_the_mouse`**, **`a_program_on_the_full_screen_gets_the_mouse`**
 (terminal check; verifies TERM-43)

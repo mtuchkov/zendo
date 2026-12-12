@@ -53,8 +53,8 @@ terminal bell, and the terminal decides what the user hears.
 
 ### Acceptance tests
 
-The tests are in `tests/attention.rs`, with the mock command line of [Sessions](sessions.md) and
-`/bin/sh`.
+The tests are in `tests/sessions_term/attention.rs`, with the mock command line of
+[Sessions](sessions.md) and `/bin/sh`.
 
 **`a_claude_code_turn_rings_and_blinks_while_the_user_is_away`** (mock command line; verifies ATTN-1, ATTN-2, ATTN-4, ATTN-6)
 

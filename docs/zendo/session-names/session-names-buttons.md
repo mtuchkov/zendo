@@ -27,7 +27,7 @@ the right edge (TERM-14).
 | NAMES-6  | Ubiquitous | The system shall show the name of an agent session after its key: on its button, in the bottom line of the session view, and in the top line. | User, 2026-11-14 |
 | NAMES-8  | Unwanted   | If the buttons of the agent sessions with their names do not fit into one row, then the system shall shorten the names, and then show the buttons on the right edge of the chat, one under the other, with their keys alone. | User, 2026-11-14 |
 
-Tests in `tests/session_names.rs`:
+Tests in `tests/sessions_term/session_names.rs`:
 `narrow_chats_shorten_the_names_and_then_put_the_buttons_on_the_side` and
 `a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row` (NAMES-8),
 `the_first_agent_message_names_the_session` and `the_bottom_line_shows_the_name` (NAMES-6).

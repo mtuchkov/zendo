@@ -91,4 +91,5 @@ Proposed: option B. This draft waits for the review of the user.
 - `the_check_finds_the_pairs_of_every_longest_run` in `src/text/merge3_pairs_tests.rs`: the check
   against every longest common run of the texts of up to five lines of `a` and blank lines.
 - The cursor tests in `src/text/editor/history_tests.rs`, and
-  `a_change_from_outside_merges_with_no_question` in `tests/file_watch.rs` (WRITE-12).
+  `a_change_from_outside_merges_with_no_question` in `tests/tree_worktrees/file_watch.rs`
+  (WRITE-12).

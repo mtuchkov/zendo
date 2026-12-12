@@ -1,6 +1,6 @@
 [package]
 name = "zendo"
-version = "0.163.26"
+version = "0.163.33"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -61,8 +61,9 @@ png = "0.18"
 too_many_lines = "deny"
 cognitive_complexity = "deny"
 
-# No debug information in the dev and test builds: a full check writes 7 GB in place of 30 to
-# 40 GB, and the link of the test programs does not stall on a nearly full disk. For the line
-# numbers of one failed test, build it again with CARGO_PROFILE_DEV_DEBUG=1 (AGENTS.md, "Tests").
+# Only the line tables of the debug information in the dev and test builds: the trace of a failed
+# test has its line numbers, and the build folder of a clean full check stays about 3 GB. For the
+# full debug information of one test, build it again with CARGO_PROFILE_DEV_DEBUG=2 (AGENTS.md,
+# "Tests").
 [profile.dev]
-debug = 0
+debug = "line-tables-only"

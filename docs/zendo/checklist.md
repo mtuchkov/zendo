@@ -35,7 +35,7 @@ version goes into the transcript once.
 
 ### Acceptance tests
 
-Tests: `tests/activity.rs`, with the mock agent.
+Tests: `tests/sessions_term/activity.rs`, with the mock agent.
 
 **`the_checklist_changes_in_place`** (mock agent; verifies ACT-3)
 
