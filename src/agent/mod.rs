@@ -227,13 +227,23 @@ pub fn spawn(command: String, env: BTreeMap<String, String>, cwd: PathBuf, log: 
     let (tx, rx) = unbounded_channel();
     let (etx, erx) = unbounded_channel();
     let shared = Arc::new(Shared::new(etx));
-    tokio::spawn(async move {
-        let s = shared.clone();
-        let text = match run(command, env, cwd, log, rx, shared).await {
-            Ok(()) => "agent stopped".to_string(),
-            Err(e) => format!("agent stopped: {e}"),
-        };
-        s.emit(Event::Exited { text });
-    });
+    watch(shared.clone(), run(command, env, cwd, log, rx, shared));
     (AgentHandle { tx }, erx)
 }
+
+/// Runs the link on a task of its own and tells the app when it ends (CLAUDE-4), also by a panic:
+/// a panic ends only that task, and the app would wait for a link that answers no command.
+fn watch(shared: Arc<Shared>, link: impl Future<Output = Result<(), agent_client_protocol::Error>> + Send + 'static) {
+    tokio::spawn(async move {
+        let text = match tokio::spawn(link).await {
+            Ok(Ok(())) => "agent stopped".to_string(),
+            Ok(Err(e)) => format!("agent stopped: {e}"),
+            Err(e) => format!("the agent link failed: {e}"),
+        };
+        shared.emit(Event::Exited { text });
+    });
+}
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;
