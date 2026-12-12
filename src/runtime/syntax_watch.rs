@@ -33,8 +33,13 @@ pub(crate) fn stamp(dir: &Path) -> Stamp {
 
 /// The source: a message when the stamp of the folder changes, while the core listens.
 pub(super) fn watch_syntaxes(dir: Watched<PathBuf>, sink: UnboundedSender<Msg>) {
-    // The first look compares with the folder as the load at the start read it.
-    let mut last = watched(&dir).and_then(|dir| super::syntax_load::read_stamp(&dir));
+    watch_from(dir, sink, super::syntax_load::read_stamp);
+}
+
+/// `watch_syntaxes` whose first look compares with the stamp that `read` gives for the folder: the
+/// stamp of the folder as the load at the start read it.
+fn watch_from(dir: Watched<PathBuf>, sink: UnboundedSender<Msg>, read: impl FnOnce(&Path) -> Option<Stamp>) {
+    let mut last = watched(&dir).and_then(|dir| read(&dir));
     while let Some(dir) = watched(&dir).filter(|_| !sink.is_closed()) {
         let now = stamp(&dir);
         if last.as_ref().is_some_and(|last| *last != now) {

@@ -2,11 +2,11 @@
 //! (NOTE-21, `runtime::syntax_load`). This module does no IO: it builds the syntaxes from their
 //! definitions and holds the ones of now; a load of the runtime puts new ones in (SYNTAX-5).
 
-use crate::text::highlight::{Config, DEFAULT_LANGUAGES};
+use crate::text::highlight::{Cache, Config, DEFAULT_LANGUAGES};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use syntect::parsing::{SyntaxDefinition, SyntaxReference, SyntaxSet};
 
 pub(crate) struct Engine {
@@ -17,15 +17,26 @@ pub(crate) struct Engine {
     pub(crate) problems: Vec<String>,
     /// The number of the load: a parse state of another load does not go on with these syntaxes.
     pub(crate) generation: u64,
+    /// Whether these are the syntaxes of zendo: no plugin file, no problem, the default languages.
+    plain: bool,
 }
 
 const TOML_SYNTAX: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/toml.sublime-syntax"));
 
-/// The syntaxes of now; a reload puts new ones in (SYNTAX-5).
-static ENGINE: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
-static GENERATION: AtomicU64 = AtomicU64::new(0);
-/// The number of the load that the syntaxes of now came from.
-static INSTALLED: AtomicU64 = AtomicU64::new(0);
+/// The syntaxes of the process: those that the highlight of the app uses. A test that loads
+/// syntaxes uses syntaxes of its own, so the syntaxes of the other tests stay.
+pub(crate) static PROCESS: Syntaxes = Syntaxes::new();
+
+/// The syntaxes of now, the numbers of their loads and the pieces that the highlight found with
+/// them; a reload puts new ones in (SYNTAX-5).
+pub(crate) struct Syntaxes {
+    engine: RwLock<Option<Arc<Engine>>>,
+    generation: AtomicU64,
+    /// The number of the load that the syntaxes of now came from.
+    installed: AtomicU64,
+    /// The pieces of the code that the highlight found with these syntaxes.
+    pub(crate) cache: OnceLock<Mutex<Cache>>,
+}
 
 /// The syntax of TOML, which syntect does not ship.
 pub(crate) fn toml() -> Option<SyntaxDefinition> {
@@ -45,6 +56,7 @@ pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinitio
         problems.extend(missing.into_iter().map(|m| format!("{}: refers to {m}, which zendo does not have", path.display())));
     }
     let wanted: Vec<String> = cfg.and_then(|c| c.languages.clone()).unwrap_or_else(|| DEFAULT_LANGUAGES.iter().map(|s| s.to_string()).collect());
+    let wanted_default = wanted == DEFAULT_LANGUAGES;
     let mut on: BTreeSet<String> = plugin_names.into_iter().collect();
     for w in wanted {
         match find(&set, &w) {
@@ -54,7 +66,8 @@ pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinitio
             None => problems.push(format!("[highlight] languages: no syntax for \"{w}\"")),
         }
     }
-    Engine { set, on, problems, generation: 0 }
+    let plain = defs.is_empty() && problems.is_empty() && wanted_default;
+    Engine { set, on, problems, generation: 0, plain }
 }
 
 /// The words that zendo reads as another word of a syntax: a name of a language, or a file
@@ -72,38 +85,65 @@ pub(crate) fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxRefer
     set.find_syntax_by_token(l).or_else(|| set.syntaxes().iter().find(|s| s.name.to_lowercase() == l))
 }
 
-/// The syntaxes of now become `engine`, the result of the load `load`, with the next number of a
-/// generation (SYNTAX-5). A load that started before the one of now is too old: it goes, so a
-/// slower old load never replaces a newer one. The numbers are taken under the lock of the write:
-/// a later install always has the higher generation.
-pub(crate) fn install(mut engine: Engine, load: u64) {
-    let mut held = ENGINE.write().unwrap_or_else(|e| e.into_inner());
-    if load <= INSTALLED.load(Ordering::SeqCst) {
-        return;
+impl Syntaxes {
+    /// Syntaxes with no load yet: the first look builds the syntaxes of zendo.
+    pub(crate) const fn new() -> Self {
+        Self { engine: RwLock::new(None), generation: AtomicU64::new(0), installed: AtomicU64::new(0), cache: OnceLock::new() }
     }
-    INSTALLED.store(load, Ordering::SeqCst);
-    engine.generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-    *held = Some(Arc::new(engine));
-    drop(held);
-    crate::text::highlight::forget();
+
+    /// The syntaxes of now become `engine`, the result of the load `load`, with the next number of
+    /// a generation (SYNTAX-5). A load that started before the one of now is too old: it goes, so
+    /// a slower old load never replaces a newer one. The numbers are taken under the lock of the
+    /// write: a later install always has the higher generation. The syntaxes of zendo that come
+    /// over the syntaxes of zendo change nothing: those of now stay, with their generation and
+    /// their pieces.
+    pub(crate) fn install(&self, mut engine: Engine, load: u64) {
+        let mut held = self.engine.write().unwrap_or_else(|e| e.into_inner());
+        if load <= self.installed.load(Ordering::SeqCst) {
+            return;
+        }
+        self.installed.store(load, Ordering::SeqCst);
+        if engine.plain && held.as_ref().is_some_and(|now| now.plain) {
+            return;
+        }
+        engine.generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        *held = Some(Arc::new(engine));
+        drop(held);
+        self.forget();
+    }
+
+    /// The number of the load of the syntaxes: a cache of colors keeps it in its keys.
+    pub(crate) fn generation(&self) -> u64 {
+        self.engine().generation
+    }
+
+    /// The syntaxes of now.
+    pub(crate) fn engine(&self) -> Arc<Engine> {
+        if let Some(e) = self.engine.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            return Arc::clone(e);
+        }
+        // No load yet: the syntaxes of zendo, with no plugin, unless a load comes first.
+        let mut held = self.engine.write().unwrap_or_else(|e| e.into_inner());
+        Arc::clone(held.get_or_insert_with(|| {
+            let mut defaults = build_from(None, &[], Vec::new());
+            defaults.generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
+            Arc::new(defaults)
+        }))
+    }
+
+    /// Forget the pieces of the last syntaxes: a reload of the syntaxes calls it (SYNTAX-5).
+    fn forget(&self) {
+        if let Some(c) = self.cache.get() {
+            c.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        }
+    }
 }
 
-/// The number of the load of the syntaxes: a cache of colors keeps it in its keys.
+/// The number of the load of the syntaxes of the process: a cache of colors keeps it in its keys.
 pub fn generation() -> u64 {
-    engine().generation
+    PROCESS.generation()
 }
 
-/// The syntaxes of now.
-pub(crate) fn engine() -> Arc<Engine> {
-    if let Some(e) = ENGINE.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
-        return Arc::clone(e);
-    }
-    // No load yet: the syntaxes of zendo, with no plugin, unless a load comes first.
-    let mut held = ENGINE.write().unwrap_or_else(|e| e.into_inner());
-    let generation = &GENERATION;
-    Arc::clone(held.get_or_insert_with(|| {
-        let mut defaults = build_from(None, &[], Vec::new());
-        defaults.generation = generation.fetch_add(1, Ordering::SeqCst) + 1;
-        Arc::new(defaults)
-    }))
-}
+#[cfg(test)]
+#[path = "syntaxes_tests.rs"]
+mod tests;

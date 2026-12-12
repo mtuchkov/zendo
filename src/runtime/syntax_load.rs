@@ -2,19 +2,29 @@
 //! syntaxes that it builds from them and puts in (NOTE-21, SYNTAX-5, SYNTAX-9).
 
 use crate::text::highlight::Config;
-use crate::text::syntaxes::{Engine, build_from, install};
+use super::syntax_watch::Stamp;
+use crate::text::syntaxes::{Engine, Syntaxes, build_from};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use syntect::parsing::SyntaxDefinition;
 
-/// The config of the first `init`: each load builds with its languages.
-static SETUP: Mutex<Option<Option<Config>>> = Mutex::new(None);
-/// The stamp of the plugin folder that the last load read: the look at the folder starts from it,
-/// so a syntax that comes between the load at the start and the first look is not missed.
-static READ: Mutex<Option<(u64, PathBuf, super::syntax_watch::Stamp)>> = Mutex::new(None);
-/// The number of the last load that started: loads run at the same time, and the newest wins.
-static LOADS: AtomicU64 = AtomicU64::new(0);
+/// The loads of the syntaxes of the process.
+static PROCESS: Loader<'static> = Loader::new(&crate::text::syntaxes::PROCESS);
+
+/// The loads into the syntaxes `syntaxes`: the config of the first `init`, the stamp of the folder
+/// of the last load, and the number of the last load. A test that loads syntaxes has a loader and
+/// syntaxes of its own.
+pub(crate) struct Loader<'a> {
+    syntaxes: &'a Syntaxes,
+    /// The config of the first `init`: each load builds with its languages.
+    setup: Mutex<Option<Option<Config>>>,
+    /// The stamp of the plugin folder that the last load read: the look at the folder starts from
+    /// it, so a syntax that comes between the load at the start and the first look is not missed.
+    read: Mutex<Option<(u64, PathBuf, Stamp)>>,
+    /// The number of the last load that started: loads run at the same time, and the newest wins.
+    loads: AtomicU64,
+}
 
 /// The plugin folder beside the config of the user.
 pub fn plugin_dir() -> PathBuf {
@@ -47,41 +57,63 @@ pub(crate) fn build(cfg: Option<&Config>, dir: &Path) -> Engine {
 /// the process, returns with them too, and draws no frame with the syntaxes of zendo that the
 /// install replaces in the middle of the draw (a code block with no colors).
 pub fn init(cfg: Option<&Config>, dir: &Path) {
-    init_in(&SETUP, cfg, dir, load_with);
-}
-
-/// `init` with the setup `setup` and the load `load`: the first call takes the setup and loads
-/// while it holds it, and a later call waits for that load and loads nothing.
-fn init_in(setup: &Mutex<Option<Option<Config>>>, cfg: Option<&Config>, dir: &Path, load: impl FnOnce(Option<&Config>, &Path)) {
-    let mut setup = setup.lock().unwrap_or_else(|e| e.into_inner());
-    if setup.is_none() {
-        *setup = Some(cfg.cloned());
-        load(cfg, dir);
-    }
+    PROCESS.init(cfg, dir);
 }
 
 /// Load the syntaxes of the plugin folder `dir` again, with the languages of `init` (SYNTAX-5).
 pub fn load(dir: &Path) {
-    let cfg = SETUP.lock().unwrap_or_else(|e| e.into_inner()).clone().flatten();
-    load_with(cfg.as_ref(), dir);
+    PROCESS.load(dir);
 }
 
-/// Load the syntaxes of the plugin folder `dir` with the languages of `cfg`.
-fn load_with(cfg: Option<&Config>, dir: &Path) {
-    let load = LOADS.fetch_add(1, Ordering::SeqCst) + 1;
-    let stamp = super::syntax_watch::stamp(dir);
-    let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
-    // The stamp of a newer load stays: the loads take their numbers in the order they start.
-    if read.as_ref().is_none_or(|(last, ..)| *last < load) {
-        *read = Some((load, dir.to_path_buf(), stamp));
+/// The stamp of `dir` that the last load of the process read, if it read that folder.
+pub(super) fn read_stamp(dir: &Path) -> Option<Stamp> {
+    PROCESS.read_stamp(dir)
+}
+
+impl<'a> Loader<'a> {
+    /// A loader into `syntaxes` that has loaded nothing.
+    pub(crate) const fn new(syntaxes: &'a Syntaxes) -> Self {
+        Self { syntaxes, setup: Mutex::new(None), read: Mutex::new(None), loads: AtomicU64::new(0) }
     }
-    drop(read);
-    install(build(cfg, dir), load);
-}
 
-/// The stamp of `dir` that the last load read, if it read that folder.
-pub(super) fn read_stamp(dir: &Path) -> Option<super::syntax_watch::Stamp> {
-    READ.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|(_, read, _)| read == dir).map(|(_, _, stamp)| stamp.clone())
+    /// `init` into the syntaxes of the loader.
+    pub(crate) fn init(&self, cfg: Option<&Config>, dir: &Path) {
+        self.init_with(cfg, dir, |cfg, dir| self.load_with(cfg, dir));
+    }
+
+    /// `init` with the load `load`: the first call takes the setup and loads while it holds it,
+    /// and a later call waits for that load and loads nothing.
+    fn init_with(&self, cfg: Option<&Config>, dir: &Path, load: impl FnOnce(Option<&Config>, &Path)) {
+        let mut setup = self.setup.lock().unwrap_or_else(|e| e.into_inner());
+        if setup.is_none() {
+            *setup = Some(cfg.cloned());
+            load(cfg, dir);
+        }
+    }
+
+    /// `load` into the syntaxes of the loader.
+    pub(crate) fn load(&self, dir: &Path) {
+        let cfg = self.setup.lock().unwrap_or_else(|e| e.into_inner()).clone().flatten();
+        self.load_with(cfg.as_ref(), dir);
+    }
+
+    /// Load the syntaxes of the plugin folder `dir` with the languages of `cfg`.
+    fn load_with(&self, cfg: Option<&Config>, dir: &Path) {
+        let load = self.loads.fetch_add(1, Ordering::SeqCst) + 1;
+        let stamp = super::syntax_watch::stamp(dir);
+        let mut read = self.read.lock().unwrap_or_else(|e| e.into_inner());
+        // The stamp of a newer load stays: the loads take their numbers in the order they start.
+        if read.as_ref().is_none_or(|(last, ..)| *last < load) {
+            *read = Some((load, dir.to_path_buf(), stamp));
+        }
+        drop(read);
+        self.syntaxes.install(build(cfg, dir), load);
+    }
+
+    /// The stamp of `dir` that the last load read, if it read that folder.
+    pub(crate) fn read_stamp(&self, dir: &Path) -> Option<Stamp> {
+        self.read.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|(_, read, _)| read == dir).map(|(_, _, stamp)| stamp.clone())
+    }
 }
 
 /// What is wrong with the plugins and the language list, for `zendo doctor`.
