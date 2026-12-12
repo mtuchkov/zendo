@@ -465,17 +465,20 @@ async fn a_path_in_code_of_a_scrolled_transcript_opens() {
 }
 
 /// The app with 60 rows of links in the transcript, `go link NN now`, and the screen place of the
-/// char `at` of `link 55`.
+/// char `at` of `link 55`. The address of each link names `name`, so that `wheel_opened(name)`
+/// sees only the links of this test: `OPENED` is shared by the tests of the process.
 fn rows_of_links(name: &str) -> (PathBuf, App, (u16, u16)) {
     let root = scratch(name, "# N\n");
-    let text: String = (0..60).map(|i| format!("go [link {i}](https://example.com/wheel-{i}) now\n\n")).collect();
+    let text: String = (0..60).map(|i| format!("go [link {i}](https://example.com/{name}/wheel-{i}) now\n\n")).collect();
     let mut a = agent_says(&root, &text);
     let at = spot(&mut a, "link 55", 2);
     (root, a, at)
 }
 
-fn wheel_opened() -> Vec<PathBuf> {
-    OPENED.lock().unwrap().iter().filter(|p| p.to_string_lossy().contains("example.com/wheel-")).cloned().collect()
+/// The links of `rows_of_links(name)` that opened.
+fn wheel_opened(name: &str) -> Vec<PathBuf> {
+    let links = format!("https://example.com/{name}/wheel-");
+    OPENED.lock().unwrap().iter().filter(|p| p.to_string_lossy().starts_with(&links)).cloned().collect()
 }
 
 fn mouse_at(a: &mut App, kind: MouseEventKind, (x, y): (u16, u16), modifiers: KeyModifiers) {
@@ -487,7 +490,8 @@ fn mouse_at(a: &mut App, kind: MouseEventKind, (x, y): (u16, u16), modifiers: Ke
 // the selection that shows and opens no link, also not the one that scrolled under the press.
 #[tokio::test]
 async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
-    let (root, mut a, (x, y)) = rows_of_links("transcript-wheel-ctrl");
+    let name = "transcript-wheel-ctrl";
+    let (root, mut a, (x, y)) = rows_of_links(name);
     mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
     mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::NONE);
     mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::NONE);
@@ -498,7 +502,7 @@ async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
     let shows = t.text(&a.agent.view().rows(a.agent.threads()));
     assert!(shows.contains("link 54"), "the rows that the wheel showed are selected: {shows:?}");
     mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
-    assert_eq!(wheel_opened(), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
+    assert_eq!(wheel_opened(name), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
     assert_eq!(a.clip(), Some(shows.as_str()), "the release copies the selection that shows");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -507,13 +511,14 @@ async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
 // link, also not the one that scrolled under the press, and nothing stays selected.
 #[tokio::test]
 async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
-    let (root, mut a, (x, y)) = rows_of_links("transcript-wheel-click");
+    let name = "transcript-wheel-click";
+    let (root, mut a, (x, y)) = rows_of_links(name);
     mouse_at(&mut a, MouseEventKind::Down(MouseButton::Left), (x, y), KeyModifiers::NONE);
     mouse_at(&mut a, MouseEventKind::Drag(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
     mouse_at(&mut a, MouseEventKind::ScrollUp, (x + 1, y), KeyModifiers::CONTROL);
     draw(&mut a, 160, 40);
     mouse_at(&mut a, MouseEventKind::Up(MouseButton::Left), (x + 1, y), KeyModifiers::CONTROL);
-    assert_eq!(wheel_opened(), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
+    assert_eq!(wheel_opened(name), Vec::<PathBuf>::new(), "no link opens: {}", flash(&a));
     assert_eq!((a.clip(), a.agent.view().transcript().selection()), (None, None), "nothing is copied or stays selected");
     let _ = std::fs::remove_dir_all(&root);
 }
