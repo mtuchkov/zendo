@@ -118,16 +118,18 @@ fn a_later_init_returns_with_the_syntaxes_of_the_first() {
         let ruby = &ruby;
         s.spawn(move || init_in(setup, Some(ruby), dir, move |cfg, dir| {
             started.send(()).unwrap();
-            wait.recv().unwrap();
+            wait.recv_timeout(crate::testing::waits::WITHIN).expect("the test lets the load of the first init go on");
             record(cfg, dir);
         }));
-        first_loads.recv().unwrap();
+        first_loads.recv_timeout(crate::testing::waits::WITHIN).expect("the first init starts its load");
         let later = s.spawn(|| {
             init_in(setup, None, dir, record);
             loads.lock().unwrap().clone()
         });
-        assert!(matches!(setup.try_lock(), Err(std::sync::TryLockError::WouldBlock)), "the setup stays locked while the first init loads");
+        // The first init goes on before the assert: a failed assert does not leave it waiting.
+        let held = matches!(setup.try_lock(), Err(std::sync::TryLockError::WouldBlock));
         go.send(()).unwrap();
+        assert!(held, "the setup stays locked while the first init loads");
         later.join().unwrap()
     });
     assert_eq!(seen, [Some(vec!["ruby".to_string()])], "a later init returns after the load of the first, and loads nothing of its own");
