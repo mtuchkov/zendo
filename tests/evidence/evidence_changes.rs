@@ -1,7 +1,7 @@
 //! The pictures of the snapshots that a pull request changes (EVID-29, EVID-32, EVID-33, EVID-34
 //! of docs/zendo/visual-evidence.md and docs/zendo/visual-evidence-snapshots.md).
 
-mod evidence;
+use crate::evidence;
 
 use evidence::changes;
 use evidence::snapshot::{self, Frame};
@@ -133,7 +133,7 @@ fn the_workflow_draws_and_attaches_the_changed_snapshots() {
         "fetch-depth: 0",
         "contents: read",
         "sh .githooks/evidence-snapshots.sh \"$BASE\" \"$RUNNER_TEMP/before\" \"$RUNNER_TEMP/after\"",
-        "cargo test --test evidence_changes -- --ignored --exact draw_the_changed_snapshots",
+        "cargo test --test evidence -- --ignored --exact evidence_changes::draw_the_changed_snapshots",
         "actions/upload-artifact@v4",
         "name: evidence-pictures",
         "draw_the_changed_snapshots.\"",

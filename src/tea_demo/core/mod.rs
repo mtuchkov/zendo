@@ -1,6 +1,6 @@
 //! The core of the tea demo only decides (chapter 1 of the zendo book). It holds all the state,
 //! takes each event as a message, and returns the orders to the runtime as commands. It does no
-//! IO, reads no clock and draws no random number (CORE-1): `tests/tea_demo_source.rs` checks it.
+//! IO, reads no clock and draws no random number (CORE-1): `tests/governance/tea_demo_source.rs` checks it.
 //!
 //! The parts depend on each other in one direction, and the same test checks that too:
 //!

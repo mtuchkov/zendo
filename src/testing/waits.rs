@@ -1,7 +1,7 @@
 //! The waits of a unit test for another thread or process (AGENTS.md, Tests): a poll with a
 //! deadline far above its normal time, a signal, the steps of a job that pauses, and the looks at
 //! the processes and the locks of the system. The tests of the core name none of them: the core
-//! has no thread and does no IO (`tests/core_source.rs`).
+//! has no thread and does no IO (`tests/governance/core_source.rs`).
 use std::time::Instant;
 
 /// The deadline of a wait of a test for another thread or process: far above its time, also on a

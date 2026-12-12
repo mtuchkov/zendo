@@ -43,17 +43,31 @@ pub(crate) fn build(cfg: Option<&Config>, dir: &Path) -> Engine {
 }
 
 /// Set up the languages from the config and load the plugin folder `dir`. The first call wins.
+/// The setup stays locked until its syntaxes are in: a later call, as the app of another test of
+/// the process, returns with them too, and draws no frame with the syntaxes of zendo that the
+/// install replaces in the middle of the draw (a code block with no colors).
 pub fn init(cfg: Option<&Config>, dir: &Path) {
-    let mut setup = SETUP.lock().unwrap_or_else(|e| e.into_inner());
+    init_in(&SETUP, cfg, dir, load_with);
+}
+
+/// `init` with the setup `setup` and the load `load`: the first call takes the setup and loads
+/// while it holds it, and a later call waits for that load and loads nothing.
+fn init_in(setup: &Mutex<Option<Option<Config>>>, cfg: Option<&Config>, dir: &Path, load: impl FnOnce(Option<&Config>, &Path)) {
+    let mut setup = setup.lock().unwrap_or_else(|e| e.into_inner());
     if setup.is_none() {
         *setup = Some(cfg.cloned());
-        drop(setup);
-        load(dir);
+        load(cfg, dir);
     }
 }
 
 /// Load the syntaxes of the plugin folder `dir` again, with the languages of `init` (SYNTAX-5).
 pub fn load(dir: &Path) {
+    let cfg = SETUP.lock().unwrap_or_else(|e| e.into_inner()).clone().flatten();
+    load_with(cfg.as_ref(), dir);
+}
+
+/// Load the syntaxes of the plugin folder `dir` with the languages of `cfg`.
+fn load_with(cfg: Option<&Config>, dir: &Path) {
     let load = LOADS.fetch_add(1, Ordering::SeqCst) + 1;
     let stamp = super::syntax_watch::stamp(dir);
     let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
@@ -62,8 +76,7 @@ pub fn load(dir: &Path) {
         *read = Some((load, dir.to_path_buf(), stamp));
     }
     drop(read);
-    let cfg = SETUP.lock().unwrap_or_else(|e| e.into_inner()).clone().flatten();
-    install(build(cfg.as_ref(), dir), load);
+    install(build(cfg, dir), load);
 }
 
 /// The stamp of `dir` that the last load read, if it read that folder.
