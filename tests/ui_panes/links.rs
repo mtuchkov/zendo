@@ -1,7 +1,7 @@
 //! Links in the note pane and in the transcript (docs/zendo/panes/links.md): a ctrl-click or
 //! `enter` opens the link under the cursor in a tab, at its line; a web address goes to the program
 //! of the system.
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};

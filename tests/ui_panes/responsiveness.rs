@@ -2,7 +2,7 @@
 //! of the keymap at the place where it counts the action, puts it into the event of the action
 //! (TELEM-1), and the code of an action holds no measurement code.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};

@@ -4,7 +4,7 @@
 //! one drawn as the driver and the loop draw and one with the full fit of an input before each
 //! draw, and each frame of the two is the same screen.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;

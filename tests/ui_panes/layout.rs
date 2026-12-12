@@ -1,7 +1,7 @@
 //! The geometry of the screen is a pure function of the model: `update` and the view take it
 //! from the same function (chapter 6 of the zendo book).
 
-mod common;
+use crate::common;
 
 use common::*;
 use zendo::core::app::{Focus, Msg};

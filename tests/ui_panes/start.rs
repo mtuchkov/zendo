@@ -1,7 +1,7 @@
 //! The start of zendo: the saved state, the documents and the facts of the disk come as messages,
 //! in an order that the start does not choose (CORE-7).
 
-mod common;
+use crate::common;
 
 use common::*;
 

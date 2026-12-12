@@ -1,7 +1,7 @@
 //! The side panels beside the note and the class of the screen
 //! (docs/zendo/panes/side-panels.md).
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;

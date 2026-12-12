@@ -3,7 +3,7 @@
 //! waits for one timed change; a timer that is not in `wake::timers` never fires in the program,
 //! and its test fails.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};

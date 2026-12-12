@@ -1,7 +1,7 @@
 //! The screen is a function of the model (chapter 5 of the zendo book): the view reads the model,
 //! changes nothing, and builds the whole frame each time.
 
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::Terminal;

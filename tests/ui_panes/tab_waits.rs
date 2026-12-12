@@ -1,7 +1,7 @@
 //! The tabs, the links and the jumps between a key and the answer of the runtime
 //! (docs/zendo/panes/tabs.md, links.md, jumps.md): the session key and its look, the write that a
 //! tab change waits for, the search of a link and its limit, and the commands that they ask for.
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
