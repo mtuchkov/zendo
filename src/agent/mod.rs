@@ -238,10 +238,19 @@ fn watch(shared: Arc<Shared>, link: impl Future<Output = Result<(), agent_client
         let text = match tokio::spawn(link).await {
             Ok(Ok(())) => "agent stopped".to_string(),
             Ok(Err(e)) => format!("agent stopped: {e}"),
-            Err(e) => format!("the agent link failed: {e}"),
+            Err(e) => format!("the agent link failed: {}", panic_text(e)),
         };
         shared.emit(Event::Exited { text });
     });
+}
+
+/// The message of the panic that ended a task, as the panic gave it; the error of the task when
+/// it did not panic or its message is not text.
+fn panic_text(e: tokio::task::JoinError) -> String {
+    match e.try_into_panic() {
+        Ok(payload) => payload.downcast::<String>().map(|s| *s).or_else(|p| p.downcast::<&str>().map(|s| s.to_string())).unwrap_or_else(|_| "a panic with no text".to_string()),
+        Err(e) => e.to_string(),
+    }
 }
 
 #[cfg(test)]
