@@ -54,9 +54,11 @@ tests (62 s):
 | 13       | 4.1  | 4.7  | 0.7  | 113  | 1.7  | 119  | 3.0  |
 
 Chosen: the 13 programs, faster than 3 for one test, plus `lsp_end_all` alone: under
-`cargo test` it stops the language servers of its whole program. `project_structure` stays alone
-(2.3 s inside `governance`). `target/` stays below 10 GB, so `debug = "line-tables-only"` comes
-back.
+`cargo test` it stops the language servers of its whole program. `project_structure` stays alone.
+`target/` stays below 10 GB, so `debug = "line-tables-only"` comes back.
+
+**CI.** With 13 programs the slowest of 4 parts took 352 s (2 parts: 549 s; 1: 596 s; `main`:
+270 to 335 s), so CI keeps 4.
 
 **The grouping of `Msg` and `Cmd`.** Issue #177 groups the variants by their kind: `Input`, `Disk`,
 `Service`. This milestone groups them by the component that owns them, as `Msg::Lsp`, `Msg::Large`,
@@ -98,8 +100,6 @@ The milestone is accepted when:
   name;
 - `tests/unformatted-files.txt` and `tests/folder-limits-baseline.toml` are gone;
 - the full check passes on Linux and on macOS.
-
-The names of the test functions come here as the issues of each phase add them.
 
 ## Closure of issue #177
 
