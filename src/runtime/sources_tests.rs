@@ -205,7 +205,8 @@ fn all(inbox: &mut tokio::sync::mpsc::UnboundedReceiver<Msg>) -> Vec<Msg> {
 }
 
 // WRITE-16 (S75-1): a folder that changes all the time gives a few looks a second, not one for
-// each change. The count is a bound of a run of 2 s of writes: a run over it runs again.
+// each change. The count is bound by the time of the writes, about 2 s, at one look a second
+// (GAP) and four more: a run over it runs again.
 #[test]
 fn a_busy_folder_gives_few_looks() {
     let mut run = 0;
@@ -220,12 +221,14 @@ fn a_busy_folder_gives_few_looks() {
         sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
         assert!(matches!(next(&mut inbox, WITHIN), Some(Msg::DiskSeen(_))));
         let dir = root.join("docs");
-        // The writes pace a busy folder: a write each 20 ms for 2 s.
+        // The writes pace a busy folder: a write each 20 ms for 2 s, longer on a busy machine.
+        let started = std::time::Instant::now();
         let busy = std::thread::spawn(move || (0..100).for_each(|n| {
             std::fs::write(dir.join(format!("{n}.md")), "x").unwrap();
             std::thread::sleep(Duration::from_millis(20));
         }));
         busy.join().unwrap();
+        let bound = usize::try_from(started.elapsed().as_secs()).unwrap_or(usize::MAX).saturating_add(4);
         // The look of the last write: the fact with each of the 100 notes.
         let mut seen = Vec::new();
         wait_until("the look of the last write", || {
@@ -235,7 +238,7 @@ fn a_busy_folder_gives_few_looks() {
         sources.sync(&[], &mut Record::default());
         let _ = std::fs::remove_dir_all(&root);
         let looks = seen.iter().filter(|m| matches!(m, Msg::DiskSeen(_))).count();
-        (1..=6).contains(&looks).then_some(()).ok_or_else(|| format!("{looks} looks for 100 changes in 2 s"))
+        (1..=bound).contains(&looks).then_some(()).ok_or_else(|| format!("{looks} looks for 100 changes, at most {bound}"))
     });
 }
 
@@ -268,6 +271,7 @@ fn the_folder_of_the_open_document_is_watched() {
 
 // FAIL-1 (S75-7): a watch that does not start is told to the core once; the look goes on.
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: the watch does not fail")]
 fn a_watch_that_does_not_start_is_told() {
     use std::os::unix::fs::PermissionsExt;
     let root = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-sources-refused-{}", crate::runtime::test_folder::tag())));

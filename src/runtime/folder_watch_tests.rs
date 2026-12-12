@@ -16,7 +16,23 @@ fn watching(dir: &Path) -> FolderWatch {
     let mut watch = FolderWatch::default();
     watch.follow(&[dir.to_path_buf()]);
     assert!(watch.is_on(), "the watch of the folder starts");
+    settled(&mut watch, dir);
     watch
+}
+
+/// Waits until the watch heard a change that the test made in `dir` after the watch started: the
+/// FSEvents of macOS also tell the changes from just before a watch starts, which would wake the
+/// look later in the test. Each call writes a file of its own, `settle-<n>.md`, which stays: a
+/// change of an earlier one, told again, is no change of this one.
+fn settled(watch: &mut FolderWatch, dir: &Path) {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let mark = dir.join(format!("settle-{}.md", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    std::fs::write(&mark, "settle\n").unwrap();
+    let end = Instant::now() + WITHIN;
+    while !watch.heard_paths.contains(&mark) {
+        assert!(Instant::now() < end, "not within {WITHIN:?}: the watch hears {}", mark.display());
+        watch.wait(end.saturating_duration_since(Instant::now()));
+    }
 }
 
 /// No change woke the look since its last wake, but for the ones that the test made: the test
@@ -189,9 +205,11 @@ fn a_folder_that_comes_later_is_watched() {
     let mut watch = FolderWatch::default();
     let both = [dir.clone(), notes.clone()];
     watch.follow(&both);
+    settled(&mut watch, &dir);
     std::fs::create_dir_all(&notes).unwrap();
     assert!(watch.wait(WITHIN), "the folder beside it is watched");
     watch.follow(&both);
+    settled(&mut watch, &notes);
     std::fs::write(notes.join("a.md"), "one\n").unwrap();
     assert!(watch.wait(WITHIN), "the new folder is watched");
     watch.follow(std::slice::from_ref(&notes));
@@ -199,6 +217,7 @@ fn a_folder_that_comes_later_is_watched() {
     gone(&mut watch);
     std::fs::create_dir_all(&notes).unwrap();
     watch.follow(std::slice::from_ref(&notes));
+    settled(&mut watch, &notes);
     std::fs::write(notes.join("b.md"), "two\n").unwrap();
     assert!(watch.wait(WITHIN), "the folder made again is watched again");
 }
@@ -280,6 +299,7 @@ fn lost_events_count_as_a_change() {
 
 // FAIL-1 (S75-7): a folder that is there and cannot be watched gives its reason once.
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: the watch does not fail")]
 fn a_watch_that_does_not_start_is_told_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("refused");
@@ -309,6 +329,7 @@ fn a_folder_renamed_away_is_watched_again_at_its_path() {
     std::fs::create_dir_all(&notes).unwrap();
     gone(&mut watch);
     watch.follow(std::slice::from_ref(&notes));
+    settled(&mut watch, &notes);
     std::fs::write(notes.join("a.md"), "one\n").unwrap();
     assert!(watch.wait(WITHIN), "the new folder at the path is watched");
     std::fs::write(dir.join("notes.old").join("b.md"), "two\n").unwrap();
@@ -327,6 +348,7 @@ fn a_watcher_whose_thread_ended_starts_again() {
     watch.on = Some((idle, closed));
     assert!(!watch.wait(Duration::from_millis(200)));
     watch.follow(std::slice::from_ref(&dir));
+    settled(&mut watch, &dir);
     let start = std::time::Instant::now();
     assert!(!watch.wait(Duration::from_millis(300)), "no change");
     assert!(start.elapsed() >= Duration::from_millis(300), "the look waits, it does not spin: {:?}", start.elapsed());
@@ -347,6 +369,7 @@ fn a_folder_that_is_not_there_is_no_failure() {
 // FAIL-1, FAIL-6 (S75-7): the failure names the folder once, in a readable form, and says whether
 // it is the notes folder or the folder of the open document.
 #[test]
+#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: the watch does not fail")]
 fn the_failure_names_the_folder_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("named");
