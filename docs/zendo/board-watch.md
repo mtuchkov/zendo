@@ -56,8 +56,8 @@ each initiation holds its id and the command that waits for its response.
 
 ### Acceptance tests
 
-The tests are in `tests/board.rs`, with the mock agent of [Sessions](sessions.md). The test runs the
-watch as a child process and reads its stdout.
+The tests are in `tests/chat/board.rs`, with the mock agent of [Sessions](sessions.md). The test
+runs the watch as a child process and reads its stdout.
 
 **`a_watch_prints_a_message_during_the_turn`** (mock agent; verifies BOARD-20, BOARD-21)
 
@@ -85,7 +85,7 @@ watch as a child process and reads its stdout.
 
 Tests of the detailed requirements: `a_watch_for_a_response_ends_after_it` (BOARD-23),
 `a_watch_names_a_closed_channel` (BOARD-24) and `two_watches_show_a_message_once` (BOARD-27) in
-`tests/board.rs`; unit tests in `src/mcp/mod_tests.rs` for the instructions (BOARD-25) and the
+`tests/chat/board.rs`; unit tests in `src/mcp/mod_tests.rs` for the instructions (BOARD-25) and the
 result of the tools (BOARD-26); a unit test of the journal for the race at the end of a turn
 (BOARD-28).
 

@@ -77,7 +77,7 @@ document), JUMP-4, JUMP-5 and NAV-3 of [Jumps](jumps.md) and
 
 ### Acceptance tests
 
-The tests are in `tests/history.rs`.
+The tests are in `tests/code_nav/history.rs`.
 
 **`back_and_forward_go_through_documents_notes_and_code`** (mock agent and mock language server;
 verifies HIST-1, HIST-3)

@@ -93,7 +93,8 @@ does not wrap: one line of the text is one row on the screen.
 - When the view draws, the decoration comes, and the view draws again.
 - Then the symbols, the cursor and the hit map of the two frames are equal, and only styles differ.
 
-**`the_cursor_stays_on_its_symbol_after_a_resize`** (`tests/document_text.rs`; verifies DOC-4)
+**`the_cursor_stays_on_its_symbol_after_a_resize`** (`tests/editor/document_text.rs`; verifies
+DOC-4)
 
 - Given a model with the cursor on a symbol in the third row of a wrapped paragraph.
 - When the message of a narrower screen comes.

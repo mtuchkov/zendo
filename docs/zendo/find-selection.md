@@ -29,5 +29,5 @@ lines of a paragraph. A query with `⏎` is text, also when it starts with `#` o
 | FIND-19 | Event      | When the user runs the action `global.find` while text is selected, the system shall open the find panel with the selected text as the query, each line break of the text as `⏎`. | User, 2026-11-18 |
 | FIND-20 | Event      | When the query has `⏎`, the system shall list the files whose text the mode searches (FIND-53) and has the lines of the query one after another, with a line break for each `⏎`, without regard to letter case, indentation, the marks of headings, quotes and lists, and blank lines. | User, 2026-11-18; Design |
 
-Tests that verify detailed requirements: the tests of `tests/find_selection.rs` (FIND-19, FIND-20),
-and the tests of `src/docs/search_lines_tests.rs` (FIND-20).
+Tests that verify detailed requirements: the tests of `tests/find/find_selection.rs` (FIND-19,
+FIND-20), and the tests of `src/docs/search_lines_tests.rs` (FIND-20).

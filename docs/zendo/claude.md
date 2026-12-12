@@ -54,7 +54,7 @@ Claude Code sessions that run in the background while the user works in zendo ar
 
 The tests of the questions of the agent (ASK-1 to ASK-7) are in
 [Questions of the agent](questions.md). `shell_is_blocked_and_resume_replays` in
-`tests/acp_mock.rs` becomes `resume_replays_the_thread` and verifies CLAUDE-6 only.
+`tests/chat/acp_mock.rs` becomes `resume_replays_the_thread` and verifies CLAUDE-6 only.
 
 ## Detailed requirements
 
@@ -72,4 +72,4 @@ CLAUDE-35, CLAUDE-40) are in [Threads](threads.md).
 
 Retired in revision 1: CLAUDE-2 (wait for the decision of the user on an edit), CLAUDE-7 (show a proposed edit inline in the note) and CLAUDE-8 (`e` opens a proposed edit in the editor), because zendo does not wait for the user on an edit (User, 2026-11-12). Retired in revision 6: CLAUDE-3 (reject each shell command without a question), CLAUDE-33 (allow each call that is not a shell command; the queue of [Chat](chat.md), which had the same ID, is now CLAUDE-66) and CLAUDE-12 (do not tell the agent that zendo runs commands): the user, 2026-11-17, wants each other call as a question in the chat, and a shell command in a terminal of zendo; ASK-1 and ASK-2 replace them. Retired identifiers are never reused.
 
-Tests: `one_thread_for_every_file_and_the_file_goes_once` (CLAUDE-26) in `tests/chat_flows.rs`.
+Tests: `one_thread_for_every_file_and_the_file_goes_once` (CLAUDE-26) in `tests/chat/chat_flows.rs`.

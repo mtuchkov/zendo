@@ -52,8 +52,8 @@ and 5 forks.
 - When the user chooses that session, and then another session without side chats or forks.
 - Then the second row shows the thread tab, two side tabs and the tab `0-0`, and then no second row.
 
-**`the_second_row_chooses_and_closes`** (mock agent, in `tests/side_chats.rs`; verifies ASIDE-5,
-ASIDE-10, ASIDE-11, ASIDE-19)
+**`the_second_row_chooses_and_closes`** (mock agent, in `tests/chat/side_chats.rs`; verifies
+ASIDE-5, ASIDE-10, ASIDE-11, ASIDE-19)
 
 - Given an agent session with one side chat.
 - When the user clicks the side tab, then the thread tab, then the `×` of the side tab.

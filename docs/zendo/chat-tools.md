@@ -55,7 +55,7 @@ This document has none of its own: TOOLS-3 works within CLAUDE-26 of [Claude](cl
 | TOOLS-15 | Ubiquitous | The system shall keep the cursor on the chat tools and the choice of the open document in the chat input of each agent session and each tab, restore them when that input shows again, and change no other input. | User, 2026-12-10; CLAUDE-43 |
 | TOOLS-16 | Ubiquitous | The system shall show, toggle and send the tool `open document` for the document of the note pane, not for a float over it. | User, 2026-12-10 |
 
-Tests: `tests/chat_tools.rs`, `tests/side_chats.rs`, `src/core/chat_input/tools_tests.rs`.
+Tests: `tests/chat/chat_tools.rs`, `tests/chat/side_chats.rs`, `src/core/chat_input/tools_tests.rs`.
 
 ## Open points
 

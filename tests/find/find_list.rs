@@ -1,7 +1,7 @@
 //! The list of the find panel with the mouse and by pages (docs/zendo/find-list.md): in each mode a
 //! click on a row opens it and the wheel moves the selection; `PageUp` and `PageDown` page the
 //! list by the rows that the screen shows, and a page step skips no row that was visible. The
-//! Symbols tab has its tests in `tests/code_navigation.rs`.
+//! Symbols tab has its tests in `tests/code_nav/code_navigation.rs`.
 
 use crate::common;
 use common::*;

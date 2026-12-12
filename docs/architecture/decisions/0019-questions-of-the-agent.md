@@ -102,8 +102,8 @@ an allowed command to the agent.
 
 - `tests/questions.rs`: the acceptance tests of
   [Questions of the agent](../../zendo/questions.md).
-- `tests/acp_mock.rs`: the mock agent requests `Monitor` with the kind `other` and a tool without
-  a kind; both wait for the user.
+- `tests/chat/acp_mock.rs`: the mock agent requests `Monitor` with the kind `other` and a tool
+  without a kind; both wait for the user.
 - The adapter test of [ADR 0020](0020-answers-to-claude-through-a-hook.md): without
   `defaultMode` the adapter starts the session in `auto`.
 - `zendo doctor --live` with real Claude: a shell command of the agent asks, `Run in zendo shell` runs
