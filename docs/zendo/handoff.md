@@ -45,7 +45,7 @@ so. The chat shows `stopped`, its timer stops, and later messages of that turn d
 
 ### Acceptance tests
 
-The tests are in `tests/handoff.rs`, with the mock agent and the mock command line of
+The tests are in `tests/sessions_term/handoff.rs`, with the mock agent and the mock command line of
 [Sessions](sessions.md).
 
 **`ctrl_o_during_a_turn_waits_for_its_end`** (mock agent and mock command line; verifies HANDOFF-1, HANDOFF-2, HANDOFF-3)
@@ -80,4 +80,4 @@ The tests are in `tests/handoff.rs`, with the mock agent and the mock command li
 | HANDOFF-11 | Event  | When the turn ends while the session view waits, the system shall put the queued questions of the chat into the chat input, and shall not send them to the agent. | Design |
 
 Tests of the detailed requirements: `keys_in_the_waiting_view` (HANDOFF-9, HANDOFF-10) and
-`queued_questions_go_to_the_input` (HANDOFF-11) in `tests/handoff.rs`.
+`queued_questions_go_to_the_input` (HANDOFF-11) in `tests/sessions_term/handoff.rs`.

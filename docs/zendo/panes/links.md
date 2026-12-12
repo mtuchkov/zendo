@@ -52,7 +52,8 @@ float of a new note opens no link (LINK-13).
 
 ### Acceptance tests
 
-The tests are in `tests/links.rs`, and the unit tests in `src/runtime/link_resolve_tests.rs`.
+The tests are in `tests/ui_panes/links.rs`, and the unit tests in
+`src/runtime/link_resolve_tests.rs`.
 
 **`a_ctrl_click_opens_the_file_at_its_line`** (mock agent; verifies LINK-1, LINK-2)
 
@@ -92,5 +93,5 @@ The tests are in `tests/links.rs`, and the unit tests in `src/runtime/link_resol
 | LINK-12 | Unwanted   | If the program that opens a web address fails or is missing, then the system shall say so in the flash line. | Design |
 | LINK-13 | State      | While the float of a new note is open, the system shall open no link on `ctrl-enter` and say that links open from the note pane. | Design |
 
-Tests that verify detailed requirements are in `tests/links.rs`, `tests/jumps.rs`, `tests/tab_waits.rs`,
+Tests that verify detailed requirements are in `tests/ui_panes/links.rs`, `tests/ui_panes/jumps.rs`, `tests/ui_panes/tab_waits.rs`,
 `src/text/link_ref_tests.rs` and `src/runtime/link_resolve_tests.rs`; each test names its requirements.

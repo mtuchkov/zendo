@@ -60,7 +60,7 @@ shows it in the chat pane.
 
 ### Acceptance tests
 
-The tests are in `tests/terminal.rs`, with `/bin/sh` as the shell.
+The tests are in `tests/sessions_term/terminal.rs`, with `/bin/sh` as the shell.
 
 **`f5_goes_through_the_terminals`** (terminal check; verifies TERM-11, TERM-52)
 
@@ -115,14 +115,17 @@ The tests are in `tests/terminal.rs`, with `/bin/sh` as the shell.
 | TERM-19 | —          | Retired on 2026-12-01: PANES-17 covers the keys of the terminals. | User, 2026-12-01 |
 
 `play_button_and_terminal_buttons` in [Shell blocks](shell-blocks.md) verifies TERM-14.
-`the_terminal_in_the_chat_pane_is_the_active_button` in `tests/session_names.rs` verifies TERM-15.
-`the_plus_button_opens_a_new_terminal` in `tests/terminal.rs` verifies TERM-53 and TERM-54.
+`the_terminal_in_the_chat_pane_is_the_active_button` in `tests/sessions_term/session_names.rs`
+verifies TERM-15. `the_plus_button_opens_a_new_terminal` in `tests/sessions_term/terminal.rs`
+verifies TERM-53 and TERM-54.
 
 Retired in revision 3: TERM-16 (a busy mark on the button of a terminal that runs a command); the user removed the dots from the buttons on 2026-11-14. Revision 3 changed TERM-51: the step leaves no agent session out. Retired on 2026-12-01: TERM-19, which PANES-17 covers. Retired identifiers are never reused.
-`other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark` in `tests/keymap_hints.rs`
-verifies TERM-48. `the_linux_keymap_gives_alt_brackets_to_the_sessions` and
-`the_mac_keymap_gives_alt_brace_to_the_previous_session` in `tests/keymap_hints.rs` verify TERM-41 and
-TERM-49; `the_mac_and_linux_keymaps_differ_only_in_the_previous_session` verifies PANES-17.
+`other_session_keys_name_the_buttons_0_to_4_and_the_terminal_by_its_mark` in
+`tests/ui_panes/keymap_hints.rs` verifies TERM-48.
+`the_linux_keymap_gives_alt_brackets_to_the_sessions` and
+`the_mac_keymap_gives_alt_brace_to_the_previous_session` in `tests/ui_panes/keymap_hints.rs` verify
+TERM-41 and TERM-49; `the_mac_and_linux_keymaps_differ_only_in_the_previous_session` verifies
+PANES-17.
 
 ## Open points
 

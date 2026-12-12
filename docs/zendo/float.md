@@ -116,7 +116,7 @@ Tests that verify detailed requirements: `the_float_has_the_float_color_of_the_t
 `the_top_line_shows_the_path_after_the_first_save` (FLOAT-6), `the_float_fits_the_text_column` and
 `a_narrow_note_pane_centers_the_float` (FLOAT-8, FLOAT-9),
 `pane_keys_do_nothing_in_the_float` (FLOAT-10, FLOAT-11), `an_empty_float_makes_no_file` (FLOAT-12),
-`alt_n_opens_the_float_over_a_full_screen_session` in `tests/terminal.rs` (FLOAT-14), `n_opens_the_float`
+`alt_n_opens_the_float_over_a_full_screen_session` in `tests/sessions_term/terminal.rs` (FLOAT-14), `n_opens_the_float`
 (FLOAT-15), `alt_n_opens_a_float_from_every_pane` (FLOAT-17), `the_float_shows_new_note_until_the_title` (FLOAT-22),
 `a_long_path_loses_its_head_to_fit_the_buttons` (FLOAT-24).
 

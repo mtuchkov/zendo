@@ -58,7 +58,7 @@ the same files, so a popup asks the user to confirm each action first.
 
 ### Acceptance tests
 
-The tests are in `tests/worktree.rs`.
+The tests are in `tests/tree_worktrees/worktree.rs`.
 
 **`the_worktree_view_lists_the_files_of_the_session_worktree`** (unit test; verifies FILES-26)
 
@@ -86,7 +86,7 @@ The tests are in `tests/worktree.rs`.
 | FILES-82 | State      | While agent session 0 is active, the system shall show `W` in the strip in the dim color, and a click on it, the action `tree.view` and the hint shall not choose the worktree view. | User, 2026-11-18 |
 | FILES-37 | State      | While the agent of the session of the worktree answers, the system shall ask the user in a popup to confirm a rename, a move, a delete or a new file or folder in a worktree view, and do it only after the confirmation. | User, 2026-11-14 |
 
-Tests that verify detailed requirements, in `tests/worktree.rs`:
+Tests that verify detailed requirements, in `tests/tree_worktrees/worktree.rs`:
 `the_worktree_views_follow_the_agent_session` (FILES-31, FILES-32),
 `the_changed_view_lists_what_differs_from_main` (FILES-33, FILES-35),
 `a_file_of_the_worktree_opens_with_the_worktree_in_its_head` and

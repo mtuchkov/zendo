@@ -49,7 +49,7 @@ that zendo does not run. zendo makes no folder for an agent that the user does n
 | SESSIONS-23 | Ubiquitous | The system shall give zendo session 0 the main checkout and no worktree: its instructions tell the agent to change code in the main checkout and to create, use or remove no worktree; zendo session N, from 1 to 4, works in `.worktrees/N`. | User, 2026-11-18 |
 | SESSIONS-22 | Event | When `zendo setup` or `zendo doctor --fix` runs, the system shall write a section into both files of instructions of the user, `CLAUDE.md` of Claude Code and `AGENTS.md` of Codex, between `<!-- zendo -->` and `<!-- /zendo -->`, that tells a session that zendo runs to follow the instructions of the MCP server `zendo`, and replace only that section. | User, 2026-11-14 |
 
-Tests of SESSIONS-21: `tests/mcp.rs` and `src/mcp/mod_tests.rs`. Tests of SESSIONS-23:
+Tests of SESSIONS-21: `tests/cli_ops/mcp.rs` and `src/mcp/mod_tests.rs`. Tests of SESSIONS-23:
 `session_0_works_in_the_main_checkout` in `src/mcp/mod_tests.rs` and `session_0_has_no_worktree`
 in `src/docs/tree/mod_tests.rs`. Tests of SESSIONS-22:
 `doctor_writes_the_zendo_section_of_the_user` and

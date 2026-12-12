@@ -68,7 +68,7 @@ The architecturally significant requirements of the layout are SIDE-1 to SIDE-5 
 | PANES-22 | Event      | When the user runs the action `global.wider` or `global.narrower`, the system shall make the column of the open file 4 chars wider or narrower, the code column for a code file and the text column for markdown, and keep the width for the repository. | User, 2026-11-12 |
 
 Tests that verify detailed requirements: `the_width_keys_change_the_text_column` and `the_width_keys_change_the_code_column_on_a_code_file`
-(PANES-22), the tests of `tests/pane_click.rs`,
+(PANES-22), the tests of `tests/ui_panes/pane_click.rs`,
 `a_click_puts_the_cursor_of_the_transcript_under_the_pointer` and
 `col_at_finds_the_char_under_the_pointer` (PANES-46), `a_click_off_the_float_closes_it`,
 `a_click_off_the_help_closes_it` and `a_click_off_the_find_panel_closes_it` (PANES-47).

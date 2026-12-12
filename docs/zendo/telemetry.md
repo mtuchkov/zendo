@@ -67,7 +67,7 @@ the last 15 seconds. `stats = false` in `~/.zendo/config.toml` turns the log off
 
 ### Acceptance tests
 
-**`an_action_becomes_one_event`** (integration test with a test clock in `tests/telemetry.rs`; verifies TELEM-1)
+**`an_action_becomes_one_event`** (integration test with a test clock in `tests/cli_ops/telemetry.rs`; verifies TELEM-1)
 
 - Given a note in read mode with a selection, and an empty data folder.
 - When the user does `add_to_chat` with its key, the clock moves 10 ms before the draw, and zendo
@@ -87,7 +87,7 @@ the last 15 seconds. `stats = false` in `~/.zendo/config.toml` turns the log off
 - When zendo writes more than 1 MB of events.
 - Then no file is larger than 1 MB, 50 files stay, and the oldest files are gone.
 
-**`nothing_leaves_the_machine_without_the_agreement`** (integration test in `tests/telemetry.rs`; verifies TELEM-13)
+**`nothing_leaves_the_machine_without_the_agreement`** (integration test in `tests/cli_ops/telemetry.rs`; verifies TELEM-13)
 
 - Given the code of the telemetry log, while zendo has no agreement of the user.
 - When the test looks for the calls that open a connection to another machine.

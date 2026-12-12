@@ -52,7 +52,7 @@ base by default (WORK-14 in [Work, delta and recaps](../work.md)).
 
 ### Acceptance tests
 
-The tests are in `tests/worktree_base.rs`.
+The tests are in `tests/tree_worktrees/worktree_base.rs`.
 
 **`a_chosen_branch_becomes_the_base_of_the_changed_view`** (unit test; verifies FILES-91, FILES-92,
 FILES-93)

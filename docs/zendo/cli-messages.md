@@ -49,8 +49,9 @@ history that the agent loads then replaces these messages.
 
 ### Acceptance tests
 
-The tests are in `tests/cli_messages.rs`, with the mock command line of [Sessions](sessions.md). On
-`enter`, the mock writes the inputs of the "prompt sent" and "stop" hooks to the file of the session.
+The tests are in `tests/sessions_term/cli_messages.rs`, with the mock command line of
+[Sessions](sessions.md). On `enter`, the mock writes the inputs of the "prompt sent" and "stop"
+hooks to the file of the session.
 
 **`claude_code_messages_show_in_the_chat`** (mock command line; verifies CLIMSG-1, CLIMSG-2, CLIMSG-3)
 
@@ -79,10 +80,10 @@ The tests are in `tests/cli_messages.rs`, with the mock command line of [Session
 | CLIMSG-11 | Unwanted | If a line of the transcript file is not in the format that zendo knows, then the system shall show nothing for that line and shall still show the prompts and the final answers. | Design |
 
 Tests of the detailed requirements: `a_question_from_the_chat_shows_once` (CLIMSG-4) and
-`the_end_of_the_session_replaces_the_messages` (CLIMSG-7) in `tests/cli_messages.rs`; unit tests of
-the message file in `src/session/messages_tests.rs` (CLIMSG-6, CLIMSG-8 to CLIMSG-11);
+`the_end_of_the_session_replaces_the_messages` (CLIMSG-7) in `tests/sessions_term/cli_messages.rs`;
+unit tests of the message file in `src/session/messages_tests.rs` (CLIMSG-6, CLIMSG-8 to CLIMSG-11);
 `the_steps_of_a_turn_show_in_the_chat` (CLIMSG-8, CLIMSG-9) and `the_steps_show_after_a_clear`
-(CLIMSG-10) in `tests/cli_messages.rs`.
+(CLIMSG-10) in `tests/sessions_term/cli_messages.rs`.
 
 This revision changed CLIMSG-1 and CLIMSG-2 and added CLIMSG-8 to CLIMSG-11: the chat shows the steps of
 a turn, which zendo reads from the transcript file.

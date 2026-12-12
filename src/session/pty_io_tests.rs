@@ -5,7 +5,8 @@ use std::num::NonZeroU16;
 
 // TERM-46: the time of the output changes while the screen is locked, so that a thread that sees
 // the new bytes on the screen sees their time too, and the next snapshot of `Sessions::screens`
-// has them: the drag test of `tests/terminal_mouse.rs` reads the screen and then draws.
+// has them: the drag test of `tests/sessions_term/terminal_mouse.rs` reads the screen and then
+// draws.
 #[test]
 fn the_time_of_the_output_is_set_while_the_screen_is_locked() {
     let (rows, cols) = (NonZeroU16::new(4).unwrap(), NonZeroU16::new(20).unwrap());

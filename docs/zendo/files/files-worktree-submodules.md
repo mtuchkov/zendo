@@ -55,7 +55,7 @@ submodule changed; no error shows (User, 2026-12-11).
 
 ### Acceptance tests
 
-The tests are in `tests/worktree_submodules.rs`.
+The tests are in `tests/tree_worktrees/worktree_submodules.rs`.
 
 **`a_submodule_lists_its_files_against_the_commit_of_the_base`** (unit test with a git repository;
 verifies FILES-111, FILES-113, FILES-114)

@@ -53,7 +53,7 @@ the first quit asks. With Codex, `ctrl-o` starts `codex resume` ([Codex in its t
 
 ### Acceptance tests
 
-The **mock command line** replaces `claude`. The tests are in `tests/sessions.rs`.
+The **mock command line** replaces `claude`. The tests are in `tests/sessions_term/sessions.rs`.
 
 **`left_sessions_keep_running`** (mock command line; verifies SESSIONS-1, SESSIONS-2, SESSIONS-3)
 
@@ -97,9 +97,9 @@ The **mock command line** replaces `claude`. The tests are in `tests/sessions.rs
 | SESSIONS-19 | Event      | When the user quits again within 5 s of the question, the system shall stop each Claude Code session and quit.                                     | Design           |
 | SESSIONS-20 | State      | While a Claude Code session runs, the system shall show its state at the end of the chat of its agent session, with a spinner while it works.      | User, 2026-11-12 |
 
-Test of SESSIONS-20: `chat_shows_the_state_of_its_claude_code_session` in `tests/sessions.rs`.
-SESSIONS-21 and SESSIONS-22, on what zendo tells the agent of a session, are in
-[zendo session](zendo-session.md).
+Test of SESSIONS-20: `chat_shows_the_state_of_its_claude_code_session` in
+`tests/sessions_term/sessions.rs`. SESSIONS-21 and SESSIONS-22, on what zendo tells the agent of a
+session, are in [zendo session](zendo-session.md).
 
 Retired in revision 4: SESSIONS-15 (zendo refused `ctrl-o` while the chat answered); [Hand-off during a turn](handoff.md) replaces it. Revision 11 changed SESSIONS-14: the buttons have no dots for *works* and *idle*. Revision 10 moved SESSIONS-21 and SESSIONS-22 to [zendo session](zendo-session.md).
 

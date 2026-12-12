@@ -37,7 +37,7 @@ and comes back to its active tab ([Last document of a session](../files/files-se
 
 ### Acceptance tests
 
-The tests are in `tests/doc_tabs.rs`.
+The tests are in `tests/tree_worktrees/doc_tabs.rs`.
 
 **`a_link_opens_a_tab_and_a_second_open_shows_it`** (mock agent; verifies TABS-1, TABS-2)
 
@@ -73,5 +73,5 @@ The tests are in `tests/doc_tabs.rs`.
 
 Retired: TABS-15 (keep the tab when the save fails): a tab change saves in the background (User, 2026-12-03).
 
-Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `tests/tab_waits.rs`, `src/core/ui/theme_tests.rs`,
+Tests that verify detailed requirements are in `tests/tree_worktrees/doc_tabs.rs`, `tests/ui_panes/tab_waits.rs`, `src/core/ui/theme_tests.rs`,
 `src/core/ui/tab_row_tests.rs` and `src/core/tabs_tests.rs`; each test names its requirements.

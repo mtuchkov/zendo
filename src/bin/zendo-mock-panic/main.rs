@@ -1,6 +1,6 @@
 //! A program that panics while it holds the terminal as zendo holds it, for the tests of FAIL-8
-//! (tests/program_terminal.rs): the alternate screen and the raw mode of `ratatui::init`, the
-//! guard `zendo::runtime::terminal::Restore`, and the modes of
+//! (tests/sessions_term/program_terminal.rs): the alternate screen and the raw mode of
+//! `ratatui::init`, the guard `zendo::runtime::terminal::Restore`, and the modes of
 //! `zendo::runtime::terminal::terminal_on`, in the order of `main` of zendo. With the argument
 //! `thread` another thread panics, and the program goes on and ends as zendo ends; with `tty` it
 //! tells how the writer of the frames writes to the terminal, and panics not; with `writer`

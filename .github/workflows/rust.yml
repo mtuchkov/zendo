@@ -25,7 +25,7 @@ jobs:
       run: cargo clippy --all-targets -- -D warnings
 
   # The tests run in four parts, each on a runner of its own: the run of all tests needs about
-  # 13 minutes on the 4 cores of one runner. Each part builds the tests itself, from a shared cache.
+  # 10 minutes on the 4 cores of one runner. Each part builds the tests itself, from a shared cache.
   test:
     name: test (${{ matrix.shard }}/4)
 

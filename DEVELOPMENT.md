@@ -76,9 +76,10 @@ Run the same check as CI before each commit:
 cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc
 ```
 
-The build folder of a full check takes about 7 GB: the `dev` and `test` builds have no debug
-information. To get line numbers in the trace of a failed test, build that test again with
-`CARGO_PROFILE_DEV_DEBUG=1` in the environment. Do not change the profile in `Cargo.toml`.
+The build folder of a clean full check takes about 3 GB: the `dev` and `test` builds keep only the
+line tables of the debug information, so the trace of a failed test has its line numbers. For the
+full debug information of a test, such as for a debugger, build that test again with
+`CARGO_PROFILE_DEV_DEBUG=2` in the environment. Do not change the profile in `Cargo.toml`.
 
 ## 6. The development build
 

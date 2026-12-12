@@ -65,7 +65,7 @@ and SESSIONS-4 of [Sessions](sessions.md).
 Tests that verify detailed requirements: `a_text_chip_goes_at_its_place_in_brackets` (mock agent;
 CLAUDE-59, CLAUDE-61), `marks_in_a_pasted_or_added_text_are_escaped` (CLAUDE-61), `a_file_chip_goes_as_its_label_with_the_file` (mock agent; CLAUDE-60) in
 `tests/chat/chat_flows.rs`; `claude_code_gets_the_chips_at_their_places` (CLAUDE-59, CLAUDE-60) in
-`tests/sessions.rs`; `escapes_go_and_come_back` (CLAUDE-61, CLAUDE-64) and `a_chip_of_a_question_gets_a_label_from_its_text` (CLAUDE-64) in `src/app/chips_tests.rs`; `the_transcript_shows_chips_and_opens_them` (CLAUDE-62, CLAUDE-63, CLAUDE-65)
+`tests/sessions_term/sessions.rs`; `escapes_go_and_come_back` (CLAUDE-61, CLAUDE-64) and `a_chip_of_a_question_gets_a_label_from_its_text` (CLAUDE-64) in `src/app/chips_tests.rs`; `the_transcript_shows_chips_and_opens_them` (CLAUDE-62, CLAUDE-63, CLAUDE-65)
 and `a_replayed_question_shows_its_chips` (mock agent; CLAUDE-64) in `tests/chat/chip_view.rs`.
 
 ## Open points

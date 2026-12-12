@@ -49,8 +49,8 @@ Retired: NAMES-20 (the token of `ant auth print-credentials`), in revision 2: ze
 
 ### Acceptance tests
 
-The tests are in `tests/session_names.rs`, with the mock agent of [Sessions](../sessions.md) and a
-mock `claude` script (`tests/common/claude.rs`).
+The tests are in `tests/sessions_term/session_names.rs`, with the mock agent of
+[Sessions](../sessions.md) and a mock `claude` script (`tests/common/claude.rs`).
 
 **`claude_p_names_a_claude_session`** (mock `claude`; verifies NAMES-15, NAMES-18, NAMES-21)
 
@@ -91,6 +91,6 @@ The other tests of session names and titles cover the fallback of NAMES-16.
 | NAMES-18 | Optional | Where the system asks through `claude -p`, it shall send the short model names `haiku`, `sonnet` and `opus` as `claude-haiku-5-5`, `claude-sonnet-5-5` and `claude-opus-5-5`, and any other name as the config writes it. | Design |
 | NAMES-19 | Unwanted | If `claude -p` answers with an error, then the system shall show the error once in the flash line and ask again by NAMES-10. | Design |
 
-Tests: `an_error_of_the_light_model_shows_once` in `tests/session_names.rs` (NAMES-19); the choice
-of the light model and NAMES-18 in `src/agent/api/api_tests.rs`; the flags, the login and the result of
-`claude -p` in `src/agent/api/cli_tests.rs`.
+Tests: `an_error_of_the_light_model_shows_once` in `tests/sessions_term/session_names.rs`
+(NAMES-19); the choice of the light model and NAMES-18 in `src/agent/api/api_tests.rs`; the flags,
+the login and the result of `claude -p` in `src/agent/api/cli_tests.rs`.
