@@ -72,11 +72,10 @@ async fn left_sessions_keep_running() {
     wait(&mut a, "both ran while the user was away", |a| counter(a, 0) > c0 && counter(a, 1) > c1);
     assert!(a.agent.cli().running(0) && a.agent.cli().running(1));
     assert_ne!(a.agent.cli().pid(0), a.agent.cli().pid(1), "two processes");
-    #[cfg(target_os = "linux")]
     for n in 0..2 {
-        let stat = std::fs::read_to_string(format!("/proc/{}/stat", a.agent.cli().pid(n).unwrap())).unwrap();
-        let ppid: u32 = stat.rsplit(')').next().unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
-        assert_eq!(ppid, std::process::id(), "zendo itself runs the process, no multiplexer");
+        let pid = a.agent.cli().pid(n).unwrap();
+        let ppid = zendo::procs::list().into_iter().find(|p| p.pid == pid).map(|p| p.ppid);
+        assert_eq!(ppid, Some(std::process::id()), "zendo itself runs the process, no multiplexer");
     }
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');

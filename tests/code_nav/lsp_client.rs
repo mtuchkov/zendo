@@ -67,13 +67,9 @@ async fn logged(dir: &Path, what: &str, found: impl Fn(&Value) -> bool) -> Value
     wait_for_async(&format!("the log of the mock has {what}"), || log(dir).into_iter().find(&found).ok_or_else(|| format!("{:?}", log(dir)))).await
 }
 
-/// True while the process `pid` runs and is no zombie.
+/// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
 fn runs(pid: u32) -> bool {
-    if cfg!(target_os = "linux") {
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-        return stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'));
-    }
-    rustix::process::Pid::from_raw(pid as i32).is_some_and(|p| rustix::process::test_kill_process(p).is_ok())
+    zendo::procs::runs(pid)
 }
 
 /// Waits until the process `pid` ends, at most `WITHIN`.
