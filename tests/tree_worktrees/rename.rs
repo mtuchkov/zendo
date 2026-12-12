@@ -140,8 +140,17 @@ fn settle_core(a: &mut zendo::runtime::Driver, first: Vec<zendo::core::app::Msg>
     let mut inbox: std::collections::VecDeque<zendo::core::app::Msg> = first.into();
     while let Some(msg) = inbox.pop_front() {
         let more = a.commands_of(msg, at);
-        inbox.extend(more.into_iter().flat_map(|c| zendo::runtime::perform::perform(c, context)));
+        inbox.extend(performed(more, context));
     }
+}
+
+/// The answers of the commands that reach `perform` in the program: the loop writes the escapes,
+/// the bell and the read of the screen to its terminal, and the executor takes a cancel, before
+/// `perform`, which refuses them (issue #186).
+fn performed(commands: Vec<zendo::core::app::Cmd>, context: &zendo::runtime::perform::Context) -> Vec<zendo::core::app::Msg> {
+    use zendo::core::app::Cmd;
+    let before = |c: &Cmd| matches!(c, Cmd::Cancel(..) | Cmd::Escape(_) | Cmd::Ring | Cmd::ReadScreen(_));
+    commands.into_iter().filter(|c| !before(c)).flat_map(|c| zendo::runtime::perform::perform(c, context)).collect()
 }
 
 // FILES-13, WRITE-3: a rename onto a name that a file has, and an autosave between the request
@@ -173,7 +182,7 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     commands.extend(a.commands_of(press(KeyCode::Enter), at(1)));
     // The refusal of the move waits; the autosave comes first, and runs after the move.
     let mut answers: Vec<Msg> = commands.into_iter().filter(|c| matches!(c, Cmd::File(_))).flat_map(|c| perform(c, &context)).collect();
-    answers.extend(a.commands_of(Msg::Tick, at(3000)).into_iter().flat_map(|c| perform(c, &context)));
+    answers.extend(performed(a.commands_of(Msg::Tick, at(3000)), &context));
     settle_core(&mut a, answers, &context, at(3001));
     settle_core(&mut a, vec![press(KeyCode::Esc)], &context, at(3002));
     let (text_a, text_z) = (std::fs::read_to_string(root.join(A)).unwrap_or_default(), std::fs::read_to_string(root.join(Z)).unwrap_or_default());

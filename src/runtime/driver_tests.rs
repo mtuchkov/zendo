@@ -65,3 +65,30 @@ fn the_driver_reads_no_global_gitignore() {
     assert!(!Driver::new(config).unwrap().context.global_ignore, "the driver of the tests");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// TICKET-8: in the program the executor takes a cancel before `perform` and sets the abort handle
+// of the task of its request. The driver of the tests does each command at once, so no task waits
+// when a cancel comes: the driver takes the cancel too, and the cancel changes nothing that the
+// screen or the status bar shows. `perform` refuses a cancel with a panic, which the driver does
+// not catch (issue #186).
+#[test]
+fn a_cancel_in_the_driver_does_nothing_and_does_not_reach_perform() {
+    let root = crate::test_folder::temp("zendo-driver-cancel");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = crate::core::app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    d.send(crate::core::app::Msg::Resize { width: 100, height: 30 });
+    let at = d.now();
+    let shown = |d: &Driver| {
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
+        term.draw(|f| drop(crate::core::app::fit::draw(d, f, at, &d.decor().lock().unwrap()))).unwrap();
+        let screen: String = term.backend().buffer().content().iter().map(ratatui::buffer::Cell::symbol).collect();
+        (screen, d.status.flash().clone())
+    };
+    let before = shown(&d);
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    d.perform(vec![crate::core::app::Cmd::Cancel(crate::core::app::Task::Preview, ticket)], at);
+    assert_eq!(shown(&d), before, "the cancel changes nothing that shows");
+    let _ = std::fs::remove_dir_all(&root);
+}

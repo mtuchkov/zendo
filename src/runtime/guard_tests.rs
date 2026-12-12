@@ -169,3 +169,20 @@ fn a_read_of_the_delta_base_that_panics_says_why() {
     let read = failed(Cmd::Read { why, source: crate::docs::disk::Source::Head { root: "/r".into(), rel: "a.md".into() } });
     assert!(matches!(&read[..], [Msg::BaseRead { rel, read, .. }, ..] if rel == "a.md" && read.text.is_none() && read.said.unread.as_deref().is_some_and(|m| m.contains("a defect"))), "{read:?}");
 }
+
+// COMMAND-2, FAIL-1 (issue #186): the loop writes the escapes, the bell and the read of the screen
+// to its terminal, and the executor aborts the task of a cancel, before `perform`. `perform`
+// refuses such a command with a panic, and in the program the guard gives its failure to the core
+// as a message, so a command that reaches `perform` by a defect shows.
+#[test]
+fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
+    use crate::text::select::{Region, Selection};
+    let ticket = crate::core::app::Latest::<()>::default().start().0;
+    let selection = Selection::start(Region::Note, ratatui::layout::Rect::default(), 0, 0);
+    let before = [Cmd::Escape("\x1b[1m".into()), Cmd::Ring, Cmd::ReadScreen(selection), Cmd::Cancel(crate::core::app::Task::Preview, ticket)];
+    for command in before {
+        let name = name_of(&command);
+        let answer = guarded(crate::runtime::perform::perform, command, &Context::default());
+        assert!(matches!(&answer[..], [Msg::CommandFailed { command, error }] if *command == name && error.contains("handled before perform")), "{name}: {answer:?}");
+    }
+}

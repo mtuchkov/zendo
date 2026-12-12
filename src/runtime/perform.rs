@@ -50,7 +50,7 @@ impl Default for Context {
 
 /// Does one command: each group takes its commands and gives the others back.
 pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
-    writes(command, context).or_else(|command| reads(*command, context)).or_else(|command| system(*command, context)).unwrap_or_default()
+    writes(command, context).or_else(|command| reads(*command, context)).or_else(|command| system(*command, context)).unwrap_or_else(|command| unreachable!("unhandled command: {command:?}"))
 }
 
 /// The commands that change a file: of zendo itself, a document, the config.
@@ -158,6 +158,11 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
 fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
     Ok(match command {
         Cmd::Find(_) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::Term(_) | Cmd::Record(_) | Cmd::Music(_) | Cmd::Annotation { .. } => Vec::new(),
+        // The runtime takes these before `perform`: the loop writes the first three to its
+        // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
+        // defect, whose failure the guard gives to the core (COMMAND-2).
+        Cmd::Escape(_) | Cmd::Ring | Cmd::ReadScreen(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        Cmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
         // The loop wrote the sequence of the copy to the terminal; the tool of the system is left.
         Cmd::Copy(text) => {
             crate::text::select::copy_outside(&text);

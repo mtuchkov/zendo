@@ -106,6 +106,10 @@ impl Driver {
     fn perform(&mut self, commands: Vec<Cmd>, at: At) {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
+            // Each command is done at once, so no task waits when a cancel comes (TICKET-8).
+            if matches!(command, Cmd::Cancel(..)) {
+                continue;
+            }
             // A test rings no bell and does not change the clipboard of the machine: the
             // terminal of the test takes what goes to the terminal.
             let command = match self.terminal.take(command) {
