@@ -122,12 +122,13 @@ fn a_later_init_returns_with_the_syntaxes_of_the_first() {
             record(cfg, dir);
         }));
         first_loads.recv_timeout(crate::testing::waits::WITHIN).expect("the first init starts its load");
+        // Checked before the later init starts: only the first init can hold the lock here.
+        let held = matches!(setup.try_lock(), Err(std::sync::TryLockError::WouldBlock));
         let later = s.spawn(|| {
             init_in(setup, None, dir, record);
             loads.lock().unwrap().clone()
         });
         // The first init goes on before the assert: a failed assert does not leave it waiting.
-        let held = matches!(setup.try_lock(), Err(std::sync::TryLockError::WouldBlock));
         go.send(()).unwrap();
         assert!(held, "the setup stays locked while the first init loads");
         later.join().unwrap()
