@@ -245,7 +245,7 @@ fn watch(shared: Arc<Shared>, link: impl Future<Output = Result<(), agent_client
 }
 
 /// The message of the panic that ended a task, as the panic gave it; the error of the task when
-/// it did not panic or its message is not text.
+/// it did not panic, and `a panic with no text` when the payload of the panic is not text.
 fn panic_text(e: tokio::task::JoinError) -> String {
     match e.try_into_panic() {
         Ok(payload) => payload.downcast::<String>().map(|s| *s).or_else(|p| p.downcast::<&str>().map(|s| s.to_string())).unwrap_or_else(|_| "a panic with no text".to_string()),
