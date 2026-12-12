@@ -1,7 +1,7 @@
 //! Find: code and the rules of the modes (docs/zendo/find-code.md): the search in the text of code
 //! files. The search in the text runs on a worker: `settle_find` waits for it.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;

@@ -1,7 +1,7 @@
 //! Find: the rules of `[find]` in the settings (docs/zendo/find-code.md): exclude and include for
 //! all modes and for one mode. The search in the text runs on a worker: `settle_find` waits for it.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;

@@ -1,7 +1,7 @@
 //! Find: pages (docs/zendo/find-pages.md): the order dir searches the files in the order of the
 //! paths, a page at a time. The search runs on a worker: `settle_find` waits for it.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;

@@ -3,7 +3,7 @@
 //! list by the rows that the screen shows, and a page step skips no row that was visible. The
 //! Symbols tab has its tests in `tests/code_navigation.rs`.
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::Path;
