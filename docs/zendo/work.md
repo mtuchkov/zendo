@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "2"
 date: "2026-12-11"
 parent: "zendo.md"
 prev: "language-server-choice.md"
 next: "claude.md"
 level: "visits that count as work, the delta pane, recaps"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11). The user approved the text of WORK-19 on 2026-12-11 in chat."
+note: "Rewrite of the reference of zendo 0.9.1. On 2026-12-01 the text of WORK-6, 8, 9 and 13 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-01 the text of WORK-11 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-10 the text of WORK-6 changed to add the branch `main` as a third base (issue #104). On 2026-12-10 WORK-6 changed again and WORK-14 to WORK-17 came, from the request of the user: the worktree base is the default, and `origin/main` is a base too (issue #104). The user approved the new text of WORK-6 and WORK-14 to WORK-17 on 2026-12-10. WORK-18 (`auto_recap`) and the condition of WORK-2 were approved by the user on 2026-12-11 in chat. Revision 2 (2026-12-11): WORK-18 splits off WORK-19, the error case (the user, 2026-12-11). The user approved the text of WORK-19 on 2026-12-11 in chat. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Work, delta and recaps

@@ -1,10 +1,11 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "1"
 date: "2026-11-21"
 parent: "zendo.md"
 level: "the list of the documents of the specification, with the topic of each"
-note: "Split from zendo.md on 2026-11-21, on the request of the user, to keep each document within two pages. It holds no requirement."
+note: "Split from zendo.md on 2026-11-21, on the request of the user, to keep each document within two pages. It holds no requirement. The user approved this document on 2026-12-11 in chat."
 ---
 
 # Documents of the specification

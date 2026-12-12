@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-11"
 revision: "1"
 date: "2026-11-14"
 parent: "panes.md"
 prev: "transcript-follow.md"
 next: "text-input/text-input.md"
 level: "where the keys of zendo come from, and how the status bar and the help show them"
-note: "Draft, split from panes.md on 2026-11-14; no requirement changed. On 2026-11-17 the user changed PANES-18: a key for each frequently used action, not for every action; on 2026-11-18, frequent by the usage counts from real use, and every key in the keymap except `esc` (PANES-48); the user approved PANES-18 and PANES-48 on 2026-11-18; PANES-49 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line in the root layout, not reviewed. The other requirements are not reviewed by the user. The requirement IDs are proposals until the user reviews this document. On 2026-12-01 the text of PANES-16 and 32 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-11 a paragraph names the sequences of two keys of NAV-19 (a reference to code-keys.md)."
+note: "Split from panes.md on 2026-11-14; no requirement changed. On 2026-11-17 the user changed PANES-18: a key for each frequently used action, not for every action; on 2026-11-18, frequent by the usage counts from real use, and every key in the keymap except `esc` (PANES-48); the user approved PANES-18 and PANES-48 on 2026-11-18; PANES-49 from the request of the user on 2026-11-18, changed by the user on the same day: the status bar is one line in the root layout, not reviewed. The other requirements are not reviewed by the user. On 2026-12-01 the text of PANES-16 and 32 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. On 2026-12-11 a paragraph names the sequences of two keys of NAV-19 (a reference to code-keys.md). The user approved this document on 2026-12-11 in chat."
 ---
 
 # Keys, hints and help
