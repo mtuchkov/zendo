@@ -15,6 +15,7 @@ mod task;
 mod commands;
 mod msg;
 pub mod step;
+mod unhandled;
 pub mod sub;
 pub mod wake;
 mod chat_keys;

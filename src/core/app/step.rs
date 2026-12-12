@@ -40,7 +40,9 @@ fn step(app: &mut App, cmds: &mut Commands, msg: Msg, at: At) {
     // Each group takes its messages and gives the others back.
     let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_));
     let rest = on_input(app, cmds, msg).and_then(|msg| on_disk(app, cmds, msg)).and_then(|msg| on_service(app, cmds, msg));
-    debug_assert!(rest.is_none(), "a message without a handler: {rest:?}");
+    if let Some(msg) = rest {
+        crate::core::app::unhandled::unhandled(app, cmds, &msg);
+    }
     // The fit and the draw read the rows of the tree as the message left them (BUDGET-1).
     settle_tree(app, cmds);
     crate::core::app::syntax_question::after_step(app, cmds, input);
