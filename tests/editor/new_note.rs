@@ -267,7 +267,6 @@ async fn a_busy_open_names_its_file_once() {
     let held = zendo::atomic::lock(&root.join(".zendo/locks"), &root.join("docs/plan.md")).unwrap();
     std::fs::write(root.join("docs/plan.md~~"), "# Plan\n").unwrap();
     a.open_file(root.join("docs/plan.md"));
-    a.tick();
     let name = "plan.md";
     assert_eq!(said(&a).matches(name).count(), 1, "{}", said(&a));
     drop(held);
