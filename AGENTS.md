@@ -215,7 +215,7 @@ zendo is built as a core that decides and a runtime that does
     check, a browser check and a test with real Claude are not checked.
   - WHEN a test names a requirement of a specification with the status `draft`, the check shall
     list the specification as "waits for the review of the user".
-    `cargo test --test traceability -- --nocapture` shows the list.
+    `cargo test --test governance traceability -- --nocapture` shows the list.
   - The number of gaps of each kind shall be equal to its number in
     `tests/traceability-baseline.toml`. WHEN the agent closes a gap, the agent shall lower the
     number in the same commit.
