@@ -69,7 +69,7 @@ fn a_cancelled_request_takes_no_answer() {
 fn a_field_takes_only_the_latest_answer() {
     // TICKET-2: with two requests started, the answer of the first is discarded and the answer of
     // the second is written. The source half, that each field that the answer of a command fills
-    // is a `Latest`, is `each_answer_of_a_command_goes_into_a_latest` (tests/core_update.rs).
+    // is a `Latest`, is `each_answer_of_a_command_goes_into_a_latest` (tests/governance/core_update.rs).
     let mut field = Latest::new("none");
     let (first, _) = field.start();
     let (second, _) = field.start();

@@ -1,9 +1,9 @@
-# The old patterns that tests/core_source.rs still finds in the code of the TUI (src/core: app, ui,
+# The old patterns that tests/governance/core_source.rs still finds in the code of the TUI (src/core: app, ui,
 # work), during the move to the core and the runtime (ADR 0028). Each number is the
 # exact count: a new use fails the check, and a removed use fails it until its number here goes
 # down. Each number was to be 0 at the end of the move; the numbers that are left name their reason
 # and wait for a decision of the user (plan 8.3). The checks of stage 1 and stage 2 (IO, clock,
-# handles) have no number: they are strict in tests/core_source.rs. An item of the unit tests of
+# handles) have no number: they are strict in tests/governance/core_source.rs. An item of the unit tests of
 # the crate (`#[cfg(test)]`) is not in the program and does not count.
 
 # Lines of src/core/ui where a function takes `&mut App`, and draw functions of the rest of the

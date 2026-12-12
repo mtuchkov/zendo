@@ -92,7 +92,7 @@ The form of an event is in [Messages](messages.md), the form of an order to the 
 - Then `init` returns the first model and the commands of the connection and of the reads, the
   first frame draws, and the status bar shows that Claude does not answer after its time limit.
 
-**`the_core_does_not_name_the_runtime`** (unit test, `tests/core_source.rs`; verifies CORE-8)
+**`the_core_does_not_name_the_runtime`** (unit test, `tests/governance/core_source.rs`; verifies CORE-8)
 
 - Given the source code of the core, with its unit tests.
 - When the test looks in it for the paths of the runtime.

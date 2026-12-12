@@ -56,7 +56,7 @@ against each rule of them. In particular:
   core but `esc`: keys come from the actions of the keymap.
 - COMP-4: a test of a component gives its model and a message, and checks its model, its commands
   and its out-messages, with no other component.
-- `tests/core_source.rs` and `tests/core_update.rs` pass; the numbers of `tests/core-baseline.toml`
+- `tests/governance/core_source.rs` and `tests/governance/core_update.rs` pass; the numbers of `tests/core-baseline.toml`
   do not go up, and a change that removes an old pattern lowers its number in the same commit.
 
 Code of the pull requests merged since the core and the runtime came (issue #160) gets the same
@@ -95,11 +95,11 @@ authority", "No AI attribution", "Failure requirements", "Code", "Tests", "Book"
   parallel is `#[serial]` or `#[file_serial]` with the reason; WHEN an architecturally significant
   requirement changes, the tests that it touches are checked again.
 - Code: no new program without the direct approval of the user (a new entry of `KNOWN` in
-  `tests/external_programs.rs`); a new entry of `OWN` in `tests/user_data_writes.rs` with its
+  `tests/governance/external_programs.rs`); a new entry of `OWN` in `tests/governance/user_data_writes.rs` with its
   reason; no utility that the user must install; unit tests in a `*_tests.rs` file, not inline;
   files of at most 300 lines and functions of at most 70, with fewer branches after a refactoring;
   iterators in place of nested loops; `actionlint` before a change of `.github/workflows/`.
-- Checks: `tests/traceability.rs` and `tests/doc_limits.rs` pass; each number of their baselines
+- Checks: `tests/governance/traceability.rs` and `tests/governance/doc_limits.rs` pass; each number of their baselines
   is the exact count, and a change that closes a gap lowers it in the same commit.
 - Commits: each message follows `.skills/git-commit/SKILL.md` and passes `.githooks/commit-msg`;
   each commit raises the version by `VERSION.md`; the version is above `main`
