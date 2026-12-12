@@ -29,6 +29,12 @@ pub fn leader_runs(base: &Path, pid: u32) -> bool {
     base.join(pid.to_string()).is_dir() && !zombie(base, pid)
 }
 
+/// The start of the process `pid` in clock ticks after boot, the field 22 of its `stat`.
+pub fn start(base: &Path, pid: u32) -> Option<u64> {
+    let stat = fs::read_to_string(base.join(format!("{pid}/stat"))).ok()?;
+    stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.parse().ok()
+}
+
 /// True when the process `pid` is a zombie: it ended, and its parent did not wait for it yet.
 fn zombie(base: &Path, pid: u32) -> bool {
     let stat = fs::read_to_string(base.join(format!("{pid}/stat"))).unwrap_or_default();

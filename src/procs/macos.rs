@@ -32,6 +32,16 @@ pub fn group_exists(pgid: u32) -> bool {
     members.into_iter().any(|p| info(p).is_some_and(|i| i.pbi_status != libc::SZOMB))
 }
 
+/// True while the process `pid` runs: it is there, and not a zombie.
+pub fn runs(pid: u32) -> bool {
+    info(pid).is_some_and(|i| i.pbi_status != libc::SZOMB)
+}
+
+/// The start of the process `pid` in microseconds since the Unix epoch.
+pub fn start(pid: u32) -> Option<u64> {
+    info(pid).map(|i| i.pbi_start_tvsec.saturating_mul(1_000_000).saturating_add(i.pbi_start_tvusec))
+}
+
 /// The pids that `list` writes into a buffer. The buffer starts as zeros, and only the pids that are
 /// not 0 count, so the answer does not depend on whether `list` gives the number of pids or of bytes.
 fn pids(list: impl Fn(*mut c_void, libc::c_int) -> libc::c_int) -> Vec<u32> {
