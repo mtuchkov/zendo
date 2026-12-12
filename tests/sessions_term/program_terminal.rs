@@ -266,6 +266,7 @@ fn the_program_starts_on_the_newest_note_when_the_last_document_is_gone() {
 /// What the terminal gets when a program leaves the alternate screen, lets the mouse go, and
 /// ends the bracketed paste and the focus events.
 const LEAVE_SCREEN: &str = "\x1b[?1049l";
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const SHOW_CURSOR: &str = "\x1b[?25h";
 const MODES_OFF: [&str; 3] = ["\x1b[?1000l", "\x1b[?2004l", "\x1b[?1004l"];
 

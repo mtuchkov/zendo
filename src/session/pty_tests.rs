@@ -34,8 +34,7 @@ fn budget() -> Duration {
 /// A fifo at `path`: a program of the test waits at it (`read x < path`) until the test opens it
 /// (`open_gate`), or reads it until the test closes it.
 fn fifo(path: &Path) {
-    use rustix::fs::{CWD, FileType, Mode, mknodat};
-    mknodat(CWD, path, FileType::Fifo, Mode::RUSR | Mode::WUSR, 0).expect("a fifo of the test");
+    crate::testing::waits::fifo(path);
 }
 
 /// The fifo `path` opened for writing, once a reader has it open, at most `WITHIN`; the failure

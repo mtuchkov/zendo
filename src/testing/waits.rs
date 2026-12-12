@@ -159,3 +159,19 @@ pub(crate) fn ignores_hang_up(pid: u32) -> bool {
     let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
     status.lines().find_map(|line| line.strip_prefix("SigIgn:")).and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok()).is_some_and(|mask| mask & 1 == 1)
 }
+
+/// A fifo at `path`, made with the mode `rw-------`: a gate where another thread or process
+/// waits until the test opens it. rustix makes no fifo on macOS (no `mkfifoat`), so macOS makes
+/// it with `mkfifo` of libc.
+pub(crate) fn fifo(path: &std::path::Path) {
+    #[cfg(not(target_os = "macos"))]
+    rustix::fs::mkfifoat(rustix::fs::CWD, path, rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR).expect("a fifo of the test");
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let name = std::ffi::CString::new(path.as_os_str().as_bytes()).expect("a path with no 0 byte");
+        // SAFETY: `name` is a string that ends with a 0 and lives across the call.
+        let made = unsafe { libc::mkfifo(name.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "a fifo of the test: {}", std::io::Error::last_os_error());
+    }
+}

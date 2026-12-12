@@ -93,13 +93,12 @@ fn units(path: &Path, column: usize, text: &str) -> Event {
 
 // A place in a file that is no regular file, or too large, keeps the column of the server: zendo
 // reads no FIFO, which would wait for a writer, and no file over `MAX_TEXT`.
-#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_fifo_and_a_large_file_give_no_text() {
     let dir = crate::test_folder::temp("zendo-conn-texts");
     std::fs::create_dir_all(&dir).unwrap();
     let fifo = dir.join("fifo.rs");
-    rustix::fs::mkfifoat(rustix::fs::CWD, &fifo, rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR).unwrap();
+    crate::testing::waits::fifo(&fifo);
     let large = dir.join("large.rs");
     std::fs::write(&large, format!("éx\n{}", "y".repeat(MAX_TEXT as usize))).unwrap();
     let small = dir.join("small.rs");
