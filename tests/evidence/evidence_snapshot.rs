@@ -1,7 +1,7 @@
 //! The snapshots of the screen scenarios: their text, their check and their update (EVID-27,
 //! EVID-28, EVID-6 of docs/zendo/visual-evidence.md).
 
-mod evidence;
+use crate::evidence;
 
 use evidence::snapshot::{self, Frame};
 use ratatui::buffer::Buffer;
@@ -56,7 +56,7 @@ fn the_snapshot_of_a_child() {
 /// success and its output.
 fn child(dir: &std::path::Path, changed: bool, update: bool) -> (bool, String) {
     let mut c = std::process::Command::new(std::env::current_exe().unwrap());
-    c.args(["--ignored", "--exact", "the_snapshot_of_a_child", "--nocapture"]).env("ZENDO_SNAPSHOT_TEST_DIR", dir);
+    c.args(["--ignored", "--exact", "evidence_snapshot::the_snapshot_of_a_child", "--nocapture"]).env("ZENDO_SNAPSHOT_TEST_DIR", dir);
     c.env_remove("ZENDO_UPDATE_SNAPSHOTS").env_remove("ZENDO_SNAPSHOT_TEST_CHANGED");
     if changed {
         c.env("ZENDO_SNAPSHOT_TEST_CHANGED", "1");

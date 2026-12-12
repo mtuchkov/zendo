@@ -44,7 +44,7 @@ jobs:
         ZENDO_EVIDENCE_BEFORE: ${{ runner.temp }}/before
         ZENDO_EVIDENCE_AFTER: ${{ runner.temp }}/after
         ZENDO_EVIDENCE_OUT: ${{ runner.temp }}/pictures
-      run: cargo test --test evidence_changes -- --ignored --exact draw_the_changed_snapshots --nocapture
+      run: cargo test --test evidence -- --ignored --exact evidence_changes::draw_the_changed_snapshots --nocapture
     # A pull request from a fork: the pictures are drawn, and evidence-attach.yml attaches none (EVID-45).
     - name: Tell that a pull request from a fork posts no pictures
       if: github.event.pull_request.head.repo.full_name != github.repository

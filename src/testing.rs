@@ -2,7 +2,7 @@
 //! an app, with no runtime, so that the tests of the core do not name the runtime (CORE-8), and
 //! the rule of three runs for a bound on the time of a run, which times a pure function too. The
 //! waits of a test for another thread or process are in `waits`, which no test of the core names
-//! (`tests/core_source.rs`). The folders of the tests are in `crate::test_folder`.
+//! (`tests/governance/core_source.rs`). The folders of the tests are in `crate::test_folder`.
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 

@@ -1,7 +1,7 @@
 //! The test renderer of visual evidence (docs/zendo/visual-evidence.md and
 //! docs/zendo/visual-evidence-pictures.md): PNG pictures of snapshots, with no terminal.
 
-mod evidence;
+use crate::evidence;
 
 use evidence::picture;
 use evidence::render::{self, Area, CELL_H, CELL_W, MARGIN, RED};

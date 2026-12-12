@@ -1,0 +1,17 @@
+//! The test binary `governance`: one module for each former file `tests/<module>.rs`, and
+//! `test_binaries`, the check of the top-level files of `tests/`.
+
+mod book_review;
+mod boyscout;
+mod code_size;
+mod core_source;
+mod core_update;
+mod doc_limits;
+mod external_programs;
+mod handoffs;
+mod ink_source;
+mod old_name;
+mod tea_demo_source;
+mod test_binaries;
+mod traceability;
+mod user_data_writes;

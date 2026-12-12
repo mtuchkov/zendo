@@ -99,3 +99,39 @@ fn the_look_starts_from_the_folder_that_the_load_read() {
     assert_eq!(read_stamp(&dir.join("other")), None, "another folder: no stamp");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// NOTE-21: an app that starts while the first app of the process loads the syntaxes highlights
+// with the languages of the config of the first, not with the syntaxes of zendo that a draw before
+// the install takes: the install in the middle of a draw left a code block with no colors. The
+// test gives `init_in` a setup and a load of its own, so it touches no syntaxes of the process.
+#[test]
+fn a_later_init_returns_with_the_syntaxes_of_the_first() {
+    let dir = PathBuf::from("plugins");
+    let setup = Mutex::new(None);
+    let loads: Mutex<Vec<Option<Vec<String>>>> = Mutex::new(Vec::new());
+    let ruby = Config { languages: Some(vec!["ruby".into()]), ..Config::default() };
+    let (started, first_loads) = std::sync::mpsc::channel();
+    let (go, wait) = std::sync::mpsc::channel::<()>();
+    let record = |cfg: Option<&Config>, _: &Path| loads.lock().unwrap().push(cfg.and_then(|c| c.languages.clone()));
+    let (setup, dir) = (&setup, dir.as_path());
+    let seen = std::thread::scope(|s| {
+        let ruby = &ruby;
+        s.spawn(move || init_in(setup, Some(ruby), dir, move |cfg, dir| {
+            started.send(()).unwrap();
+            wait.recv_timeout(crate::testing::waits::WITHIN).expect("the test lets the load of the first init go on");
+            record(cfg, dir);
+        }));
+        first_loads.recv_timeout(crate::testing::waits::WITHIN).expect("the first init starts its load");
+        // Checked before the later init starts: only the first init can hold the lock here.
+        let held = matches!(setup.try_lock(), Err(std::sync::TryLockError::WouldBlock));
+        let later = s.spawn(|| {
+            init_in(setup, None, dir, record);
+            loads.lock().unwrap().clone()
+        });
+        // The first init goes on before the assert: a failed assert does not leave it waiting.
+        go.send(()).unwrap();
+        assert!(held, "the setup stays locked while the first init loads");
+        later.join().unwrap()
+    });
+    assert_eq!(seen, [Some(vec!["ruby".to_string()])], "a later init returns after the load of the first, and loads nothing of its own");
+}

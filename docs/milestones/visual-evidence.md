@@ -46,7 +46,7 @@ The milestone is accepted when these tests pass: `the_evidence_comments_hold_at_
 `no_picture_posts_no_comment`, `an_old_gh_posts_nothing_and_names_the_version` (EVID-5, EVID-21),
 and `the_fix_updates_the_snapshots_it_means_to_change` (the rule Visual evidence of `AGENTS.md` in
 the prompt of the fix, and the request for words of EVID-20). That test names EVID-20 in words only:
-`tests/traceability.rs` reads the IDs of `docs/zendo`, not of the milestones.
+`tests/governance/traceability.rs` reads the IDs of `docs/zendo`, not of the milestones.
 
 ## Open items
 

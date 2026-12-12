@@ -13,7 +13,7 @@ Parent: [The tea demo](tea-demo.md). TEA-2 says that the demo keeps the rules of
 [Internals](../internals/internals.md) for each part that it has. This document names, for each
 such rule, the test that fails when the demo breaks it. A rule with no row here has no check.
 
-The source checks are in `tests/tea_demo_source.rs`; the other tests are beside the code, in
+The source checks are in `tests/governance/tea_demo_source.rs`; the other tests are beside the code, in
 `src/tea_demo`.
 
 | Rule | Requirements | Tests |

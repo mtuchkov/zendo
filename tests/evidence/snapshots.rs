@@ -1,9 +1,9 @@
 //! The screen scenarios with snapshots (EVID-27, EVID-28, EVID-30 of
 //! docs/zendo/visual-evidence.md): one for each panel and one for each main edge case.
-//! `ZENDO_UPDATE_SNAPSHOTS=1 cargo nextest run --test snapshots` writes their snapshots.
+//! `ZENDO_UPDATE_SNAPSHOTS=1 cargo nextest run --test evidence snapshots::` writes their snapshots.
 
-mod common;
-mod evidence;
+use crate::common;
+use crate::evidence;
 
 use common::*;
 use evidence::snapshot::Frame;
@@ -401,7 +401,7 @@ fn tab_colors() {
 // EVID-30: each panel and each main edge case of the milestone has a scenario and a snapshot.
 #[test]
 fn each_panel_has_a_scenario() {
-    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots.rs")).unwrap();
+    let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/evidence/snapshots.rs")).unwrap();
     for name in SCENARIOS {
         assert!(source.contains(&format!("snap(\"{name}\"")) || source.contains(&format!("check(\"{name}\"")), "the scenario {name} has a test");
         // A run that writes the snapshots runs this test beside the scenarios that write them.

@@ -76,9 +76,10 @@ critics of the fixes.
 
 ## Acceptance
 
-The milestone is accepted when the acceptance tests of [The tea demo](../zendo/tea-demo/tea-demo.md) pass,
-each item has an outcome that a critic accepted, and the checks of `tests/tea_demo_source.rs`
-pass (CORE-1, CORE-8, COMP-1, COMP-2, COMP-6, COMP-11, KEYMAP-5).
+The milestone is accepted when the acceptance tests of [The tea demo](../zendo/tea-demo/tea-demo.md)
+pass, each item has an outcome that a critic accepted, and the checks of
+`tests/governance/tea_demo_source.rs` pass (CORE-1, CORE-8, COMP-1, COMP-2, COMP-6, COMP-11,
+KEYMAP-5).
 
 ## Open items
 

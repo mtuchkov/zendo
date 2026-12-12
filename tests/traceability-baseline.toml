@@ -1,4 +1,4 @@
-# The gaps that tests/traceability.rs finds (AGENTS.md, Tests). Each number is the exact count:
+# The gaps that tests/governance/traceability.rs finds (AGENTS.md, Tests). Each number is the exact count:
 # a new gap fails the check, and a closed gap fails it until its number here goes down.
 
 # Architecturally significant requirements of implemented specifications without a test.

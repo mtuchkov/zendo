@@ -54,7 +54,7 @@ review:
 - Write the front matter with `hash: ""` first. Then get the hash with
   `sh .skills/zendo-book-reviewer/scripts/hash.sh <file>` and put it in. The hash covers the whole
   file with an empty `hash` field, so any later edit fails the test.
-- Then run `cargo test --test book_review`. It must pass.
+- Then run `cargo test --test governance book_review`. It must pass.
 
 ## Report
 
