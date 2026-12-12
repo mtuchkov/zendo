@@ -1,5 +1,5 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::Terminal;

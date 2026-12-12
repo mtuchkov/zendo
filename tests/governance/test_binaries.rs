@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 /// The folders of `tests/` that are a test program, with a `main.rs`. The list only grows: a new
 /// program goes into it, and a folder with no `main.rs` (`common`, `snapshots`) is no program.
-const PROGRAMS: [&str; 8] = ["chat", "code_nav", "editor", "evidence", "find", "governance", "tree_worktrees", "ui_panes"];
+const PROGRAMS: [&str; 9] = ["chat", "code_nav", "editor", "evidence", "find", "governance", "sessions_term", "tree_worktrees", "ui_panes"];
 
 /// The programs that stay alone: `lsp_end_all` ends every language server of its process,
 /// `project_structure` is the quick check of the pre-commit hook, `write_mode_copies` sets the
@@ -16,11 +16,8 @@ const ALONE: [&str; 4] = ["lsp_end_all", "project_structure", "write_mode_copies
 
 /// The files that Refactor 1.3 still moves into a program. The list only shrinks: a file that moves
 /// or goes leaves it in the same change.
-const TO_MOVE: [&str; 21] = [
-    "activity", "attention", "background", "cli_messages", "core_messages", "dev_scripts",
-    "doctor_fix", "handoff", "links_terminal", "mcp", "program_terminal", "session_input",
-    "session_names", "sessions", "tea_demo_terminal", "telemetry", "terminal", "terminal_mouse",
-    "terminal_output", "usage", "user_config",
+const TO_MOVE: [&str; 6] = [
+    "dev_scripts", "doctor_fix", "mcp", "telemetry", "usage", "user_config",
 ];
 
 /// The stems of the `.rs` files at the top of `tests/`.

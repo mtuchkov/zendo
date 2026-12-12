@@ -5,7 +5,7 @@
 //! under `cargo test`, the mock agents of the tests of this file are all under it: there the
 //! tests run one at a time (`#[serial]`).
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;

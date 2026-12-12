@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
-mod common;
+use crate::common;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 
@@ -340,7 +340,7 @@ fn a_panic_of_another_thread_leaves_the_screen_to_the_loop() {
 #[test]
 fn zendo_arms_the_guard_of_the_terminal() {
     let order = ["ratatui::init();", "zendo::runtime::terminal::Restore::arm();", "zendo::runtime::terminal::terminal_on();"];
-    for (name, text) in [("src/main.rs", include_str!("../src/main.rs")), ("src/bin/zendo-mock-panic/main.rs", include_str!("../src/bin/zendo-mock-panic/main.rs"))] {
+    for (name, text) in [("src/main.rs", include_str!("../../src/main.rs")), ("src/bin/zendo-mock-panic/main.rs", include_str!("../../src/bin/zendo-mock-panic/main.rs"))] {
         let code: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.starts_with("//") && !line.is_empty()).collect();
         let at = code.iter().position(|line| line.ends_with(order[0])).unwrap_or_else(|| panic!("{name} takes the terminal"));
         assert!(code[at + 1].ends_with(order[1]) && code[at + 2].ends_with(order[2]), "{name}: {:?}", &code[at..at + 3]);
@@ -350,10 +350,10 @@ fn zendo_arms_the_guard_of_the_terminal() {
         assert_eq!(code.iter().filter(|line| line.contains("drop(restore)")).count(), 1, "{name} drops the guard once");
     }
     // In zendo the guard lives until the loop ended: the one `drop` comes after `run`.
-    let main: Vec<&str> = include_str!("../src/main.rs").lines().map(str::trim).collect();
+    let main: Vec<&str> = include_str!("../../src/main.rs").lines().map(str::trim).collect();
     let (run, drop) = (main.iter().position(|line| line.contains("zendo::runtime::terminal::run(") && line.ends_with(".await;")), main.iter().position(|line| *line == "drop(restore);"));
     assert!(run.is_some() && drop.is_some_and(|drop| Some(drop) > run), "the loop at the line {run:?}, the drop of the guard at {drop:?}");
-    assert!(!include_str!("../src/runtime/terminal_panic.rs").contains("env::var"), "the guard reads no variable of the environment");
+    assert!(!include_str!("../../src/runtime/terminal_panic.rs").contains("env::var"), "the guard reads no variable of the environment");
 }
 
 // FAIL-8 (S81-1, S81-9, S81-10): a panic of the loop while the writer of the frames is blocked in

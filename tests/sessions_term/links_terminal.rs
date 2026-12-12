@@ -2,7 +2,6 @@
 //! runs in a pseudo-terminal with the mock agent, and the test writes the SGR mouse reports that a
 //! terminal sends for a click, as the terminal of the user does. The other link tests give the
 //! core mouse messages; this one goes through the input parser, the hit map and the executor.
-#![cfg(target_os = "linux")]
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
