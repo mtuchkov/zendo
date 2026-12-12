@@ -71,7 +71,7 @@ fn scan_align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
 
     // BUDGET-1, NOTE-28: the far look with its index gives the answer of a scan of the source.
     #[test]
@@ -82,7 +82,7 @@ proptest::proptest! {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
 
     // BUDGET-1: the source of shown chars at growing places, with pointers that move forward, is
     // `to_source` of each.

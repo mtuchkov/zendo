@@ -140,6 +140,13 @@ impl Writes {
         self.on_way.drain(..older).find(|(n, _)| *n == number).map(|(_, cells)| cells)
     }
 
+    /// A frame that the loop built waits for the report of its write: its report still wakes the
+    /// loop. A test waits for a loop that has nothing on its way (ASYNC-1).
+    #[cfg(test)]
+    pub(super) fn on_way(&self) -> bool {
+        !self.on_way.is_empty()
+    }
+
     /// The message of a write that shows the frame after messages `shows`: the core hears once
     /// of each newer one (FRAME-7); a frame of an animation shows nothing newer and calls no
     /// `update` (VIEW-10).

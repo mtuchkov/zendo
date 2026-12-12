@@ -47,7 +47,7 @@ fn the_rings_of_two_documents_are_apart() {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 500, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 500, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
 
     // DOC-30 (A6b windows), A6W-5: each window that the ring keeps reads as its text, the windows
     // that it keeps are the newest, an empty text keeps none, and the buffer never grows past the

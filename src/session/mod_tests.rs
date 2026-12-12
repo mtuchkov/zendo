@@ -124,10 +124,12 @@ fn pending(pid: u32) -> u64 {
 }
 
 /// The process `pid` is gone, or a kill waits for it: a kill that the end sent has landed (see
-/// `pending`).
+/// `pending`). A killed process goes one way only: alive with the kill waiting, a zombie with the
+/// kill waiting, then reaped and gone. So the kill is looked at first and the end second: in the
+/// other order, a process that its new parent reaps between the two looks is neither.
 fn killed(pid: u32) -> bool {
     const KILL: u64 = 1 << (9 - 1);
-    gone(pid) || pending(pid) & KILL != 0
+    pending(pid) & KILL != 0 || gone(pid)
 }
 
 /// A terminal whose shell ignores the hang-up and keeps a loop running; its pid.
@@ -211,9 +213,9 @@ fn ignores_the_hang_up(pid: u32) -> bool {
 
 /// The process `pid` is there, not a zombie, and no signal that would end it waits for it: the
 /// signals of the end are sent before it returns, so one that the end sent shows at once (see
-/// `pending`).
+/// `pending`). The signals are looked at before the end, for the reason of `killed`.
 fn alive(pid: u32) -> bool {
-    !gone(pid) && pending(pid) == 0
+    pending(pid) == 0 && !gone(pid)
 }
 
 // SESSIONS-19 (S81-100): the end does not kill the group of a program that its waiter reaped: an
