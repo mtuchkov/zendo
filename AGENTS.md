@@ -192,11 +192,11 @@ zendo is built as a core that decides and a runtime that does
   - WHERE a test checks a bound on the time of a run, the test shall run the timed work at most
     three times, one after the other, and shall pass at the first run within the bound.
 - The agent shall verify each change with `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc`.
-- The `dev` and `test` builds have no debug information (`[profile.dev]` in `Cargo.toml`): the
-  build folder of a full check is 7 GB in place of 30 to 40 GB, and the link of the test programs
-  does not stall when the disk is nearly full. The trace of a failed test then has no line
-  numbers. IF the agent needs the line numbers of a failed test, THEN the agent shall build that
-  test again with `CARGO_PROFILE_DEV_DEBUG=1` in the environment, and shall not change the
+- The `dev` and `test` builds keep only the line tables of the debug information
+  (`debug = "line-tables-only"` in `[profile.dev]` of `Cargo.toml`): the trace of a failed test
+  has its line numbers, and the build folder of a clean full check is about 3 GB. IF the agent
+  needs the full debug information of a test, such as for a debugger, THEN the agent shall build
+  that test again with `CARGO_PROFILE_DEV_DEBUG=2` in the environment, and shall not change the
   profile.
 - IF a test cannot run in parallel, THEN the agent shall mark it with `#[serial]` of the crate
   `serial_test`, so that it runs sequentially, and shall state the reason in a comment at the test.
