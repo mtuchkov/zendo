@@ -159,9 +159,11 @@ fn fed(bytes: &[u8], (screen, last): (&Shared, &Mutex<Instant>), answers: &Input
 }
 
 /// The bytes go to the screen, and `stamp` sets the time of the output before the lock of the
-/// screen goes: a thread that sees the bytes on the screen sees their time too, so the snapshots of
-/// `Sessions::screens`, which skip a screen whose time did not change, never hide them (TERM-78).
-/// The answers to the queries of the program come back.
+/// screen goes: a thread that sees the bytes on the screen sees their time too, so the next
+/// snapshot of `Sessions::screens`, which skips a screen whose time did not change, has them. The
+/// loop gets them either way, with the wake that follows; a test that reads the screen and then
+/// draws needs this order (`tests/terminal_mouse.rs`, TERM-46). The answers to the queries of the
+/// program come back.
 fn shown(bytes: &[u8], screen: &Shared, stamp: impl FnOnce()) -> Vec<u8> {
     let mut p = screen.lock_for_output();
     p.process(bytes);
