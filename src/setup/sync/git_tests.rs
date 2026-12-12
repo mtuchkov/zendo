@@ -292,15 +292,16 @@ fn a_new_note_that_goes_away_during_the_sync_does_not_fail_it() {
 }
 
 // NOTESREP-2 (B4B-12): the changed paths together are longer than the arguments of a program may
-// be (`ARG_MAX`, 2 MB on Linux). The sync commits them all.
+// be (`ARG_MAX`, 2 MB on Linux, 1 MB on macOS). The sync commits them all. Each path stays below
+// the longest path of macOS, 1024 bytes.
 #[test]
 fn many_long_names_do_not_stop_the_sync() {
     let (base, repo, locks) = notes_repo("long-names");
     let dir = repo.join("a");
-    let deep: PathBuf = ["d", "e", "f"].iter().map(|c| c.repeat(250)).collect();
+    let deep: PathBuf = ["d", "e", "f"].iter().map(|c| c.repeat(200)).collect();
     let folder = repo.join("a/~").join(deep);
     std::fs::create_dir_all(&folder).unwrap();
-    let names: Vec<String> = (0..2400).map(|n| format!("{n:04}-{}.md", "n".repeat(150))).collect();
+    let names: Vec<String> = (0..3000).map(|n| format!("{n:04}-{}.md", "n".repeat(150))).collect();
     names.iter().for_each(|name| std::fs::write(folder.join(name), name).unwrap());
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     let files = git(&repo, &["ls-files"], crate::testing::waits::WITHIN).unwrap();
@@ -324,6 +325,9 @@ fn an_empty_folder_is_nothing_to_commit() {
 // NOTESREP-20, NOTESREP-16, NOTESREP-18 (answer of the user of 2026-12-08 on B4B-1): zendo ends its own git at
 // the time limit while a hook runs, and the git leaves `.git/index.lock`. The next interval removes
 // that lock and commits.
+// The lock goes only where zendo sees the processes of the system in `/proc`: on macOS it stays
+// (B4B-210, `with_no_processes_to_see_the_lock_stays_and_the_status_names_it`).
+#[cfg(target_os = "linux")]
 #[test]
 fn the_lock_of_a_git_that_zendo_ends_goes_at_the_next_interval() {
     let (base, repo, locks) = notes_repo("killed-lock");
@@ -393,6 +397,9 @@ fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
 
 // NOTESREP-20, NOTESREP-21, NOTESREP-16, FAIL-1 (B4B-201): zendo ended its own commit and recorded its lock, and a live
 // process has the lock open. The lock stays while it does; then the next interval removes it.
+// The lock goes only where zendo sees the processes of the system in `/proc`: on macOS it stays
+// (B4B-210, `with_no_processes_to_see_the_lock_stays_and_the_status_names_it`).
+#[cfg(target_os = "linux")]
 #[test]
 #[ignore = "fails on the GitHub runner: issue #70"]
 fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
@@ -474,6 +481,9 @@ fn with_no_processes_to_see_the_lock_stays_and_the_status_names_it() {
 // and a git of the user runs in the repo with no open file of the lock (as a commit that waits
 // for its editor after its own write of the index). The lock stays while that git runs; then the
 // next interval removes it.
+// The lock goes only where zendo sees the processes of the system in `/proc`: on macOS it stays
+// (B4B-210, `with_no_processes_to_see_the_lock_stays_and_the_status_names_it`).
+#[cfg(target_os = "linux")]
 #[test]
 fn a_lock_stays_while_a_git_of_the_user_runs_in_the_repo() {
     let (base, repo, locks) = a_lock_that_zendo_left("live-git");
