@@ -1,7 +1,7 @@
 //! `zendo board watch --session N`: the messages and posts of a session, one JSON line each, for
 //! the Monitor tool of Claude Code (BOARD-20 to BOARD-24, BOARD-27).
 
-use super::{How, Journal, Kind, Msg, State, now_ms, post_json};
+use super::{How, Journal, Kind, Msg, State, post_json};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::io::Write;
@@ -96,7 +96,7 @@ impl Watch {
         for m in st.taken_as(&self.repo, me, How::Watched).into_iter().filter(|m| seen.msgs.insert(m.id.clone())) {
             print(out, &message(m))?;
         }
-        let now = now_ms();
+        let now = self.journal.now();
         for p in st.live_posts().filter(|p| seen.posts.insert(p.post.id.clone())) {
             print(out, &json!({ "event": "post", "post": post_json(p, Some(now), now) }))?;
         }
