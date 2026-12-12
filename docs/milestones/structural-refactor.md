@@ -1,7 +1,7 @@
 ---
 status: "draft"
 date: "2026-12-11"
-version: "0.163.11"
+version: "0.163.12"
 parent: "tea-architecture.md"
 spec: "../zendo/internals/internals.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
@@ -42,16 +42,20 @@ Out of scope, each in a milestone of its own:
 ## Differences from issue #177
 
 **The number of test programs.** Issue #177 asks for 1 to 3 programs. This milestone plans 13: one
-program for each area keeps the build of one test short in the loop of test-driven development, and
-`write_mode_copies` (a global allocator) and `zz_scan` (a manual benchmark) stay alone. Refactor 1.0
-(#182) measures the three counts and fills in this table. Until then the count is pending
-measurement.
+for each area, and `write_mode_copies` (a global allocator) and `zz_scan` (a manual benchmark)
+stay alone. Refactor 1.0 (#182) measured seconds on 64 cores; a full run is a clean build and its
+tests (62 s):
 
-| Programs | One test after an edit of its file | After an edit of `tests/common` | Full run | `target/` |
-| -------- | ---------------------------------- | ------------------------------- | -------- | --------- |
-| 133      | Pending measurement                | Pending measurement             | Pending  | Pending   |
-| 1 to 3   | Pending measurement                | Pending measurement             | Pending  | Pending   |
-| 13       | Pending measurement                | Pending measurement             | Pending  | Pending   |
+| Programs | One test | `tests/common` | Pre-commit | Full, `debug = 0` | `target/`, GB | Full, `line-tables-only` | `target/`, GB |
+| -------- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 133      | 2.7  | 8.6  | 0.7  | 117  | 7.6  | 127  | 16   |
+| 3 + 2    | 10.7 | 10.8 | 2.3  | 114  | 1.2  | 118  | 2.1  |
+| 13       | 4.1  | 4.7  | 0.7  | 113  | 1.7  | 119  | 3.0  |
+
+Recommended: the 13 programs, faster than 3 for one test, plus `lsp_end_all` alone: under
+`cargo test` it stops the language servers of its whole program. `project_structure` stays alone
+(2.3 s inside `governance`). `target/` stays below 10 GB, so `debug = "line-tables-only"` comes
+back.
 
 **The grouping of `Msg` and `Cmd`.** Issue #177 groups the variants by their kind: `Input`, `Disk`,
 `Service`. This milestone groups them by the component that owns them, as `Msg::Lsp`, `Msg::Large`,
@@ -109,7 +113,7 @@ item has an issue: the layout in `step.rs` (#160), the features of `tokio`, the 
 | Does the grouping of `Msg` and `Cmd` by owner need a decision record of its own? Default: no; this document names the difference and points to ADR 0028. | Phase 2 | User |
 | The two temporary requirements have no ID. Default: none; the test of the fallback names this document. | Refactor 2.0 | User |
 | How long the list of the top-level files of `tests/` stays. Default: the condition of the table. | Phase 1 | User |
-| The number of test programs. | Phase 1 | Refactor 1.0 (#182) |
+| The number of test programs. | Phase 1 | User |
 
 ## Completion record
 
