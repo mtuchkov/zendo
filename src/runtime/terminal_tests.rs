@@ -434,6 +434,10 @@ fn no_timer_before_the_minute(after: Instant, settled: bool) -> bool {
     waits_so_with(after, settled, |_, at| to_end > Duration::from_secs(2) && at + Duration::from_secs(1) >= Instant::now() + to_end)
 }
 
+/// The bound on the mean time of a write of 50 ms of the slow terminal, in microseconds: macOS
+/// wakes a sleep late on a busy runner (the macOS probe of #202 saw means of 87 to 197 ms).
+const WRITE_BOUND: f64 = if cfg!(target_os = "macos") { 400_000.0 } else { 150_000.0 };
+
 // BUDGET-2, FRAME-5, FRAME-9: with a terminal that takes 50 ms for each write, the time of a cycle
 // is the time of the core to the filled buffer, not the write; the 50 ms of each write are in
 // their own measurement, the digest of the writes. The quit comes after the frame of the key, so
@@ -476,7 +480,7 @@ async fn a_slow_terminal_is_not_in_the_budget() {
         assert_eq!(centroids.iter().map(|(_, count)| count).sum::<u64>(), counted, "the centroids hold each write: {digests:?}");
         let means: Vec<f64> = centroids.iter().map(|(mean, _)| *mean).collect();
         assert!(!means.is_empty() && means.iter().all(|mean| *mean >= 50_000.0), "the writes are in their own measurement: {digests:?}");
-        let fast = cycles.iter().all(|micros| *micros < 50_000) && means.iter().all(|mean| *mean < 150_000.0);
+        let fast = cycles.iter().all(|micros| *micros < 50_000) && means.iter().all(|mean| *mean < WRITE_BOUND);
         fast.then_some(()).ok_or_else(|| format!("no cycle has the write: {cycles:?}; the writes take their time: {means:?}"))
     })
     .await;
