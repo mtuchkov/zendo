@@ -77,9 +77,10 @@ Accepted by the user on 2026-11-17:
 
 ## Verification
 
-- The tests of `src/runtime/find/mod_tests.rs`, `tests/find_search.rs` and `tests/find_modes.rs`:
-  `typing_does_not_wait_for_the_search`, `a_late_result_of_an_old_query_does_not_show`,
-  `one_search_fills_every_mode`, `a_changed_file_is_found_without_a_new_open`.
+- The tests of `src/runtime/find/mod_tests.rs`, `tests/find/find_search.rs` and
+  `tests/find/find_modes.rs`: `typing_does_not_wait_for_the_search`,
+  `a_late_result_of_an_old_query_does_not_show`, `one_search_fills_every_mode`,
+  `a_changed_file_is_found_without_a_new_open`.
 - A benchmark of the implementation on 2026-11-17, release build, 2 cores, files in the page cache:
 
 | Measure | code10k | docs10k | vscode |

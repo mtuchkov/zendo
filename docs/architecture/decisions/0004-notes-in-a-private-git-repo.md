@@ -43,5 +43,5 @@ files.
 
 ## Verification
 
-The tests in `src/sync.rs` with a bare remote and two clones, and `tests/notes_repo.rs` with the
-mock agent.
+The tests in `src/sync.rs` with a bare remote and two clones, and `tests/editor/notes_repo.rs` with
+the mock agent.

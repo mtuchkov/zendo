@@ -52,8 +52,8 @@ only clock.
 
 ### Acceptance tests
 
-The tests are in `tests/board.rs`, with the mock agent. Two repositories and the journal are in a
-folder of the test.
+The tests are in `tests/chat/board.rs`, with the mock agent. Two repositories and the journal are in
+a folder of the test.
 
 **`an_expired_lease_shows_its_age`** (mock agent; verifies BOARD-31, BOARD-32)
 
@@ -87,5 +87,5 @@ folder of the test.
 | BOARD-35 | Event      | When the author of a tombstoned post gets its next question, the system shall add to its context the post, the tombstone and the session that set it. | Design |
 
 Tests of the detailed requirements: `a_post_without_a_known_process_renews` (BOARD-18) in
-`tests/board.rs`; a unit test of the journal for a renewal and a tombstone at the same time
+`tests/chat/board.rs`; a unit test of the journal for a renewal and a tombstone at the same time
 (BOARD-34). BOARD-30 and BOARD-35 have their tests above.

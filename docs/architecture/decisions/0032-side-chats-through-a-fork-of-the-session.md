@@ -65,6 +65,6 @@ the session of the copy when the side chat closes.
 
 ## Verification
 
-The acceptance tests of [Side chats](../../zendo/side-chats.md) in `tests/side_chats.rs` with the mock
+The acceptance tests of [Side chats](../../zendo/side-chats.md) in `tests/chat/side_chats.rs` with the mock
 agent; a check with real Claude and real Codex: a side chat answers from the history of the thread,
 the thread does not change, and an asked edit gets *no*.

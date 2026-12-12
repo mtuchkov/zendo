@@ -48,7 +48,7 @@ default of the agent.
 ### Acceptance tests
 
 **`zendo_sets_the_model_and_the_effort_when_the_agent_has_no_command`** (mock agent; verifies
-AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6) in `tests/chat_flows.rs`
+AGENTSET-1, AGENTSET-3, AGENTSET-4, AGENTSET-6) in `tests/chat/chat_flows.rs`
 
 - Given the mock agent, which offers the settings `model` and `reasoning_effort`, lists no command
   for them, and refuses the model `broken`.

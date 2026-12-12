@@ -7,34 +7,27 @@ use std::path::{Path, PathBuf};
 
 /// The folders of `tests/` that are a test program, with a `main.rs`. The list only grows: a new
 /// program goes into it, and a folder with no `main.rs` (`common`, `snapshots`) is no program.
-const PROGRAMS: [&str; 2] = ["evidence", "governance"];
+const PROGRAMS: [&str; 6] = ["chat", "code_nav", "editor", "evidence", "find", "governance"];
 
 /// The programs that stay alone: `lsp_end_all` ends every language server of its process,
 /// `project_structure` is the quick check of the pre-commit hook, `write_mode_copies` sets the
 /// global allocator, and `zz_scan` is a manual benchmark.
 const ALONE: [&str; 4] = ["lsp_end_all", "project_structure", "write_mode_copies", "zz_scan"];
 
-/// The files that Refactor 1.2 and 1.3 still move into a program. The list only shrinks: a file that
-/// moves or goes leaves it in the same change.
-const TO_MOVE: [&str; 111] = [
-    "acp_mock", "active_panel", "activity", "agent_env", "agent_names", "annotations",
-    "attention", "background", "board", "box_keys", "branch", "chat_flows", "chat_history",
-    "chat_queue", "chat_tools", "chip_view", "cli_messages", "code_comments", "code_hover",
-    "code_keys", "code_navigation", "code_search", "codex_hooks", "core_messages", "decoration",
-    "delta_pane", "dev_scripts", "doc_tabs", "doctor_fix", "document_text", "driver_draw",
-    "file_watch", "find", "find_code", "find_list", "find_modes", "find_pages", "find_rules",
-    "find_search", "find_selection", "find_sort", "float", "fonts_tip", "forks", "handoff",
-    "help_keys", "history", "interactivity", "jumps", "key_change", "key_hints", "keymap_cli",
-    "keymap_hints", "language_servers", "layout", "links", "links_terminal", "lofi",
-    "lsp_client", "mcp", "new_note", "note_to_spec", "notes_repo", "page_moves", "pane_click",
-    "pane_drag", "program_terminal", "read_window_marks", "rename", "responsiveness",
-    "selection_keys", "session_input", "session_names", "sessions", "side_chats", "side_panels",
-    "start", "tab_waits", "table_selection", "tea_demo_terminal", "telemetry", "templates",
-    "terminal", "terminal_mouse", "terminal_output", "text_input", "tips", "transcript_follow",
-    "transcript_frames", "transcript_selection", "tree_fold", "tree_open", "tree_scroll",
-    "tree_start", "tree_text", "tree_views", "ui_flows", "undo", "upgrade_button", "usage",
-    "user_config", "view", "wakes", "watch_limit", "work", "worktree", "worktree_base",
-    "worktree_moves", "worktree_submodules", "write_conflicts", "write_keys",
+/// The files that Refactor 1.3 still moves into a program. The list only shrinks: a file that moves
+/// or goes leaves it in the same change.
+const TO_MOVE: [&str; 64] = [
+    "active_panel", "activity", "attention", "background", "box_keys", "branch", "cli_messages",
+    "core_messages", "dev_scripts", "doc_tabs", "doctor_fix", "driver_draw", "file_watch",
+    "fonts_tip", "forks", "handoff", "help_keys", "interactivity", "jumps", "key_change",
+    "key_hints", "keymap_cli", "keymap_hints", "layout", "links", "links_terminal", "lofi",
+    "mcp", "page_moves", "pane_click", "pane_drag", "program_terminal", "rename",
+    "responsiveness", "session_input", "session_names", "sessions", "side_panels", "start",
+    "tab_waits", "tea_demo_terminal", "telemetry", "terminal", "terminal_mouse",
+    "terminal_output", "tips", "tree_fold", "tree_open", "tree_scroll", "tree_start",
+    "tree_text", "tree_views", "ui_flows", "upgrade_button", "usage", "user_config", "view",
+    "wakes", "watch_limit", "work", "worktree", "worktree_base", "worktree_moves",
+    "worktree_submodules",
 ];
 
 /// The stems of the `.rs` files at the top of `tests/`.
@@ -67,6 +60,11 @@ fn unknown_programs(tests: &Path, known: &[&str]) -> Vec<String> {
     found
 }
 
+/// The programs of `known` that have no `main.rs` in a folder of their own in `tests`.
+fn missing_programs(tests: &Path, known: &[&str]) -> Vec<String> {
+    known.iter().filter(|p| !tests.join(p).join("main.rs").is_file()).map(|p| (*p).to_string()).collect()
+}
+
 /// The `.rs` files of the program folder `program`, its children too, that no file of the folder
 /// declares with `mod <name>;` or `#[path = "..."]`. `main.rs` is the root of the program.
 fn undeclared(program: &Path) -> Vec<PathBuf> {
@@ -88,7 +86,8 @@ fn undeclared(program: &Path) -> Vec<PathBuf> {
 
 /// The `.rs` files of `dir` and of its child folders.
 fn rs_files(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).flat_map(|p| if p.is_dir() { rs_files(&p) } else { vec![p] }).filter(|p| p.extension().is_some_and(|x| x == "rs")).collect()
+    let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}; a program of PROGRAMS needs its folder tests/<program>/ with a main.rs", dir.display()));
+    entries.flatten().map(|e| e.path()).flat_map(|p| if p.is_dir() { rs_files(&p) } else { vec![p] }).filter(|p| p.extension().is_some_and(|x| x == "rs")).collect()
 }
 
 /// A module that a file declares: the file of its `#[path]`, or its name.
@@ -196,6 +195,21 @@ fn an_unlisted_program_folder_is_found() {
 fn each_program_folder_of_tests_is_listed() {
     let new = unknown_programs(&tests_dir(), &PROGRAMS);
     assert!(new.is_empty(), "folders of tests/ with a main.rs that are not in PROGRAMS of tests/governance/test_binaries.rs: add each to PROGRAMS (the list only grows), or move its files into a module of a listed program: {new:?}");
+}
+
+// Issue #183: a program of the list with no folder, or with a folder that has no `main.rs`, is
+// found; a program with a `main.rs` is not.
+#[test]
+fn a_listed_program_with_no_main_rs_is_found() {
+    let dir = fixture("missing", &[("known/main.rs", ""), ("empty/a.rs", "")]);
+    assert_eq!(missing_programs(&dir, &["known", "empty", "gone"]), ["empty", "gone"]);
+}
+
+// Issue #183: each program of the list `PROGRAMS` has its folder in `tests/` with a `main.rs`.
+#[test]
+fn each_listed_program_has_a_main_rs() {
+    let missing = missing_programs(&tests_dir(), &PROGRAMS);
+    assert!(missing.is_empty(), "programs of PROGRAMS in tests/governance/test_binaries.rs with no tests/<program>/main.rs: a program needs its folder with a main.rs: {missing:?}");
 }
 
 // Issue #183: a file of a program that no `mod` line and no `#[path]` declares is found, also in a

@@ -99,4 +99,4 @@ Tests that verify detailed requirements: `dropped_files_are_paths_and_nothing_el
 `the_cursor_moves_and_selects_in_the_transcript` and `tab_goes_to_the_transcript_to_select_copy_and_add` (CLAUDE-29),
 `the_first_tab_goes_to_the_sister_pane_of_the_chat` (CLAUDE-36), `at_adds_a_file_chip_that_moves_and_goes_as_one`
 (CLAUDE-22, CLAUDE-23), `a_question_while_the_agent_answers_waits_in_the_queue` (CLAUDE-66) and
-`esc_stops_and_puts_the_queue_back_in_the_input` (CLAUDE-34) in `tests/chat_queue.rs`.
+`esc_stops_and_puts_the_queue_back_in_the_input` (CLAUDE-34) in `tests/chat/chat_queue.rs`.

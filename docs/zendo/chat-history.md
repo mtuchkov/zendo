@@ -73,6 +73,6 @@ Tests: `up_and_down_go_through_the_messages_of_the_session` (HISTORY-1, HISTORY-
 (HISTORY-8, HISTORY-9), `new_waits_for_the_turn_end`,
 `a_question_behind_a_queued_new_is_the_first_of_the_new_thread` and
 `a_queued_new_goes_back_into_the_input_as_new` (HISTORY-10) and `new_does_not_go_to_claude_code`
-(HISTORY-11) in `tests/chat_history.rs`; the unit tests of
+(HISTORY-11) in `tests/chat/chat_history.rs`; the unit tests of
 the history in `src/setup/history_tests.rs` (HISTORY-2, HISTORY-3, HISTORY-4, HISTORY-7) and of
 the arrows and the chips in `src/app/composer_tests.rs` (HISTORY-5, HISTORY-6, HISTORY-7).
