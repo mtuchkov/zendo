@@ -99,3 +99,25 @@ fn the_look_starts_from_the_folder_that_the_load_read() {
     assert_eq!(read_stamp(&dir.join("other")), None, "another folder: no stamp");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// NOTE-21: an app that starts while the first app of the process loads the syntaxes highlights
+// with the languages of the config of the first, not with the syntaxes of zendo that a draw before
+// the install takes: the install in the middle of a draw left a code block with no colors. The
+// syntaxes are global to the process: nextest runs each test in a process of its own.
+#[test]
+fn a_later_init_returns_with_the_syntaxes_of_the_first() {
+    let dir = crate::runtime::test_folder::own(std::env::temp_dir().join(format!("zendo-syntax-init-{}", crate::runtime::test_folder::tag())));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let ruby = Config { languages: Some(vec!["ruby".into()]), ..Config::default() };
+    let first = {
+        let dir = dir.clone();
+        std::thread::spawn(move || init(Some(&ruby), &dir))
+    };
+    crate::testing::waits::wait_until("the first init takes the setup", || SETUP.lock().unwrap_or_else(|e| e.into_inner()).is_some());
+    init(None, &dir);
+    let on = crate::text::syntaxes::engine().on.clone();
+    first.join().unwrap();
+    assert!(on.contains("Ruby") && !on.contains("Rust"), "a later init returns with the syntaxes of the first: {on:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
