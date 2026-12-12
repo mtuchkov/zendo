@@ -42,6 +42,7 @@ The color is the background of the active tab, and the ink of a tab that is not 
 | TABS-22 | Ubiquitous | The system shall show a tab of a file in the checkout of the session that git ignores, or of a file of a submodule, in the foreign color of the theme: as its background while the tab is active, as its ink while it is not. | User, 2026-12-10 |
 | TABS-23 | Ubiquitous | The system shall define a foreign color in each theme, other than the danger color. | User, 2026-12-10 |
 
-Tests that verify detailed requirements are in `tests/doc_tabs.rs`, `src/core/ui/theme_tests.rs`,
-`src/core/ui/tab_row_tests.rs`, `src/core/tabs_whose_tests.rs`, `src/core/app/tab_colors_tests.rs`
-and `src/runtime/tab_whose_tests.rs`; each test names its requirements.
+Tests that verify detailed requirements are in `tests/tree_worktrees/doc_tabs.rs`,
+`src/core/ui/theme_tests.rs`, `src/core/ui/tab_row_tests.rs`, `src/core/tabs_whose_tests.rs`,
+`src/core/app/tab_colors_tests.rs` and `src/runtime/tab_whose_tests.rs`; each test names its
+requirements.

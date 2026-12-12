@@ -82,10 +82,10 @@ The second option is chosen.
 
 ## Verification
 
-- `tests/session_input.rs`: a text and a chip typed in session 0 stay there when the user goes to
-  session 1 and back; session 1 starts empty (CLAUDE-43, CLAUDE-44).
-- `tests/session_input.rs`: a draft comes back after a new `App` on the same repository; a chip of
-  a gone file shows in red (CLAUDE-45, CLAUDE-46).
+- `tests/sessions_term/session_input.rs`: a text and a chip typed in session 0 stay there when the
+  user goes to session 1 and back; session 1 starts empty (CLAUDE-43, CLAUDE-44).
+- `tests/sessions_term/session_input.rs`: a draft comes back after a new `App` on the same
+  repository; a chip of a gone file shows in red (CLAUDE-45, CLAUDE-46).
 - `src/app/chat_pane_tests.rs`: the save and the load of the drafts; the drafts are due 2 s after
   the last change; the name of an image pasted in session 0 labels its chip, and the queue of
   session 0 goes into its input, while session 1 is active (CLAUDE-47).

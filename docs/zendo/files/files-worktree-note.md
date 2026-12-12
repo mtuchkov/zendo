@@ -45,7 +45,7 @@ up, such as Terminal.app, the key is up when its auto-repeat stops.
 
 ### Acceptance tests
 
-The tests are in `tests/worktree.rs`.
+The tests are in `tests/tree_worktrees/worktree.rs`.
 
 **`a_question_names_the_document_of_its_session`** (mock agent; verifies FILES-38)
 
@@ -76,7 +76,7 @@ The tests are in `tests/worktree.rs`.
 | FILES-48 | Unwanted   | If the open document does not exist in the version that the action `read.peek_main` or `read.peek_disk` shows, then the system shall say so in the note pane. | Design |
 | FILES-49 | Event      | When the user saves a new note while an agent session is active, the system shall save it in the notes folder of the checkout of that session, or in the notes repo where the user turned it on (NOTESREP-1). | User, 2026-11-15 |
 
-Tests that verify detailed requirements, in `tests/worktree.rs`:
+Tests that verify detailed requirements, in `tests/tree_worktrees/worktree.rs`:
 `choosing_a_session_shows_its_version_of_the_document` (FILES-42),
 `a_new_note_is_saved_in_the_checkout_of_the_session` and
 `a_new_note_of_a_notes_repo_stays_in_the_notes_repo` (FILES-49),

@@ -71,7 +71,7 @@ The user chose the third option on 2026-11-18.
   `src/agent/api/`, and the mock `claude` of `tests/common/claude.rs` for the names, the titles and
   the key hints.
 - `the_tree_is_read_only_around_commands` (BG-13), `a_group_runs_while_its_leader_runs` (BG-10,
-  BG-14), and the tests of `tests/background.rs`.
+  BG-14), and the tests of `tests/sessions_term/background.rs`.
 - `the_update_check_asks_github_once_a_day` (CMD-20) and `ssh_accepts_no_new_host_key`.
 - `cargo check --target aarch64-apple-darwin` and `cargo clippy --target aarch64-apple-darwin`.
 - On the machine of the user, auditd shows no SIGKILL from Falcon to zendo.

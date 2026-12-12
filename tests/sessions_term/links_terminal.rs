@@ -143,8 +143,8 @@ fn a_ctrl_click_from_the_terminal_opens_the_links_of_the_transcript() {
     // The ctrl-click opens another address than the plain click, later. The program does not
     // wait for the program of the system, so an open of the plain click could reach the log after
     // this check: the check of LINK-9 that holds is the one of the core with an opener of the test,
-    // `tests/links.rs` `a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection`; this one
-    // shows the path through the terminal.
+    // `tests/ui_panes/links.rs` `a_ctrl_press_on_a_link_of_the_transcript_starts_no_selection`;
+    // this one shows the path through the terminal.
     until("the web address goes to the program of the system", &screen, || opened().contains("https://example.com/faq"));
     assert_eq!(opened(), "https://example.com/faq\n", "only the ctrl-click opens, not the plain click (LINK-9)");
     write(&mut keys, b"i");

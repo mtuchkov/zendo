@@ -34,7 +34,7 @@ worktree changes while the agent works.
 
 ### Acceptance tests
 
-The test is in `tests/worktree.rs`.
+The test is in `tests/tree_worktrees/worktree.rs`.
 
 **`the_worktree_recap_refreshes_every_10_minutes_when_it_changed`** (mock agent, with a test
 clock; verifies FILES-28, FILES-29)

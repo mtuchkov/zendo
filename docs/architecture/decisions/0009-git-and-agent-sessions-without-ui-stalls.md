@@ -73,10 +73,10 @@ Proposal, not yet accepted:
 - `a_large_output_does_not_hang_git` in `src/setup/sync/mod_tests.rs`: about 460 KB of output return
   before the limit.
 - `the_changed_view_reads_git_off_the_ui_thread` and `a_git_error_shows_in_the_changed_view` in
-  `tests/worktree.rs`: a switch of the session returns before git answers, and an error of git
-  shows in the view.
+  `tests/tree_worktrees/worktree.rs`: a switch of the session returns before git answers, and an
+  error of git shows in the view.
 - `the_changed_view_selects_the_open_file_when_git_answers` and
-  `a_reveal_while_git_reads_selects_the_file_in_the_new_rows` in `tests/worktree.rs`: the selection
-  goes to the open file when git answers.
+  `a_reveal_while_git_reads_selects_the_file_in_the_new_rows` in `tests/tree_worktrees/worktree.rs`:
+  the selection goes to the open file when git answers.
 - `replaced_and_forgotten_sessions_are_closed` in `tests/chat/acp_mock.rs`: the mock agent gets
   `session/close` for a replaced and for a forgotten session.

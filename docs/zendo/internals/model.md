@@ -58,7 +58,8 @@ The model is large, so it is a tree of parts: see [Components](components.md).
 
 ### Acceptance tests
 
-**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/view.rs`; verifies MODEL-1)
+**`a_copy_of_the_model_gives_the_same_screen`** (unit test, `tests/ui_panes/view.rs`; verifies
+MODEL-1)
 
 - Given the model at the end of a scenario with an open document, a selection and a chat.
 - When the test copies the model and draws the copy with the same cache and the same time.

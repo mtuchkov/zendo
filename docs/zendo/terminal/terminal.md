@@ -58,7 +58,7 @@ zendo asks first. With `--offline` and with each agent, the `F5` terminal is ava
 
 ### Acceptance tests
 
-The tests are in `tests/terminal.rs`. They put answers with ` ```sh ` blocks into the thread, and use
+The tests are in `tests/sessions_term/terminal.rs`. They put answers with ` ```sh ` blocks into the thread, and use
 `/bin/sh` as the shell. `f5_puts_the_block_into_the_shell_and_does_not_run_it` and
 `a_busy_f5_terminal_opens_a_new_one` in [Shell blocks](shell-blocks.md) also verify TERM-5 and
 TERM-6.
