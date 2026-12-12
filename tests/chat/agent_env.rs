@@ -2,7 +2,7 @@
 //! (docs/zendo/agent-profiles.md): every agent that zendo starts gets the same variables, also in a
 //! worktree whose `.envrc` git ignores.
 
-mod common;
+use crate::common;
 use common::*;
 use std::path::{Path, PathBuf};
 use std::time::Duration;

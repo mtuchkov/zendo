@@ -1,7 +1,7 @@
 //! The selection in the chat transcript: a range of its rows, frozen while the transcript has the
 //! keys (docs/zendo/panes/transcript-selection.md, ADR 0026).
 
-mod common;
+use crate::common;
 use common::*;
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;

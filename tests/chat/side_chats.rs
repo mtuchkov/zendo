@@ -1,7 +1,7 @@
 //! Side chats at the agent level: a copy of a session over ACP (`session/fork`), its read-only mode,
 //! and the *no* to each of its permission requests, against the mock agent.
 
-mod common;
+use crate::common;
 
 use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

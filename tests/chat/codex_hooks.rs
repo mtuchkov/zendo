@@ -1,7 +1,7 @@
 //! The hooks of zendo for Codex in a terminal (docs/zendo/codex-hooks.md): the mock command line in
 //! its Codex mode in the place of `codex`, and a Codex home of each test.
 
-mod common;
+use crate::common;
 use common::*;
 use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;

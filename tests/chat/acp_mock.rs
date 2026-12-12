@@ -1,6 +1,6 @@
 //! The ACP client against the mock agent: prompt, stream, permission, resume.
 
-mod common;
+use crate::common;
 
 use zendo::agent::{self, Cmd, Event};
 use std::path::PathBuf;

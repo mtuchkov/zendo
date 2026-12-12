@@ -1,7 +1,7 @@
 //! The view of the chat transcript follows new output by a scroll to the end, not by a jump
 //! (docs/zendo/panes/transcript-follow.md).
 
-mod common;
+use crate::common;
 use common::*;
 use std::time::Duration;
 use zendo::core::app::wake::{next_wake, timers};

@@ -1,7 +1,7 @@
 //! A frame is no message (VIEW-1, MSG-4, VIEW-10, BUDGET-1): a draw changes nothing that `update`
 //! reads of the transcript, so a click after a frame takes the row that the frame showed
 //! (PANES-46), also while the counts of the rows of a long thread are guesses.
-mod common;
+use crate::common;
 use common::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
