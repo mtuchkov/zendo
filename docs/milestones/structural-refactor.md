@@ -1,0 +1,116 @@
+---
+status: "draft"
+date: "2026-12-11"
+version: "0.163.11"
+parent: "tea-architecture.md"
+spec: "../zendo/internals/internals.md"
+level: "the scope, the temporary behavior, and the acceptance of one milestone"
+note: "From issue #179 and the plan v12 of issue #177. The numbers are from main at 0.163.8 (31f37065). The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes."
+---
+
+# Milestone: the structural refactor
+
+On `main` at 0.163.8, the 714 non-test source files of `src/` were never formatted,
+`src/core/app` holds 160 of them, `tests/` builds 133 test programs, and `step.rs` and `perform.rs`
+find the handler of a message or a command through three chains with a fallback at each end. This
+milestone changes the structure of the code and of the tests, not what the user sees. It comes after
+[the core and the runtime](tea-architecture.md) and keeps its rules
+([ADR 0028](../architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md)).
+
+## Scope
+
+In scope, the phases of the plan of issue #177:
+
+| Phase | What changes | Decision |
+| ----- | ------------ | -------- |
+| 1 | The test programs of `tests/` become one program for each area; a check names the allowed top-level files of `tests/`. | This document |
+| 2 | Each variant of `Msg` and `Cmd` gets one arm of an exhaustive `match`: first a source check of `step.rs` and `perform.rs`, then one component in each pull request. | This document; ADR 0028 |
+| 4 | Formatting with `rustfmt`, and a limit of files in each folder of `src/`. | [ADR 0040](../architecture/decisions/0040-code-size-the-files-of-a-folder-and-formatting.md) |
+| 5 | A CI job on macOS; a version for each release, not for each commit; release binaries and `install.sh`. | [ADR 0041](../architecture/decisions/0041-versions-on-release-tags-and-a-branch-up-to-date-with-main.md) |
+
+Phase 0 is this document and the two decision records.
+
+Out of scope, each in a milestone of its own:
+
+- Phase 3: the IO of the modules that hold a model moves to `src/runtime`, and the runtime calls
+  the core only through `update` and the read-only queries. Two counters of
+  `tests/core-baseline.toml` count what is left. It starts when phase 2 is complete.
+- Phase 6: a Cargo workspace with the crates of the core, the runtime, the demo and the mocks. It
+  starts when both counters of phase 3 are 0 and the user approves the folder `crates/` and its
+  decision record.
+
+## Differences from issue #177
+
+**The number of test programs.** Issue #177 asks for 1 to 3 programs. This milestone plans 13: one
+program for each area keeps the build of one test short in the loop of test-driven development, and
+`write_mode_copies` (a global allocator) and `zz_scan` (a manual benchmark) stay alone. Refactor 1.0
+(#182) measures the three counts and fills in this table. Until then the count is pending
+measurement.
+
+| Programs | One test after an edit of its file | After an edit of `tests/common` | Full run | `target/` |
+| -------- | ---------------------------------- | ------------------------------- | -------- | --------- |
+| 133      | Pending measurement                | Pending measurement             | Pending  | Pending   |
+| 1 to 3   | Pending measurement                | Pending measurement             | Pending  | Pending   |
+| 13       | Pending measurement                | Pending measurement             | Pending  | Pending   |
+
+**The grouping of `Msg` and `Cmd`.** Issue #177 groups the variants by their kind: `Input`, `Disk`,
+`Service`. This milestone groups them by the component that owns them, as `Msg::Lsp`, `Msg::Large`,
+`Cmd::Term` and `Cmd::Find` already do. The message of a parent wraps the message of its child
+(COMP-5), so a group by kind would have to be split again for issue #160. The grouping by owner
+applies ADR 0028.
+
+## Temporary behavior
+
+Today `step.rs` drops a message without a handler in a release build, and a `debug_assert!` stops
+the program in a debug build. From Refactor 2.0, the core gets this fallback:
+
+| ID | Pattern | Requirement | Source |
+| -- | ------- | ----------- | ------ |
+| None | Unwanted | If a message has no handler, then the core shall show a warning in the status bar and shall return a command that writes a line to the log. | Issue #179 |
+| None | Unwanted | If a message has no handler, then the core shall not panic, in a debug build and in a release build, so that unsaved edits stay. | Issue #179 |
+
+The fallback ends when `src/core/app/step.rs` is one exhaustive `match`: the compiler then refuses a
+message without a handler. [The failure default](../zendo/failures.md) gets no new requirement and
+stays at FAIL-8.
+
+These lists exist only during the milestone:
+
+| List | What it holds | Removed when |
+| ---- | ------------- | ------------ |
+| `tests/unformatted-files.txt` | The sorted paths of `src/`, `tests/` and `build.rs` that are not formatted yet. A pull request that moves or splits such a file formats it and deletes its line. | The list is empty: CI then runs `cargo fmt --all -- --check`. |
+| `tests/folder-limits-baseline.toml` | One key for each folder of `src/` above the limit of ADR 0040, with its number of files. A number only goes down. | Each folder is at or below the limit. |
+| The allowed top-level files of `tests/` | The test programs of phase 1, in the check of Refactor 1.1. | No pull request that opened before Refactor 1.1 is still open. |
+
+## Acceptance
+
+The milestone is accepted when:
+
+- each phase of the scope is complete, with the acceptance of its issue;
+- the source check of Refactor 2.0 finds each variant of `Msg` in one arm of `step.rs` and each
+  variant of `Cmd` in one arm of `perform.rs`, with no guard;
+- a unit test of the fallback shows the warning, the command of the log and no panic;
+- the test functions before and after phase 1 are the same set of pairs of the old file and the
+  name;
+- `tests/unformatted-files.txt` and `tests/folder-limits-baseline.toml` are gone;
+- the full check passes on Linux and on macOS.
+
+The names of the test functions come here as the issues of each phase add them.
+
+## Closure of issue #177
+
+Issue #177 closes when phases 0 to 6 are complete, phase 3 with both counters at 0, and each side
+item has an issue: the layout in `step.rs` (#160), the features of `tokio`, the locks of
+`src/agent/acp.rs`, a Cargo feature for the music (`cpal`), and the milestone of phase 3.
+
+## Open items
+
+| Open item | Affected | Needed from |
+| --------- | -------- | ----------- |
+| Does the grouping of `Msg` and `Cmd` by owner need a decision record of its own? Default: no; this document names the difference and points to ADR 0028. | Phase 2 | User |
+| The two temporary requirements have no ID. Default: none; the test of the fallback names this document. | Refactor 2.0 | User |
+| How long the list of the top-level files of `tests/` stays. Default: the condition of the table. | Phase 1 | User |
+| The number of test programs. | Phase 1 | Refactor 1.0 (#182) |
+
+## Completion record
+
+Not completed.
