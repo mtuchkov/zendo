@@ -16,12 +16,19 @@ fn the_syntaxes_of_zendo_over_the_syntaxes_of_zendo_keep_their_generation() {
     let first = syntaxes.generation();
     let code = vec!["fn main() {}".to_string()];
     let colors = syntaxes.pieces("rust", &code, false);
+    assert_eq!(cached(&syntaxes), 1, "the pieces of the code are in the cache");
     syntaxes.install(build_from(None, &[], Vec::new()), 1);
     assert_eq!(syntaxes.generation(), first, "the same syntaxes: the same generation");
     let languages = Config { languages: Some(DEFAULT_LANGUAGES.iter().map(|l| l.to_string()).collect()), ..Config::default() };
     syntaxes.install(build_from(Some(&languages), &[], Vec::new()), 2);
     assert_eq!(syntaxes.generation(), first, "the default languages by name: the same syntaxes");
+    assert_eq!(cached(&syntaxes), 1, "the pieces stay in the cache");
     assert_eq!(syntaxes.pieces("rust", &code, false), colors);
+}
+
+/// The number of entries in the cache of the highlight of `syntaxes`.
+fn cached(syntaxes: &Syntaxes) -> usize {
+    syntaxes.cache.get().map_or(0, |c| c.lock().unwrap().len())
 }
 
 // SYNTAX-5: a load that changes the syntaxes gives a new generation, also a load that takes a

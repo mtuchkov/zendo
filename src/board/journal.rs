@@ -5,8 +5,6 @@ use super::{Event, Line, State, now_ms};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A journal larger than this is compacted after a write.
 pub const COMPACT_BYTES: u64 = 1 << 20;
@@ -20,22 +18,24 @@ pub struct Journal {
     clock: Clock,
 }
 
-/// The clock of a journal: the time of the system, or a time that its owner sets, as a test that
-/// must not depend on how fast the machine runs.
+/// The clock of a journal: the time of the system, or in a unit test a time that the test sets, so
+/// that the test does not depend on how fast the machine runs.
 #[derive(Clone, Debug, Default)]
-pub enum Clock {
+pub(crate) enum Clock {
     #[default]
     System,
-    /// Milliseconds since the Unix epoch: the time stays until the owner stores another.
-    Set(Arc<AtomicU64>),
+    /// Milliseconds since the Unix epoch: the time stays until the test stores another.
+    #[cfg(test)]
+    Set(std::sync::Arc<std::sync::atomic::AtomicU64>),
 }
 
 impl Clock {
     /// The time now, in milliseconds since the Unix epoch.
-    pub fn now(&self) -> u64 {
+    pub(crate) fn now(&self) -> u64 {
         match self {
             Clock::System => now_ms(),
-            Clock::Set(at) => at.load(Ordering::SeqCst),
+            #[cfg(test)]
+            Clock::Set(at) => at.load(std::sync::atomic::Ordering::SeqCst),
         }
     }
 }
@@ -46,7 +46,8 @@ impl Journal {
     }
 
     /// The same journal with the clock `clock`.
-    pub fn with_clock(self, clock: Clock) -> Journal {
+    #[cfg(test)]
+    pub(crate) fn with_clock(self, clock: Clock) -> Journal {
         Journal { clock, ..self }
     }
 

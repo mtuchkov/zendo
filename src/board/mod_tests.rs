@@ -26,7 +26,7 @@ pub(crate) const T0: u64 = 1_800_000_000_000;
 pub(crate) fn stopped(name: &str, s: usize) -> (tools::Ctx, std::sync::Arc<std::sync::atomic::AtomicU64>) {
     let c = fresh(name, s);
     let time = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(T0));
-    (tools::Ctx { journal: c.journal.with_clock(Clock::Set(std::sync::Arc::clone(&time))), ..c }, time)
+    (tools::Ctx { journal: c.journal.with_clock(journal::Clock::Set(std::sync::Arc::clone(&time))), ..c }, time)
 }
 
 /// The heartbeat of this process for the repository of `c`, at the time of the clock of its journal.
