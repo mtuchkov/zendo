@@ -153,7 +153,12 @@ fn find() {
 // EVID-27, EVID-28, EVID-30: the help.
 #[test]
 fn help() {
-    let (root, mut a) = scene("help", &[(NOTE, TEXT)], 100, 30);
+    let root = scene_repo("help", &[(NOTE, TEXT)]);
+    // The keys of Linux on each system, as on one fixed machine (EVID-6): the Mac goes to the
+    // previous session with alt-} (TERM-49).
+    std::fs::write(config(&root).user_config, "[keys.global]\nprev_session = \"alt-[\"\n").unwrap();
+    let mut a = scene_app(&root);
+    a.send(Msg::Resize { width: 100, height: 30 });
     a.open_file(root.join(NOTE));
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(1));
