@@ -249,6 +249,9 @@ fn a_name_that_ends_a_comment_is_skipped() {
     assert_eq!(comments, [vec!["c.png"]]);
 }
 
+// The file system of macOS does not tell names apart by case: the folder could not hold both
+// pictures, so the test runs elsewhere.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_second_picture_after_of_another_case_comes_alone() {
     // EVID-21: of `m-after.png` and `m-after.PNG`, one pairs with `m-before.png`, and the other
@@ -285,6 +288,9 @@ fn a_mark_matches_its_whole_name() {
     assert_eq!(calls(&dir).len(), 1);
 }
 
+// The file system of macOS does not tell names apart by case: the folder could not hold both
+// pictures, so the test runs elsewhere.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn each_picture_after_goes_into_one_pair() {
     // EVID-21: two pictures before of one scenario share no picture after; a pair keeps one case
@@ -314,6 +320,9 @@ fn an_arrow_in_another_file_is_no_warning() {
     assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
+// The file system of macOS does not tell names apart by case: the folder could not hold both
+// pictures, so the test runs elsewhere.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_stage_word_in_capitals_pairs_with_its_like() {
     // EVID-21: `m-BEFORE.png` pairs with `m-AFTER.png`, and `m-before.png` with `m-after.png`.
@@ -325,6 +334,9 @@ fn a_stage_word_in_capitals_pairs_with_its_like() {
     assert_eq!(comments, [vec!["m-BEFORE.png", "m-AFTER.png"], vec!["m-before.png", "m-after.png"]]);
 }
 
+// The file system of macOS does not tell names apart by case: the folder could not hold both
+// pictures, so the test runs elsewhere.
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn a_stage_word_in_title_case_pairs_with_its_like() {
     // EVID-21: `m-Before.png` pairs with `m-After.png`; `m-after.png` comes alone.
