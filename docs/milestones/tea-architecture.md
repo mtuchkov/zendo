@@ -76,12 +76,12 @@ Not completed: the user has not reviewed this record.
 
 - The work: 637 commits on the branch `tea-architecture` after `main` at `3fc64d73`.
 - Specifications: 16 of the 21 specifications of the internals are implemented, and
-  `the_specifications_and_the_tests_agree` of `tests/traceability.rs` finds no gap. Four wait for
-  scenario tests with fake services: `async-io`, `core-and-runtime`, `messages`, and `model`,
-  whose test needs a copy of the model; their parent `internals.md` waits with them.
-- Source checks: `tests/core_source.rs` and `tests/core_update.rs` pass. Each number left in
-  `tests/core-baseline.toml` names its reason: the 25 public fields of `App`, the wrapper of the
-  view, two writes of tests, and two cells that are no models.
+  `the_specifications_and_the_tests_agree` of `tests/governance/traceability.rs` finds no gap. Four
+  wait for scenario tests with fake services: `async-io`, `core-and-runtime`, `messages`, and
+  `model`, whose test needs a copy of the model; their parent `internals.md` waits with them.
+- Source checks: `tests/governance/core_source.rs` and `tests/governance/core_update.rs` pass. Each
+  number left in `tests/core-baseline.toml` names its reason: the 25 public fields of `App`, the
+  wrapper of the view, two writes of tests, and two cells that are no models.
 - `cargo test`: 2,668 tests passed and 8 skipped on the last tree.
 - Code reviews: each stage has a report whose findings have outcomes; the reviews of stage 8 go on.
 - Terminal checks: in tmux at 120 × 40 and 200 × 60, the start, edits and saves, the float, the
