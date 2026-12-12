@@ -2,7 +2,7 @@
 //! gives to `update`, what the core asks for, and what the services do (MSG-1, MSG-2, CORE-3,
 //! ASYNC-1, ASYNC-2). Each loop writes the frame of the mouse of the process: the tests are serial
 //! with the other tests of the loop.
-use super::tests::{ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of, plays_nothing, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step, waits_so_far, waits_with_no_timer};
+use super::tests::{ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of, plays_nothing, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer};
 use super::*;
 use crate::core::app::Cmd;
 use crate::runtime::frames::Hold;
@@ -258,15 +258,18 @@ fn start_answered(got: &[(&'static str, String)], answered: &[(&str, &str)]) -> 
 }
 
 /// The start of the loop settled: each command of the start that gets an answer has it (with the
-/// commands of `answered`), the loop waits after the report of the write of its last frame, no
-/// step came since the wait began, and the wait, which began after `after`, has no timer. The
-/// steps that follow the state ran after the last answer, in its `update` or at the timer after
-/// it, in any order of the answers: a timer that waits for them is a timer of the wait. The
-/// services of the test answer no command of `silent`; a command of the start that is in none of
-/// these lists fails the test, so that a new command with an answer does not make it flaky.
+/// commands of `answered`), the loop waits after the report of the write of its last frame, with
+/// no frame on its way to the terminal, no step came since the wait began, and the wait, which
+/// began after `after`, has no timer. A `Drawn` after the last `Frame` can be the report of the
+/// frame before the last one, while the last one is still on its way: its report would wake the
+/// loop after the start. The steps that follow the state ran after the last answer, in its
+/// `update` or at the timer after it, in any order of the answers: a timer that waits for them is
+/// a timer of the wait. The services of the test answer no command of `silent`; a command of the
+/// start that is in none of these lists fails the test, so that a new command with an answer does
+/// not make it flaky.
 fn start_settled(after: Instant, (answered, silent): (&[(&str, &str)], &[&str])) -> bool {
     let got = updates_now();
-    let settled = last_of(&got, "Drawn") > last_of(&got, "Frame") && start_answered(&got, answered) && waited_at_step() == steps() && waits_with_no_timer(after);
+    let settled = last_of(&got, "Drawn") > last_of(&got, "Frame") && start_answered(&got, answered) && waited_at_step() == steps() && waits_settled(after);
     // The commands are read after the start settled: no step came since the loop waits, so each
     // command of the start is in the record.
     if settled {
@@ -327,15 +330,15 @@ async fn an_idle_loop_does_not_wake() {
         let _ = keys.send(key_of(KeyCode::Char('j'), KeyModifiers::NONE));
         frame_after(&shown, sent, "the frame of the key", |_, _| true);
         wait_until("the loop waited after the key and after the report of the write of its frame", || waits_so_far() - idle.0 >= 2);
-        wait_until("the loop waits with no timer after the frame of the key", || waits_with_no_timer(last()));
+        wait_until("the loop waits with no timer and no frame on its way after the key", || waits_settled(last()));
         idle
     })
     .await;
     // The turns that the key needs, each followed by a wait: the key, the timer that settles after
-    // it, and the reports of the writes of their two frames. A frame that the next one replaced has
-    // no report, and a report that comes after the quit has no turn: after the wait for two waits
-    // above, that can only be the report of the frame of the timer. The quit ends the loop with no
-    // wait.
+    // it, and the reports of the writes of their two frames. A key that comes when the last settle
+    // is older than its interval settles at once and has no timer; a frame that the next one
+    // replaced has no report. The script ends when no frame is on its way, so each report has its
+    // turn before the quit, which ends the loop with no wait.
     let woke = waits_so_far() - idle;
     assert!((2..=4).contains(&woke), "the idle loop waited {woke} times for a key: {:#?}", updates(&did[at..]));
 }

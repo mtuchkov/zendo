@@ -1,0 +1,93 @@
+pr = 178
+reviewed = "1205cebcdb7bcc7268a643c329e05ac20f8b1832"
+date = "2026-12-11"
+
+[tea]
+rules = "AGENTS.md: Architecture: the core and the runtime; ADR 0028; core-and-runtime.md"
+architect = "done"
+critic = "agreed"
+
+[requirements]
+rules = "AGENTS.md: Project structure; Documentation and requirement authority; No AI attribution; Failure requirements; Code; Tests; Book; Commits; Visual evidence; VERSION.md"
+reviewer = "done"
+critic = "agreed"
+
+[[finding]]
+id = "B-1"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Documentation and requirement authority"
+where = "docs/zendo/terminal/terminal-view.md:109"
+summary = "TERM-78 claimed the next frame, which the gap of the screens does not give, and left out agent sessions."
+fix = "TERM-78 was removed: the fixed race was not seen by the user, so no requirement is needed."
+outcome = "fixed"
+
+[[finding]]
+id = "B-2"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Documentation and requirement authority (new IDs only in a reviewed specification)"
+where = "docs/zendo/terminal/terminal-view.md:10"
+summary = "TERM-78 was a new ID that the user had not reviewed, in a specification with the status implemented."
+fix = "TERM-78 was removed; the specification is as on main."
+outcome = "fixed"
+
+[[finding]]
+id = "B-3"
+part = "requirements"
+severity = "medium"
+rule = "AGENTS.md: Defects that the agent finds"
+where = "src/docs/tree/listing_tests.rs:82"
+summary = "Eight properties in six files took a new random seed in each run."
+fix = "Each property has the fixed seed of PROPTEST_SEED or 0x5eed."
+outcome = "fixed"
+
+[[finding]]
+id = "B-4"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Tests (tests name the rule)"
+where = "src/docs/tree/walk_tests.rs:113"
+summary = "The comment of the fixed seed cited the section Tests for chance."
+fix = "Cite the section Defects that the agent finds."
+outcome = "fixed"
+
+[[finding]]
+id = "B-5"
+part = "requirements"
+severity = "low"
+rule = "comment accuracy"
+where = "src/runtime/folder_watch_tests.rs:97"
+summary = "The comment of keeps_the_rule still named the three runs that the burst test no longer has."
+fix = "Rewrite the comment."
+outcome = "fixed"
+
+[[finding]]
+id = "B-6"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Documentation (two pages)"
+where = "docs/zendo/terminal/terminal-view.md"
+summary = "The specification, already over the limit, grew with TERM-78."
+fix = "TERM-78 was removed; the specification is as on main."
+outcome = "fixed"
+
+[[finding]]
+id = "B-7"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Commits (Requirement changes)"
+where = "PR description"
+summary = "The section Requirement changes quoted the old text of TERM-78."
+fix = "Remove the section with TERM-78."
+outcome = "fixed"
+
+[[finding]]
+id = "B-8"
+part = "requirements"
+severity = "low"
+rule = "AGENTS.md: Failure requirements"
+where = "src/session/pty_io.rs:166"
+summary = "TERM-78 held also before the fix; the comments claimed it as the property of the fix."
+fix = "State the order of the stamp in the comments and cite the drag test (TERM-46)."
+outcome = "fixed"

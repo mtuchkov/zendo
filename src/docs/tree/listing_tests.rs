@@ -80,6 +80,14 @@ fn path() -> impl Strategy<Value = PathBuf> {
 }
 
 proptest! {
+    // A fixed seed, as the other properties: each run checks the same cases (AGENTS.md, Defects
+    // that the agent finds). `PROPTEST_SEED` tries others.
+    #![proptest_config(ProptestConfig {
+        failure_persistence: None,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)),
+        ..ProptestConfig::default()
+    })]
+
     // FILES-26, FILES-56: the rows of a folder from the tree of all files are the rows of a tree
     // made of the files under that folder alone, as the worktree views and the open main
     // materials showed them before the tree was kept.

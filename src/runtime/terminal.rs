@@ -83,7 +83,7 @@ pub(super) async fn run_on<B: ratatui::backend::Backend<Error: 'static> + Send +
         let wake = crate::core::app::wake::next_wake(app).map(|at| tokio::time::Instant::from_std(at).max(ticked + TIMER_GAP));
         let due = executor.due().map(|at| tokio::time::Instant::from_std(at).max(kept + TIMER_GAP));
         #[cfg(test)]
-        tests::waits([wake, due, frame_at, screens_at], kept);
+        tests::waits([wake, due, frame_at, screens_at], kept, screen.writes.on_way());
         tokio::select! {
             Some(msg) = results.recv() => dirty = on_results(app, &executor, msg, &mut results),
             report = screen.reports.recv() => dirty = reported(app, &executor, &mut screen.writes, report),

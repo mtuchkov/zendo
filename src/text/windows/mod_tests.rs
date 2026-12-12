@@ -194,7 +194,7 @@ fn a_read_that_does_not_fit_keeps_nothing() {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 400, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 400, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
 
     // DOC-27, DOC-28 (A6b windows), A6W-1, A6W-4, A6W-7, A6W-90: while the user scrolls, the held
     // text is the text of the file, a walk over lines in a row finds what each look finds, the

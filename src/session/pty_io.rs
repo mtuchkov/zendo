@@ -145,19 +145,33 @@ fn read_output(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), answe
 
 /// The bytes go to the screen; the answers to the queries of the program go to its input.
 fn fed(bytes: &[u8], (screen, last): (&Shared, &Mutex<Instant>), answers: &Input, (notify, watching): &Wake) {
-    let replies = {
-        let mut p = screen.lock_for_output();
-        p.process(bytes);
-        p.callbacks_mut().1.feed(bytes);
-        std::mem::take(&mut p.callbacks_mut().0)
-    };
+    let replies = shown(bytes, screen, || {
+        if let Ok(mut t) = last.lock() {
+            *t = Instant::now();
+        }
+    });
     if !replies.is_empty() {
         let _ = answers.send(replies);
-    }
-    if let Ok(mut t) = last.lock() {
-        *t = Instant::now();
     }
     if watching.load(Ordering::Relaxed) {
         notify.notify_one();
     }
 }
+
+/// The bytes go to the screen, and `stamp` sets the time of the output before the lock of the
+/// screen goes: a thread that sees the bytes on the screen sees their time too, so the next
+/// snapshot of `Sessions::screens`, which skips a screen whose time did not change, has them. The
+/// loop gets them either way, with the wake that follows; a test that reads the screen and then
+/// draws needs this order (`tests/terminal_mouse.rs`, TERM-46). The answers to the queries of the
+/// program come back.
+fn shown(bytes: &[u8], screen: &Shared, stamp: impl FnOnce()) -> Vec<u8> {
+    let mut p = screen.lock_for_output();
+    p.process(bytes);
+    p.callbacks_mut().1.feed(bytes);
+    stamp();
+    std::mem::take(&mut p.callbacks_mut().0)
+}
+
+#[cfg(test)]
+#[path = "pty_io_tests.rs"]
+mod tests;

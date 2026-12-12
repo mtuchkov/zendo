@@ -114,47 +114,96 @@ impl FolderWatch {
             std::thread::sleep(most);
             return false;
         };
-        let first = match told.recv_timeout(most) {
-            Ok(first) => first,
-            Err(RecvTimeoutError::Timeout) => return false,
-            Err(RecvTimeoutError::Disconnected) => {
+        match wake(&mut &*told, most, self.woke) {
+            Ok(Some(woke)) => {
+                self.took(woke);
+                true
+            }
+            Ok(None) => false,
+            Err(Ended) => {
                 self.on = None;
-                return false;
-            }
-        };
-        #[cfg(test)]
-        self.heard.clear();
-        #[cfg(test)]
-        self.heard.push(Instant::now());
-        let (end, mut all, mut ended) = (Instant::now() + CAP, vec![first], false);
-        while let Some(left) = end.checked_duration_since(Instant::now()) {
-            let Ok(more) = told.recv_timeout(QUIET.min(left)) else { break };
-            #[cfg(test)]
-            self.heard.push(Instant::now());
-            all.push(more);
-        }
-        // The gap to the last wake; a watcher whose thread ended has nothing more to tell (S75-13).
-        let earliest = self.woke.map(|woke| woke + GAP);
-        while let Some(left) = earliest.and_then(|at| at.checked_duration_since(Instant::now())) {
-            match told.recv_timeout(left) {
-                Ok(more) => all.push(more),
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => {
-                    ended = true;
-                    break;
-                }
+                false
             }
         }
-        self.woke = Some(Instant::now());
-        #[cfg(test)]
-        {
-            self.heard_paths = all.iter().flat_map(|told| if let Told::Change { paths } = told { paths.clone() } else { Vec::new() }).collect();
-        }
-        if ended || all.iter().any(|told| matches!(told, Told::Gone)) {
+    }
+
+    /// The look wakes: a watcher that ended or a folder that went ends the watch (S75-8, S75-13).
+    fn took(&mut self, woke: Wake) {
+        self.woke = Some(woke.at);
+        if woke.ended || woke.all.iter().any(|told| matches!(told, Told::Gone)) {
             self.on = None;
         }
-        true
+        #[cfg(test)]
+        {
+            self.heard = woke.heard;
+            self.heard_paths = woke.all.into_iter().flat_map(|told| if let Told::Change { paths } = told { paths } else { Vec::new() }).collect();
+        }
     }
+}
+
+/// The watcher ended: it has nothing more to tell.
+#[derive(Debug)]
+struct Ended;
+
+/// What a wait of the look hears, and its clock: the channel of the watcher and the clock of the
+/// machine, or the script of a test.
+trait Heard {
+    fn now(&self) -> Instant;
+    /// The next event of the watcher before `until`; none at `until`.
+    fn next(&mut self, until: Instant) -> Result<Option<Told>, Ended>;
+}
+
+impl Heard for &Receiver<Told> {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+
+    fn next(&mut self, until: Instant) -> Result<Option<Told>, Ended> {
+        match self.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok(told) => Ok(Some(told)),
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(RecvTimeoutError::Disconnected) => Err(Ended),
+        }
+    }
+}
+
+/// A wake of the look: what it heard, whether the watcher ended in the gap, and its time.
+struct Wake {
+    all: Vec<Told>,
+    ended: bool,
+    at: Instant,
+    /// The times of the changes that the quiet time heard.
+    #[cfg(test)]
+    heard: Vec<Instant>,
+}
+
+/// Waits until a change, or `most`; none when no change came. The look waits until the folder is
+/// quiet, at most `CAP` after the first change (S75-1), and at least `GAP` after the last wake
+/// `woke` (S75-11).
+fn wake(heard: &mut impl Heard, most: Duration, woke: Option<Instant>) -> Result<Option<Wake>, Ended> {
+    let Some(first) = heard.next(heard.now() + most)? else { return Ok(None) };
+    let start = heard.now();
+    let mut wake = Wake { all: vec![first], ended: false, at: start, #[cfg(test)] heard: vec![start] };
+    let end = start + CAP;
+    while heard.now() < end {
+        let Ok(Some(more)) = heard.next((heard.now() + QUIET).min(end)) else { break };
+        #[cfg(test)]
+        wake.heard.push(heard.now());
+        wake.all.push(more);
+    }
+    // The gap to the last wake; a watcher whose thread ended has nothing more to tell (S75-13).
+    let earliest = woke.map(|woke| woke + GAP);
+    while let Some(at) = earliest.filter(|at| heard.now() < *at) {
+        match heard.next(at) {
+            Ok(more) => wake.all.extend(more),
+            Err(Ended) => {
+                wake.ended = true;
+                break;
+            }
+        }
+    }
+    wake.at = heard.now();
+    Ok(Some(wake))
 }
 
 /// Why a folder could not be watched, with no path: the message names the folder (S75-7).

@@ -184,6 +184,21 @@ fn the_case_of_a_rename_onto_an_empty_folder_agrees() {
     assert_eq!(walks_agree(&start("onto"), &bursts), Ok(()));
 }
 
+// FILES-101, FILES-103: the cases that the property found on main before the fix of the rename
+// (#159): a folder that lost its subfolder and gets it again, whose own path is the path of the
+// change, and which a walk of its parent knew and did not walk whole; one change at a time.
+#[test]
+fn the_cases_of_a_folder_that_gets_its_subfolder_again_agree() {
+    let found = [
+        vec![Op::AddDir(4, "c".into(), "in"), Op::RemoveDir(2), Op::AddDir(1, "c".into(), "in")],
+        vec![Op::RenameDir(5, "a".into()), Op::AddDir(7, "b".into(), "in"), Op::RemoveDir(3), Op::AddDir(1, "b".into(), "in")],
+    ];
+    for (i, ops) in found.iter().enumerate() {
+        let bursts: Vec<Vec<Op>> = ops.iter().map(|op| vec![op.clone()]).collect();
+        assert_eq!(walks_agree(&start(&format!("again-{i}")), &bursts), Ok(()), "{ops:?}");
+    }
+}
+
 /// The walk of the text view of a folder with `c/in/x.md`, `docs/notes/a.md` and `main.rs`, and
 /// what it found.
 fn walked_with_c(name: &str) -> (PathBuf, Walk, Walked) {
