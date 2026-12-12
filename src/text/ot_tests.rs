@@ -87,7 +87,7 @@ fn char_diff(a: &str, b: &str) -> Op {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
     // UNDO-2 (C31): the diff on the bytes is the diff on the chars, also where a change cuts
     // into a char of more than one byte.
     #[test]
@@ -149,7 +149,7 @@ fn a_change_of_one_byte_at_the_edge_of_a_block_is_the_diff_of_the_chars() {
 }
 
 proptest::proptest! {
-    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, ..proptest::prelude::ProptestConfig::default() })]
+    #![proptest_config(proptest::prelude::ProptestConfig { cases: 2000, failure_persistence: None, rng_seed: proptest::test_runner::RngSeed::Fixed(std::env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed)), ..proptest::prelude::ProptestConfig::default() })]
     // UNDO-2, BUDGET-1 (A6R-42): a diff that knows a shared start and a shared end of the two texts,
     // and the chars of the first text, is the diff of the chars, and it counts the chars of the
     // second text; the known ends may cut into a char.

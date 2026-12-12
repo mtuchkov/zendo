@@ -95,10 +95,8 @@ fn writes(path: PathBuf, every: Duration, long: Duration) -> std::thread::JoinHa
 }
 
 /// The look woke `woke` by the rule of its wake: the quiet time after the last change that it
-/// heard, or the cap after the first one (S75-1). The rule holds on a loaded machine too; there a
-/// thread that the machine stops longer than the quiet time makes a quiet among writes that come
-/// each 20 ms, and the look rightly wakes in it: a scenario that meets such a quiet runs again in a
-/// new folder, at most three runs in all.
+/// heard, or the cap after the first one (S75-1). The rule holds on a loaded machine too, also when
+/// the machine stops a writer longer than the quiet time and the look rightly wakes in that quiet.
 fn keeps_the_rule(watch: &FolderWatch, woke: Instant) {
     let (first, last) = (watch.heard[0], watch.heard[watch.heard.len() - 1]);
     assert!(woke >= last + QUIET || woke >= first + CAP, "the look woke {:?} after the last change that it heard, {:?} after the first", woke - last, woke - first);

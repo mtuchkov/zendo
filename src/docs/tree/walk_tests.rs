@@ -109,8 +109,8 @@ fn walks_apart(name: &str, ops: &[Op]) -> Option<(Op, Walked, Walked)> {
 }
 
 proptest! {
-    // A fixed seed, as the other properties: each run checks the same cases (AGENTS.md, Tests: a
-    // test does not depend on chance). `PROPTEST_SEED` tries others.
+    // A fixed seed, as the other properties: each run checks the same cases (AGENTS.md, Defects
+    // that the agent finds). `PROPTEST_SEED` tries others.
     #![proptest_config(ProptestConfig {
         cases: 24,
         failure_persistence: None,
