@@ -15,9 +15,8 @@ pub(in crate::agent) fn shared() -> (Shared, UnboundedReceiver<Event>) {
     (s, rx)
 }
 
-// Refs #193; no requirement covers it yet. A panic while the state of the link is in use (its lock
-// held) does not break the later users of the link: the next notification, request and command
-// read and change the state as before.
+// CLAUDE-67: a panic while the state of the link is in use (its lock held) does not break the later
+// users of the link: the next notification, request and command read and change the state as before.
 #[test]
 fn a_panic_while_the_state_is_in_use_leaves_the_link_working() {
     let (s, mut rx) = shared();
