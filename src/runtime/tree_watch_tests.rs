@@ -496,3 +496,17 @@ fn the_full_walk_after_a_lost_event_watches_the_dropped_folders() {
     });
     wait_until("the full walk after the loss watches src again", watched);
 }
+
+// ASYNC-1: a hold of the scans of the tree that goes before its test opens it, as when the test
+// fails, lets the scans of its root go and leaves no hold of the root behind.
+#[test]
+fn a_hold_that_goes_lets_the_scans_of_its_root_go() {
+    let root = std::env::temp_dir().join(format!("zendo-tree-hold-{}", crate::runtime::test_folder::tag()));
+    let gate = {
+        let held = hold(&root);
+        Gate::clone(&held.gate)
+    };
+    assert!(gate.set_within(Duration::ZERO), "the gate opened when the hold went");
+    let holds = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    assert!(!holds.iter().any(|(known, _)| *known == root), "no hold of the root is left");
+}

@@ -499,7 +499,7 @@ async fn a_key_is_handled_while_a_command_runs() {
         // row of the folder yet. The row comes with the answer of the scan.
         frame_with("docs/");
         assert!(found("] docs/").is_none(), "the row of the folder before the answer of the scan");
-        scans.set();
+        scans.open();
         frame_with("] docs/");
         let _ = keys.send(key_of(KeyCode::Char('='), KeyModifiers::NONE));
         // The cursor is on the folder: its background is the one of the cursor.
