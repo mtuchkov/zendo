@@ -86,7 +86,7 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
-        Cmd::Rekey { ask, layers } => rekey(ask, &layers.unwrap_or_default(), context),
+        Cmd::Rekey { ask, layers } => rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context),
         other => return Err(Box::new(other)),
     })
 }
@@ -268,18 +268,18 @@ fn tips(ask: crate::core::tips::Cmd, layers: &config::layers::Sources, context: 
     vec![Msg::Tips(crate::core::tips::Msg::Loaded(wanted))]
 }
 
-/// A command of the change of a key: write the keys of one action over the `layers` of the run, which
-/// the root gives with each write, and read the keymap again (REKEY-2, REKEY-16), a failed write
-/// changing no key (REKEY-27); or ask the light model for free keys, whose error gives none (REKEY-13).
-fn rekey(ask: crate::core::rekey::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
-    use crate::core::rekey::{Cmd as Ask, Msg::{Answer, Written}};
+/// A command of the change of a key: write the keys of one action over the `layers` of the run and read the keymap again (REKEY-2,
+/// REKEY-16), a failed write changing no key (REKEY-27); or ask the light model for free keys, whose error gives none (REKEY-13).
+fn rekey(ask: crate::core::rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
     let (config, target, keys, word) = match ask {
-        Ask::Write { config, target, keys, word } => (config, target, keys, word),
-        Ask::Ask { api, generation, prompt } => return vec![Msg::Rekey(Answer { generation, text: crate::agent::api::ask(&api, &crate::agent::api::Question::Keys(generation), &prompt, None).ok() })],
+        crate::core::rekey::Cmd::Write { config, target, keys, word } => (config, target, keys, word),
+        crate::core::rekey::Cmd::Ask { api, generation, prompt } => return vec![Msg::Rekey(crate::core::rekey::Msg::Answer { generation, text: crate::agent::api::ask(&api, &crate::agent::api::Question::Keys(generation), &prompt, None).ok() })],
     };
+    // A write without the layers of the run (`layered`) would go into the wrong file (REPO-1): it fails, and changes no key.
+    if !layered { return vec![Msg::Rekey(crate::core::rekey::Msg::Written { word, result: Err("no layers of the run".into()) })] }
     let (over, file) = (config::layers::keys_override(&context.locks, &config, layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
     let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, layers, path)));
-    vec![Msg::Rekey(Written { word, result })]
+    vec![Msg::Rekey(crate::core::rekey::Msg::Written { word, result })]
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

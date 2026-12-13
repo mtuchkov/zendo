@@ -550,6 +550,21 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     assert!(shown.starts_with("sound on; not saved: ") && shown.contains("config.overrides.toml"), "{shown}");
 }
 
+// REPO-1, REKEY-27: a write of the keys without the layers of the run would go into the wrong
+// file: it fails, and writes no file.
+#[test]
+fn a_write_of_the_keys_without_the_layers_fails_and_writes_nothing() {
+    use crate::keys::{KeySeq, Pane};
+    let dir = folder("keys-no-layers");
+    let config = dir.join("config.toml");
+    let key = KeySeq::parse("alt-x").unwrap();
+    let target = crate::core::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
+    let ask = crate::core::rekey::Cmd::Write { config, target, keys: vec![key], word: "ask".into() };
+    let got = perform(Cmd::Rekey { ask, layers: None }, &context(&dir));
+    assert!(matches!(&got[..], [Msg::Rekey(crate::core::rekey::Msg::Written { result: Err(_), .. })]), "{got:?}");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "no file is written");
+}
+
 // REPO-3: the keys of an action that the repository file sets go into the overrides file of the run;
 // the repository file and the config stay.
 #[test]
