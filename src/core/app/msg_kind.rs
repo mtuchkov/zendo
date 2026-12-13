@@ -88,7 +88,7 @@ impl Msg {
             Msg::TreeScanned(_) => "TreeScanned",
             Msg::FileDone { .. } => "FileDone",
             Msg::ConfigSet { .. } => "ConfigSet",
-            Msg::KeysWritten { .. } => "KeysWritten",
+            Msg::Rekey(_) => "Rekey",
             Msg::Large(_) => "Large",
             Msg::Lsp(_) => "Lsp",
             Msg::TabsWhose { .. } => "TabsWhose",

@@ -1,7 +1,7 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2). A call can block; the caller chooses its thread (ASYNC-3).
 use std::path::{Path, PathBuf};
-use crate::core::app::{Cmd, FileOp, KeysNow, Msg, Own, Setting};
+use crate::core::app::{Cmd, FileOp, Msg, Own, Setting};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::state;
 use super::perform_files as files;
@@ -86,11 +86,7 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
-        Cmd::WriteKeys { config, layers, target, keys, word } => {
-            let (over, file) = (config::layers::keys_override(&context.locks, &config, &layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
-            let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, &layers, path)));
-            vec![Msg::KeysWritten { word, result }]
-        }
+        Cmd::Rekey { ask, layers } => rekey(ask, &layers, context),
         other => return Err(Box::new(other)),
     })
 }
@@ -218,10 +214,10 @@ fn write_own(root: &Path, file: Own, text: &str) -> std::io::Result<()> {
 
 /// The keymap as the settings of the run give it after a write of keys (PROFILE-11, REPO-1).
 /// The files are read under the locks of the runtime in `locks` (WRITE-17, A3R-72).
-fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path: PathBuf) -> KeysNow {
+fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path: PathBuf) -> crate::core::rekey::KeysNow {
     let user = config::layers::load_in(locks, config, layers).cfg;
     let (keys, problems) = user.keymap_in(locks);
-    KeysNow { path, keys, problems, file: user.keymap.clone() }
+    crate::core::rekey::KeysNow { path, keys, problems, file: user.keymap.clone() }
 }
 
 /// The fonts on the machine, and the recipe of the terminal (FONT-34).
@@ -270,6 +266,20 @@ fn tips(ask: crate::core::tips::Cmd, layers: &config::layers::Sources, context: 
     let crate::core::tips::Cmd::Load(config) = ask;
     let wanted = config::layers::load_in(&context.locks, &config, layers).cfg.tips != Some(false);
     vec![Msg::Tips(crate::core::tips::Msg::Loaded(wanted))]
+}
+
+/// A command of the change of a key: write the keys of one action over the `layers` of the run,
+/// and read the keymap again (REKEY-2, REKEY-16), a failed write changing no key (REKEY-27); or ask
+/// the light model for free keys, whose error gives no keys (REKEY-13).
+fn rekey(ask: crate::core::rekey::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+    use crate::core::rekey::{Cmd as Ask, Msg::{Answer, Written}};
+    let (config, target, keys, word) = match ask {
+        Ask::Write { config, target, keys, word } => (config, target, keys, word),
+        Ask::Ask { api, generation, prompt } => return vec![Msg::Rekey(Answer { generation, text: crate::agent::api::ask(&api, &crate::agent::api::Question::Keys(generation), &prompt, None).ok() })],
+    };
+    let (over, file) = (config::layers::keys_override(&context.locks, &config, layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
+    let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, layers, path)));
+    vec![Msg::Rekey(Written { word, result })]
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

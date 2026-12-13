@@ -59,7 +59,6 @@ pub mod new;
 mod peek;
 pub(crate) mod pointer;
 mod read;
-pub(crate) mod key_hints;
 pub mod overlays;
 use overlays::Overlay;
 pub mod rekey;
@@ -121,7 +120,7 @@ pub use sub::Sub;
 pub use target::{Pointed, Target, Under};
 pub use crate::core::terms_io::{TermCmd, Terminals};
 pub use crate::core::shared::{At, Programs};
-pub use msg::{KeysNow, Msg};
+pub use msg::Msg;
 pub use files_state::file_prompt::FilePrompt;
 pub use files_state::{Files, Place, StepOutput};
 pub use new::{Facts, Machine, Saved};
@@ -228,7 +227,7 @@ pub struct App {
     /// The question about the extensions that no syntax covers (SYNTAX-2).
     syntaxes: crate::core::syntax_ask::SyntaxAsk,
     /// The key button and the key float: the change of a key in place (REKEY-1).
-    pub rekey: rekey::Rekey,
+    pub rekey: crate::core::rekey::Rekey<rekey::Active>,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).
     base_pick: crate::core::base_pick::BasePick,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).

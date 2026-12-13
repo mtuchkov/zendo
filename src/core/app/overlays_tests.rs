@@ -34,7 +34,8 @@ fn key_float(tips: bool) -> (App, At) {
     app.tips.update(crate::core::tips::Msg::MusicWaits(false));
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     let key = crate::keys::KeySeq::parse("j").expect("a key");
-    crate::core::app::rekey::open_key_float(&mut app, crate::core::app::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key });
+    let target = crate::core::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key };
+    crate::core::app::step::update(&mut app, Msg::Rekey(crate::core::rekey::Msg::Open(target)), at);
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     (app, at)
 }
@@ -115,4 +116,14 @@ fn the_float_is_an_overlay_of_the_stack() {
     crate::core::app::float::close_float(&mut app, &mut cmds);
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     assert_eq!(app.overlays.bottom_up().collect::<Vec<_>>(), [Overlay::Find], "the float closed, the find panel is under it");
+}
+
+#[test]
+fn the_loop_draws_frames_while_the_key_float_is_open() {
+    // VIEW-9, REKEY-15: the float says after a while that no key came, with no message for it:
+    // the loop draws frames while it is open, and none after it closed.
+    let (mut app, at) = key_float(false);
+    assert_eq!(crate::core::app::wake::frame_wait(&app), Some(std::time::Duration::from_millis(250)));
+    press(&mut app, KeyCode::Esc, at);
+    assert_eq!(crate::core::app::wake::frame_wait(&app), None, "no frames after the float closed");
 }

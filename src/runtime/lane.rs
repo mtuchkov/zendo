@@ -26,7 +26,7 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::WriteNote { .. } | Cmd::NoteFollowed { .. } => "the write of a document",
         Cmd::Reconcile(_) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
-        Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => "the write of the config",
+        Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } => "the write of the config",
         Cmd::Background(_) | Cmd::Log(_) => "the signals of the quit",
         _ => "a command",
     })

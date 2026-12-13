@@ -100,9 +100,9 @@ pub struct Frame<'d> {
     /// The option and `[OK]` of the tip menu (TIPS-3, TIPS-5).
     pub(super) tip_buttons: Option<(Rect, Rect)>,
     /// The keys of the status bar and of the help, for a click that changes one (REKEY-1).
-    pub(super) key_targets: Vec<(Rect, crate::core::app::rekey::KeyTarget)>,
+    pub(super) key_targets: Vec<(Rect, crate::core::rekey::KeyTarget)>,
     /// The choices, `[remove]` and the suggested keys of the key float (REKEY-12, REKEY-25).
-    pub(super) float_buttons: Vec<(Rect, crate::core::app::rekey::FloatButton)>,
+    pub(super) float_buttons: Vec<(Rect, crate::core::rekey::FloatButton)>,
 }
 
 impl<'d> Frame<'d> {

@@ -23,7 +23,7 @@ pub(super) fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     let on = p.on(&Target::TreeBase);
     base_msg(app, cmds, Msg::Click(label(app).filter(|_| on)));
     if on {
-        app.rekey.update(crate::core::app::rekey::Msg::Button(None));
+        crate::core::app::rekey::rekey_msg(app, cmds, crate::core::rekey::Msg::NoButton);
         crate::core::app::input::focus_on(app, cmds, Focus::Tree);
     }
     on

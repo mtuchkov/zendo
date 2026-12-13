@@ -79,7 +79,7 @@ pub struct Machine {
 /// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
 fn settings_file(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
     app.music.config.clone_from(&app.cfg.user_config);
-    app.rekey.update(rekey::Msg::Config(app.cfg.user_config.clone()));
+    rekey::rekey_msg(app, cmds, crate::core::rekey::Msg::Config(app.cfg.user_config.clone()));
     crate::core::app::find::start_rules(app, cmds, user);
     start_recaps(app, cmds, user, at);
     log_trust(app, cmds);
@@ -237,7 +237,7 @@ pub(crate) fn api_found(app: &mut App, cmds: &mut Commands, names: Option<Api>, 
     let names = names.filter(|_| !app.agent.link().naming_off());
     let hints = hints.filter(|_| !light_off(&app.cfg, "hint_models"));
     crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Link(crate::core::app::LinkMsg::StartApi(names)));
-    app.rekey.update(rekey::Msg::Api(hints.map(|a| Api { effort: Some("low".into()), ..a })));
+    rekey::rekey_msg(app, cmds, crate::core::rekey::Msg::Api(hints.map(|a| Api { effort: Some("low".into()), ..a })));
 }
 
 /// PROFILE-14: with an error in `env` or `agent` no agent starts, also no light model; with one

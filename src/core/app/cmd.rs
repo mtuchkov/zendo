@@ -1,7 +1,6 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::*;
-use crate::keys::KeySeq;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
 /// (docs/milestones/tea-architecture.md) adds the commands of one kind of IO.
@@ -71,6 +70,11 @@ pub enum Cmd {
     /// A command of the background processes for the runtime (COMP-6): the stop or the kill
     /// signal to a process group (BG-3, BG-9).
     Background(crate::core::background::Cmd),
+    /// A command of the change of a key for the runtime (COMP-6): write the keys of one action and
+    /// read the keymap again (REKEY-2), or ask the light model for free keys (REKEY-3).
+    /// `layers`: the files of the run over the config, whose keymap a write reads, which the root
+    /// knows (REPO-1).
+    Rekey { ask: crate::core::rekey::Cmd, layers: crate::setup::config::layers::Sources },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
     Term(TermCmd),
     /// Start the process of the agent `command` in `root`, with its log in the file `log`.
@@ -156,9 +160,6 @@ pub enum Cmd {
     /// file of the run when the repository file sets it (REPO-3); else to the profile file of the
     /// run when it sets it, else to `config` (PROFILE-23).
     SetConfig { config: PathBuf, layers: crate::setup::config::layers::Sources, setting: Setting },
-    /// Write the keys of one action, and read the keymap again (REKEY-2).
-    /// `layers`: the files of the run over the config, whose keymap it reads (REPO-1).
-    WriteKeys { config: PathBuf, layers: crate::setup::config::layers::Sources, target: rekey::KeyTarget, keys: Vec<KeySeq>, word: String },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
     Lsp(crate::core::lsp::LspCmd),
     /// Tell whose file each tab of `files` of agent session `session` shows (TABS-21, TABS-22).

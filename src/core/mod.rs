@@ -39,3 +39,4 @@ pub mod work;
 pub mod lsp;
 pub mod nav;
 pub mod pointer;
+pub mod rekey;

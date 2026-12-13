@@ -562,9 +562,10 @@ fn a_change_of_a_team_key_goes_into_the_overrides() {
     let layers = team(&dir, text, None);
     std::fs::write(&config, "tips = true\n").unwrap();
     let key = KeySeq::parse("alt-x").unwrap();
-    let target = crate::core::app::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
-    let got = perform(Cmd::WriteKeys { config: config.clone(), layers, target, keys: vec![key], word: "ask".into() }, &context(&dir));
-    assert!(matches!(&got[..], [Msg::KeysWritten { result: Ok(_), .. }]), "{got:?}");
+    let target = crate::core::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
+    let ask = crate::core::rekey::Cmd::Write { config: config.clone(), target, keys: vec![key], word: "ask".into() };
+    let got = perform(Cmd::Rekey { ask, layers }, &context(&dir));
+    assert!(matches!(&got[..], [Msg::Rekey(crate::core::rekey::Msg::Written { result: Ok(_), .. })]), "{got:?}");
     let over = std::fs::read_to_string(overrides_file(&config)).unwrap();
     assert!(over.contains("[keys.read]") && over.contains("alt-x"), "{over}");
     assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("main/zendo.toml")).unwrap()), ("tips = true\n".into(), text.into()));
@@ -583,9 +584,10 @@ fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
     let layers = team(&dir, &format!("keymap = \"{}\"\n", dir.join("team.toml").display()), None);
     std::fs::write(&config, "tips = true\n").unwrap();
     let key = KeySeq::parse("alt-x").unwrap();
-    let target = crate::core::app::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
-    let got = perform(Cmd::WriteKeys { config: config.clone(), layers, target, keys: vec![key], word: "ask".into() }, &context(&dir));
-    assert!(matches!(&got[..], [Msg::KeysWritten { result: Ok(_), .. }]), "{got:?}");
+    let target = crate::core::rekey::KeyTarget { pane: Pane::Read, action: "ask", key };
+    let ask = crate::core::rekey::Cmd::Write { config: config.clone(), target, keys: vec![key], word: "ask".into() };
+    let got = perform(Cmd::Rekey { ask, layers }, &context(&dir));
+    assert!(matches!(&got[..], [Msg::Rekey(crate::core::rekey::Msg::Written { result: Ok(_), .. })]), "{got:?}");
     let over = std::fs::read_to_string(overrides_file(&config)).unwrap_or_default();
     assert!(over.contains("[keys.read]") && over.contains("alt-x"), "{over}");
     assert_eq!((std::fs::read_to_string(&config).unwrap(), std::fs::read_to_string(dir.join("team.toml")).unwrap()), ("tips = true\n".into(), "[read]\nask = [\"alt-a\"]\n".into()));

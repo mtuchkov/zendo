@@ -42,6 +42,8 @@ enum Asked {
     File(FileOp),
     Config(Setting),
     Keys(String),
+    /// The question to the light model about free keys (REKEY-13).
+    Hint(u64),
     Api(crate::agent::api::Question),
     Clipboard(PasteInto),
     Chip(usize, Ticket, String),
@@ -81,7 +83,8 @@ impl Asked {
             Cmd::SetFont { family, name, .. } => Asked::Font(family.clone(), name.clone()),
             Cmd::File(op) => Asked::File(op.clone()),
             Cmd::SetConfig { setting, .. } => Asked::Config(setting.clone()),
-            Cmd::WriteKeys { word, .. } => Asked::Keys(word.clone()),
+            Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { word, .. }, .. } => Asked::Keys(word.clone()),
+            Cmd::Rekey { ask: crate::core::rekey::Cmd::Ask { generation, .. }, .. } => Asked::Hint(*generation),
             Cmd::AskApi { question, .. } => Asked::Api(question.clone()),
             Cmd::ReadClipboard { into } => Asked::Clipboard(*into),
             Cmd::OpenChip { session, ticket, label, .. } => Asked::Chip(*session, *ticket, label.clone()),
@@ -126,7 +129,8 @@ impl Asked {
             Asked::Font(family, name) => Msg::FontSet { family, name, result: Err(error) },
             Asked::File(op) => Msg::FileDone { op, result: Err(Refusal::Failed(error)) },
             Asked::Config(setting) => Msg::ConfigSet { setting, failure: Some(error) },
-            Asked::Keys(word) => Msg::KeysWritten { word, result: Err(error) },
+            Asked::Keys(word) => Msg::Rekey(crate::core::rekey::Msg::Written { word, result: Err(error) }),
+            Asked::Hint(generation) => Msg::Rekey(crate::core::rekey::Msg::Answer { generation, text: None }),
             Asked::Base(ask) => Msg::Base(crate::core::base_pick::Msg::Answer(ask.failed(error))),
             // WORK-17: the delta says why it has no base, and shows no new file.
             Asked::Read(crate::core::app::Why::DeltaHead(rel, ticket)) => {

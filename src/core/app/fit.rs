@@ -41,10 +41,16 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     }
     // The button of a key follows the focus and the mode of the screen in front, also with a
     // float open (REKEY-30).
-    app.rekey.update(rekey::Msg::Follow((app.focus, app.docs.writer().mode(), app.overlays.top())));
+    rekey::rekey_msg(app, cmds, crate::core::rekey::Msg::Follow(active(app)));
     crate::core::app::find::fit_preview(app, cmds);
     crate::core::app::files_open::rewrap(app, cmds);
     crate::core::app::read::large::fit(app, cmds);
+}
+
+/// The active panel for the key button: the pane in focus, the mode of the screen in front, and
+/// the top overlay (REKEY-30).
+pub(super) fn active(app: &App) -> rekey::Active {
+    (app.focus, app.docs.writer().mode(), app.overlays.top())
 }
 
 /// The rows of the main area: the keys that move by a page take them.

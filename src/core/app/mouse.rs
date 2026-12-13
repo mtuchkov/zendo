@@ -180,7 +180,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if app.picker.open() && p.on(&Target::FontButton) {
         return crate::core::app::fonts::open_font_list(app);
     }
-    if super::base_pick::click(app, cmds, p) || crate::core::app::rekey::click_key(app, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
+    if super::base_pick::click(app, cmds, p) || crate::core::app::rekey::click_key(app, cmds, p) || crate::core::app::note_tabs::click_tab(app, cmds, p) {
         return;
     }
     focus_pane_at(app, cmds, p);
