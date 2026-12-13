@@ -169,8 +169,9 @@ fn on_disk(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         },
         Msg::LargeOpened { ticket, path, budget } => crate::core::app::read::large::opened(app, cmds, ticket, path, budget),
         Msg::Annotated(answer) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Editor(crate::core::editor::Msg::Annotated(answer))),
-        Msg::LinkFound { ticket, or, opening } => crate::core::app::link_open::link_found(app, cmds, ticket, or, opening),
-        Msg::OpenedOutside { target, failure } => crate::core::app::link_open::opened_outside(app, &target, failure),
+        Msg::LinkOpen(news) => {
+            crate::core::app::link_open::link_open_msg(app, cmds, crate::core::link_open::Msg::News(news));
+        }
         Msg::TabsWhose { session, ticket, files, facts, rules } => crate::core::app::note_tabs::colors::whose_found(app, cmds, session, crate::core::tabs::whose::Msg::Found { ticket, files, facts, rules }),
         Msg::WorktreeDiff { wt, diff, name, base } => crate::core::app::worktree::worktree_diff(app, cmds, wt, (diff, name, base)),
         Msg::FilesListed { session, files } => crate::core::app::at_keys::files_listed(app, cmds, session, files),

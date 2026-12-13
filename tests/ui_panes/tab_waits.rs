@@ -6,8 +6,8 @@ use common::*;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::{Cmd, Focus, Mode, Msg, NoLink, Ticket};
-use zendo::docs::link_find::Opening;
+use zendo::core::app::{Cmd, Focus, Mode, Msg, Ticket};
+use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
 use zendo::runtime::Driver as App;
 use zendo::runtime::clock;
 
@@ -121,7 +121,7 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
 /// `enter` on the cursor, at `at`: the command that looks for the link, not done.
 fn enter_asks(a: &mut App, at: Instant) -> (Ticket, NoLink) {
     let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::at(at));
-    cmds.iter().find_map(|c| if let Cmd::FindLink { ticket, or, .. } = c { Some((*ticket, *or)) } else { None }).expect("enter asks for the link")
+    cmds.iter().find_map(|c| if let Cmd::LinkOpen(LinkCmd::Find { ticket, or, .. }) = c { Some((*ticket, *or)) } else { None }).expect("enter asks for the link")
 }
 
 // LINK-8: the answer of a link that comes when the user shows another document opens nothing.
@@ -137,7 +137,7 @@ async fn a_late_answer_of_a_link_opens_nothing() {
     a.open_file(root.join("docs/c.md"));
     a.tick();
     assert!(current(&a).ends_with("docs/c.md"));
-    a.send(Msg::LinkFound { ticket, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) });
+    a.send(Msg::LinkOpen(News::Found { ticket, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) }));
     a.tick();
     assert!(current(&a).ends_with("docs/c.md"), "the late answer opened {}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
@@ -156,7 +156,7 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
     a.tick();
     a.open_file(root.join("docs/c.md"));
     a.tick();
-    a.send(Msg::LinkFound { ticket, or, opening: None });
+    a.send(Msg::LinkOpen(News::Found { ticket, or, opening: None }));
     assert_eq!(a.docs.writer().mode(), Mode::Read, "the late answer started write mode on {}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -223,7 +223,7 @@ async fn ctrl_enter_writes_the_document_before_the_search() {
     key(&mut a, KeyCode::Char('i'));
     let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL)), clock::now());
     let write = cmds.iter().position(|c| matches!(c, Cmd::WriteNote { .. })).expect("the write of the document");
-    let find = cmds.iter().position(|c| matches!(c, Cmd::FindLink { .. })).expect("the search of the link");
+    let find = cmds.iter().position(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. }))).expect("the search of the link");
     assert!(write < find, "the write comes first: {cmds:?}");
     assert!(cmds[find].in_order(), "the search waits for the writes before it");
     let _ = std::fs::remove_dir_all(&root);
@@ -237,7 +237,7 @@ async fn enter_on_plain_words_asks_for_nothing() {
     let mut a = on_a(&root);
     click(&mut a, "plain words", 1, KeyModifiers::NONE);
     let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)), clock::now());
-    assert!(!cmds.iter().any(|c| matches!(c, Cmd::FindLink { .. })), "{cmds:?}");
+    assert!(!cmds.iter().any(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. }))), "{cmds:?}");
     assert_eq!(a.docs.writer().mode(), Mode::Write);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -250,10 +250,10 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
     let mut a = on_a(&root);
     click(&mut a, "https://example.com/x", 9, KeyModifiers::NONE);
     let (ticket, or) = enter_asks(&mut a, Instant::now());
-    let cmds = a.commands_of(Msg::LinkFound { ticket, or, opening: Some(Opening::Url("https://example.com/x".into())) }, clock::now());
-    assert!(cmds.iter().any(|c| matches!(c, Cmd::OpenOutside(url) if url == "https://example.com/x")), "{cmds:?}");
+    let cmds = a.commands_of(Msg::LinkOpen(News::Found { ticket, or, opening: Some(Opening::Url("https://example.com/x".into())) }), clock::now());
+    assert!(cmds.iter().any(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Open(url)) if url == "https://example.com/x")), "{cmds:?}");
     assert_eq!(a.docs.writer().mode(), Mode::Read, "a web address starts no write mode");
-    a.send(Msg::OpenedOutside { target: "https://example.com/x".into(), failure: Some("no program".into()) });
+    a.send(Msg::LinkOpen(News::Opened { target: "https://example.com/x".into(), failure: Some("no program".into()) }));
     assert!(flash(&a).contains("could not open https://example.com/x: no program"), "{}", flash(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -283,9 +283,9 @@ async fn the_answer_of_an_older_search_opens_nothing() {
     click(&mut a, "src/a.rs:30", 3, KeyModifiers::NONE);
     let (old, or) = enter_asks(&mut a, Instant::now());
     let (new, _) = enter_asks(&mut a, Instant::now());
-    a.send(Msg::LinkFound { ticket: old, or, opening: Some(Opening::File(root.join("docs/c.md"), None)) });
+    a.send(Msg::LinkOpen(News::Found { ticket: old, or, opening: Some(Opening::File(root.join("docs/c.md"), None)) }));
     assert!(current(&a).ends_with("docs/a.md"), "the older answer opened {}", current(&a));
-    a.send(Msg::LinkFound { ticket: new, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) });
+    a.send(Msg::LinkOpen(News::Found { ticket: new, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) }));
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -300,7 +300,7 @@ async fn an_answer_in_another_session_opens_nothing() {
     let (ticket, or) = enter_asks(&mut a, Instant::now());
     key(&mut a, KeyCode::F(8));
     a.tick();
-    a.send(Msg::LinkFound { ticket, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) });
+    a.send(Msg::LinkOpen(News::Found { ticket, or, opening: Some(Opening::File(root.join("src/a.rs"), Some(30))) }));
     assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
     assert_eq!(tabs(&a).0, ["docs/a.md"], "no tab opened in session 2");
     let _ = std::fs::remove_dir_all(&root);

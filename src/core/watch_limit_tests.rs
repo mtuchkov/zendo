@@ -82,3 +82,16 @@ fn an_answer_in_the_first_second_counts_not() {
     assert!(q.asking().is_some(), "the question stays");
     assert!(!answer(&mut q, Answer::UntilRestart).is_empty());
 }
+
+// FILES-105, VIEW-1: the view gives the words of the open question, and nothing once it is
+// answered.
+#[test]
+fn the_view_shows_the_words_of_the_open_question() {
+    let mut q = WatchLimit::default();
+    assert_eq!(q.view(), Shown { question: None });
+    heard(&mut q, 10_474, 8_192);
+    let words = "The file tree watches 10,474 folders, and the limit of the watches of the computer is 8,192. Raise it to 32,768?";
+    assert_eq!(q.view(), Shown { question: Some(words.to_string()) });
+    answer(&mut q, Answer::NotNow);
+    assert_eq!(q.view(), Shown { question: None });
+}

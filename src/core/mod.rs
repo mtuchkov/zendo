@@ -19,6 +19,7 @@ pub mod board_link;
 pub mod docs;
 pub mod editor;
 pub mod fonts;
+pub mod link_open;
 pub mod chat_input;
 pub mod meta;
 pub mod music;

@@ -161,7 +161,6 @@ src/core/app/input.rs
 src/core/app/jumps.rs
 src/core/app/link.rs
 src/core/app/link_open.rs
-src/core/app/link_open_model_tests.rs
 src/core/app/link_tests.rs
 src/core/app/lsp.rs
 src/core/app/mod.rs

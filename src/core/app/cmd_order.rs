@@ -8,7 +8,7 @@ impl Cmd {
         match self {
             // A read comes after the writes that were asked for before it.
             // The target of a link is looked for after the write of its document (JUMP-3).
-            Cmd::FindLink { .. } => true,
+            Cmd::LinkOpen(crate::core::link_open::Cmd::Find { .. }) => true,
             Cmd::Write { .. } | Cmd::WriteNote { .. } | Cmd::Reconcile(_) | Cmd::NoteFollowed { .. } | Cmd::LoadNotes { .. } | Cmd::File(_) | Cmd::SetConfig { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Write { .. }, .. } | Cmd::Large(crate::core::docs::large::LargeCmd::Save { .. }) => true,
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::ScanTree(_) | Cmd::LookAtDisk(_) | Cmd::HashFiles { .. } | Cmd::HashNote { .. } | Cmd::Spare { .. } | Cmd::Read { .. } | Cmd::OpenDocument { .. } | Cmd::RecapInput { .. } | Cmd::OpenChip { .. } | Cmd::Large(_) | Cmd::TabsWhose { .. } => false,
@@ -23,7 +23,9 @@ impl Cmd {
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.
             Cmd::Background(_) | Cmd::Log(_) => true,
-            Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Ask { .. }, .. } | Cmd::WorktreeDiff { .. } => false,
+            // A web address goes to the program of the system beside the writes.
+            Cmd::LinkOpen(crate::core::link_open::Cmd::Open(_)) => false,
+            Cmd::Annotation { .. } | Cmd::Cancel(..) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::Rekey { ask: crate::core::rekey::Cmd::Ask { .. }, .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } | Cmd::LoadStructure { .. } => true,
         }

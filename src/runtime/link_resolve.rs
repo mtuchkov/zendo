@@ -1,7 +1,8 @@
 //! The target of a link on the disk (docs/zendo/panes/links.md, ADR 0031): the parser gives the
 //! candidates at the cursor, and the first whose target exists opens: a file, a note, a heading of
 //! a markdown file, a web address. The runtime does it away from the loop; the core reads no file.
-use crate::docs::link_find::{Bases, Opening};
+use crate::core::link_open::Opening;
+use crate::docs::link_find::Bases;
 use crate::text::link_ref::{Found, Target};
 use std::path::{Path, PathBuf};
 

@@ -133,7 +133,6 @@ pub use chat_pane::{ChatPane, Msg as ChatMsg, Out as ChatOut};
 pub use jobs::*;
 pub use crate::core::help::KeyHelp;
 pub use crate::core::shared::{Latest, Ticket};
-pub use link_open::{LinkAsk, NoLink};
 pub use link::{AgentLink, Msg as LinkMsg, Out as LinkOut};
 pub use crate::core::version::Update;
 pub use crate::core::hold::{CONTINUE, HOLD_AGAIN, Hold};
@@ -245,7 +244,8 @@ pub struct App {
     wakes: wake::Wakes,
     /// The input that waits for an answer of the runtime.
     held: held::Held,
-    link_wait: link_open::LinkWait,
+    /// The search of a link that waits for its answer (LINK-8, TICKET-1).
+    link_open: crate::core::link_open::LinkOpen,
     /// The read of the file of the latest click on a step, and its view (INTER-9, TICKET-1, S81-74, A5R-40).
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).

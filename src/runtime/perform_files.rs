@@ -157,14 +157,6 @@ pub(super) fn find_preview(context: &Context, ticket: crate::core::app::Ticket, 
     Msg::FindPreview { ticket, note: note.map(Box::new), kept }
 }
 
-/// The first candidate of the link whose target is there, in the texts in their order (LINK-3).
-/// The home folder is the one of the user of the process.
-pub(super) fn find_link(ask: &crate::core::app::LinkAsk) -> Option<crate::docs::link_find::Opening> {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let bases = crate::docs::link_find::Bases { dirs: &ask.dirs, notes: &ask.notes, home: home.as_deref(), doc: ask.doc.as_deref() };
-    ask.found.iter().find_map(|found| super::link_resolve::resolve(found, &bases))
-}
-
 /// The highlight of the code of a window into the cache of the view, away from the loop (DOC-3,
 /// ASYNC-4): the parse of a run, or the asks of a frame, whose parses start and run here, one after
 /// the other, as the executor starts them (the driver of the tests). A message asks for a draw when

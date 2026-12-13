@@ -72,11 +72,11 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         ReadAct::Quit => crate::core::app::conflict::quit(app, cmds),
         ReadAct::Write => crate::core::app::files::start_write(app, cmds, false),
         // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
-        ReadAct::OpenLink if crate::core::app::link_open::open_link_at_reader(app, cmds, crate::core::app::NoLink::Write) => {}
+        ReadAct::OpenLink if crate::core::app::link_open::open_link_at_reader(app, cmds, crate::core::link_open::NoLink::Write) => {}
         ReadAct::OpenLink => crate::core::app::files::start_write(app, cmds, false),
         ReadAct::JumpBack | ReadAct::JumpForward => drop(crate::core::app::jumps::go(app, cmds, act == ReadAct::JumpForward)),
         // `g d` opens the link under the cursor; elsewhere it does nothing (HIST-5).
-        ReadAct::FollowLink => drop(crate::core::app::link_open::open_link_at_reader(app, cmds, crate::core::app::NoLink::Nothing)),
+        ReadAct::FollowLink => drop(crate::core::app::link_open::open_link_at_reader(app, cmds, crate::core::link_open::NoLink::Nothing)),
         ReadAct::New => crate::core::app::float::open_float(app, cmds),
         ReadAct::Notes => crate::core::app::modes::open_notes(app, cmds),
         ReadAct::Chat => crate::core::app::chat::toggle_chat(app, cmds),

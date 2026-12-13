@@ -59,6 +59,13 @@ impl Ask {
     }
 }
 
+/// What the screen shows of the question (VIEW-1): the words of the open question; the screen
+/// draws them with the answers and their keys (FILES-105).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    pub question: Option<String>,
+}
+
 /// The question of the limit: the one that shows, and whether the run asked it.
 #[derive(Debug, Default)]
 pub struct WatchLimit {
@@ -69,6 +76,13 @@ pub struct WatchLimit {
 impl WatchLimit {
     pub fn asking(&self) -> Option<&Ask> {
         self.asking.as_ref()
+    }
+
+    /// What the screen shows of the question (VIEW-1).
+    pub fn view(&self) -> Shown {
+        Shown {
+            question: self.asking.as_ref().map(Ask::text),
+        }
     }
 
     /// The question takes a message at `at`, the time that the message of the root brought (MSG-3).
