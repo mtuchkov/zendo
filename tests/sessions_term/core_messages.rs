@@ -586,9 +586,9 @@ fn a_refused_stop_shows_in_the_status_bar() {
 #[test]
 fn a_command_that_failed_shows_its_failure() {
     let (mut core, at, _root) = bare("command-failed");
-    zendo::core::app::step::update(&mut core, Msg::CommandFailed { command: "LoadTips".into(), error: "a defect in zendo: no file".into() }, at);
+    zendo::core::app::step::update(&mut core, Msg::CommandFailed { command: "Tips".into(), error: "a defect in zendo: no file".into() }, at);
     let shown = core.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
-    assert!(shown.contains("LoadTips") && shown.contains("a defect in zendo: no file"), "the status bar: {shown:?}");
+    assert!(shown.contains("Tips") && shown.contains("a defect in zendo: no file"), "the status bar: {shown:?}");
     zendo::core::app::step::update(&mut core, Msg::Tick, later(at, 100));
     assert!(core.status.flash().is_some(), "the model goes on");
 }

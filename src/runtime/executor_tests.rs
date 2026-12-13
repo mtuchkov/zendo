@@ -359,10 +359,10 @@ async fn a_panic_in_a_plain_command_gives_an_answer() {
     }
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(plain, Context::default(), results);
-    executor.run(Cmd::LoadTips { config: Default::default(), layers: Default::default() });
+    executor.run(Cmd::Tips { ask: crate::core::tips::Cmd::Load(Default::default()), layers: Default::default() });
     let got = tokio::time::timeout(WITHIN, answers.recv()).await;
     executor.finish(LIMIT);
-    assert!(matches!(&got, Ok(Some(Msg::CommandFailed { command, error })) if command == "LoadTips" && error.contains("a defect in a read")), "{got:?}");
+    assert!(matches!(&got, Ok(Some(Msg::CommandFailed { command, error })) if command == "Tips" && error.contains("a defect in a read")), "{got:?}");
 }
 
 // DOC-3, TICKET-10 (D25-5): the highlight goes through the dedupe of the executor: a frame whose

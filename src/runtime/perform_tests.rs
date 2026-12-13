@@ -416,9 +416,9 @@ fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), "mus", "the profile stays");
 }
 
-// WRITE-17, A3R-72: the reads after a change of the keys, and the read of the tips, take the locks
-// of the runtime: a write of a second zendo that is halfway in that folder ends first, and the
-// reads get the whole text.
+// WRITE-17, A3R-72, COMP-6: the reads after a change of the keys, and the read of the tips, take
+// the locks of the runtime: a write of a second zendo that is halfway in that folder ends first,
+// and the reads get the whole text; the command of the tips answers with a message of the tips.
 #[test]
 fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     let dir = folder("settings-reads");
@@ -433,8 +433,8 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     let now = crate::atomic::meet_halfway(&context.locks, &config, Some(b"keym"), named.as_bytes(), || keys_now(&context.locks, &config, &Default::default(), keymap.clone()));
     assert_eq!(now.file, Some(keymap.display().to_string()), "the whole config");
     let theirs = format!("keymap = {:?}\ntips = false\n", keymap.display().to_string());
-    let tips = crate::atomic::meet_halfway(&context.locks, &config, Some(b"tip"), theirs.as_bytes(), || perform(Cmd::LoadTips { config: config.clone(), layers: Default::default() }, &context));
-    assert!(matches!(&tips[..], [Msg::TipsLoaded(false)]), "the whole config: {tips:?}");
+    let tips = crate::atomic::meet_halfway(&context.locks, &config, Some(b"tip"), theirs.as_bytes(), || perform(Cmd::Tips { ask: crate::core::tips::Cmd::Load(config.clone()), layers: Default::default() }, &context));
+    assert!(matches!(&tips[..], [Msg::Tips(crate::core::tips::Msg::Loaded(false))]), "the whole config: {tips:?}");
 }
 
 // FILES-100: the diff of the recap of a worktree comes back with the name of the base that it was

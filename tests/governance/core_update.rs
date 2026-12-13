@@ -652,7 +652,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StopRefused", change), ("StructureLoaded", ordered), ("SyncLabel", event),
         ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1)"),
         ("SyntaxesChanged", "the news of the source of the plugin folder of the syntaxes: the core asks for a load (SYNTAX-5)"),
-        ("SyntaxesLoaded", change), ("TermFailed", change), ("Terms", event), ("Tick", input), ("TipsLoaded", once),
+        ("SyntaxesLoaded", change), ("TermFailed", change), ("Terms", event), ("Tick", input), ("Tips", once),
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
         ("TreeWatchFailed", "the news of the source of the tree: a watch that does not start is told once"),
         ("TreeWatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the core asks once (FILES-104)"),

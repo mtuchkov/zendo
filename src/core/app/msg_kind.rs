@@ -61,7 +61,7 @@ impl Msg {
             Msg::SyncLabel(_) => "SyncLabel",
             Msg::Music(_) => "Music",
             Msg::Version(_) => "Version",
-            Msg::TipsLoaded(_) => "TipsLoaded",
+            Msg::Tips(_) => "Tips",
             Msg::Procs { .. } => "Procs",
             Msg::StopRefused { .. } => "StopRefused",
             Msg::Terms(_) => "Terms",

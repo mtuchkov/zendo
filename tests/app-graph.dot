@@ -1484,6 +1484,7 @@ digraph app {
     "core::tips::fn" [label="fn", shape=note];
     "core::tips::Tips" [label="Tips"];
     "core::tips::Msg" [label="Msg"];
+    "core::tips::Cmd" [label="Cmd"];
     "core::tips::Out" [label="Out"];
   }
   subgraph cluster_277 {
@@ -4449,6 +4450,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::tabs::whose::Files" [label="has"];
   "core::app::cmd::Cmd" -> "core::terms_io::TermCmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Look" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Source" [label="has"];
   "core::app::cmd::Cmd" -> "docs::tree::base::Ask" [label="has"];
@@ -6062,6 +6064,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::syntax_ask::SyntaxMsg" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Files" [label="has"];
+  "core::app::msg::Msg" -> "core::tips::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::version::Msg" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::Seen" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::StructureNow" [label="has"];
@@ -6669,7 +6672,6 @@ digraph app {
   "core::app::step::fn" -> "core::side::Msg" [label="uses"];
   "core::app::step::fn" -> "core::tabs::whose::Msg" [label="uses"];
   "core::app::step::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::step::fn" -> "core::tips::Msg" [label="uses"];
   "core::app::step::fn" -> "core::watch_limit::Msg" [label="uses"];
   "core::app::step::fn" -> "core::work::fn" [label="uses"];
   "core::app::step::fn" -> "core::work::names::fn" [label="uses"];
@@ -8158,7 +8160,9 @@ digraph app {
   "core::terms_io::fn" -> "core::terms_io::Out" [label="uses"];
   "core::tips::Tips" -> "core::tips::fn" [label="uses"];
   "core::tips::Tips" -> "core::tips::Msg" [label="uses"];
+  "core::tips::Tips" -> "core::tips::Cmd" [label="uses"];
   "core::tips::Tips" -> "core::tips::Out" [label="uses"];
+  "core::tips::Out" -> "core::tips::Cmd" [label="has"];
   "core::titles::Titles" -> "core::titles::fn" [label="uses"];
   "core::titles::Titles" -> "core::titles::Titling" [label="has"];
   "core::titles::Titles" -> "core::titles::Titling" [label="uses"];
@@ -10269,6 +10273,8 @@ digraph app {
   "runtime::perform::fn" -> "core::app::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::app::new::Saved" [label="uses"];
   "runtime::perform::fn" -> "core::syntax_ask::SyntaxMsg" [label="uses"];
+  "runtime::perform::fn" -> "core::tips::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::tips::Cmd" [label="uses"];
   "runtime::perform::fn" -> "docs::delta::fn" [label="uses"];
   "runtime::perform::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::perform::fn" -> "docs::notes::fn" [label="uses"];

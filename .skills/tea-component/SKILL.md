@@ -84,10 +84,12 @@ The component asks with an out-message that carries its command type (`lsp::Out:
 each parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`), and the root
 turns it into one variant of its `Cmd` (`Cmd::Lsp(c)`). `src/runtime/perform.rs` gives that
 variant to one function for the owner, which answers with one variant of the root `Msg`
-(`Msg::Lsp(lsp::News)`). The root gives the answer down, each parent wrapping it in the message of
-its child (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does not know where the
-component is (COMP-6). A command that fills a field holds its ticket, and the answer returns it
-(TICKET-4); `update` applies it only while the model waits for it (TICKET-1).
+(`Msg::Lsp(lsp::News)`). Where the runtime needs data that only the root holds (`app.cfg`), the
+root variant carries it as a field beside the child's command (`Cmd::Tips { ask, layers }`); the
+child does not name the type of that data. The root gives the answer down, each parent wrapping it
+in the message of its child (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does
+not know where the component is (COMP-6). A command that fills a field holds its ticket, and the
+answer returns it (TICKET-4); `update` applies it only while the model waits for it (TICKET-1).
 
 Keys:
 
@@ -109,7 +111,8 @@ function of the core: it sends `Msg::<Name>(…)` with `send`, and the line of
 A variant that moves or gets a new name changes these places with it:
 
 - `named` in `each_answer_of_the_runtime_has_a_ticket_or_a_reason` of
-  `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason;
+  `tests/governance/core_update.rs`, the list of the answers of the runtime with their reason; the
+  list stays in alphabetical order, so a new name goes to its place;
 - the kind of the message in `src/core/app/msg_kind.rs`;
 - `STARTS` in `src/runtime/terminal_scenario_tests.rs`, the answers of the start, by that kind;
 - `src/core/app/cmd_order.rs`, the lane of each command;

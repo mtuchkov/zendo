@@ -114,7 +114,7 @@ fn reads(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         Cmd::Highlight(highlight) => files::highlight(context, *highlight),
         Cmd::Diff(ask) => files::diff(context, *ask),
         Cmd::DeltaText(ask) => vec![Msg::DeltaTold { diff: crate::docs::delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label }],
-        Cmd::LoadTips { config, layers } => vec![Msg::TipsLoaded(config::layers::load_in(&context.locks, &config, &layers).cfg.tips != Some(false))],
+        Cmd::Tips { ask, layers } => tips(ask, &layers, context),
         Cmd::WorktreeDiff { root, wt, base, name } => {
             let diff = super::tree_git::diff(&root.join(&wt), DIFF_MAX, base.as_deref());
             vec![Msg::WorktreeDiff { wt, diff, name, base }]
@@ -261,6 +261,13 @@ fn log_line(root: &std::path::Path, line: &str) {
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("agent.log")) {
         let _ = writeln!(file, "{line}");
     }
+}
+
+/// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7).
+fn tips(ask: crate::core::tips::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+    let crate::core::tips::Cmd::Load(config) = ask;
+    let wanted = config::layers::load_in(&context.locks, &config, layers).cfg.tips != Some(false);
+    vec![Msg::Tips(crate::core::tips::Msg::Loaded(wanted))]
 }
 
 /// The most chars of the changes of a worktree that go into its recap.
