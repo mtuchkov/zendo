@@ -175,7 +175,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             vec![Msg::Clipboard { into, image, text, files }]
         }
         Cmd::DroppedFiles { text } => vec![Msg::Dropped { files: crate::text::select::dropped_files(&text), text }],
-        Cmd::StopGroup { pgid, force, label } => stop_group(&context.root, pgid, force, label),
+        Cmd::Background(ask) => background(&context.root, ask),
         Cmd::Log(lines) => {
             lines.iter().for_each(|line| log_line(&context.root, line));
             Vec::new()
@@ -244,13 +244,15 @@ fn set_font(locks: &Path, recipes: &Path, terminal: &str, family: &str) -> Resul
     Ok(escape)
 }
 
-/// Send the signal to the group `pgid` and write it into `.zendo/agent.log`. A group that
-/// `procs::may_stop` refuses gets no signal (BG-3, BG-9).
-fn stop_group(root: &std::path::Path, pgid: u32, force: bool, label: String) -> Vec<Msg> {
+/// A command of the background processes. A stop sends the signal to the group `pgid` and writes
+/// it into `.zendo/agent.log`; a group that `procs::may_stop` refuses gets no signal, and the
+/// background processes hear it (BG-3, BG-9).
+fn background(root: &std::path::Path, ask: crate::core::background::Cmd) -> Vec<Msg> {
+    let crate::core::background::Cmd::Stop { pgid, force, label } = ask;
     let sent = crate::procs::stop(pgid, force);
     let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
     log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", std::process::id()));
-    if sent { Vec::new() } else { vec![Msg::StopRefused { pgid, label }] }
+    if sent { Vec::new() } else { vec![Msg::Background(crate::core::background::Msg::Refused { pgid, label })] }
 }
 
 /// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.

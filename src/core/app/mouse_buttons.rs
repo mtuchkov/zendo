@@ -40,8 +40,7 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
         crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::ToggleList);
     } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
         use crate::core::background::Msg as Bg;
-        let at = app.now.instant;
-        crate::core::app::background::background_msg(app, cmds, if stop { Bg::Stop { pgid, at } } else { Bg::Show { pgid, at } });
+        crate::core::app::background::background_msg(app, cmds, if stop { Bg::Stop(pgid) } else { Bg::Show(pgid) });
     } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
         crate::core::app::count::did_by_mouse(app, cmds, crate::keys::Pane::Global, "terminal");
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Terms(crate::core::terms_io::choice::Msg::Put { command: cmd, run: false }));

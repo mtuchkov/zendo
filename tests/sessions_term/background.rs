@@ -210,7 +210,7 @@ async fn a_process_without_room_shows_as_more() {
     let long = "/home/u/.nvm/versions/node/v24.15.0/bin/node /home/u/.local/lib/node_modules/@x/codegraph/dist/very/long/path/server.js --stdio --watch --verbose".to_string();
     let (key, at) = (zendo::core::app::info::key(&a), std::time::Instant::now());
     let found = [(1, long), (2, "npm run dev".to_string())].map(|(pgid, label)| zendo::core::app::Bg { pgid, label, started: at, key: key.clone(), stopping: None });
-    a.bg_msg(zendo::core::background::Msg::Scanned { found: found.into(), procs: Vec::new(), exist: vec![1, 2], at });
+    a.bg_msg(zendo::core::background::Msg::Found(found.into()));
     let s = draw(&mut a, 200, 30).join("\n");
     let line = s.lines().find(|l| l.contains("2 running")).expect("the background line").to_string();
     assert!(!line.contains("/home/u"), "no folders: {line}");

@@ -16,7 +16,7 @@ pub fn external_question(app: &App) -> String {
 pub(crate) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     // A key right after the question of the quit (BG-4): `ok` stops them, `esc` leaves them.
     let (ok, esc) = (app.keys.get::<crate::keys::QuestionAct>(&k) == Some(crate::keys::QuestionAct::Ok), k.code == KeyCode::Esc);
-    if crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Answer { ok, esc, at: app.now.instant }) {
+    if crate::core::app::background::background_msg(app, cmds, crate::core::background::Msg::Answer { ok, esc }) {
         return;
     }
     crate::core::app::input::key_in(app, cmds, k);

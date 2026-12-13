@@ -27,7 +27,7 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::Reconcile(_) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
         Cmd::SetConfig { .. } | Cmd::WriteKeys { .. } => "the write of the config",
-        Cmd::StopGroup { .. } | Cmd::Log(_) => "the signals of the quit",
+        Cmd::Background(_) | Cmd::Log(_) => "the signals of the quit",
         _ => "a command",
     })
 }

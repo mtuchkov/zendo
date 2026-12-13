@@ -955,8 +955,14 @@ digraph app {
     "core::background::Bg" [label="Bg"];
     "core::background::Background" [label="Background"];
     "core::background::Msg" [label="Msg"];
+    "core::background::Cmd" [label="Cmd"];
     "core::background::Out" [label="Out"];
+    "core::background::Group" [label="Group"];
     "core::background::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::background::view" {
+    label="core::background::view";
+    "core::background::view::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::base_pick" {
     label="core::base_pick";
@@ -4054,6 +4060,7 @@ digraph app {
   "core::app::background::fn" -> "core::background::Background" [label="reads"];
   "core::app::background::fn" -> "core::background::Msg" [label="uses"];
   "core::app::background::fn" -> "core::background::Out" [label="uses"];
+  "core::app::background::fn" -> "core::background::Group" [label="uses"];
   "core::app::background::fn" -> "core::shared::items::Items" [label="reads"];
   "core::app::background::fn" -> "core::shared::fn" [label="uses"];
   "core::app::background::fn" -> "core::shared::At" [label="reads"];
@@ -4062,8 +4069,6 @@ digraph app {
   "core::app::background::fn" -> "core::transcript::thread::Thread" [label="reads"];
   "core::app::background::fn" -> "core::transcript::thread::Thread" [label="uses"];
   "core::app::background::fn" -> "core::transcript::Msg" [label="uses"];
-  "core::app::background::fn" -> "procs::Proc" [label="uses"];
-  "core::app::background::fn" -> "procs::fn" [label="uses"];
   "core::app::background::fn" -> "session::shells::fn" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::base_pick::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -4459,6 +4464,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::writes::base::BaseHash" [label="has"];
   "core::app::cmd::Cmd" -> "core::attention::Cmd" [label="has"];
+  "core::app::cmd::Cmd" -> "core::background::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
@@ -6028,7 +6034,6 @@ digraph app {
   "core::app::mouse::buttons::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::find::fn" [label="uses"];
-  "core::app::mouse::buttons::fn" -> "core::app::App" [label="reads"];
   "core::app::mouse::buttons::fn" -> "core::app::App" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::music::fn" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::app::side_chat::keys::fn" [label="uses"];
@@ -6041,7 +6046,6 @@ digraph app {
   "core::app::mouse::buttons::fn" -> "core::background::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::music::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::shared::fn" [label="uses"];
-  "core::app::mouse::buttons::fn" -> "core::shared::At" [label="reads"];
   "core::app::mouse::buttons::fn" -> "core::terms_io::choice::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "core::version::Msg" [label="uses"];
   "core::app::mouse::buttons::fn" -> "keys::pane::Pane" [label="uses"];
@@ -6062,6 +6066,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::app::work::Diffed" [label="has"];
   "core::app::msg::Msg" -> "core::attention::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::background::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::base_pick::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::board_link::BoardNews" [label="has"];
   "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
@@ -6086,7 +6091,6 @@ digraph app {
   "core::app::msg::Msg" -> "docs::notes::Note" [label="has"];
   "core::app::msg::Msg" -> "docs::tree::base::AtBase" [label="has"];
   "core::app::msg::Msg" -> "docs::tree::scan::Scanned" [label="has"];
-  "core::app::msg::Msg" -> "procs::Proc" [label="has"];
   "core::app::msg::Msg" -> "session::facts::News" [label="has"];
   "core::app::msg::Msg" -> "session::facts::Snap" [label="has"];
   "core::app::msg::Msg" -> "text::markdown::kept::Kept" [label="has"];
@@ -6690,7 +6694,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::worktree::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::writes::writes_msg::Msg" [label="uses"];
-  "core::app::step::fn" -> "core::background::Msg" [label="uses"];
   "core::app::step::fn" -> "core::board_link::msg::Msg" [label="uses"];
   "core::app::step::fn" -> "core::chat_input::window::Msg" [label="uses"];
   "core::app::step::fn" -> "core::docs::Msg" [label="uses"];
@@ -7302,16 +7305,24 @@ digraph app {
   "core::attention::Attention" -> "core::attention::Cmd" [label="uses"];
   "core::attention::Attention" -> "core::attention::Out" [label="uses"];
   "core::attention::Out" -> "core::attention::Cmd" [label="has"];
+  "core::background::Background" -> "core::background::view::fn" [label="uses"];
   "core::background::Background" -> "core::background::Bg" [label="has"];
   "core::background::Background" -> "core::background::Bg" [label="uses"];
   "core::background::Background" -> "core::background::Msg" [label="uses"];
   "core::background::Background" -> "core::background::Out" [label="uses"];
+  "core::background::Background" -> "core::background::Group" [label="uses"];
   "core::background::Background" -> "core::background::fn" [label="uses"];
   "core::background::Background" -> "procs::Proc" [label="uses"];
   "core::background::Background" -> "procs::fn" [label="uses"];
   "core::background::Background" -> "session::fn" [label="uses"];
   "core::background::Msg" -> "core::background::Bg" [label="has"];
   "core::background::Msg" -> "procs::Proc" [label="has"];
+  "core::background::Out" -> "core::background::Cmd" [label="has"];
+  "core::background::Out" -> "core::background::Group" [label="has"];
+  "core::background::fn" -> "core::background::Bg" [label="reads"];
+  "core::background::fn" -> "core::background::Bg" [label="uses"];
+  "core::background::fn" -> "core::background::Cmd" [label="uses"];
+  "core::background::fn" -> "core::background::Out" [label="uses"];
   "core::base_pick::BasePick" -> "core::base_pick::Label" [label="has"];
   "core::base_pick::BasePick" -> "core::base_pick::Label" [label="uses"];
   "core::base_pick::BasePick" -> "core::base_pick::Msg" [label="uses"];
@@ -8409,15 +8420,11 @@ digraph app {
   "core::ui::background::fn" -> "core::app::App" [label="reads"];
   "core::ui::background::fn" -> "core::app::App" [label="uses"];
   "core::ui::background::fn" -> "core::app::side_info::fn" [label="uses"];
-  "core::ui::background::fn" -> "core::background::Bg" [label="uses"];
   "core::ui::background::fn" -> "core::background::Background" [label="reads"];
-  "core::ui::background::fn" -> "core::background::fn" [label="uses"];
-  "core::ui::background::fn" -> "core::shared::At" [label="uses"];
   "core::ui::background::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::background::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::background::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::background::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::background::fn" -> "procs::fn" [label="uses"];
   "core::ui::base_pick::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::base_pick::fn" -> "core::app::App" [label="uses"];
   "core::ui::base_pick::fn" -> "core::base_pick::window::Stage" [label="uses"];
@@ -9984,6 +9991,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::attention::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::background::Background" [label="reads"];
+  "runtime::driver::Driver" -> "core::background::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Out" [label="uses"];
   "runtime::driver::Driver" -> "core::docs::Msg" [label="uses"];
@@ -10335,6 +10343,8 @@ digraph app {
   "runtime::perform::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::app::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::app::new::Saved" [label="uses"];
+  "runtime::perform::fn" -> "core::background::Msg" [label="uses"];
+  "runtime::perform::fn" -> "core::background::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::syntax_ask::SyntaxMsg" [label="uses"];
   "runtime::perform::fn" -> "core::tips::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::tips::Cmd" [label="uses"];
@@ -10514,6 +10524,7 @@ digraph app {
   "runtime::services::Services" -> "telemetry::Telemetry" [label="has"];
   "runtime::services::Services" -> "telemetry::Telemetry" [label="reads"];
   "runtime::sources::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::sources::fn" -> "core::background::Msg" [label="uses"];
   "runtime::sources::fn" -> "core::board_link::BoardWatch" [label="uses"];
   "runtime::sources::fn" -> "docs::disk::Look" [label="uses"];
   "runtime::sources::fn" -> "docs::disk::Seen" [label="uses"];

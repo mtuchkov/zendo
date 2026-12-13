@@ -105,7 +105,7 @@ starts real child processes in a folder of its own.
 Detailed tests: `the_mark_opens_the_list_of_all_processes` (BG-11) and
 `a_process_without_room_shows_as_more` (BG-12) in `tests/sessions_term/background.rs`;
 `a_group_without_a_shell_does_not_count` (BG-5) in `src/procs/procs_tests.rs`;
-`the_tree_is_read_only_around_commands` (BG-13) in `src/app/background_tests.rs`;
+`the_tree_is_read_only_around_commands` (BG-13) in `src/core/app/background_app_tests.rs`;
 `a_group_runs_while_its_leader_runs` (BG-10, BG-14) in `src/procs/linux_tests.rs`.
 
 ## Detailed requirements

@@ -20,7 +20,7 @@ impl Cmd {
             // The last copy is the one that the clipboard keeps.
             Cmd::Copy(_) => true,
             // The signals of a quit go out before the program ends.
-            Cmd::StopGroup { .. } | Cmd::Log(_) => true,
+            Cmd::Background(_) | Cmd::Log(_) => true,
             Cmd::OpenOutside(_) | Cmd::Annotation { .. } | Cmd::Cancel(..) | Cmd::StartAgent { .. } | Cmd::Agent(_) | Cmd::CheckApi(_) | Cmd::AskApi { .. } | Cmd::WorktreeDiff { .. } => false,
             // The text of a paste comes before the keys after it are done with.
             Cmd::ReadClipboard { .. } | Cmd::DroppedFiles { .. } | Cmd::LoadStructure { .. } => true,

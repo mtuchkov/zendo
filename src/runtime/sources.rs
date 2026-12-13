@@ -251,7 +251,7 @@ impl BoardEye {
 /// One scan of the process tree, with the groups of `groups` that are still there.
 pub fn scan(groups: &[u32]) -> Msg {
     let exist = groups.iter().copied().filter(|pgid| crate::procs::group_exists(*pgid)).collect();
-    Msg::Procs { me: std::process::id(), procs: crate::procs::list(), exist }
+    Msg::Background(crate::core::background::Msg::Procs { me: std::process::id(), procs: crate::procs::list(), exist })
 }
 
 #[cfg(test)]
