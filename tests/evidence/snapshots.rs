@@ -154,8 +154,9 @@ fn find() {
 #[test]
 fn help() {
     let root = scene_repo("help", &[(NOTE, TEXT)]);
-    // The keys of Linux on each system, as on one fixed machine (EVID-6): the Mac goes to the
-    // previous session with alt-} (TERM-49).
+    // One snapshot for each scenario, so the keys of Linux on each system: the default keymaps
+    // differ only in the previous session, alt-} on the Mac (TERM-49,
+    // `the_mac_and_linux_keymaps_differ_only_in_the_previous_session`).
     std::fs::write(config(&root).user_config, "[keys.global]\nprev_session = \"alt-[\"\n").unwrap();
     let mut a = scene_app(&root);
     a.send(Msg::Resize { width: 100, height: 30 });
