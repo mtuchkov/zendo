@@ -1,20 +1,9 @@
-//! The base of the worktree changed view that the user chooses (FILES-91 to FILES-97): the names
-//! of the refs, the base of each checkout in the tree, and the text of a file at a base of the
-//! delta. The work of git for the base window and its answer are of the window
-//! (`core::base_pick`).
+//! The base of the worktree changed view that the user chooses (FILES-91 to FILES-97): the base of
+//! each checkout in the tree, and the text of a file at a base of the delta. The names of the refs,
+//! the work of git for the base window and its answer are of the window (`core::base_pick`).
 use super::Tree;
+use crate::core::base_pick::Found;
 use std::path::{Path, PathBuf};
-
-/// The kinds of refs that a typed name can name, in the order in which they count (FILES-93).
-pub(crate) const KINDS: [&str; 3] = ["refs/heads/", "refs/remotes/", "refs/tags/"];
-
-/// The name of a ref without its kind, as the user typed it: `refs/heads/topic` is `topic`.
-pub fn short(name: &str) -> &str {
-    KINDS
-        .iter()
-        .find_map(|kind| name.strip_prefix(kind))
-        .unwrap_or(name)
-}
 
 /// The commit of a base of the delta whose text the delta reads (WORK-6, WORK-14).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,11 +32,6 @@ pub struct AtBase {
     /// The text; none when the commit has no such file.
     pub text: Option<String>,
     pub said: BaseSaid,
-}
-
-/// The message for a name that is no branch (FILES-99).
-pub fn no_branch(name: &str) -> String {
-    format!("{name} is not a branch")
 }
 
 impl Tree {
@@ -81,7 +65,7 @@ impl Tree {
     pub fn base_name(&self, dir: &Path) -> Option<&str> {
         self.base_of(dir)
             .or_else(|| self.git.known.get(dir).map(String::as_str))
-            .map(short)
+            .map(Found::short)
     }
 
     /// The base that the head of the tree names (FILES-96).

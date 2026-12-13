@@ -94,7 +94,10 @@ pub(crate) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
             Out::SetBase { dir, name } => {
                 crate::core::app::info::flash(
                     app,
-                    format!("worktree Δ vs {}", crate::docs::tree::base::short(&name)),
+                    format!(
+                        "worktree Δ vs {}",
+                        crate::core::base_pick::Found::short(&name)
+                    ),
                 );
                 set_base(app, cmds, dir, name);
             }

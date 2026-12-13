@@ -9,7 +9,7 @@
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
 # allows (the messages, the commands, the subscriptions with what they carry, and the types of the
 # seam and of the queries) does not count (CORE-3).
-graph_cross_edges = 1290
+graph_cross_edges = 1287
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
@@ -31,7 +31,7 @@ graph_foreign_reads = 455
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
 # text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drives it to 0.
-graph_core_to_io = 424
+graph_core_to_io = 422
 
 # The TEA keys (tests/governance/app_graph/tea.rs and tea_paths.rs). The parent of a component is
 # the deepest component that holds a model of it in a field of a struct; a component that no other

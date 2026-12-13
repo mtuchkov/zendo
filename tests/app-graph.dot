@@ -1932,7 +1932,6 @@ digraph app {
   }
   subgraph cluster_364 {
     label="docs::tree::base";
-    "docs::tree::base::fn" [label="fn", shape=note];
     "docs::tree::base::Rev" [label="Rev"];
     "docs::tree::base::BaseSaid" [label="BaseSaid"];
     "docs::tree::base::AtBase" [label="AtBase"];
@@ -4076,10 +4075,10 @@ digraph app {
   "core::app::base_pick::fn" -> "core::base_pick::Label" [label="uses"];
   "core::app::base_pick::fn" -> "core::base_pick::Msg" [label="uses"];
   "core::app::base_pick::fn" -> "core::base_pick::Out" [label="uses"];
+  "core::app::base_pick::fn" -> "core::base_pick::git::Found" [label="uses"];
   "core::app::base_pick::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::base_pick::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::base_pick::fn" -> "core::shared::At" [label="reads"];
-  "core::app::base_pick::fn" -> "docs::tree::base::fn" [label="uses"];
   "core::app::base_pick::fn" -> "docs::tree::View" [label="uses"];
   "core::app::base_pick::fn" -> "keys::Keymap" [label="reads"];
   "core::app::board::fn" -> "board::beats::SessionInfo" [label="uses"];
@@ -7299,7 +7298,8 @@ digraph app {
   "core::base_pick::BasePick" -> "core::base_pick::window::Stage" [label="uses"];
   "core::base_pick::BasePick" -> "core::base_pick::window::Window" [label="has"];
   "core::base_pick::BasePick" -> "core::base_pick::window::Window" [label="uses"];
-  "core::base_pick::BasePick" -> "docs::tree::base::fn" [label="uses"];
+  "core::base_pick::BasePick" -> "core::shared::latest::Latest" [label="has"];
+  "core::base_pick::BasePick" -> "core::shared::latest::Latest" [label="reads"];
   "core::base_pick::Msg" -> "core::base_pick::Label" [label="has"];
   "core::base_pick::Msg" -> "core::base_pick::git::Answer" [label="has"];
   "core::base_pick::Out" -> "core::base_pick::git::Cmd" [label="has"];
@@ -7310,7 +7310,9 @@ digraph app {
   "core::base_pick::fn" -> "text::field::Typed" [label="uses"];
   "core::base_pick::git::Cmd" -> "core::base_pick::git::Answer" [label="uses"];
   "core::base_pick::git::Cmd" -> "core::base_pick::git::Found" [label="uses"];
+  "core::base_pick::git::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::base_pick::git::Answer" -> "core::base_pick::git::Found" [label="has"];
+  "core::base_pick::git::Answer" -> "core::shared::latest::Ticket" [label="has"];
   "core::base_pick::window::Window" -> "core::base_pick::Label" [label="has"];
   "core::base_pick::window::Window" -> "core::base_pick::Label" [label="reads"];
   "core::base_pick::window::Window" -> "core::base_pick::Label" [label="uses"];
@@ -9408,12 +9410,12 @@ digraph app {
   "docs::tree::listing::Node" -> "docs::tree::Kind" [label="uses"];
   "docs::tree::listing::Node" -> "docs::tree::Row" [label="uses"];
   "docs::tree::Row" -> "docs::tree::Kind" [label="has"];
+  "docs::tree::Tree" -> "core::base_pick::git::Found" [label="uses"];
   "docs::tree::Tree" -> "docs::structure::fn" [label="uses"];
   "docs::tree::Tree" -> "docs::structure::Structure" [label="has"];
   "docs::tree::Tree" -> "docs::structure::Structure" [label="uses"];
   "docs::tree::Tree" -> "docs::structure::Entry" [label="reads"];
   "docs::tree::Tree" -> "docs::structure::Entry" [label="uses"];
-  "docs::tree::Tree" -> "docs::tree::base::fn" [label="uses"];
   "docs::tree::Tree" -> "docs::tree::changes::fn" [label="uses"];
   "docs::tree::Tree" -> "docs::tree::changes::Changes" [label="has"];
   "docs::tree::Tree" -> "docs::tree::changes::Changes" [label="reads"];
@@ -10647,9 +10649,7 @@ digraph app {
   "runtime::tree_git_base::fn" -> "core::base_pick::git::Cmd" [label="uses"];
   "runtime::tree_git_base::fn" -> "core::base_pick::git::Answer" [label="uses"];
   "runtime::tree_git_base::fn" -> "core::base_pick::git::Found" [label="uses"];
-  "runtime::tree_git_base::fn" -> "docs::tree::base::fn" [label="uses"];
   "runtime::tree_git_read::fn" -> "core::base_pick::git::Found" [label="uses"];
-  "runtime::tree_git_read::fn" -> "docs::tree::base::fn" [label="uses"];
   "runtime::tree_git_read::fn" -> "docs::tree::base::Rev" [label="uses"];
   "runtime::tree_git_read::fn" -> "docs::tree::base::BaseSaid" [label="uses"];
   "runtime::tree_git_read::fn" -> "docs::tree::base::AtBase" [label="uses"];

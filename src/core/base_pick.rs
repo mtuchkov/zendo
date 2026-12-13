@@ -4,7 +4,6 @@
 //! asks the runtime with its `Cmd`, and the root gives it the answers in its `Msg` (COMP-5,
 //! COMP-6).
 use crate::core::shared::Latest;
-use crate::docs::tree::base::{no_branch, short};
 use crate::keys::{ListAct, QuestionAct};
 use crate::text::field::Typed;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -212,7 +211,7 @@ impl BasePick {
                     return vec![Out::SetBase { dir, name: full }];
                 }
                 Found::Missing => w.stage = Stage::Ask(name),
-                Found::Invalid => w.stage = Stage::Failed(no_branch(&name)),
+                Found::Invalid => w.stage = Stage::Failed(Found::no_branch(&name)),
                 Found::Error(e) => w.stage = Stage::Failed(e),
             },
             _ => {}
@@ -258,7 +257,7 @@ impl BasePick {
                 }]
             }
             Err(e) => {
-                let text = format!("{} did not come from origin: {e}", short(&name));
+                let text = format!("{} did not come from origin: {e}", Found::short(&name));
                 match self.window.as_mut().filter(|_| waits) {
                     Some(w) => w.stage = Stage::Failed(text),
                     None => return vec![Out::Flash(text)],

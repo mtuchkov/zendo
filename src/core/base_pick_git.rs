@@ -58,6 +58,24 @@ pub enum Found {
     Error(String),
 }
 
+impl Found {
+    /// The kinds of refs that a typed name can name, in the order in which they count (FILES-93).
+    pub const KINDS: [&str; 3] = ["refs/heads/", "refs/remotes/", "refs/tags/"];
+
+    /// The name of a ref without its kind, as the user typed it: `refs/heads/topic` is `topic`.
+    pub fn short(name: &str) -> &str {
+        Self::KINDS
+            .iter()
+            .find_map(|kind| name.strip_prefix(kind))
+            .unwrap_or(name)
+    }
+
+    /// The message for a name that is no branch (FILES-99).
+    pub fn no_branch(name: &str) -> String {
+        format!("{name} is not a branch")
+    }
+}
+
 impl Cmd {
     /// The answer of a command that failed with `error` before git told anything: the failure of
     /// its own kind, so that it takes the place of no other answer.

@@ -3,7 +3,6 @@
 //! branch that only `origin` has.
 use crate::core::app::Msg;
 use crate::core::base_pick::{Answer, Cmd, Found};
-use crate::docs::tree::base::{KINDS, no_branch};
 use crate::setup::sync::git;
 use std::path::Path;
 use std::time::Duration;
@@ -62,7 +61,7 @@ pub fn check(dir: &Path, name: &str) -> Found {
         Ok(false) => return Found::Invalid,
         Ok(true) => {}
     }
-    for kind in KINDS {
+    for kind in Found::KINDS {
         let full = format!("{kind}{name}");
         match asks(dir, &["rev-parse", "--verify", "-q", &format!("{full}^{{commit}}")]) {
             Ok(true) => return Found::Commit(full),
@@ -78,7 +77,7 @@ pub fn check(dir: &Path, name: &str) -> Found {
 /// `FETCH_HEAD` changes (FILES-98).
 pub fn fetch(dir: &Path, name: &str) -> Result<(), String> {
     if !valid(dir, name)? {
-        return Err(no_branch(name));
+        return Err(Found::no_branch(name));
     }
     let spec = format!("refs/heads/{name}:refs/heads/{name}");
     git(dir, &["fetch", "-q", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=", "origin", &spec], FETCH).map(drop)
