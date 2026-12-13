@@ -1328,6 +1328,7 @@ digraph app {
   subgraph "cluster_core::nav" {
     label="core::nav";
     "core::nav::Nav" [label="Nav"];
+    "core::nav::View" [label="View"];
     "core::nav::Asked" [label="Asked"];
     "core::nav::Landed" [label="Landed"];
     "core::nav::Msg" [label="Msg"];
@@ -1350,6 +1351,7 @@ digraph app {
     "core::nav::hover::Rest" [label="Rest"];
     "core::nav::hover::Asked" [label="Asked"];
     "core::nav::hover::Shown" [label="Shown"];
+    "core::nav::hover::Showing" [label="Showing"];
     "core::nav::hover::Hover" [label="Hover"];
     "core::nav::hover::Msg" [label="Msg"];
     "core::nav::hover::Out" [label="Out"];
@@ -1358,6 +1360,7 @@ digraph app {
     label="core::nav::occ";
     "core::nav::occ::fn" [label="fn", shape=note];
     "core::nav::occ::At" [label="At"];
+    "core::nav::occ::Mark" [label="Mark"];
     "core::nav::occ::Rest" [label="Rest"];
     "core::nav::occ::Occ" [label="Occ"];
     "core::nav::occ::Msg" [label="Msg"];
@@ -4691,9 +4694,6 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "lsp::client::Kind" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "lsp::client::Answer" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "lsp::symbols::Access" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "lsp::symbols::Occurrence" [label="reads"];
-  "core::app::code_nav::occurrences::fn" -> "lsp::symbols::Occurrence" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -8012,9 +8012,10 @@ digraph app {
   "core::nav::hover::Rest" -> "core::nav::hover::Here" [label="has"];
   "core::nav::hover::Asked" -> "core::nav::hover::Name" [label="has"];
   "core::nav::hover::Asked" -> "core::nav::hover::Here" [label="has"];
-  "core::nav::hover::Shown" -> "core::nav::hover::Name" [label="has"];
-  "core::nav::hover::Shown" -> "core::nav::hover::Here" [label="has"];
   "core::nav::hover::Shown" -> "text::ink::Row" [label="has"];
+  "core::nav::hover::Showing" -> "core::nav::hover::Name" [label="has"];
+  "core::nav::hover::Showing" -> "core::nav::hover::Here" [label="has"];
+  "core::nav::hover::Showing" -> "core::nav::hover::Shown" [label="has"];
   "core::nav::hover::Hover" -> "core::nav::hover::fn" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Name" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Here" [label="uses"];
@@ -8022,8 +8023,9 @@ digraph app {
   "core::nav::hover::Hover" -> "core::nav::hover::Rest" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Asked" [label="has"];
   "core::nav::hover::Hover" -> "core::nav::hover::Asked" [label="uses"];
-  "core::nav::hover::Hover" -> "core::nav::hover::Shown" [label="has"];
   "core::nav::hover::Hover" -> "core::nav::hover::Shown" [label="uses"];
+  "core::nav::hover::Hover" -> "core::nav::hover::Showing" [label="has"];
+  "core::nav::hover::Hover" -> "core::nav::hover::Showing" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Msg" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Out" [label="uses"];
   "core::nav::hover::Msg" -> "core::nav::hover::Name" [label="has"];
@@ -8033,11 +8035,13 @@ digraph app {
   "core::nav::occ::Occ" -> "core::nav::occ::fn" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::At" [label="has"];
   "core::nav::occ::Occ" -> "core::nav::occ::At" [label="uses"];
+  "core::nav::occ::Occ" -> "core::nav::occ::Mark" [label="has"];
+  "core::nav::occ::Occ" -> "core::nav::occ::Mark" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::Rest" [label="has"];
   "core::nav::occ::Occ" -> "core::nav::occ::Rest" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::Msg" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::Out" [label="uses"];
-  "core::nav::occ::Occ" -> "lsp::symbols::Occurrence" [label="has"];
+  "core::nav::occ::Occ" -> "lsp::symbols::Access" [label="uses"];
   "core::nav::occ::Occ" -> "lsp::symbols::Occurrence" [label="uses"];
   "core::nav::occ::Msg" -> "core::nav::occ::At" [label="has"];
   "core::nav::occ::Msg" -> "lsp::symbols::Occurrence" [label="has"];
@@ -8046,9 +8050,12 @@ digraph app {
   "core::nav::Nav" -> "core::nav::comments::Comments" [label="uses"];
   "core::nav::Nav" -> "core::nav::hover::Spot" [label="uses"];
   "core::nav::Nav" -> "core::nav::hover::Hover" [label="has"];
+  "core::nav::Nav" -> "core::nav::hover::Hover" [label="reads"];
   "core::nav::Nav" -> "core::nav::hover::Hover" [label="uses"];
   "core::nav::Nav" -> "core::nav::occ::Occ" [label="has"];
+  "core::nav::Nav" -> "core::nav::occ::Occ" [label="reads"];
   "core::nav::Nav" -> "core::nav::occ::Occ" [label="uses"];
+  "core::nav::Nav" -> "core::nav::View" [label="uses"];
   "core::nav::Nav" -> "core::nav::Asked" [label="has"];
   "core::nav::Nav" -> "core::nav::Asked" [label="uses"];
   "core::nav::Nav" -> "core::nav::Landed" [label="has"];
@@ -8056,6 +8063,8 @@ digraph app {
   "core::nav::Nav" -> "core::nav::Msg" [label="uses"];
   "core::nav::Nav" -> "core::nav::Out" [label="uses"];
   "core::nav::Nav" -> "lsp::client::Kind" [label="uses"];
+  "core::nav::View" -> "core::nav::hover::Shown" [label="has"];
+  "core::nav::View" -> "core::nav::occ::Mark" [label="has"];
   "core::nav::Asked" -> "core::nav::hover::Spot" [label="has"];
   "core::nav::Asked" -> "lsp::client::Kind" [label="has"];
   "core::nav::Landed" -> "lsp::symbols::CallItem" [label="has"];

@@ -94,15 +94,25 @@ struct Asked {
 /// The rows of a hover with no theme, and the cells of its widest row (MODEL-7).
 pub type Laid = (Vec<Row>, usize);
 
-/// The hover that shows: its rows, under or over its name, and the first row that shows.
+/// The hover that shows, as the screen draws it, under or over its name: where its name starts on
+/// the screen, the row of the rows of the mode and the cell of the text column; its rows, the cells
+/// of its widest row, and the first row that shows (NAV-11, NAV-13).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shown {
-    pub name: Name,
+    pub row: usize,
+    pub x: u16,
     pub rows: Vec<Row>,
     pub width: usize,
     pub scroll: usize,
+}
+
+/// The hover that shows, with its name and where it was asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Showing {
+    shown: Shown,
+    name: Name,
     /// The pointer asked it: it goes when the pointer leaves the name and the hover (NAV-14).
-    pub pointer: bool,
+    pointer: bool,
     at: Here,
 }
 
@@ -111,7 +121,7 @@ pub struct Shown {
 pub struct Hover {
     rest: Option<Rest>,
     asked: Option<Asked>,
-    shown: Option<Shown>,
+    showing: Option<Showing>,
 }
 
 /// A message of the hover.
@@ -155,23 +165,24 @@ impl Hover {
             Msg::Answer(text, here) => self.answer(text, &here),
             Msg::Close => return self.close(),
             Msg::Follow(here) => return self.follow(&here),
-            Msg::Scroll(by, height) => self.shown.iter_mut().for_each(|s| s.scroll = s.scroll.saturating_add_signed(by).min(s.rows.len().saturating_sub(height))),
+            Msg::Scroll(by, height) => self.showing.iter_mut().map(|s| &mut s.shown).for_each(|s| s.scroll = s.scroll.saturating_add_signed(by).min(s.rows.len().saturating_sub(height))),
         }
         Out::Done
     }
 
+    /// The hover that shows, as the screen draws it (VIEW-1).
     pub fn shown(&self) -> Option<&Shown> {
-        self.shown.as_ref()
+        self.showing.as_ref().map(|s| &s.shown)
     }
 
     /// The hover shows, waits for its answer, or waits for the end of a pause.
     pub fn busy(&self) -> bool {
-        self.shown.is_some() || self.asked.is_some() || self.rest.as_ref().is_some_and(|r| !r.asked)
+        self.showing.is_some() || self.asked.is_some() || self.rest.as_ref().is_some_and(|r| !r.asked)
     }
 
     /// No pause, spent or not, no request and no hover: a move off the text changes nothing.
     pub fn idle(&self) -> bool {
-        self.shown.is_none() && self.asked.is_none() && self.rest.is_none()
+        self.showing.is_none() && self.asked.is_none() && self.rest.is_none()
     }
 
     /// The time at which the pause of the pointer is over, while it is not yet asked (NAV-11).
@@ -183,12 +194,12 @@ impl Hover {
     /// on another name a new pause starts; a request of the pointer for a name that it left ends
     /// (NAV-14, NAV-16).
     fn moved(&mut self, on: Option<(Name, usize)>, over: bool, now: Instant, at: Here) -> Out {
-        if over && self.shown.is_some() {
+        if over && self.showing.is_some() {
             return Out::Done;
         }
         let on_it = |name: &Name| on.as_ref().is_some_and(|(n, _)| n == name);
-        if self.shown.as_ref().is_some_and(|s| s.pointer && !on_it(&s.name)) {
-            self.shown = None;
+        if self.showing.as_ref().is_some_and(|s| s.pointer && !on_it(&s.name)) {
+            self.showing = None;
         }
         let left = self.asked.as_ref().is_some_and(|a| a.pointer && !on_it(&a.name));
         if !self.rest.as_ref().is_some_and(|r| on_it(&r.name) && r.at == at) {
@@ -211,12 +222,13 @@ impl Hover {
     fn answer(&mut self, laid: Option<Laid>, here: &Here) {
         let Some(asked) = self.asked.take().filter(|a| a.at == *here) else { return };
         if let Some((rows, width)) = laid.filter(|(rows, _)| !rows.is_empty()) {
-            self.shown = Some(Shown { name: asked.name, rows, width, scroll: 0, pointer: asked.pointer, at: asked.at });
+            let shown = Shown { row: asked.name.row, x: asked.name.x, rows, width, scroll: 0 };
+            self.showing = Some(Showing { shown, name: asked.name, pointer: asked.pointer, at: asked.at });
         }
     }
 
     fn close(&mut self) -> Out {
-        self.shown = None;
+        self.showing = None;
         if let Some(rest) = &mut self.rest {
             rest.asked = true;
         }
@@ -225,8 +237,8 @@ impl Hover {
     }
 
     fn follow(&mut self, here: &Here) -> Out {
-        if self.shown.as_ref().is_some_and(|s| s.at != *here) {
-            self.shown = None;
+        if self.showing.as_ref().is_some_and(|s| s.at != *here) {
+            self.showing = None;
         }
         if self.rest.as_ref().is_some_and(|r| r.at != *here) {
             self.rest = None;

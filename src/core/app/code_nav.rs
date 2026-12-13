@@ -41,6 +41,12 @@ pub(crate) fn writes_code(app: &App) -> bool {
     app.docs.writer().mode() == Mode::Write && served(app)
 }
 
+/// The text of the note pane, its document and the version of its text: the view of navigation
+/// shows the marks of the occurrences only in the text that they came for (NAV-28).
+fn text(app: &App) -> Option<(&std::path::Path, u64)> {
+    app.docs.files().current().map(|doc| (doc.as_path(), app.docs.writer().editor().version()))
+}
+
 /// The kind of the request that waits for its answer (NAV-7).
 pub fn waits(app: &App) -> Option<Kind> {
     app.nav.waits()

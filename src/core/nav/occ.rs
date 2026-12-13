@@ -1,9 +1,10 @@
 //! The model of the occurrences of a name in code (docs/zendo/panes/code-occurrences.md, NAV-28,
 //! NAV-31): where the cursor rests on a name and since when, the request that waits, and the
 //! occurrences that show. The root reads the cursor and asks the server
-//! (`code_occurrences.rs`); the view gives the occurrences their backgrounds.
-use crate::lsp::client::Occurrence;
-use std::path::PathBuf;
+//! (`code_occurrences.rs`); the view gives the marks of the occurrences, which the screen gives
+//! their backgrounds.
+use crate::lsp::client::{Access, Occurrence};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// How long the cursor rests on a name before its occurrences are asked (NAV-28).
@@ -18,6 +19,17 @@ pub struct At {
     pub line: usize,
     pub from: usize,
     pub to: usize,
+}
+
+/// An occurrence that shows: its source line, the chars `from..to` of the name in it, and whether
+/// the name is written there, as `x = 1`: a write has the selection color, a read or a use that the
+/// server does not tell the dim one (NAV-28).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub line: usize,
+    pub from: usize,
+    pub to: usize,
+    pub writes: bool,
 }
 
 /// The cursor rests on the name `at` since `since`; `asked`: the request went; `waits`: its answer
@@ -39,7 +51,7 @@ pub type Seen = (PathBuf, u64, bool, (usize, usize));
 #[derive(Clone, Debug, Default)]
 pub struct Occ {
     rest: Option<Rest>,
-    shown: Option<(At, Vec<Occurrence>)>,
+    shown: Option<(At, Vec<Mark>)>,
     /// The name under the cursor where the cursor was last seen.
     seen: Option<(Seen, Option<At>)>,
 }
@@ -77,7 +89,8 @@ impl Occ {
                 rest.waits = false;
                 let at = rest.at.clone();
                 // Each other occurrence: the one under the cursor has the cursor (NAV-28).
-                let others: Vec<Occurrence> = list.into_iter().filter(|o| !(o.line == at.line && o.from < at.to && at.from < o.to)).collect();
+                let mark = |o: Occurrence| Mark { line: o.line, from: o.from, to: o.to, writes: o.access == Access::Write };
+                let others: Vec<Mark> = list.into_iter().filter(|o| !(o.line == at.line && o.from < at.to && at.from < o.to)).map(mark).collect();
                 self.shown = (!others.is_empty()).then_some((at, others));
                 Out::Done
             }
@@ -114,9 +127,13 @@ impl Occ {
         self.rest.as_ref().filter(|r| !r.asked).map(|r| r.since + REST)
     }
 
-    /// The occurrences that show, with the name that they are of.
-    pub fn shown(&self) -> Option<&(At, Vec<Occurrence>)> {
-        self.shown.as_ref()
+    /// The marks of the occurrences that show in the text `text` of the note pane, its document
+    /// and the version of its text: none in another text (NAV-28, NAV-31).
+    pub fn marks(&self, text: Option<(&Path, u64)>) -> Vec<Mark> {
+        match &self.shown {
+            Some((at, marks)) if text == Some((at.doc.as_path(), at.version)) => marks.clone(),
+            _ => Vec::new(),
+        }
     }
 }
 

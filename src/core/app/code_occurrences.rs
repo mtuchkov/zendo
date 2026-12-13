@@ -7,7 +7,6 @@
 //! document, its text or the tab changed (NAV-31).
 use crate::core::nav::occ::{At, Msg, Out, Seen};
 use super::*;
-use crate::lsp::client::{Access, Occurrence};
 
 /// The occurrences apply: the note pane has the focus and shows a file whose server runs, with no
 /// float, no overlay and no session on the full screen over it, and no other version of the file
@@ -81,25 +80,15 @@ pub(crate) fn answered(app: &mut App) {
     update(app, Msg::Answer(list));
 }
 
-/// The occurrences that show: of the document of the note pane, in the text that they came for.
-pub fn shown(app: &App) -> &[Occurrence] {
-    let now = app.docs.files().current().map(|doc| (doc, app.docs.writer().editor().version()));
-    match app.nav.occ().shown() {
-        Some((at, list)) if now == Some((&at.doc, at.version)) => list,
-        _ => &[],
-    }
-}
-
-/// The occurrence is written there, as `x = 1`: it has the selection color; a read, or a use that
-/// the server does not tell, the dim one (NAV-28).
-pub fn writes(o: &Occurrence) -> bool {
-    o.access == Access::Write
+/// Occurrences show: of the document of the note pane, in the text that they came for.
+pub fn shows(app: &App) -> bool {
+    !app.nav.view(text(app)).marks.is_empty()
 }
 
 /// The marks of the occurrences on the rows of read mode: the row, the chars of the name in the
 /// text of the row, and whether it is written there.
 pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
-    let list = shown(app);
+    let list = app.nav.view(text(app)).marks;
     let Some(note) = crate::core::app::info::note(app).filter(|_| !list.is_empty()) else { return Vec::new() };
     let src = crate::core::ui::doc_lines(app, pass, note);
     let shown = crate::core::app::fit::shown(app, pass);
@@ -107,20 +96,21 @@ pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
         return Vec::new();
     }
     let at = |line: usize, column: usize| crate::core::app::cursor_map::source_to_shown_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], (line, column));
-    let mark = |o: &Occurrence| {
+    let marks = list.iter().filter_map(|o| {
         let ((row, from), (end, to)) = (at(o.line, o.from), at(o.line, o.to - 1));
-        (row == end).then_some((row, from, to + 1, writes(o)))
-    };
-    list.iter().filter_map(mark).collect()
+        (row == end).then_some((row, from, to + 1, o.writes))
+    });
+    marks.collect()
 }
 
 /// The marks of the occurrences on the rows of write mode, from its spans: the row, the cells of
 /// the name, and whether it is written there.
 pub fn write_marks(app: &App, spans: &[crate::core::app::write_rows::RowSpan]) -> Vec<(usize, usize, usize, bool)> {
-    let mark = |o: &Occurrence| {
+    let list = app.nav.view(text(app)).marks;
+    let marks = list.iter().filter_map(|o| {
         let span = &spans[crate::core::app::write_rows::cursor_span(spans, (o.line, o.from))?];
         let inside = span.chars.iter().any(|(p, _)| *p == (o.line, o.to - 1));
-        inside.then(|| (span.row, span.x_of((o.line, o.from)), span.x_of((o.line, o.to)), writes(o)))
-    };
-    shown(app).iter().filter_map(mark).collect()
+        inside.then(|| (span.row, span.x_of((o.line, o.from)), span.x_of((o.line, o.to)), o.writes))
+    });
+    marks.collect()
 }

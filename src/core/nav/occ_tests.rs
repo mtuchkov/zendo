@@ -9,6 +9,15 @@ fn occ(line: usize, from: usize, access: Access) -> Occurrence {
     Occurrence { line, from, to: from + 1, access }
 }
 
+fn mark(line: usize, from: usize, writes: bool) -> Mark {
+    Mark { line, from, to: from + 1, writes }
+}
+
+/// The text of the note pane: the document of `at` in the version `version`.
+fn text(version: u64) -> Option<(&'static std::path::Path, u64)> {
+    Some((std::path::Path::new("/r/src/main.rs"), version))
+}
+
 fn cursor(o: &mut Occ, on: Option<At>, now: Instant, ready: bool) -> Out {
     o.update(Msg::Cursor { seen: None, on, now, ready })
 }
@@ -25,8 +34,7 @@ fn a_rest_of_300_ms_asks_once_and_shows_the_other_occurrences() {
     assert_eq!(cursor(&mut o, Some(at(0, 4)), t0 + REST * 2, true), Out::Done, "once");
     assert_eq!(o.due_at(), None, "no wake while the request waits");
     o.update(Msg::Answer(vec![occ(0, 4, Access::Write), occ(0, 11, Access::Write), occ(0, 22, Access::Read)]));
-    let (name, list) = o.shown().expect("the occurrences show");
-    assert_eq!((name, list.as_slice()), (&at(0, 4), [occ(0, 11, Access::Write), occ(0, 22, Access::Read)].as_slice()));
+    assert_eq!(o.marks(text(1)), [mark(0, 11, true), mark(0, 22, false)], "a write has its own background");
 }
 
 // NAV-28: a move of the cursor off the name, or an edit, takes the backgrounds away and cancels
@@ -37,17 +45,17 @@ fn a_move_or_an_edit_takes_the_occurrences_away() {
     cursor(&mut o, Some(at(0, 4)), t0, true);
     cursor(&mut o, Some(at(0, 4)), t0 + REST, true);
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
-    assert!(o.shown().is_some());
+    assert!(!o.marks(text(1)).is_empty());
     assert_eq!(cursor(&mut o, Some(At { version: 2, ..at(0, 4) }), t0 + REST * 2, true), Out::Done, "an edit: the answer came already");
-    assert!(o.shown().is_none());
+    assert!(o.marks(text(1)).is_empty());
     cursor(&mut o, Some(at(0, 4)), t0 + REST * 4, true);
     assert_eq!(cursor(&mut o, Some(at(0, 4)), t0 + REST * 5, true), Out::Ask(at(0, 4)));
     assert_eq!(cursor(&mut o, None, t0 + REST * 6, true), Out::Cancelled, "the cursor left the name while the request waited");
-    assert!(o.shown().is_none() && o.due_at().is_none());
+    assert!(o.marks(text(1)).is_empty() && o.due_at().is_none());
     cursor(&mut o, Some(at(1, 0)), t0, true);
     cursor(&mut o, Some(at(1, 0)), t0 + REST, true);
     o.update(Msg::Answer(vec![occ(1, 0, Access::Read)]));
-    assert!(o.shown().is_none(), "only the name under the cursor");
+    assert!(o.marks(text(1)).is_empty(), "only the name under the cursor");
 }
 
 // NAV-31: while the server reads the code nothing shows, and the pause asks once it is ready; an
@@ -58,12 +66,12 @@ fn nothing_shows_while_the_server_reads_the_code() {
     cursor(&mut o, Some(at(0, 4)), t0, false);
     assert_eq!(cursor(&mut o, Some(at(0, 4)), t0 + REST, false), Out::Done, "no request while it reads");
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
-    assert!(o.shown().is_none(), "no request went: the answer is not wanted");
+    assert!(o.marks(text(1)).is_empty(), "no request went: the answer is not wanted");
     assert_eq!(cursor(&mut o, Some(at(0, 4)), t0 + REST * 2, true), Out::Ask(at(0, 4)));
     o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
-    assert!(o.shown().is_some());
+    assert!(!o.marks(text(1)).is_empty());
     cursor(&mut o, Some(at(0, 4)), t0 + REST * 3, false);
-    assert!(o.shown().is_none(), "the server reads the code again");
+    assert!(o.marks(text(1)).is_empty(), "the server reads the code again");
     assert_eq!(cursor(&mut o, Some(at(0, 4)), t0 + REST * 3, true), Out::Ask(at(0, 4)), "asked again once it is ready");
 }
 
@@ -77,4 +85,18 @@ fn the_name_of_a_cursor_seen_the_same_is_known() {
     o.update(Msg::Cursor { seen: Some(seen.clone()), on: Some(at(0, 4)), now: Instant::now(), ready: true });
     assert_eq!(o.known(&seen), Some(&Some(at(0, 4))));
     assert_eq!(o.known(&(PathBuf::from("/r/src/main.rs"), 2, false, (3, 4))), None, "an edit");
+}
+
+// NAV-28, NAV-31: the marks show only in the text that they came for: another version of the text,
+// another document, or no document shows none.
+#[test]
+fn the_marks_show_only_in_the_text_that_they_came_for() {
+    let (mut o, t0) = (Occ::default(), Instant::now());
+    cursor(&mut o, Some(at(0, 4)), t0, true);
+    cursor(&mut o, Some(at(0, 4)), t0 + REST, true);
+    o.update(Msg::Answer(vec![occ(0, 11, Access::Read)]));
+    assert_eq!(o.marks(text(1)), [mark(0, 11, false)]);
+    assert!(o.marks(text(2)).is_empty(), "another version of the text");
+    assert!(o.marks(Some((std::path::Path::new("/r/src/lib.rs"), 1))).is_empty(), "another document");
+    assert!(o.marks(None).is_empty(), "no document");
 }

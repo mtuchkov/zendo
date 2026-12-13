@@ -75,7 +75,7 @@ fn the_hover_stays_while_the_pointer_is_on_the_name_or_on_the_hover() {
     let (mut h, t0) = (Hover::default(), Instant::now());
     let store = name(4, 12, 17);
     shown(&mut h, &store, t0);
-    assert_eq!(h.shown().map(|s| (s.name.clone(), s.pointer)), Some((store.clone(), true)));
+    assert_eq!(h.shown().map(|s| (s.row, s.x, s.width, s.rows.len(), s.scroll)), Some((4, 12, 10, 10, 0)), "under its name, from its first row");
     h.update(Msg::Moved { on: None, over: true, now: t0 + PAUSE, at: here("a.rs") });
     assert!(h.shown().is_some(), "the pointer is on the hover");
     moved(&mut h, Some(store.clone()), t0 + PAUSE);
@@ -110,7 +110,7 @@ fn the_hover_of_the_cursor_goes_with_its_place() {
     h.update(Msg::Asked { name: store.clone(), pointer: false, at: here("a.rs") });
     h.update(Msg::Answer(laid(10), here("a.rs")));
     moved(&mut h, None, Instant::now());
-    assert_eq!(h.shown().map(|s| s.pointer), Some(false), "a move of the pointer keeps the hover of the cursor");
+    assert!(h.shown().is_some(), "a move of the pointer keeps the hover of the cursor");
     assert_eq!(h.update(Msg::Follow(here("a.rs"))), Out::Done);
     assert!(h.shown().is_some());
     h.update(Msg::Follow(Here { scroll: 1, ..here("a.rs") }));

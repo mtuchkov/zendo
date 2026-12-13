@@ -47,9 +47,9 @@ fn hover_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Out {
     out
 }
 
-/// The hover that shows (NAV-11).
+/// The hover that shows, as the view of navigation gives it (NAV-11, VIEW-1).
 pub fn shown(app: &App) -> Option<&Shown> {
-    app.nav.hover().shown()
+    app.nav.view(text(app)).hover
 }
 
 /// The time at which the pause of the pointer is over (NAV-11).

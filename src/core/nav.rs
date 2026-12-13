@@ -4,7 +4,7 @@
 //! (FILES-120). The root asks the server and opens the places (`app/code_nav.rs`); more places show
 //! in the Symbols tab of the find panel (NAV-6, `app/code_search.rs`).
 use crate::lsp::client::{CallItem, Kind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub mod comments;
 pub mod hover;
@@ -21,6 +21,14 @@ pub struct Nav {
     hover: hover::Hover,
     occ: occ::Occ,
     comments: comments::Comments,
+}
+
+/// What the screen draws of navigation (VIEW-1): the hover over the code (NAV-11, NAV-13), and the
+/// marks of the occurrences of the name under the cursor in the text of the note pane (NAV-28).
+#[derive(Debug, PartialEq, Eq)]
+pub struct View<'a> {
+    pub hover: Option<&'a hover::Shown>,
+    pub marks: Vec<occ::Mark>,
 }
 
 /// A request that waits: its kind, where the user asked it, and the name under the cursor then.
@@ -106,6 +114,13 @@ impl Nav {
             Msg::Comments(msg) => return Out::Comments(self.comments.update(msg)),
         }
         Out::Done
+    }
+
+    /// What the screen draws, where the note pane shows the text `text`, its document and the
+    /// version of its text: the marks of the occurrences show only in the text that they came for
+    /// (NAV-31).
+    pub fn view(&self, text: Option<(&Path, u64)>) -> View<'_> {
+        View { hover: self.hover.shown(), marks: self.occ.marks(text) }
     }
 
     /// The kind of the request that waits.

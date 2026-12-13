@@ -81,3 +81,26 @@ fn the_place_of_a_call_counts_for_its_name_in_its_text() {
     nav.update(Msg::Text(Some((PathBuf::from("/r/src/a.rs"), 8))));
     assert_eq!(nav.landed(), None, "an edit ends it");
 }
+
+// VIEW-1, NAV-11, NAV-28: the view gives what the screen draws: the hover that shows, and the marks
+// of the occurrences in the text of the note pane, none in another text.
+#[test]
+fn the_view_gives_the_hover_and_the_marks_of_the_text_that_shows() {
+    let (mut nav, t0) = (Nav::default(), std::time::Instant::now());
+    let text = Some((std::path::Path::new("/r/src/a.rs"), 1));
+    let view = nav.view(text);
+    assert!(view.hover.is_none() && view.marks.is_empty(), "nothing shows");
+    let at = hover::Here { spot: here("/r/src/a.rs"), scroll: 0, width: 80 };
+    let name = hover::Name { line: 3, from: 4, to: 8, row: 5, x: 6 };
+    nav.update(Msg::Hover(hover::Msg::Asked { name, pointer: false, at: at.clone() }));
+    nav.update(Msg::Hover(hover::Msg::Answer(Some((vec![crate::text::ink::Row::default(); 2], 9)), at)));
+    let on = occ::At { doc: PathBuf::from("/r/src/a.rs"), version: 1, line: 3, from: 4, to: 8 };
+    nav.update(Msg::Occ(occ::Msg::Cursor { seen: None, on: Some(on.clone()), now: t0, ready: true }));
+    nav.update(Msg::Occ(occ::Msg::Cursor { seen: None, on: Some(on), now: t0 + occ::REST, ready: true }));
+    let other = crate::lsp::client::Occurrence { line: 7, from: 1, to: 5, access: crate::lsp::client::Access::Write };
+    nav.update(Msg::Occ(occ::Msg::Answer(vec![other])));
+    let view = nav.view(text);
+    assert_eq!(view.hover.map(|h| (h.row, h.x, h.width, h.rows.len())), Some((5, 6, 9, 2)), "the hover under its name");
+    assert_eq!(view.marks, [occ::Mark { line: 7, from: 1, to: 5, writes: true }], "the other occurrence, written there");
+    assert!(nav.view(Some((std::path::Path::new("/r/src/a.rs"), 2))).marks.is_empty(), "an edit: another text");
+}

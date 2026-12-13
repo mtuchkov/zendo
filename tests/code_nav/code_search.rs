@@ -279,7 +279,7 @@ async fn the_occurrences_of_a_name_have_a_background() {
     let due = zendo::core::app::wake::timers(&a).into_iter().find(|(name, _)| *name == "occurrences").and_then(|(_, at)| at);
     assert_eq!(due, Some(a.now().instant + Duration::from_millis(300)), "the rest has a wake 300 ms after the move");
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
     let buf = frame(&mut a);
     let t = *zendo::core::app::info::theme(&a);
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
@@ -292,7 +292,7 @@ async fn the_occurrences_of_a_name_have_a_background() {
     }
     assert_eq!(texts(&buf), before, "the text is the same");
     click_on(&mut a, "let x", 1, KeyModifiers::NONE);
-    assert!(zendo::core::app::code_nav::occurrences::shown(&a).is_empty(), "the cursor left the name");
+    assert!(!zendo::core::app::code_nav::occurrences::shows(&a), "the cursor left the name");
 }
 
 // NAV-31, NAV-35: while the server reads the code, the rest of the cursor on a name asks nothing
@@ -317,7 +317,7 @@ async fn while_the_server_reads_the_code_no_occurrence_shows_and_the_tab_says_so
     let asks = a.commands_of(zendo::core::app::Msg::Tick, at).into_iter().filter(|cmd| matches!(cmd, zendo::core::app::Cmd::Lsp(zendo::core::lsp::LspCmd::Send(_, zendo::lsp::client::Cmd::Ask { kind: zendo::lsp::client::Kind::Highlights, .. })))).count();
     assert_eq!(asks, 0, "nothing is asked");
     assert!(!p.log().iter().any(|m| m["method"] == "textDocument/documentHighlight"), "nothing went");
-    assert!(zendo::core::app::code_nav::occurrences::shown(&a).is_empty());
+    assert!(!zendo::core::app::code_nav::occurrences::shows(&a));
     g(&mut a, 's');
     assert!(symbols_tab(&a));
     let screen = draw(&mut a, 160, 30).join("\n");
@@ -356,13 +356,13 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
     assert_eq!(a.docs.writer().mode(), zendo::core::app::Mode::Write);
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
     let buf = frame(&mut a);
     let t = *zendo::core::app::info::theme(&a);
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
     assert_eq!((buf[(x0 + 11, y)].bg, buf[(x0 + 21, y)].bg), (zendo::core::ui::occurrence_bg(&t, true), zendo::core::ui::occurrence_bg(&t, false)));
     press(&mut a, KeyCode::Char('y'), KeyModifiers::NONE);
-    assert!(zendo::core::app::code_nav::occurrences::shown(&a).is_empty(), "the text changed");
+    assert!(!zendo::core::app::code_nav::occurrences::shows(&a), "the text changed");
 }
 
 // NAV-28: a selection keeps its color over an occurrence, in read mode and in write mode: the
@@ -381,7 +381,7 @@ async fn a_selection_keeps_its_color_over_an_occurrence() {
             press(&mut a, KeyCode::Left, KeyModifiers::SHIFT);
         }
         a.pass(Duration::from_millis(300));
-        until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+        until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
         let buf = frame(&mut a);
         let t = *zendo::core::app::info::theme(&a);
         let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
@@ -398,10 +398,10 @@ async fn an_overlay_takes_the_occurrences_away() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    until(&mut a, "the occurrences", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
     assert!(a.overlays.has(Overlay::Find));
-    assert!(zendo::core::app::code_nav::occurrences::shown(&a).is_empty(), "the find panel stands over the code");
+    assert!(!zendo::core::app::code_nav::occurrences::shows(&a), "the find panel stands over the code");
 }
 
 // NAV-29: the request of the symbols of the project that waits is cancelled when the panel closes.
@@ -463,7 +463,7 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     assert!(matches!(zendo::core::app::lsp::shows(&a), Some(zendo::core::lsp::Shows::Reading { .. })) && indexing(&a).is_none(), "the tab row shows the check, which is no first indexing");
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     a.pass(Duration::from_millis(300));
-    until(&mut a, "the occurrences during the check", |a| !zendo::core::app::code_nav::occurrences::shown(a).is_empty()).await;
+    until(&mut a, "the occurrences during the check", |a| zendo::core::app::code_nav::occurrences::shows(a)).await;
     let (x, y) = cell_of(&mut a, "Store::new", 2);
     a.on_mouse(MouseEvent { kind: MouseEventKind::Moved, column: x, row: y, modifiers: KeyModifiers::NONE });
     a.pass(Duration::from_millis(500));
