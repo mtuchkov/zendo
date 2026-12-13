@@ -20,7 +20,10 @@ fn a_newer_commit_stays() {
 fn the_version_runs_alone() {
     let mut u = Update::default();
     assert_eq!(u.update(Msg::Found(None)), []);
-    assert_eq!(u.update(Msg::Found(Some("abc1234".into()))), [Out::Flash("a new version of zendo is available".into())]);
+    assert_eq!(
+        u.update(Msg::Found(Some("abc1234".into()))),
+        [Out::Flash("a new version of zendo is available".into())]
+    );
     assert_eq!(u.update(Msg::Upgrade), [Out::Quit]);
     assert!(u.upgrade_now());
 }
@@ -45,7 +48,10 @@ fn a_release_build_takes_no_commit_of_main() {
     assert_eq!(u.update(Msg::Found(Some("abc1234".into()))), []);
     assert!(u.latest().is_none());
     let mut from_git = Update::of_build(false, false);
-    assert_eq!(from_git.update(Msg::Found(Some("abc1234".into()))), [Out::Flash("a new version of zendo is available".into())]);
+    assert_eq!(
+        from_git.update(Msg::Found(Some("abc1234".into()))),
+        [Out::Flash("a new version of zendo is available".into())]
+    );
 }
 
 // CMD-35: in a release build, the upgrade key names install.sh and `zendo upgrade`, which shows
@@ -54,7 +60,10 @@ fn a_release_build_takes_no_commit_of_main() {
 fn the_upgrade_key_of_a_release_build_names_install_sh() {
     let mut u = Update::of_build(false, true);
     assert_eq!(u.update(Msg::Upgrade), [Out::Flash(RELEASE_BUILD.into())]);
-    assert!(RELEASE_BUILD.contains("install.sh") && RELEASE_BUILD.contains("zendo upgrade"), "{RELEASE_BUILD}");
+    assert!(
+        RELEASE_BUILD.contains("install.sh") && RELEASE_BUILD.contains("zendo upgrade"),
+        "{RELEASE_BUILD}"
+    );
     assert!(INSTALL_LINE.ends_with("/install.sh | sh"), "{INSTALL_LINE}");
     assert!(!u.upgrade_now());
 }

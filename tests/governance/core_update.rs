@@ -656,7 +656,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("TreeScanned", "exception to TICKET-2 that waits for the user (S81-74): the tree takes a scan by its own `pending` and `watched` (TICKET-1), in fields that are not a `Latest`"),
         ("TreeWatchFailed", "the news of the source of the tree: a watch that does not start is told once"),
         ("TreeWatchLimit", "the news of the source of the tree: the limit of the watches stopped the watch; the core asks once (FILES-104)"),
-        ("UpdateFound", "asked once, at the start: the check for a newer zendo"),
+        ("Version", "asked once, at the start: the check for a newer zendo"),
         ("WasRead(Why::Tab)", "matched by the key that it names: it counts only while the active tab is its file"),
         ("WatchFailed", "the news of the source of the disk: a watch that does not start is told once"),
         ("WorktreeDiff", keyed), ("WritesEnded", change), ("Wrote", change),

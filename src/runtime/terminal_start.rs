@@ -95,7 +95,7 @@ pub(super) fn begin_with(app: &App, start: &mut Start, results: mpsc::UnboundedS
     if let Some(update) = start.update.take() {
         tokio::spawn(async move {
             if let Ok(found) = update.await {
-                let _ = results.send(Msg::UpdateFound(found));
+                let _ = results.send(Msg::Version(crate::core::version::Msg::Found(found)));
             }
         });
     }

@@ -6062,6 +6062,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::syntax_ask::SyntaxMsg" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Facts" [label="has"];
   "core::app::msg::Msg" -> "core::tabs::whose::Files" [label="has"];
+  "core::app::msg::Msg" -> "core::version::Msg" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::Seen" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::StructureNow" [label="has"];
   "core::app::msg::Msg" -> "docs::disk::RecapInput" [label="has"];
@@ -6669,7 +6670,6 @@ digraph app {
   "core::app::step::fn" -> "core::tabs::whose::Msg" [label="uses"];
   "core::app::step::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::step::fn" -> "core::tips::Msg" [label="uses"];
-  "core::app::step::fn" -> "core::version::Msg" [label="uses"];
   "core::app::step::fn" -> "core::watch_limit::Msg" [label="uses"];
   "core::app::step::fn" -> "core::work::fn" [label="uses"];
   "core::app::step::fn" -> "core::work::names::fn" [label="uses"];
@@ -10596,6 +10596,7 @@ digraph app {
   "runtime::terminal::start::fn" -> "core::music::Output" [label="uses"];
   "runtime::terminal::start::fn" -> "core::music::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "core::tips::Msg" [label="uses"];
+  "runtime::terminal::start::fn" -> "core::version::Msg" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::terminal::start::fn" -> "runtime::terminal::fn" [label="uses"];

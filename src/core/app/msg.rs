@@ -120,8 +120,9 @@ pub enum Msg {
     /// A message of the music, which the root passes on to the music (COMP-5): the player of the
     /// runtime tells with it that its output plays or died (LOFI-3).
     Music(crate::core::music::Msg),
-    /// The answer of the check for a newer zendo: the newer commit, or none.
-    UpdateFound(Option<String>),
+    /// A message of the version, which the root passes on to the version (COMP-5): the runtime
+    /// tells with it the answer of the check for a newer zendo, the newer commit or none.
+    Version(crate::core::version::Msg),
     /// The user wants the tips, as the config file says.
     TipsLoaded(bool),
     /// A scan of the process tree: the process of zendo, the processes, and the groups that

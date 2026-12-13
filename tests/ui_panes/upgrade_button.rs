@@ -9,7 +9,7 @@ use zendo::runtime::Driver as App;
 fn with_newer(name: &str) -> (std::path::PathBuf, App) {
     let root = repo(name, &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
     let mut a = app(&root);
-    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
+    a.send(zendo::core::app::Msg::Version(zendo::core::version::Msg::Found(Some("abc1234".to_string()))));
     (root, a)
 }
 
@@ -23,7 +23,8 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
     a.on_mouse(MouseEvent { kind: MouseEventKind::Up(MouseButton::Left), column, row, modifiers: KeyModifiers::NONE });
 }
 
-// CMD-11: a newer version shows as a message and a button; no message names a key or a commit.
+// CMD-11, COMP-5: a newer version, which the root passes on to the version in its message, shows
+// as a message and a button; no message names a key or a commit.
 #[tokio::test]
 async fn a_newer_version_shows_a_message_and_a_button() {
     let (root, mut a) = with_newer("upgrade-button-shows");
@@ -55,7 +56,7 @@ async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
     let root = repo("upgrade-button-dev", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
     let machine = zendo::core::app::Machine { dev: true, ..zendo::runtime::machine() };
     let mut a = App::on_machine(config(&root), machine).unwrap();
-    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
+    a.send(zendo::core::app::Msg::Version(zendo::core::version::Msg::Found(Some("abc1234".to_string()))));
     let rows = draw(&mut a, 160, 30);
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
@@ -72,7 +73,7 @@ async fn a_release_build_suggests_no_update_from_main() {
     let root = repo("upgrade-button-release", &[("docs/notes/2026-11-17-a.md", "# A\n\nText.\n")]);
     let machine = zendo::core::app::Machine { release: true, ..zendo::runtime::machine() };
     let mut a = App::on_machine(config(&root), machine).unwrap();
-    a.send(zendo::core::app::Msg::UpdateFound(Some("abc1234".to_string())));
+    a.send(zendo::core::app::Msg::Version(zendo::core::version::Msg::Found(Some("abc1234".to_string()))));
     let flash = a.status.flash().as_ref().map(|(s, _)| s.clone()).unwrap_or_default();
     assert!(!flash.contains("new version"), "{flash}");
     let rows = draw(&mut a, 160, 30);
