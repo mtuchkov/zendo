@@ -11,12 +11,20 @@ use std::path::Path;
 
 #[path = "app_graph/edges.rs"]
 mod edges;
+#[path = "app_graph/failure.rs"]
+mod failure;
 #[path = "app_graph/lcom.rs"]
 mod lcom;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
 #[path = "app_graph/report.rs"]
 mod report;
+#[path = "app_graph/tea.rs"]
+mod tea;
+#[path = "app_graph/tea_paths.rs"]
+mod tea_paths;
+#[path = "app_graph/tea_tests.rs"]
+mod tea_tests;
 
 use edges::{Edge, EdgeKind};
 use nodes::{Index, Node, Source};
@@ -44,17 +52,20 @@ const IO: [&str; 13] = [
 ];
 
 /// The graph: the nodes, each edge with the place where it was first seen, the structs with
-/// LCOM4 > 1 and the parts of their methods, and the models of the components (COMP-1).
+/// LCOM4 > 1 and the parts of their methods, the models of the components (COMP-1), the items of
+/// the TEA keys, and the variants of `tea_flat_messages` that the baseline keeps by name.
 #[derive(Default)]
 pub struct Graph {
     pub nodes: Vec<Node>,
     pub edges: BTreeMap<Edge, Place>,
     pub split: Vec<(usize, Vec<Vec<String>>)>,
     pub models: BTreeSet<usize>,
+    pub tea: Vec<(&'static str, Vec<Item>)>,
+    pub kept: BTreeSet<String>,
 }
 
-/// The graph of `sources`.
-pub fn graph(sources: &[Source]) -> Graph {
+/// The graph of `sources`, with `tests`, the unit tests of the core, for the TEA keys.
+pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     let index = Index::of(sources);
     let models = models(&index, sources);
     let found = edges::edges(&index, &models, sources);
@@ -63,12 +74,15 @@ pub fn graph(sources: &[Source]) -> Graph {
         .iter()
         .map(|(id, methods)| (*id, lcom::parts(methods)));
     let split = parts.filter(|(_, parts)| parts.len() > 1).collect();
-    Graph {
-        nodes: index.nodes,
+    let mut graph = Graph {
+        nodes: index.nodes.clone(),
         edges: found.edges,
         split,
         models,
-    }
+        ..Graph::default()
+    };
+    graph.tea = tea::keys(&graph, &index, sources, tests);
+    graph
 }
 
 /// The models: each type with a method `update`, or that a free `update` changes.
@@ -123,11 +137,14 @@ fn names(kind: EdgeKind) -> bool {
 type Place = (String, usize);
 
 /// An item of a key: where it is (`file:line`, empty for a struct), what it is (`A → B`, or a
-/// struct), and its detail (the kinds of the edges, or the parts of the methods).
+/// struct), its detail (the kinds of the edges, or the parts of the methods), and its fix in one
+/// sentence, empty when the fix of its key fits.
+#[derive(Clone)]
 pub struct Item {
     pub at: String,
     pub what: String,
     pub detail: String,
+    pub fix: String,
 }
 
 impl Item {
@@ -139,9 +156,12 @@ impl Item {
     }
 }
 
+/// The node `A` and the node `B` of an edge.
+type Ends<'a> = dyn Fn(&Node, &Node) -> String + 'a;
+
 /// The distinct pairs (A, B) of the edges that `keep` takes, each at the first place where an
-/// edge of the pair was seen.
-fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool) -> Vec<Item> {
+/// edge of the pair was seen, with the fix that `fix` gives.
+fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool, fix: &Ends) -> Vec<Item> {
     let mut found: BTreeMap<(usize, usize), (BTreeSet<&str>, &Place)> = BTreeMap::new();
     for (edge, at) in &graph.edges {
         let (a, b) = (&graph.nodes[edge.from], &graph.nodes[edge.to]);
@@ -159,16 +179,25 @@ fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool) -> Vec<Item>
             at: format!("{file}:{line}"),
             what: format!("{} → {}", graph.nodes[a].id(), graph.nodes[b].id()),
             detail: kinds.into_iter().collect::<Vec<_>>().join(", "),
+            fix: fix(&graph.nodes[a], &graph.nodes[b]),
         })
         .collect()
 }
 
-/// The keys of the baseline, each with its items.
+/// The keys of the baseline, each with its items; `tea_flat_messages` without the variants that
+/// the baseline keeps by name.
 pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
-    let cross = pairs(graph, &|e, a, b| {
-        names(e.kind) && top(&a.module) != top(&b.module)
-    });
-    let core_cross = pairs(graph, &|e, a, b| names(e.kind) && across_components(a, b));
+    let none = |_: &Node, _: &Node| String::new();
+    let cross = pairs(
+        graph,
+        &|e, a, b| names(e.kind) && top(&a.module) != top(&b.module),
+        &none,
+    );
+    let core_cross = pairs(
+        graph,
+        &|e, a, b| names(e.kind) && across_components(a, b),
+        &none,
+    );
     let split = graph.split.iter().map(|(id, parts)| {
         let parts: Vec<String> = parts
             .iter()
@@ -178,21 +207,37 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
             at: String::new(),
             what: graph.nodes[*id].id(),
             detail: format!("LCOM4 {}: {}", parts.len(), parts.join(" ")),
+            fix: String::new(),
         }
     });
-    let foreign = pairs(graph, &|e, a, b| {
-        e.kind == EdgeKind::Reads && (top(&a.module) != top(&b.module) || across_components(a, b))
+    let foreign = pairs(
+        graph,
+        &|e, a, b| {
+            e.kind == EdgeKind::Reads
+                && (top(&a.module) != top(&b.module) || across_components(a, b))
+        },
+        &none,
+    );
+    let to_io = pairs(
+        graph,
+        &|_, a, b| top(&a.module) == "core" && IO.contains(&top(&b.module)),
+        &none,
+    );
+    let kept =
+        |key: &str, item: &Item| key != "tea_flat_messages" || !graph.kept.contains(&item.what);
+    let tea = graph.tea.iter().map(|(key, items)| {
+        let items = items.iter().filter(|item| kept(key, item)).cloned();
+        (*key, items.collect())
     });
-    let to_io = pairs(graph, &|_, a, b| {
-        top(&a.module) == "core" && IO.contains(&top(&b.module))
-    });
-    vec![
+    let mut keys = vec![
         ("graph_cross_edges", cross),
         ("graph_core_cross_edges", core_cross),
         ("graph_split_structs", split.collect()),
         ("graph_foreign_reads", foreign),
         ("graph_core_to_io", to_io),
-    ]
+    ];
+    keys.extend(tea);
+    keys
 }
 
 /// The paths of the source files of `src/`, without the unit tests (`*_tests.rs`), sorted.
@@ -203,21 +248,40 @@ fn files() -> Vec<std::path::PathBuf> {
     files
 }
 
+/// The source file `file`, with its module from `crate`.
+fn source(file: &Path) -> Source {
+    let module = crate::core_source::paths::module_of(file)
+        .into_iter()
+        .skip(1);
+    let module: Vec<String> = module.filter(|_| !file.ends_with("src/lib.rs")).collect();
+    let tree = crate::core_update::parse(file);
+    Source {
+        file: file.display().to_string(),
+        module,
+        tree,
+    }
+}
+
 /// The source files of `src/` that are a part of the program.
 fn sources() -> Vec<Source> {
-    let source = |file: &std::path::PathBuf| {
-        let module = crate::core_source::paths::module_of(file)
-            .into_iter()
-            .skip(1);
-        let module: Vec<String> = module.filter(|_| !file.ends_with("src/lib.rs")).collect();
-        let tree = crate::core_update::parse(file);
-        Source {
-            file: file.display().to_string(),
-            module,
-            tree,
+    ungated(files().iter().map(|f| source(f)).collect())
+}
+
+/// The unit tests of the core: the files `*_tests.rs` of `src/core`, sorted.
+fn tests() -> Vec<Source> {
+    fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for path in std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.to_string_lossy().ends_with("_tests.rs") {
+                out.push(path);
+            }
         }
-    };
-    ungated(files().iter().map(source).collect())
+    }
+    let mut files = Vec::new();
+    walk(Path::new("src/core"), &mut files);
+    files.sort();
+    files.iter().map(|f| source(f)).collect()
 }
 
 /// `sources` without the modules that only the unit tests declare (`#[cfg(test)] mod x;`) and
@@ -258,13 +322,17 @@ fn updating() -> bool {
     std::env::var("ZENDO_UPDATE_GRAPH").is_ok_and(|v| v == "1")
 }
 
-// COMP-1, COMP-2, CORE-1 (ADR 0040, issue #223): each key of tests/graph-baseline.toml is the
-// exact count of the graph of the app, and the summary of tests/app-graph.md is current.
+// COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each key
+// of tests/graph-baseline.toml is the exact count of the graph of the app, a key with no line is
+// strict at 0, and the summary of tests/app-graph.md is current.
 #[test]
 fn the_numbers_of_the_graph_of_the_app_only_go_down() {
-    let graph = graph(&sources());
+    let table: toml::Table = std::fs::read_to_string(BASELINE).unwrap().parse().unwrap();
+    let mut graph = graph(&sources(), &tests());
+    graph.kept = failure::kept(&table);
     let keys = keys(&graph);
     let summary = report::summary(&keys);
+    let before = std::fs::read_to_string("tests/app-graph.md").unwrap_or_default();
     if updating() {
         std::fs::write("tests/app-graph.md", report::markdown(&graph, &keys)).unwrap();
         std::fs::write("tests/app-graph.dot", report::dot(&graph)).unwrap();
@@ -287,10 +355,8 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         wrong.is_empty(),
         "has or implements into free code: {wrong:?}"
     );
-    for (key, items) in &keys {
-        let found: Vec<(String, usize)> = items.iter().map(|item| (item.line(), 1)).collect();
-        crate::core_source::check_in(BASELINE, key, &found);
-    }
+    let failures = failure::check(&table, &keys, &graph, &report::listed(&before));
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
     let written = std::fs::read_to_string("tests/app-graph.md").unwrap_or_default();
     assert_eq!(
         report::summary_of(&written),
@@ -311,7 +377,7 @@ fn fixture(files: &[(&str, &str)]) -> Graph {
             .collect(),
         tree: syn::parse_file(text).unwrap(),
     };
-    graph(&ungated(files.iter().map(source).collect()))
+    graph(&ungated(files.iter().map(source).collect()), &[])
 }
 
 /// The edges of `kind`, each as `A → B`, or `A → B.via` for a read.

@@ -1,0 +1,418 @@
+//! The tests of the TEA keys of the app graph (issue #223) on small fixtures: a root `App` with
+//! two components `a` and `b`, each with its model, its messages, its `update`, its view and its
+//! unit tests; each test breaks one rule.
+
+use std::collections::BTreeSet;
+
+use super::nodes::Source;
+use super::{Graph, Item, failure, graph, keys, report, ungated};
+
+/// The root: it holds the models of `a` and `b`, and its message wraps theirs.
+const APP: &str = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
+                   pub enum Msg { A(crate::core::a::Msg), B(crate::core::b::Msg) }\n\
+                   impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n";
+
+/// A component with its model `name`, its messages, its out-messages, its `update` and its view.
+fn part(name: &str) -> String {
+    format!(
+        "pub struct {name};\npub enum Msg {{ Go }}\npub enum Out {{ Done }}\n\
+         impl {name} {{ pub fn update(&mut self, m: Msg) {{}} pub fn view(&self) -> u8 {{ 0 }} }}\n"
+    )
+}
+
+/// A unit test that names only its own component, and a child of it for the root.
+const OWN_TEST: &str = "use super::*;\n#[test]\nfn t() { let _ = Msg::Go; }\n";
+
+/// The source of the module `module`, in the file of its path; a module `x::tests` is the file
+/// `x_tests.rs`.
+fn source(module: &str, text: &str) -> Source {
+    let parts: Vec<String> = module.split("::").map(str::to_string).collect();
+    let file = match parts.split_last() {
+        Some((last, rest)) if last == "tests" => format!("src/{}_tests.rs", rest.join("/")),
+        _ => format!("src/{}.rs", parts.join("/")),
+    };
+    Source {
+        file,
+        module: parts,
+        tree: syn::parse_file(text).unwrap(),
+    }
+}
+
+/// The graph of the root, `a` and `b`, with `changed` in place of a module of the same name and
+/// the modules that it adds, and the unit tests of the three but those that `tests` replaces.
+fn tree(changed: &[(&str, &str)], tests: &[(&str, &str)]) -> Graph {
+    let (a, b) = (part("A"), part("B"));
+    let base = [
+        ("core::app", APP),
+        ("core::a", a.as_str()),
+        ("core::b", b.as_str()),
+    ];
+    let own = [
+        (
+            "core::app::tests",
+            "use super::*;\n#[test]\nfn t() { let _ = crate::core::a::Msg::Go; }\n",
+        ),
+        ("core::a::tests", OWN_TEST),
+        ("core::b::tests", OWN_TEST),
+    ];
+    let merge = |base: &[(&'static str, &str)], new: &[(&str, &str)]| {
+        let kept = base
+            .iter()
+            .filter(|(m, _)| !new.iter().any(|(n, _)| n == m));
+        let all = kept.map(|(m, t)| source(m, t));
+        all.chain(new.iter().map(|(m, t)| source(m, t)))
+            .collect::<Vec<_>>()
+    };
+    let sources = merge(&base, changed);
+    let tests = merge(&own, tests);
+    // An empty text takes the unit tests of a component away.
+    let tests = tests
+        .into_iter()
+        .filter(|t| !t.tree.items.is_empty())
+        .collect::<Vec<_>>();
+    graph(&ungated(sources), &tests)
+}
+
+/// The lines of the items of `key`.
+fn items(graph: &Graph, key: &str) -> Vec<String> {
+    let found = keys(graph).into_iter().find(|(k, _)| *k == key);
+    found.map_or_else(Vec::new, |(_, items)| {
+        items.iter().map(Item::line).collect()
+    })
+}
+
+/// The items of `key`.
+fn items_of(graph: &Graph, key: &str) -> Vec<Item> {
+    let found = keys(graph).into_iter().find(|(k, _)| *k == key);
+    found.map_or_else(Vec::new, |(_, items)| items)
+}
+
+/// The TEA keys.
+const TEA: [&str; 5] = [
+    "tea_components_without_shape",
+    "tea_edges_past_the_parent",
+    "tea_flat_messages",
+    "tea_components_without_alone_test",
+    "tea_runtime_past_update",
+];
+
+// COMP-1, COMP-2, COMP-4, COMP-5: a root with two components, each with its own shape and unit
+// tests, breaks no TEA rule.
+#[test]
+fn a_tree_of_components_breaks_no_tea_rule() {
+    let graph = tree(&[], &[]);
+    for key in TEA {
+        assert_eq!(items(&graph, key), Vec::<String>::new(), "{key}");
+    }
+}
+
+/// A component `b` without `update` (COMP-1).
+fn without_update() -> Graph {
+    let b = "pub struct B;\npub enum Msg { Go }\nimpl B { pub fn view(&self) -> u8 { 0 } }\n";
+    tree(&[("core::b", b)], &[])
+}
+
+/// A component `b` that names `a`, its sibling (COMP-2).
+fn sibling() -> Graph {
+    let b = format!(
+        "{}pub struct Seen {{ out: crate::core::a::Out }}\n",
+        part("B")
+    );
+    tree(&[("core::b", &b)], &[])
+}
+
+/// A variant `Key` of the message of the root that wraps no message of a child (COMP-5).
+fn flat_key() -> Graph {
+    let app = APP.replace(
+        "B(crate::core::b::Msg) }",
+        "B(crate::core::b::Msg),\n    Key(u8) }",
+    );
+    tree(&[("core::app", &app)], &[])
+}
+
+/// A component `a` with no unit tests, and a component `b` whose test names `a` (COMP-4).
+fn not_alone() -> Graph {
+    let names = "use super::*;\n#[test]\nfn t() { let _ = crate::core::a::A; }\n";
+    tree(&[], &[("core::b::tests", names), ("core::a::tests", "")])
+}
+
+/// A runtime that calls `init`, `update` and a query, names a command and what it carries, and
+/// changes the model with `poke` (CORE-3).
+fn past_update() -> Graph {
+    let app = format!(
+        "{APP}pub fn init() -> App {{ todo!() }}\npub fn poke(app: &mut App) {{}}\n\
+         pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n"
+    );
+    let runtime = "pub fn run(m: crate::core::app::Msg) {\n\
+                   let mut app = crate::core::app::init();\n\
+                   app.update(m);\n\
+                   crate::core::app::poke(&mut app);\n\
+                   let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load));\n}\n";
+    tree(&[("core::app", &app), ("runtime", runtime)], &[])
+}
+
+// COMP-1: a component without `update` has no model and no `update`.
+#[test]
+fn a_component_without_update_has_no_shape() {
+    assert_eq!(
+        items(&without_update(), "tea_components_without_shape"),
+        ["src/core/b.rs:1  core/b (no model, no `update`)"]
+    );
+}
+
+// COMP-2: a child that names its parent is an edge past the parent.
+#[test]
+fn a_child_that_names_its_parent_is_past_the_parent() {
+    let a = format!(
+        "{}pub fn back() {{ let _ = crate::core::app::App::view; }}\n",
+        part("A")
+    );
+    let graph = tree(&[("core::a", &a)], &[]);
+    let past = items_of(&graph, "tea_edges_past_the_parent");
+    assert_eq!(
+        past.iter().map(Item::line).collect::<Vec<_>>(),
+        ["src/core/a.rs:5  core::a::fn → core::app::App (uses)"]
+    );
+    assert_eq!(
+        past[0].fix,
+        "return an out-message to the parent `root` in place of naming its type (COMP-3)"
+    );
+}
+
+// COMP-2, COMP-8: a sibling that names a sibling is an edge past the parent; a type that a
+// message of the source wraps does not count.
+#[test]
+fn a_sibling_edge_is_past_the_parent() {
+    assert_eq!(
+        items(&sibling(), "tea_edges_past_the_parent"),
+        ["src/core/b.rs:5  core::b::Seen → core::a::Out (has)"]
+    );
+    let wraps = "pub struct B;\npub enum Msg { Go, FromA(crate::core::a::Out) }\n\
+                 impl B { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n";
+    let graph = tree(&[("core::b", wraps)], &[]);
+    assert_eq!(
+        items(&graph, "tea_edges_past_the_parent"),
+        Vec::<String>::new()
+    );
+}
+
+// COMP-7: the parent of a component is the deepest one that holds its model; the root that names
+// a grandchild goes past its parent, but for a message that a component under the root wraps.
+#[test]
+fn the_parent_is_the_deepest_holder_of_the_model() {
+    let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B, c: crate::core::c::C }\n\
+               pub enum Msg { A(crate::core::a::Msg), B(crate::core::b::Msg) }\n\
+               impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n\
+               pub fn go() { let _ = crate::core::c::Msg::Go; }\n";
+    let a = "pub struct A { c: crate::core::c::C }\npub enum Msg { Go, C(crate::core::c::Msg) }\n\
+             impl A { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> u8 { 0 } }\n";
+    let c = part("C");
+    let graph = tree(
+        &[("core::app", app), ("core::a", a), ("core::c", &c)],
+        &[("core::c::tests", OWN_TEST)],
+    );
+    let parents = super::tea::parents(&graph);
+    assert_eq!(parents["c"], BTreeSet::from(["a".to_string()]));
+    assert_eq!(parents["a"], BTreeSet::from(["root".to_string()]));
+    let past = items_of(&graph, "tea_edges_past_the_parent");
+    assert_eq!(
+        past.iter().map(Item::line).collect::<Vec<_>>(),
+        ["src/core/app.rs:1  core::app::App → core::c::C (has)"]
+    );
+    assert_eq!(
+        past[0].fix,
+        "give the message to `a`, the parent of `c`, which gives it to `c` (COMP-7)"
+    );
+}
+
+// COMP-5: a variant of the message of a parent that wraps no type of a child is flat, unless the
+// baseline keeps it by name; the message of another module that the parent brings with a `use` is
+// not its own.
+#[test]
+fn a_flat_variant_of_a_parent_counts_unless_kept() {
+    let app = format!("{APP}pub use crate::agent::Cmd;\n");
+    let graph = tree(
+        &[("core::app", &app), ("agent", "pub enum Cmd { Prompt }\n")],
+        &[],
+    );
+    assert_eq!(items(&graph, "tea_flat_messages"), Vec::<String>::new());
+    let mut graph = flat_key();
+    assert_eq!(
+        items(&graph, "tea_flat_messages"),
+        ["src/core/app.rs:3  core::app::Msg::Key (flat)"]
+    );
+    graph.kept = BTreeSet::from(["core::app::Msg::Key".to_string()]);
+    assert_eq!(items(&graph, "tea_flat_messages"), Vec::<String>::new());
+}
+
+// COMP-4: a component with no unit tests, and one whose unit tests name a type of another
+// component, are not tested alone.
+#[test]
+fn a_test_that_names_another_component_is_not_alone() {
+    assert_eq!(
+        items(&not_alone(), "tea_components_without_alone_test"),
+        [
+            "src/core/a.rs:1  core/a (no unit tests)",
+            "src/core/b_tests.rs:3  core/b (names `core::a::A`)",
+        ]
+    );
+}
+
+// CORE-3: a path of the runtime into the core counts, but the messages, the commands and what
+// they carry, `init`, `update`, the view, the subscriptions and the queries.
+#[test]
+fn a_runtime_path_past_update_counts() {
+    assert_eq!(
+        items(&past_update(), "tea_runtime_past_update"),
+        ["src/runtime.rs:4  runtime → core::app::poke (path)"]
+    );
+}
+
+// A key at 0 has no line in the baseline: it is strict, and a line at 0 fails.
+#[test]
+fn a_key_at_0_is_strict() {
+    let item = Item {
+        at: "src/core/app.rs:3".into(),
+        what: "core::app::Msg::Key".into(),
+        detail: "flat".into(),
+        fix: String::new(),
+    };
+    let none = BTreeSet::new();
+    assert_eq!(
+        failure::failure("tea_flat_messages", None, &[], &none),
+        None
+    );
+    let strict = failure::failure(
+        "tea_flat_messages",
+        None,
+        std::slice::from_ref(&item),
+        &none,
+    );
+    assert!(strict.is_some_and(|text| {
+        text.starts_with("`tea_flat_messages` is strict at 0, and the code has 1.")
+    }));
+    let zero = failure::failure("tea_flat_messages", Some(0), &[], &none).unwrap();
+    assert!(zero.contains("delete its line"), "{zero}");
+    let lower = failure::failure(
+        "tea_flat_messages",
+        Some(1),
+        &[],
+        &BTreeSet::from(["core::app::Msg::Key (flat)".to_string()]),
+    )
+    .unwrap();
+    assert!(
+        lower.contains("Removed:\n  core::app::Msg::Key (flat)")
+            && lower.contains("delete the line of `tea_flat_messages`"),
+        "{lower}"
+    );
+}
+
+/// The failure of `key` with the first item of `graph` as new and a removed item `x (y)`, for a
+/// key that is strict at 0.
+fn failure_of(graph: &Graph, key: &str) -> String {
+    let removed = BTreeSet::from(["x (y)".to_string()]);
+    failure::failure(key, None, &items_of(graph, key)[..1], &removed).unwrap_or_default()
+}
+
+// The text of a failure of each TEA key: the requirement and its sentence, the new item at its
+// place with its fix in one sentence, and the removed item.
+#[test]
+fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
+    let sentence = |id: &str| {
+        let found = failure::SENTENCES.iter().find(|(i, _)| *i == id).unwrap();
+        format!("{id}: {}", found.1)
+    };
+    let cases: [(&str, Graph, &[&str], &str, &str); 5] = [
+        (
+            "tea_components_without_shape",
+            without_update(),
+            &["COMP-1"],
+            "src/core/b.rs:1  core/b (no model, no `update`)",
+            "give `core/b` a model, an `update` of its own (COMP-1)",
+        ),
+        (
+            "tea_edges_past_the_parent",
+            sibling(),
+            &["COMP-2", "COMP-7", "COMP-8"],
+            "src/core/b.rs:5  core::b::Seen → core::a::Out (has)",
+            "send an out-message to the parent `root`, which gives a message to `a` (COMP-3)",
+        ),
+        (
+            "tea_flat_messages",
+            flat_key(),
+            &["COMP-5"],
+            "src/core/app.rs:3  core::app::Msg::Key (flat)",
+            "move `Key` into the `Msg` of the child of `root` that handles it, and wrap that `Msg` in one variant (COMP-5)",
+        ),
+        (
+            "tea_components_without_alone_test",
+            not_alone(),
+            &["COMP-4"],
+            "src/core/a.rs:1  core/a (no unit tests)",
+            "add a `*_tests.rs` file to `core/a` that gives its model a message and checks its model, its commands and its out-messages (COMP-4)",
+        ),
+        (
+            "tea_runtime_past_update",
+            past_update(),
+            &["CORE-3"],
+            "src/runtime.rs:4  runtime → core::app::poke (path)",
+            "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)",
+        ),
+    ];
+    for (key, graph, ids, line, fix) in cases {
+        let ids: Vec<String> = ids.iter().map(|id| sentence(id)).collect();
+        let want = format!(
+            "`{key}` is strict at 0, and the code has 1.\n{}\nNew:\n  {line}\n    Fix: {fix}.\n\
+             Removed:\n  x (y)\nFix each new item: a number of the baseline does not go up (#229).",
+            ids.join("\n")
+        );
+        assert_eq!(failure_of(&graph, key), want, "{key}");
+    }
+}
+
+// The sentences of the failures are those of the requirement tables of docs/zendo/internals.
+#[test]
+fn the_sentences_of_the_failures_are_those_of_the_requirements() {
+    let docs = ["components.md", "core-and-runtime.md"]
+        .map(|f| std::fs::read_to_string(format!("docs/zendo/internals/{f}")).unwrap())
+        .concat();
+    for (id, sentence) in failure::SENTENCES {
+        let row = docs.lines().find(|l| l.starts_with(&format!("| {id} |")));
+        assert!(
+            row.is_some_and(|r| r.contains(sentence)),
+            "{id}: {sentence}"
+        );
+    }
+    for (key, ids, _) in failure::RULES {
+        assert!(
+            ids.iter()
+                .all(|id| failure::SENTENCES.iter().any(|(i, _)| i == id)),
+            "{key}"
+        );
+    }
+}
+
+// The report lists the items of each TEA key above 0, and the component tree gives the model,
+// the messages, the out-messages and the parent of each component.
+#[test]
+fn the_report_lists_the_tea_items_and_the_parents() {
+    let graph = flat_key();
+    let text = report::markdown(&graph, &keys(&graph));
+    assert!(
+        text.contains("### `tea_flat_messages`\n\n- `core::app::Msg::Key` (flat)\n"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("### `tea_runtime_past_update`"),
+        "a key at 0 lists no items: {text}"
+    );
+    assert!(
+        text.contains("  - **a**: model `A`; messages `Msg`; out-messages `Out`; parent `root`\n"),
+        "{text}"
+    );
+    let listed = report::listed(&text);
+    assert_eq!(
+        listed["tea_flat_messages"],
+        BTreeSet::from(["core::app::Msg::Key (flat)".to_string()])
+    );
+}

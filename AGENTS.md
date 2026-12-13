@@ -162,8 +162,11 @@ zendo is built as a core that decides and a runtime that does
   `tests/core-baseline.toml` check a part of these rules. The agent shall not raise a number of the
   baseline, and shall lower it in the same commit WHEN it removes an old pattern.
 - `tests/governance/app_graph.rs` builds the graph of the types of `src/` and checks its numbers
-  in `tests/graph-baseline.toml` by the same rule (ADR 0040). `ZENDO_UPDATE_GRAPH=1` writes the
-  report `tests/app-graph.md` and the full graph `tests/app-graph.dot`.
+  in `tests/graph-baseline.toml` by the same rule (ADR 0040): the cohesion keys `graph_*`, and the
+  TEA keys `tea_*` of COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8 and CORE-3. A key at 0
+  leaves the baseline, and its check is then strict. A failure names the requirement, each new
+  item at its place, and its fix. `ZENDO_UPDATE_GRAPH=1` writes the report `tests/app-graph.md`
+  and the full graph `tests/app-graph.dot`.
 - WHEN the agent adds or moves a component, the agent shall first read the component tree of
   `tests/app-graph.md`.
 - WHEN a change alters the graph, the agent shall commit the report and the full graph with the

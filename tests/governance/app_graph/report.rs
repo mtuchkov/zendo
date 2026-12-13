@@ -156,16 +156,18 @@ fn cohesion(graph: &Graph, of: &dyn Fn(&[String]) -> Option<String>) -> String {
 }
 
 /// The components of the core under their parent, from the root: for each, its models, its
-/// messages, its out-messages and its parents. A parent is the component of a type that has a
-/// model of the component in a field.
+/// messages, its out-messages and its parent (`tea::parents`: the deepest component that holds a
+/// model of it in a field, or the root).
 fn tree(graph: &Graph) -> String {
     let mut parts: BTreeMap<String, [BTreeSet<String>; 4]> = BTreeMap::new();
     let name = |n: usize| graph.nodes[n].name.clone();
+    for c in super::tea::components(graph) {
+        parts.entry(c).or_default();
+    }
     for (n, node) in graph.nodes.iter().enumerate() {
-        let Some(c) = component(&node.module) else {
+        let Some(entry) = component(&node.module).and_then(|c| parts.get_mut(c)) else {
             continue;
         };
-        let entry = parts.entry(c.to_string()).or_default();
         let is_enum = node.kind == Kind::Enum;
         let slot = match () {
             () if graph.models.contains(&n) => Some(0),
@@ -177,20 +179,8 @@ fn tree(graph: &Graph) -> String {
             entry[slot].insert(name(n));
         });
     }
-    for edge in graph
-        .edges
-        .keys()
-        .filter(|e| e.kind == super::EdgeKind::Has && graph.models.contains(&e.to))
-    {
-        let (a, b) = (
-            component(&graph.nodes[edge.from].module),
-            component(&graph.nodes[edge.to].module),
-        );
-        if let (Some(a), Some(b)) = (a, b)
-            && a != b
-        {
-            parts.entry(b.to_string()).or_default()[3].insert(a.to_string());
-        }
+    for (c, parents) in super::tea::parents(graph) {
+        parts.entry(c).or_default()[3] = parents;
     }
     let mut out = String::new();
     let mut shown = BTreeSet::new();
@@ -249,8 +239,8 @@ fn branch(
         .for_each(|c| branch(parts, c, depth + 1, shown, out));
 }
 
-/// The items of each key, with no place in the code, so that a swap of two items shows in the
-/// diff of the report; the structs with LCOM4 > 1 come with the parts of their methods.
+/// The items of each key above 0, with no place in the code, so that a swap of two items shows
+/// in the diff of the report; the structs with LCOM4 > 1 come with the parts of their methods.
 fn items(keys: &[(&str, Vec<Item>)]) -> String {
     let section = |(key, items): &(&str, Vec<Item>)| {
         let rows: String = items
@@ -259,7 +249,27 @@ fn items(keys: &[(&str, Vec<Item>)]) -> String {
             .collect();
         format!("\n### `{key}`\n\n{rows}")
     };
-    keys.iter().map(section).collect()
+    keys.iter()
+        .filter(|(_, items)| !items.is_empty())
+        .map(section)
+        .collect()
+}
+
+/// The items that a report lists for each key, each as `A → B (kinds)`.
+pub fn listed(report: &str) -> BTreeMap<String, BTreeSet<String>> {
+    let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut key: Option<String> = None;
+    for line in report.lines() {
+        if let Some(name) = line.strip_prefix("### `").and_then(|l| l.strip_suffix('`')) {
+            key = Some(name.to_string());
+        } else if line.starts_with('#') {
+            key = None;
+        } else if let (Some(key), Some(item)) = (&key, line.strip_prefix("- `")) {
+            let item = item.replacen("` (", " (", 1);
+            found.entry(key.clone()).or_default().insert(item);
+        }
+    }
+    found
 }
 
 /// The report `tests/app-graph.md`.
@@ -277,7 +287,7 @@ pub fn markdown(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
         mermaid(graph, &top_of),
         "\n## Components of `src/core`\n\n".to_string(),
         mermaid(graph, &component_of),
-        "\n## Component tree\n\nRead it before you add or move a component: each component of `src/core` under its parent, with its model, its messages and its out-messages.\n\n".to_string(),
+        "\n## Component tree\n\nRead it before you add or move a component: each component of `src/core` under its parent, with its model, its messages and its out-messages. The parent of a component is the deepest component that holds a model of it in a field; a component that no other one holds is a child of the root.\n\n".to_string(),
         tree(graph),
         "\n## Fan-out\n\nThe 20 types with the largest fan-out.\n\n".to_string(),
         fan_out(graph),

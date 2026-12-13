@@ -25,3 +25,57 @@ graph_foreign_reads = 455
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder (CORE-1).
 # Phase 3 of the structural refactor drives it to 0.
 graph_core_to_io = 437
+
+# The TEA keys (tests/governance/app_graph/tea.rs and tea_paths.rs). The parent of a component is
+# the deepest component that holds a model of it in a field; a component that no other one holds
+# is a child of the root. `shared` is no component.
+
+# Components of src/core that lack a model (a type with `update`), a `Msg` enum, an `update`
+# function or a view (`view` or `draw`) of their own (COMP-1).
+tea_components_without_shape = 30
+
+# Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
+# source is not the parent of the target: a child that names its parent or the root, a sibling
+# that names a sibling, an ancestor that names a component past its parent (COMP-2, COMP-7,
+# COMP-8). An edge into a message or a command that the source, or a component under it, wraps
+# does not count: the source builds a message that goes down its tree.
+tea_edges_past_the_parent = 207
+
+# Variants of the `Msg` and the `Cmd` of a parent that wrap no type of a child (COMP-5), without
+# the variants that [tea_flat_messages_kept] names. #187 lowers it with each component.
+tea_flat_messages = 144
+
+# Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
+# component that is neither the component, a child of it, nor `shared` (COMP-4).
+tea_components_without_alone_test = 6
+
+# Distinct paths of a program file of src/runtime into src/core other than the messages, the
+# commands and the subscriptions with what they carry, `init`, `update`, the view (`view`,
+# `draw`) and the queries, free functions that change nothing that they get (CORE-3). The second
+# counter of phase 3 of the structural refactor; the plan of #188 may sharpen it.
+tea_runtime_past_update = 54
+
+# The variants of the root that stay in the `Msg` and the `Cmd` of App: the inventory of #187
+# (https://github.com/mtuchkov/zendo/issues/187#issuecomment-7659519972, "Stay in the root
+# `Msg`/`Cmd` of App"). Each name has its reason and its issue; a name that is no flat variant of a
+# parent fails the check.
+[tea_flat_messages_kept]
+"core::app::msg::Msg::Key" = { reason = "input that the root routes to the component in focus (COMP-3, COMP-7)", issue = 187 }
+"core::app::msg::Msg::Paste" = { reason = "input that the root routes to the component in focus (COMP-3, COMP-7)", issue = 187 }
+"core::app::msg::Msg::Pointer" = { reason = "input that the root routes to the component under the pointer (COMP-3, COMP-7)", issue = 187 }
+"core::app::msg::Msg::Focus" = { reason = "input that the root gives to `nav` and `attention`", issue = 187 }
+"core::app::msg::Msg::Resize" = { reason = "the size of the screen, which the root keeps for the layout", issue = 187 }
+"core::app::msg::Msg::Keyboard" = { reason = "the keyboard protocol of the terminal, which the root keeps", issue = 187 }
+"core::app::msg::Msg::Tick" = { reason = "the clock of the wakes of the root", issue = 187 }
+"core::app::msg::Msg::Drawn" = { reason = "the frame protocol: the root counts the frames", issue = 187 }
+"core::app::msg::Msg::Frame" = { reason = "the frame protocol: the root gathers the asks of the highlight and of the delta", issue = 187 }
+"core::app::msg::Msg::Highlighted" = { reason = "the frame protocol: the highlight of the frame, for the draw only", issue = 187 }
+"core::app::msg::Msg::Clipboard" = { reason = "routed by `PasteInto` as `Paste` is: to the chat input, the editor or a field", issue = 187 }
+"core::app::msg::Msg::StateLoaded" = { reason = "the start, which fans out to many children", issue = 187 }
+"core::app::cmd::Cmd::LoadState" = { reason = "the start, which fans out to many children", issue = 187 }
+"core::app::cmd::Cmd::Log" = { reason = "a control of the runtime: a line of the log", issue = 187 }
+"core::app::cmd::Cmd::Record" = { reason = "a control of the runtime: the telemetry of the root", issue = 187 }
+"core::app::cmd::Cmd::Cancel" = { reason = "a control of the runtime: its `Task` names the owner, and the runtime takes it before `perform`", issue = 187 }
+"core::app::cmd::Cmd::Highlight" = { reason = "the frame protocol: the root gathers the asks of the highlight from `docs` and `agent`", issue = 187 }
+"core::app::cmd::Cmd::ReadClipboard" = { reason = "routed by `PasteInto` as `Paste` is: to the chat input, the editor or a field", issue = 187 }
+"core::app::cmd::Cmd::Copy" = { reason = "the root collects each copy of its children in one command, and tells `pointer`", issue = 187 }

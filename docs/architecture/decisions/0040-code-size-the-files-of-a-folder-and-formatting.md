@@ -72,8 +72,10 @@ The user chose the default of each row of the table:
   field chain through `self` or a parameter, by the declared field types) and implements; its groups
   are the module, the top module of `src/` and the component of `src/core`. Each key of
   `tests/graph-baseline.toml` shall only go down: `graph_cross_edges`, `graph_core_cross_edges`,
-  `graph_split_structs` (LCOM4 > 1), `graph_foreign_reads` and `graph_core_to_io`.
-  `ZENDO_UPDATE_GRAPH=1` writes its metrics into `tests/app-graph.md` and `tests/app-graph.dot`.
+  `graph_split_structs` (LCOM4 > 1), `graph_foreign_reads` and `graph_core_to_io`; the TEA keys
+  `tea_*` count on it what breaks COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8 and CORE-3. A key
+  at 0 leaves the file and its check turns strict. `ZENDO_UPDATE_GRAPH=1` writes its metrics into
+  `tests/app-graph.md` and `tests/app-graph.dot`.
 - The code shall have the default format of `rustfmt`, width 100, with no `rustfmt.toml`.
 - CI shall check each file of `src/`, `tests/` and `build.rs` that is not in
   `tests/unformatted-files.txt` with `rustfmt` of Rust 1.100.1: the output of
