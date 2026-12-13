@@ -81,7 +81,7 @@ pub(crate) fn released(app: &mut App, cmds: &mut Commands, sel: Selection, rows:
         selected(app, cmds, text, chat, true);
     } else {
         // A selection in a rendered comment copies its source, with its marks (FILES-123).
-        let cells = (region == Region::Note, (sel.rect.x, sel.rect.y), [sel.anchor, sel.head]);
+        let cells = crate::core::app::code_nav::comments::ScreenCells { note: region == Region::Note, origin: (sel.rect.x, sel.rect.y), anchor: sel.anchor, head: sel.head };
         match crate::core::app::code_nav::comments::screen_source(app, cells).filter(|_| !to_chat) {
             Some(text) => selected(app, cmds, text, None, false),
             None => {

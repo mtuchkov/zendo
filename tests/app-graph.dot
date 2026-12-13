@@ -361,6 +361,7 @@ digraph app {
   subgraph "cluster_core::app::code_nav::comments" {
     label="core::app::code_nav::comments";
     "core::app::code_nav::comments::fn" [label="fn", shape=note];
+    "core::app::code_nav::comments::ScreenCells" [label="ScreenCells"];
   }
   subgraph "cluster_core::app::code_nav::hover" {
     label="core::app::code_nav::hover";
@@ -4497,6 +4498,7 @@ digraph app {
   "core::app::cmd::setting::Setting" -> "setup::config::UserConfig" [label="reads"];
   "core::app::cmd::setting::Setting" -> "setup::config::UserConfig" [label="uses"];
   "core::app::cmd::wrap::Wrap" -> "core::ui::code_pane::fn" [label="uses"];
+  "core::app::code_nav::comments::fn" -> "core::app::code_nav::comments::ScreenCells" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::cursor_map::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -6467,6 +6469,7 @@ digraph app {
   "core::app::selection::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::selection::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
+  "core::app::selection::fn" -> "core::app::code_nav::comments::ScreenCells" [label="uses"];
   "core::app::selection::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::selection::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::selection::fn" -> "core::app::commands::Commands" [label="uses"];
