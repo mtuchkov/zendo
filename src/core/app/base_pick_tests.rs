@@ -87,19 +87,18 @@ fn the_root_gives_the_answer_of_git_to_the_window() {
     };
     base_msg(&mut app, &mut cmds, Msg::Click(Some(label.clone())));
     base_msg(&mut app, &mut cmds, Msg::Click(Some(label)));
-    let asked = crate::core::base_pick::Cmd::Branches {
-        root,
-        dir: dir.clone(),
-    };
-    assert!(
-        cmds.root
-            .iter()
-            .any(|c| matches!(c, Cmd::Base(c) if *c == asked)),
-        "{:?}",
-        cmds.root
-    );
+    let ticket = cmds.root.iter().find_map(|c| match c {
+        Cmd::Base(crate::core::base_pick::Cmd::Branches {
+            root: r,
+            dir: d,
+            ticket,
+        }) if *r == root && *d == dir => Some(*ticket),
+        _ => None,
+    });
+    let ticket =
+        ticket.unwrap_or_else(|| panic!("the window asks for the branches: {:?}", cmds.root));
     let list = Ok(vec!["main".to_string()]);
-    let answer = Msg::Answer(crate::core::base_pick::Answer::Branches { dir, list });
+    let answer = Msg::Answer(crate::core::base_pick::Answer::Branches { ticket, list });
     let at = app.now;
     crate::core::app::step::update(&mut app, crate::core::app::Msg::Base(answer), at);
     assert_eq!(app.base_pick.window().map(|w| w.rows()), Some(vec!["main"]));

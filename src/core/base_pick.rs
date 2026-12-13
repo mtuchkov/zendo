@@ -3,6 +3,7 @@
 //! and a name that the repository does not have can come from `origin`. The model runs no git: it
 //! asks the runtime with its `Cmd`, and the root gives it the answers in its `Msg` (COMP-5,
 //! COMP-6).
+use crate::core::shared::Latest;
 use crate::docs::tree::base::{no_branch, short};
 use crate::keys::{ListAct, QuestionAct};
 use crate::text::field::Typed;
@@ -36,6 +37,10 @@ pub struct BasePick {
     fetching: Vec<(PathBuf, String, u64)>,
     /// The last choice of the user for each checkout: a base, or a fetch (FILES-93, FILES-94).
     choices: std::collections::BTreeMap<PathBuf, u64>,
+    /// The ask for the branches that the open window waits for. Each open takes a new ticket, and
+    /// the window takes only the list of its own ticket: the list of an older open of the same
+    /// checkout, or a second answer, is old (TICKET-1, TICKET-4).
+    lists: Latest<()>,
 }
 
 #[derive(Clone, Debug)]
@@ -133,6 +138,7 @@ impl BasePick {
         let ask = Cmd::Branches {
             root: label.root.clone(),
             dir: label.dir.clone(),
+            ticket: self.lists.start().0,
         };
         self.window = Some(Window::new(label));
         vec![Out::Ask(ask)]
@@ -192,7 +198,7 @@ impl BasePick {
             return Vec::new();
         };
         match answer {
-            Answer::Branches { dir, list } if dir == w.label.dir && w.loading() => {
+            Answer::Branches { ticket, list } if self.lists.resolve(ticket, ()) => {
                 w.note = list
                     .as_ref()
                     .err()

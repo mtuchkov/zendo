@@ -1,14 +1,17 @@
 //! The command of the base window and the answer of git (FILES-91 to FILES-99): the local branches
 //! to choose from, whether a name names a commit, and the fetch of a branch that only `origin` has.
 //! Git runs away from the UI loop: `runtime::tree_git_base` does a `Cmd` and gives its `Answer`.
+use crate::core::shared::Ticket;
 use std::path::PathBuf;
 
 /// The work of git for the base window, in the checkout `dir` of the repository `root`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cmd {
+    /// The local branches; the answer returns the ticket of the open of the window (TICKET-4).
     Branches {
         root: PathBuf,
         dir: PathBuf,
+        ticket: Ticket,
     },
     Check {
         root: PathBuf,
@@ -26,7 +29,7 @@ pub enum Cmd {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Answer {
     Branches {
-        dir: PathBuf,
+        ticket: Ticket,
         list: Result<Vec<String>, String>,
     },
     Checked {
@@ -60,8 +63,8 @@ impl Cmd {
     /// its own kind, so that it takes the place of no other answer.
     pub fn failed(self, error: String) -> Answer {
         match self {
-            Cmd::Branches { dir, .. } => Answer::Branches {
-                dir,
+            Cmd::Branches { ticket, .. } => Answer::Branches {
+                ticket,
                 list: Err(error),
             },
             Cmd::Check { dir, name, .. } => Answer::Checked {

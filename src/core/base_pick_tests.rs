@@ -40,24 +40,42 @@ fn on() -> Label {
     }
 }
 
+/// Two clicks on the name of `.worktrees/1`: the window opens and asks git for the branches.
+fn ask_list(p: &mut BasePick) -> Cmd {
+    assert!(p.update(Msg::Click(Some(on()))).is_empty());
+    let cmd = match &p.update(Msg::Click(Some(on())))[..] {
+        [Out::Ask(cmd @ Cmd::Branches { root, dir, .. })] if *root == on().root && *dir == wt() => {
+            cmd.clone()
+        }
+        out => panic!("the window asks for the branches of .worktrees/1: {out:?}"),
+    };
+    assert!(p.window().unwrap().loading(), "the branches are read");
+    cmd
+}
+
+/// The answer of git to the ask `cmd` for the branches: the local branches `branches`.
+fn listed(cmd: &Cmd, branches: &[&str]) -> Msg {
+    let Cmd::Branches { ticket, .. } = cmd else {
+        panic!("no ask for the branches: {cmd:?}")
+    };
+    let list = Ok(branches.iter().map(|b| b.to_string()).collect());
+    Msg::Answer(Answer::Branches {
+        ticket: *ticket,
+        list,
+    })
+}
+
+/// A window open on `.worktrees/1` with the local branches `branches`, and its ask for them.
+fn open_asking(branches: &[&str]) -> (BasePick, Cmd) {
+    let mut p = BasePick::default();
+    let cmd = ask_list(&mut p);
+    p.update(listed(&cmd, branches));
+    (p, cmd)
+}
+
 /// A window open on `.worktrees/1` with the local branches `branches`.
 fn open_with(branches: &[&str]) -> BasePick {
-    let mut p = BasePick::default();
-    assert!(p.update(Msg::Click(Some(on()))).is_empty());
-    let out = p.update(Msg::Click(Some(on())));
-    assert_eq!(
-        out,
-        [Out::Ask(Cmd::Branches {
-            root: "/r".into(),
-            dir: wt()
-        })]
-    );
-    assert!(p.window().unwrap().loading(), "the branches are read");
-    p.update(Msg::Answer(Answer::Branches {
-        dir: wt(),
-        list: Ok(branches.iter().map(|b| b.to_string()).collect()),
-    }));
-    p
+    open_asking(branches).0
 }
 
 /// A window with the branches `main`, `feat/one` and `Feature-two`.
@@ -346,12 +364,8 @@ fn an_invalid_name_says_so_and_fetches_nothing() {
 #[test]
 fn branches_that_do_not_come_show_the_error() {
     let mut p = BasePick::default();
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Answer(Answer::Branches {
-        dir: wt(),
-        list: Err("git is gone".into()),
-    }));
+    let cmd = ask_list(&mut p);
+    p.update(Msg::Answer(cmd.failed("git is gone".into())));
     let w = p.window().unwrap();
     assert!(!w.loading());
     assert!(
@@ -363,19 +377,23 @@ fn branches_that_do_not_come_show_the_error() {
     assert!(!p.window().unwrap().loading());
 }
 
-// TICKET-1, FILES-92: the window takes the branches only while it waits for them: a late list, or
-// a failure that comes after the list, changes neither the rows nor the note.
+// TICKET-1, TICKET-4, FILES-92: the window takes only the list of branches that its own open asked
+// for, by its ticket: the list or the failure of an older open of the same checkout, a late list,
+// or a failure after the list changes neither the rows nor the note.
 #[test]
 fn a_late_list_of_branches_changes_nothing() {
-    let mut p = open();
-    p.update(Msg::Answer(Answer::Branches {
-        dir: wt(),
-        list: Ok(vec!["late".into()]),
-    }));
-    p.update(Msg::Answer(Answer::Branches {
-        dir: wt(),
-        list: Err("git is gone".into()),
-    }));
+    let mut p = BasePick::default();
+    let first = ask_list(&mut p);
+    p.update(key(KeyCode::Esc));
+    let second = ask_list(&mut p);
+    p.update(Msg::Answer(first.clone().failed("git is gone".into())));
+    let w = p.window().unwrap();
+    assert!(w.loading(), "the window still waits for its own list");
+    assert_eq!(w.note(), None);
+    p.update(listed(&second, &["main", "feat/one", "Feature-two"]));
+    p.update(listed(&first, &["late"]));
+    p.update(listed(&second, &["late"]));
+    p.update(Msg::Answer(second.failed("git is gone".into())));
     let w = p.window().unwrap();
     assert_eq!(w.rows(), ["main", "feat/one", "Feature-two"]);
     assert_eq!(w.note(), None);
@@ -386,7 +404,7 @@ fn a_late_list_of_branches_changes_nothing() {
 // status bar when the window closed, and the next fetch can start.
 #[test]
 fn a_failed_ask_counts_for_its_own_kind() {
-    let mut p = open();
+    let (mut p, list) = open_asking(&["main", "feat/one", "Feature-two"]);
     asks_fetch(&mut p, "far");
     p.update(key(KeyCode::Char('y')));
     let failed = |ask: Cmd| Msg::Answer(ask.failed("broken".into()));
@@ -398,10 +416,7 @@ fn a_failed_ask_counts_for_its_own_kind() {
         }))
         .is_empty()
     );
-    p.update(failed(Cmd::Branches {
-        root: "/r".into(),
-        dir: wt(),
-    }));
+    p.update(failed(list));
     assert_eq!(
         p.window().unwrap().stage(),
         &Stage::Wait {
@@ -440,12 +455,8 @@ fn a_failed_ask_counts_for_its_own_kind() {
 
 /// Two clicks open the window again, with the branches `main`, `feat/one` and `Feature-two`.
 fn reopen(p: &mut BasePick) {
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Click(Some(on())));
-    p.update(Msg::Answer(Answer::Branches {
-        dir: wt(),
-        list: Ok(vec!["main".into(), "feat/one".into(), "Feature-two".into()]),
-    }));
+    let cmd = ask_list(p);
+    p.update(listed(&cmd, &["main", "feat/one", "Feature-two"]));
 }
 
 /// The answer of the fetch of `name`.

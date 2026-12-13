@@ -17,7 +17,7 @@ const FETCH: Duration = Duration::from_secs(60);
 /// goes to the window (COMP-6).
 pub fn perform(cmd: Cmd) -> Msg {
     let answer = match cmd {
-        Cmd::Branches { root, dir } => Answer::Branches { list: branches(&root.join(&dir)), dir },
+        Cmd::Branches { root, dir, ticket } => Answer::Branches { list: branches(&root.join(&dir)), ticket },
         Cmd::Check { root, dir, name } => Answer::Checked { found: check(&root.join(&dir), &name), dir, name },
         // The worktrees share the branches of the main checkout; git there takes a relative URL of
         // `origin` from the folder that it names.
