@@ -25,8 +25,8 @@ pub fn perform(ask: ForkAsk, root: &Path) -> Vec<Msg> {
 /// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,
 /// CMD-32). A trust or a working recipe that a check finds is the memory of a yes: a no from before
 /// goes.
-pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
-    use crate::core::codex_trust::{Ask, Told};
+pub fn codex(ask: crate::core::codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
+    use crate::core::codex_trust::{Cmd as Ask, Question, Told};
     use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
     let answers = |path: Option<PathBuf>| path.map_or_else(Answers::none, |p| Answers::at(p, locks.to_path_buf()));
     let told = match ask {
@@ -46,7 +46,11 @@ pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
             let _ = if error.is_some() { answers(path).mark_retry(CODEX_TRUST) } else { answers(path).drop_retry(CODEX_TRUST) };
             Told::Recorded { error }
         }
-        Ask::Answered { answers: path, question, state, no, mark } => {
+        Ask::Answered { answers: path, question, state, no } => {
+            let (question, mark) = match question {
+                Question::Trust => (CODEX_TRUST, CODEX_TRUST.to_string()),
+                Question::Recipe(terminal) => (FONT_RECIPE, crate::setup::answers::recipe_mark(&terminal)),
+            };
             let kept = Answers::at(path, locks.to_path_buf());
             if no {
                 let _ = kept.remember(question, &state, false);
@@ -64,7 +68,7 @@ pub fn codex(ask: crate::core::codex_trust::Ask, locks: &Path) -> Vec<Msg> {
             Told::Recipe { works, said_no: kept.said_no(FONT_RECIPE, &state), state, terminal }
         }
     };
-    vec![Msg::Codex(told)]
+    vec![Msg::Codex(crate::core::codex_trust::Msg::Told(told))]
 }
 
 /// The checkout at `dir` has changes of its files that are not committed; false when `dir` is no

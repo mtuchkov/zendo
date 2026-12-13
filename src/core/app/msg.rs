@@ -153,8 +153,9 @@ pub enum Msg {
     SyntaxesLoaded,
     /// The answer to a question about the checkouts of the forks.
     Forks(crate::core::app::forks::io::Told),
-    /// The answer to a question about the Codex config (CODEXCLI-6).
-    Codex(crate::core::codex_trust::Told),
+    /// A message of the questions of the machine: the trust of the hooks of zendo in the Codex
+    /// config (CODEXCLI-6) and the font recipe (CMD-31).
+    Codex(crate::core::codex_trust::Msg),
     /// The folders in a folder of the repository.
     FoldersListed { parent: String, names: Vec<PathBuf> },
     /// What git told for the base window (FILES-91 to FILES-95).
