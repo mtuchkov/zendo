@@ -71,7 +71,7 @@ impl WatchLimit {
         self.asking.as_ref()
     }
 
-    /// The question takes a message at `at`, the time of the step of the parent (MSG-3).
+    /// The question takes a message at `at`, the time that the message of the root brought (MSG-3).
     pub fn update(&mut self, msg: Msg, at: Instant) -> Vec<Out> {
         match msg {
             Msg::Heard { .. } if self.asked => Vec::new(),
