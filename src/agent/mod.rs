@@ -9,12 +9,14 @@ mod fork;
 mod model;
 mod sessions;
 mod settings;
+mod state;
 mod questions;
 mod tool_events;
 pub use questions::{Pick, Question};
 
 use acp::*;
 use sessions::*;
+use state::*;
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
@@ -224,26 +226,33 @@ type Answer = Box<dyn FnOnce(Option<String>) + Send>;
 pub fn spawn(command: String, env: BTreeMap<String, String>, cwd: PathBuf, log: Option<PathBuf>) -> (AgentHandle, UnboundedReceiver<Event>) {
     let (tx, rx) = unbounded_channel();
     let (etx, erx) = unbounded_channel();
-    let shared = Arc::new(Shared {
-        events: etx,
-        keys: Mutex::new(HashMap::new()),
-        answers: Mutex::new(HashMap::new()),
-        replies: Mutex::new(HashMap::new()),
-        next: AtomicU64::new(1),
-        loading: Mutex::new(None),
-        commands: Mutex::new(None),
-        settings: Mutex::new(HashMap::new()),
-        listed: Mutex::new(Vec::new()),
-        read_only: Mutex::new(std::collections::HashSet::new()),
-        forks: Mutex::new(std::collections::HashSet::new()),
-    });
-    tokio::spawn(async move {
-        let s = shared.clone();
-        let text = match run(command, env, cwd, log, rx, shared).await {
-            Ok(()) => "agent stopped".to_string(),
-            Err(e) => format!("agent stopped: {e}"),
-        };
-        s.emit(Event::Exited { text });
-    });
+    let shared = Arc::new(Shared::new(etx));
+    watch(shared.clone(), run(command, env, cwd, log, rx, shared));
     (AgentHandle { tx }, erx)
 }
+
+/// Runs the link on a task of its own and tells the app when it ends (CLAUDE-4), also by a panic:
+/// a panic ends only that task, and the app would wait for a link that answers no command.
+fn watch(shared: Arc<Shared>, link: impl Future<Output = Result<(), agent_client_protocol::Error>> + Send + 'static) {
+    tokio::spawn(async move {
+        let text = match tokio::spawn(link).await {
+            Ok(Ok(())) => "agent stopped".to_string(),
+            Ok(Err(e)) => format!("agent stopped: {e}"),
+            Err(e) => format!("the agent link failed: {}", panic_text(e)),
+        };
+        shared.emit(Event::Exited { text });
+    });
+}
+
+/// The message of the panic that ended a task, as the panic gave it; the error of the task when
+/// it did not panic, and `a panic with no text` when the payload of the panic is not text.
+fn panic_text(e: tokio::task::JoinError) -> String {
+    match e.try_into_panic() {
+        Ok(payload) => payload.downcast::<String>().map(|s| *s).or_else(|p| p.downcast::<&str>().map(|s| s.to_string())).unwrap_or_else(|_| "a panic with no text".to_string()),
+        Err(e) => e.to_string(),
+    }
+}
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

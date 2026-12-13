@@ -50,14 +50,14 @@ pub(super) async fn fork(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, sh
     };
     let id = r.session_id;
     // The key first: what the agent sends while the mode changes belongs to the fork.
-    shared.keys.lock().unwrap().insert(id.0.to_string(), f.key.clone());
+    shared.state().keys.insert(id.0.to_string(), f.key.clone());
     if f.read_only && let Err(why) = read_only(cx, shared, &id, r.modes.as_ref()).await {
         close_session(cx, id.clone(), can.close).await;
-        shared.keys.lock().unwrap().remove(&*id.0);
+        shared.state().keys.remove(&*id.0);
         refuse(why);
         return None;
     }
-    shared.forks.lock().unwrap().insert(f.key.clone());
+    shared.state().forks.insert(f.key.clone());
     shared.options(&id, &r.config_options.unwrap_or_default());
     shared.emit(Event::Session { key: f.key, id: id.0.to_string(), resumed: false });
     Some(id)
@@ -78,7 +78,7 @@ pub(super) async fn adopt(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, s
 /// fork that is gone, and a model change of a fork.
 pub(super) fn refuses(shared: &Shared, sessions: &HashMap<String, SessionId>, cmd: &Cmd) -> bool {
     let (Cmd::Prompt { key, .. } | Cmd::Open { key, .. } | Cmd::Model { key, .. }) = cmd else { return false };
-    shared.forks.lock().unwrap().contains(key) && (!sessions.contains_key(key) || matches!(cmd, Cmd::Model { .. }))
+    shared.state().forks.contains(key) && (!sessions.contains_key(key) || matches!(cmd, Cmd::Model { .. }))
 }
 
 /// A command for a fork that is gone: it does not open a new session, which could change files.
@@ -92,7 +92,7 @@ pub(super) fn gone(shared: &Shared, key: &str) {
 async fn read_only(cx: &agent_client_protocol::v1::ConnectionTo<Agent>, shared: &Shared, id: &SessionId, modes: Option<&SessionModeState>) -> Result<(), &'static str> {
     let Some(mode) = read_only_mode(modes) else { return Err("this agent has no read-only mode, so it has no side chats") };
     // Marked first: a permission that comes while the mode changes gets no.
-    shared.read_only.lock().unwrap().insert(id.0.to_string());
+    shared.state().read_only.insert(id.0.to_string());
     match cx.send_request(SetSessionModeRequest::new(id.clone(), mode)).block_task().await {
         Ok(_) => Ok(()),
         Err(_) => Err("this agent refused its read-only mode, so it has no side chats"),

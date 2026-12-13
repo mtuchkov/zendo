@@ -114,7 +114,7 @@ pub(super) fn show(s: &Setting, before: &str) -> String {
 impl Shared {
     /// The commands that the agent listed, and zendo's commands for the settings beside them.
     pub(super) fn agent_commands(&self, list: Vec<Command>) {
-        *self.commands.lock().unwrap() = Some(list);
+        self.state().commands = Some(list);
         self.emit_commands();
     }
 
@@ -126,36 +126,39 @@ impl Shared {
         if s.is_empty() {
             return self.emit_commands();
         }
-        self.settings.lock().unwrap().insert(id.0.to_string(), s.clone());
-        *self.listed.lock().unwrap() = s;
+        {
+            let mut state = self.state();
+            state.settings.insert(id.0.to_string(), s.clone());
+            state.listed = s;
+        }
         self.emit_commands();
     }
 
     /// Forget the settings of a session that zendo closed.
     pub(super) fn forget(&self, id: &SessionId) {
-        self.settings.lock().unwrap().remove(id.0.as_ref());
+        self.state().settings.remove(id.0.as_ref());
     }
 
     /// The commands of the agent and of zendo. Before the agent lists its commands, zendo cannot
     /// know which ones it lacks, so it lists none of its own (AGENTSET-2).
     fn emit_commands(&self) {
-        let list = match &*self.commands.lock().unwrap() {
-            Some(agent) => commands(agent, &self.listed.lock().unwrap()),
-            None => Vec::new(),
+        let list = {
+            let s = self.state();
+            s.commands.as_ref().map_or_else(Vec::new, |agent| commands(agent, &s.listed))
         };
         self.emit(Event::Commands { list });
     }
 
     /// The settings of session `id`; a session without options of its own takes the listed ones.
     fn settings_of(&self, id: &SessionId) -> Vec<Setting> {
-        let own = self.settings.lock().unwrap().get(id.0.as_ref()).cloned();
-        own.unwrap_or_else(|| self.listed.lock().unwrap().clone())
+        let s = self.state();
+        s.settings.get(id.0.as_ref()).unwrap_or(&s.listed).clone()
     }
 
     /// The action of zendo for the prompt `text` in session `id`, if it is a command of zendo. Before
     /// the agent lists its commands, each command goes to the agent (AGENTSET-2).
     pub(super) fn intercept(&self, id: &SessionId, text: &str) -> Option<Action> {
-        let agent = self.commands.lock().unwrap().clone()?;
+        let agent = self.state().commands.clone()?;
         intercept(text, &agent, &self.settings_of(id))
     }
 }

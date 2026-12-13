@@ -115,7 +115,7 @@ pub(super) fn ask(s: &Shared, req: CreateElicitationRequest, respond: impl FnOnc
         };
         respond(CreateElicitationResponse::new(action));
     });
-    s.replies.lock().unwrap().insert(request, reply);
+    s.state().replies.insert(request, reply);
     s.emit(Event::Question { key, request, questions });
 }
 
