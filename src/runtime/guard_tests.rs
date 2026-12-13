@@ -79,6 +79,14 @@ fn each_command_with_an_answer_gives_it_when_it_panics() {
     assert!(matches!(&structure[..], [Msg::StructureLoaded(now)] if matches!(&now.structure, Some(Err(error)) if error.contains("a defect in a command"))), "{structure:?}");
 }
 
+// COMMAND-2, FONT-38: a set of a font that panics ends the wait of the font list with its own
+// answer, which holds the failure for the flash line.
+#[test]
+fn a_set_of_a_font_that_panics_gives_its_answer() {
+    let font = failed(Cmd::Fonts(crate::core::fonts::Cmd::Set { recipes: "/r/fonts.toml".into(), terminal: "kitty".into(), family: "Iosevka Term".into(), name: "Iosevka".into() }));
+    assert!(matches!(&font[..], [Msg::Fonts(crate::core::fonts::Msg::Set { family, name, result: Err(error) })] if family == "Iosevka Term" && name == "Iosevka" && error.contains("a defect in a command")), "{font:?}");
+}
+
 // COMMAND-2, FAIL-1, SUB-3 (R2C-20): a look and a scan that the core asked for run on threads of
 // the sources: a panic there sends the failure too, and the scan its answer, which the tree
 // waits for.

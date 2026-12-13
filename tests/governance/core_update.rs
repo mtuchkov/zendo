@@ -644,7 +644,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("DiffFailed", keyed), ("Diffed", keyed), ("DiskSeen", ordered), ("Drawn", input), ("Dropped", once), ("FileDone", change), ("FilesListed", keyed),
         ("FindMeta", "adds the title of each file that it names to a cache with the path as its key; while the panel is open it asks for a path once (`asked`): only an answer asked before a close and a new open can come after a newer one, with the title of the same file read a moment earlier"),
         ("Focus", input), ("FoldersListed", keyed),
-        ("Fonts", "the answer of a look at the fonts, a whole state that the next look replaces, and the end of a set of a font by the recipe, applied once"),
+        ("Fonts", "the answer of a look at the fonts, which one open of the theme picker asks for: a late older look read the same machine; and the end of a set of a font by the recipe, applied once"),
         ("Forks", "the answer of one action of the user about the checkouts of the forks: it carries the action that waits for it, which goes on or stops once"),
         ("Found", "exception to TICKET-2 that waits for the user (S81-74): the find panel takes the matches by the `seq` of its search (TICKET-1), in fields that are not a `Latest`"),
         ("Frame", input), ("Highlighted", keyed), ("Key", input), ("Keyboard", input),
