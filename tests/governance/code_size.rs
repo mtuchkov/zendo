@@ -20,7 +20,7 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// The lines of code of `text`, as clippy `too_many_lines` counts them: a line counts when it has
-/// code before any `//` or `/*`; a `/*` anywhere, also in a string, opens a comment up to `*/`.
+/// code outside comments; a `/*`, also in a string, opens a comment up to `*/`.
 fn lines_of_code(text: &str) -> usize {
     let mut in_comment = false;
     text.lines().filter(|line| has_code(line, &mut in_comment)).count()
@@ -93,6 +93,12 @@ impl<'ast> Visit<'ast> for Fns<'_> {
         self.count(&f.attrs, &f.sig, &f.block);
         syn::visit::visit_impl_item_fn(self, f);
     }
+    fn visit_trait_item_fn(&mut self, f: &'ast syn::TraitItemFn) {
+        if let Some(block) = &f.default {
+            self.count(&f.attrs, &f.sig, block);
+        }
+        syn::visit::visit_trait_item_fn(self, f);
+    }
     fn visit_item_mod(&mut self, m: &'ast syn::ItemMod) {
         let test = m.attrs.iter().any(|a| a.path().is_ident("cfg") && quote_of(a).contains("test"));
         if test && m.content.is_some() {
@@ -147,9 +153,9 @@ fn code_files_and_functions_stay_small() {
     assert!(bad.is_empty(), "files over {FILE_LINES} lines of code, functions over {FN_LINES} lines of code, inline tests:\n{}", bad.join("\n"));
 }
 
-// ADR 0040, Decision bullet 1: a line of code is a line with code before any `//` or `/*`, as
-// clippy `too_many_lines` counts it; a `/*` anywhere, also in a string, starts a comment that ends
-// at `*/`. Blank lines and comment lines do not count.
+// ADR 0040, Decision bullet 1: a line of code is a line with code outside comments, as clippy
+// `too_many_lines` counts it; a `/*`, also in a string, opens a comment up to `*/`. Blank lines and
+// comment lines do not count.
 #[test]
 fn a_text_counts_its_lines_of_code() {
     let text = "use std::fs;\n\n// a comment\n/// a doc comment\nfn f() {\n    let x = 1; // after code\n    /* a block\n       on two lines */\n    /* closed */ let y = 2;\n\n    let s = \"/*\";\n    still in the comment */\n}\n";
@@ -168,4 +174,7 @@ fn a_function_counts_its_body_without_the_signature() {
     // `#[tokio::main]` makes it a function with a block before clippy reads it.
     let text = "#[tokio::main]\nasync fn main() {\n    run().await\n}\n";
     assert_eq!(function_lines(text), [("main".to_string(), 1)]);
+    // A default method of a trait counts; a method with no body does not.
+    let text = "trait Shape {\n    fn area(&self) -> f64;\n    fn twice(&self) -> f64 {\n        // why\n        self.area() * 2.0\n    }\n}\n";
+    assert_eq!(function_lines(text), [("twice".to_string(), 1)]);
 }

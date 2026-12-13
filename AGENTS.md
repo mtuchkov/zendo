@@ -97,8 +97,8 @@ Rules:
 ## Code
 
 - A source file shall have at most 300 lines of code, and a function at most 70. A line of code has
-  code before any `//` or `/*`, as clippy `too_many_lines` counts it, and a function counts its
-  body without its braces
+  code outside comments, as clippy `too_many_lines` counts it: a `/*`, also in a string, opens a
+  comment up to `*/`. A function counts its body without its braces
   ([ADR 0040](docs/architecture/decisions/0040-code-size-the-files-of-a-folder-and-formatting.md)).
 - Unit tests shall live in a `*_tests.rs` file beside the code that they test, not inline. A test
   file can be longer than 300 lines.

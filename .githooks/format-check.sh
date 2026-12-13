@@ -17,7 +17,7 @@ INSTALL="rustup toolchain install $TOOLCHAIN --profile minimal -c rustfmt"
 LIST=tests/unformatted-files.txt
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
-prefix=$(git rev-parse --show-prefix)
+start=$(pwd)
 cd "$(git rev-parse --show-toplevel)"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/format-check.XXXXXX")
@@ -110,13 +110,22 @@ check_base() {
 	echo "✓ format-check: the list has no line that the list of $1 does not have"
 }
 
+# The path from the root of the repository of the file $1, a path from the folder where the script
+# started; empty when $1 is outside the repository or names no single file.
+repo_path() {
+	found=$(cd "$start" && git ls-files --full-name --cached --others -- ":(literal)$1" 2>/dev/null) || found=""
+	case $found in *"
+"*) found="" ;; esac
+	printf '%s' "$found"
+}
+
 # Write the formatted text into each file, and delete its line from the list.
 fix() {
 	status=0
 	for arg in "$@"; do
-		f=$prefix${arg#./}
-		if [ ! -f "$f" ]; then
-			echo "✗ $f: no such file"
+		f=$(repo_path "$arg")
+		if [ -z "$f" ] || [ ! -f "$f" ]; then
+			echo "✗ $arg: no file of this repository"
 			status=1
 		elif ! formatted "$f" >"$work/out" 2>"$work/err"; then
 			echo "✗ $f: rustfmt cannot format it:"
@@ -169,7 +178,9 @@ self_test() {
 	expect fail "a listed file that is formatted fails" "src/a.rs src/b.rs"
 	expect fail "a line that names no tracked file fails" "src/b.rs src/c.rs"
 	expect fail "a line that the list of the base does not have fails" "src/b.rs" --base HEAD
-	expect pass "--fix formats a file and deletes its line" "src/b.rs" --fix src/b.rs
+	printf 'fn  main( ){}\n' >"$work/outside.rs"
+	expect fail "--fix of a file outside the repository fails" "src/b.rs" --fix "$work/outside.rs"
+	expect pass "--fix formats a file, named by any path, and deletes its line" "src/b.rs" --fix "$repo/src/../src/b.rs"
 	if [ -s "$repo/$LIST" ] || ! formatted "$repo/src/b.rs" | cmp -s - "$repo/src/b.rs"; then
 		echo "✗ self-test: after --fix, src/b.rs is formatted and the list is empty"
 		failed=1
