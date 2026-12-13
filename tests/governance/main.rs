@@ -8,6 +8,7 @@ mod core_source;
 mod core_update;
 mod doc_limits;
 mod external_programs;
+mod format_list;
 mod handoffs;
 mod ink_source;
 mod old_name;

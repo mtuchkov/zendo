@@ -24,10 +24,40 @@ jobs:
     - name: Lint (clippy, with the limits of AGENTS.md)
       run: cargo clippy --all-targets -- -D warnings
 
-  # The jobs: `lint` runs clippy on Linux; `test` runs the tests on Linux in four parts, each on a
-  # runner of its own: the run of all tests needs about 10 minutes on the 4 cores of one runner.
-  # Each part builds the tests itself, from a shared cache. `macos` runs clippy, the tests and the
-  # doctests on macOS, in two parts (issue #203; tests/governance/workflows.rs checks it).
+  # The format check of ADR 0040 (.githooks/format-check.sh): each file of src/, tests/ and
+  # build.rs that tests/unformatted-files.txt does not name has the format of rustfmt of Rust
+  # 1.100.1, and the list gains no line against the merge base of a pull request, or against the
+  # commit before a push. The merge base needs the whole history.
+  format:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Install rustfmt of Rust 1.100.1
+      run: rustup toolchain install 1.100.1 --profile minimal -c rustfmt
+    - name: Test the format check
+      run: .githooks/format-check.sh --self-test
+    - name: Check the format, and that the list gains no line
+      env:
+        EVENT: ${{ github.event_name }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        if [ "$EVENT" = pull_request ]; then
+          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+        else
+          base=$(git rev-parse HEAD^)
+        fi
+        .githooks/format-check.sh --base "$base"
+
+  # The jobs: `lint` runs clippy on Linux; `format` checks the format of the code; `test` runs the
+  # tests on Linux in four parts, each on a runner of its own: the run of all tests needs about 10
+  # minutes on the 4 cores of one runner. Each part builds the tests itself, from a shared cache.
+  # `macos` runs clippy, the tests and the doctests on macOS, in two parts (issue #203;
+  # tests/governance/workflows.rs checks it).
   test:
     name: test (${{ matrix.shard }}/4)
 
