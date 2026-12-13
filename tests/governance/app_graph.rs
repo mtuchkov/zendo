@@ -9,6 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+#[path = "app_graph/delegations.rs"]
+mod delegations;
 #[path = "app_graph/edges.rs"]
 mod edges;
 #[path = "app_graph/failure.rs"]
@@ -19,6 +21,8 @@ mod lcom;
 mod nodes;
 #[path = "app_graph/report.rs"]
 mod report;
+#[path = "app_graph/skill_tests.rs"]
+mod skill_tests;
 #[path = "app_graph/tea.rs"]
 mod tea;
 #[path = "app_graph/tea_paths.rs"]
@@ -62,6 +66,8 @@ pub struct Graph {
     pub models: BTreeSet<usize>,
     pub tea: Vec<(&'static str, Vec<Item>)>,
     pub kept: BTreeSet<String>,
+    pub delegations: BTreeSet<Edge>,
+    pub seam: BTreeSet<usize>,
 }
 
 /// The graph of `sources`, with `tests`, the unit tests of the core, for the TEA keys.
@@ -81,6 +87,8 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
         models,
         ..Graph::default()
     };
+    graph.delegations = delegations::delegations(&graph, &index, sources);
+    graph.seam = tea_paths::seam_of(&graph, &index, sources);
     graph.tea = tea::keys(&graph, &index, sources, tests);
     graph
 }
@@ -188,14 +196,16 @@ fn pairs(graph: &Graph, keep: &dyn Fn(&Edge, &Node, &Node) -> bool, fix: &Ends) 
 /// the baseline keeps by name.
 pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
     let none = |_: &Node, _: &Node| String::new();
+    let seam = |e: &Edge, a: &Node| top(&a.module) == "runtime" && graph.seam.contains(&e.to);
     let cross = pairs(
         graph,
-        &|e, a, b| names(e.kind) && top(&a.module) != top(&b.module),
+        &|e, a, b| names(e.kind) && top(&a.module) != top(&b.module) && !seam(e, a),
         &none,
     );
+    let delegates = |e: &Edge| graph.delegations.contains(e);
     let core_cross = pairs(
         graph,
-        &|e, a, b| names(e.kind) && across_components(a, b),
+        &|e, a, b| names(e.kind) && across_components(a, b) && !delegates(e),
         &none,
     );
     let split = graph.split.iter().map(|(id, parts)| {
@@ -215,6 +225,7 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         &|e, a, b| {
             e.kind == EdgeKind::Reads
                 && (top(&a.module) != top(&b.module) || across_components(a, b))
+                && !delegates(e)
         },
         &none,
     );

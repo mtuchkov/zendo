@@ -337,6 +337,28 @@ impl Builder<'_> {
         bodies
     }
 
+    /// True if `node` is a model of a component of the core other than the one of `module`.
+    fn foreign(&self, module: &[String], node: usize) -> bool {
+        let (here, there) = (of(module), of(&self.index.nodes[node].module));
+        self.models.contains(&node) && here.is_some() && there.is_some() && here != there
+    }
+
+    /// The parameters of a function that are a name, each with the node of its type.
+    fn params(&self, body: &Body) -> BTreeMap<String, usize> {
+        let params = body.sig.inputs.iter().filter_map(|input| match input {
+            syn::FnArg::Typed(typed) => match &*typed.pat {
+                syn::Pat::Ident(name) => Some((
+                    name.ident.to_string(),
+                    self.index
+                        .resolve(&body.module, &inner_path(&typed.ty)?, body.this)?,
+                )),
+                _ => None,
+            },
+            syn::FnArg::Receiver(_) => None,
+        });
+        params.collect()
+    }
+
     /// The edges `uses` and `reads` of a function, and its use of the fields of `self` when it is
     /// a method of a struct.
     fn body(&mut self, body: &Body) {
@@ -362,21 +384,15 @@ impl Builder<'_> {
             EdgeKind::Uses,
             paths,
         );
-        let params = body.sig.inputs.iter().filter_map(|input| match input {
-            syn::FnArg::Typed(typed) => match &*typed.pat {
-                syn::Pat::Ident(name) => Some((
-                    name.ident.to_string(),
-                    self.index
-                        .resolve(&body.module, &inner_path(&typed.ty)?, body.this)?,
-                )),
-                _ => None,
-            },
-            syn::FnArg::Receiver(_) => None,
-        });
+        let params = self.params(body);
+        let foreign = params
+            .iter()
+            .filter(|(_, n)| self.foreign(&body.module, **n));
         let mut reads = Reads {
             fields: &self.fields,
             models: self.models,
-            params: params.collect(),
+            foreign: foreign.map(|(name, _)| name.clone()).collect(),
+            params,
             bound: BTreeMap::new(),
             this: body.this,
             found: Vec::new(),
@@ -429,6 +445,8 @@ impl<'ast> Visit<'ast> for Locals {
 struct Reads<'f> {
     fields: &'f BTreeMap<usize, BTreeMap<String, usize>>,
     models: &'f BTreeSet<usize>,
+    /// The parameters whose type is a model of another component of the core.
+    foreign: BTreeSet<String>,
     params: BTreeMap<String, usize>,
     /// The names that a `let` binds to a field of a chain: `let d = &app.docs;`.
     bound: BTreeMap<String, usize>,
@@ -469,6 +487,11 @@ impl Reads<'_> {
     }
 }
 
+/// The component of the core of `module`, without `shared`.
+fn of(module: &[String]) -> Option<&str> {
+    super::component(module).filter(|c| *c != "shared")
+}
+
 /// The expression under references and parentheses.
 fn bare(expr: &syn::Expr) -> &syn::Expr {
     match expr {
@@ -502,22 +525,23 @@ impl<'ast> Visit<'ast> for Reads<'_> {
     }
 
     // A method call reads when its receiver is a field of a chain (`app.x.m()`), also through
-    // a name that a `let` binds to one; a call on `self` or on a parameter alone is the use of a
-    // type that the signature names. A call of `update` on a model gives it a message, as the
-    // parent does in TEA (COMP-7): no read.
+    // a name that a `let` binds to one, or a parameter whose type is a model of another component
+    // (COMP-2); a call on `self` or on another parameter is the use of a type that the signature
+    // names. A call of `update` on a model gives it a message, as the parent does in TEA (COMP-7):
+    // no read. A call of a view is a read, which the delegations of a parent excuse.
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
-        let of_a_field = match &*call.receiver {
-            syn::Expr::Field(_) => true,
-            syn::Expr::Path(p) => p
-                .path
-                .get_ident()
-                .is_some_and(|name| self.bound.contains_key(&name.to_string())),
-            _ => false,
+        let name = match &*call.receiver {
+            syn::Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
+            _ => None,
         };
+        let named = |names: &dyn Fn(&String) -> bool| name.as_ref().is_some_and(names);
+        let field = matches!(&*call.receiver, syn::Expr::Field(_));
+        let of_a_field = field || named(&|n| self.bound.contains_key(n));
+        let of_a_param = named(&|n| self.foreign.contains(n)) && call.method != "update";
         let delegates = |to: &usize| call.method == "update" && self.models.contains(to);
         let read = self
             .chain(&call.receiver)
-            .filter(|to| of_a_field && !delegates(to));
+            .filter(|to| (of_a_field && !delegates(to)) || of_a_param);
         if let Some(to) = read {
             self.found
                 .push((to, call.method.to_string(), call.method.span().start().line));
