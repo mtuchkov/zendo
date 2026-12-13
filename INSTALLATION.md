@@ -13,8 +13,8 @@ curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh
 The script:
 
 1. Downloads the archive of the latest GitHub release for your machine (Linux or macOS, x86_64 or arm64) and `SHA256SUMS`. A Mac with Apple silicon gets the arm64 program, also from a shell that runs under Rosetta.
-2. Checks the sum of the archive against its line in `SHA256SUMS`, and runs the program with `--version`. Then it installs it into `~/.cargo/bin`. If the sum is wrong, it stops and keeps your old zendo.
-3. If the release has no archive for your machine, or the program does not start (for example, a Linux with a glibc older than 2.35), it builds zendo from source: it installs Rust with rustup (minimal profile) if `cargo` is missing, updates Rust if it is older than 1.89, and builds `main` over HTTPS. If HTTPS does not work, it tries SSH (your key). Only this step needs git and Rust.
+2. Checks the sum of the archive against its line in `SHA256SUMS`, and runs `zendo --version` of the archive. Then it installs `zendo` and `zendo-mock-agent` into `~/.cargo/bin`. If the sum is wrong, it stops and keeps your old zendo.
+3. If there is no release program for your machine, or it does not start (for example, a Linux with a glibc older than 2.35), it builds zendo from source: it installs Rust with rustup (minimal profile) if `cargo` is missing, updates Rust if it is older than 1.89, and builds `main` over HTTPS. If HTTPS does not work, it tries SSH (your key). Only this step needs git and Rust.
 4. Adds `~/.cargo/bin` to `PATH` in your shell rc file, if it is not there.
 5. Runs `zendo setup`: the Claude adapter, the login check, the handshake.
 

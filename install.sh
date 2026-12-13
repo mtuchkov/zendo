@@ -3,15 +3,14 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh
 #
-# Environment:
-# It installs the program of the latest GitHub release for this machine, after it checks the sum
-# of the archive. When the release has no archive for the machine, or its program does not start,
-# it builds zendo from source.
+# It installs the programs of the latest GitHub release for this machine, after it checks the sum
+# of the archive. When there is no release program for the machine, or it does not start, it
+# builds zendo from source.
 #
 # Environment:
 #   ZENDO_REPO        git URL to build from (default: HTTPS, then SSH); no release download
-#   ZENDO_RELEASES    where the releases are, in the layout of GitHub: <url>/latest is the answer
-#                     of the GitHub API, <url>/download/<tag>/<asset> an asset (tests use file://)
+#   ZENDO_RELEASES    where the releases are (tests use file://): <url>/latest holds the tag,
+#                     and <url>/download/<tag>/<asset> is an asset, as on GitHub
 #   ZENDO_NO_SETUP=1  do not run `zendo setup` at the end
 #   ZENDO_NO_RC=1     do not add ~/.cargo/bin to your shell rc file
 
@@ -20,8 +19,9 @@ set -eu
 SSH_REPO="ssh://git@github.com/mtuchkov/zendo.git"
 HTTPS_REPO="https://github.com/mtuchkov/zendo.git"
 RUST_MIN="1.89"
-RELEASES_API="https://api.github.com/repos/mtuchkov/zendo/releases/latest"
-RELEASES_DOWNLOAD="https://github.com/mtuchkov/zendo/releases/download"
+RELEASES="https://github.com/mtuchkov/zendo/releases"
+# The programs of a release archive; zendo goes in last.
+PROGRAMS="zendo-mock-agent zendo"
 
 if [ -t 1 ]; then B="$(printf '\033[1m')"; D="$(printf '\033[2m')"; R="$(printf '\033[0m')"; else B=""; D=""; R=""; fi
 say() { printf '%szendo%s %s\n' "$B" "$R" "$*"; }
@@ -62,12 +62,15 @@ target() {
 	Darwin/arm64 | Darwin/aarch64) echo aarch64-apple-darwin ;;
 	esac
 }
-TMP=""
+TMP="" asset=""
+# Removes what the release path left: the download folder, and the copies in the bin folder.
 cleanup() {
-	[ -n "$TMP" ] || return 0
-	rm -f "$TMP/zendo" "$TMP/SHA256SUMS" "$TMP/sum" ${asset:+"$TMP/$asset"}
-	rmdir "$TMP" 2>/dev/null || true
-	TMP=""
+	for p in $PROGRAMS; do rm -f "$BIN/.$p-install.$$"; done
+	if [ -n "$TMP" ]; then
+		for f in $PROGRAMS SHA256SUMS sum ${asset:+"$asset"}; do rm -f "$TMP/$f"; done
+		rmdir "$TMP" 2>/dev/null || true
+		TMP=""
+	fi
 	trap - INT TERM HUP
 }
 # A broken download stops the script: the old zendo stays, and nothing builds in its place.
@@ -80,33 +83,49 @@ skip() {
 	note "$*: building from source."
 	return 1
 }
-# Installs the program of the latest release, or returns 1 when the script has to build from
+# The tag of the latest release, from the page that $RELEASES/latest leads to: it needs no GitHub
+# API, so it has no rate limit. Empty when there is no release.
+latest_tag() {
+	if [ -n "${ZENDO_RELEASES:-}" ]; then
+		tag="$(curl -fsSL --proto-redir '=https' "$ZENDO_RELEASES/latest" 2>/dev/null | head -n 1)"
+	else
+		url="$(curl -fsSLI --proto-redir '=https' -o /dev/null -w '%{url_effective}' "$RELEASES/latest" 2>/dev/null)"
+		tag="${url##*/tag/}"
+	fi
+	case "$tag" in v[0-9]*) ;; *) tag="" ;; esac
+	case "$tag" in *[!A-Za-z0-9._-]*) tag="" ;; esac
+}
+# Copies both programs into the bin folder first, then puts each in place by one rename.
+put_programs() {
+	mkdir -p "$BIN" || return 1
+	for p in $PROGRAMS; do
+		cp "$TMP/$p" "$BIN/.$p-install.$$" && chmod 755 "$BIN/.$p-install.$$" || return 1
+	done
+	for p in $PROGRAMS; do mv -f "$BIN/.$p-install.$$" "$BIN/$p" || return 1; done
+}
+# Installs the programs of the latest release, or returns 1 when the script has to build from
 # source. It runs in the condition of an `if`, where `set -e` is off: each step checks itself.
 from_release() {
 	t="$(target)"
-	asset=""
 	[ -n "$t" ] || skip "no release archive for $(uname -s) $(uname -m)" || return 1
 	if has sha256sum; then sum_cmd="sha256sum -c"; elif has shasum; then sum_cmd="shasum -a 256 -c"; else skip "no sha256sum or shasum to check a release" || return 1; fi
 	has curl && has tar || skip "no curl or tar to get a release" || return 1
-	api="$RELEASES_API" download="$RELEASES_DOWNLOAD"
-	if [ -n "${ZENDO_RELEASES:-}" ]; then api="$ZENDO_RELEASES/latest" download="$ZENDO_RELEASES/download"; fi
-	tag="$(curl -fsSL "$api" 2>/dev/null | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\(v[0-9][^"]*\)".*/\1/p' | head -n 1)"
+	latest_tag
 	[ -n "$tag" ] || skip "found no release" || return 1
+	download="${ZENDO_RELEASES:-$RELEASES}/download/$tag"
 	asset="zendo-${tag#v}-$t.tar.gz"
 	TMP="${TMPDIR:-/tmp}/zendo-install.$$"
 	mkdir -m 700 "$TMP" 2>/dev/null || { TMP="" && skip "could not make a folder in ${TMPDIR:-/tmp}" || return 1; }
 	trap 'cleanup; exit 130' INT TERM HUP
 	say "downloading zendo ${tag#v} for $t…"
-	curl -fsSL -o "$TMP/$asset" "$download/$tag/$asset" 2>/dev/null || skip "release $tag has no archive for $t" || return 1
-	curl -fsSL -o "$TMP/SHA256SUMS" "$download/$tag/SHA256SUMS" 2>/dev/null || stop "could not download SHA256SUMS of $tag to check $asset."
+	curl -fsSL --proto-redir '=https' -o "$TMP/$asset" "$download/$asset" 2>/dev/null || skip "release $tag has no archive for $t" || return 1
+	curl -fsSL --proto-redir '=https' -o "$TMP/SHA256SUMS" "$download/SHA256SUMS" 2>/dev/null || stop "could not download SHA256SUMS of $tag to check $asset."
 	# Only the line of this archive: a sum file can name archives that are not here.
 	grep "^[0-9a-f]\{64\}  $(printf '%s' "$asset" | sed 's/\./\\./g')\$" "$TMP/SHA256SUMS" >"$TMP/sum" || stop "SHA256SUMS of $tag has no sum of $asset."
 	(cd "$TMP" && $sum_cmd sum >/dev/null 2>&1) || stop "the sum of $asset is wrong: the download is broken or changed."
-	tar -xzf "$TMP/$asset" -C "$TMP" zendo 2>/dev/null || skip "could not unpack $asset" || return 1
-	"$TMP/zendo" --version >/dev/null 2>&1 || skip "the program of $asset does not start on this machine" || return 1
-	# One rename: an install that stops halfway keeps the old zendo.
-	new_bin="$BIN/.zendo-install.$$"
-	{ mkdir -p "$BIN" && cp "$TMP/zendo" "$new_bin" && chmod 755 "$new_bin" && mv -f "$new_bin" "$BIN/zendo"; } || { rm -f "$new_bin"; stop "could not write $BIN/zendo."; }
+	tar -xzf "$TMP/$asset" -C "$TMP" $PROGRAMS 2>/dev/null || skip "could not unpack $asset" || return 1
+	"$TMP/zendo" --version </dev/null >/dev/null 2>&1 || skip "the program of $asset does not start on this machine" || return 1
+	put_programs || stop "could not write the programs into $BIN."
 	cleanup
 	note "the sum of $asset is right; installed into $BIN."
 }

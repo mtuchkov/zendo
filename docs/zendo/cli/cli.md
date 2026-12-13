@@ -14,7 +14,7 @@ children:
   - "upgrade.md"
   - "config-errors.md"
 level: "the commands around zendo and the job of each one: setup, init, doctor, upgrade"
-note: "Revision 2 splits commands.md into this parent and one child for each command, from the requests of the user on 2026-11-14. The user approved CMD-17, CMD-18 and CMD-19 on 2026-11-15, and this document on 2026-12-11 in chat. Revision 3 adds CMD-34, which limits CMD-4, from the plan of issue #190 (2026-12-12); the user reviews it in the diff of its pull request. Revision 4 has the installer take the release of the machine (CMD-36 to CMD-38 in setup.md) and the acceptance test of CMD-3 written, from the plan of issue #190 (2026-12-12); the user reviews it in the diff of its pull request."
+note: "Revision 2 splits commands.md into this parent and one child for each command, from the requests of the user on 2026-11-14. The user approved CMD-17, CMD-18 and CMD-19 on 2026-11-15, and this document on 2026-12-11 in chat. Revision 3 adds CMD-34, which limits CMD-4, from the plan of issue #190 (2026-12-12); the user reviews it in the diff of its pull request. Revision 4 has the installer take the release of the machine (CMD-36 to CMD-39 in setup.md) and the acceptance test of CMD-3 written, from the plan of issue #190 (2026-12-12); the user reviews it in the diff of its pull request."
 ---
 
 # Commands
@@ -115,7 +115,7 @@ CMD-1). See [zendo](../zendo.md).
 ## Detailed requirements
 
 The detailed requirements are in the child documents: CMD-5, CMD-6, CMD-12, CMD-13 and CMD-36 to
-CMD-38 in [Setup](setup.md), CMD-16 in [Init](init.md), CMD-7 and CMD-15 in [Doctor](doctor.md), and CMD-8 to
+CMD-39 in [Setup](setup.md), CMD-16 in [Init](init.md), CMD-7 and CMD-15 in [Doctor](doctor.md), and CMD-8 to
 CMD-11 and CMD-35 in [Upgrade](upgrade.md).
 
 ## Open points
