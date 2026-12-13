@@ -183,7 +183,7 @@ fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<Pat
     let asks = |mark: &str| after_upgrade || again.iter().any(|q| q == mark);
     let (trust, recipe) = (asks(crate::setup::answers::CODEX_TRUST), asks(&crate::setup::answers::recipe_mark(&terminal)));
     crate::core::app::cli::codex_hooks::ask_at_start(app, cmds, (trust, recipe), recipes.clone(), terminal.clone());
-    app.font_tip.update(fonts::Msg::Place { dirs, recipes, terminal });
+    crate::core::app::fonts::fonts_msg(app, cmds, crate::core::fonts::Msg::Place { dirs, recipes, terminal });
     if let Some((dir, repo)) = board {
         crate::core::app::events::agent_msg(app, cmds, crate::core::agent::Msg::Board(crate::core::board_link::Msg::Open { dir, repo }));
     }

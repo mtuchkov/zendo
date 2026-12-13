@@ -32,6 +32,7 @@ pub mod disk_look;
 mod perform_forks;
 mod perform_backup;
 mod perform_board;
+mod perform_fonts;
 mod tab_whose;
 pub mod services;
 pub mod sources;

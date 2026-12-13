@@ -46,7 +46,9 @@ pub fn picker_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::picker::
     use crate::core::picker::Out;
     for out in app.picker.update(msg) {
         match out {
-            Out::Opened => crate::core::app::fonts::look_at_fonts(app, cmds),
+            Out::Opened => {
+                crate::core::app::fonts::fonts_msg(app, cmds, crate::core::fonts::Msg::Look);
+            }
             Out::Keep(name) => {
                 app.state.theme = name.to_string();
                 crate::core::app::cmd::save_state(app, cmds);
@@ -56,14 +58,20 @@ pub fn picker_msg(app: &mut App, cmds: &mut Commands, msg: crate::core::picker::
 }
 
 /// A key in the theme list: the keys of `[theme]`; `esc` is fixed (PANES-48).
+/// The open font list takes each key first (FONT-36).
 pub(crate) fn key_theme(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    if let Some(i) = app.font_tip.list() {
-        return crate::core::app::fonts::key_font_list(app, cmds, k, i);
-    }
+    use crate::core::app::fonts::{font_key, fonts_msg};
     use crate::core::picker::Msg as Picker;
     use crate::keys::ThemeAct;
-    let msg = match (k.code, app.keys.get::<ThemeAct>(&k)) {
-        (_, Some(ThemeAct::Font)) => return crate::core::app::fonts::open_font_list(app),
+    let act = app.keys.get::<ThemeAct>(&k);
+    if fonts_msg(app, cmds, crate::core::fonts::Msg::Key(font_key(&k, act))) {
+        return;
+    }
+    let msg = match (k.code, act) {
+        (_, Some(ThemeAct::Font)) => {
+            fonts_msg(app, cmds, crate::core::fonts::Msg::Open);
+            return;
+        }
         (_, Some(ThemeAct::Down)) => Picker::Next,
         (_, Some(ThemeAct::Up)) => Picker::Prev,
         (_, Some(ThemeAct::Keep)) => Picker::Keep,

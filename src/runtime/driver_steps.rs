@@ -242,7 +242,7 @@ impl Terminal {
     /// is in the cells of the last frame (MOUSE-2).
     pub(super) fn take(&mut self, command: Cmd) -> Result<Option<Msg>, Box<Cmd>> {
         match command {
-            Cmd::Attention(_) | Cmd::Escape(_) => Ok(None),
+            Cmd::Attention(_) | Cmd::Fonts(crate::core::fonts::Cmd::Escape(_)) => Ok(None),
             Cmd::Copy(text) => {
                 self.copied = Some(text);
                 Ok(None)

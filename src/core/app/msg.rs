@@ -104,11 +104,10 @@ pub enum Msg {
     BoardStirred { alive: Vec<String> },
     /// The answer of the journal of the message board.
     Board(Box<crate::core::board_link::BoardNews>),
-    /// The recommended fonts that are not on the machine, whether the font recipe of the
-    /// terminal works, and the font that it set last.
-    FontsSeen { missing: Vec<String>, works: bool, current: Option<String> },
-    /// The font recipe set a font, with an escape sequence for the terminal, or failed.
-    FontSet { family: String, name: String, result: Result<Option<String>, String> },
+    /// A message of the font list, which the root passes on to the font list (COMP-5): the
+    /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
+    /// FONT-35).
+    Fonts(crate::core::fonts::Msg),
     /// What the sync of the notes repository wants the user to know now; none: nothing.
     SyncLabel(Option<String>),
     /// A message of the music, which the root passes on to the music (COMP-5): the player of the

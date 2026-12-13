@@ -35,29 +35,27 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
 /// Under the themes: the tip while a font is missing or the terminal has no working recipe
 /// (FONT-37), and the font list with a working recipe (FONT-34). Keeps the rects of the list.
 fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<Line<'static>>) {
-    let tip = &app.font_tip;
+    let shown = app.font_tip.view();
     fr.font_items.clear();
     lines.push(Line::raw(""));
-    if tip.lacks() {
+    if shown.tip {
         let text = "Fonts: run `zendo setup fonts`.";
         lines.extend(markdown::wrap(vec![Span::styled(text, Style::new().fg(t.dim))], inner.width as usize, "", ""));
     }
-    if !tip.shows_list() {
+    let Some(button) = shown.button else {
         fr.font_button = None;
         return;
-    }
+    };
     let row = |lines: &Vec<Line>, w: usize| {
         let y = inner.y + lines.len() as u16;
         (y < inner.bottom()).then_some(Rect { x: inner.x, y, width: (w as u16).min(inner.width), height: 1 })
     };
-    let button = format!("Font  [ {} ▾ ]", tip.current().unwrap_or("choose"));
     fr.font_button = row(lines, button.width());
     lines.push(Line::styled(button, Style::new().fg(t.acc)));
-    let Some(sel) = tip.list() else { return };
-    for (i, font) in tip.installed().iter().enumerate() {
-        let text = format!("  {} {}", if i == sel { "›" } else { " " }, font.name);
+    for item in shown.items {
+        let text = format!("  {} {}", if item.selected { "›" } else { " " }, item.name);
         fr.font_items.extend(row(lines, text.width()));
-        let style = if i == sel { Style::new().fg(t.fg).bg(t.sel) } else { Style::new().fg(t.dim) };
+        let style = if item.selected { Style::new().fg(t.fg).bg(t.sel) } else { Style::new().fg(t.dim) };
         lines.push(Line::styled(text, style));
     }
 }

@@ -31,7 +31,8 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
     let mut write = |bytes: &[u8]| drop(out.write_all(bytes).and_then(|()| out.flush()));
     for command in commands {
         match command {
-            Cmd::Escape(text) => write(text.as_bytes()),
+            // An escape sequence of the font recipe (FONT-35).
+            Cmd::Fonts(crate::core::fonts::Cmd::Escape(text)) => write(text.as_bytes()),
             // The clipboard of the terminal takes the text here; the tool of the system runs
             // away from the loop.
             Cmd::Copy(text) => {

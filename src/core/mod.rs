@@ -18,6 +18,7 @@ pub mod base_pick;
 pub mod board_link;
 pub mod docs;
 pub mod editor;
+pub mod fonts;
 pub mod chat_input;
 pub mod meta;
 pub mod music;

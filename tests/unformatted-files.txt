@@ -147,8 +147,6 @@ src/core/app/fit_chat.rs
 src/core/app/fit_model.rs
 src/core/app/fit_place.rs
 src/core/app/float.rs
-src/core/app/fonts.rs
-src/core/app/fonts_model.rs
 src/core/app/fork_io.rs
 src/core/app/forks.rs
 src/core/app/fresh.rs
