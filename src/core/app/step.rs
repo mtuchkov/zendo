@@ -217,7 +217,7 @@ fn on_service(app: &mut App, cmds: &mut Commands, msg: Msg) -> Option<Msg> {
         Msg::FindMeta(metas) => crate::core::app::find::find_list::find_meta_read(app, cmds, metas),
         Msg::FindPreview { ticket, note, kept } => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Find(crate::core::app::FindMsg::PreviewRead { ticket, note: note.map(|note| *note), kept })),
         // CMD-11: the message names no commit and no key; the top line has the button.
-        Msg::UpdateFound(found) => crate::core::app::upgrade::version_msg(app, cmds, crate::core::version::Msg::Found(found)),
+        Msg::Version(msg) => crate::core::app::upgrade::version_msg(app, cmds, msg),
         Msg::SyncLabel(label) => crate::core::app::files_apply::docs_msg(app, cmds, crate::core::docs::Msg::Files(crate::core::app::FilesMsg::Sync(label))),
         Msg::Music(msg) => crate::core::app::music::music_msg(app, cmds, msg),
         Msg::Procs { me, procs, exist } => crate::core::app::background::on_procs(app, cmds, me, &procs, &exist),

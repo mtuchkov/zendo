@@ -508,8 +508,6 @@ src/core/ui/write.rs
 src/core/ui/write_shown.rs
 src/core/ui/write_window.rs
 src/core/ui/write_window_tests.rs
-src/core/version.rs
-src/core/version_tests.rs
 src/core/watch_limit.rs
 src/core/watch_limit_tests.rs
 src/core/work/image_names.rs

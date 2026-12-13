@@ -60,7 +60,7 @@ impl Msg {
             Msg::FontSet { .. } => "FontSet",
             Msg::SyncLabel(_) => "SyncLabel",
             Msg::Music(_) => "Music",
-            Msg::UpdateFound(_) => "UpdateFound",
+            Msg::Version(_) => "Version",
             Msg::TipsLoaded(_) => "TipsLoaded",
             Msg::Procs { .. } => "Procs",
             Msg::StopRefused { .. } => "StopRefused",

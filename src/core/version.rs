@@ -19,7 +19,8 @@ pub const DEV_BUILD: &str = "a development build does not upgrade: run install-d
 
 /// The line that installs the newest zendo (INSTALLATION.md): `zendo upgrade` of a release build
 /// shows it (CMD-35).
-pub const INSTALL_LINE: &str = "curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh";
+pub const INSTALL_LINE: &str =
+    "curl -fsSL https://raw.githubusercontent.com/mtuchkov/zendo/main/install.sh | sh";
 
 /// What the upgrade key of a release build says: install.sh upgrades it, and `zendo upgrade` shows
 /// the line. It fits beside the badge of the status bar in 80 columns; a message fades, so it
@@ -48,14 +49,21 @@ impl Update {
     /// The version of a development build (`dev`, CMD-29), of a release build (`release`,
     /// CMD-34), or of a build from git.
     pub fn of_build(dev: bool, release: bool) -> Self {
-        Self { dev, release, ..Self::default() }
+        Self {
+            dev,
+            release,
+            ..Self::default()
+        }
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Found(found) => {
                 let newer = self.found(found);
-                newer.then(|| Out::Flash("a new version of zendo is available".into())).into_iter().collect()
+                newer
+                    .then(|| Out::Flash("a new version of zendo is available".into()))
+                    .into_iter()
+                    .collect()
             }
             Msg::Upgrade if self.dev => vec![Out::Flash(DEV_BUILD.into())],
             Msg::Upgrade if self.release => vec![Out::Flash(RELEASE_BUILD.into())],
