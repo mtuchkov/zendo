@@ -137,7 +137,7 @@ struct Named {
 /// The names that the `use` items of a file bring, each with its path from `crate`, with no
 /// `crate`; a name of another crate (`std`, `ratatui`) has none; a glob is the name `*` with its
 /// module.
-fn uses_of(file: &syn::File, module: &[String]) -> Vec<(String, Option<Vec<String>>)> {
+pub(crate) fn uses_of(file: &syn::File, module: &[String]) -> Vec<(String, Option<Vec<String>>)> {
     fn tree(prefix: &[String], tree: &syn::UseTree, out: &mut Vec<(String, Vec<String>)>) {
         let at = |name: &syn::Ident| prefix.iter().cloned().chain([name.to_string()]).collect::<Vec<_>>();
         match tree {

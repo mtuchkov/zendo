@@ -1,8 +1,8 @@
 ---
 status: "approved"
-approved: "2026-12-12"
+approved: "2026-12-13"
 date: "2026-12-11"
-note: "From issue #180 and the plan v12 of issue #177. Measured on a copy of main at 0.163.8 (31f37065) with rustfmt 1.11.0 and clippy 0.1.100 of Rust 1.100.1. On 2026-12-12 the user approved the defaults of the decision table in chat, with the plan of issue #177."
+note: "From issue #180 and the plan v12 of issue #177. Measured on a copy of main at 0.163.8 (31f37065) with rustfmt 1.11.0 and clippy 0.1.100 of Rust 1.100.1. On 2026-12-12 the user approved the defaults of the decision table in chat, with the plan of issue #177. Changed by the user on 2026-12-13: an app-wide cohesion test replaces the folder limit (issue #223)."
 sources:
   - "AGENTS.md (Code)"
   - "tests/code_size.rs, clippy.toml, Cargo.toml [lints.clippy]"
@@ -22,9 +22,9 @@ non-test files of `src/` are longer than 100 columns, the longest 404, and the c
 only because it is not formatted.
 
 Phase 4 of the [structural refactor](../../milestones/structural-refactor.md) formats the code and
-limits the number of files in a folder. Formatting makes the code longer. Before it starts, this
-record decides how the size is counted, the width, the limit of a folder, which tool is pinned, and
-where the format check runs.
+checks how the code holds together. Formatting makes the code longer. Before it starts, this record
+decides how the size is counted, the width, the cohesion check, which tool is pinned, and where the
+format check runs.
 
 ## Measurements
 
@@ -46,10 +46,6 @@ the widths 120 and 140 with `--config max_width`:
 - Formatting adds 3 warnings of `dropping_copy_types`: `rustfmt` puts the arm `=> drop(..)` into a
   block, and the lint ignores only the bare arm.
 
-Folders of `src/` with more than 20 non-test `.rs` files: `src/core/app` 160, `src/runtime` 58,
-`src/core/ui` 50, `src/core` 43, `src/text/markdown` 34, `src/text` 31, `src/setup/config` 28. The
-largest folders below them hold 18 (`src/lsp`) and 16 (`src/session`, `src/core/editor`).
-
 CI already runs Rust 1.100.1 on `main` (the job `lint` of 31f37065).
 
 ## Options
@@ -58,7 +54,7 @@ CI already runs Rust 1.100.1 on `main` (the job `lint` of 31f37065).
 | -------- | ------- | ------- | -------------------- |
 | How the 300-line limit counts | Raw lines; lines of code | Lines of code | Raw lines put 145 files over the limit, more than about 100; lines of code put 56. Clippy already counts a function without blank lines and comments, so both limits then count the same way. |
 | Width | 100, no `rustfmt.toml`; another width in a `rustfmt.toml` at the root | 100 | Width 120 puts 32 files over the limit, not 56, but needs a `rustfmt.toml` and differs from each other Rust project. |
-| Files in one folder | A number | 20 non-test `.rs` files | 7 folders are above 20 and go into the baseline; the next folder holds 18. |
+| Cohesion | A limit of files in a folder; a graph of the types of `src/` | The graph (the user, 2026-12-13) | A count of files says nothing of the links that COMP-2 and CORE-1 limit; the graph counts them. |
 | What is pinned | `rustfmt` only; the whole toolchain in `rust-toolchain.toml` | `rustfmt` only, of Rust 1.100.1 | CI goes on with the newest stable compiler and clippy, as today; only the formatting stays fixed. |
 | Where the format check runs | CI only; also in `cargo test` | CI, and a script of `.githooks/` that runs it by hand | `cargo test` would fail on each machine without the pinned `rustfmt`. |
 
@@ -70,8 +66,14 @@ The user chose the default of each row of the table:
 
 - The code-size check shall count lines of code: a non-test file of `src/` shall have at most 300,
   and a function at most 70.
-- A folder of `src/` shall hold at most 20 non-test `.rs` files. If a folder holds more, then its
-  number in `tests/folder-limits-baseline.toml` shall only go down.
+- The test `tests/governance/app_graph.rs` shall build a graph of the types of `src/` on each run.
+  Its nodes are the structs, the enums and the traits outside the unit tests, and the free code of
+  each module; its edges are has (a field type), uses (a type that a function names), reads (a
+  field chain through `self` or a parameter, by the declared field types) and implements; its groups
+  are the module, the top module of `src/` and the component of `src/core`. Each key of
+  `tests/graph-baseline.toml` shall only go down: `graph_cross_edges`, `graph_core_cross_edges`,
+  `graph_split_structs` (LCOM4 > 1), `graph_foreign_reads` and `graph_core_to_io`.
+  `ZENDO_UPDATE_GRAPH=1` writes its metrics into `tests/app-graph.md` and `tests/app-graph.dot`.
 - The code shall have the default format of `rustfmt`, width 100, with no `rustfmt.toml`.
 - CI shall check each file of `src/`, `tests/` and `build.rs` that is not in
   `tests/unformatted-files.txt` with `rustfmt` of Rust 1.100.1: the output of
@@ -93,5 +95,5 @@ The user chose the default of each row of the table:
 
 - Refactor 4.1: a test of `tests/code_size.rs` counts a file with comments and blank lines by its
   lines of code, and the format check fails on a file that `rustfmt` changes.
-- Refactor 4.2: a test fails when a folder of `src/` gets a 21st non-test file, or when a number of
-  `tests/folder-limits-baseline.toml` is above the files of its folder.
+- Refactor 4.2: tests on small sources check each edge kind, LCOM4 and the groups, and the test of
+  the graph fails when a key differs from `tests/graph-baseline.toml`.

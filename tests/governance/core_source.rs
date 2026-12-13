@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use syn::visit::Visit;
 
 #[path = "core_source/paths.rs"]
-mod paths;
+pub(crate) mod paths;
 #[path = "core_source/renderers.rs"]
 mod renderers;
 #[path = "core_source/runtime_paths.rs"]
@@ -63,7 +63,7 @@ const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex
 /// `thread::` is no mark: the core has modules named `thread`.
 const TEST_WAITS: [&str; 8] = ["testing::waits", "waits::", "thread::sleep", "thread::spawn", "std::thread", "recv_timeout", "mpsc", "tokio"];
 
-fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     files(dir, false, out);
 }
 
@@ -124,12 +124,17 @@ fn app_methods(files: &[(PathBuf, String)]) -> Vec<(String, usize)> {
 }
 
 fn check(key: &str, found: &[(String, usize)]) {
-    let text = std::fs::read_to_string("tests/core-baseline.toml").unwrap();
+    check_in("tests/core-baseline.toml", key, found);
+}
+
+/// The total of `found` is the number of `key` in the file `baseline_file`, exactly.
+pub(crate) fn check_in(baseline_file: &str, key: &str, found: &[(String, usize)]) {
+    let text = std::fs::read_to_string(baseline_file).unwrap();
     let table: toml::Table = text.parse().unwrap();
     let baseline = usize::try_from(table[key].as_integer().unwrap()).unwrap();
     let total: usize = found.iter().map(|(_, n)| n).sum();
     let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
-    assert_eq!(total, baseline, "`{key}` in tests/core-baseline.toml is {baseline}, the code has {total}:\n{}", list.join("\n"));
+    assert_eq!(total, baseline, "`{key}` in {baseline_file} is {baseline}, the code has {total}:\n{}", list.join("\n"));
 }
 
 /// No line of the core has one of `marks`.

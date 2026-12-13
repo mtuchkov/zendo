@@ -1,0 +1,451 @@
+//! The edges of the app graph (issue #223): `has` (a field type), `uses` (a type that a function
+//! names in its signature or its body), `reads` (a field chain through `self` or a parameter,
+//! resolved through the declared field types only) and `implements`.
+
+use std::collections::BTreeMap;
+
+use syn::visit::Visit;
+
+use super::lcom::Method;
+use super::nodes::{Index, Kind, Source, inner_path, walk};
+
+/// What an edge says.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum EdgeKind {
+    Has,
+    Uses,
+    Reads,
+    Implements,
+}
+
+impl EdgeKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Has => "has",
+            Self::Uses => "uses",
+            Self::Reads => "reads",
+            Self::Implements => "implements",
+        }
+    }
+}
+
+/// An edge from the node `from` to the node `to`; `via` is the field or the method that a read
+/// reaches, and is empty for the other kinds.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct Edge {
+    pub from: usize,
+    pub to: usize,
+    pub kind: EdgeKind,
+    pub via: String,
+}
+
+/// The edges, where each was first seen (file and line), and the methods of each struct.
+#[derive(Default)]
+pub struct Found {
+    pub edges: BTreeMap<Edge, (String, usize)>,
+    pub methods: BTreeMap<usize, Vec<Method>>,
+}
+
+/// A function of a node or of the free code of a module, with its module and its `Self`.
+struct Body<'a> {
+    file: &'a str,
+    module: Vec<String>,
+    from: usize,
+    this: Option<usize>,
+    sig: &'a syn::Signature,
+    block: Option<&'a syn::Block>,
+}
+
+/// Each path that a part of the code names, with its line; a macro gives the paths of its tokens
+/// (`a :: b`, and a name with a capital letter alone).
+#[derive(Default)]
+pub struct Paths(pub Vec<(Vec<String>, usize)>);
+
+impl<'ast> Visit<'ast> for Paths {
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        let line = path
+            .segments
+            .first()
+            .map_or(0, |s| s.ident.span().start().line);
+        self.0.push((
+            path.segments.iter().map(|s| s.ident.to_string()).collect(),
+            line,
+        ));
+        syn::visit::visit_path(self, path);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        let line = mac
+            .path
+            .segments
+            .first()
+            .map_or(0, |s| s.ident.span().start().line);
+        let text = mac
+            .tokens
+            .to_string()
+            .replace(['(', ')', '[', ']', '{', '}', ',', '&', '!', '.', ';'], " ");
+        let tokens: Vec<&str> = text.split_whitespace().collect();
+        let ident = |t: &str| {
+            t.chars()
+                .next()
+                .is_some_and(|c| c.is_alphabetic() || c == '_')
+                && t.chars().all(|c| c.is_alphanumeric() || c == '_')
+        };
+        let mut at = 0;
+        while at < tokens.len() {
+            let mut path = vec![tokens[at].to_string()];
+            while ident(tokens[at])
+                && at + 2 < tokens.len()
+                && tokens[at + 1] == "::"
+                && ident(tokens[at + 2])
+            {
+                path.push(tokens[at + 2].to_string());
+                at += 2;
+            }
+            if ident(&path[0]) && (path.len() > 1 || path[0].starts_with(char::is_uppercase)) {
+                self.0.push((path, line));
+            }
+            at += 1;
+        }
+        syn::visit::visit_macro(self, mac);
+    }
+}
+
+/// The graph builder: the index, the fields of each struct with the node of their type, and what
+/// it found.
+struct Builder<'i> {
+    index: &'i Index,
+    fields: BTreeMap<usize, BTreeMap<String, usize>>,
+    found: Found,
+}
+
+impl Builder<'_> {
+    fn add(&mut self, file: &str, line: usize, edge: Edge) {
+        if edge.from != edge.to {
+            self.found
+                .edges
+                .entry(edge)
+                .or_insert_with(|| (file.to_string(), line));
+        }
+    }
+
+    /// An edge of `kind` from `from` to each node that the paths name.
+    fn named(
+        &mut self,
+        file: &str,
+        module: &[String],
+        from: usize,
+        this: Option<usize>,
+        kind: EdgeKind,
+        paths: Paths,
+    ) {
+        for (path, line) in paths.0 {
+            if let Some(to) = self.index.resolve(module, &path, this) {
+                self.add(
+                    file,
+                    line,
+                    Edge {
+                        from,
+                        to,
+                        kind,
+                        via: String::new(),
+                    },
+                );
+            }
+        }
+    }
+
+    /// The fields of a struct or of the variants of an enum: an edge `has` to each type that they
+    /// name; the type of each field of a struct for the reads.
+    fn fields(
+        &mut self,
+        file: &str,
+        module: &[String],
+        from: usize,
+        fields: &mut dyn Iterator<Item = &syn::Field>,
+    ) {
+        for (n, field) in fields.enumerate() {
+            let mut paths = Paths::default();
+            paths.visit_type(&field.ty);
+            self.named(file, module, from, None, EdgeKind::Has, paths);
+            let name = field
+                .ident
+                .as_ref()
+                .map_or_else(|| n.to_string(), ToString::to_string);
+            let held =
+                inner_path(&field.ty).and_then(|path| self.index.resolve(module, &path, None));
+            if let Some(to) = held.filter(|_| self.index.nodes[from].kind == Kind::Struct) {
+                self.fields.entry(from).or_default().insert(name, to);
+            }
+        }
+    }
+
+    /// The paths of a constant or a static of the free code.
+    fn free_item(&mut self, file: &str, module: &[String], ty: &syn::Type, expr: &syn::Expr) {
+        let Some(from) = self.index.free(module) else {
+            return;
+        };
+        let mut paths = Paths::default();
+        paths.visit_type(ty);
+        paths.visit_expr(expr);
+        self.named(file, module, from, None, EdgeKind::Uses, paths);
+    }
+
+    /// The edges of one item, but the reads; gives its functions.
+    fn item<'a>(&mut self, file: &'a str, item: &'a syn::Item, module: &[String]) -> Vec<Body<'a>> {
+        let place = |ident: &syn::Ident| self.index.place(module, &ident.to_string());
+        let body = |from, this, sig, block| Body {
+            file,
+            module: module.to_vec(),
+            from,
+            this,
+            sig,
+            block,
+        };
+        match item {
+            syn::Item::Struct(s) => place(&s.ident)
+                .into_iter()
+                .for_each(|from| self.fields(file, module, from, &mut s.fields.iter())),
+            syn::Item::Enum(e) => place(&e.ident).into_iter().for_each(|from| {
+                self.fields(
+                    file,
+                    module,
+                    from,
+                    &mut e.variants.iter().flat_map(|v| v.fields.iter()),
+                )
+            }),
+            syn::Item::Fn(f) => {
+                return self
+                    .index
+                    .free(module)
+                    .map(|from| body(from, None, &f.sig, Some(&*f.block)))
+                    .into_iter()
+                    .collect();
+            }
+            syn::Item::Const(c) => self.free_item(file, module, &c.ty, &c.expr),
+            syn::Item::Static(s) => self.free_item(file, module, &s.ty, &s.expr),
+            syn::Item::Trait(t) => {
+                let Some(from) = place(&t.ident) else {
+                    return Vec::new();
+                };
+                let fns = t.items.iter().filter_map(|i| {
+                    if let syn::TraitItem::Fn(f) = i {
+                        Some(f)
+                    } else {
+                        None
+                    }
+                });
+                return fns
+                    .map(|f| body(from, Some(from), &f.sig, f.default.as_ref()))
+                    .collect();
+            }
+            syn::Item::Impl(i) => return self.implementation(file, module, i),
+            _ => {}
+        }
+        Vec::new()
+    }
+
+    /// An `impl` block belongs to its type: `implements` for a trait of the code, `uses` for its
+    /// constants, and its methods.
+    fn implementation<'a>(
+        &mut self,
+        file: &'a str,
+        module: &[String],
+        block: &'a syn::ItemImpl,
+    ) -> Vec<Body<'a>> {
+        let Some(from) =
+            inner_path(&block.self_ty).and_then(|path| self.index.resolve(module, &path, None))
+        else {
+            return Vec::new();
+        };
+        if let Some((_, trait_path, _)) = &block.trait_ {
+            let path: Vec<String> = trait_path
+                .segments
+                .iter()
+                .map(|s| s.ident.to_string())
+                .collect();
+            let line = trait_path
+                .segments
+                .first()
+                .map_or(0, |s| s.ident.span().start().line);
+            if let Some(to) = self.index.resolve(module, &path, Some(from)) {
+                self.add(
+                    file,
+                    line,
+                    Edge {
+                        from,
+                        to,
+                        kind: EdgeKind::Implements,
+                        via: String::new(),
+                    },
+                );
+            }
+        }
+        let mut bodies = Vec::new();
+        for item in &block.items {
+            match item {
+                syn::ImplItem::Fn(f) => bodies.push(Body {
+                    file,
+                    module: module.to_vec(),
+                    from,
+                    this: Some(from),
+                    sig: &f.sig,
+                    block: Some(&f.block),
+                }),
+                syn::ImplItem::Const(c) => {
+                    let mut paths = Paths::default();
+                    paths.visit_impl_item_const(c);
+                    self.named(file, module, from, Some(from), EdgeKind::Uses, paths);
+                }
+                _ => {}
+            }
+        }
+        bodies
+    }
+
+    /// The edges `uses` and `reads` of a function, and its use of the fields of `self` when it is
+    /// a method of a struct.
+    fn body(&mut self, body: &Body) {
+        let mut paths = Paths::default();
+        paths.visit_signature(body.sig);
+        body.block
+            .into_iter()
+            .for_each(|block| paths.visit_block(block));
+        self.named(
+            body.file,
+            &body.module,
+            body.from,
+            body.this,
+            EdgeKind::Uses,
+            paths,
+        );
+        let params = body.sig.inputs.iter().filter_map(|input| match input {
+            syn::FnArg::Typed(typed) => match &*typed.pat {
+                syn::Pat::Ident(name) => Some((
+                    name.ident.to_string(),
+                    self.index
+                        .resolve(&body.module, &inner_path(&typed.ty)?, body.this)?,
+                )),
+                _ => None,
+            },
+            syn::FnArg::Receiver(_) => None,
+        });
+        let mut reads = Reads {
+            fields: &self.fields,
+            params: params.collect(),
+            this: body.this,
+            found: Vec::new(),
+        };
+        let mut method = Method {
+            name: body.sig.ident.to_string(),
+            ..Method::default()
+        };
+        if let Some(block) = body.block {
+            reads.visit_block(block);
+            method.visit_block(block);
+        }
+        for (to, via, line) in reads.found {
+            self.add(
+                body.file,
+                line,
+                Edge {
+                    from: body.from,
+                    to,
+                    kind: EdgeKind::Reads,
+                    via,
+                },
+            );
+        }
+        let of_a_struct =
+            self.index.nodes[body.from].kind == Kind::Struct && body.this == Some(body.from);
+        if of_a_struct && body.sig.receiver().is_some() {
+            self.found
+                .methods
+                .entry(body.from)
+                .or_default()
+                .push(method);
+        }
+    }
+}
+
+/// The field chains of a function: `self.x.y` reads the type of `x`, `app.x.y` reads `App` and
+/// the type of `x`; `y` is a field or a method.
+struct Reads<'f> {
+    fields: &'f BTreeMap<usize, BTreeMap<String, usize>>,
+    params: BTreeMap<String, usize>,
+    this: Option<usize>,
+    found: Vec<(usize, String, usize)>,
+}
+
+fn member(member: &syn::Member) -> String {
+    match member {
+        syn::Member::Named(name) => name.to_string(),
+        syn::Member::Unnamed(index) => index.index.to_string(),
+    }
+}
+
+impl Reads<'_> {
+    /// The node of the value of a chain: `self`, a parameter, or a field of a chain.
+    fn chain(&self, expr: &syn::Expr) -> Option<usize> {
+        match expr {
+            syn::Expr::Path(p) if p.path.segments.len() == 1 => {
+                let name = p.path.segments[0].ident.to_string();
+                if name == "self" {
+                    self.this
+                } else {
+                    self.params.get(&name).copied()
+                }
+            }
+            syn::Expr::Field(f) => self
+                .fields
+                .get(&self.chain(&f.base)?)?
+                .get(&member(&f.member))
+                .copied(),
+            syn::Expr::Paren(p) => self.chain(&p.expr),
+            syn::Expr::Reference(r) => self.chain(&r.expr),
+            syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => self.chain(&u.expr),
+            _ => None,
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for Reads<'_> {
+    fn visit_expr_field(&mut self, field: &'ast syn::ExprField) {
+        if let Some(to) = self.chain(&field.base) {
+            let line = match &field.member {
+                syn::Member::Named(name) => name.span().start().line,
+                syn::Member::Unnamed(index) => index.span.start().line,
+            };
+            self.found.push((to, member(&field.member), line));
+        }
+        syn::visit::visit_expr_field(self, field);
+    }
+
+    // A method call reads when its receiver is a field of a chain (`app.x.m()`); a call on
+    // `self` or on a parameter alone is the use of a type that the signature names.
+    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        let of_a_field = matches!(&*call.receiver, syn::Expr::Field(_));
+        if let Some(to) = self.chain(&call.receiver).filter(|_| of_a_field) {
+            self.found
+                .push((to, call.method.to_string(), call.method.span().start().line));
+        }
+        syn::visit::visit_expr_method_call(self, call);
+    }
+}
+
+/// The edges of `sources` and the methods of their structs.
+pub fn edges(index: &Index, sources: &[Source]) -> Found {
+    let mut builder = Builder {
+        index,
+        fields: BTreeMap::new(),
+        found: Found::default(),
+    };
+    let mut bodies = Vec::new();
+    for source in sources {
+        walk(&source.tree.items, &source.module, &mut |item, module| {
+            bodies.extend(builder.item(&source.file, item, module));
+        });
+    }
+    bodies.iter().for_each(|body| builder.body(body));
+    builder.found
+}
