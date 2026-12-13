@@ -784,6 +784,33 @@ fn the_report_lists_the_items_of_each_key() {
     );
 }
 
+// COMP-2 (issue #247): each cluster of tests/app-graph.dot is named after its module, so a new
+// module adds its own cluster and changes no line of another one.
+#[test]
+fn a_new_module_changes_no_line_of_another_cluster() {
+    let a = "pub struct A { c: crate::core::c::C }\n";
+    let c = "pub struct C;\n";
+    let without = report::dot(&fixture(&[("core::a", a), ("core::c", c)]));
+    let with = report::dot(&fixture(&[
+        ("core::a", a),
+        ("core::b", "pub struct B;\n"),
+        ("core::c", c),
+    ]));
+    let mut old = without.lines().peekable();
+    let added: Vec<&str> = with
+        .lines()
+        .filter(|line| old.next_if_eq(line).is_none())
+        .collect();
+    assert_eq!(old.next(), None, "a line of the old graph changed:\n{with}");
+    let cluster = [
+        "  subgraph \"cluster_core::b\" {",
+        "    label=\"core::b\";",
+        "    \"core::b::B\" [label=\"B\"];",
+        "  }",
+    ];
+    assert_eq!(added, cluster, "{with}");
+}
+
 // COMP-2: a module and a function with the same name (`pub use ask::{Question, ask};`): a path
 // through the module names the type, and a free item is only the last name of a path; a constant
 // in a field type is a use, not a part that the type has.
