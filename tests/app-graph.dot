@@ -6140,6 +6140,7 @@ digraph app {
   "core::app::new::fn" -> "core::app::step::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::syntax_question::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::note_tabs::colors::fn" [label="uses"];
+  "core::app::new::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
   "core::app::new::fn" -> "core::app::writes::writes_msg::LogsMsg" [label="uses"];
@@ -6855,6 +6856,7 @@ digraph app {
   "core::app::terminal::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::app::terminal::fn" -> "core::picker::Msg" [label="uses"];
+  "core::app::terminal::fn" -> "core::shared::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::terms_io::choice::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::terms_io::choice::Out" [label="uses"];
   "core::app::terminal::fn" -> "core::terms_io::Msg" [label="uses"];

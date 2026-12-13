@@ -15,16 +15,9 @@ pub struct Attention {
     focused: bool,
     /// The bells that zendo rang.
     bells: usize,
-    /// For each slot, the sessions and then the terminals: since when its button blinks. The
-    /// first blink of a slot past the end makes the list longer.
+    /// For each slot, the sessions and then the terminals: since when its button blinks. A slot
+    /// past them, a fork, blinks with its tab, not by its id (ASIDE-20).
     blink: Vec<Option<Instant>>,
-}
-
-impl Default for Attention {
-    fn default() -> Self {
-        // No config file: `App::new` names it (`Config::user_config`).
-        Attention::new(None, PathBuf::new())
-    }
 }
 
 impl Attention {
@@ -45,21 +38,20 @@ impl Attention {
     }
 
     /// The model with the setting `sound` of the config, on without it (ATTN-9), that saves the
-    /// setting in the file `config` (ATTN-8).
-    pub fn new(sound: Option<bool>, config: PathBuf) -> Self {
+    /// setting in the file `config` (ATTN-8), for `slots` slots of the sessions and the
+    /// terminals, which the parent counts.
+    pub fn new(sound: Option<bool>, config: PathBuf, slots: usize) -> Self {
         Attention {
             sound: sound.unwrap_or(true),
             config,
             focused: true,
             bells: 0,
-            blink: Vec::new(),
+            blink: vec![None; slots],
         }
     }
 
     /// Start the blink of slot `n`; a blink that runs keeps its start.
     fn start(&mut self, n: usize, now: Instant) {
-        let len = self.blink.len().max(n + 1);
-        self.blink.resize(len, None);
         if let Some(b) = self.blink.get_mut(n) {
             b.get_or_insert(now);
         }

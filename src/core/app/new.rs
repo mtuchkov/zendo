@@ -118,7 +118,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap.clone()),
         width_default: user.width.unwrap_or(crate::core::ui::COLUMN).clamp(30, 300),
-        attention: Attention::new(user.sound, config_file.clone()),
+        attention: Attention::new(user.sound, config_file.clone(), crate::core::app::terminal::slots()),
         bg: Background::default(),
         music: crate::music::Music::from_config(user),
         watch_limit: Default::default(),

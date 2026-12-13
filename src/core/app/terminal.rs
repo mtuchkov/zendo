@@ -4,6 +4,11 @@
 use super::*;
 use crate::session::shell;
 
+/// The slots of the sessions and the terminals, without the forks after them.
+pub(crate) fn slots() -> usize {
+    SESSIONS + crate::session::TERMINALS
+}
+
 /// `F5` (`run`: `alt-F5`): the shell block under the cursor of the transcript goes to the first
 /// terminal that does not run a command; without a block, the `F5` terminal shows (TERM-1,
 /// TERM-4, TERM-11, TERM-21).
