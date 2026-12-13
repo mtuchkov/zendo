@@ -1,8 +1,8 @@
 //! The tips component alone (COMP-4).
 use super::*;
 
-// COMP-4, COMP-6, TIPS-1, TIPS-4, TIPS-7: the start asks the runtime with the command of the tips,
-// the menu waits for the music question, opens after it, and `[OK]` with the option on saves
+// COMP-4, TIPS-1, TIPS-4, TIPS-7: the start asks the runtime with the command of the tips, the
+// menu waits for the music question, opens after it, and `[OK]` with the option on saves
 // `tips = false`.
 #[test]
 fn the_tips_run_alone() {

@@ -84,10 +84,12 @@ The component asks with an out-message that carries its command type (`lsp::Out:
 each parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`), and the root
 turns it into one variant of its `Cmd` (`Cmd::Lsp(c)`). `src/runtime/perform.rs` gives that
 variant to one function for the owner, which answers with one variant of the root `Msg`
-(`Msg::Lsp(lsp::News)`). The root gives the answer down, each parent wrapping it in the message of
-its child (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does not know where the
-component is (COMP-6). A command that fills a field holds its ticket, and the answer returns it
-(TICKET-4); `update` applies it only while the model waits for it (TICKET-1).
+(`Msg::Lsp(lsp::News)`). Where the runtime needs data that only the root holds (`app.cfg`), the
+root variant carries it as a field beside the child's command (`Cmd::Tips { ask, layers }`); the
+child does not name the type of that data. The root gives the answer down, each parent wrapping it
+in the message of its child (`agent::Msg::Board(board_link::Msg::News(n))`), so the runtime does
+not know where the component is (COMP-6). A command that fills a field holds its ticket, and the
+answer returns it (TICKET-4); `update` applies it only while the model waits for it (TICKET-1).
 
 Keys:
 

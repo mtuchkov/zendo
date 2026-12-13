@@ -416,9 +416,9 @@ fn a_setting_chooses_and_changes_its_file_under_the_locks_of_the_runtime() {
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), "mus", "the profile stays");
 }
 
-// WRITE-17, A3R-72: the reads after a change of the keys, and the read of the tips, take the locks
-// of the runtime: a write of a second zendo that is halfway in that folder ends first, and the
-// reads get the whole text.
+// WRITE-17, A3R-72, COMP-6: the reads after a change of the keys, and the read of the tips, take
+// the locks of the runtime: a write of a second zendo that is halfway in that folder ends first,
+// and the reads get the whole text; the command of the tips answers with a message of the tips.
 #[test]
 fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
     let dir = folder("settings-reads");
