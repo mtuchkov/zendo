@@ -56,8 +56,8 @@ jobs:
         fi
         .githooks/format-check.sh --base "$base"
 
-  # The check of the baselines (.githooks/baseline-check.sh, issue #223): no number of
-  # tests/graph-baseline.toml or tests/core-baseline.toml goes above its value at the merge base
+  # The check of the baselines (.githooks/baseline-check.sh, issues #223, #227): no number of a
+  # baseline of tests/ (each file tests/*-baseline.toml) goes above its value at the merge base
   # of a pull request, or at the commit before a push, and no named exception is new. The merge
   # base needs the whole history.
   baselines:
