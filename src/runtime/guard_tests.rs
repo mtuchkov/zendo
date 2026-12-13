@@ -31,7 +31,7 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
     assert!(matches!(&open[..], [Msg::DocumentOpened { ticket: 7, kept: None, read: None, .. }, Msg::CommandFailed { command, error }] if command == "OpenDocument" && error.contains("a defect in a command")), "{open:?}");
     let tips = failed(Cmd::Tips { ask: crate::core::tips::Cmd::Load(Default::default()), layers: Default::default() });
     assert!(matches!(&tips[..], [Msg::CommandFailed { command, .. }] if command == "Tips"), "{tips:?}");
-    assert_eq!(name_of(&Cmd::Ring), "Ring");
+    assert_eq!(name_of(&Cmd::Attention(crate::core::attention::Cmd::Ring)), "Attention");
 }
 
 // A6b draft (read off the loop), FAIL-1: a scan or a read of a large document that panics answers
@@ -54,7 +54,7 @@ fn a_command_that_ends_gives_its_messages() {
     fn tells(_: Cmd, _: &Context) -> Vec<Msg> {
         vec![Msg::Tick]
     }
-    assert!(matches!(&guarded(tells, Cmd::Ring, &Context::default())[..], [Msg::Tick]));
+    assert!(matches!(&guarded(tells, Cmd::Attention(crate::core::attention::Cmd::Ring), &Context::default())[..], [Msg::Tick]));
 }
 
 // COMMAND-2, FAIL-1 (R2C-20): each command whose answer the core waits for gives that answer
@@ -94,7 +94,7 @@ fn a_look_and_a_scan_that_panic_send_their_failure() {
     let (answer, failure) = (answers.try_recv(), answers.try_recv());
     assert!(matches!(&answer, Ok(Msg::TreeScanned(found)) if found.scan == scan && matches!(&found.changes, Some(Err(error)) if error.contains("a defect in a scan"))), "{answer:?}");
     assert!(matches!(failure, Ok(Msg::CommandFailed { .. })));
-    caught(&sink, &Cmd::Ring, || {});
+    caught(&sink, &Cmd::Attention(crate::core::attention::Cmd::Ring), || {});
     assert!(answers.try_recv().is_err(), "a work that ends sends nothing");
 }
 
@@ -179,7 +179,7 @@ fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
     use crate::text::select::{Region, Selection};
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let selection = Selection::start(Region::Note, ratatui::layout::Rect::default(), 0, 0);
-    let before = [Cmd::Escape("\x1b[1m".into()), Cmd::Ring, Cmd::ReadScreen(selection), Cmd::Cancel(crate::core::app::Task::Preview, ticket)];
+    let before = [Cmd::Escape("\x1b[1m".into()), Cmd::Attention(crate::core::attention::Cmd::Ring), Cmd::ReadScreen(selection), Cmd::Cancel(crate::core::app::Task::Preview, ticket)];
     for command in before {
         let name = name_of(&command);
         let answer = guarded(crate::runtime::perform::perform, command, &Context::default());

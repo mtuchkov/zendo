@@ -10,10 +10,7 @@ pub fn music_msg(app: &mut App, cmds: &mut Commands, msg: MusicMsg) {
             MusicOut::Flash(text) => crate::core::app::info::flash(app, text),
             // Only the line of the setting changes in the config (CMD-19).
             // A call that the music does not chime rings the bell (LOFI-13).
-            MusicOut::Ring => {
-                app.attention.update(crate::core::attention::Msg::Rang);
-                cmds.push(Cmd::Ring);
-            }
+            MusicOut::Ring => crate::core::app::attention::attention_msg(app, cmds, crate::core::attention::Msg::Ring),
             MusicOut::Save { on, word, how } => {
                 // The key that plays the music again comes from the keymap (KEYMAP-11).
                 let again = how.then(|| format!("; {}[music] plays it", app.keys.hint(crate::keys::Pane::Global, "music", " or ")));

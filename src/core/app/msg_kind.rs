@@ -62,6 +62,7 @@ impl Msg {
             Msg::Music(_) => "Music",
             Msg::Version(_) => "Version",
             Msg::Tips(_) => "Tips",
+            Msg::Attention(_) => "Attention",
             Msg::Procs { .. } => "Procs",
             Msg::StopRefused { .. } => "StopRefused",
             Msg::Terms(_) => "Terms",

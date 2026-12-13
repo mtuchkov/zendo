@@ -161,7 +161,7 @@ fn system(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
         // The runtime takes these before `perform`: the loop writes the first three to its
         // terminal, and the executor aborts the task of a cancel (TICKET-8). Here each is a
         // defect, whose failure the guard gives to the core (COMMAND-2).
-        Cmd::Escape(_) | Cmd::Ring | Cmd::ReadScreen(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        Cmd::Escape(_) | Cmd::Attention(_) | Cmd::ReadScreen(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         Cmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
         // The loop wrote the sequence of the copy to the terminal; the tool of the system is left.
         Cmd::Copy(text) => {

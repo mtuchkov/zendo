@@ -149,7 +149,7 @@ fn settle_core(a: &mut zendo::runtime::Driver, first: Vec<zendo::core::app::Msg>
 /// `perform`, which refuses them (issue #186).
 fn performed(commands: Vec<zendo::core::app::Cmd>, context: &zendo::runtime::perform::Context) -> Vec<zendo::core::app::Msg> {
     use zendo::core::app::Cmd;
-    let before = |c: &Cmd| matches!(c, Cmd::Cancel(..) | Cmd::Escape(_) | Cmd::Ring | Cmd::ReadScreen(_));
+    let before = |c: &Cmd| matches!(c, Cmd::Cancel(..) | Cmd::Escape(_) | Cmd::Attention(_) | Cmd::ReadScreen(_));
     commands.into_iter().filter(|c| !before(c)).flat_map(|c| zendo::runtime::perform::perform(c, context)).collect()
 }
 
