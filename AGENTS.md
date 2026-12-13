@@ -161,6 +161,14 @@ zendo is built as a core that decides and a runtime that does
 - `tests/governance/core_source.rs`, `tests/governance/core_update.rs` and
   `tests/core-baseline.toml` check a part of these rules. The agent shall not raise a number of the
   baseline, and shall lower it in the same commit WHEN it removes an old pattern.
+- `tests/governance/app_graph.rs` builds the graph of the types of `src/` and checks its numbers
+  in `tests/graph-baseline.toml` by the same rule (ADR 0040). `ZENDO_UPDATE_GRAPH=1` writes the
+  report `tests/app-graph.md` and the full graph `tests/app-graph.dot`.
+- WHEN the agent adds or moves a component, the agent shall first read the component tree of
+  `tests/app-graph.md`.
+- WHEN a change alters the graph, the agent shall commit the report and the full graph with the
+  change, and the pull request shall name each edge between components that the change adds or
+  removes.
 - IF a change cannot keep these rules, THEN the agent shall stop and ask the user, and shall not
   add an exception, a public field or a door into a model.
 

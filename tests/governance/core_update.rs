@@ -11,7 +11,7 @@ use syn::ext::IdentExt;
 use syn::visit::Visit;
 
 #[path = "core_update/cells.rs"]
-mod cells;
+pub(crate) mod cells;
 #[path = "core_update/doors.rs"]
 mod doors;
 #[path = "core_update/root.rs"]
@@ -69,11 +69,11 @@ fn components() -> Vec<(String, Vec<PathBuf>)> {
 
 /// An item that exists only in the unit tests of the crate (`#[cfg(test)]`): it is no way into a
 /// model of the program (MODEL-3, COMP-11; plan 8.3).
-fn of_tests(attrs: &[syn::Attribute]) -> bool {
+pub(crate) fn of_tests(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|attr| attr.path().is_ident("cfg") && attr.parse_args::<syn::Ident>().is_ok_and(|arg| arg == "test"))
 }
 
-fn parse(file: &Path) -> syn::File {
+pub(crate) fn parse(file: &Path) -> syn::File {
     syn::parse_file(&std::fs::read_to_string(file).unwrap()).unwrap()
 }
 
@@ -107,8 +107,8 @@ fn takes_a_message(signature: &syn::Signature) -> bool {
 
 /// The models of the files: each type that has a method `update`.
 #[derive(Default)]
-struct Models {
-    found: Vec<String>,
+pub(crate) struct Models {
+    pub(crate) found: Vec<String>,
 }
 
 impl<'ast> Visit<'ast> for Models {

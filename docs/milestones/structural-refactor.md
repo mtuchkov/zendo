@@ -26,7 +26,7 @@ In scope, the phases of the plan of issue #177:
 | ----- | ------------ | -------- |
 | 1 | The test programs of `tests/` become one program for each area; a check names the allowed top-level files of `tests/`. | This document |
 | 2 | Each variant of `Msg` and `Cmd` gets one arm of an exhaustive `match`: first a source check of `step.rs` and `perform.rs`, then one component in each pull request. | This document; ADR 0028 |
-| 4 | Formatting with `rustfmt`, and a limit of files in each folder of `src/`. | [ADR 0040](../architecture/decisions/0040-code-size-the-files-of-a-folder-and-formatting.md) |
+| 4 | Formatting with `rustfmt`, and a cohesion test of the types of `src/`. | [ADR 0040](../architecture/decisions/0040-code-size-the-files-of-a-folder-and-formatting.md) |
 | 5 | A CI job on macOS; a version for each release, not for each commit; release binaries and `install.sh`. | [ADR 0041](../architecture/decisions/0041-versions-on-release-tags-and-a-branch-up-to-date-with-main.md) |
 
 Phase 0 is this document and the two decision records.
@@ -85,7 +85,7 @@ These lists exist only during the milestone:
 | List | What it holds | Removed when |
 | ---- | ------------- | ------------ |
 | `tests/unformatted-files.txt` | The sorted paths of `src/`, `tests/` and `build.rs` that are not formatted yet. A pull request that moves or splits such a file formats it and deletes its line. | The list is empty: CI then runs `cargo fmt --all -- --check`. |
-| `tests/folder-limits-baseline.toml` | One key for each folder of `src/` above the limit of ADR 0040, with its number of files. A number only goes down. | Each folder is at or below the limit. |
+| `tests/graph-baseline.toml`, `tests/app-graph.md` | Cohesion keys; each only goes down. | Not in this milestone: a key at 0 leaves the file and turns strict. |
 | The allowed top-level files of `tests/` | The test programs of phase 1, in the check of Refactor 1.1. | No pull request that opened before Refactor 1.1 is still open. |
 
 ## Acceptance
@@ -98,7 +98,9 @@ The milestone is accepted when:
 - a unit test of the fallback shows the warning, the command of the log and no panic;
 - the test functions before and after phase 1 are the same set of pairs of the old file and the
   name;
-- `tests/unformatted-files.txt` and `tests/folder-limits-baseline.toml` are gone;
+- `tests/unformatted-files.txt` is gone;
+- the cohesion report is current;
+- `graph_core_to_io` is 0 at the end of phase 3;
 - the full check passes on Linux and on macOS.
 
 ## Closure of issue #177
