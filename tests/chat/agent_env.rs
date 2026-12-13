@@ -244,16 +244,16 @@ fn the_messages_of_the_start_show_one_after_another() {
     let root = repo("agent-env-said", &[("docs/notes/a.md", "# A\n")]);
     let mut a = app_in(&root, AgentEnv::default());
     let ends = |a: &mut App| {
-        // The tick of the root comes when the time of the flash is over.
-        let over = a.status.flash().as_ref().unwrap().1 + Duration::from_secs(5);
+        // The tick of the root comes a second after the time of the flash is over.
+        let over = a.status.ends_at().unwrap() + Duration::from_secs(1);
         a.send_at(zendo::core::app::Msg::Tick, zendo::runtime::clock::at(over));
     };
     a.step(|app, _| zendo::core::app::info::flash_each(app, ["[keys] 1 problem(s)".to_string(), ".envrc: zendo skipped line 5".to_string()]));
-    assert_eq!(a.status.flash().as_ref().map(|f| f.0.as_str()), Some("[keys] 1 problem(s)"));
+    assert_eq!(a.status.view().said.as_deref(), Some("[keys] 1 problem(s)"));
     ends(&mut a);
-    assert_eq!(a.status.flash().as_ref().map(|f| f.0.as_str()), Some(".envrc: zendo skipped line 5"));
+    assert_eq!(a.status.view().said.as_deref(), Some(".envrc: zendo skipped line 5"));
     ends(&mut a);
-    assert!(a.status.flash().is_none());
+    assert!(a.status.view().said.is_none());
 }
 
 // TRUST-10: at the start, zendo writes the records of the trust that it found into the log of the

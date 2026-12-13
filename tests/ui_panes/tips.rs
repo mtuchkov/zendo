@@ -105,7 +105,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
     for (focus, flash) in [Focus::Note, Focus::Tree, Focus::Claude].into_iter().flat_map(|focus| [(focus, false), (focus, true)]) {
         a.focus_on(focus);
         a.pass(std::time::Duration::from_secs(3600));
-        assert!(a.status.flash().is_none(), "the flash is over, and no other waits");
+        assert!(a.status.view().said.is_none(), "the flash is over, and no other waits");
         if flash {
             a.step(|app, _| zendo::core::app::info::flash(app, msg));
         }

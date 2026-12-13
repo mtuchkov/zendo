@@ -46,7 +46,7 @@ fn current(a: &App) -> String {
 }
 
 fn flash(a: &App) -> String {
-    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
+    a.status.view().said.unwrap_or_default()
 }
 
 /// The source line of the read cursor, from 1.

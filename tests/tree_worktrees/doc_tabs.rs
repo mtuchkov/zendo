@@ -66,7 +66,7 @@ fn tabs(a: &App) -> (Vec<String>, usize) {
 fn saved_tabs(a: App, root: &Path) -> Vec<String> {
     let paths = |tabs: Option<&zendo::setup::doc_tabs::Tabs>| tabs.map(|t| t.docs.iter().map(|d| d.path.clone()).collect::<Vec<String>>()).unwrap_or_default();
     let (model, file) = (paths(a.state.session_tabs.get(&0)), paths(zendo::setup::state::State::load(root).session_tabs.get(&0)));
-    assert_eq!(file, model, "the state file lacks the last tabs of the model: the last change asked for no save, or the write of the state failed (FAIL-1); the status bar: {:?}", a.status.flash());
+    assert_eq!(file, model, "the state file lacks the last tabs of the model: the last change asked for no save, or the write of the state failed (FAIL-1); the status bar: {:?}", a.status.view().said);
     drop(a);
     tabs(&app(root)).0
 }
@@ -226,7 +226,7 @@ async fn a_failed_save_at_a_tab_change_is_said() {
     }
     alt(&mut a, ',');
     std::fs::set_permissions(&docs, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(a.status.flash().as_ref().is_some_and(|f| f.0.contains("not saved")), "the failure is said");
+    assert!(a.status.view().said.is_some_and(|f| f.contains("not saved")), "the failure is said");
     assert_eq!(tabs(&a).1, 0, "the tab changed");
     assert!(!std::fs::read_to_string(root.join("docs/b.md")).unwrap().contains("zz"), "the file keeps its text");
     let _ = std::fs::remove_dir_all(&d);

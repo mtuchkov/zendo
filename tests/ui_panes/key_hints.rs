@@ -109,7 +109,7 @@ fn without_the_model_the_rules_stay() {
     assert!(!rules.is_empty());
     answer(&mut a, g, Err("down"));
     assert_eq!(a.rekey.float().unwrap().suggestions(), rules.as_slice());
-    assert!(a.status.flash().is_none(), "{:?}", a.status.flash());
+    assert!(a.status.view().said.is_none(), "{:?}", a.status.view().said);
     a.send(Msg::ApiFound { names: None, hints: None });
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert!(!a.rekey.float().unwrap().suggestions().is_empty(), "the rules without an API");

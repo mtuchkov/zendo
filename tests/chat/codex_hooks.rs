@@ -61,7 +61,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 }
 
 fn flash(a: &App) -> String {
-    a.status.flash().as_ref().map(|(m, _)| m.clone()).unwrap_or_default()
+    a.status.view().said.unwrap_or_default()
 }
 
 fn trusted(config: &Path) -> bool {

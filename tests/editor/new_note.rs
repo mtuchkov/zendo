@@ -153,7 +153,7 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     a.open_file(latin.clone());
     a.tick();
     a.focus_on(Focus::Note);
-    let flash = |a: &zendo::runtime::Driver| a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default();
+    let flash = |a: &zendo::runtime::Driver| a.status.view().said.unwrap_or_default();
     assert!(flash(&a).contains("latin.md: the file is not UTF-8 text"), "{}", flash(&a));
     assert_eq!(a.docs.files().current(), Some(&latin));
     key(&mut a, KeyCode::Char('i'));
@@ -205,7 +205,7 @@ async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
 
 /// The line of the status bar.
 fn said(a: &zendo::runtime::Driver) -> String {
-    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
+    a.status.view().said.unwrap_or_default()
 }
 
 // WRITE-33, FAIL-4, FAIL-6 (S71-24): a refused open ends: the pane says why while it shows; the

@@ -163,7 +163,7 @@ fn write_mode_starts_and_a_whole_text_action_is_refused_with_its_line() {
     key(&mut app, KeyCode::Esc);
     assert!(!crate::core::app::write_large::writes(&app));
     key(&mut app, KeyCode::Char('v'));
-    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = app.status.view().said.unwrap_or_default();
     assert!(flash.starts_with("select does not work here") && flash.contains("larger than 64 KB"), "{flash}");
 }
 
@@ -295,7 +295,7 @@ fn a_large_document_opens_at_the_place_of_the_open() {
 #[test]
 fn a_line_past_the_end_of_a_large_document_says_so() {
     let app = read_by(&text(20_000), at(crate::core::app::Place::Step { line: 30_000, output: None }));
-    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = app.status.view().said.unwrap_or_default();
     assert!(flash.contains("the file has no line 30001"), "{flash}");
     let top = app.docs.large_view().expect("the view").top();
     shows_at(app, (top, 19_999), "the last line");
@@ -303,7 +303,7 @@ fn a_line_past_the_end_of_a_large_document_says_so() {
 
 /// The words of the status line, if any.
 fn said(app: &App) -> String {
-    app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+    app.status.view().said.unwrap_or_default()
 }
 
 /// The large document of `app` opens again by `open`: the scans and the reads that the open and

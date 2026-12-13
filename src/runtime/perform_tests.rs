@@ -545,7 +545,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     for msg in set {
         crate::core::app::step::update(&mut app, msg, crate::testing::now());
     }
-    let shown = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let shown = app.status.view().said.unwrap_or_default();
     assert!(app.attention.sound(), "the sound stays on for the run");
     assert!(shown.starts_with("sound on; not saved: ") && shown.contains("config.overrides.toml"), "{shown}");
 }

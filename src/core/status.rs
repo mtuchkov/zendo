@@ -52,11 +52,6 @@ pub enum Msg {
 }
 
 impl Status {
-    /// The message that shows, and since when.
-    pub fn flash(&self) -> &Option<(String, Instant)> {
-        &self.flash
-    }
-
     /// Take the message `msg` of the parent at the time `at` of the message of the root (MSG-3).
     pub fn update(&mut self, msg: Msg, at: Instant) {
         match msg {

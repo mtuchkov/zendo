@@ -310,7 +310,7 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
     let shown = zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front);
     let row = shown.text.iter().position(|text| text.starts_with("the line of the step")).expect("the row of line 15");
     assert_eq!(a.docs.writer().view().row(), row, "the cursor is on line 15");
-    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert!(!flash.contains("has no line"), "a line of the file says nothing: {flash}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -326,7 +326,7 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
     open_step(&mut a, A, Some(6));
     let last = *zendo::core::app::fit::shown(&a, zendo::core::editor::Pass::Front).rows.last().expect("rows");
     assert_eq!(a.docs.writer().view().row(), last, "the row of the last line");
-    let flash = a.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 6 anymore: ¯\\_(ツ)_/¯", "the status bar says why");
     let _ = std::fs::remove_dir_all(&root);
 }

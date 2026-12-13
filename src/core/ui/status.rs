@@ -32,15 +32,14 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let (badge, color, keys) = bar_keys(app, fr, t);
     let mut spans = vec![Span::raw("  "), Span::styled(format!(" {badge} "), Style::new().bg(color).fg(t.bg).add_modifier(Modifier::BOLD)), Span::raw("  ")];
     // The message of the status line (VIEW-1).
-    let shown = app.status.view();
-    let message = shown.said.clone();
+    let message = app.status.view().said;
     // The name of a document that loads for a while shimmers, before a message or a failure
     // (DOC-13, ZENDO-2).
     let loading = loading(app, fr.now());
     let after = message.clone().or_else(|| crate::core::app::info::agent_late(app).then(|| status_right(app, fr, claude(app))));
     let right = match &loading {
         Some((name, _)) => after.as_ref().map_or_else(|| name.clone(), |m| format!("{name} · {m}")),
-        None => message.unwrap_or_else(|| status_right(app, fr, claude(app))),
+        None => message.clone().unwrap_or_else(|| status_right(app, fr, claude(app))),
     };
     // The right side shows whole: the hints at the end give way, the help key stays.
     let room = (area.width as usize).saturating_sub(right.width() + 2 + spans.iter().map(|s| s.content.width()).sum::<usize>());
@@ -66,13 +65,13 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let mut pad = (area.width as usize).saturating_sub(used + right.width() + 2);
     // A tip after the hints, when no message shows and it has room: it gives way first (TIPS-6).
     let tip = app.tips.status();
-    if shown.said.is_none() && pad >= tip.width() + 3 {
+    if message.is_none() && pad >= tip.width() + 3 {
         spans.push(Span::styled(tip, Style::new().fg(t.dim).add_modifier(Modifier::ITALIC)));
         pad -= tip.width();
     }
     spans.push(Span::raw(" ".repeat(pad)));
     // An error that turned a feature off shows in red (PROFILE-19).
-    let red = shown.said.as_ref().is_some_and(|m| app.red.contains(m));
+    let red = message.as_ref().is_some_and(|m| app.red.contains(m));
     let style = Style::new().fg(if red { t.del } else { t.dim });
     match loading {
         Some((name, long)) => {

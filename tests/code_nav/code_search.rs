@@ -476,7 +476,7 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     key(&mut a, KeyCode::Esc);
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     g(&mut a, 'd');
-    let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert!(!flash.contains("reads the code"), "{flash}");
     until(&mut a, "the definition during the check", |a| a.docs.files().current() == Some(&a.cfg.root.join("src/store.rs")) && a.docs.files().opening().is_none()).await;
     assert!(checking(&a), "the check goes on");

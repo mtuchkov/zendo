@@ -184,9 +184,9 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
 }
 
 /// 1 when the flash line says now that a document is gone, and did not say it at `seen`, the flash
-/// line of the last look; else 0. `seen` becomes the flash line of now.
+/// line of the last look, with the end of its time; else 0. `seen` becomes the flash line of now.
 fn gone_said(a: &App, seen: &mut Option<(String, std::time::Instant)>) -> usize {
-    let now = a.status.flash().clone();
+    let now = a.status.view().said.zip(a.status.ends_at());
     let new = now != *seen && now.as_ref().is_some_and(|(text, _)| text.contains("is gone"));
     *seen = now;
     usize::from(new)
@@ -208,7 +208,7 @@ async fn a_gone_document_is_skipped() {
     std::fs::remove_file(root.join("docs/b.md")).unwrap();
     a.look();
     a.tick();
-    let (mut seen, mut said) = (a.status.flash().clone(), 0);
+    let (mut seen, mut said) = (a.status.view().said.zip(a.status.ends_at()), 0);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     said += gone_said(&a, &mut seen);
     assert!(seen.as_ref().is_some_and(|(text, _)| text.contains("docs/b.md is gone")), "{seen:?}");

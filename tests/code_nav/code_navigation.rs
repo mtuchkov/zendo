@@ -109,7 +109,7 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
     assert!(matches!(zendo::core::app::lsp::shows(&a), Some(Shows::Reading { .. })));
     ctrl_click(&mut a, "fn main", 4);
     // The flash line says it as the request goes: it shows for a few seconds only.
-    let flash = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
+    let flash = a.status.view().said.unwrap_or_default();
     assert!(flash.starts_with("rust-analyzer reads the code"), "{flash}");
     until(&mut a, "the request of the definition", |_| p.log().iter().any(|m| m["method"] == "textDocument/definition")).await;
     let now = a.now;
@@ -168,7 +168,7 @@ async fn no_place_is_said_in_the_flash_line() {
     let p = mock("none", |_| Vec::new());
     let mut a = ready(&p, "").await;
     ctrl_click(&mut a, "Store::new", 2);
-    let said = |a: &App| a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
+    let said = |a: &App| a.status.view().said.unwrap_or_default();
     until(&mut a, "the word that the server knows no definition", |a| said(a).contains("knows no definition")).await;
     assert_eq!(current(&a, &p.root), "src/main.rs");
     assert_eq!(zendo::core::app::note_tabs::tabs(&a).map(|t| t.docs().len()), Some(1), "no new tab");
@@ -454,7 +454,7 @@ async fn an_action_with_no_known_place_says_so() {
     key(&mut a, KeyCode::Esc);
     a.tick();
     press(&mut a, KeyCode::F(12), KeyModifiers::NONE);
-    let said = a.status.flash().clone().map(|(text, _)| text).unwrap_or_default();
+    let said = a.status.view().said.unwrap_or_default();
     assert!(said.contains("not known yet"), "{said}");
     assert!(!p.log().iter().any(|m| m["method"] == "textDocument/definition"));
 }

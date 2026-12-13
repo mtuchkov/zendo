@@ -94,7 +94,7 @@ fn shows(app: &mut App, words: &str) -> bool {
 }
 
 fn flash(app: &App) -> String {
-    app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default()
+    app.status.view().said.unwrap_or_default()
 }
 
 /// The one save among `cmds`: its draft applied to `text`, and the answer that it wrote.

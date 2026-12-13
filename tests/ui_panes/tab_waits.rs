@@ -53,7 +53,7 @@ fn current(a: &App) -> String {
 }
 
 fn flash(a: &App) -> String {
-    a.status.flash().as_ref().map(|f| f.0.clone()).unwrap_or_default()
+    a.status.view().said.unwrap_or_default()
 }
 
 /// A key whose commands the executor still works on: they are done with the next step.

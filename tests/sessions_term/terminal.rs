@@ -141,7 +141,7 @@ async fn five_busy_terminals_take_nothing() {
     answer(&mut a, "touch ran");
     f5(&mut a, true);
     assert_eq!(a.agent.cli().pane(), None, "no new terminal");
-    assert!(a.status.flash().as_ref().is_some_and(|(s, _)| s.contains("terminals run")), "{:?}", a.status.flash());
+    assert!(a.status.view().said.is_some_and(|s| s.contains("terminals run")), "{:?}", a.status.view().said);
     // Each busy terminal shows what it got before a mark that the test types after the F5: the
     // block is in none of them.
     (0..5).for_each(|i| a.term_write(shell(i), b"mark"));

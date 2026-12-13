@@ -10,7 +10,7 @@ fn a_message_without_a_handler_warns_and_logs_one_line_without_a_panic() {
     let mut app = crate::core::app::new::tests::app();
     let mut cmds = Commands::default();
     unhandled(&mut app, &mut cmds, &Msg::Tick);
-    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = app.status.view().said.unwrap_or_default();
     assert_eq!(flash, "zendo: a message without a handler: Tick", "the warning of the status bar");
     let cmds = cmds.into_vec();
     assert!(matches!(&cmds[..], [Cmd::Log(lines)] if lines == &["zendo: a message without a handler: Tick"]), "one line for the log: {cmds:?}");
@@ -25,7 +25,7 @@ fn a_plain_read_of_the_head_of_the_delta_goes_to_the_fallback() {
     let ticket = crate::core::app::Latest::<()>::default().start().0;
     let at = app.now;
     let cmds = crate::core::app::step::update(&mut app, Msg::WasRead { why: Why::DeltaHead("a.md".into(), ticket), text: Some("old".into()) }, at);
-    let flash = app.status.flash().as_ref().map(|(text, _)| text.clone()).unwrap_or_default();
+    let flash = app.status.view().said.unwrap_or_default();
     assert_eq!(flash, "zendo: a message without a handler: WasRead", "the warning of the status bar");
     let logs: Vec<&Cmd> = cmds.iter().filter(|c| matches!(c, Cmd::Log(_))).collect();
     assert!(matches!(&logs[..], [Cmd::Log(lines)] if lines == &["zendo: a message without a handler: WasRead"]), "one line for the log: {cmds:?}");

@@ -84,7 +84,7 @@ fn a_cancel_in_the_driver_does_nothing_and_does_not_reach_perform() {
         let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(100, 30)).unwrap();
         term.draw(|f| drop(crate::core::app::fit::draw(d, f, at, &d.decor().lock().unwrap()))).unwrap();
         let screen: String = term.backend().buffer().content().iter().map(ratatui::buffer::Cell::symbol).collect();
-        (screen, d.status.flash().clone())
+        (screen, d.status.view(), d.status.ends_at())
     };
     let before = shown(&d);
     let ticket = crate::core::app::Latest::<()>::default().start().0;

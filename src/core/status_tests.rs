@@ -36,8 +36,8 @@ fn words_that_are_no_longer_true_go() {
     assert_eq!(said(&s), None);
 }
 
-// MSG-3, COMP-4: the time of a message is the time of the message of the root, which the parent
-// gives beside it: the time of the message counts from there.
+// MSG-3, COMP-4: the parent gives `update` the time that its own message brought, and the time
+// of a message of the status bar counts from there.
 #[test]
 fn the_time_comes_from_the_parent() {
     let (mut s, at) = (Status::default(), Instant::now());
