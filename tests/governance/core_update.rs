@@ -651,7 +651,7 @@ fn each_answer_of_the_runtime_has_a_ticket_or_a_reason() {
         ("Lsp", "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks"),
         ("Mouse", "the short timer of a drag at the edge of the transcript, an input of the loop, and the answer of a read of the last frame: the loop does each read itself, in the order of the asks"),
         ("Music", event), ("NoteHashed", "matched by the text that it names: a note of another text does not take the hash"), ("NoteOutside", keyed), ("NotePlaced", change), ("NoteWritten", change), ("OpenedOutside", change), ("Paste", input), ("Pointer", input),
-        ("QuestionNotSent", change), ("RecapInput", keyed), ("Rekey", change), ("Resize", input),
+        ("QuestionNotSent", change), ("RecapInput", keyed), ("Rekey", "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)"), ("Resize", input),
         ("Screens", event), ("SpareMade", "room for the text of the next save: the editor takes any room that comes while it keeps less"), ("StateLoaded", once), ("StructureLoaded", ordered), ("SyncLabel", event),
         ("Syntax", "asked once, at the start: the question takes the extensions only while the start waits for them (TICKET-1, SYNTAX-1)"),
         ("SyntaxesChanged", "the news of the source of the plugin folder of the syntaxes: the core asks for a load (SYNTAX-5)"),

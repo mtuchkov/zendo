@@ -21,8 +21,6 @@ pub enum Msg<A> {
     NoButton,
     /// The active panel is this now: when it changed, the button is text again (REKEY-30).
     Follow(A),
-    /// The float opens for the key `target` (REKEY-1, REKEY-10).
-    Open(KeyTarget),
     /// A click in the float: a choice, `[remove]` or a suggested key (REKEY-12, REKEY-25,
     /// REKEY-29).
     Press(FloatButton),

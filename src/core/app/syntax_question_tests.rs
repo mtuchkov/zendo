@@ -72,7 +72,10 @@ fn the_question_waits_for_a_pause_of_the_keys() {
 fn the_question_waits_while_the_key_float_shows() {
     let mut app = App { keys: crate::keys::Keymap::defaults(), ..app() };
     let target = crate::core::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key: crate::keys::KeySeq::parse("j").expect("a key") };
-    crate::core::app::step::update(&mut app, Msg::Rekey(crate::core::rekey::Msg::Open(target)), crate::testing::now());
+    let active = crate::core::app::fit::active(&app);
+    for _ in 0..2 {
+        crate::core::app::step::update(&mut app, Msg::Rekey(crate::core::rekey::Msg::Click { target, active }), crate::testing::now());
+    }
     found(&mut app, &["proto"]);
     assert!(app.syntaxes.asking().is_none(), "the key float shows: the question waits");
     send(&mut app, KeyCode::Esc);

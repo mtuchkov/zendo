@@ -10,16 +10,23 @@ use crate::core::rekey::Out as RekeyOut;
 /// key button goes back to text when it changes (REKEY-30).
 pub type Active = (Focus, Mode, Option<super::overlays::Overlay>);
 
-/// A message of the change of a key, at the time of the step, with the keymap in effect and the
-/// names of the agent in the help of an action.
+/// A message of the change of a key, at the time of the step, with the keymap in effect. A key
+/// and a click in the float get the names of the agent in the help of an action, with which a
+/// clash asks the light model (REKEY-3).
 pub(crate) fn rekey_msg(app: &mut App, cmds: &mut Commands, msg: RekeyMsg<Active>) {
-    let names = crate::core::app::info::names(app);
-    for out in app.rekey.update(msg, app.now.instant, &app.keys, &names) {
+    let asks = matches!(msg, RekeyMsg::Key(_) | RekeyMsg::Press(_));
+    let names = asks.then(|| crate::core::app::info::names(app));
+    for out in app
+        .rekey
+        .update(msg, app.now.instant, &app.keys, names.as_ref())
+    {
         match out {
-            RekeyOut::Do(ask) => cmds.push(Cmd::Rekey {
-                ask,
-                layers: app.cfg.agent_env.sources(),
-            }),
+            // A write reads the keymap over the layers of the run (REPO-1); a question needs none.
+            RekeyOut::Do(ask) => {
+                let writes = matches!(ask, crate::core::rekey::Cmd::Write { .. });
+                let layers = writes.then(|| app.cfg.agent_env.sources());
+                cmds.push(Cmd::Rekey { ask, layers });
+            }
             RekeyOut::Opened => app.overlays.update(overlays::Msg::Open(Overlay::KeyFloat)),
             RekeyOut::Closed => app.overlays.update(overlays::Msg::Close(Overlay::KeyFloat)),
             RekeyOut::Keymap {
@@ -72,3 +79,7 @@ pub(super) fn click_key_float(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 pub(super) fn key_key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     rekey_msg(app, cmds, RekeyMsg::Key(k));
 }
+
+#[cfg(test)]
+#[path = "rekey_tests.rs"]
+mod tests;

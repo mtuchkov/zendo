@@ -6399,6 +6399,7 @@ digraph app {
   "core::app::rekey::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::rekey::fn" -> "core::help::Msg" [label="uses"];
   "core::app::rekey::fn" -> "core::rekey::msg::Msg" [label="uses"];
+  "core::app::rekey::fn" -> "core::rekey::msg::Cmd" [label="uses"];
   "core::app::rekey::fn" -> "core::rekey::msg::Out" [label="uses"];
   "core::app::rekey::fn" -> "core::shared::At" [label="reads"];
   "core::app::rekey::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];

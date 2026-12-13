@@ -86,7 +86,7 @@ fn writes(command: Cmd, context: &Context) -> Result<Vec<Msg>, Box<Cmd>> {
             let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
             vec![Msg::ConfigSet { setting, failure }]
         }
-        Cmd::Rekey { ask, layers } => rekey(ask, &layers, context),
+        Cmd::Rekey { ask, layers } => rekey(ask, &layers.unwrap_or_default(), context),
         other => return Err(Box::new(other)),
     })
 }
@@ -268,9 +268,9 @@ fn tips(ask: crate::core::tips::Cmd, layers: &config::layers::Sources, context: 
     vec![Msg::Tips(crate::core::tips::Msg::Loaded(wanted))]
 }
 
-/// A command of the change of a key: write the keys of one action over the `layers` of the run,
-/// and read the keymap again (REKEY-2, REKEY-16), a failed write changing no key (REKEY-27); or ask
-/// the light model for free keys, whose error gives no keys (REKEY-13).
+/// A command of the change of a key: write the keys of one action over the `layers` of the run, which
+/// the root gives with each write, and read the keymap again (REKEY-2, REKEY-16), a failed write
+/// changing no key (REKEY-27); or ask the light model for free keys, whose error gives none (REKEY-13).
 fn rekey(ask: crate::core::rekey::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
     use crate::core::rekey::{Cmd as Ask, Msg::{Answer, Written}};
     let (config, target, keys, word) = match ask {

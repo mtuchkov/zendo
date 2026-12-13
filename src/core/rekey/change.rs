@@ -10,7 +10,7 @@ impl<A: Copy + PartialEq> Rekey<A> {
     /// A key while the float is open: `esc` closes it, any other key is the new key (REKEY-2,
     /// REKEY-3, REKEY-14). A key that starts a sequence where the action works waits for the
     /// second key, and `esc` drops it (NAV-19).
-    pub(super) fn key(&mut self, k: &KeyEvent, keys: &Keymap, names: &Names) -> Vec<Out> {
+    pub(super) fn key(&mut self, k: &KeyEvent, keys: &Keymap, names: Option<&Names>) -> Vec<Out> {
         let Some(f) = self.float.as_mut() else {
             return Vec::new();
         };
@@ -38,7 +38,12 @@ impl<A: Copy + PartialEq> Rekey<A> {
 
     /// The new key: a free one goes to the keymap, one that clashes stays out, with the reason
     /// and suggestions.
-    pub(super) fn take_key(&mut self, key: KeySeq, keys: &Keymap, names: &Names) -> Vec<Out> {
+    pub(super) fn take_key(
+        &mut self,
+        key: KeySeq,
+        keys: &Keymap,
+        names: Option<&Names>,
+    ) -> Vec<Out> {
         let Some(f) = self.float.as_ref() else {
             return Vec::new();
         };
@@ -68,7 +73,7 @@ impl<A: Copy + PartialEq> Rekey<A> {
 
     /// The pressed key clashes: the float shows why, and but for `esc` the suggestions of the
     /// rules and a question to the model (REKEY-3, REKEY-11).
-    fn clash(&mut self, key: KeySeq, c: Clash, keys: &Keymap, names: &Names) -> Vec<Out> {
+    fn clash(&mut self, key: KeySeq, c: Clash, keys: &Keymap, names: Option<&Names>) -> Vec<Out> {
         let Some(t) = self.float.as_ref().map(KeyFloat::target) else {
             return Vec::new();
         };
@@ -85,8 +90,8 @@ impl<A: Copy + PartialEq> Rekey<A> {
 
     /// One question to the model for the clash; the float does not wait (REKEY-3, REKEY-4,
     /// REKEY-6). The clash started the question (`message`).
-    fn ask(&self, pressed: KeySeq, names: &Names) -> Option<Out> {
-        let (api, f) = (self.api.as_ref()?, self.float.as_ref()?);
+    fn ask(&self, pressed: KeySeq, names: Option<&Names>) -> Option<Out> {
+        let (api, f, names) = (self.api.as_ref()?, self.float.as_ref()?, names?);
         let t = f.target;
         let why = f.message.as_deref().unwrap_or_default();
         let help = names.fill(hints::help(t.pane, t.action));

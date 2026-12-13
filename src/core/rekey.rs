@@ -120,15 +120,21 @@ impl<A> Default for Rekey<A> {
 
 impl<A: Copy + PartialEq> Rekey<A> {
     /// Take one message at the time `at` of the step of the parent (MSG-3), with the keymap in
-    /// effect and the names of the agent in the help of an action, which the parent knows.
-    pub fn update(&mut self, msg: Msg<A>, at: Instant, keys: &Keymap, names: &Names) -> Vec<Out> {
+    /// effect. The parent knows the names of the agent in the help of an action, and gives them
+    /// with a key and a click in the float: a clash asks the light model with them (REKEY-3).
+    pub fn update(
+        &mut self,
+        msg: Msg<A>,
+        at: Instant,
+        keys: &Keymap,
+        names: Option<&Names>,
+    ) -> Vec<Out> {
         match msg {
             Msg::Config(config) => self.config = config,
             Msg::Api(api) => self.api = api,
             Msg::Click { target, active } => return self.click(target, active, at, keys),
             Msg::NoButton => self.button = None,
             Msg::Follow(active) => self.button = self.button.filter(|(_, then)| *then == active),
-            Msg::Open(target) => return self.open(target, at, keys),
             Msg::Press(button) => return self.press(button, keys, names),
             Msg::Key(k) => return self.key(&k, keys, names),
             Msg::Written { word, result } => return self.written(&word, result, keys),
@@ -171,7 +177,7 @@ impl<A: Copy + PartialEq> Rekey<A> {
     }
 
     /// A click in the float: on a choice, on `[remove]` or on a suggested key.
-    fn press(&mut self, button: FloatButton, keys: &Keymap, names: &Names) -> Vec<Out> {
+    fn press(&mut self, button: FloatButton, keys: &Keymap, names: Option<&Names>) -> Vec<Out> {
         match button {
             FloatButton::Choice(c) => {
                 self.float.iter_mut().for_each(|f| f.choice = c);

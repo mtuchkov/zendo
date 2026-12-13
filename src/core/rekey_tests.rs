@@ -46,13 +46,22 @@ fn rekey() -> (Rekey<Panel>, Instant) {
         Msg::Config("/tmp/config".into()),
         at,
         &Keymap::defaults(),
-        &names(),
+        None,
     );
     (r, at)
 }
 
+/// A message with the names of the agent, which the parent gives with a key and a click in the
+/// float.
 fn send(r: &mut Rekey<Panel>, msg: Msg<Panel>, at: Instant) -> Vec<Out> {
-    r.update(msg, at, &Keymap::defaults(), &names())
+    r.update(msg, at, &Keymap::defaults(), Some(&names()))
+}
+
+/// Two clicks on the key `target` open the float (REKEY-1).
+fn open(r: &mut Rekey<Panel>, target: KeyTarget, at: Instant) {
+    send(r, Msg::Click { target, active: 1 }, at);
+    let out = send(r, Msg::Click { target, active: 1 }, at);
+    assert!(matches!(out[..], [Out::Opened]), "{out:?}");
 }
 
 fn press(r: &mut Rekey<Panel>, code: KeyCode, mods: KeyModifiers, at: Instant) -> Vec<Out> {
@@ -138,7 +147,7 @@ fn a_click_makes_a_button_and_a_second_click_opens_the_float() {
 #[test]
 fn a_free_key_is_written_and_the_keymap_applies() {
     let (mut r, at) = rekey();
-    send(&mut r, Msg::Open(tree_key()), at);
+    open(&mut r, tree_key(), at);
     let out = press(&mut r, KeyCode::Char('t'), KeyModifiers::ALT, at);
     let keys = vec![key("alt-t"), key("ctrl-shift-b")];
     let write = Cmd::Write {
@@ -168,7 +177,7 @@ fn a_free_key_is_written_and_the_keymap_applies() {
         },
         at,
         &legacy,
-        &names(),
+        None,
     );
     let [
         Out::Keymap {
@@ -192,7 +201,7 @@ fn a_free_key_is_written_and_the_keymap_applies() {
 #[test]
 fn a_failed_write_keeps_the_float_with_the_error() {
     let (mut r, at) = rekey();
-    send(&mut r, Msg::Open(tree_key()), at);
+    open(&mut r, tree_key(), at);
     let out = send(
         &mut r,
         Msg::Written {
@@ -215,7 +224,7 @@ fn esc_drops_the_first_key_and_then_closes() {
         action: "down",
         key: key("j"),
     };
-    send(&mut r, Msg::Open(down), at);
+    open(&mut r, down, at);
     let out = press(&mut r, KeyCode::Char('g'), KeyModifiers::NONE, at);
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(
@@ -235,7 +244,7 @@ fn esc_drops_the_first_key_and_then_closes() {
 fn a_clash_asks_the_model_and_takes_only_its_last_answer() {
     let (mut r, at) = rekey();
     send(&mut r, Msg::Api(Some(api())), at);
-    send(&mut r, Msg::Open(tree_key()), at);
+    open(&mut r, tree_key(), at);
     let out = press(&mut r, KeyCode::Tab, KeyModifiers::NONE, at);
     let [
         Out::Do(Cmd::Ask {
@@ -289,7 +298,7 @@ fn a_clash_asks_the_model_and_takes_only_its_last_answer() {
 #[test]
 fn a_clash_without_an_api_asks_nothing() {
     let (mut r, at) = rekey();
-    send(&mut r, Msg::Open(tree_key()), at);
+    open(&mut r, tree_key(), at);
     assert!(press(&mut r, KeyCode::Tab, KeyModifiers::NONE, at).is_empty());
     assert!(r.float().is_some_and(|f| !f.suggestions().is_empty()));
 }
@@ -300,7 +309,7 @@ fn a_clash_without_an_api_asks_nothing() {
 #[test]
 fn the_buttons_of_the_float_change_the_keys() {
     let (mut r, at) = rekey();
-    send(&mut r, Msg::Open(tree_key()), at);
+    open(&mut r, tree_key(), at);
     send(&mut r, Msg::Press(FloatButton::Choice(Choice::Add)), at);
     let out = send(
         &mut r,
@@ -328,7 +337,7 @@ fn the_buttons_of_the_float_change_the_keys() {
         action: one.name,
         key: map.keys_of(one.pane, one.name)[0],
     };
-    send(&mut r, Msg::Open(last), at);
+    open(&mut r, last, at);
     assert!(send(&mut r, Msg::Press(FloatButton::Remove), at).is_empty());
     assert!(
         r.float()
@@ -342,7 +351,7 @@ fn the_buttons_of_the_float_change_the_keys() {
 #[test]
 fn the_float_draws_its_rows_and_buttons() {
     let (mut r, at) = rekey();
-    send(&mut r, Msg::Open(tree_key()), at);
+    open(&mut r, tree_key(), at);
     press(&mut r, KeyCode::Tab, KeyModifiers::NONE, at);
     let look = Look {
         fg: Color::White,

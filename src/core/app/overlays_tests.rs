@@ -35,7 +35,11 @@ fn key_float(tips: bool) -> (App, At) {
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     let key = crate::keys::KeySeq::parse("j").expect("a key");
     let target = crate::core::rekey::KeyTarget { pane: crate::keys::Pane::Read, action: "down", key };
-    crate::core::app::step::update(&mut app, Msg::Rekey(crate::core::rekey::Msg::Open(target)), at);
+    // Two clicks on the key open the window (REKEY-1).
+    let active = crate::core::app::fit::active(&app);
+    for _ in 0..2 {
+        crate::core::app::step::update(&mut app, Msg::Rekey(crate::core::rekey::Msg::Click { target, active }), at);
+    }
     crate::core::app::step::update(&mut app, Msg::Tick, at);
     (app, at)
 }

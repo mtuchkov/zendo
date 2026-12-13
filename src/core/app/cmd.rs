@@ -72,9 +72,9 @@ pub enum Cmd {
     Background(crate::core::background::Cmd),
     /// A command of the change of a key for the runtime (COMP-6): write the keys of one action and
     /// read the keymap again (REKEY-2), or ask the light model for free keys (REKEY-3).
-    /// `layers`: the files of the run over the config, whose keymap a write reads, which the root
-    /// knows (REPO-1).
-    Rekey { ask: crate::core::rekey::Cmd, layers: crate::setup::config::layers::Sources },
+    /// `layers`: with a write, the files of the run over the config, whose keymap it reads, which
+    /// the root knows (REPO-1).
+    Rekey { ask: crate::core::rekey::Cmd, layers: Option<crate::setup::config::layers::Sources> },
     /// A command for the service of the terminals: the Claude Code sessions and the shells.
     Term(TermCmd),
     /// Start the process of the agent `command` in `root`, with its log in the file `log`.
