@@ -4591,7 +4591,6 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Spot" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Name" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Here" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::hover::Shown" [label="uses"];
@@ -4646,7 +4645,6 @@ digraph app {
   "core::app::code_nav::fn" -> "core::lsp::Lsp" [label="reads"];
   "core::app::code_nav::fn" -> "core::nav::hover::Spot" [label="uses"];
   "core::app::code_nav::fn" -> "core::nav::hover::Focused" [label="uses"];
-  "core::app::code_nav::fn" -> "core::nav::hover::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::nav::Nav" [label="reads"];
   "core::app::code_nav::fn" -> "core::nav::Landed" [label="reads"];
   "core::app::code_nav::fn" -> "core::nav::Landed" [label="uses"];
@@ -4664,6 +4662,7 @@ digraph app {
   "core::app::code_nav::fn" -> "lsp::symbols::Symbol" [label="uses"];
   "core::app::code_nav::fn" -> "text::select::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::agent::Agent" [label="reads"];
+  "core::app::code_nav::occurrences::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::cursor_map::fn" [label="uses"];
@@ -4680,7 +4679,6 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::lsp::Want" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::hover::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::nav::occ::At" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::nav::occ::Msg" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::nav::occ::Out" [label="uses"];
@@ -8003,8 +8001,6 @@ digraph app {
   "core::nav::comments::Comments" -> "core::nav::comments::Msg" [label="uses"];
   "core::nav::comments::Comments" -> "core::nav::comments::Out" [label="uses"];
   "core::nav::hover::Spot" -> "core::nav::hover::Focused" [label="has"];
-  "core::nav::hover::fn" -> "core::nav::hover::Name" [label="uses"];
-  "core::nav::hover::fn" -> "text::editor::fn" [label="uses"];
   "core::nav::hover::Here" -> "core::nav::hover::Spot" [label="has"];
   "core::nav::hover::Rest" -> "core::nav::hover::Name" [label="has"];
   "core::nav::hover::Rest" -> "core::nav::hover::Here" [label="has"];

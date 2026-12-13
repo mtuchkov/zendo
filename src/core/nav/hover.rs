@@ -48,21 +48,6 @@ pub struct Name {
     pub x: u16,
 }
 
-/// The name under the char `column` of the source line `line`, whose text is `text`, at the row
-/// `row` and the cell `x`: a run of letters, digits and `_`, or the one char that is no space; none
-/// on a space or past the end of the line.
-pub fn name_of(text: &str, line: usize, column: usize, row: usize, x: u16) -> Option<Name> {
-    let chars: Vec<char> = text.chars().collect();
-    let c = *chars.get(column).filter(|c| !c.is_whitespace())?;
-    let word = |c: &char| c.is_alphanumeric() || *c == '_';
-    let (from, to) = match word(&c) {
-        true => (column - chars[..column].iter().rev().take_while(|c| word(c)).count(), column + chars[column..].iter().take_while(|c| word(c)).count()),
-        false => (column, column + 1),
-    };
-    let before: usize = chars[from..column].iter().map(|c| crate::text::editor::char_width(*c)).sum();
-    Some(Name { line, from, to, row, x: x.saturating_sub(before as u16) })
-}
-
 /// Where the user is: the place of code navigation, the scroll and the width of the text. A
 /// change moves the names on the screen, so the hover goes (NAV-14).
 #[derive(Clone, Debug, PartialEq, Eq)]

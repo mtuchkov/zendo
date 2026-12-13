@@ -33,8 +33,8 @@ fn cursor_name(app: &App) -> Option<Option<At>> {
         _ => reader_at(app)?,
     };
     let word = |c: &char| c.is_alphanumeric() || *c == '_';
-    let name = text.chars().nth(column).filter(word).and_then(|_| crate::core::nav::hover::name_of(&text, line, column, 0, 0));
-    Some(name.map(|name| At { doc, version: writer.editor().version(), line, from: name.from, to: name.to }))
+    let name = text.chars().nth(column).filter(word).and_then(|_| super::hover::word_at(&text, column));
+    Some(name.map(|(from, to)| At { doc, version: writer.editor().version(), line, from, to }))
 }
 
 /// Where the cursor is: while it stays, the name under it stays. The key costs no layout: a new
@@ -53,11 +53,11 @@ fn seen(app: &App) -> Option<Seen> {
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = if applies(app) { seen(app) } else { None };
     let (now, ready) = (app.now.instant, crate::core::app::lsp::ready(app));
-    let mut out = update(app, Msg::Cursor { seen: seen.clone(), on: None, now, ready });
+    let mut out = update(app, Msg::Seen { seen: seen.clone(), now, ready });
     if out == Out::Look {
         // A place that is not known yet is looked for again at the next step.
         let (seen, on) = cursor_name(app).map_or((None, None), |on| (seen, on));
-        out = update(app, Msg::Cursor { seen, on: Some(on), now, ready });
+        out = update(app, Msg::Looked { seen, on, now, ready });
     }
     match out {
         Out::Ask(at) => drop(crate::core::app::lsp::send(app, cmds, Kind::Highlights, at.line, at.from)),
@@ -80,7 +80,8 @@ pub(crate) fn answered(app: &mut App) {
     update(app, Msg::Answer(list));
 }
 
-/// Occurrences show: of the document of the note pane, in the text that they came for.
+/// Occurrences show: of the document of the note pane, in the text that they came for. Only the
+/// tests read it, which wait for the marks before they look at the screen.
 pub fn shows(app: &App) -> bool {
     !app.nav.view(text(app)).marks.is_empty()
 }

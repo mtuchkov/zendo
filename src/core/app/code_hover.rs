@@ -11,7 +11,7 @@
 //! for nothing.
 use super::*;
 use crate::core::app::write_rows::cursor_span;
-use crate::core::nav::hover::{Here, Msg, Name, Out, Shown, name_of};
+use crate::core::nav::hover::{Here, Msg, Name, Out, Shown};
 #[path = "code_hover_lay.rs"]
 mod lay;
 
@@ -76,6 +76,26 @@ pub(crate) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
     let on = if applies { pointed(app, p) } else { None };
     hover_msg(app, cmds, Msg::Moved { on, over, now: app.now.instant, at: here(app) });
+}
+
+/// The chars `from..to` of the name under the char `column` of `text`: a run of letters, digits and
+/// `_`, or the one char that is no space; none on a space or past the end of the line (NAV-11).
+pub(crate) fn word_at(text: &str, column: usize) -> Option<(usize, usize)> {
+    let chars: Vec<char> = text.chars().collect();
+    let c = *chars.get(column).filter(|c| !c.is_whitespace())?;
+    let word = |c: &char| c.is_alphanumeric() || *c == '_';
+    Some(match word(&c) {
+        true => (column - chars[..column].iter().rev().take_while(|c| word(c)).count(), column + chars[column..].iter().take_while(|c| word(c)).count()),
+        false => (column, column + 1),
+    })
+}
+
+/// The name under the char `column` of the source line `line`, whose text is `text`, at the row
+/// `row` and the cell `x`: it starts on the screen where its first char is (NAV-11).
+fn name_of(text: &str, line: usize, column: usize, row: usize, x: u16) -> Option<Name> {
+    let (from, to) = word_at(text, column)?;
+    let before: usize = text.chars().skip(from).take(column - from).map(crate::text::editor::char_width).sum();
+    Some(Name { line, from, to, row, x: x.saturating_sub(before as u16) })
 }
 
 /// The name under the pointer in the text of the note pane, and the char of its line there.

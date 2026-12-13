@@ -19,7 +19,7 @@ fn text(version: u64) -> Option<(&'static std::path::Path, u64)> {
 }
 
 fn cursor(o: &mut Occ, on: Option<At>, now: Instant, ready: bool) -> Out {
-    o.update(Msg::Cursor { seen: None, on: Some(on), now, ready })
+    o.update(Msg::Looked { seen: None, on, now, ready })
 }
 
 // NAV-28: the cursor rests on a name for 300 ms, then its occurrences are asked once; the answer
@@ -81,13 +81,13 @@ fn nothing_shows_while_the_server_reads_the_code() {
 fn the_name_of_a_cursor_seen_the_same_is_known() {
     let (mut o, t0) = (Occ::default(), Instant::now());
     let seen: Seen = (PathBuf::from("/r/src/main.rs"), 1, false, (3, 4));
-    let look = |o: &mut Occ, seen: &Seen, now| o.update(Msg::Cursor { seen: Some(seen.clone()), on: None, now, ready: true });
+    let look = |o: &mut Occ, seen: &Seen, now| o.update(Msg::Seen { seen: Some(seen.clone()), now, ready: true });
     assert_eq!(look(&mut o, &seen, t0), Out::Look, "a cursor seen anew");
-    o.update(Msg::Cursor { seen: Some(seen.clone()), on: Some(Some(at(0, 4))), now: t0, ready: true });
+    o.update(Msg::Looked { seen: Some(seen.clone()), on: Some(at(0, 4)), now: t0, ready: true });
     assert_eq!(look(&mut o, &seen, t0), Out::Done, "known: the cursor is seen the same");
     assert_eq!(look(&mut o, &seen, t0 + REST), Out::Ask(at(0, 4)), "the known name rests under the cursor");
     assert_eq!(look(&mut o, &(PathBuf::from("/r/src/main.rs"), 2, false, (3, 4)), t0), Out::Look, "an edit");
-    assert_eq!(o.update(Msg::Cursor { seen: None, on: None, now: t0, ready: true }), Out::Cancelled, "the occurrences do not apply");
+    assert_eq!(o.update(Msg::Seen { seen: None, now: t0, ready: true }), Out::Cancelled, "the occurrences do not apply");
 }
 
 // NAV-28, NAV-31: the marks show only in the text that they came for: another version of the text,

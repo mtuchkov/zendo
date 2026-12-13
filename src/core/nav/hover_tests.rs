@@ -28,16 +28,6 @@ fn shown(h: &mut Hover, n: &Name, t0: Instant) {
     assert!(h.shown().is_some());
 }
 
-// NAV-11: the name under a char is its run of letters, digits and `_`, or the one char that is no
-// space; it starts on the screen where its first char is.
-#[test]
-fn the_name_under_a_char_is_its_word() {
-    assert_eq!(name_of("    let _ = Store::new();", 4, 14, 7, 20), Some(Name { line: 4, from: 12, to: 17, row: 7, x: 18 }));
-    assert_eq!(name_of("a + b", 0, 2, 0, 2), Some(Name { line: 0, from: 2, to: 3, row: 0, x: 2 }), "an operator is a name of one char");
-    assert_eq!(name_of("a + b", 0, 1, 0, 1), None, "a space is no name");
-    assert_eq!(name_of("ab", 0, 2, 0, 2), None, "past the end of the line");
-}
-
 // NAV-11: a pause of the pointer on a name asks its hover once the pause is over, and only once;
 // a shorter pause asks nothing.
 #[test]

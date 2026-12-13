@@ -59,11 +59,13 @@ pub struct Occ {
 /// A message of the occurrences.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// The cursor, seen as `seen` (none: the occurrences do not apply), is on the name `on`, or on
-    /// none, at `now`; `ready`: the server reads no code. A pause that is over asks once while the
-    /// server is ready (NAV-28, NAV-31). `on` is none where the parent did not look for the name:
-    /// the name of a cursor seen the same is known, and a cursor seen anew asks for a look.
-    Cursor { seen: Option<Seen>, on: Option<Option<At>>, now: Instant, ready: bool },
+    /// The cursor is seen as `seen` (none: the occurrences do not apply) at `now`; `ready`: the
+    /// server reads no code. The name of a cursor seen the same is known; a cursor seen anew asks
+    /// the parent to look for the name under it (`Out::Look`).
+    Seen { seen: Option<Seen>, now: Instant, ready: bool },
+    /// The parent looked: the cursor seen as `seen` is on the name `on`, or on none, at `now`. A
+    /// pause that is over asks once while the server is ready (NAV-28, NAV-31).
+    Looked { seen: Option<Seen>, on: Option<At>, now: Instant, ready: bool },
     /// The answer of the server for the name where the cursor rests.
     Answer(Vec<Occurrence>),
 }
@@ -83,18 +85,12 @@ pub enum Out {
 impl Occ {
     pub fn update(&mut self, msg: Msg) -> Out {
         match msg {
-            Msg::Cursor { seen, on, now, ready } => {
-                let on = match (on, &seen) {
-                    (Some(on), _) => on,
-                    (None, None) => None,
-                    (None, Some(seen)) => match self.known(seen) {
-                        Some(on) => on.clone(),
-                        None => return Out::Look,
-                    },
-                };
-                self.seen = seen.map(|seen| (seen, on.clone()));
-                self.cursor(on, now, ready)
-            }
+            Msg::Seen { seen, now, ready } => match seen.as_ref().map(|s| self.known(s).cloned()) {
+                Some(None) => Out::Look,
+                Some(Some(on)) => self.looked(seen, on, now, ready),
+                None => self.looked(None, None, now, ready),
+            },
+            Msg::Looked { seen, on, now, ready } => self.looked(seen, on, now, ready),
             Msg::Answer(list) => {
                 let Some(rest) = self.rest.as_mut().filter(|r| r.waits) else { return Out::Done };
                 rest.waits = false;
@@ -106,6 +102,12 @@ impl Occ {
                 Out::Done
             }
         }
+    }
+
+    /// The cursor seen as `seen` is on the name `on`: the name is kept for that cursor.
+    fn looked(&mut self, seen: Option<Seen>, on: Option<At>, now: Instant, ready: bool) -> Out {
+        self.seen = seen.map(|seen| (seen, on.clone()));
+        self.cursor(on, now, ready)
     }
 
     fn cursor(&mut self, on: Option<At>, now: Instant, ready: bool) -> Out {
@@ -140,10 +142,10 @@ impl Occ {
 
     /// The marks of the occurrences that show in the text `text` of the note pane, its document
     /// and the version of its text: none in another text (NAV-28, NAV-31).
-    pub fn marks(&self, text: Option<(&Path, u64)>) -> Vec<Mark> {
+    pub fn marks(&self, text: Option<(&Path, u64)>) -> &[Mark] {
         match &self.shown {
-            Some((at, marks)) if text == Some((at.doc.as_path(), at.version)) => marks.clone(),
-            _ => Vec::new(),
+            Some((at, marks)) if text == Some((at.doc.as_path(), at.version)) => marks,
+            _ => &[],
         }
     }
 }

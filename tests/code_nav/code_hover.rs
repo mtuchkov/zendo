@@ -292,3 +292,31 @@ async fn a_pause_asks_nothing_while_the_window_has_no_focus() {
     let pause = a.now().instant + Duration::from_millis(500);
     assert!(asked(&mut a, pause).is_some(), "the focus is back");
 }
+
+// NAV-14: a key closes the hover of the cursor while the pause of the pointer asks another hover:
+// the hover goes, and the request that waits ends at its server.
+#[tokio::test]
+async fn a_key_closes_the_hover_and_ends_the_request_that_waits() {
+    let p = hover_mock("cancel", HOVER, json!({}));
+    let mut a = frozen(&p).await;
+    click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
+    let now = a.now();
+    let shift_k = Msg::Key(KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT));
+    let of_cursor = a.commands_of(shift_k, now).into_iter().find_map(|cmd| match cmd {
+        Cmd::Lsp(LspCmd::Send(run, client::Cmd::Ask { ticket, kind: client::Kind::Hover, .. })) => Some((run, ticket)),
+        _ => None,
+    });
+    let (run, ticket) = of_cursor.expect("`K` asks the hover of the cursor");
+    a.send(Msg::Lsp(News::Event(run, Event::Answer { ticket, answer: Answer::Hover(Some(HOVER.into())) })));
+    assert!(hover::shown(&a).is_some(), "the hover of the cursor");
+    let (x, y) = cell_of(&mut a, "use store::Store;", 12);
+    point_at(&mut a, (x, y));
+    let pause = a.now().instant + Duration::from_millis(500);
+    let (_, waits) = asked(&mut a, pause).expect("the pause of the pointer asks its hover");
+    assert!(hover::shown(&a).is_some(), "the hover of the cursor stays while the pointer moves");
+    let now = a.now();
+    let cmds = a.commands_of(Msg::Key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE)), now);
+    let cancels = cmds.iter().any(|cmd| matches!(cmd, Cmd::Lsp(LspCmd::Send(_, client::Cmd::Cancel { ticket })) if *ticket == waits));
+    assert!(hover::shown(&a).is_none(), "the key closes the hover");
+    assert!(cancels, "the request of the pointer ends at its server: {cmds:?}");
+}

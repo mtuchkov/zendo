@@ -101,8 +101,8 @@ fn the_view_gives_the_hover_and_the_marks_of_the_text_that_shows() {
     nav.update(Msg::Hover(hover::Msg::Asked { name, pointer: false, at: at.clone() }));
     nav.update(Msg::Hover(hover::Msg::Answer(Some((vec![crate::text::ink::Row::default(); 2], 9)), at)));
     let on = occ::At { doc: PathBuf::from("/r/src/a.rs"), version: 1, line: 3, from: 4, to: 8 };
-    nav.update(Msg::Occ(occ::Msg::Cursor { seen: None, on: Some(Some(on.clone())), now: t0, ready: true }));
-    nav.update(Msg::Occ(occ::Msg::Cursor { seen: None, on: Some(Some(on)), now: t0 + occ::REST, ready: true }));
+    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on.clone()), now: t0, ready: true }));
+    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on), now: t0 + occ::REST, ready: true }));
     let other = crate::lsp::client::Occurrence { line: 7, from: 1, to: 5, access: crate::lsp::client::Access::Write };
     nav.update(Msg::Occ(occ::Msg::Answer(vec![other])));
     let view = nav.view(text);

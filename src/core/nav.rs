@@ -28,7 +28,7 @@ pub struct Nav {
 #[derive(Debug, PartialEq, Eq)]
 pub struct View<'a> {
     pub hover: Option<&'a hover::Shown>,
-    pub marks: Vec<occ::Mark>,
+    pub marks: &'a [occ::Mark],
 }
 
 /// A request that waits: its kind, where the user asked it, and the name under the cursor then.

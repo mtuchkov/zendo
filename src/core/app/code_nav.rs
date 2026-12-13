@@ -93,8 +93,8 @@ fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, 
         Mode::Write => app.docs.writer().editor().lines.get(line).cloned(),
         _ => reader_at(app).filter(|(_, _, l, _)| *l == line).map(|(_, text, _, _)| text),
     }?;
-    let n = crate::core::nav::hover::name_of(&text, line, column, 0, 0)?;
-    Some((text.chars().skip(n.from).take(n.to - n.from).collect(), (n.from, n.to)))
+    let (from, to) = hover::word_at(&text, column)?;
+    Some((text.chars().skip(from).take(to - from).collect(), (from, to)))
 }
 
 /// The request that waits ends with no place, and its server forgets it (NAV-7). True when one
