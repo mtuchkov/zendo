@@ -3,7 +3,7 @@
 //! and the state with `proc_pidinfo`, and the command line with `sysctl` `KERN_PROCARGS2`. It starts
 //! no program and does not list the other processes of the computer.
 //!
-//! Built for macOS, but not run on a Mac yet.
+//! The tests of zendo run it on macOS (#202).
 use super::Proc;
 use std::ffi::c_void;
 
@@ -32,7 +32,9 @@ pub fn group_exists(pgid: u32) -> bool {
     members.into_iter().any(|p| info(p).is_some_and(|i| i.pbi_status != libc::SZOMB))
 }
 
-/// True while the process `pid` runs: it is there, and not a zombie.
+/// True while the process `pid` runs: it is there, and not a zombie. macOS refuses
+/// `PROC_PIDTBSDINFO` for a process of another user, so `runs` is false for it, where `/proc` of
+/// Linux shows it.
 pub fn runs(pid: u32) -> bool {
     info(pid).is_some_and(|i| i.pbi_status != libc::SZOMB)
 }
