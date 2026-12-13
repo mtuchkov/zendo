@@ -948,6 +948,7 @@ digraph app {
     label="core::attention";
     "core::attention::Attention" [label="Attention"];
     "core::attention::Msg" [label="Msg"];
+    "core::attention::Cmd" [label="Cmd"];
     "core::attention::Out" [label="Out"];
   }
   subgraph "cluster_core::background" {
@@ -4444,6 +4445,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::writes::base::BaseHash" [label="has"];
+  "core::app::cmd::Cmd" -> "core::attention::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
@@ -6054,6 +6056,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::new::Saved" [label="has"];
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::app::work::Diffed" [label="has"];
+  "core::app::msg::Msg" -> "core::attention::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::base_pick::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::board_link::BoardNews" [label="has"];
   "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
@@ -6083,6 +6086,7 @@ digraph app {
   "core::app::msg::Msg" -> "text::shared::Shared" [label="has"];
   "core::app::msg::KeysNow" -> "keys::Keymap" [label="has"];
   "core::app::music::fn" -> "core::app::app_config::Config" [label="reads"];
+  "core::app::music::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::music::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::music::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "core::app::music::fn" -> "core::app::commands::Commands" [label="reads"];
@@ -7272,11 +7276,9 @@ digraph app {
   "core::app::writes::writes_msg::fn" -> "core::app::writes::writes_msg::LogsMsg" [label="uses"];
   "core::app::writes::writes_msg::fn" -> "setup::logs::Logs" [label="uses"];
   "core::attention::Attention" -> "core::attention::Msg" [label="uses"];
+  "core::attention::Attention" -> "core::attention::Cmd" [label="uses"];
   "core::attention::Attention" -> "core::attention::Out" [label="uses"];
-  "core::attention::Attention" -> "core::shared::fn" [label="uses"];
-  "core::attention::Attention" -> "session::shells::fn" [label="uses"];
-  "core::attention::Attention" -> "setup::config::UserConfig" [label="reads"];
-  "core::attention::Attention" -> "setup::config::UserConfig" [label="uses"];
+  "core::attention::Out" -> "core::attention::Cmd" [label="has"];
   "core::background::Background" -> "core::background::Bg" [label="has"];
   "core::background::Background" -> "core::background::Bg" [label="uses"];
   "core::background::Background" -> "core::background::Msg" [label="uses"];
@@ -9935,6 +9937,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::sub::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::target::Target" [label="uses"];
   "runtime::driver::Driver" -> "core::app::files_state::tree_msg::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::attention::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::background::Background" [label="reads"];
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Out" [label="uses"];
@@ -10559,6 +10562,7 @@ digraph app {
   "runtime::terminal::caret::fn" -> "core::ui::caret::Caret" [label="reads"];
   "runtime::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::attention::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::frames::Bytes" [label="uses"];
   "runtime::terminal::effects::fn" -> "runtime::pointer::fn" [label="uses"];

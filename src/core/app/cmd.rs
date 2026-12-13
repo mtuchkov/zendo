@@ -61,8 +61,9 @@ pub enum Cmd {
     Record(crate::telemetry::Event),
     /// Put the text on the clipboard of the system.
     Copy(String),
-    /// Ring the bell of the terminal (ATTN-1).
-    Ring,
+    /// A command of the attention for the loop of the program (COMP-6): the bell of the terminal
+    /// (ATTN-1).
+    Attention(crate::core::attention::Cmd),
     /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).

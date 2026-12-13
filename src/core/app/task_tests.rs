@@ -13,7 +13,7 @@ fn a_cancel_names_the_field_and_the_ticket() {
     let step = Cmd::Read { why: Why::Step { place: "a.md".into(), line: None, output: None, ticket }, source: crate::docs::disk::Source::File("a.md".into()) };
     assert_eq!(step.task(), Some((Task::Step, ticket)));
     assert!(Cmd::cancel(Task::Peek, None).is_none());
-    assert_eq!(Cmd::Ring.task(), None);
+    assert_eq!(Cmd::Attention(crate::core::attention::Cmd::Ring).task(), None);
 }
 
 /// The cancels among `cmds`, with their field and ticket.

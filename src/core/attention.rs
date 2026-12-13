@@ -2,9 +2,6 @@
 //! and the blink of a slot whose turn or command ended while the user did not see it, and the
 //! sound setting. Whether the user sees a slot, and how the call sounds, the parent knows
 //! (COMP-7).
-use crate::core::shared::SESSIONS;
-use crate::session::TERMINALS;
-use crate::setup::config::UserConfig;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -18,15 +15,15 @@ pub struct Attention {
     focused: bool,
     /// The bells that zendo rang.
     bells: usize,
-    /// For each session slot: since when its button blinks.
+    /// For each slot, the sessions and then the terminals: since when its button blinks. The
+    /// first blink of a slot past the end makes the list longer.
     blink: Vec<Option<Instant>>,
 }
 
 impl Default for Attention {
     fn default() -> Self {
         // No config file: `App::new` names it (`Config::user_config`).
-        let config = PathBuf::new();
-        Attention { sound: true, config, focused: true, bells: 0, blink: vec![None; SESSIONS + TERMINALS] }
+        Attention::new(None, PathBuf::new())
     }
 }
 
@@ -47,18 +44,22 @@ impl Attention {
         self.bells
     }
 
-
-    pub fn from_config(user: &UserConfig) -> Self {
-        Attention { sound: user.sound.unwrap_or(true), ..Default::default() }
-    }
-
-    /// The model that saves its setting in the file `config` (ATTN-8).
-    pub fn with_config(self, config: PathBuf) -> Self {
-        Attention { config, ..self }
+    /// The model with the setting `sound` of the config, on without it (ATTN-9), that saves the
+    /// setting in the file `config` (ATTN-8).
+    pub fn new(sound: Option<bool>, config: PathBuf) -> Self {
+        Attention {
+            sound: sound.unwrap_or(true),
+            config,
+            focused: true,
+            bells: 0,
+            blink: Vec::new(),
+        }
     }
 
     /// Start the blink of slot `n`; a blink that runs keeps its start.
     fn start(&mut self, n: usize, now: Instant) {
+        let len = self.blink.len().max(n + 1);
+        self.blink.resize(len, None);
         if let Some(b) = self.blink.get_mut(n) {
             b.get_or_insert(now);
         }
@@ -80,7 +81,10 @@ impl Attention {
 
     /// The slots that blink.
     pub fn blinks(&self) -> impl Iterator<Item = usize> + '_ {
-        self.blink.iter().enumerate().filter_map(|(n, b)| b.map(|_| n))
+        self.blink
+            .iter()
+            .enumerate()
+            .filter_map(|(n, b)| b.map(|_| n))
     }
 }
 
@@ -89,9 +93,13 @@ impl Attention {
 pub enum Msg {
     /// The turn or the command of slot `slot` ended; `seen`: the user sees the slot (ATTN-1,
     /// ATTN-2, ATTN-11).
-    Ended { slot: usize, seen: bool, at: Instant },
-    /// The terminal bell rang for a call.
-    Rang,
+    Ended {
+        slot: usize,
+        seen: bool,
+        at: Instant,
+    },
+    /// Ring the terminal bell for a call that the music does not chime (LOFI-13).
+    Ring,
     /// Slot `slot` blinks from `at`, with no call: a message of the board came to it (BOARD-2).
     Blink { slot: usize, at: Instant },
     /// The user sees these slots now: their blinks end (ATTN-4).
@@ -102,9 +110,18 @@ pub enum Msg {
     ToggleSound,
 }
 
+/// A command of the attention for the runtime (COMP-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Cmd {
+    /// Ring the bell of the terminal (ATTN-1, ATTN-12).
+    Ring,
+}
+
 /// What the attention tells its parent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
+    /// Give the command to the runtime (COMP-6).
+    Do(Cmd),
     /// Call the user: a chime in the music, else the bell (LOFI-13).
     Call,
     /// Save the setting `sound` in the config file (ATTN-8).
@@ -121,13 +138,20 @@ impl Attention {
                     return vec![Out::Call];
                 }
             }
-            Msg::Rang => self.bells += 1,
+            Msg::Ring => {
+                self.bells += 1;
+                return vec![Out::Do(Cmd::Ring)];
+            }
             Msg::Blink { slot, at } => self.start(slot, at),
             Msg::Seen(slots) => slots.into_iter().for_each(|n| self.stop(n)),
             Msg::Focus(focused) => self.focused = focused,
             Msg::ToggleSound => {
                 self.sound = !self.sound;
-                return vec![Out::Save { config: self.config.clone(), on: self.sound }];
+                let config = self.config.clone();
+                return vec![Out::Save {
+                    config,
+                    on: self.sound,
+                }];
             }
         }
         Vec::new()

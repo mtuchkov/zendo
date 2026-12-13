@@ -59,7 +59,6 @@ src/core/agent_tests.rs
 src/core/app/after.rs
 src/core/app/after_tests.rs
 src/core/app/at_keys.rs
-src/core/app/attention.rs
 src/core/app/background.rs
 src/core/app/background_app_tests.rs
 src/core/app/board.rs
@@ -258,8 +257,6 @@ src/core/app/writes_ends.rs
 src/core/app/writes_msg.rs
 src/core/app/writes_msg_tests.rs
 src/core/app/writes_tests.rs
-src/core/attention.rs
-src/core/attention_tests.rs
 src/core/background.rs
 src/core/background_tests.rs
 src/core/board_link.rs

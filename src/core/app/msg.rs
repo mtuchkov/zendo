@@ -126,6 +126,10 @@ pub enum Msg {
     /// A message of the tips, which the root passes on to the tips (COMP-5): the runtime tells
     /// with it whether the config file wants the tips (TIPS-7).
     Tips(crate::core::tips::Msg),
+    /// A message of the attention, which the root passes on to the attention (COMP-5): a test
+    /// sends with it what the parts of the core tell the attention, the bell, a blink, a seen
+    /// slot, the sound button.
+    Attention(crate::core::attention::Msg),
     /// A scan of the process tree: the process of zendo, the processes, and the groups that
     /// the model lists and that are still there.
     Procs { me: u32, procs: Vec<crate::procs::Proc>, exist: Vec<u32> },

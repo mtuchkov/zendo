@@ -38,9 +38,7 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
                 write(crate::text::select::osc52(&text).as_bytes());
                 executor.run(Cmd::Copy(text));
             }
-            // The terminal bell rings where zendo has no player of its own (ATTN-12).
-            Cmd::Ring if !played() => write(sound::BELL),
-            Cmd::Ring => {}
+            Cmd::Attention(ask) => attention(ask, played).into_iter().for_each(&mut write),
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
             Cmd::ReadScreen(selection) => {
                 let shown = shown();
@@ -48,6 +46,14 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
             }
             other => executor.run(other),
         }
+    }
+}
+
+/// The bytes of a command of the attention: the terminal bell rings where zendo has no player of
+/// its own (ATTN-12).
+fn attention(ask: crate::core::attention::Cmd, played: fn() -> bool) -> Option<&'static [u8]> {
+    match ask {
+        crate::core::attention::Cmd::Ring => (!played()).then_some(sound::BELL),
     }
 }
 

@@ -42,6 +42,12 @@ impl Driver {
         self.send(crate::core::app::Msg::Music(msg));
     }
 
+    /// A message of the attention, which the root gives to the attention as the parts of the core
+    /// tell it (COMP-5): the driver names no function of the core for it.
+    pub fn attention_msg(&mut self, msg: crate::core::attention::Msg) {
+        self.send(crate::core::app::Msg::Attention(msg));
+    }
+
     /// A message of the transcripts.
     pub fn transcript(&mut self, msg: crate::core::transcript::Msg) {
         self.agent_msg(crate::core::agent::Msg::Transcript(msg));
