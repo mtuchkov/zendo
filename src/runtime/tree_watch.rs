@@ -105,6 +105,8 @@ fn next(revs: &mut u64) -> u64 {
 
 /// A full walk of the folder of the view, under the lock of the facts of the tree.
 fn full(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, rev: u64) -> Known {
+    #[cfg(test)]
+    held(&scan);
     let (walk, walked) = tell_found(told, sink, false, || {
         let (found, walked) = answer_walked(scan.clone(), true);
         (found, walked.map_or((None, Walked::default()), |(walk, walked)| (Some(walk), walked)))
@@ -215,6 +217,58 @@ fn round(root: &Path) {
 #[cfg(test)]
 pub(crate) fn rounds(root: &Path) -> usize {
     ROUNDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
+}
+
+/// The gates of the scans of the tree that tests hold, by their roots.
+#[cfg(test)]
+type Gate = std::sync::Arc<crate::testing::waits::Signal>;
+#[cfg(test)]
+static HOLDS: std::sync::Mutex<Vec<(PathBuf, Gate)>> = std::sync::Mutex::new(Vec::new());
+
+/// The hold of a test on the scans of the tree of a root, of the source and of the command: they
+/// wait until it opens, and the answer of a scan comes at a point that the test knows. It opens
+/// and ends when it goes, also when the test fails before it opens it.
+#[cfg(test)]
+pub(crate) struct Hold {
+    root: PathBuf,
+    gate: Gate,
+}
+
+#[cfg(test)]
+impl Hold {
+    /// The scans of the root go on.
+    pub(crate) fn open(&self) {
+        self.gate.set();
+    }
+}
+
+#[cfg(test)]
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.gate.set();
+        let mut holds = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        holds.retain(|(known, gate)| *known != self.root || !std::sync::Arc::ptr_eq(gate, &self.gate));
+    }
+}
+
+/// Holds each scan of the tree of `root` until the hold opens or goes.
+#[cfg(test)]
+pub(crate) fn hold(root: &Path) -> Hold {
+    let gate = Gate::default();
+    let mut holds = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    holds.retain(|(known, _)| known != root);
+    holds.push((root.to_path_buf(), Gate::clone(&gate)));
+    Hold { root: root.to_path_buf(), gate }
+}
+
+/// The scan `scan` waits while a test holds the scans of its root, at most twice `WITHIN`, so that
+/// a test that never opens its gate ends, and fails.
+#[cfg(test)]
+pub(super) fn held(scan: &Scan) {
+    let gate = HOLDS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| Gate::clone(gate));
+    if let Some(gate) = gate {
+        let _ = gate.set_within(crate::testing::waits::WITHIN * 2);
+    }
 }
 
 #[cfg(test)]

@@ -1,12 +1,13 @@
-//! The screen of a terminal, shared by the thread that reads its program and the loop.
+//! The screen of a terminal, shared by the thread that reads its program, the loop and the looks.
 use std::sync::Mutex;
 
 use super::pty::Replies;
 
-/// The emulator of a terminal, which the reader thread of its program writes and the loop
-/// reads. A program that floods its terminal keeps the reader in a tight loop on the lock, and
-/// a lock gives no turn to the thread that waits: the loop would wait for seconds. So the loop
-/// says that it waits, and the reader lets it go first (ASYNC-1).
+/// The emulator of a terminal, which the reader thread of its program writes and the loop and
+/// the looks of its teller read. A program that floods its terminal keeps the reader in a tight
+/// loop on the lock, and a lock gives no turn to the thread that waits: the other thread would
+/// wait for seconds. So each thread other than the reader says that it waits, and the reader lets
+/// it go first (ASYNC-1).
 pub(super) struct Shared {
     pub(super) parser: Mutex<vt100::Parser<Replies>>,
     /// The threads other than the reader that wait for the lock now.
@@ -14,7 +15,8 @@ pub(super) struct Shared {
 }
 
 impl Shared {
-    /// The lock for the loop: the reader gives way to it.
+    /// The lock for each thread other than the reader (the loop, the looks): the reader gives way
+    /// to it.
     pub(super) fn lock(&self) -> std::sync::MutexGuard<'_, vt100::Parser<Replies>> {
         use std::sync::atomic::Ordering;
         self.waiting.fetch_add(1, Ordering::SeqCst);
@@ -23,7 +25,8 @@ impl Shared {
         parser
     }
 
-    /// The lock for the reader thread, when no other thread waits for it.
+    /// The lock for the reader thread only, when no other thread waits for it. Another thread that
+    /// took it would not say that it waits, and could wait for seconds behind a flood.
     pub(super) fn lock_for_output(&self) -> std::sync::MutexGuard<'_, vt100::Parser<Replies>> {
         while self.waiting.load(std::sync::atomic::Ordering::SeqCst) > 0 {
             std::thread::yield_now();

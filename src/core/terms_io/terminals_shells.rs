@@ -73,10 +73,11 @@ impl Terminals {
         self.viewed.iter().copied().chain(rest).filter(|n| self.result(*n).is_some()).collect()
     }
 
-    /// The quit decides whether a command runs in a terminal. The facts of the model can be a
-    /// quarter of a second old, and a command that started a moment ago counts: with a terminal
-    /// that runs, the quit asks the service once and goes on with its answer. True when the
-    /// facts are of now.
+    /// The quit decides whether a command runs in a terminal: with a terminal that runs, the quit
+    /// asks the service once and goes on with its answer. The service answers with the facts of
+    /// the last look of each terminal, which come about every 100 ms: a command that started less
+    /// than one look before the quit can be missed. True when no slot runs (the slots hold the
+    /// agent sessions and the terminals), or when the service told its facts after the ask.
     pub(in crate::core::terms_io) fn fresh_for_quit(&mut self, asks: &mut Vec<TermCmd>) -> bool {
         if self.slots.iter().all(Option::is_none) {
             return true;

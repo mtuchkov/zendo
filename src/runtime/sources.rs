@@ -179,6 +179,8 @@ pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// One scan: its fact goes to the core when `always`, else when it is new.
 fn tell_tree(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, always: bool) {
+    #[cfg(test)]
+    super::tree_watch::held(&scan);
     tell_found(told, sink, always, || (super::tree_git::answer(scan), ()));
 }
 

@@ -167,10 +167,10 @@ fn the_program_saves_after_a_pause_with_no_key() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-// ASYNC-1, BUDGET-1: a terminal that floods its screen does not hold the keys. The `F5` terminal
-// runs `yes`; the key that leaves the terminal shows the note again within 3 s, and two quits stop
-// the command and end the program. The bound on the time is a performance requirement: the test
-// runs at most three times, and the first run within the bound counts (AGENTS.md, Tests).
+// ASYNC-1, BUDGET-1, TERM-18: a terminal that floods its screen does not hold the keys. The `F5`
+// terminal runs `yes`; the key that leaves the terminal shows the note again within 3 s, and two
+// quits stop the command and end the program. The bound on the time is a performance requirement:
+// the test runs at most three times, and the first run within the bound counts (AGENTS.md, Tests).
 #[test]
 fn keys_change_the_screen_while_a_terminal_floods() {
     common::within_three_runs(|| common::over("the key waited behind the output", key_while_a_terminal_floods(), Duration::from_secs(3)));
@@ -191,6 +191,9 @@ fn key_while_a_terminal_floods() -> Duration {
     keys.write_all(b"yes\r").unwrap();
     keys.flush().unwrap();
     until("the command floods the screen", &screen, || screen.lock().unwrap().screen().contents().matches("\ny").count() > 10);
+    // The bottom line says that the terminal works when a look of its thread saw the command run
+    // and the core has that fact: the quit then knows that a command runs (TERM-18).
+    until("the core knows that the command runs", &screen, || shows(" F5 works "));
     // `alt-q` leaves the terminal: the note shows while the command still prints.
     let pressed = Instant::now();
     keys.write_all(b"\x1bq").unwrap();

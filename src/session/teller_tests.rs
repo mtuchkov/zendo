@@ -27,3 +27,28 @@ fn a_word_of_the_same_size_at_the_same_time_still_comes() {
     assert!(words.contains(&Some(State::Waits)), "{words:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ASYNC-1, TERM-18, SESSIONS-6: a look that reads the screen says that it waits for it, so that
+// the reader of a program that floods its terminal gives way. While the reader holds the screen,
+// the look waits as a waiting thread; without that the reader takes the lock again and again, the
+// change *busy* of the look does not come, and a quit stops the command without the question.
+#[test]
+fn a_look_at_the_screen_lets_the_reader_give_way() {
+    use std::num::NonZeroU16;
+    let (rows, cols) = (NonZeroU16::new(4).unwrap(), NonZeroU16::new(20).unwrap());
+    let parser = vt100::Parser::new_with_callbacks(rows, cols, 0, crate::session::pty::Replies::default());
+    let screen = Arc::new(Shared { parser: std::sync::Mutex::new(parser), waiting: Default::default() });
+    let file: OwnedFd = std::fs::File::open("/dev/null").unwrap().into();
+    let mut teller = Teller::new((true, Instant::now()), Tell::nowhere(), None, None, Arc::default());
+    let looks = teller.looks();
+    // The reader is in the middle of its output.
+    let held = screen.parser.lock().unwrap();
+    let seen = Arc::clone(&screen);
+    let look = std::thread::spawn(move || teller.look(&file, &seen, Instant::now()));
+    crate::testing::waits::wait_until("the look says that it waits for the screen", || {
+        screen.waiting.load(Ordering::SeqCst) == 1
+    });
+    drop(held);
+    look.join().unwrap();
+    assert_eq!(looks.load(Ordering::SeqCst), 1, "the look ended");
+}
