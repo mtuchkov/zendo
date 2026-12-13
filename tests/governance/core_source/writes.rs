@@ -58,11 +58,23 @@ fn plain(expr: &syn::Expr) -> bool {
     !finds.0
 }
 
+/// The body of a closure: a block that holds only one expression, as rustfmt writes a long body,
+/// is that expression.
+fn body(closure: &syn::ExprClosure) -> &syn::Expr {
+    match &*closure.body {
+        syn::Expr::Block(b) if b.label.is_none() && b.attrs.is_empty() => match b.block.stmts.as_slice() {
+            [syn::Stmt::Expr(only, None)] => only,
+            _ => &closure.body,
+        },
+        other => other,
+    }
+}
+
 /// A step: a function of zendo, or a closure whose body is one call of zendo with no write.
 fn a_step(arg: Option<&syn::Expr>) -> bool {
     match arg {
         Some(syn::Expr::Path(p)) => p.path.segments.first().is_some_and(|s| s.ident == "zendo"),
-        Some(syn::Expr::Closure(c)) => starts_with(&c.body, "zendo") && plain(&c.body),
+        Some(syn::Expr::Closure(c)) => starts_with(body(c), "zendo") && plain(body(c)),
         _ => false,
     }
 }
@@ -70,7 +82,7 @@ fn a_step(arg: Option<&syn::Expr>) -> bool {
 /// A world: a closure of `app` whose body is one write of a path of `app`.
 fn a_world(arg: Option<&syn::Expr>) -> bool {
     let Some(syn::Expr::Closure(c)) = arg else { return false };
-    let syn::Expr::Assign(write) = &*c.body else { return false };
+    let syn::Expr::Assign(write) = body(c) else { return false };
     c.inputs.len() == 1 && starts_with(&write.left, "app") && plain(&write.left) && plain(&write.right)
 }
 
@@ -169,4 +181,14 @@ fn each_form_of_a_write_into_the_model_counts() {
     let lines: Vec<&str> = writes.bad.iter().map(|b| b.split(':').next().unwrap()).collect();
     assert_eq!(lines, ["line 7", "line 8", "line 9", "line 10", "line 11", "line 12", "line 13", "line 15", "line 16", "line 17"], "{:#?}", writes.bad);
     assert_eq!(writes.arranges, 3);
+}
+
+#[test]
+fn a_body_in_braces_is_the_same_step() {
+    // MODEL-3, ADR 0040: rustfmt puts the body of a long closure in braces; a block that holds
+    // only one expression is that expression.
+    let code = "fn t(mut a: App) {\n    a.alone(|app, cmds| {\n        zendo::x(app, cmds)\n    });\n    a.arrange(|app| {\n        app.state.tree = true\n    });\n    a.step(|app, _| {\n        app.quit = true\n    });\n}\n";
+    let writes = of(code);
+    let lines: Vec<&str> = writes.bad.iter().map(|b| b.split(':').next().unwrap()).collect();
+    assert_eq!(lines, ["line 8"], "{:#?}", writes.bad);
 }

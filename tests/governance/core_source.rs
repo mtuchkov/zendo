@@ -14,6 +14,8 @@ mod paths;
 mod renderers;
 #[path = "core_source/runtime_paths.rs"]
 mod runtime_paths;
+#[path = "core_source/wrapped.rs"]
+mod wrapped;
 #[path = "core_source/writes.rs"]
 mod writes;
 
@@ -54,12 +56,12 @@ const HANDLES: [&str; 12] = ["Receiver", "Sender<", "JoinHandle", "Arc<", "Mutex
 
 /// What the code of the core, its unit tests and `#[cfg(test)]` helpers too, does not name
 /// (CORE-4): the waits of a test for another thread or process, `testing::waits`, also behind a
-/// `use` of the module or a new name for it (the forms of a `use`, so that a text such as "waits
-/// as it is" is no mark), a sleep, a thread, a channel and the asynchronous
-/// runtime. The clock stays allowed: a test reads it for the time of its messages, and times a
-/// pure function with `testing::within_three_runs_now` and `testing::over`. A bare `thread::` is
-/// no mark: the core has modules named `thread`.
-const TEST_WAITS: [&str; 11] = ["testing::waits", "waits::", "::waits as", "{waits as", ", waits as", "thread::sleep", "thread::spawn", "std::thread", "recv_timeout", "mpsc", "tokio"];
+/// `use` of the module or a new name for it (`wrapped::waits_renamed`: the forms of a `use`, so
+/// that a text such as "waits as it is" is no mark), a sleep, a thread, a channel and the
+/// asynchronous runtime. The clock stays allowed: a test reads it for the time of its messages,
+/// and times a pure function with `testing::within_three_runs_now` and `testing::over`. A bare
+/// `thread::` is no mark: the core has modules named `thread`.
+const TEST_WAITS: [&str; 8] = ["testing::waits", "waits::", "thread::sleep", "thread::spawn", "std::thread", "recv_timeout", "mpsc", "tokio"];
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     files(dir, false, out);
@@ -164,7 +166,8 @@ fn the_model_holds_no_handle() {
 fn the_tests_of_the_core_wait_for_nothing() {
     let code = code_of(&CORE, true);
     assert!(code.iter().any(|(path, _)| path.to_string_lossy().ends_with("_tests.rs")), "the unit tests of the core");
-    let found = lines_with(&code, &TEST_WAITS);
+    let mut found = lines_with(&code, &TEST_WAITS);
+    found.extend(code.iter().map(|(path, text)| (path.display().to_string(), wrapped::waits_renamed(text))).filter(|(_, n)| *n > 0));
     let list: Vec<String> = found.iter().map(|(path, n)| format!("{n:4} {path}")).collect();
     assert!(found.is_empty(), "a unit test of the core waits for a thread, a process or a channel:\n{}", list.join("\n"));
 }
@@ -297,11 +300,10 @@ fn the_core_does_not_name_the_runtime() {
 fn the_draw_functions_that_change_state_are_the_baseline() {
     // VIEW-1: a function of the view takes the app only to read it. The wrapper of the view in
     // `src/core/app` is a draw function too: a draw function of the core, in any of its folders,
-    // that takes `&mut App` counts.
-    let draws = regex::Regex::new(r"fn draw(_\w+)?\(.*&mut App").unwrap();
+    // that takes `&mut App` counts, also with a signature on several lines.
     let mut found = lines_with(&code(&["src/core/ui"]), &["&mut App"]);
     let outside: Vec<(PathBuf, String)> = code(&CORE).into_iter().filter(|(path, _)| !path.starts_with("src/core/ui")).collect();
-    found.extend(outside.iter().map(|(path, text)| (path.display().to_string(), text.lines().filter(|line| draws.is_match(line)).count())).filter(|(_, n)| *n > 0));
+    found.extend(outside.iter().map(|(path, text)| (path.display().to_string(), wrapped::draws_with_mut_app(text))).filter(|(_, n)| *n > 0));
     check("view_takes_mut_app", &found);
 }
 
@@ -310,9 +312,11 @@ fn the_reads_of_the_last_frame_are_the_baseline() {
     // MOUSE-2, LAYOUT-2: the code of the state takes no geometry from the last draw. The model
     // has no field `frame` any more; what a draw leaves is the frame of the view (`ui::Frame`)
     // and its places (`hits`), which only the wrapper of the draw names: it gives them to the
-    // runtime. A line of the state that names the frame, its places or the cache of a draw counts.
+    // runtime. A line of the state that names the frame, its places or the cache of a draw counts;
+    // a method chain on several lines is one line.
     let marks = ["self.frame.", ".frame.", "ui::Frame", "ratatui::Frame", ".hits()", "ui::Cache", "&mut Cache", "&Cache"];
-    check("frame_reads", &lines_with(&code(&["src/core/app", "src/core/work"]), &marks));
+    let files: Vec<(PathBuf, String)> = code(&["src/core/app", "src/core/work"]).into_iter().map(|(path, text)| (path, wrapped::chains_joined(&text))).collect();
+    check("frame_reads", &lines_with(&files, &marks));
 }
 
 #[test]

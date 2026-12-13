@@ -96,12 +96,25 @@ Rules:
 
 ## Code
 
-- A source file shall have at most 300 lines, and a function at most 70 lines.
+- A source file shall have at most 300 lines of code, and a function at most 70. A line of code has
+  code outside comments, as clippy `too_many_lines` counts it: a `/*`, also in a string, opens a
+  comment up to `*/`. A function counts its body without its braces
+  ([ADR 0040](docs/architecture/decisions/0040-code-size-the-files-of-a-folder-and-formatting.md)).
 - Unit tests shall live in a `*_tests.rs` file beside the code that they test, not inline. A test
   file can be longer than 300 lines.
 - `tests/governance/code_size.rs` checks these limits in `cargo test`. Clippy checks the length and
   the cognitive complexity of each function (`clippy.toml`); CI runs
   `cargo clippy --all-targets -- -D warnings`.
+- The code shall have the default format of `rustfmt` of Rust 1.100.1, width 100, with no
+  `rustfmt.toml`. `tests/unformatted-files.txt` lists the files that do not have it yet, and
+  shall gain no line. WHEN a change adds, moves or splits a file, or formats a listed file, the
+  agent shall format that file with `.githooks/format-check.sh --fix <file>`, which also deletes
+  its line from the list.
+- `.githooks/format-check.sh` checks the format in CI (job `format`), not in `cargo test`;
+  `cargo test` checks only the list (`tests/governance/format_list.rs`). The agent shall run the
+  script before a push. It needs `rustup toolchain install 1.100.1 --profile minimal -c rustfmt`.
+- WHILE the list names a file, the agent shall not run `cargo fmt` and shall not format a file on
+  save: both format the listed files that other pull requests change.
 - WHEN the agent refactors code to fit the limits, the agent shall reduce the cyclomatic complexity:
   fewer branches and less nesting in each function, not only shorter functions.
 - The agent shall prefer iterators, from the standard library or its own, to nested loops.
